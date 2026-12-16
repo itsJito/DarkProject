@@ -1,0 +1,47 @@
+{
+ "_about": "(0.4.5, gamefixes: every equipment tier its own look, by its material - not only its colour) Each armour tier's design: the surface of its plates ('pattern': slab, scale, rings, bands, rivets, flutes, lames, chisel, chevron, cracks, filigree, jagged), its pauldrons (none, slab, round, layered, spiked, flared), its helm's face (open, nasal, coif, corinthian, tslit, grill, slot, vslit, sallet, skull) and crest (none, ridge, plume, horns, wings, crown, spikes), and its knees (none, slab, round, spiked, fan). The worn look (Skin, Gfx) and the things themselves (HiResItems) are both built from it.",
+ "tiers": {
+  "STONE": {
+   "pattern": "slab",
+   "pauldron": "slab",
+   "visor": "open",
+   "crest": "none",
+   "knee": "slab"
+  },
+  "BRONZE": {
+   "pattern": "scale",
+   "pauldron": "round",
+   "visor": "corinthian",
+   "crest": "plume",
+   "knee": "round"
+  },
+  "CHAINMAIL": {
+   "pattern": "rings",
+   "pauldron": "none",
+   "visor": "coif",
+   "crest": "none",
+   "knee": "none"
+  },
+  "IRON": {
+   "pattern": "bands",
+   "pauldron": "layered",
+   "visor": "nasal",
+   "crest": "ridge",
+   "knee": "round"
+  },
+  "STEEL": {
+   "pattern": "lames",
+   "pauldron": "layered",
+   "visor": "grill",
+   "crest": "none",
+   "knee": "fan"
+  },
+  "HARDENED": {
+   "pattern": "lames",
+   "pauldron": "flared",
+   "visor": "vslit",
+   "crest": "ridge",
+   "knee": "fan"
+  }
+ }
+}

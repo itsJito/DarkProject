@@ -1,0 +1,58 @@
+#include "include/head.glsl"
+layout(local_size_x = 8, local_size_y = 8) in;
+struct Light { vec4 posR; vec4 col; vec4 dir; };
+layout(std430, binding = 0) readonly buffer Lights { Light lights[]; };
+layout(std430, binding = 1) writeonly buffer Tiles { uint tile[]; };
+uniform sampler2D uDepth;
+uniform mat4 uInvProj, uView;
+uniform ivec2 uTiles, uScreen;
+uniform int uTileSize, uLightCount;
+vec3 viewPos(vec2 uv, float d) { vec4 c = uInvProj * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return c.xyz / c.w; }
+
+// 2.1: the lights are brought into view space a batch at a time, each by one invocation of the group, into shared
+// memory - every one of the group's 64 tiles then tests the batch from there. Each tile used to transform every light
+// itself (a 4x4 product per light per tile: millions a frame with a city's lamps). The tile lists come out the same:
+// the same lights, in the same order, the same cap of 31.
+const uint BATCH = 64u;
+shared vec4 sLight[BATCH];   // xyz: the light's centre in view space, w: its radius
+
+void main() {
+    ivec2 t = ivec2(gl_GlobalInvocationID.xy);
+    // a tile past the screen's edge still takes its turn loading lights (every invocation must reach the barriers)
+    bool valid = t.x < uTiles.x && t.y < uTiles.y;
+    uint base = valid ? uint(t.y * uTiles.x + t.x) * 32u : 0u;
+    float dmin = 1.0, dmax = 0.0;
+    vec3 mn = vec3(1e9), mx = vec3(-1e9);
+    if (valid) {
+        for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {
+            ivec2 p = min(t * uTileSize + ivec2(x, y) * uTileSize / 4 + uTileSize / 8, uScreen - 1);
+            float d = texelFetch(uDepth, p, 0).r;
+            if (d < 1.0) { dmin = min(dmin, d); dmax = max(dmax, d); }
+        }
+        if (dmax >= dmin) {
+            vec2 uv0 = vec2(t * uTileSize) / vec2(uScreen), uv1 = min(vec2((t + 1) * uTileSize) / vec2(uScreen), vec2(1.0));
+            for (int i = 0; i < 8; i++) {
+                vec3 p = viewPos(vec2((i & 1) == 0 ? uv0.x : uv1.x, (i & 2) == 0 ? uv0.y : uv1.y), (i & 4) == 0 ? dmin : dmax);
+                mn = min(mn, p); mx = max(mx, p);
+            }
+            // the sixteen depth taps can miss the extremes of a tile: pad the slab
+            float pad = 0.75 + (mx.z - mn.z) * 0.15;
+            mn -= vec3(pad); mx += vec3(pad);
+        }
+    }
+    bool sky = !(dmax >= dmin);   // nothing but sky in the tile: no lights
+    uint n = 0u;
+    for (int start = 0; start < uLightCount; start += int(BATCH)) {
+        int li = start + int(gl_LocalInvocationIndex);
+        if (li < uLightCount) sLight[gl_LocalInvocationIndex] = vec4((uView * vec4(lights[li].posR.xyz, 1.0)).xyz, lights[li].posR.w);
+        barrier();
+        int count = min(int(BATCH), uLightCount - start);
+        if (valid && !sky) for (int j = 0; j < count && n < 31u; j++) {
+            vec4 l = sLight[j];
+            vec3 dd = clamp(l.xyz, mn, mx) - l.xyz;
+            if (dot(dd, dd) <= l.w * l.w) { tile[base + 1u + n] = uint(start + j); n++; }
+        }
+        barrier();
+    }
+    if (valid) tile[base] = n;
+}

@@ -1,0 +1,157 @@
+// DarkProject - DevCity prototype on the Astratto Engine.
+//   ./gradlew run             play: front menu, character creator, then DevCity
+//   ./gradlew cityAcceptance  DevCity off-screen through the GDD acceptance checks (about 3 minutes)
+//   ./gradlew installDist     the playtest build in build/install/darkproject ("Play DarkProject.bat")
+//   ./gradlew test             the unit suite
+plugins {
+    id 'application'
+}
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(21) }
+}
+
+dependencies {
+    implementation 'astratto:theastrattoengine:2.1.0'
+    implementation 'org.luaj:luaj-jse:3.0.1'   // the UI addon API (Lua scripts in addons/)
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+// how the game's JVM runs: ZGC (generational on JDK 21+) keeps collection pauses well under a millisecond - G1's young
+// pauses (7 - 17 ms) were the hitches left in the frame times; the heap starts at its working size, touched in
+// advance, so it never stalls a frame growing; RPG_GC=g1 measures the old way
+def rpgJvm = ['--enable-native-access=ALL-UNNAMED', '-Xms512m', '-Xmx2g', '-XX:+AlwaysPreTouch', '-XX:ErrorFile=saves/hs_err_pid%p.log'] +
+        (System.getenv('RPG_GC') == 'g1' ? ['-XX:+UseG1GC'] : ['-XX:+UseZGC'])
+
+application {
+    mainClass = 'rpg.Main'
+    applicationDefaultJvmArgs = rpgJvm
+}
+
+// the playtest build: the interface addons beside the launcher (the game reads them from its working directory)
+distributions {
+    main {
+        contents {
+            from('addons') { into 'addons' }
+            from('dist') 
+        }
+    }
+}
+
+tasks.named('run', JavaExec) { workingDir = projectDir }
+
+// (0.4.2, gamefixes: tests took more than ten minutes, or idled for hours) every test is held to a limit: a test method
+// that runs past it is interrupted and fails with its stack (on its own thread - a game is driven only from the thread
+// that made it), and a test task that still hangs is stopped as a whole past its own limit, so nothing idles for hours;
+// each test that takes longer than twenty seconds is named with its time as it goes
+def testLimits = { Test t, String perTest, java.time.Duration whole ->
+    t.systemProperty 'junit.jupiter.execution.timeout.default', perTest
+    t.systemProperty 'junit.jupiter.execution.timeout.mode', 'enabled'
+    t.timeout = whole
+    t.testLogging { events 'failed', 'skipped'; exceptionFormat = 'full' }
+    t.afterTest { d, r -> if (r.endTime - r.startTime > 20_000) println "  slow: ${d.className}.${d.name} ${(r.endTime - r.startTime) / 1000} s" }
+}
+
+test {
+    // (0.4.1) the whole-day simulations (a town's two days, a morning's routines, the smith's and the household's days, the
+    // graveyard round, idle knots) are tagged "slow" and run by `gradlew slowTest`; `gradlew test` is the quick suite
+    // (0.4.2) probes (tagged "probe": they print what they find and assert nothing) run only by `gradlew probe`
+    useJUnitPlatform { excludeTags 'slow', 'probe' }
+    environment 'ASTRATTO_JAVA_FALLBACK', '0'
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+    // (0.4.0) ShadowVeil's cells are grown in the JVM before the engine takes them (230 MB)
+    maxHeapSize = '2g'
+    if (System.getenv('RPG_JFR') != null) jvmArgs "-XX:StartFlightRecording=filename=${System.getenv('RPG_JFR')},settings=profile"
+    // the quick suite's classes share two JVMs (each test class still its own world)
+    maxParallelForks = (System.getenv('RPG_TEST_FORKS') ?: '2') as int
+    testLimits(it, '4 m', java.time.Duration.ofMinutes(45))
+}
+
+tasks.register('slowTest', Test) {
+    description = 'The long whole-day simulations (tagged slow), left out of the quick test task.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'slow' }
+    environment 'ASTRATTO_JAVA_FALLBACK', '0'
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+    maxHeapSize = '2g'
+    maxParallelForks = (System.getenv('RPG_TEST_FORKS') ?: '2') as int
+    testLimits(it, '8 m', java.time.Duration.ofMinutes(45))
+}
+
+tasks.register('probe', Test) {
+    description = 'The probes (tagged probe, or gated on RPG_PROBE): headless runs that print what they find, for diagnosis. -Prpg.probeWho=... picks whom.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    // the probes are the tagged ones and those gated on RPG_PROBE; -PprobeClass=*Fisher* picks one
+    useJUnitPlatform { if (!project.hasProperty('probeClass')) includeTags 'probe' }
+    environment 'ASTRATTO_JAVA_FALLBACK', '0'
+    environment 'RPG_PROBE', '1'
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+    maxHeapSize = '2g'
+    if (project.hasProperty('probeClass')) filter { includeTestsMatching project.property('probeClass') }
+    for (String k : ['rpg.probeWho', 'rpg.probeFrames', 'rpg.probeLeg', 'rpg.probeTrace']) if (project.hasProperty(k)) systemProperty k, project.property(k)
+    testLogging { showStandardStreams = true }
+    testLimits(it, '30 m', java.time.Duration.ofMinutes(35))  // (0.4.8) the whole-world life probe runs ~16 min
+    outputs.upToDateWhen { false }
+}
+
+tasks.register('bench', JavaExec) {
+    group = 'verification'
+    description = 'Measures frame times on the devmap (1920 x 1080, vsync off) over a fixed tour; RPG_BENCH_FRAMES frames a stop.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = application.mainClass
+    workingDir = projectDir
+    jvmArgs rpgJvm
+    environment 'ASTRATTO_JAVA_FALLBACK', '0'
+    environment 'ASTRATTO_NOVSYNC', '1'
+    args '--bench'
+}
+
+
+tasks.register('cityMap', JavaExec) {
+    group = 'verification'
+    description = 'Lays DevCity out (no engine) and draws it from above into build/devcity-survey.png.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dark.world.Survey'
+    workingDir = projectDir
+    jvmArgs '-Xmx2g', '-Djava.awt.headless=true'
+}
+
+tasks.register('cityAcceptance', JavaExec) {
+    group = 'verification'
+    description = 'Runs DevCity off-screen through the GDD 11.1 acceptance checks (real systems, no shortcuts) and keeps screenshots in build/city-shots.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = application.mainClass
+    workingDir = projectDir
+    jvmArgs rpgJvm
+    environment 'ASTRATTO_JAVA_FALLBACK', '0'
+    environment 'ASTRATTO_NOVSYNC', '1'
+    args '--city', '--hidden', '--shots', layout.buildDirectory.dir('city-shots').get().asFile.absolutePath
+}
+
+// the acceptance run split across JVMs (tools/city-shards.sh): what to launch them with - the Java, its arguments and
+// the classpath - written once, so the shards start straight from the compiled classes with no Gradle in between
+tasks.register('cityLauncher') {
+    group = 'verification'
+    description = 'Writes build/city-launch.txt (java, JVM arguments, classpath) for tools/city-shards.sh.'
+    dependsOn 'classes'
+    def launcher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+    def cp = sourceSets.main.runtimeClasspath
+    def out = layout.buildDirectory.file('city-launch.txt')
+    outputs.upToDateWhen { false }
+    doLast {
+        def f = out.get().asFile
+        f.text = launcher.get().executablePath.asFile.absolutePath + '\n' + rpgJvm.join(' ') + '\n' + cp.files.collect { it.absolutePath }.join(File.pathSeparator) + '\n'
+    }
+}

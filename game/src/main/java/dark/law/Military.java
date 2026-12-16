@@ -1,0 +1,551 @@
+package dark.law;
+
+import dark.City;
+import dark.Data;
+import dark.ai.Routine;
+import dark.world.DevCity;
+import java.util.*;
+import rpg.Rpg;
+import rpg.ai.Duty;
+import rpg.ai.Npc;
+
+/**
+ * The Military (GDD 4.7.10, 4.19.8.5): fifty service posts in the census. A valid six-star authorization deploys up to
+ * 35 of them with rifles and field gear from the base armory, in fire teams that advance by bounding overwatch or hold a
+ * containment ring; they share contact through the incident, engage only an armed or violent suspect and hold anyone else
+ * for the police, who keep warrants, arrest and custody. On recall they walk back and hand the kit in.
+ */
+public final class Military {
+    private final City city;
+    private final Rpg g;
+    private final List<Npc> posts = new ArrayList<>();
+    private final Map<Long,Long> returning = new LinkedHashMap<>();
+    private final Set<Long> recalling = new LinkedHashSet<>();
+    public boolean returning(long unit) { return returning.containsKey(unit); }
+    public boolean recalling(long incident) { return recalling.contains(incident); }
+    private final Set<Long> authorizations = new LinkedHashSet<>();
+    private final Map<Long,Long> assignments = new LinkedHashMap<>();
+    public int emergencies() { return authorizations.size(); }
+    public int assignedTo(long incident) { return Collections.frequency(assignments.values(),incident); }
+    private double nextCheck;
+    /**
+     * The armory (GDD 4.7.10): finite stock by item id or garment line, issued as real instances on an emergency
+     * assignment and returned on recall. What a soldier loses in the field is recorded, never replaced from nothing.
+     */
+    public final Map<String,Integer> armory = new LinkedHashMap<>();
+    /** What each deployed soldier drew from the armory and has not yet handed back (unit -> item id or garment line). */
+    public final Map<Long,List<String>> issued = new LinkedHashMap<>();
+    /** Bounding overwatch: which pair of each fire team is moving (incident:team -> 0 or 1) and since when. */
+    private final Map<String,Integer> bound = new HashMap<>();
+    private final Map<String,Double> boundSince = new HashMap<>();
+    /** When a soldier holding the suspect at gunpoint last asked the police to come and take custody (incident -> time). */
+    private final Map<Long,Double> custodyCall = new HashMap<>();
+    public long contacts, engagements, losses;
+    private final Map<Long,Double> sightedAt = new HashMap<>();
+    public static final String RIFLE = "assault_rifle", AMMO = "rifle_ammo", HELMET = "military_helmet", VEST = "military_vest";
+    static final int AMMO_BOXES = 3, TEAM = 4;
+    static final float BOUND = 14, SIGHT = 60;
+
+    public Military(City city) { this.city = city; g = city.g; }
+    public int size() { return posts.size(); }
+    public int living() { return (int)posts.stream().filter(n -> n.alive).count(); }
+    public int deployed() { return assignments.size(); }
+    public static int limit(int living) { return Math.min(35, Math.max(0, living-15)); }
+
+    public void initialize() {
+        var base = DevCity.place("military");
+        for (int i=0; i<Data.lng("population","militaryPosts",50); i++) {
+            long id = rpg.Ids.FIXED + 1_400_000 + i;
+            String rank = i==0 ? "General" : i<3 ? "Captain" : i<8 ? "Sergeant" : i<18 ? "Corporal" : "Private";
+            String point = "post"+i;
+            float[] at = base.point(point);
+            String name = rpg.ai.Names.drawn(id, g.roll(id,1)<0.5);
+            Npc n = g.ai.addPerson(id,name,Npc.Role.WORKER,rank,at[0],at[2],id);
+            n.loaded = false;
+            n.routine = new Routine("military:"+i,rank,Routine.Schedule.OFFICE,base.id,point,null,"",""); 
+            n.postX = n.dutyX = n.spawnX = n.homeX = n.routine.postX = at[0];
+            n.postZ = n.dutyZ = n.spawnZ = n.homeZ = n.routine.postZ = at[2];
+            n.postY = n.homeY = n.y = n.routine.postY = at[1];
+            // home is a bunk in the barracks, not the parade ground
+            float[] bunk = base.has("bunk"+i) ? base.point("bunk"+i) : at;
+            n.homeX = bunk[0]; n.homeZ = bunk[2];
+            n.homeJurisdiction = DevCity.TOWN;
+            n.meetGear(); n.restore();
+            city.money.openResident(id,name);
+            city.wardrobe.dress(n,duty(false));
+            n.fitBody();
+            n.soldier = true;
+            n.gaitStyle = rpg.actor.Gait.Style.POLICE;
+            // trained: rank adds a little; every soldier is a qualified rifleman
+            int lv = 34 + (i==0 ? 12 : i<3 ? 9 : i<8 ? 6 : i<18 ? 3 : 0);
+            for (var sk : new rpg.skill.Skill[]{rpg.skill.Skill.ATTACK, rpg.skill.Skill.STRENGTH, rpg.skill.Skill.DEFENSE, rpg.skill.Skill.HEALTH}) n.skills.setLevel(sk, lv);
+            n.restore();
+            posts.add(n);
+        }
+        armory.clear();
+        Map<String,Object> stock = Data.obj(Data.obj("military"), "armory");
+        for (var e : stock.entrySet()) armory.put(e.getKey(), ((Number)e.getValue()).intValue());
+    }
+
+    /** The service uniform, and with the field gear (helmet and vest from the armory) when deployed. */
+    static Map<String,String> duty(boolean field) {
+        Map<String,String> on = new LinkedHashMap<>(Map.of("top","military_shirt","legs","military_trousers","shoes","military_boots"));
+        if (field) { on.put("hat",HELMET); on.put("outer",VEST); }
+        return on;
+    }
+    /** Every post on the roster (stable order). */
+    public List<Npc> roster() { return Collections.unmodifiableList(posts); }
+
+    // ------------------------------------------------------------------ the armory
+    /** Draws a deployed soldier's kit: rifle, spare boxes, helmet and vest, as far as the armory holds them. */
+    void issue(Npc n) {
+        if (issued.containsKey(n.id)) return;
+        List<String> got = new ArrayList<>();
+        var def = rpg.item.Items.find(RIFLE);
+        var st = def == null ? null : dark.item.CityItems.GUNS.get(RIFLE);
+        if (st != null && draw(RIFLE)) {
+            var gun = new rpg.item.ItemStack(def, 1);
+            gun.charges = st.magazine();
+            gun.origin = g.state.newEntityId();
+            if (n.store(gun)) { g.state.mint(def, 1); got.add(RIFLE); } else armory.merge(RIFLE, 1, Integer::sum);
+        }
+        var box = rpg.item.Items.find(AMMO);
+        for (int i=0; box!=null && i<AMMO_BOXES && draw(AMMO); i++) {
+            if (n.store(new rpg.item.ItemStack(box,1))) { g.state.mint(box,1); got.add(AMMO); } else { armory.merge(AMMO,1,Integer::sum); break; }
+        }
+        boolean helmet = draw(HELMET), vest = draw(VEST);
+        Map<String,String> on = duty(false);
+        if (helmet) { on.put("hat",HELMET); got.add(HELMET); }
+        if (vest) { on.put("outer",VEST); got.add(VEST); }
+        city.wardrobe.dress(n,on);
+        n.fitBody();
+        issued.put(n.id,got);
+        g.state.commit("ArmoryIssued",n.id,0,DevCity.TOWN,0,String.join(",",got));
+    }
+    private boolean draw(String id) {
+        int left = armory.getOrDefault(id,0);
+        if (left <= 0) return false;
+        armory.put(id,left-1);
+        return true;
+    }
+    /** Hands the kit back at the base: what is still carried returns to stock; what is gone is recorded as lost. */
+    void returnKit(Npc n) {
+        List<String> got = issued.remove(n.id);
+        if (got == null) return;
+        int lost = 0;
+        for (String id : new LinkedHashSet<>(got)) {
+            int want = Collections.frequency(got,id);
+            if (id.equals(HELMET) || id.equals(VEST)) {
+                if (city.wardrobe.undress(n, id.equals(HELMET) ? "hat" : "outer")) armory.merge(id,1,Integer::sum); else lost++;
+                continue;
+            }
+            var def = rpg.item.Items.find(id);
+            if (def == null) continue;
+            int back = 0;
+            var held = n.eq.get(rpg.item.ItemDef.Slot.MAIN);
+            if (held != null && held.def == def) { n.eq.set(rpg.item.ItemDef.Slot.MAIN,null); back++; }
+            int carried = Math.min(want-back, n.count(def));
+            if (carried > 0) n.takeItems(def, carried);
+            back += Math.max(0,carried);
+            if (back > 0) { g.state.burn(def,back); armory.merge(id,back,Integer::sum); }
+            // spent ammunition is consumption, not loss
+            if (!id.equals(AMMO)) lost += want-back;
+        }
+        n.fitBody();
+        if (lost > 0) { losses += lost; g.state.commit("ArmoryLoss",n.id,0,DevCity.TOWN,0,lost+" item(s) not returned"); }
+        g.state.commit("ArmoryReturned",n.id,0,DevCity.TOWN,0,n.name);
+    }
+
+    private boolean available(Npc n) {
+        // a soldier already in contact with the incident's suspect stays on it (a fight is the assignment, not a competing
+        // duty) unless badly hurt; anyone else needs to be fit and free
+        Long mine = assignments.get(n.id);
+        boolean engaged = mine != null && (n.fightTarget == g.player.id || n.hunt != null && n.hunt.target == g.player.id);
+        return n.alive && (n.hp >= n.maxHp() || engaged && n.hp >= n.maxHp()*0.4f) && !n.asleep() && (n.ragdoll==0 || engaged)
+                && (n.fightTarget==0 || engaged) && (n.hunt==null || engaged)
+                && !g.law.inCustody(n) && n.companionOf==0 && n.goal!=rpg.ai.Brain.Goal.AID
+                && (n.duty==null || (n.duty.kind==Duty.Kind.CORDON || n.duty.kind==Duty.Kind.PURSUE) && Objects.equals(mine,n.duty.incident));
+    }
+
+    private void record(String phase,long incident) {
+        g.state.commit("Emergency"+phase,0,0,DevCity.TOWN,incident,"Military service, "+assignedTo(incident)+" assigned");
+    }
+
+    private boolean authorized(Enforcement.Incident in) {
+        var link=in.links.get(city.me);
+        return in.stars==6 && link!=null && !link.cleared && !link.sources.isEmpty()
+                && link.stage.ordinal()>=Enforcement.Stage.CONFIRMED.ordinal()
+                && city.enforcement.live(in.id,city.me)
+                && switch (in.pursuit) { case PURSUING, CONTAINMENT, SEARCHING -> true; default -> false; };
+    }
+
+    /** Parallel emergencies share a single roster. An assignment belongs to at most one incident. */
+    public void dispatch(Enforcement.Incident top) {
+        List<Enforcement.Incident> cases=new ArrayList<>();
+        if (top!=null && top.stars==6) {
+            for (var incident:city.enforcement.incidents.values()) if (authorized(incident)) cases.add(incident);
+        }
+        var ids=new LinkedHashSet<Long>();
+        for (var incident:cases) ids.add(incident.id);
+        boolean changed=!ids.equals(authorizations);
+        if (!changed && g.time<nextCheck) return;
+        nextCheck=g.time+0.5;
+        contact();
+        garrison();
+        for (long old:authorizations) if (!ids.contains(old)) {
+            record("Recall",old);
+            for (Npc n:posts) if (Objects.equals(assignments.get(n.id),old)) release(n);
+            recalling.add(old);
+        }
+        for (long id:ids) if (!authorizations.contains(id)) {
+            recalling.remove(id);
+            record("Issued",id);
+        }
+        authorizations.clear();
+        authorizations.addAll(ids);
+        int count=cases.isEmpty() ? 0 : limit(living());
+        int reserved=0;
+        List<Npc> ready=new ArrayList<>();
+        var base=DevCity.place("military");
+        boolean nearby=Math.hypot(g.player.x-base.cx(),g.player.z-base.cz())<145;
+        for (Npc n : posts) {
+            if (!n.alive) {
+                if (assignments.containsKey(n.id)) g.state.commit("ServiceCasualty",n.id,0,DevCity.TOWN,assignments.get(n.id),n.name);
+                assignments.remove(n.id); returning.remove(n.id);
+                List<String> kit=issued.remove(n.id);
+                if (kit!=null && !kit.isEmpty()) { losses+=kit.size(); g.state.commit("ArmoryLoss",n.id,0,DevCity.TOWN,0,kit.size()+" item(s) lost with "+n.name); }
+                continue;
+            }
+            boolean essential=reserved++<15;
+            if (!n.loaded && (nearby || n.distTo(g.player)<80)) g.ai.reload(n);
+            if (essential || ready.size()>=count || !available(n) || returning(n.id)) {
+                if (assignments.containsKey(n.id)) release(n);
+                if (returning(n.id)) returnToPost(n);
+                continue;
+            }
+            ready.add(n);
+        }
+        for (var it=recalling.iterator();it.hasNext();) {
+            long incident=it.next();
+            if (!returning.containsValue(incident)) {
+                record("Closed",incident);
+                it.remove();
+            }
+        }
+        if (ready.isEmpty()) return;
+        // Preserve existing teams across readiness changes. Fill vacancies before transferring anyone.
+        Map<Long,List<Npc>> teams=new LinkedHashMap<>();
+        for (var in:cases) teams.put(in.id,new ArrayList<>());
+        List<Npc> free=new ArrayList<>();
+        for (Npc n:ready) {
+            var team=teams.get(assignments.get(n.id));
+            if (team==null) free.add(n);
+            else team.add(n);
+        }
+        int ceiling=(ready.size()+cases.size()-1)/cases.size();
+        for (var team:teams.values()) while (team.size()>ceiling) free.add(team.removeLast());
+        for (Npc n:free) Collections.min(teams.values(),Comparator.comparingInt(List::size)).add(n);
+        // With an uneven split, move only the minimum needed to keep loads within one.
+        for (var team:teams.values()) while (team.size()<ready.size()/cases.size()) {
+            var largest=Collections.max(teams.values(),Comparator.comparingInt(List::size));
+            team.add(largest.removeLast());
+        }
+        for (var in:cases) assign(in,teams.get(in.id));
+    }
+
+    /**
+     * An incident's soldiers, in fire teams of four (two pairs) in a stable order: the first team and every other one
+     * after it advance on the last known position by bounding overwatch, one pair moving while the other covers; the
+     * rest hold a containment ring around it. Nothing here reads where the suspect is: only the incident's last contact.
+     */
+    private void assign(Enforcement.Incident in,List<Npc> team) {
+        team.sort(Comparator.comparingLong(n -> n.id));
+        int teams = (team.size()+TEAM-1)/TEAM;
+        List<Npc> ring = new ArrayList<>();
+        // (Command) a building the suspect was last seen in is the soldiers' to clear: once the first assault team is
+        // close, it takes the building from SWAT (who hold the perimeter) and clears it by its own doctrine
+        List<Long> entry = new ArrayList<>();
+        var building = in.pursuit == Enforcement.Pursuit.SEARCHING ? city.enforcement.buildingAt(in.lastX, in.lastZ) : null;
+        var sweep = city.enforcement.sweeps.get(in.id);
+        // a building SWAT has been through while the suspect is still believed inside is cleared again, the soldiers' way;
+        // one the soldiers have cleared themselves is not
+        if (building != null && !(sweep != null && sweep.done && sweep.force == Command.Force.MILITARY && sweep.place.equals(building.id))) {
+            float[] door = city.enforcement.entrance(building);
+            // the entry team: the soldiers nearest the door (a team's worth), those already on it first
+            List<Npc> byDoor = new ArrayList<>();
+            for (Npc n : team) if (n.alive && n.fightTarget!=g.player.id) byDoor.add(n);
+            byDoor.sort(Comparator.comparingDouble((Npc n) -> n.duty != null && n.duty.kind == rpg.ai.Duty.Kind.CLEAR && n.duty.incident == in.id ? -1 : Math.hypot(n.x-door[0], n.z-door[1])).thenComparingLong(n -> n.id));
+            for (int i=0;i<Math.min(TEAM,byDoor.size());i++) entry.add(byDoor.get(i).id);
+            boolean close = false;
+            for (long id : entry) if (g.actor(id) instanceof Npc s && Math.hypot(s.x-door[0], s.z-door[1]) < 35) close = true;
+            if (!close && !(sweep != null && sweep.force == Command.Force.MILITARY)) entry.clear();
+        }
+        for (int i=0;i<team.size();i++) {
+            Npc n=team.get(i);
+            int ft=i/TEAM;
+            boolean assault = teams==1 || ft%2==0;
+            if (!n.loaded) g.ai.reload(n);
+            Long prior=assignments.put(n.id,in.id);
+            if (!Objects.equals(prior,in.id) && assignedTo(in.id)==1) record("Active",in.id);
+            issue(n);
+            if (entry.contains(n.id)) continue;   // clearing the building (below)
+            if (!assault) { ring.add(n); continue; }
+            advance(in,n,ft,(i%TEAM)/2,team.subList(ft*TEAM,Math.min(team.size(),ft*TEAM+TEAM)));
+        }
+        if (!entry.isEmpty()) city.enforcement.sweep(in, building, entry);
+        for (int sector=0;sector<ring.size();sector++) {
+            Npc n=ring.get(sector);
+            if (n.fightTarget==g.player.id) continue;
+            double a=2*Math.PI*sector/ring.size();
+            // the ring at 22 m where there is open ground for it, closer or wider where buildings or the map's edge are
+            float[] at = null;
+            for (float r : new float[]{22, 16, 30, 11}) if (at==null) at = city.enforcement.openGround(in.lastX+(float)Math.cos(a)*r,in.lastZ+(float)Math.sin(a)*r,8);
+            if (at==null) { release(n); continue; }
+            if (n.duty==null || n.duty.kind!=Duty.Kind.CORDON || n.duty.incident!=in.id || Math.hypot(n.duty.x-at[0],n.duty.z-at[1])>5) {
+                n.duty=new Duty(Duty.Kind.CORDON,in.id,at[0],at[1],(float)Math.atan2(at[0]-in.lastX,at[1]-in.lastZ),
+                        true,g.time+5,"emergency support");
+                n.nextThink=0;
+            } else n.duty.until=g.time+5;
+        }
+    }
+
+    /** One soldier of an assault team: moving with their pair toward the last known position, or covering the other pair. */
+    private void advance(Enforcement.Incident in,Npc n,int ft,int pair,List<Npc> mates) {
+        if (n.fightTarget==g.player.id) return;
+        String key=in.id+":"+ft;
+        int moving=bound.getOrDefault(key,0);
+        // the moving pair set (both arrived, or stalled ten seconds): the other pair goes
+        boolean set=true;
+        for (int j=0;j<mates.size();j++) {
+            Npc m=mates.get(j);
+            if ((j/2)!=moving || !m.alive) continue;
+            if (m.duty==null || m.duty.kind!=Duty.Kind.PURSUE || !m.duty.arrived()) set=false;
+        }
+        double since=boundSince.getOrDefault(key,g.time);
+        boundSince.putIfAbsent(key,g.time);
+        if (set || g.time-since>10) {
+            moving=1-moving; bound.put(key,moving); boundSince.put(key,g.time);
+            for (int j=0;j<mates.size();j++) if ((j/2)==moving && mates.get(j).alive && mates.get(j).duty!=null && mates.get(j).duty.kind==Duty.Kind.PURSUE) mates.get(j).duty.arrivedAt=-1;
+            Npc lead=mates.isEmpty() ? null : mates.get(Math.min(mates.size()-1,moving*2));
+            if (lead!=null && lead.alive && lead.speech==null) g.ai.say(lead,(lead.id&1)==0 ? "Moving!" : "Bounding!");
+            Npc cover=mates.isEmpty() ? null : mates.get(Math.min(mates.size()-1,(1-moving)*2));
+            if (cover!=null && cover.alive && cover.speech==null) g.ai.say(cover,(cover.id&1)==0 ? "Covering!" : "Set!");
+        }
+        float face=(float)Math.atan2(-(in.lastX-n.x),-(in.lastZ-n.z));
+        boolean mover=pair==moving;
+        float tx=n.x,tz=n.z;
+        if (mover) {
+            float dx=in.lastX-n.x,dz=in.lastZ-n.z,d=(float)Math.hypot(dx,dz);
+            float step=Math.min(BOUND,Math.max(0,d-3));
+            // a wedge: each soldier a couple of metres off the axis, the pairs on opposite sides
+            float side=((n.id&1)==0?1:-1)*(1.5f+pair);
+            float ux=d<0.01f?0:dx/d,uz=d<0.01f?0:dz/d;
+            tx=n.x+ux*step-uz*side; tz=n.z+uz*step+ux*side;
+            float[] at=city.enforcement.openGround(tx,tz,4);
+            if (at!=null) { tx=at[0]; tz=at[1]; }
+        }
+        Duty d=n.duty;
+        if (d==null || d.kind!=Duty.Kind.PURSUE || d.incident!=in.id || mover && !d.arrived() && Math.hypot(d.x-tx,d.z-tz)>4) {
+            n.duty=new Duty(Duty.Kind.PURSUE,in.id,tx,tz,face,true,g.time+5,mover?"advancing on the last known position":"covering the advance");
+            if (!mover) n.duty.arrivedAt=g.time;
+            n.nextThink=0;
+        } else { d.until=g.time+5; d.faceYaw=face; }
+    }
+
+    /**
+     * Twice a second, for every deployed soldier: a suspect in plain sight is reported to the incident (last position and
+     * time, which every unit on it then works from) and called out. Force follows the ordinary permitted-action rules:
+     * someone armed, shooting or attacking is engaged with the rifle; anyone else is held at gunpoint and the police are
+     * asked to come and take custody - soldiers have no arrest powers of their own.
+     */
+    private void contact() {
+        var p=g.player;
+        if (!p.alive || g.law.inCustody(p)) return;
+        for (Npc n:posts) {
+            Long incident=assignments.get(n.id);
+            if (incident==null || !n.alive || !n.loaded || n.ragdoll!=0) continue;
+            var in=city.enforcement.incidents.get(incident);
+            if (in==null || n.distTo(p)>SIGHT || !g.ai.canSee(n,p)) continue;
+            // each soldier calls it when they acquire the suspect (not again while they keep them in sight)
+            boolean fresh=g.time-sightedAt.getOrDefault(n.id,-99.0)>2;
+            sightedAt.put(n.id,g.time);
+            in.lastX=p.x; in.lastZ=p.z; in.lastContact=g.time;
+            if (fresh) { contacts++; if (n.speech==null) g.ai.say(n,(n.id&1)==0 ? "Contact front!" : "Eyes on the suspect!"); }
+            boolean threat=city.policeArms.lethal(p) || city.policeArms.firedRecently(p)
+                    || n.cs.lastAttacker==p.id && g.time-n.cs.lastHurt<20;
+            if (!threat) for (Npc m:posts) if (m!=n && m.alive && m.cs.lastAttacker==p.id && g.time-m.cs.lastHurt<20 && Objects.equals(assignments.get(m.id),incident)) { threat=true; break; }
+            if (threat) {
+                if (n.fightTarget!=p.id || !n.provokedBy(p.id,g.time)) { g.ai.provoked(n,p); engagements++; }
+                else n.provokedUntil=Math.max(n.provokedUntil,g.time+20);
+                city.policeArms.ready(n,p);
+                continue;
+            }
+            // covered: rifle up, the order given, the police called for the arrest
+            city.policeArms.ready(n,p);
+            float face=(float)Math.atan2(-(p.x-n.x),-(p.z-n.z));
+            n.duty=new Duty(Duty.Kind.CORDON,incident,n.x,n.z,face,false,g.time+3,"holding the suspect for the police");
+            n.duty.arrivedAt=g.time;
+            n.watchTarget=p.id; n.watchUntil=g.time+3;
+            if (g.time-n.lastSaid("Get on the ground!")>8 && g.time-n.lastSaid("Hands! Show me your hands!")>8)
+                g.ai.say(n,(n.id&1)==0 ? "Get on the ground!" : "Hands! Show me your hands!");
+            if (g.time-custodyCall.getOrDefault(incident,-99.0)>20) {
+                custodyCall.put(incident,g.time);
+                city.enforcement.respond(incident,p.x,p.z,"soldiers holding a suspect");
+            }
+        }
+    }
+
+    private void release(Npc n) {
+        if (!assignments.containsKey(n.id)) return;
+        if (n.duty!=null && (n.duty.kind==Duty.Kind.CORDON || n.duty.kind==Duty.Kind.PURSUE) && Objects.equals(assignments.get(n.id),n.duty.incident)) n.duty=null;
+        // the authorization is what allowed the pursuit: without it the fight and the search end with it
+        if (n.fightTarget==g.player.id) g.ai.calm(n);
+        if (n.hunt!=null && n.hunt.target==g.player.id) n.hunt=null;
+        returning.put(n.id,assignments.remove(n.id));
+        n.nextThink=0;
+    }
+
+    private void returnToPost(Npc n) {
+        long incident=returning.get(n.id);
+        Duty d=n.duty;
+        if (d!=null && d.kind!=Duty.Kind.RETURN_POST) return;
+        if (n.hp<n.maxHp()*0.6f || n.ragdoll!=0 || n.fightTarget!=0 || n.hunt!=null || n.asleep() || g.law.inCustody(n)
+                || n.companionOf!=0 || n.goal==rpg.ai.Brain.Goal.AID) {
+            if (d!=null) n.duty=null;
+            return;
+        }
+        // home to their own post (the garrison sets the next activity once they are back)
+        n.postX = n.routine.postX; n.postZ = n.routine.postZ; n.postY = n.routine.postY;
+        if (Math.hypot(n.x-n.postX,n.z-n.postZ)<1.6 && Math.abs(n.y-n.postY)<1.5) {
+            returning.remove(n.id);
+            n.duty=null;
+            n.nextThink=0;
+            returnKit(n);
+            g.state.commit("ServiceReturned",n.id,0,n.homeJurisdiction,incident,n.name);
+            return;
+        }
+        if (!n.loaded) g.ai.reload(n);
+        if (d==null || d.incident!=incident) {
+            n.duty=new Duty(Duty.Kind.RETURN_POST,incident,n.postX,n.postZ,0,false,g.time+5,"returning to base");
+            n.duty.y=n.postY;
+            n.nextThink=0;
+        } else d.until=g.time+5;
+    }
+
+    // ------------------------------------------------------------------ the garrison
+    /**
+     * (gamefixes: the soldiers stood idle on a grid) life on the base for everyone not deployed or returning: two
+     * privates keep the gate; four walk the perimeter in pairs, waypoint to waypoint; the General and the Captains hold
+     * their posts. Everyone else musters on their own post morning and after lunch, eats in the barracks at noon and at
+     * six, and between times works a rotation in forty-minute blocks: drill on their post, a perimeter round, barracks
+     * duty or the yard. The activity is a post the ordinary routine walks them to - nothing is placed.
+     */
+    private double nextGarrison;
+    /** What each soldier is doing on the base (for the checks and the inspector), and each patroller's next waypoint. */
+    public final Map<Long,String> activity = new LinkedHashMap<>();
+    private final Map<Long,Integer> waypoint = new HashMap<>();
+    static final String[] ROTATION = {"drill", "rounds", "barracks", "yard"};
+
+    void garrison() {
+        if (g.time < nextGarrison) return;
+        nextGarrison = g.time + 0.5;
+        var base = DevCity.place("military");
+        if (!base.has("gate0")) return;
+        double hour = g.state.hourOfDay();
+        int patrolPoints = 0; while (base.has("patrol"+patrolPoints)) patrolPoints++;
+        for (int i=0; i<posts.size(); i++) {
+            Npc n = posts.get(i);
+            if (!n.alive || assignments.containsKey(n.id) || returning.containsKey(n.id) || n.duty!=null || n.fightTarget!=0 || n.hunt!=null
+                    || n.ragdoll!=0 || g.law.inCustody(n) || n.routine==null) continue;
+            String act = activityFor(i, hour);
+            float[] at;
+            switch (act) {
+                case "gate" -> at = base.point("gate"+(i%2));
+                case "patrol", "rounds" -> {
+                    int w = waypoint.getOrDefault(n.id, (i*3) % patrolPoints);
+                    float[] p = base.point("patrol"+w);
+                    if (Math.hypot(n.x-p[0], n.z-p[2]) < 1.8) { w = (w+1) % patrolPoints; waypoint.put(n.id, w); p = base.point("patrol"+w); }
+                    else waypoint.putIfAbsent(n.id, w);
+                    at = p;
+                }
+                case "barracks", "mess" -> at = base.point("bunk"+((i+(act.equals("mess")?7:0))%52));
+                case "yard" -> at = base.point("yard"+(i%12));
+                default -> at = new float[]{n.routine.postX, n.routine.postY, n.routine.postZ};
+            }
+            String was = activity.put(n.id, act);
+            if (at[0]!=n.postX || at[2]!=n.postZ) {
+                n.postX = n.dutyX = at[0]; n.postZ = n.dutyZ = at[2]; n.postY = at[1];
+                if (!act.equals(was)) n.nextThink = 0;
+            }
+        }
+    }
+    /** What soldier i is doing at this hour (off-shift hours leave them to the ordinary routine: the bunk, a meal). */
+    static String activityFor(int i, double hour) {
+        if (i==18 || i==19) return "gate";
+        if (i>=20 && i<=23) return "patrol";
+        if (i<3) return "post";
+        if (hour>=7.5 && hour<8.5 || hour>=13 && hour<13.5) return "post";
+        if (hour>=12 && hour<13 || hour>=18 && hour<19) return "mess";
+        if (hour<6.5 || hour>=22) return "barracks";
+        int block = (int) Math.floor(hour * 60 / 40);
+        String r = ROTATION[Math.floorMod(i + block, ROTATION.length)];
+        return r.equals("drill") ? "post" : r;
+    }
+
+    public Map<String,Object> save() {
+        List<Object> pairs=new ArrayList<>();
+        assignments.forEach((unit,id)->pairs.add(List.of(unit,id)));
+        List<Object> trips=new ArrayList<>();
+        returning.forEach((unit,id)->trips.add(List.of(unit,id)));
+        Map<String,Object> kits=new LinkedHashMap<>();
+        issued.forEach((unit,list)->kits.put(String.valueOf(unit),new ArrayList<>(list)));
+        Map<String,Object> m=new LinkedHashMap<>(Map.of("incidents",new ArrayList<>(authorizations),"units",pairs,
+                "returning",new ArrayList<>(returning.keySet()),"trips",trips,"recalling",new ArrayList<>(recalling)));
+        m.put("armory",new LinkedHashMap<>(armory));
+        m.put("issued",kits);
+        m.put("losses",losses);
+        return m;
+    }
+    public void load(Map<String,Object> m) {
+        authorizations.clear(); assignments.clear();
+        if (m.get("incidents") instanceof List<?> ids) for (Object id:ids) authorizations.add(((Number)id).longValue());
+        nextCheck=0;
+        returning.clear();
+        recalling.clear();
+        if (m.get("recalling") instanceof List<?> pending) for (Object id:pending) recalling.add(((Number)id).longValue());
+        Set<Long> roster=new LinkedHashSet<>();
+        for (Npc n : posts) {
+            roster.add(n.id);
+            city.money.openResident(n.id,n.name);
+            if (n.duty!=null && (n.duty.kind==Duty.Kind.CORDON || n.duty.kind==Duty.Kind.PURSUE)) n.duty=null;
+        }
+        if (m.get("units") instanceof List<?> rows) for (Object row:rows) {
+            var pair=(List<?>)row;
+            long unit=((Number)pair.get(0)).longValue();
+            long incident=((Number)pair.get(1)).longValue();
+            if (roster.contains(unit) && authorizations.contains(incident)) assignments.put(unit,incident);
+        }
+        if (m.get("trips") instanceof List<?> trips) {
+            for (Object row:trips) {
+                var pair=(List<?>)row;
+                long unit=((Number)pair.get(0)).longValue();
+                if (roster.contains(unit)) returning.put(unit,((Number)pair.get(1)).longValue());
+            }
+        } else if (m.get("returning") instanceof List<?> ids) {
+            for (Object id:ids) if (roster.contains(((Number)id).longValue())) returning.put(((Number)id).longValue(),0L);
+        }
+        assignments.keySet().removeAll(returning.keySet());
+        if (m.get("armory") instanceof Map<?,?> stock) { armory.clear(); stock.forEach((k,v)->armory.put(String.valueOf(k),((Number)v).intValue())); }
+        issued.clear();
+        if (m.get("issued") instanceof Map<?,?> kits) kits.forEach((k,v)->{
+            long unit=Long.parseLong(String.valueOf(k));
+            if (!roster.contains(unit) || !(v instanceof List<?> l)) return;
+            List<String> got=new ArrayList<>(); for (Object o:l) got.add(String.valueOf(o));
+            issued.put(unit,got);
+            if (g.actor(unit) instanceof Npc n) { var on=duty(false); if (got.contains(HELMET)) on.put("hat",HELMET); if (got.contains(VEST)) on.put("outer",VEST); city.wardrobe.dress(n,on); n.fitBody(); }
+        });
+        if (m.get("losses") instanceof Number lost) losses=lost.longValue();
+        for (Npc n:posts) if (n.duty!=null && n.duty.kind==Duty.Kind.RETURN_POST
+                && !Objects.equals(returning.get(n.id),n.duty.incident)) n.duty=null;
+    }
+}

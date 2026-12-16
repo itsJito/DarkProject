@@ -1,0 +1,494 @@
+{
+ "_about": "(0.4.2, gamefixes: the audio configured to each place and situation instead of playing everything everywhere) What is heard where. The ambience bed is one loop whose level follows the place (rpg.audio.Soundscape: the city, the woods, the open meadow, indoors, underground), the hour, the roof overhead and the ground underfoot; 'music.undergroundDepth' is how far below the ground's top (cells) counts as underground.",
+ "music": {
+  "undergroundDepth": 4
+ },
+ "ambience": {
+  "file": "outdoorambience.ogg",
+  "fade": 2.5,
+  "town": {
+   "day": 0.42,
+   "night": 0.2
+  },
+  "farmland": {
+   "day": 0.36,
+   "night": 0.16
+  },
+  "wood": {
+   "day": 0.3,
+   "night": 0.14
+  },
+  "open": {
+   "day": 0.24,
+   "night": 0.12
+  },
+  "barren": {
+   "day": 0.06,
+   "night": 0.04
+  },
+  "coast": {
+   "day": 0.16,
+   "night": 0.1
+  },
+  "indoors": 0.35,
+  "underground": 0.0
+ },
+ "weather": {
+  "_about": "(0.4.7, gamefixes: every weather polished) the weather heard: looped beds (sounds/elements: real recordings cut into seamless loops by work/gen47/hqsnd/build_sounds.py, sources in sounds/CREDITS.txt) each brought up by the part of the weather it follows ('rain', 'wind', 'hail', 'snow', 'sand', 'drift', 'storm', or two multiplied: 'snow*wind') - silent below 'from', full at 'full', and faded out again from 'fadeFrom' to 'fadeTo' where a heavier bed takes over; 'gain' is its loudness when full. Under a roof every bed is heard at 'indoors' (the rain on the roof), underground at 'underground'; each eases to its level over 'fade' seconds. (0.4.8) The rain is a wash over the land (the beds: light rain in a wood under rain on leaves; a downpour on leaves), a 'roof' bed of rain drumming overhead heard only under a roof (the open air's beds are dulled through the walls by the mixer), and 'drops': single recorded drops scattered round the listener, 'rate' a second at full rain between 'near' and 'far' metres, each on what it lands on ('surfaces': its files, 'gain', 'pitch', or 'as' another surface's bank) and heard within 'range'.",
+  "fade": 1.5,
+  "indoors": 0.55,
+  "underground": 0.0,
+  "beds": {
+   "rain_light": {
+    "file": "elements/rain_light.ogg",
+    "follows": "rain",
+    "from": 0.03,
+    "full": 0.3,
+    "fadeFrom": 0.5,
+    "fadeTo": 0.85,
+    "gain": 0.5
+   },
+   "rain_heavy": {
+    "file": "elements/rain_heavy.ogg",
+    "follows": "rain",
+    "from": 0.35,
+    "full": 0.95,
+    "gain": 0.6
+   },
+   "wind_soft": {
+    "file": "elements/wind_soft.ogg",
+    "follows": "wind",
+    "from": 0.12,
+    "full": 0.42,
+    "fadeFrom": 0.75,
+    "fadeTo": 1.15,
+    "gain": 0.3
+   },
+   "wind_gale": {
+    "file": "elements/wind_gale.ogg",
+    "follows": "wind",
+    "from": 0.6,
+    "full": 1.3,
+    "gain": 0.55
+   },
+   "hail": {
+    "file": "elements/hail.ogg",
+    "follows": "hail",
+    "from": 0.05,
+    "full": 0.6,
+    "gain": 0.55
+   },
+   "blizzard": {
+    "file": "elements/blizzard.ogg",
+    "follows": "snow*wind",
+    "from": 0.35,
+    "full": 1.1,
+    "gain": 0.5
+   },
+   "sand": {
+    "file": "elements/sand.ogg",
+    "follows": "sand",
+    "from": 0.05,
+    "full": 0.7,
+    "gain": 0.5
+   },
+   "rain_roof": {
+    "file": "elements/rain_roof.ogg",
+    "follows": "rain",
+    "from": 0.03,
+    "full": 0.8,
+    "gain": 0.5,
+    "roof": true
+   }
+  },
+  "drops": {
+   "rate": 24,
+   "near": 1.2,
+   "far": 9,
+   "range": 16,
+   "gain": 0.45,
+   "surfaces": {
+    "stone": {
+     "files": [
+      "elements/drops/drop_stone_1.ogg",
+      "elements/drops/drop_stone_2.ogg",
+      "elements/drops/drop_stone_3.ogg",
+      "elements/drops/drop_stone_4.ogg",
+      "elements/drops/drop_stone_5.ogg",
+      "elements/drops/drop_stone_6.ogg"
+     ],
+     "gain": 0.9
+    },
+    "water": {
+     "files": [
+      "elements/drops/drop_water_1.ogg",
+      "elements/drops/drop_water_2.ogg",
+      "elements/drops/drop_water_3.ogg",
+      "elements/drops/drop_water_4.ogg",
+      "elements/drops/drop_water_5.ogg",
+      "elements/drops/drop_water_6.ogg",
+      "elements/drops/drop_water_7.ogg",
+      "elements/drops/drop_water_8.ogg",
+      "elements/drops/drop_water_9.ogg"
+     ],
+     "gain": 0.8
+    },
+    "leaf": {
+     "files": [
+      "elements/drops/drop_leaf_1.ogg",
+      "elements/drops/drop_leaf_2.ogg",
+      "elements/drops/drop_leaf_3.ogg",
+      "elements/drops/drop_leaf_4.ogg",
+      "elements/drops/drop_leaf_5.ogg",
+      "elements/drops/drop_leaf_6.ogg"
+     ],
+     "gain": 0.7,
+     "pitch": 1.1
+    },
+    "roof": {
+     "files": [
+      "elements/drops/drop_roof_1.ogg",
+      "elements/drops/drop_roof_2.ogg",
+      "elements/drops/drop_roof_3.ogg",
+      "elements/drops/drop_roof_4.ogg",
+      "elements/drops/drop_roof_5.ogg",
+      "elements/drops/drop_roof_6.ogg",
+      "elements/drops/drop_roof_7.ogg"
+     ],
+     "gain": 0.85
+    },
+    "soft": {
+     "as": "leaf",
+     "gain": 0.35,
+     "pitch": 0.7
+    }
+   }
+  }
+ },
+ "footsteps": {
+  "_about": "(0.4.6, gamefixes: foley to match every material, in time with the feet, quieter) what a footfall on each kind of ground sounds like: one or more layers (a recorded bank, its share of the step's loudness, its pitch), played together. 'feet' is the people's overall loudness (and how much harder a running foot lands); 'hooves' the same for a horse, whose shod hooves ring on stone and drum on wood. 'wading' is laid over any step in water up to the shins; 'snowCover' over open ground the snow has settled on.",
+  "feet": {
+   "gain": 0.09,
+   "force": 0.17,
+   "range": 15
+  },
+  "hooves": {
+   "gain": 0.16,
+   "force": 0.2,
+   "range": 26,
+   "pitch": 0.78
+  },
+  "surfaces": {
+   "grass": [
+    {
+     "bank": "step.grass",
+     "gain": 1.0,
+     "pitch": 1.0
+    }
+   ],
+   "earth": [
+    {
+     "bank": "step.earth",
+     "gain": 1.0,
+     "pitch": 1.0
+    }
+   ],
+   "mud": [
+    {
+     "bank": "step.earth",
+     "gain": 0.9,
+     "pitch": 0.8
+    },
+    {
+     "bank": "step.water",
+     "gain": 0.35,
+     "pitch": 0.75
+    }
+   ],
+   "sand": [
+    {
+     "bank": "step.earth",
+     "gain": 0.55,
+     "pitch": 1.18
+    },
+    {
+     "bank": "step.cloth",
+     "gain": 0.45,
+     "pitch": 0.85
+    }
+   ],
+   "gravel": [
+    {
+     "bank": "step.stone",
+     "gain": 0.6,
+     "pitch": 0.9
+    },
+    {
+     "bank": "step.earth",
+     "gain": 0.6,
+     "pitch": 1.2
+    }
+   ],
+   "stone": [
+    {
+     "bank": "step.stone",
+     "gain": 1.0,
+     "pitch": 1.0
+    }
+   ],
+   "wood": [
+    {
+     "bank": "step.wood",
+     "gain": 1.0,
+     "pitch": 1.0
+    }
+   ],
+   "cloth": [
+    {
+     "bank": "step.cloth",
+     "gain": 1.0,
+     "pitch": 1.0
+    }
+   ],
+   "straw": [
+    {
+     "bank": "step.grass",
+     "gain": 0.7,
+     "pitch": 1.12
+    },
+    {
+     "bank": "step.cloth",
+     "gain": 0.4,
+     "pitch": 1.25
+    }
+   ],
+   "leaves": [
+    {
+     "bank": "step.grass",
+     "gain": 0.85,
+     "pitch": 1.2
+    },
+    {
+     "bank": "step.cloth",
+     "gain": 0.3,
+     "pitch": 1.4
+    }
+   ],
+   "snow": [
+    {
+     "bank": "step.snow",
+     "gain": 1.0,
+     "pitch": 1.0
+    }
+   ],
+   "ice": [
+    {
+     "bank": "step.stone",
+     "gain": 0.8,
+     "pitch": 1.35
+    }
+   ],
+   "metal": [
+    {
+     "bank": "step.stone",
+     "gain": 0.55,
+     "pitch": 1.05
+    },
+    {
+     "bank": "step.metal",
+     "gain": 0.3,
+     "pitch": 1.3
+    }
+   ],
+   "glass": [
+    {
+     "bank": "step.stone",
+     "gain": 0.7,
+     "pitch": 1.25
+    },
+    {
+     "bank": "step.metal",
+     "gain": 0.15,
+     "pitch": 1.6
+    }
+   ],
+   "coal": [
+    {
+     "bank": "step.stone",
+     "gain": 0.6,
+     "pitch": 0.85
+    },
+    {
+     "bank": "step.earth",
+     "gain": 0.5,
+     "pitch": 0.9
+    }
+   ],
+   "water": [
+    {
+     "bank": "step.water",
+     "gain": 0.9,
+     "pitch": 1.0
+    }
+   ]
+  },
+  "hoofSurfaces": {
+   "stone": [
+    {
+     "bank": "step.stone",
+     "gain": 0.9,
+     "pitch": 0.75
+    },
+    {
+     "bank": "step.metal",
+     "gain": 0.45,
+     "pitch": 0.9
+    }
+   ],
+   "gravel": [
+    {
+     "bank": "step.stone",
+     "gain": 0.7,
+     "pitch": 0.7
+    },
+    {
+     "bank": "step.earth",
+     "gain": 0.7,
+     "pitch": 0.85
+    }
+   ],
+   "wood": [
+    {
+     "bank": "step.wood",
+     "gain": 1.0,
+     "pitch": 0.7
+    },
+    {
+     "bank": "step.plank",
+     "gain": 0.5,
+     "pitch": 0.8
+    }
+   ],
+   "metal": [
+    {
+     "bank": "step.metal",
+     "gain": 0.7,
+     "pitch": 0.85
+    }
+   ]
+  },
+  "wading": {
+   "bank": "step.water",
+   "gain": 0.75,
+   "pitch": 1.0
+  },
+  "snowCover": {
+   "bank": "step.snow",
+   "gain": 0.8,
+   "pitch": 1.0
+  }
+ },
+ "_voices": "(0.4.7, gamefixes: animals such as cows were too loud) each animal call's loudness (x the call's own), how far it carries (m) and the least time (s) between two idle calls of that kind heard anywhere about the player - a herd lows now and then, not all the time",
+ "voices": {
+  "_default": {
+   "volume": 0.6,
+   "reach": 26,
+   "gap": 6
+  },
+  "animal.cow": {
+   "volume": 0.28,
+   "reach": 20,
+   "gap": 18
+  },
+  "animal.pig": {
+   "volume": 0.4,
+   "reach": 16,
+   "gap": 12
+  },
+  "animal.chicken": {
+   "volume": 0.32,
+   "reach": 14,
+   "gap": 8
+  },
+  "animal.rooster": {
+   "volume": 0.45,
+   "reach": 30,
+   "gap": 40
+  },
+  "animal.sheep": {
+   "volume": 0.35,
+   "reach": 18,
+   "gap": 14
+  },
+  "animal.horse": {
+   "volume": 0.45,
+   "reach": 20,
+   "gap": 16
+  },
+  "animal.duck": {
+   "volume": 0.35,
+   "reach": 16,
+   "gap": 8
+  },
+  "animal.dog": {
+   "volume": 0.5,
+   "reach": 26,
+   "gap": 8
+  },
+  "animal.cat": {
+   "volume": 0.4,
+   "reach": 12,
+   "gap": 15
+  },
+  "animal.deer": {
+   "volume": 0.45,
+   "reach": 20,
+   "gap": 10
+  },
+  "animal.wolf": {
+   "volume": 0.7,
+   "reach": 40,
+   "gap": 12
+  },
+  "animal.coyote": {
+   "volume": 0.6,
+   "reach": 36,
+   "gap": 14
+  },
+  "animal.bear": {
+   "volume": 0.8,
+   "reach": 34,
+   "gap": 10
+  },
+  "animal.dire_wolf": {
+   "volume": 0.85,
+   "reach": 44,
+   "gap": 12
+  },
+  "animal.goat": {
+   "volume": 0.45,
+   "reach": 22,
+   "gap": 9
+  },
+  "animal.moose": {
+   "volume": 0.7,
+   "reach": 45,
+   "gap": 16
+  },
+  "animal.bison": {
+   "volume": 0.6,
+   "reach": 32,
+   "gap": 10
+  },
+  "animal.alligator": {
+   "volume": 0.6,
+   "reach": 30,
+   "gap": 14
+  },
+  "animal.snake": {
+   "volume": 0.5,
+   "reach": 12,
+   "gap": 8
+  }
+ }
+}

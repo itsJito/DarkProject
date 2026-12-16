@@ -1,0 +1,188 @@
+DarkProject - where the sounds come from
+
+ui/, ui/city/, voice/, outdoorambience.ogg
+    The game's own recordings (supplied with the project's assets). The only recorded human voices the game uses are
+    voice/ - the death cries, male and female; hurt sounds are the opening moment of the same recordings.
+
+foley/footstep_*, foley/impact* (the glass impacts are no longer used)
+    "Impact Sounds" 1.0 by Kenney (www.kenney.nl) - Creative Commons Zero (CC0), public domain.
+
+foley/ (beltHandle, book*, chop, cloth*, creak*, door*, drawKnife*, dropLeather, footstep00-09, handle*, knifeSlice*, metal*)
+    "RPG Audio" by Kenney (www.kenney.nl) - Creative Commons Zero (CC0), public domain.
+
+sfx/
+    "80 CC0 RPG SFX" by rubberduck (opengameart.org/content/80-cc0-rpg-sfx) - Creative Commons Zero (CC0).
+
+swish/
+    "Swishes Sound Pack" (opengameart.org/content/swishes-sound-pack) - Creative Commons Zero (CC0).
+
+animal/ (cow_*, cow_field, hens_lay, henhouse, hen_lays, hen_annoyed, rooster_*, pig_*, horse_*, sheep_*, dog_*, cat_*)
+    BigSoundBank by Joseph Sardin (bigsoundbank.com) - Creative Commons Zero (CC0), public domain. Sound numbers 2386, 2383,
+    2385, 2382, 0546, 0978, 0282, 0976, 0453, 0283, 0440, 1659, 1658, 1691, 1692, 1693, 1543, 1215, 0863, 0284, 1542, 1541,
+    0460, 2343, 2344, 2345, 2348, 2349, 2955, 0682, 0288, 1890, 0494, 1901, 1887, 1881, 0276.
+
+animal/wolf_howl_1-2.ogg
+    "Wolf Howls Near Passing Car" (a single wolf), Yellowstone sound library, NPS & MSU Acoustic Atlas / Jennifer Jerrett
+    (nps.gov/yell) - public domain (US National Park Service). Two howls cut out, the car's rumble filtered away.
+
+animal/bear_vocal.mp3, animal/bear_roar.mp3
+    Yellowstone sound library, NPS & MSU Acoustic Atlas / Jennifer Jerrett (Wikimedia Commons) - public domain (US National Park Service).
+
+animal/coyotes_pack.ogg
+    "Pack of coyotes howling" by Rybkovich (Wikimedia Commons, File:Pack_of_coyotes_howling.ogg) - Creative Commons
+    Attribution-ShareAlike 4.0 (CC BY-SA 4.0). Credit required; the game cuts it into single calls at load time.
+
+animal/fox_death*.ogg
+    The game's own recordings (supplied with the project's assets).
+
+archery/arrow_wood_*, arrow_stone_*, arrow_dirt_*, arrow_metal_*, arrow_flesh_* (arrow_0N)
+combat/swordhit_*, fleshimp_*, fleshstab_*, shield_wood_*, shield_metal_*, jav_attack_*
+    Wildfire Games, recorded weapon sounds from 0 A.D. (binaries/data/mods/public/audio/attack/weapon and attack/impact).
+    Creative Commons Attribution-ShareAlike 3.0 (attribution and share-alike apply to these audio files).
+    Original author: Wildfire Games, https://www.wildfiregames.com/
+    Downloaded unchanged from https://github.com/0ad/0ad/tree/master/binaries/data/mods/public/audio/attack
+    (arrow_flesh_0N.ogg is impact/arrow_0N.ogg renamed).
+    License/provenance: https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt
+    https://creativecommons.org/licenses/by-sa/3.0/ ; full text in archery/CC-BY-SA-3.0.txt.
+
+archery/crossbow_*, crossbow_cock_*, crossbow_load_*, longbow_shoot_*, recurve_shoot_*, bow_draw_*, recurve_draw_*, nock_*,
+arrow_pass_*, bolt_pass_*; combat/swing_*, draw_*, sheath_*
+    "Medieval sound effects - Weapon Textures" by Ben Jaszczak & Brian Nelson (opengameart.org/node/146862) - Creative
+    Commons Zero (CC0), public domain. The 192 kHz multi-take recordings were cut into single takes, resampled to
+    44.1 kHz and peak-levelled; nothing else was changed.
+
+glass/break_1.ogg, break_2.ogg, break_3.ogg
+    Glass breaking recordings by cmusounddesign (freesound 71947), Tomlija (freesound 97669) and lsprice (freesound 88808).
+    Creative Commons Attribution 3.0 (CC BY 3.0).
+    Downloaded unchanged as default_break_glass.1-3.ogg from Minetest Game:
+    https://github.com/minetest/minetest_game/blob/master/mods/default/sounds/default_break_glass.1.ogg
+    Per-file credits: https://github.com/minetest/minetest_game/blob/master/mods/default/README.md#sounds
+    https://creativecommons.org/licenses/by/3.0/ (attribution required; royalty-free).
+
+glass/tap.ogg
+    Mito551, recorded glass footstep, CC BY-SA 3.0. Downloaded unchanged as default_glass_footstep.ogg from Minetest Game
+    (credits as above).
+
+
+elements/fire.ogg
+    Dynamicell, real fire recording, CC BY 3.0.
+    Original: https://www.freesound.org/people/Dynamicell/sounds/17548/
+    Downloaded unchanged as fire_fire.1.ogg from https://github.com/minetest/minetest_game/tree/master/mods/fire/sounds
+    Credits: https://github.com/minetest/minetest_game/blob/master/mods/fire/README.md
+
+elements/water1.ogg, water2.ogg, water3.ogg
+    AGFX, recorded water footsteps/splashes, CC BY 3.0.
+    Original: https://www.freesound.org/people/AGFX/packs/1253/
+    Downloaded unchanged as default_water_footstep.1.ogg through .3.ogg from:
+    https://github.com/minetest/minetest_game/tree/master/mods/default/sounds
+    Credits: https://github.com/minetest/minetest_game/blob/master/mods/default/README.md#sounds
+    License for the above: https://creativecommons.org/licenses/by/3.0/
+
+Ragdoll falls (foley/bodyfall_01.wav .. 05.wav)
+    dklon, "body hitting ground" (a body's fall onto a floor, recorded with a Zoom H4N), CC BY 3.0.
+    Original: https://opengameart.org/content/body-hitting-ground (body_hits.wav)
+    Cut into its five separate hits, mono, peak-levelled. Kenney's heavy soft impacts (CC0, above) remain the fallback.
+    License: https://creativecommons.org/licenses/by/3.0/
+
+Recorded thunder: hantorio, Freesound sound 121945.
+Original: https://freesound.org/people/hantorio/sounds/121945/
+Unmodified mirror: https://github.com/minetest-mods/lightning/blob/master/sounds/lightning_thunder.1.ogg
+License: CC-BY-SA, as credited by the upstream README (which does not specify a version).
+Upstream credit and license statement: https://github.com/minetest-mods/lightning/blob/master/README.md
+No lightning mod code or textures are included.
+
+animal/duck_quack_1.ogg
+    "Anas platyrhynchos - Mallard" (xeno-canto XC62258, via Wikimedia Commons) - CC BY-SA 3.0. Trimmed and normalised.
+animal/duck_call_1-6.ogg
+    "Mallard (Anas platyrhynchos)" (W1CDR0001518 BD17, via Wikimedia Commons) - CC BY-SA 4.0. Calls cut out and normalised.
+animal/deer_bark_1-4.ogg
+    "Male roe deer growl" (Wikimedia Commons, File:Male_roe_deer_growl.ogg) - CC BY-SA 4.0. Barks cut out and normalised.
+animal/deer_call_1-4.ogg
+    "Red Deer (Cervus elaphus)" (W1CDR0001424 BD3, via Wikimedia Commons) - CC BY-SA 4.0. Calls cut out and normalised.
+animal/lion_call_1-5.ogg
+    "Felis silvestris catus, aggressie, 2023-08-19 02h06, a" by JMK (Wikimedia Commons) - CC BY-SA 4.0. Yowls cut out,
+    pitched down and normalised.
+animal/lion_growl_1-4.ogg
+    "439280 schots angry-tiger" by schots (Wikimedia Commons, File:439280_schots_angry-tiger.wav) - CC0. Growls cut out,
+    pitched up and normalised.
+animal/fox_bark_1-3.ogg
+    "Bellender Fuchs" (Wikimedia Commons, File:Bellender_Fuchs.ogg) - CC BY-SA 3.0. Barks cut out and normalised.
+animal/whale_blow_1-2.ogg
+    "Humpback whale wheezeblow" (NOAA, Wikimedia Commons) - public domain. Trimmed and normalised.
+animal/wolf_growl_1-2.ogg
+    "Dogs' Expectation about Signalers' Body Size by Virtue of Their Growls" (PLoS ONE 0015175, supplementary s006/s007,
+    via Wikimedia Commons) - CC BY 2.5. Normalised. Used for the wolf's growl.
+animal/crow_caw_1-3.ogg
+    "Carrion Crow #3", "#5" and "#4" (sounds 3463, 3465, 3464) by Joseph Sardin, BigSoundBank (bigsoundbank.com) -
+    Creative Commons Zero (CC0), public domain. One caw cut from each and normalised.
+animal/pigeon_coo_1-2.ogg
+    "Columba livia - Rock Dove XC541143" and "XC539061" by Marie-Lan Tay Pamart (xeno-canto, via Wikimedia Commons) -
+    CC BY-SA 4.0. Credit required. One coo cut from each, band-limited to the call and normalised.
+animal/vulture_hiss_1-2.ogg
+    "Turkey Vulture" by G. McGrane (Wikimedia Commons, File:Turkey_Vulture.ogg) - public domain. Two calls cut out and
+    normalised.
+elements/wind_soft.ogg, wind_gale.ogg, blizzard.ogg, sand.ogg
+    BigSoundBank by Joseph Sardin (bigsoundbank.com) - Creative Commons Zero (CC0), public domain. Sound numbers 0595 ("Wind"), 0153 ("Strong wind #3") and 0147 ("Whistling of the Wind #1") for the gale,
+    0152 ("Strong wind #2") and 0155 ("Whistling of the Wind #2") for the blizzard, 0154 ("Strong wind #4", brightened)
+    with 0595 for the sandstorm. Each cut into a seamless loop (work/gen47/hqsnd/build_sounds.py) at an even loudness.
+elements/hail.ogg
+    "Hail in Melbourne 19-June-2023" by Amrithraj (Wikimedia Commons) - CC BY-SA 4.0. Credit required. Cut into a seamless
+    loop and normalised.
+elements/rain_light.ogg, rain_heavy.ogg (0.4.8)
+    "Bourne woods rain 2020-05-10 0757" by Robert EA Harvey (Wikimedia Commons) - CC BY-SA 4.0. Credit required.
+    "Rain on leaves (Gravity Sound)" by Gravity Sound (Wikimedia Commons) - CC BY 4.0. Credit required.
+    "Listening to Raindrops (1035382 - heavy loop)" by NASA (Wikimedia Commons) - public domain.
+    "Summer Rain on Terrace" (1019) by Joseph Sardin, BigSoundBank - CC0.
+    Light rain: the wood's rain over the rain on leaves; heavy rain: the rain on leaves with NASA's heavy rain and the
+    terrace beneath. Each band-limited, cut into a seamless loop at an even loudness (work/gen48/hqsnd/build_rain.py).
+elements/rain_roof.ogg (0.4.8)
+    "Rain Under an Umbrella" (2679) and "Rain on plastic tarpaulin" (1292) by Joseph Sardin, BigSoundBank - CC0. Mixed,
+    band-limited and cut into a seamless loop.
+elements/drops/drop_*.ogg (0.4.8)
+    Single drops cut from BigSoundBank recordings by Joseph Sardin (CC0): "Drops of water #1" and "#2" (1384, 1385) and
+    "Rain on Puddle" (1290) for water, "Rain on concrete" (1289) for stone, "Rain on plastic tarpaulin" (1292) and "Big
+    rain on car roof" (1294) for roofs; and from "Rain on leaves (Gravity Sound)" (Wikimedia Commons, CC BY 4.0) for
+    leaves. Each the cleanest onset of its recording, faded and normalised (work/gen48/hqsnd/build_rain.py).
+animal/rat_squeak_1..3.ogg (0.4.9)
+    "Squeaky Rat" by qubodup (OpenGameArt) - CC0. Three squeaks cut from the recording's montage and faded.
+animal/goat_bleat_1..4.ogg (0.5.0)
+    "Herd of goats bleating" by stephan (Wikimedia Commons) - public domain. Four bleats cut from the herd, faded and normalised.
+animal/bison_grunt_1..3.ogg (0.5.0)
+    "Two european bison grunting" by LokYYs (Wikimedia Commons) - CC BY-SA 4.0. Credit required. Three grunts cut and normalised.
+animal/gator_bellow_1..2.ogg, gator_hiss_1.ogg (0.5.0)
+    "Alligatorbellow1" and "Alligatorhiss" (Wikimedia Commons) - public domain. Cut, faded and normalised.
+animal/snake_rattle_1..3.ogg (0.5.0)
+    "Rattlesnake" (Wikimedia Commons) - public domain. Three slices of the rattle, faded and normalised.
+animal/moose_call_1..3.ogg (0.5.0)
+    From "Red Deer (Cervus elaphus)" (W1CDR0001424 BD3, via Wikimedia Commons) - CC BY-SA 4.0, as deer_call above.
+    Three roars slowed and pitched down to a bull moose's depth, softened and normalised.
+
+firearms/ (compact_, pistol_, heavypistol_, revolver_, revolver_b_, smg_, smg_b_, shotgun_, shotgun_b_, shotgun_c_, rifle_,
+          rifle_b_, carbine_, carbine_b_, sniper_, sniper_b_, heavysniper_, suppressed_)
+    "The Free Firearm Sound Library" by Ben Jaszczak et al. (opengameart.org/content/the-free-firearm-sound-library) -
+    Creative Commons Zero (CC0). Rebuilt in Alpha 0.0.0.3 from the library's 96 kHz "Prepared SFX Library" recordings:
+    each shot is the near-distance take layered with the mid-distance take of the same gun (aligned on the onset), so the
+    report keeps its body and its outdoor tail; low end restored, gently compressed, faded and resampled to 44.1 kHz mono.
+    Sources: pistol (Walther PPQ 9mm), compact (Bersa .380), heavypistol (1911 .45), revolver (S&W 642 .38; _b layered
+    with the 1911's mid take), smg (Carl Gustav M45; _b PPSh), shotgun (Benelli Nova; _b Winchester Model 12; _c Charles
+    Daly pump), rifle (AK-47; _b AR-15), carbine (SKS; _b Marlin 336), sniper (Tikka T3 .30-06; _b Mosin Nagant),
+    heavysniper (Springfield 1917 .30-06), suppressed (Ruger Mark III .22, low-passed).
+    Alpha 0.0.0.5: the handgun, SMG, shotgun, carbine and rifle reports given their weight close up - a low shelf at
+    180 Hz and the low end of the library's own Springfield 1917 report layered under each from its onset, following the
+    shot's own decay, then gently saturated and normalised. Nothing synthesised.
+firearms/ (reload_pistol, reload_smg, reload_rifle, reload_revolver, reload_mg, shell_load, shotgun_pump, dry_fire)
+    "Handling Guns" by Gary (fossilrecords.net), hosted at opengameart.org/content/handling-guns - Creative Commons
+    Attribution-ShareAlike 3.0 (CC BY-SA 3.0): "Guns by Gary <http://fossilrecords.net/> licensed under CC-BY-SA 3.0".
+    Cut from the dry recordings (M1911A1 magazine and slide, Marlin .22 bolt, Remington 700 bolt and covers, Browning
+    12-gauge loading and racking), joined into one sequence per mechanism, mixed to mono and peak-levelled to -1.4 dBFS.
+Explosions (sounds/explosion/) - CC0 1.0 Universal, no attribution required
+  blast_1..4: Kenney, "Sci-fi Sounds" (https://kenney.nl/assets/sci-fi-sounds), via the "150 Combat Sound Effects" collection on OpenGameArt
+  boom_1..2: EZduzziteh, "Explosions 4" (https://opengameart.org/content/explosions-4)
+
+foley/alarm_bell.ogg
+    "Industrial doorbell #5" (an electric striker bell), BigSoundBank by Joseph Sardin (bigsoundbank.com), sound 1925 -
+    Creative Commons Zero (CC0), public domain. Used as a building's alarm bell.
+
+firearms/draw_0-1.ogg, firearms/bolt_0-1.ogg
+    "Gun, loading" #1-#4 (a gun's mechanism worked), BigSoundBank by Joseph Sardin (bigsoundbank.com), sounds 1988, 1989,
+    1991, 1990 - Creative Commons Zero (CC0), public domain. A gun drawn; a bolt or a lever worked between shots.

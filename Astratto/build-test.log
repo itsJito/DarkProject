@@ -1,0 +1,371 @@
+
+> Task :buildNative
+'vswhere.exe' is not recognized as an internal or external command,
+operable program or batch file.
+ai_service.cpp
+c_api.cpp
+audio_device.cpp
+audio_service.cpp
+chemistry_service.cpp
+engine.cpp
+collide.cpp
+impulsis_service.cpp
+space.cpp
+module_host.cpp
+pathfinder.cpp
+walkability.cpp
+sight.cpp
+bodies.cpp
+physics_service.cpp
+ragdoll.cpp
+sydney.cpp
+chunk_mesher.cpp
+layers.cpp
+renderer.cpp
+voxel_world.cpp
+   Creating library C:\Users\John\Documents\DarkProject\Astratto\native\obj\astratto.lib and object C:\Users\John\Documents\DarkProject\Astratto\native\obj\astratto.exp
+
+> Task :compileJava UP-TO-DATE
+> Task :engineResources
+> Task :processResources
+> Task :classes
+> Task :compileTestJava
+> Task :processTestResources NO-SOURCE
+> Task :testClasses
+
+> Task :verifyNative
+'vswhere.exe' is not recognized as an internal or external command,
+operable program or batch file.
+ai_service.cpp
+c_api.cpp
+audio_device.cpp
+audio_service.cpp
+chemistry_service.cpp
+engine.cpp
+collide.cpp
+impulsis_service.cpp
+space.cpp
+module_host.cpp
+pathfinder.cpp
+walkability.cpp
+sight.cpp
+bodies.cpp
+physics_service.cpp
+ragdoll.cpp
+sydney.cpp
+chunk_mesher.cpp
+layers.cpp
+renderer.cpp
+voxel_world.cpp
+   Creating library C:\Users\John\Documents\DarkProject\Astratto\native\obj\astratto.lib and object C:\Users\John\Documents\DarkProject\Astratto\native\obj\astratto.exp
+selftest.cpp
+services.cpp
+hardening.cpp
+impulsis.cpp
+test_module.cpp
+   Creating library C:\Users\John\Documents\DarkProject\Astratto\native\bin\windows-x64\astratto_test_module.lib and object C:\Users\John\Documents\DarkProject\Astratto\native\bin\windows-x64\astratto_test_module.exp
+bench.cpp
+example_module.cpp
+   Creating library C:\Users\John\Documents\DarkProject\Astratto\native\bin\windows-x64\astratto_example_module.lib and object C:\Users\John\Documents\DarkProject\Astratto\native\bin\windows-x64\astratto_example_module.exp
+[astratto load] cells changed (was->now):
+[astratto load] batch by command type:
+[astratto load] frame 0: commands 0 ms
+[astratto load] frame 0: questions 0 ms
+[astratto load] batch by command type:
+[astratto load] frame 1: commands 0 ms
+[astratto load] frame 1: questions 2 ms
+[astratto load] cells changed (was->now):
+[astratto load] batch by command type:
+[astratto load] frame 0: commands 0 ms
+[astratto load] frame 0: questions 0 ms
+[astratto load] batch by command type:
+[astratto load] frame 1: commands 0 ms
+[astratto load] frame 1: questions 0 ms
+Astratto Engine native core, API 2.10, built Dec  6 2026 02:17:36 (MSVC)
+  [ ok ] an engine refuses a caller built for another major version
+  [ ok ] the version it reports is the header's
+  [ ok ] an engine is made
+  [ ok ] a path asked before there is a world is an error, not a crash
+  [ ok ] the block table is taken
+  [ ok ] the world is made
+  [ ok ] a world whose size does not match its cells is refused
+  [ ok ] the world is made the active one by command
+  [ ok ] five routes asked, five answered, in one frame
+  [ ok ] open ground: a route that ends on the goal
+  [ ok ] through a wall: the route goes by the doorway
+  [ ok ] somebody who opens no doors gets no further than the wall
+  [ ok ] a hazard is gone round, never over
+  [ ok ] a goal on another floor is reached at that floor
+  [ ok ] a sealed door is not a way through
+  [ ok ] unsealed in the same batch as the question, it is one again
+  [ ok ] a wall knocked through by command is walked through in the same frame
+  [ ok ] open ground is seen across
+  [ ok ] a wall is not seen through
+  [ ok ] a window is
+  [ ok ] a shut door stops an eye
+  [ ok ] but not light: it is not opaque
+  [ ok ] a desk hides what is low behind it
+  [ ok ] and is seen over
+  [ ok ] a batch of sixty routes comes back the same on every run
+  [ ok ] a command stream cut short is refused, not read past its end
+  [ ok ] an unknown command is stepped over by its own size
+  [ ok ] the statistics snapshot counts what was done
+       11 frames, 129 routes (71513 cells expanded), worst frame 9.989 ms on 4 workers
+  [ ok ] a mesher made from a render table meshes a column with no engine: a cube on the floor is five faces, a tuft two crossed planes seen from both sides
+  [ ok ] plants grown as foliage are left out when asked
+  [ ok ] a malformed render table makes no mesher
+  [ ok ] 2.0: an engine for the services is made, without an audio device
+  [ ok ] a world is made empty, by the engine, and lit
+  [ ok ] a batch of edits builds it
+  [ ok ] its view is the engine's own memory: the edits are there, read straight back, and it is lit from the sky
+  [ ok ] a single set changes the same memory the view shows, and the edit count moves
+  [ ok ] a handle of the wrong generation is refused with an error event, and the frame goes on
+  [ ok ] a mover made in the air falls onto the floor and stands on it
+  [ ok ] 2.3: a mover standing still is reported on the ground in every one of 300 uneven frames, and does not bob
+  [ ok ] asked to walk at 4 m/s for a second, it goes about four metres
+  [ ok ] walking on into the wall, it is stopped at the wall's face
+  [ ok ] a body's fall is the same whether its second is cut into 120 frames or 24 (fixed-rate steps)
+  [ ok ] released by command, they are gone from the snapshot
+  [ ok ] and a released handle used again is refused, never reaching freed memory
+  [ ok ] opposing character volumes stop without passing through each other
+  [ ok ] posed traversal owns position without hidden gravity drift
+  [ ok ] clearing traversal ownership restores ordinary gravity
+  [ ok ] death after controller release still records a terminal dead body
+  [ ok ] a released dead body stays terminal through repeated DIE, walking intent and a hit
+  [ ok ] controller release during dying finishes death instead of freezing its transition
+  [ ok ] a released dead body stays terminal through repeated DIE, walking intent and a hit
+  [ ok ] a ragdoll made standing is held up by Sydney's controllers: after a second and a half its head is still well over the floor
+  [ ok ] struck hard at the neck it is knocked down, and its state machine says so in events
+  [ ok ] told to die it goes limp, lies on the floor (no particle through it) and comes to rest
+  [ ok ] Sydney 3: a body stands on its own muscles for five seconds, its head steady to a centimetre
+  [ ok ] the snapshot carries every simulated segment's orientation and centre
+  [ ok ] a shove of 40 N s at the hips is taken where it stands (ankle and hip strategy), without falling
+  [ ok ] one of 60 N s is caught by stepping: steps are taken and i[astratto load] cells changed (was->now):
+[astratto load] batch by command type:
+[astratto load] frame 0: commands 0 ms
+[astratto load] frame 0: questions 0 ms
+[astratto load] batch by command type:
+[astratto load] frame 1: commands 0 ms
+[astratto load] frame 1: questions 79 ms
+[astratto load] cells changed (was->now):
+[astratto load] batch by command type:
+[astratto load] frame 0: commands 0 ms
+[astratto load] frame 0: questions 0 ms
+[astratto load] batch by command type:
+[astratto load] frame 1: commands 0 ms
+[astratto load] frame 1: questions 48 ms
+[astratto load] cells changed (was->now):
+[astratto load] batch by command type:
+[astratto load] batch by command type:
+[astratto load] cells changed (was->now):
+[astratto load] batch by command type:
+[astratto load] frame 0: commands 0 ms
+[astratto load] frame 0: questions 0 ms
+[astratto load] batch by command type:
+[astratto load] frame 1: commands 0 ms
+[astratto load] frame 1: questions 15 ms
+[astratto load] cells changed (was->now):
+[astratto load] batch by command type:
+[astratto load] frame 0: commands 0 ms
+[astratto load] frame 0: questions 0 ms
+[astratto load] batch by command type:
+[astratto load] frame 1: commands 0 ms
+[astratto load] frame 1: questions 0 ms
+[astratto load] cells changed (was->now):
+[astratto load] batch by command type:
+[astratto load] frame 0: commands 0 ms
+[astratto load] frame 0: questions 0 ms
+[astratto load] batch by command type:
+[astratto load] frame 1: commands 3 ms, class astratto::PhysicsService 602 ms, class astratto::ImpulsisService 822 ms
+[astratto load] frame 1: questions 0 ms
+t ends standing
+  [ ok ] knocked flat, its fall is reported as impacts on the ground
+  [ ok ] and it gets back up on its own within fourteen seconds
+  [ ok ] traits matter: the 40 N s shove the strong took standing puts a body with a third of the strength off balance
+  [ ok ] a soft body dropped lands on the floor with its stick still its length
+  [ ok ] a car dropped onto the floor comes to rest on its four wheels
+  [ ok ] full throttle for three seconds drives it forward (+z), changing up through the gears
+       car: 17.5 m in 3 s, 11.3 m/s, gear 2
+  [ ok ] driven on into the wall it strikes it (an impact event) and does not pass through
+  [ ok ] an agent whose target is behind a wall does not see it, and its policy chooses to idle
+  [ ok ] told by a fact to go, it routes through the gap in the wall, sees the quarry with the engine's sight lines, chooses to approach and arrives by it, walking its mover
+  [ ok ] its snapshot says what it does and what it sees
+  [ ok ] a noise in its hearing comes back as heard
+  [ ok ] route following reaches a raised goal without stationary intermediate waypoint frames
+  [ ok ] a sound is handed over (copied) and named by a handle
+  [ ok ] silence before anything plays; a positional voice to the listener's left is heard, louder in the left channel
+  [ ok ] a voice beyond a wall and further off is quieter than the near one in the open
+  [ ok ] a voice that has played its sound to the end says so in an event
+  [ ok ] the audio snapshot says there is no device and that frames were mixed
+  [ ok ] 2.3: a stream is made with a ring at the mixer's rate
+  [ ok ] the ring takes only what fits (8192 of 10000 frames)
+  [ ok ] a playing stream is heard, and room frees as it is drained
+  [ ok ] a paused bus is silent (the earlier sounds' reverb tail aside) and its stream is not drained (no room freed while held)
+  [ ok ] resumed, the stream plays on
+  [ ok ] after its last write is drained, the stream's voice ends
+  [ ok ] a short fire pulse reaches a flammable receiver before expiry and retains attribution
+  [ ok ] disowning active and pending fire preserves burning but ends old attribution
+  [ ok ] new attacks after disowning can receive fresh attribution
+  [ ok ] water wets and extinguishes an actual burning receiver
+  [ ok ] ice freezes a wet freezable receiver
+  [ ok ] electricity propagates through touching conductive receivers through queued element volumes
+  [ ok ] one electric wave cannot perpetually recharge itself
+  [ ok ] removed chemical receivers leave no stale active snapshot
+  [ ok ] a C++ gameplay module is loaded from its library and named by a handle
+  [ ok ] run inside each frame, its radio's noises (its own commands) are heard by the agent, and its log lines come back as events
+  [ ok ] released, it is shut down and unloaded
+  [ ok ] a library that is not there is refused, not a crash
+  [ ok ] the stats count the world, the fixed steps run and the time simulated (the frame's dt is used)
+  [ ok ] the world is released by its handle; a view of it is refused afterwards
+  [ ok ] hardening: 64 unbounded route searches over rough ground with doors, stairs, pools and ladders are all answered, on four workers
+       10 of them searched to the node cap
+  [ ok ] hardening: nonfinite and extreme path coordinates are refused on every axis before searching
+  [ ok ] hardening: 120 frames of 24 walking bodies and 192 route searches come out byte for byte the same when run again
+  [ ok ] hardening: and the same on four worker threads as on one (the work depends on its index, never its thread)
+  [ ok ] hardening: 1500 frames of random command records - random kinds, sizes, bodies and real handles - are each refused or run, never a crash
+       1548 records refused with an error event
+  [ ok ] hardening: and the engine still runs a frame cleanly afterwards
+  [ ok ] hardening: ten thousand bodies made and released leave none behind; their slots are reused under new generations and every old handle is refused
+  [ ok ] hardening: the C interface refuses no engine, no records and no out-pointer, ra[astratto load] cells changed (was->now):
+[astratto load] batch by command type:
+[astratto load] frame 0: commands 0 ms
+[astratto load] frame 0: questions 0 ms
+[astratto load] batch by command type:
+[astratto load] frame 1: commands 0 ms
+[astratto load] frame 1: questions 0 ms
+[astratto load] cells changed (was->now):
+[astratto load] batch by command type:
+[astratto load] batch by command type:
+[astratto load] cells changed (was->now):
+[astratto load] batch by command type:
+[astratto load] batch by command type:
+[astratto load] cells changed (was->now):
+[astratto load] batch by command type:
+[astratto load] frame 0: commands 0 ms
+[astratto load] frame 0: questions 0 ms
+[astratto load] batch by command type:
+[astratto load] frame 1: commands 0 ms
+[astratto load] frame 1: questions 0 ms
+ther than crash
+  [ ok ] hardening: a C++ module that releases itself from inside its init goes on running to the end of that call, is then shut down once and unloaded, and its handle is refused
+  [ ok ] hardening: a C++ module that releases itself from inside its update goes on running to the end of that call, is then shut down once and unloaded, and its handle is refused
+  [ ok ] hardening: a C++ module that releases itself from inside its event handler goes on running to the end of that call, is then shut down once and unloaded, and its handle is refused
+  [ ok ] 2.2 Impulsis: an engine with a walled yard for the rigid bodies
+       crate rests at y 4.300, tilt 0.000 rad, asleep, 7 impact(s)
+  [ ok ] a tipped box dropped on a floor of cells lands, tumbles and rests flat on a face, on the floor's top
+  [ ok ] then it is still and falls asleep, and its landing was reported as an impact
+       stack of five: drift 0.019 m, 5 asleep
+  [ ok ] a stack of five boxes stands for five seconds without sliding apart, and the whole pile sleeps together
+       ball at z 6.41, y 4.200, speed 0.000
+  [ ok ] a ball sent rolling travels on along the floor at the floor's height, and comes to a stop
+       shard at y 4.022, asleep
+  [ ok ] a thin convex hull tumbling down lands and lies flat on the floor (GJK and EPA), and sleeps
+       door swung 1.75 rad; the walker is at z 23.16
+  [ ok ] a character walking into a hinged door swings it open and walks through the doorway
+  [ ok ] and the leaf turns about its hinge: its middle stays a half-leaf from the post at the post's height
+       against the latched door the walker stops at z 20.13 (leaf at 0.000 rad)
+  [ ok ] latched shut (its limits closed), the same door does not give, and the character is held at its face
+  [ ok ] a sign hung by a ball joint hangs from its point (it does not fall)
+  [ ok ] yanked hard, the joint breaks (reported once) and the sign falls
+       carriage at (41.000, 6.000, 5.000)
+  [ ok ] a body on a slider stays on its line against gravity and a push across it, and stops at the line's end
+  [ ok ] a pebble thrown at 140 m/s at a wall stops at the wall, never on its far side
+  [ ok ] a released body is gone from the snapshot, and its handle is refused afterwards
+  [ ok ] a pile of twelve boxes dropped on one worker and on four comes to the same rest (deterministic)
+121 passed, 0 failed
+
+> Task :test
+
+BehaviorTest > invalidatedMethodsReplanBeforeExecutingAndDomainsDoNotChangeMovementFlags() PASSED
+
+BehaviorTest > runningSequenceNeverRepeatsCommittedActions() PASSED
+
+BehaviorTest > higherPriorityBranchCancelsThePreviousRunningAction() PASSED
+
+BoundaryTest > theBuildStaysInsideTheEngineDirectory() PASSED
+
+BoundaryTest > noJavaCodeNamesTheGame() PASSED
+
+BoundaryTest > theEngineCarriesItsLicenceAndNotices() PASSED
+
+BoundaryTest > theInterfaceHasNoCallbacksIntoTheCaller() PASSED
+
+BoundaryTest > theEngineReadsNoGameFiles() PASSED
+
+BoundaryTest > javaFallbacksAreOffForTheseTests() PASSED
+
+BoundaryTest > everyJavaClassIsInTheEnginesPackages() PASSED
+
+BoundaryTest > noNativeCodeNamesTheGame() PASSED
+
+BoundaryTest > everyShaderTheRenderersUseIsBundled() PASSED
+
+BoundaryTest > theNativeCoreNeverCallsJava() PASSED
+
+IntegrationTest > theNativeRendererDrawsAnEngineWorld() PASSED
+
+[astratto load] cells changed (was->now):
+[astratto load] batch by command type:
+[astratto load] frame 0: commands 1 ms
+[astratto load] frame 0: questions 0 ms
+[astratto load] batch by command type:
+[astratto load] frame 1: commands 0 ms
+[astratto load] frame 1: questions 0 ms
+[astratto load] cells changed (was->now):
+[astratto load] batch by command type:
+[astratto load] frame 0: commands 0 ms
+[astratto load] frame 0: questions 0 ms
+[astratto load] batch by command type:
+[astratto load] frame 1: commands 0 ms
+[astratto load] frame 1: questions 0 ms
+[astratto load] cells changed (was->now):
+[astratto load] batch by command type:
+[astratto load] batch by command type:
+[astratto load] cells changed (was->now):
+[astratto load] batch by command type:
+[astratto load] batch by command type:
+[astratto load] cells changed (was->now):
+[astratto load] batch by command type:
+
+> Task :test
+
+IntegrationTest > javaGameplayOverNativePhysicsAiAndAudio() PASSED
+
+InteropTest > successfulNativeBatchesHaveAMonotonicCompletionSequence() PASSED
+
+InteropTest > handlesHaveKindsAndLifetimes() PASSED
+
+InteropTest > gameplayModulesInJavaAndCppRunInTheStatedOrder() PASSED
+
+InteropTest > javaFallbacksOffMeansFactoriesThrowInsteadOfReturningNull() PASSED
+
+InteropTest > theLibraryLoadsAndSpeaksThisInterface() PASSED
+
+InteropTest > everyConstantMatchesTheHeader() PASSED
+
+InteropTest > snapshotsAreCopiesTheCallerOwns() PASSED
+
+InteropTest > answersComeBackInTheOrderTheQuestionsWereWritten() PASSED
+
+InteropTest > theWorldIsTheEnginesAndJavaSeesItReadOnly() PASSED
+
+ModelFrameTest > parallelAndZeroReferencesKeepTheItemRigidAtItsGrip() PASSED
+
+ModelFrameTest > lookingAndTurningPreserveScaleHandednessAndBladeDirection() PASSED
+
+TimeSystemTest > saveNumbersPreserveEveryBitOfNativeIdsAndSentinelEpochs() PASSED
+
+TimeSystemTest > oneClockDrivesDaylightAndSavedWeatherResumesWithoutAbandonedLightning() PASSED
+
+TimeSystemTest > adjacentRegionalFiltersBlendContinuouslyAndNeverDoubleTheirBrightness() PASSED
+
+[Incubating] Problems report is available at: file:///C:/Users/John/Documents/DarkProject/Astratto/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 1m 26s
+7 actionable tasks: 6 executed, 1 up-to-date

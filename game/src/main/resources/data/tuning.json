@@ -1,0 +1,307 @@
+{
+ "companions": {
+  "max": 4,
+  "holdLeash": 7,
+  "fee": {
+   "MUGGER": 150,
+   "THUG": 120,
+   "HUNTER": 90
+  },
+  "cooldown": {
+   "POWER_STRIKE": 14,
+   "TAUNT": 22,
+   "SHIELD_WALL": 18,
+   "VOLLEY": 16,
+   "MEND": 30
+  },
+  "armsLag": 0.6,
+  "catchUp": 28,
+  "catchUpStall": 10
+ },
+ "squad": {
+  "menuPace": 0.25,
+  "wheelPace": 0,
+  "holdToOpen": 0.2
+ },
+ "homicide": {
+  "chargeAt": 0.6,
+  "canvassRadius": 42,
+  "canvassMax": 5,
+  "examineTime": 14,
+  "askPatience": 45,
+  "freshBlood": 180,
+  "bloodiedWeight": 0.3,
+  "bloodiedQuestioned": 240,
+  "holdBody": 300
+ },
+ "mounts": {
+  "horse": {
+   "walk": 1.6,
+   "trot": 3.4,
+   "canter": 6.0,
+   "gallop": 9.5,
+   "gallopSpread": 3.0,
+   "jump": 1.15,
+   "jumpSpread": 1.15,
+   "turn": 2.5,
+   "vigor": 80
+  },
+  "swimFloat": 0.58,
+  "swimPaceFloor": 1.8,
+  "mountSeconds": 1.3,
+  "barebackExtra": 0.45,
+  "dismountShare": 0.8
+ },
+ "seating": {
+  "ease": 0.55,
+  "approach": 1.0,
+  "heldSlack": 0.1,
+  "pull": 0.45,
+  "tucked": 0.3,
+  "via": 0.62
+ },
+ "interiors": {
+  "cellsPerPiece": 7,
+  "mostPerRoom": 9,
+  "_about": "",
+  "stairOpenOver": 4
+ },
+ "names": {
+  "_about": "The names drawn for people who join the world in play (people spawned at the console or by encounters), by their id.",
+  "female": [
+   "Nina",
+   "Rosa",
+   "Tasha",
+   "Jen",
+   "Maria",
+   "Kim",
+   "Alicia",
+   "Dana"
+  ],
+  "male": [
+   "Marcus",
+   "Tony",
+   "Derek",
+   "Ray",
+   "Luis",
+   "Kevin",
+   "Andre",
+   "Mike",
+   "Sam",
+   "Victor",
+   "Dante",
+   "Carl"
+  ]
+ },
+ "ai": {
+  "_about": "People's minds: (0.4.5) how long (s) and how far (m) anyone keeps after the player short of a fight, and how long they then leave it; the spin guard.",
+  "tailMax": 25,
+  "tailLeash": 28,
+  "tailRest": 150,
+  "spinWindow": 3,
+  "reportWalk": 60,
+  "goalRest": 240,
+  "goalFails": 3,
+  "jobMethodRest": 45,
+  "tendDwell": 15,
+  "spawnApart": 1.6,
+  "spawnShift": 6,
+  "sealedCells": 48,
+  "stuckFarTries": 5,
+  "bedReach": 2.4,
+  "carterLeg": 25,
+  "beatDwell": 12,
+  "nudgeReach": 1.9,
+  "nudgeRest": 3,
+  "ladderAloft": 3.5,
+  "jobMethodFails": 3,
+  "tendHold": 3,
+  "nudgeAfter": 0.8,
+  "doorwayReach": 1.6,
+  "homeSeatReach": 9.0,
+  "benchReach": 7.0,
+  "wanderRest": 0.5
+ },
+ "water": {
+  "_about": "(0.4.5) The water's motion (rpg.world.FlowField): a river's pace (m/s), a lake's, the quickening toward a drop and how far before it, the slack by the banks, a lake drawn into its outflow, whitewater by a drop and on fast water, the cost of a carved step in the search for the way out, the aqueducts' pace; how hard the current pushes a swimmer and a wader.",
+  "riverSpeed": 0.85,
+  "lakeSpeed": 0.05,
+  "lipBoost": 0.7,
+  "lipReach": 5,
+  "bankSlack": 0.5,
+  "outletReach": 6,
+  "foamLip": 2.5,
+  "foamFast": 1.05,
+  "uphillCost": 40,
+  "aqueductSpeed": 1.1,
+  "swimPush": 0.0065,
+  "wadePush": 0.35
+ },
+ "repairs": {
+  "_about": "(0.4.5) How near their home or post (m) a breakage is someone's own to know of, seen or not.",
+  "ownReach": 14
+ },
+ "terrain": {
+  "_about": "(0.4.5) How far (cells) the wild's loose stones keep from every lot, yard, square, lane and road.",
+  "boulderClear": 5
+ },
+ "render": {
+  "_about": "The renderer's budgets: (0.4.5) how many falls pour, spray and stir their pools near the eye.",
+  "fallEmitters": 28,
+  "fallSprays": 6,
+  "fallStirs": 12,
+  "fallRate": 80.0,
+  "fallRatePerM": 18.0,
+  "fallRateMax": 190.0,
+  "fallSize": 0.06,
+  "fallReach": 48,
+  "foliageBudgetMs": 2.5,
+  "foliageReach": 56,
+  "interiorDraw": 30,
+  "lampRechecks": 12,
+  "pastFog": 24,
+  "seaBeyondB": 0.68,
+  "seaBeyondG": 0.58,
+  "seaBeyondR": 0.32,
+  "windowGlow": 1.6,
+  "windowLights": 10,
+  "scaleDownAfter": 1.5,
+  "scaleUpAfter": 10,
+  "scaleCooldown": 12
+ },
+ "doors": {
+  "_about": "(0.4.6) see the code that reads it",
+  "passReach": 1.8
+ },
+ "law": {
+  "_about": "(0.4.6) see the code that reads it",
+  "heldGoodsCells": 320,
+  "escapeHeard": 40,
+  "escapeSearch": 120,
+  "shoveTolerance": 3,
+  "shoveMemory": 120,
+  "quarrelWindow": 45
+ },
+ "world": {
+  "_about": "(0.4.6) the open sea at the world edge: where it starts to harm (cells from the edge), the share of health it takes a second at its start and at the edge, how often.",
+  "edgeStart": 40,
+  "edgeHurtMin": 0.08,
+  "edgeHurtMax": 0.45,
+  "edgeTick": 1,
+  "edgeDepth": 0.5,
+  "lavaHurt": 0.1,
+  "edgeFogBand": 64.0
+ },
+ "fish": {
+  "_about": "(0.4.6) a fish pressed against something (s) before it takes another way, and how long it keeps to it.",
+  "stuck": 0.6,
+  "escape": 1.8
+ },
+ "reactions": {
+  "_about": "(0.4.6) a ragdolled body caught off the ground is let go after caughtLimit s; any body is got up after downLimit s.",
+  "caughtLimit": 0.9,
+  "downLimit": 6
+ },
+ "foliage": {
+  "_about": "(0.4.6) see the code that reads it",
+  "genRings": 4,
+  "genPerPass": 3,
+  "roofReach": 24,
+  "evictRing": 6,
+  "keepChunks": 120,
+  "tendTicks": 14
+ },
+ "audio": {
+  "_about": "(0.4.6) see the code that reads it",
+  "hoofHeard": 30
+ },
+ "hud": {
+  "regionShow": 5,
+  "regionSettle": 1.5
+ },
+ "fog": {
+  "indoorCut": 0.92,
+  "skyCover": 0.95,
+  "viewStart": 26,
+  "viewDepth": 22,
+  "viewMin": 16,
+  "horizonVeil": 1
+ },
+ "animals": {
+  "farSense": 160,
+  "routeGiveUpAfter": 3,
+  "routeGiveUpFor": 25,
+  "routeGiveUpNear": 6,
+  "levels": {
+   "CAT": [
+    3,
+    5
+   ],
+   "DOG": [
+    6,
+    12
+   ]
+  },
+  "companionGuard": 8,
+  "needRetry": 15,
+  "familyFar": 160
+ },
+ "combat": {
+  "arrowNoise": 11,
+  "bowNoise": 6,
+  "levelReach": 1.45
+ },
+ "danger": {
+  "kindSlack": 8
+ },
+ "flight": {
+  "carrionCrow": 110,
+  "carrionVulture": 300,
+  "peopleSpook": 2.2,
+  "soarMinutes": 50,
+  "spook": 2.4,
+  "stuck": 2.5,
+  "turn": 2.6,
+  "wanderMax": 150,
+  "wanderMin": 45,
+  "look": 14,
+  "clear": 1.6,
+  "final": 2.2
+ },
+ "jobs": {
+  "treeReach": 48
+ },
+ "load": {
+  "navRadius": 96,
+  "navRadiusCreatures": 24,
+  "warmTicks": 45
+ },
+ "map": {
+  "iconsFrom": 2.2,
+  "markersMost": 24,
+  "zoomMax": 12
+ },
+ "nav": {
+  "corridorMargin": 64,
+  "corridorMinMargin": 20,
+  "corridorZones": 1200,
+  "routeBudget": 60
+ },
+ "offstage": {
+  "reload": 125,
+  "unload": 150
+ },
+ "weather": {
+  "snowPrintLife": 1200,
+  "wetPrintLife": 100,
+  "coldStaminaCut": 0.33
+ },
+ "dialogue": {},
+ "encounters": {
+  "defendWithin": 6
+ },
+ "traversal": {},
+ "chests": {
+  "openTime": 0.85
+ }
+}

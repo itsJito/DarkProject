@@ -1,0 +1,33 @@
+package rpg.ai;
+
+import rpg.world.Places;
+
+/** Routine territory preferences; immediate self-defense is evaluated before these proactive decisions. */
+public final class ZonePolicy {
+    private ZonePolicy() {}
+    /** (0.3.9) An outlaw of the wilds - unless they walk with the player now, under the player's word. */
+    static boolean outlaw(Npc n) { return n.companionOf == 0 && (n.role == Npc.Role.MUGGER || n.role == Npc.Role.THUG || n.role == Npc.Role.THIEF); }
+    /** (0.4.1) Whether a place is within a routine's reach of home (the city is small enough: always). */
+    public static boolean withinReach(Npc n, float x, float z) {
+        return true;
+    }
+    private static boolean onRound(Npc n, float x, float z) {
+        for (float[] p : Places.patrol(n.homeJurisdiction)) if (Math.hypot(p[0] - x, p[1] - z) < 2) return true;
+        return false;
+    }
+    public static boolean routineAllowed(Npc n, float x, float z) {
+        // (0.5.0, gamefixes: companions got stuck following orders) one who walks with the player goes where the player
+        // goes: a hired sellsword's "wilds only" and a guard's own jurisdiction sent their follow back home at the town gate
+        if (n.companionOf != 0) return true;
+        // (0.5.2) about the house they work for is never out of bounds to its staff: off duty at their post, the leash sent
+        // them for a home past the reach of a route, failed, and back to work, over and over
+        if (n.employer != null && Math.hypot(x - n.postX, z - n.postZ) < 45) return true;
+                String jurisdiction = Places.jurisdiction(x, z);
+        return switch (n.role) {
+            case MUGGER, THUG -> Places.OUTSIDE.equals(jurisdiction);
+            // their own department's patrol round is theirs to walk wherever it runs (it crosses into the town next door)
+            case GUARD, LAWMAN -> n.homeJurisdiction.equals(jurisdiction) || onRound(n, x, z);
+            default -> true;
+        };
+    }
+}

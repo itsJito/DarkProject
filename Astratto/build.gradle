@@ -1,0 +1,165 @@
+// The Astratto Engine: a Java library (java/) over a native core (native/, C++17), with its shaders (shaders/) and
+// resources (resources/) bundled into the jar. Nothing here names a game; a game depends on this build.
+//
+//   ./gradlew buildNative     builds the native core for this platform (check runs its self-test)
+//   ./gradlew build           the jar (native library, shaders and resources inside), tests, API docs
+//   ./gradlew test            boundary, interoperability and integration tests (native required, no Java fallbacks)
+plugins {
+    id 'java-library'
+}
+
+group = 'astratto'
+version = '2.1.0'
+
+def lwjglVersion = '3.3.3'
+def osName = System.getProperty('os.name').toLowerCase()
+def archName = System.getProperty('os.arch').toLowerCase()
+def isWindows = osName.contains('win')
+def isMac = osName.contains('mac')
+def arch = (archName.contains('aarch64') || archName.contains('arm64')) ? 'arm64' : 'x64'
+// the directory name the native library is built into and bundled under: <os>-<arch>
+ext.astrattoPlatform = (isWindows ? 'windows' : isMac ? 'macos' : 'linux') + '-' + arch
+def lwjglNatives = isWindows ? 'natives-windows' : isMac ? (arch == 'arm64' ? 'natives-macos-arm64' : 'natives-macos') : (arch == 'arm64' ? 'natives-linux-arm64' : 'natives-linux')
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(21) }
+    withSourcesJar()
+    withJavadocJar()
+}
+
+sourceSets {
+    main {
+        java.srcDirs = ['java/src/main/java']
+        resources.srcDirs = ['java/src/main/resources', layout.buildDirectory.dir('generated/engine-resources')]
+    }
+    test {
+        java.srcDirs = ['tests/java']
+        resources.srcDirs = ['tests/resources']
+    }
+}
+
+dependencies {
+    api platform("org.lwjgl:lwjgl-bom:$lwjglVersion")
+    // the platform layer: a window, a GL context and input (GLFW); fonts (stb_truetype); the foreign-call layer the bindings use
+    api 'org.lwjgl:lwjgl'
+    api 'org.lwjgl:lwjgl-glfw'
+    api 'org.lwjgl:lwjgl-stb'
+    // the Java GL paths that a game's own Java renderer may still use (Absentialis's does); the engine's renderer and the
+    // starter game need none of them - this goes when no game uses them
+    api 'org.lwjgl:lwjgl-opengl'
+    runtimeOnly "org.lwjgl:lwjgl-opengl::$lwjglNatives"
+    runtimeOnly "org.lwjgl:lwjgl::$lwjglNatives"
+    runtimeOnly "org.lwjgl:lwjgl-glfw::$lwjglNatives"
+    runtimeOnly "org.lwjgl:lwjgl-stb::$lwjglNatives"
+    // UltraEngine's MP3 decoder (pure Java, LGPL 2.1 - see NOTICE.md). WAV and Ogg Vorbis need nothing extra.
+    implementation 'javazoom:jlayer:1.0.1'
+
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.withType(Javadoc).configureEach {
+    options.encoding = 'UTF-8'
+    options.addStringOption('Xdoclint:none', '-quiet')
+    title = "Astratto Engine $version API"
+}
+
+// ------------------------------------------------------------------ the native core
+// Windows: native/build.bat (Visual C++, found with vswhere; no CMake needed). Elsewhere, or wherever CMake is on PATH: CMake.
+tasks.register('buildNative', Exec) {
+    group = 'build'
+    description = 'Incrementally builds the game runtime library; check separately verifies the native self-test.'
+    workingDir = projectDir
+    inputs.dir('native/src'); inputs.dir('native/include')
+    inputs.files('native/CMakeLists.txt', 'native/build.bat')
+    inputs.property('nativePlatform', astrattoPlatform)
+    outputs.file("native/bin/$astrattoPlatform/" + (isWindows ? 'astratto.dll' : isMac ? 'libastratto.dylib' : 'libastratto.so'))
+    if (isWindows) {
+        commandLine 'cmd', '/c', file('native/build.bat').absolutePath, 'game'
+    } else {
+        commandLine 'sh', '-c', "cmake -S native -B native/build-$astrattoPlatform -DCMAKE_BUILD_TYPE=Release -DASTRATTO_PLATFORM=$astrattoPlatform && cmake --build native/build-$astrattoPlatform --config Release --target astratto"
+    }
+}
+
+// Verification is deliberately outside the interactive launch dependency graph.
+tasks.register('verifyNative', Exec) {
+    group = 'verification'
+    description = 'Builds and runs the native self-test (including its dynamically loaded test module).'
+    dependsOn tasks.named('buildNative')
+    workingDir = projectDir
+    inputs.dir('native/src'); inputs.dir('native/include'); inputs.dir('native/tests'); inputs.dir('native/modules')
+    inputs.files('native/CMakeLists.txt', 'native/build.bat')
+    outputs.file(layout.buildDirectory.file('native-verified.txt'))
+    if (isWindows) commandLine 'cmd', '/c', file('native/build.bat').absolutePath
+    else commandLine 'sh', '-c', "cmake --build native/build-$astrattoPlatform --config Release && native/bin/$astrattoPlatform/astratto_selftest"
+    doLast {
+        def stamp = layout.buildDirectory.file('native-verified.txt').get().asFile
+        stamp.parentFile.mkdirs()
+        stamp.text = 'Native self-test passed\n'
+    }
+}
+tasks.named('check') { dependsOn tasks.named('verifyNative') }
+
+// shaders, resources and the native library go into the jar, under astratto/
+def engineResources = tasks.register('engineResources', Sync) {
+    // Native sources must be checked even when a prebuilt library already exists.
+    dependsOn tasks.named('buildNative')
+    from('shaders') { into 'astratto/shaders' }
+    from('resources') { into 'astratto/resources' }
+    // Runtime jars carry the engine library; test and example gameplay modules belong to verification.
+    from("native/bin/$astrattoPlatform") { into "astratto/natives/$astrattoPlatform"; include '*.dll', '*.so', '*.dylib'; exclude '*astratto_test_module*', '*astratto_example_module*' }
+    from('astrattoenginelogo.png') { into 'astratto' }
+    from('NOTICE.md') { into 'astratto' }
+    from('LICENSE.md') { into 'astratto' }
+    into layout.buildDirectory.dir('generated/engine-resources')
+}
+tasks.named('processResources') { dependsOn engineResources }
+tasks.named('sourcesJar') { dependsOn engineResources }
+
+tasks.named('test') {
+    dependsOn tasks.named('verifyNative')
+    useJUnitPlatform()
+    // the acceptance rule: everything the engine provides is native, with no Java fallback to hide behind
+    environment 'ASTRATTO_JAVA_FALLBACK', '0'
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+    testLogging { events 'passed', 'failed', 'skipped'; exceptionFormat = 'full'; showStandardStreams = false }
+}
+
+// ------------------------------------------------------------------ acceptance: the engine on its own
+// Copies this directory (sources only: no build output, no native binaries) to a fresh directory - by default
+// <tmp>/astratto-acceptance/theastrattoengine, or -PacceptanceDir=<dir> - and there: builds the native core from source,
+// builds and tests the engine (Java fallbacks disabled), and runs the starter game off-screen with all of its checks.
+def acceptanceRoot = providers.gradleProperty('acceptanceDir').map { new File(it) }
+        .orElse(providers.systemProperty('java.io.tmpdir').map { new File(it, 'astratto-acceptance/theastrattoengine') })
+// the copy's own wrapper, by its full path
+def wrapperIn = { File dir -> isWindows ? ['cmd', '/c', new File(dir, 'gradlew.bat').absolutePath] : ['sh', new File(dir, 'gradlew').absolutePath] }
+
+def acceptanceCopy = tasks.register('acceptanceCopy', Sync) {
+    group = 'verification'
+    description = 'Copies the engine sources to a fresh directory for the acceptance run.'
+    from(projectDir) {
+        exclude 'build/**', '.gradle/**', 'native/bin/**', 'native/obj/**', 'native/build-*/**', '**/.git/**', 'AstrattoEngine/**',
+                'templates/new-game/build/**', 'templates/new-game/.gradle/**'
+    }
+    into acceptanceRoot
+}
+def acceptanceEngine = tasks.register('acceptanceEngine', Exec) {
+    group = 'verification'
+    description = 'In the copy: builds the native core from source, then builds and tests the engine.'
+    dependsOn acceptanceCopy
+    workingDir acceptanceRoot
+    commandLine wrapperIn(acceptanceRoot.get()) + ['buildNative', 'build', '--no-daemon', '--console=plain']
+}
+tasks.register('acceptance', Exec) {
+    group = 'verification'
+    description = 'The split accepted: the engine copied to a new directory builds, passes its tests, and runs the starter game with native rendering, AI, physics and audio beside Java gameplay, with Java fallbacks disabled.'
+    dependsOn acceptanceEngine
+    workingDir acceptanceRoot.map { new File(it, 'templates/new-game') }
+    commandLine wrapperIn(new File(acceptanceRoot.get(), 'templates/new-game')) + ['acceptance', '--no-daemon', '--console=plain']
+}

@@ -1,0 +1,1563 @@
+{
+  "_about": "(0.5.0, gamefixes: the Hunting skill) rpg.skill.Creatures reads this. 'slots': the creature slots shared by both skills. 'species': per animal its Hunting level to tame ('tame'), the trust it needs ('trust'), XP for a kill ('kill'), a first capture ('capture'), a first taming ('first') and butchering ('butcher'), its slots, its pelt (male and rare variants), and the commands it can learn ('roles'). 'training': each command's level, sessions, trust, XP and lesson length. 'instructors': Rafe's Hunting - his lesson, goods and contracts.",
+  "slots": 2,
+  "captureEase": 5,
+  "captureAt": 0.35,
+  "trainRest": 30,
+  "items": [
+    {
+      "id": "rabbit_fur",
+      "name": "Rabbit fur",
+      "value": 6,
+      "color": "B8A48A",
+      "examine": "A soft rabbit pelt, light and warm.",
+      "stack": true
+    },
+    {
+      "id": "sheepskin",
+      "name": "Sheepskin",
+      "value": 14,
+      "color": "E8E0CC",
+      "examine": "A sheep's hide with the fleece left on.",
+      "stack": true
+    },
+    {
+      "id": "ram_hide",
+      "name": "Ram hide",
+      "value": 22,
+      "color": "D8CCB0",
+      "examine": "The thick, curly hide of a grown ram.",
+      "stack": true
+    },
+    {
+      "id": "goat_hide",
+      "name": "Goat hide",
+      "value": 16,
+      "color": "C8BCA8",
+      "examine": "A tough goat hide, short-haired and hard-wearing.",
+      "stack": true
+    },
+    {
+      "id": "ox_hide",
+      "name": "Ox hide",
+      "value": 26,
+      "color": "6A4A30",
+      "examine": "A heavy hide from a grown bull or ox.",
+      "stack": true
+    },
+    {
+      "id": "buckskin",
+      "name": "Buckskin",
+      "value": 24,
+      "color": "B88A58",
+      "examine": "Soft, supple hide from a grown buck.",
+      "stack": true
+    },
+    {
+      "id": "deer_hide",
+      "name": "Deer hide",
+      "value": 18,
+      "color": "A87A4A",
+      "examine": "A deer's hide, light and quiet to wear.",
+      "stack": true
+    },
+    {
+      "id": "coyote_fur",
+      "name": "Coyote fur",
+      "value": 22,
+      "color": "A88A62",
+      "examine": "A grizzled coyote pelt.",
+      "stack": true
+    },
+    {
+      "id": "fox_fur",
+      "name": "Fox fur",
+      "value": 26,
+      "color": "C86A2A",
+      "examine": "A bright fox pelt.",
+      "stack": true
+    },
+    {
+      "id": "wolf_fur",
+      "name": "Wolf fur",
+      "value": 36,
+      "color": "6A6660",
+      "examine": "A thick grey wolf pelt.",
+      "stack": true
+    },
+    {
+      "id": "snakeskin",
+      "name": "Snakeskin",
+      "value": 30,
+      "color": "8A7A4A",
+      "examine": "A shed-thin, patterned snakeskin.",
+      "stack": true
+    },
+    {
+      "id": "cougar_fur",
+      "name": "Cougar fur",
+      "value": 44,
+      "color": "B08A5A",
+      "examine": "A sleek, tawny mountain lion pelt.",
+      "stack": true
+    },
+    {
+      "id": "moose_hide",
+      "name": "Moose hide",
+      "value": 48,
+      "color": "4A3626",
+      "examine": "A vast, heavy moose hide.",
+      "stack": true
+    },
+    {
+      "id": "bear_fur",
+      "name": "Bear fur",
+      "value": 60,
+      "color": "523620",
+      "examine": "A brown bear's great shaggy pelt.",
+      "stack": true
+    },
+    {
+      "id": "gator_skin",
+      "name": "Gator skin",
+      "value": 70,
+      "color": "343C22",
+      "examine": "Ridged, armoured alligator hide.",
+      "stack": true
+    },
+    {
+      "id": "bison_hide",
+      "name": "Bison hide",
+      "value": 64,
+      "color": "4A3424",
+      "examine": "A bison's hide, the forequarters' hair long and matted.",
+      "stack": true
+    },
+    {
+      "id": "white_bison_fur",
+      "name": "White bison fur",
+      "value": 160,
+      "color": "F2EEE6",
+      "examine": "The pale fur of a rare white bison.",
+      "stack": true
+    },
+    {
+      "id": "pig_hide",
+      "name": "Pig hide",
+      "value": 8,
+      "color": "D8A090",
+      "examine": "A pig's tough hide.",
+      "stack": true
+    },
+    {
+      "id": "horse_hide",
+      "name": "Horse hide",
+      "value": 30,
+      "color": "6A4A2E",
+      "examine": "A horse's hide.",
+      "stack": true
+    },
+    {
+      "id": "feathered_skin",
+      "name": "Feathered skin",
+      "value": 4,
+      "color": "8A8A84",
+      "examine": "A bird's skin, the feathers still on it.",
+      "stack": true
+    },
+    {
+      "id": "cat_pelt",
+      "name": "Cat pelt",
+      "value": 4,
+      "color": "A0806A",
+      "examine": "A small cat's pelt.",
+      "stack": true
+    },
+    {
+      "id": "dog_pelt",
+      "name": "Dog pelt",
+      "value": 6,
+      "color": "8A6A4A",
+      "examine": "A dog's pelt.",
+      "stack": true
+    },
+    {
+      "id": "rat_hide",
+      "name": "Giant rat hide",
+      "value": 12,
+      "color": "6A5A4A",
+      "examine": "Tough, greasy hide from a giant rat.",
+      "stack": true
+    },
+    {
+      "id": "hunting_rope",
+      "name": "Hunting rope",
+      "value": 25,
+      "color": "A8885A",
+      "examine": "A strong, soft-laid rope with a running noose: for taking a weakened or sleeping animal alive.",
+      "stack": false
+    }
+  ],
+  "species": {
+    "CHICKEN": {
+      "tame": 1,
+      "trust": 0.4,
+      "kill": 4,
+      "slots": 1,
+      "roles": [],
+      "capture": 12,
+      "first": 23,
+      "butcher": 5,
+      "pelt": "feathered_skin"
+    },
+    "DUCK": {
+      "tame": 1,
+      "trust": 0.4,
+      "kill": 5,
+      "slots": 1,
+      "roles": [],
+      "capture": 12,
+      "first": 23,
+      "butcher": 5,
+      "pelt": "feathered_skin"
+    },
+    "PIGEON": {
+      "tame": 3,
+      "trust": 0.45,
+      "kill": 4,
+      "slots": 1,
+      "roles": [
+        "retrieve"
+      ],
+      "capture": 16,
+      "first": 29,
+      "butcher": 5,
+      "pelt": "feathered_skin"
+    },
+    "RABBIT": {
+      "tame": 1,
+      "trust": 0.5,
+      "kill": 6,
+      "slots": 1,
+      "roles": [],
+      "capture": 12,
+      "first": 23,
+      "butcher": 5,
+      "pelt": "rabbit_fur"
+    },
+    "PIG": {
+      "tame": 5,
+      "trust": 0.5,
+      "kill": 14,
+      "slots": 1,
+      "roles": [
+        "guard"
+      ],
+      "capture": 20,
+      "first": 35,
+      "butcher": 7,
+      "pelt": "pig_hide"
+    },
+    "SHEEP": {
+      "tame": 5,
+      "trust": 0.5,
+      "kill": 12,
+      "slots": 1,
+      "roles": [],
+      "capture": 20,
+      "first": 35,
+      "butcher": 7,
+      "pelt": "sheepskin",
+      "malePelt": "ram_hide"
+    },
+    "GOAT": {
+      "tame": 10,
+      "trust": 0.55,
+      "kill": 16,
+      "slots": 1,
+      "roles": [
+        "carry",
+        "guard"
+      ],
+      "capture": 30,
+      "first": 50,
+      "butcher": 8,
+      "pelt": "goat_hide"
+    },
+    "COW": {
+      "tame": 15,
+      "trust": 0.55,
+      "kill": 22,
+      "slots": 1,
+      "roles": [
+        "carry"
+      ],
+      "capture": 40,
+      "first": 65,
+      "butcher": 9,
+      "pelt": "ox_hide"
+    },
+    "DOG": {
+      "tame": 1,
+      "trust": 0.6,
+      "kill": 14,
+      "slots": 1,
+      "roles": [
+        "guard",
+        "track",
+        "retrieve",
+        "hunt"
+      ],
+      "capture": 12,
+      "first": 23,
+      "butcher": 7,
+      "pelt": "dog_pelt"
+    },
+    "CAT": {
+      "tame": 1,
+      "trust": 0.6,
+      "kill": 6,
+      "slots": 1,
+      "roles": [
+        "hunt"
+      ],
+      "capture": 12,
+      "first": 23,
+      "butcher": 5,
+      "pelt": "cat_pelt"
+    },
+    "HORSE": {
+      "tame": 10,
+      "trust": 0.5,
+      "kill": 28,
+      "slots": 1,
+      "roles": [
+        "carry"
+      ],
+      "capture": 30,
+      "first": 50,
+      "butcher": 11,
+      "pelt": "horse_hide"
+    },
+    "DEER": {
+      "tame": 20,
+      "trust": 0.6,
+      "kill": 20,
+      "slots": 1,
+      "roles": [
+        "track"
+      ],
+      "capture": 50,
+      "first": 80,
+      "butcher": 9,
+      "pelt": "deer_hide",
+      "malePelt": "buckskin"
+    },
+    "CROW": {
+      "tame": 15,
+      "trust": 0.6,
+      "kill": 6,
+      "slots": 1,
+      "roles": [
+        "retrieve",
+        "track"
+      ],
+      "capture": 40,
+      "first": 65,
+      "butcher": 5,
+      "pelt": "feathered_skin"
+    },
+    "FOX": {
+      "tame": 25,
+      "trust": 0.65,
+      "kill": 18,
+      "slots": 1,
+      "roles": [
+        "track",
+        "hunt"
+      ],
+      "capture": 60,
+      "first": 95,
+      "butcher": 8,
+      "pelt": "fox_fur"
+    },
+    "COYOTE": {
+      "tame": 30,
+      "trust": 0.65,
+      "kill": 22,
+      "slots": 1,
+      "roles": [
+        "track",
+        "hunt",
+        "guard"
+      ],
+      "capture": 70,
+      "first": 110,
+      "butcher": 9,
+      "pelt": "coyote_fur"
+    },
+    "VULTURE": {
+      "tame": 35,
+      "trust": 0.65,
+      "kill": 14,
+      "slots": 1,
+      "roles": [
+        "track"
+      ],
+      "capture": 80,
+      "first": 125,
+      "butcher": 7,
+      "pelt": "feathered_skin"
+    },
+    "WOLF": {
+      "tame": 40,
+      "trust": 0.7,
+      "kill": 36,
+      "slots": 1,
+      "roles": [
+        "track",
+        "hunt",
+        "guard"
+      ],
+      "capture": 90,
+      "first": 140,
+      "butcher": 13,
+      "pelt": "wolf_fur"
+    },
+    "SNAKE": {
+      "tame": 45,
+      "trust": 0.7,
+      "kill": 22,
+      "slots": 1,
+      "roles": [
+        "guard"
+      ],
+      "capture": 100,
+      "first": 155,
+      "butcher": 9,
+      "pelt": "snakeskin"
+    },
+    "MOUNTAIN_LION": {
+      "tame": 55,
+      "trust": 0.75,
+      "kill": 44,
+      "slots": 1,
+      "roles": [
+        "hunt",
+        "guard",
+        "track"
+      ],
+      "capture": 120,
+      "first": 185,
+      "butcher": 15,
+      "pelt": "cougar_fur"
+    },
+    "MOOSE": {
+      "tame": 65,
+      "trust": 0.7,
+      "kill": 56,
+      "slots": 2,
+      "roles": [
+        "carry",
+        "guard"
+      ],
+      "capture": 140,
+      "first": 215,
+      "butcher": 18,
+      "pelt": "moose_hide"
+    },
+    "BROWN_BEAR": {
+      "tame": 75,
+      "trust": 0.8,
+      "kill": 60,
+      "slots": 2,
+      "roles": [
+        "guard",
+        "hunt"
+      ],
+      "capture": 160,
+      "first": 245,
+      "butcher": 19,
+      "pelt": "bear_fur"
+    },
+    "ALLIGATOR": {
+      "tame": 80,
+      "trust": 0.8,
+      "kill": 64,
+      "slots": 2,
+      "roles": [
+        "guard",
+        "hunt"
+      ],
+      "capture": 170,
+      "first": 260,
+      "butcher": 20,
+      "pelt": "gator_skin"
+    },
+    "BISON": {
+      "tame": 90,
+      "trust": 0.75,
+      "kill": 70,
+      "slots": 2,
+      "roles": [
+        "carry",
+        "guard"
+      ],
+      "capture": 190,
+      "first": 290,
+      "butcher": 21,
+      "pelt": "bison_hide",
+      "rarePelt": "white_bison_fur"
+    }
+  },
+  "training": {
+    "guard": {
+      "level": 10,
+      "sessions": 3,
+      "trust": 0.6,
+      "xp": 60,
+      "seconds": 4,
+      "_about": "stand at a place and set on what comes at it"
+    },
+    "track": {
+      "level": 20,
+      "sessions": 4,
+      "trust": 0.65,
+      "xp": 90,
+      "seconds": 5,
+      "_about": "lead the keeper toward the nearest wild animal"
+    },
+    "retrieve": {
+      "level": 15,
+      "sessions": 3,
+      "trust": 0.6,
+      "xp": 70,
+      "seconds": 4,
+      "_about": "bring back what lies on the ground about the keeper"
+    },
+    "hunt": {
+      "level": 30,
+      "sessions": 4,
+      "trust": 0.7,
+      "xp": 120,
+      "seconds": 5,
+      "_about": "go after what the keeper last struck"
+    },
+    "carry": {
+      "level": 15,
+      "sessions": 3,
+      "trust": 0.55,
+      "xp": 70,
+      "seconds": 5,
+      "_about": "carry packs (opened as a saddle's bags are)"
+    }
+  },
+  "instructors": {
+    "rafe": {
+      "npc": "Rafe",
+      "skill": "HUNTING",
+      "lesson": "Hunting's tracking, taking and keeping. Kill clean and you learn; rope one that's spent or sleeping and lead it home; feed and handle one until it trusts you, then tame it. Teach it a thing at a time and don't push it. Every beast can be had, if you're good enough and it's willing.",
+      "sells": [
+        "hunting_rope:25",
+        "knife:18",
+        "animal_feed:6",
+        "raw_meat:5"
+      ],
+      "contracts": [
+        {
+          "level": 1,
+          "kind": "kill",
+          "target": "RABBIT",
+          "count": 4,
+          "pays": "$40",
+          "text": "Rabbits are stripping the community garden. Take four.",
+          "cash": 40
+        },
+        {
+          "level": 5,
+          "kind": "kill",
+          "target": "COYOTE",
+          "count": 2,
+          "pays": "$90",
+          "text": "Coyotes have had three lambs this month. Bring down two.",
+          "cash": 90
+        },
+        {
+          "level": 10,
+          "kind": "capture",
+          "target": "GOAT",
+          "count": 1,
+          "item": "hunting_rope",
+          "pays": "$140 and a rope",
+          "text": "A hill farmer wants a wild goat for his herd. Rope one and bring it in alive.",
+          "cash": 140
+        },
+        {
+          "level": 20,
+          "kind": "kill",
+          "target": "WOLF",
+          "count": 3,
+          "pays": "$220",
+          "text": "A wolf pack is working the north pastures. Thin it by three.",
+          "cash": 220
+        },
+        {
+          "level": 30,
+          "kind": "tame",
+          "target": "DOG",
+          "count": 1,
+          "pays": "$120",
+          "text": "Take on a stray and make a dog of it. The city has too many strays and too few good dogs.",
+          "cash": 120
+        },
+        {
+          "level": 45,
+          "kind": "kill",
+          "target": "SNAKE",
+          "count": 3,
+          "pays": "$260",
+          "text": "Vipers in the marsh path. Three, and the path's safe again.",
+          "cash": 260
+        },
+        {
+          "level": 55,
+          "kind": "kill",
+          "target": "MOUNTAIN_LION",
+          "count": 1,
+          "pays": "$380",
+          "text": "A cougar's taking calves on the crags. End it.",
+          "cash": 380
+        },
+        {
+          "level": 65,
+          "kind": "capture",
+          "target": "MOOSE",
+          "count": 1,
+          "pays": "$600",
+          "text": "A private zoo upstate wants a live moose. I want no part of it - you do it.",
+          "cash": 600
+        },
+        {
+          "level": 80,
+          "kind": "kill",
+          "target": "ALLIGATOR",
+          "count": 1,
+          "pays": "$700",
+          "text": "A gator's taken a fisherman at the lake shore. Find it.",
+          "cash": 700
+        },
+        {
+          "level": 90,
+          "kind": "kill",
+          "target": "BISON",
+          "count": 2,
+          "pays": "$900",
+          "text": "Two old bulls are trampling the ranch fences out east. Bring them down.",
+          "cash": 900
+        }
+      ]
+    }
+  },
+  "recipes": [
+    {
+      "id": "make_rabbit_fur_hat",
+      "name": "Rabbit-fur hat",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 1,
+      "xp": 23,
+      "seconds": 3.03,
+      "inputs": [
+        [
+          "rabbit_fur",
+          2
+        ]
+      ],
+      "output": "rabbit_fur_hat"
+    },
+    {
+      "id": "make_patchwork_rabbit_coat",
+      "name": "Patchwork rabbit coat",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 1,
+      "xp": 23,
+      "seconds": 3.03,
+      "inputs": [
+        [
+          "rabbit_fur",
+          6
+        ]
+      ],
+      "output": "patchwork_rabbit_coat"
+    },
+    {
+      "id": "make_rabbit_fur_gloves",
+      "name": "Rabbit-fur gloves",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 1,
+      "xp": 23,
+      "seconds": 3.03,
+      "inputs": [
+        [
+          "rabbit_fur",
+          1
+        ]
+      ],
+      "output": "rabbit_fur_gloves"
+    },
+    {
+      "id": "make_rabbit_fur_boots",
+      "name": "Rabbit-fur boots",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 1,
+      "xp": 23,
+      "seconds": 3.03,
+      "inputs": [
+        [
+          "rabbit_fur",
+          2
+        ]
+      ],
+      "output": "rabbit_fur_boots"
+    },
+    {
+      "id": "make_sheepskin_cloak",
+      "name": "Sheepskin cloak",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 1,
+      "xp": 35,
+      "seconds": 3.15,
+      "inputs": [
+        [
+          "sheepskin",
+          4
+        ]
+      ],
+      "output": "sheepskin_cloak"
+    },
+    {
+      "id": "make_sheep_hide_hat",
+      "name": "Sheep-hide hat",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 1,
+      "xp": 35,
+      "seconds": 3.15,
+      "inputs": [
+        [
+          "sheepskin",
+          2
+        ]
+      ],
+      "output": "sheep_hide_hat"
+    },
+    {
+      "id": "make_sheep_hide_pants",
+      "name": "Sheep-hide pants",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 1,
+      "xp": 35,
+      "seconds": 3.15,
+      "inputs": [
+        [
+          "sheepskin",
+          3
+        ]
+      ],
+      "output": "sheep_hide_pants"
+    },
+    {
+      "id": "make_sheep_hide_gloves",
+      "name": "Sheep-hide gloves",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 1,
+      "xp": 35,
+      "seconds": 3.15,
+      "inputs": [
+        [
+          "sheepskin",
+          1
+        ]
+      ],
+      "output": "sheep_hide_gloves"
+    },
+    {
+      "id": "make_goat_fur_hat",
+      "name": "Goat-fur hat",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 5,
+      "xp": 50,
+      "seconds": 3.3,
+      "inputs": [
+        [
+          "goat_hide",
+          2
+        ]
+      ],
+      "output": "goat_fur_hat"
+    },
+    {
+      "id": "make_goat_hide_jacket",
+      "name": "Goat-hide jacket",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 5,
+      "xp": 50,
+      "seconds": 3.3,
+      "inputs": [
+        [
+          "goat_hide",
+          5
+        ]
+      ],
+      "output": "goat_hide_jacket"
+    },
+    {
+      "id": "make_goat_hide_pants",
+      "name": "Goat-hide pants",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 5,
+      "xp": 50,
+      "seconds": 3.3,
+      "inputs": [
+        [
+          "goat_hide",
+          3
+        ]
+      ],
+      "output": "goat_hide_pants"
+    },
+    {
+      "id": "make_goat_hide_gloves",
+      "name": "Goat-hide gloves",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 5,
+      "xp": 50,
+      "seconds": 3.3,
+      "inputs": [
+        [
+          "goat_hide",
+          1
+        ]
+      ],
+      "output": "goat_hide_gloves"
+    },
+    {
+      "id": "make_ox_hide_jacket",
+      "name": "Ox-hide jacket",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 10,
+      "xp": 65,
+      "seconds": 3.45,
+      "inputs": [
+        [
+          "ox_hide",
+          5
+        ]
+      ],
+      "output": "ox_hide_jacket"
+    },
+    {
+      "id": "make_ox_work_pants",
+      "name": "Ox-hide work pants",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 10,
+      "xp": 65,
+      "seconds": 3.45,
+      "inputs": [
+        [
+          "ox_hide",
+          3
+        ]
+      ],
+      "output": "ox_work_pants"
+    },
+    {
+      "id": "make_ox_hide_gloves",
+      "name": "Ox-hide gloves",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 10,
+      "xp": 65,
+      "seconds": 3.45,
+      "inputs": [
+        [
+          "ox_hide",
+          1
+        ]
+      ],
+      "output": "ox_hide_gloves"
+    },
+    {
+      "id": "make_ox_hide_boots",
+      "name": "Ox-hide boots",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 10,
+      "xp": 65,
+      "seconds": 3.45,
+      "inputs": [
+        [
+          "ox_hide",
+          2
+        ]
+      ],
+      "output": "ox_hide_boots"
+    },
+    {
+      "id": "make_antler_trim_hat",
+      "name": "Antler-trim hat",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 15,
+      "xp": 80,
+      "seconds": 3.6,
+      "inputs": [
+        [
+          "buckskin",
+          2
+        ]
+      ],
+      "output": "antler_trim_hat"
+    },
+    {
+      "id": "make_buckskin_jacket",
+      "name": "Buckskin jacket",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 15,
+      "xp": 80,
+      "seconds": 3.6,
+      "inputs": [
+        [
+          "buckskin",
+          5
+        ]
+      ],
+      "output": "buckskin_jacket"
+    },
+    {
+      "id": "make_deer_hide_pants",
+      "name": "Deer-hide pants",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 15,
+      "xp": 80,
+      "seconds": 3.6,
+      "inputs": [
+        [
+          "deer_hide",
+          3
+        ]
+      ],
+      "output": "deer_hide_pants"
+    },
+    {
+      "id": "make_moccasins",
+      "name": "Moccasins",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 15,
+      "xp": 80,
+      "seconds": 3.6,
+      "inputs": [
+        [
+          "buckskin",
+          2
+        ]
+      ],
+      "output": "moccasins"
+    },
+    {
+      "id": "make_coyote_fur_hat",
+      "name": "Coyote-fur hat",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 25,
+      "xp": 110,
+      "seconds": 3.9,
+      "inputs": [
+        [
+          "coyote_fur",
+          2
+        ]
+      ],
+      "output": "coyote_fur_hat"
+    },
+    {
+      "id": "make_coyote_jacket",
+      "name": "Coyote jacket",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 25,
+      "xp": 110,
+      "seconds": 3.9,
+      "inputs": [
+        [
+          "coyote_fur",
+          5
+        ]
+      ],
+      "output": "coyote_jacket"
+    },
+    {
+      "id": "make_coyote_half_chaps",
+      "name": "Half chaps",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 25,
+      "xp": 110,
+      "seconds": 3.9,
+      "inputs": [
+        [
+          "coyote_fur",
+          3
+        ]
+      ],
+      "output": "coyote_half_chaps"
+    },
+    {
+      "id": "make_coyote_gloves",
+      "name": "Coyote gloves",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 25,
+      "xp": 110,
+      "seconds": 3.9,
+      "inputs": [
+        [
+          "coyote_fur",
+          1
+        ]
+      ],
+      "output": "coyote_gloves"
+    },
+    {
+      "id": "make_ram_hide_coat",
+      "name": "Ram-hide coat",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 35,
+      "xp": 140,
+      "seconds": 4.2,
+      "inputs": [
+        [
+          "ram_hide",
+          6
+        ]
+      ],
+      "output": "ram_hide_coat"
+    },
+    {
+      "id": "make_horn_trim_hat",
+      "name": "Horn-trim hat",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 35,
+      "xp": 140,
+      "seconds": 4.2,
+      "inputs": [
+        [
+          "ram_hide",
+          2
+        ]
+      ],
+      "output": "horn_trim_hat"
+    },
+    {
+      "id": "make_ram_hide_gloves",
+      "name": "Ram-hide gloves",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 35,
+      "xp": 140,
+      "seconds": 4.2,
+      "inputs": [
+        [
+          "ram_hide",
+          1
+        ]
+      ],
+      "output": "ram_hide_gloves"
+    },
+    {
+      "id": "make_ram_hide_boots",
+      "name": "Ram-hide boots",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 35,
+      "xp": 140,
+      "seconds": 4.2,
+      "inputs": [
+        [
+          "ram_hide",
+          2
+        ]
+      ],
+      "output": "ram_hide_boots"
+    },
+    {
+      "id": "make_snakeskin_vest",
+      "name": "Snakeskin vest",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 40,
+      "xp": 155,
+      "seconds": 4.35,
+      "inputs": [
+        [
+          "snakeskin",
+          4
+        ]
+      ],
+      "output": "snakeskin_vest"
+    },
+    {
+      "id": "make_snake_leather_boots",
+      "name": "Snake-leather boots",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 40,
+      "xp": 155,
+      "seconds": 4.35,
+      "inputs": [
+        [
+          "snakeskin",
+          2
+        ]
+      ],
+      "output": "snake_leather_boots"
+    },
+    {
+      "id": "make_snakeskin_hat_band",
+      "name": "Snakeskin-band hat",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 40,
+      "xp": 155,
+      "seconds": 4.35,
+      "inputs": [
+        [
+          "snakeskin",
+          1
+        ]
+      ],
+      "output": "snakeskin_hat_band"
+    },
+    {
+      "id": "make_snakeskin_gloves",
+      "name": "Snakeskin gloves",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 40,
+      "xp": 155,
+      "seconds": 4.35,
+      "inputs": [
+        [
+          "snakeskin",
+          1
+        ]
+      ],
+      "output": "snakeskin_gloves"
+    },
+    {
+      "id": "make_cougar_fur_hat",
+      "name": "Cougar-fur hat",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 50,
+      "xp": 185,
+      "seconds": 4.65,
+      "inputs": [
+        [
+          "cougar_fur",
+          2
+        ]
+      ],
+      "output": "cougar_fur_hat"
+    },
+    {
+      "id": "make_cougar_fur_vest",
+      "name": "Sleek fur vest",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 50,
+      "xp": 185,
+      "seconds": 4.65,
+      "inputs": [
+        [
+          "cougar_fur",
+          4
+        ]
+      ],
+      "output": "cougar_fur_vest"
+    },
+    {
+      "id": "make_cougar_hide_chaps",
+      "name": "Cougar-hide chaps",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 50,
+      "xp": 185,
+      "seconds": 4.65,
+      "inputs": [
+        [
+          "cougar_fur",
+          3
+        ]
+      ],
+      "output": "cougar_hide_chaps"
+    },
+    {
+      "id": "make_cougar_gloves",
+      "name": "Cougar gloves",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 50,
+      "xp": 185,
+      "seconds": 4.65,
+      "inputs": [
+        [
+          "cougar_fur",
+          1
+        ]
+      ],
+      "output": "cougar_gloves"
+    },
+    {
+      "id": "make_moose_hunting_jacket",
+      "name": "Moose-hide hunting jacket",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 60,
+      "xp": 215,
+      "seconds": 4.95,
+      "inputs": [
+        [
+          "moose_hide",
+          6
+        ]
+      ],
+      "output": "moose_hunting_jacket"
+    },
+    {
+      "id": "make_moose_fur_hat",
+      "name": "Moose-fur hat",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 60,
+      "xp": 215,
+      "seconds": 4.95,
+      "inputs": [
+        [
+          "moose_hide",
+          2
+        ]
+      ],
+      "output": "moose_fur_hat"
+    },
+    {
+      "id": "make_moose_moccasins",
+      "name": "Moose moccasins",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 60,
+      "xp": 215,
+      "seconds": 4.95,
+      "inputs": [
+        [
+          "moose_hide",
+          2
+        ]
+      ],
+      "output": "moose_moccasins"
+    },
+    {
+      "id": "make_moose_gloves",
+      "name": "Moose-hide gloves",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 60,
+      "xp": 215,
+      "seconds": 4.95,
+      "inputs": [
+        [
+          "moose_hide",
+          1
+        ]
+      ],
+      "output": "moose_gloves"
+    },
+    {
+      "id": "make_bear_head_hood",
+      "name": "Bear-head hood",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 70,
+      "xp": 245,
+      "seconds": 5.25,
+      "inputs": [
+        [
+          "bear_fur",
+          3
+        ]
+      ],
+      "output": "bear_head_hood"
+    },
+    {
+      "id": "make_heavy_fur_coat",
+      "name": "Heavy fur coat",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 70,
+      "xp": 245,
+      "seconds": 5.25,
+      "inputs": [
+        [
+          "bear_fur",
+          7
+        ]
+      ],
+      "output": "heavy_fur_coat"
+    },
+    {
+      "id": "make_bear_fur_chaps",
+      "name": "Fur chaps",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 70,
+      "xp": 245,
+      "seconds": 5.25,
+      "inputs": [
+        [
+          "bear_fur",
+          4
+        ]
+      ],
+      "output": "bear_fur_chaps"
+    },
+    {
+      "id": "make_bear_fur_gloves",
+      "name": "Bear-fur gloves",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 70,
+      "xp": 245,
+      "seconds": 5.25,
+      "inputs": [
+        [
+          "bear_fur",
+          1
+        ]
+      ],
+      "output": "bear_fur_gloves"
+    },
+    {
+      "id": "make_gator_skin_hat",
+      "name": "Gator-skin hat",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 75,
+      "xp": 260,
+      "seconds": 5.4,
+      "inputs": [
+        [
+          "gator_skin",
+          2
+        ]
+      ],
+      "output": "gator_skin_hat"
+    },
+    {
+      "id": "make_scaled_vest",
+      "name": "Scaled vest",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 75,
+      "xp": 260,
+      "seconds": 5.4,
+      "inputs": [
+        [
+          "gator_skin",
+          5
+        ]
+      ],
+      "output": "scaled_vest"
+    },
+    {
+      "id": "make_gator_hide_chaps",
+      "name": "Gator-hide chaps",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 75,
+      "xp": 260,
+      "seconds": 5.4,
+      "inputs": [
+        [
+          "gator_skin",
+          4
+        ]
+      ],
+      "output": "gator_hide_chaps"
+    },
+    {
+      "id": "make_gator_boots",
+      "name": "Gator boots",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 75,
+      "xp": 260,
+      "seconds": 5.4,
+      "inputs": [
+        [
+          "gator_skin",
+          2
+        ]
+      ],
+      "output": "gator_boots"
+    },
+    {
+      "id": "make_white_bison_fur_hat",
+      "name": "White bison-fur hat",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 85,
+      "xp": 290,
+      "seconds": 5.699999999999999,
+      "inputs": [
+        [
+          "white_bison_fur",
+          2
+        ]
+      ],
+      "output": "white_bison_fur_hat"
+    },
+    {
+      "id": "make_pale_fur_coat",
+      "name": "Pale fur coat",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 85,
+      "xp": 290,
+      "seconds": 5.699999999999999,
+      "inputs": [
+        [
+          "white_bison_fur",
+          4
+        ],
+        [
+          "bison_hide",
+          3
+        ]
+      ],
+      "output": "pale_fur_coat"
+    },
+    {
+      "id": "make_bison_hide_chaps",
+      "name": "Bison-hide chaps",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 85,
+      "xp": 290,
+      "seconds": 5.699999999999999,
+      "inputs": [
+        [
+          "bison_hide",
+          4
+        ]
+      ],
+      "output": "bison_hide_chaps"
+    },
+    {
+      "id": "make_bison_hide_boots",
+      "name": "Bison-hide boots",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 85,
+      "xp": 290,
+      "seconds": 5.699999999999999,
+      "inputs": [
+        [
+          "bison_hide",
+          2
+        ]
+      ],
+      "output": "bison_hide_boots"
+    },
+    {
+      "id": "make_rat_hide_hood",
+      "name": "Rat-hide hood",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 1,
+      "xp": 23,
+      "seconds": 3.03,
+      "inputs": [
+        [
+          "rat_hide",
+          2
+        ]
+      ],
+      "output": "rat_hide_hood"
+    },
+    {
+      "id": "make_reinforced_leather_coat",
+      "name": "Reinforced leather coat",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 1,
+      "xp": 23,
+      "seconds": 3.03,
+      "inputs": [
+        [
+          "rat_hide",
+          5
+        ]
+      ],
+      "output": "reinforced_leather_coat"
+    },
+    {
+      "id": "make_ratcatcher_gloves",
+      "name": "Ratcatcher gloves",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 1,
+      "xp": 23,
+      "seconds": 3.03,
+      "inputs": [
+        [
+          "rat_hide",
+          1
+        ]
+      ],
+      "output": "ratcatcher_gloves"
+    },
+    {
+      "id": "make_ratcatcher_boots",
+      "name": "Ratcatcher boots",
+      "station": "CRAFT_TABLE",
+      "skill": "CRAFTING",
+      "level": 1,
+      "xp": 23,
+      "seconds": 3.03,
+      "inputs": [
+        [
+          "rat_hide",
+          2
+        ]
+      ],
+      "output": "ratcatcher_boots"
+    }
+  ]
+}

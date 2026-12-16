@@ -1,0 +1,743 @@
+{
+  "_about": "(0.4.6) The weather (rpg.world.WeatherSystem). 'presets': every kind of weather the world knows - its rain, snow, hail, wind-borne sand, fog, wind (1 a strong wind, past it a gale), cloud, storm (how often lightning strikes), snow drifting over the ground, the sky's extra darkness, the air's tint, its temperature offset (C), how long it lasts in game hours [least, most] (it always ends on the hour, as the schedule's activities do), its group, whether it happens of itself ('natural': false - only a console or a story brings it), and which weathers it may only follow ('after'). 'climates': each climate's own cycle - its temperature and its swing from night to day, and how likely each weather is there (fog likelier at dawn, thunder in the afternoon). The island climate rules the map; 'default' is used when it is missing. 'groups' says how a weather leans toward the next: from a group, each other group's weight is multiplied.",
+  "transition": 45,
+  "presets": {
+    "Sunny": {
+      "group": "clear",
+      "cloud": 0.05,
+      "wind": 0.16,
+      "temp": 2,
+      "hours": [
+        3,
+        8
+      ]
+    },
+    "High Pressure": {
+      "group": "clear",
+      "cloud": 0.0,
+      "wind": 0.07,
+      "temp": 3,
+      "hours": [
+        4,
+        10
+      ]
+    },
+    "Clouds": {
+      "group": "cloudy",
+      "cloud": 0.42,
+      "wind": 0.24,
+      "hours": [
+        2,
+        6
+      ]
+    },
+    "Overcast": {
+      "group": "cloudy",
+      "cloud": 0.75,
+      "wind": 0.3,
+      "fog": 0.12,
+      "dark": 0.12,
+      "temp": -1,
+      "hours": [
+        2,
+        6
+      ]
+    },
+    "Dark Overcast": {
+      "group": "cloudy",
+      "cloud": 1.0,
+      "wind": 0.36,
+      "fog": 0.18,
+      "dark": 0.42,
+      "temp": -2,
+      "hours": [
+        1,
+        4
+      ]
+    },
+    "Mist": {
+      "group": "fog",
+      "cloud": 0.45,
+      "wind": 0.06,
+      "fog": 0.55,
+      "dark": 0.06,
+      "temp": -2,
+      "hours": [
+        1,
+        4
+      ]
+    },
+    "Dense Fog": {
+      "group": "fog",
+      "cloud": 0.6,
+      "wind": 0.03,
+      "fog": 1.0,
+      "temp": -3,
+      "hours": [
+        1,
+        3
+      ]
+    },
+    "Drizzle": {
+      "group": "rain",
+      "rain": 0.2,
+      "cloud": 0.78,
+      "wind": 0.22,
+      "fog": 0.22,
+      "dark": 0.1,
+      "temp": -2,
+      "hours": [
+        1,
+        4
+      ],
+      "after": [
+        "Clouds",
+        "Overcast",
+        "Dark Overcast",
+        "Mist",
+        "Rain",
+        "Showers",
+        "Rain Clearing"
+      ]
+    },
+    "Rain": {
+      "group": "rain",
+      "rain": 0.58,
+      "cloud": 0.88,
+      "wind": 0.38,
+      "fog": 0.3,
+      "dark": 0.2,
+      "temp": -3,
+      "hours": [
+        1,
+        4
+      ],
+      "after": [
+        "Overcast",
+        "Dark Overcast",
+        "Drizzle",
+        "Showers",
+        "Thunderstorm"
+      ]
+    },
+    "Showers": {
+      "group": "rain",
+      "rain": 0.72,
+      "cloud": 0.7,
+      "wind": 0.42,
+      "fog": 0.2,
+      "dark": 0.12,
+      "temp": -2,
+      "hours": [
+        1,
+        2
+      ],
+      "pulse": 0.75,
+      "after": [
+        "Clouds",
+        "Overcast",
+        "Dark Overcast",
+        "Drizzle",
+        "Rain"
+      ]
+    },
+    "Thunder": {
+      "group": "storm",
+      "rain": 0.04,
+      "cloud": 0.96,
+      "wind": 0.5,
+      "fog": 0.15,
+      "storm": 0.55,
+      "dark": 0.32,
+      "temp": -1,
+      "hours": [
+        1,
+        2
+      ],
+      "after": [
+        "Clouds",
+        "Overcast",
+        "Dark Overcast"
+      ]
+    },
+    "Thunderstorm": {
+      "group": "storm",
+      "rain": 1.0,
+      "cloud": 1.0,
+      "wind": 1.0,
+      "fog": 0.5,
+      "storm": 1.0,
+      "dark": 0.38,
+      "temp": -4,
+      "hours": [
+        1,
+        3
+      ],
+      "after": [
+        "Dark Overcast",
+        "Thunder",
+        "Rain",
+        "Showers"
+      ]
+    },
+    "Hurricane": {
+      "group": "severe",
+      "rain": 1.0,
+      "cloud": 1.0,
+      "wind": 2.0,
+      "fog": 0.65,
+      "storm": 0.85,
+      "dark": 0.48,
+      "temp": -4,
+      "hours": [
+        2,
+        4
+      ],
+      "natural": false
+    },
+    "Hail": {
+      "group": "severe",
+      "hail": 0.9,
+      "rain": 0.35,
+      "cloud": 1.0,
+      "wind": 0.6,
+      "fog": 0.25,
+      "storm": 0.4,
+      "dark": 0.28,
+      "temp": -6,
+      "hours": [
+        1,
+        1
+      ],
+      "after": [
+        "Dark Overcast",
+        "Thunder",
+        "Thunderstorm",
+        "Rain"
+      ]
+    },
+    "Sleet": {
+      "group": "winter",
+      "rain": 0.42,
+      "hail": 0.14,
+      "cloud": 0.92,
+      "wind": 0.46,
+      "fog": 0.32,
+      "temp": -7,
+      "hours": [
+        1,
+        3
+      ],
+      "after": [
+        "Overcast",
+        "Dark Overcast",
+        "Rain",
+        "Drizzle",
+        "Light Snow",
+        "Snow"
+      ]
+    },
+    "Light Snow": {
+      "group": "winter",
+      "snow": 0.34,
+      "cloud": 0.75,
+      "wind": 0.2,
+      "fog": 0.25,
+      "temp": -8,
+      "hours": [
+        2,
+        5
+      ],
+      "after": [
+        "Clouds",
+        "Overcast",
+        "Dark Overcast",
+        "Snow",
+        "Sleet",
+        "Snow Clearing"
+      ]
+    },
+    "Snow": {
+      "group": "winter",
+      "snow": 0.8,
+      "cloud": 0.92,
+      "wind": 0.3,
+      "fog": 0.45,
+      "dark": 0.08,
+      "temp": -12,
+      "hours": [
+        2,
+        5
+      ],
+      "after": [
+        "Overcast",
+        "Dark Overcast",
+        "Light Snow",
+        "Sleet",
+        "Blizzard"
+      ]
+    },
+    "Blizzard": {
+      "group": "whiteout",
+      "snow": 1.0,
+      "drift": 0.85,
+      "cloud": 1.0,
+      "wind": 1.45,
+      "fog": 0.85,
+      "dark": 0.2,
+      "temp": -20,
+      "hours": [
+        1,
+        3
+      ],
+      "after": [
+        "Snow",
+        "Dark Overcast",
+        "Ground Blizzard"
+      ]
+    },
+    "Ground Blizzard": {
+      "group": "whiteout",
+      "drift": 1.0,
+      "cloud": 0.18,
+      "wind": 1.3,
+      "fog": 0.35,
+      "temp": -16,
+      "hours": [
+        1,
+        3
+      ],
+      "after": [
+        "Sunny",
+        "High Pressure",
+        "Clouds",
+        "Snow Clearing",
+        "Light Snow"
+      ]
+    },
+    "Whiteout": {
+      "group": "whiteout",
+      "snow": 1.0,
+      "drift": 1.0,
+      "cloud": 1.0,
+      "wind": 1.25,
+      "fog": 1.0,
+      "tint": [
+        1.25,
+        1.3,
+        1.38
+      ],
+      "temp": -24,
+      "hours": [
+        1,
+        2
+      ],
+      "natural": false
+    },
+    "Sandstorm": {
+      "group": "dust",
+      "sand": 1.0,
+      "cloud": 0.4,
+      "wind": 1.45,
+      "fog": 0.92,
+      "tint": [
+        1.7,
+        1.08,
+        0.48
+      ],
+      "dark": 0.12,
+      "temp": 6,
+      "hours": [
+        1,
+        3
+      ]
+    },
+    "Snow Clearing": {
+      "group": "clearing",
+      "snow": 0.12,
+      "cloud": 0.5,
+      "wind": 0.2,
+      "fog": 0.18,
+      "temp": -6,
+      "hours": [
+        1,
+        2
+      ],
+      "after": [
+        "Light Snow",
+        "Snow",
+        "Blizzard",
+        "Sleet",
+        "Whiteout",
+        "Ground Blizzard"
+      ]
+    },
+    "Rain Clearing": {
+      "group": "clearing",
+      "rain": 0.07,
+      "cloud": 0.45,
+      "wind": 0.24,
+      "fog": 0.15,
+      "temp": -1,
+      "hours": [
+        1,
+        2
+      ],
+      "after": [
+        "Drizzle",
+        "Rain",
+        "Showers",
+        "Thunderstorm",
+        "Hail",
+        "Hurricane",
+        "Sleet"
+      ]
+    }
+  },
+  "groups": {
+    "clear": {
+      "clear": 1.0,
+      "cloudy": 1.4,
+      "fog": 0.8,
+      "rain": 0.3,
+      "storm": 0.2,
+      "severe": 0.1,
+      "winter": 0.4,
+      "whiteout": 0.5,
+      "dust": 1.0,
+      "clearing": 0.0
+    },
+    "cloudy": {
+      "clear": 1.0,
+      "cloudy": 0.8,
+      "fog": 1.0,
+      "rain": 1.6,
+      "storm": 1.2,
+      "severe": 0.6,
+      "winter": 1.4,
+      "whiteout": 0.8,
+      "dust": 0.6,
+      "clearing": 0.0
+    },
+    "fog": {
+      "clear": 1.6,
+      "cloudy": 1.2,
+      "fog": 0.4,
+      "rain": 0.8,
+      "storm": 0.2,
+      "severe": 0.1,
+      "winter": 0.6,
+      "whiteout": 0.2,
+      "dust": 0.2,
+      "clearing": 0.0
+    },
+    "rain": {
+      "clear": 0.2,
+      "cloudy": 0.8,
+      "fog": 0.6,
+      "rain": 0.7,
+      "storm": 0.8,
+      "severe": 0.6,
+      "winter": 0.6,
+      "whiteout": 0.1,
+      "dust": 0.0,
+      "clearing": 3.0
+    },
+    "storm": {
+      "clear": 0.1,
+      "cloudy": 0.8,
+      "fog": 0.3,
+      "rain": 1.2,
+      "storm": 0.5,
+      "severe": 0.8,
+      "winter": 0.4,
+      "whiteout": 0.1,
+      "dust": 0.0,
+      "clearing": 2.4
+    },
+    "severe": {
+      "clear": 0.1,
+      "cloudy": 0.8,
+      "fog": 0.2,
+      "rain": 1.0,
+      "storm": 0.8,
+      "severe": 0.2,
+      "winter": 0.4,
+      "whiteout": 0.1,
+      "dust": 0.0,
+      "clearing": 3.0
+    },
+    "winter": {
+      "clear": 0.3,
+      "cloudy": 1.0,
+      "fog": 0.6,
+      "rain": 0.4,
+      "storm": 0.1,
+      "severe": 0.1,
+      "winter": 0.9,
+      "whiteout": 0.8,
+      "dust": 0.0,
+      "clearing": 2.4
+    },
+    "whiteout": {
+      "clear": 0.2,
+      "cloudy": 0.8,
+      "fog": 0.3,
+      "rain": 0.0,
+      "storm": 0.0,
+      "severe": 0.0,
+      "winter": 1.4,
+      "whiteout": 0.3,
+      "dust": 0.0,
+      "clearing": 2.4
+    },
+    "dust": {
+      "clear": 2.0,
+      "cloudy": 1.0,
+      "fog": 0.2,
+      "rain": 0.2,
+      "storm": 0.2,
+      "severe": 0.0,
+      "winter": 0.0,
+      "whiteout": 0.0,
+      "dust": 0.2,
+      "clearing": 0.0
+    },
+    "clearing": {
+      "clear": 2.2,
+      "cloudy": 1.4,
+      "fog": 1.0,
+      "rain": 0.2,
+      "storm": 0.1,
+      "severe": 0.0,
+      "winter": 0.3,
+      "whiteout": 0.1,
+      "dust": 0.3,
+      "clearing": 0.0
+    }
+  },
+  "climates": {
+    "temperate": {
+      "temp": 13,
+      "swing": 9,
+      "dawnFog": 2.2,
+      "afternoonStorm": 1.6,
+      "weights": {
+        "Sunny": 5,
+        "High Pressure": 3,
+        "Clouds": 6,
+        "Overcast": 5,
+        "Dark Overcast": 2,
+        "Mist": 3,
+        "Dense Fog": 1,
+        "Drizzle": 3,
+        "Rain": 4,
+        "Showers": 3,
+        "Thunder": 1,
+        "Thunderstorm": 1.2,
+        "Hail": 0.4,
+        "Sleet": 0.3,
+        "Light Snow": 0.3,
+        "Rain Clearing": 1,
+        "Snow Clearing": 1
+      }
+    },
+    "highland": {
+      "temp": 2,
+      "swing": 8,
+      "dawnFog": 1.8,
+      "afternoonStorm": 1.2,
+      "weights": {
+        "Sunny": 3,
+        "High Pressure": 3,
+        "Clouds": 5,
+        "Overcast": 5,
+        "Dark Overcast": 3,
+        "Mist": 3,
+        "Dense Fog": 1.5,
+        "Drizzle": 1,
+        "Rain": 1.5,
+        "Thunder": 0.6,
+        "Thunderstorm": 0.6,
+        "Hail": 0.6,
+        "Sleet": 2,
+        "Light Snow": 4,
+        "Snow": 3.5,
+        "Blizzard": 1.4,
+        "Ground Blizzard": 1.4,
+        "Rain Clearing": 1,
+        "Snow Clearing": 1
+      }
+    },
+    "desert": {
+      "temp": 27,
+      "swing": 16,
+      "dawnFog": 0.3,
+      "afternoonStorm": 0.8,
+      "weights": {
+        "Sunny": 9,
+        "High Pressure": 6,
+        "Clouds": 2.5,
+        "Overcast": 0.8,
+        "Mist": 0.4,
+        "Drizzle": 0.2,
+        "Showers": 0.4,
+        "Thunder": 0.5,
+        "Thunderstorm": 0.3,
+        "Sandstorm": 3,
+        "Rain Clearing": 1
+      }
+    },
+    "coastal": {
+      "temp": 17,
+      "swing": 7,
+      "dawnFog": 2.4,
+      "afternoonStorm": 1.3,
+      "weights": {
+        "Sunny": 5,
+        "High Pressure": 3,
+        "Clouds": 5,
+        "Overcast": 4,
+        "Dark Overcast": 2,
+        "Mist": 4,
+        "Dense Fog": 1.5,
+        "Drizzle": 2,
+        "Rain": 3,
+        "Showers": 4,
+        "Thunder": 1.2,
+        "Thunderstorm": 1.5,
+        "Hail": 0.3,
+        "Rain Clearing": 1
+      }
+    },
+    "marsh": {
+      "temp": 11,
+      "swing": 6,
+      "dawnFog": 2.8,
+      "afternoonStorm": 1.1,
+      "weights": {
+        "Sunny": 2,
+        "Clouds": 4,
+        "Overcast": 6,
+        "Dark Overcast": 3,
+        "Mist": 6,
+        "Dense Fog": 4,
+        "Drizzle": 5,
+        "Rain": 4,
+        "Showers": 2,
+        "Thunder": 1,
+        "Thunderstorm": 1,
+        "Sleet": 0.5,
+        "Light Snow": 0.4,
+        "Rain Clearing": 1,
+        "Snow Clearing": 1
+      }
+    },
+    "island": {
+      "temp": 23,
+      "swing": 6,
+      "dawnFog": 0.7,
+      "afternoonStorm": 0.5,
+      "weights": {
+        "Sunny": 10,
+        "High Pressure": 6,
+        "Clouds": 4,
+        "Overcast": 1.5,
+        "Mist": 0.8,
+        "Drizzle": 0.8,
+        "Showers": 1.4,
+        "Rain": 0.8,
+        "Thunderstorm": 0.35,
+        "Rain Clearing": 1
+      }
+    }
+  },
+  "default": "temperate",
+  "render": {
+    "rain": {
+      "instances": 20000,
+      "fall": 10.5,
+      "size": 0.008,
+      "length": 0.42,
+      "lengthRain": 0.45,
+      "tile": 36,
+      "tall": 26,
+      "alpha": 0.22,
+      "color": [
+        0.78,
+        0.84,
+        0.95
+      ]
+    },
+    "snow": {
+      "instances": 30000,
+      "fall": 1.25,
+      "size": 0.026,
+      "tile": 30,
+      "tall": 20,
+      "turbulence": 0.7,
+      "alpha": 0.95,
+      "color": [
+        1.2,
+        1.2,
+        1.25
+      ]
+    },
+    "hail": {
+      "instances": 7000,
+      "fall": 15,
+      "size": 0.026,
+      "tile": 30,
+      "tall": 24,
+      "alpha": 0.95,
+      "color": [
+        1.2,
+        1.22,
+        1.28
+      ]
+    },
+    "sand": {
+      "instances": 24000,
+      "fall": 0.15,
+      "size": 0.05,
+      "length": 0.4,
+      "tile": 30,
+      "low": 0.0,
+      "high": 8.0,
+      "turbulence": 1.6,
+      "alpha": 0.24,
+      "color": [
+        0.95,
+        0.72,
+        0.45
+      ]
+    },
+    "drift": {
+      "instances": 22000,
+      "fall": 0.1,
+      "size": 0.03,
+      "length": 0.24,
+      "tile": 30,
+      "low": 0.0,
+      "high": 2.6,
+      "turbulence": 0.9,
+      "alpha": 0.45,
+      "color": [
+        1.1,
+        1.12,
+        1.18
+      ]
+    },
+    "splash": {
+      "instances": 2600,
+      "size": 0.09,
+      "tile": 22,
+      "alpha": 0.5,
+      "color": [
+        0.85,
+        0.9,
+        1.0
+      ]
+    }
+  }
+}

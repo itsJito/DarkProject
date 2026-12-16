@@ -1,0 +1,3540 @@
+{
+  "fixtureVersion": 1,
+  "sceneControl": { "warnings": 3, "intervalSeconds": 5, "clearance": 2.5 },
+  "officerMeals": { "discountPercent": 20, "venues": ["diner", "restaurant", "cafe", "coffee_shop"] },
+  "events": {
+    "enabled": true,
+    "checkSeconds": 30,
+    "chance": 0.18,
+    "minGapMinutes": 180,
+    "graceMinutes": 60,
+    "perDay": 3,
+    "mugging": {
+      "minCash": 20,
+      "cooldownMinutes": 480,
+      "nerve": 0.45,
+      "demandSeconds": 14,
+      "approachFrom": 22,
+      "approachTo": 34
+    }
+  },
+  "apprehension": {
+    "recognise": 18,
+    "catchReach": 1.6,
+    "abstractMinutes": 45
+  },
+  "population": { "npcCapacity": 500, "militaryPosts": 50, "dayTarget": 72, "nightTarget": 30, "ceiling": 110, "perEvaluation": 3 },
+  "military": { "armory": { "assault_rifle": 40, "rifle_ammo": 150, "military_helmet": 40, "military_vest": 40 } },
+  "_doc": "DarkProject's DevCity fixture (GDD 8.2): every tunable rule, price, stock level, wage, rent, legal penalty and role ladder. Values are playtest defaults, not final balance.",
+  "money": {
+    "pocketMax": 10000,
+    "purchaseThreshold": 1000,
+    "startPocket": 100,
+    "startChecking": 0,
+    "checkingTiers": [
+      [
+        0,
+        25000
+      ],
+      [
+        25000,
+        100000
+      ],
+      [
+        150000,
+        500000
+      ],
+      [
+        750000,
+        2000000
+      ]
+    ],
+    "savingsUnlockChecking": 5000,
+    "deathFee": 100,
+    "arrestFee": 150
+  },
+  "tax": {
+    "_about": "GDD 2.1.5: 6% income tax withheld from legitimate wages, 3% sales tax on lawful retail, both rounded half up to the dollar; tax receipts allocated 70% police / 30% civic services at each day's settlement; essential budgets kept at their floor by declared outside appropriations.",
+    "policy": "devcity-2.1.5",
+    "incomeBasisPoints": 600,
+    "salesBasisPoints": 300,
+    "policeShareBasisPoints": 7000,
+    "policeFloor": 2500,
+    "civicFloor": 2500,
+    "dailyAppropriation": 3000
+  },
+  "clock": {
+    "_doc": "One in-game day is 30 active real minutes (48 game minutes a real minute).",
+    "gameMinutesPerSecond": 0.8,
+    "startHour": 9
+  },
+  "needs": {
+    "hungerPerGameHour": 0.045,
+    "restPerGameHour": 0.03,
+    "fatiguePerSprintSecond": 0.006,
+    "fatigueRecoverPerSecond": 0.004,
+    "critical": 0.8
+  },
+  "accounts": [
+    {
+      "id": "gov:treasury",
+      "label": "Government treasury",
+      "start": 10000
+    },
+    {
+      "id": "biz:store",
+      "label": "General Store",
+      "start": 4000
+    },
+    {
+      "id": "biz:gunstore",
+      "label": "Gunstore",
+      "start": 3000
+    },
+    {
+      "id": "biz:clothing",
+      "label": "Clothing & Salon",
+      "start": 2500
+    },
+    {
+      "id": "biz:diner",
+      "label": "Corner Diner",
+      "start": 1500
+    },
+    {
+      "id": "biz:restaurant",
+      "label": "Restaurant",
+      "start": 6000
+    },
+    {
+      "id": "biz:supplier",
+      "label": "Supply Warehouse",
+      "start": 5000
+    },
+    {
+      "id": "biz:landlord",
+      "label": "DevCity Apartments (landlord)",
+      "start": 2000
+    },
+    {
+      "id": "biz:utility",
+      "label": "Island utilities (electricity and water)",
+      "start": 0
+    },
+    {
+      "id": "pub:police",
+      "label": "DevCity Police department budget",
+      "start": 3000
+    },
+    {
+      "id": "pub:clinic",
+      "label": "Civic services budget (hospital and custody)",
+      "start": 3000
+    },
+    {
+      "id": "org:mafia",
+      "label": "Mafia treasury",
+      "start": 12000
+    },
+    {
+      "id": "org:union",
+      "label": "Union treasury",
+      "start": 5000
+    },
+    {
+      "id": "biz:fence",
+      "label": "Illicit buyer",
+      "start": 2500
+    },
+    {
+      "id": "civ:errands",
+      "label": "Neighbourhood errands kitty",
+      "start": 1500
+    }
+  ],
+  "stores": {
+    "store": {
+      "account": "biz:store",
+      "supplier": "biz:supplier",
+      "restockBelow": 4,
+      "restockTo": 14,
+      "stock": [
+        {
+          "sku": "sandwich",
+          "price": 9,
+          "cost": 5,
+          "qty": 12
+        },
+        {
+          "sku": "soda",
+          "price": 3,
+          "cost": 1,
+          "qty": 16
+        },
+        { "sku": "donut", "price": 2, "cost": 1, "qty": 16 },
+        {
+          "sku": "coffee",
+          "price": 4,
+          "cost": 2,
+          "qty": 12
+        },
+        {
+          "sku": "chips",
+          "price": 3,
+          "cost": 1,
+          "qty": 12
+        },
+        {
+          "sku": "bandage",
+          "price": 15,
+          "cost": 9,
+          "qty": 6
+        },
+        {
+          "sku": "flowers",
+          "price": 18,
+          "cost": 10,
+          "qty": 5
+        },
+        {
+          "sku": "pet_food",
+          "price": 6,
+          "cost": 3,
+          "qty": 4
+        }
+      ]
+    },
+    "diner": {
+      "account": "biz:diner",
+      "supplier": "biz:supplier",
+      "restockBelow": 3,
+      "restockTo": 10,
+      "stock": [
+        {
+          "sku": "burger",
+          "price": 12,
+          "cost": 6,
+          "qty": 10
+        },
+        {
+          "sku": "meal",
+          "price": 16,
+          "cost": 8,
+          "qty": 8
+        },
+        { "sku": "donut", "price": 2, "cost": 1, "qty": 16 },
+        {
+          "sku": "coffee",
+          "price": 4,
+          "cost": 2,
+          "qty": 10
+        }
+      ]
+    },
+    "gunstore": {
+      "account": "biz:gunstore",
+      "supplier": "biz:supplier",
+      "restockBelow": 1,
+      "restockTo": 3,
+      "licensed": true,
+      "stock": [
+        {
+          "sku": "compact_pistol",
+          "price": 550,
+          "cost": 357,
+          "qty": 2
+        },
+        {
+          "sku": "pistol",
+          "price": 1300,
+          "cost": 845,
+          "qty": 4
+        },
+        {
+          "sku": "heavy_pistol",
+          "price": 3100,
+          "cost": 2015,
+          "qty": 2
+        },
+        {
+          "sku": "snub_revolver",
+          "price": 600,
+          "cost": 390,
+          "qty": 2
+        },
+        {
+          "sku": "service_revolver",
+          "price": 1438,
+          "cost": 934,
+          "qty": 2
+        },
+        {
+          "sku": "magnum_revolver",
+          "price": 3000,
+          "cost": 1950,
+          "qty": 2
+        },
+        {
+          "sku": "micro_smg",
+          "price": 825,
+          "cost": 536,
+          "qty": 2
+        },
+        {
+          "sku": "smg",
+          "price": 1550,
+          "cost": 1007,
+          "qty": 2
+        },
+        {
+          "sku": "combat_pdw",
+          "price": 3350,
+          "cost": 2177,
+          "qty": 2
+        },
+        {
+          "sku": "pump_shotgun",
+          "price": 700,
+          "cost": 455,
+          "qty": 2
+        },
+        {
+          "sku": "twin_tube_shotgun",
+          "price": 1625,
+          "cost": 1056,
+          "qty": 2
+        },
+        {
+          "sku": "auto_shotgun",
+          "price": 3825,
+          "cost": 2486,
+          "qty": 2
+        },
+        {
+          "sku": "assault_rifle",
+          "price": 1250,
+          "cost": 812,
+          "qty": 2
+        },
+        {
+          "sku": "carbine_rifle",
+          "price": 2075,
+          "cost": 1348,
+          "qty": 2
+        },
+        {
+          "sku": "battle_rifle",
+          "price": 3700,
+          "cost": 2405,
+          "qty": 2
+        },
+        {
+          "sku": "light_carbine",
+          "price": 2550,
+          "cost": 1657,
+          "qty": 2
+        },
+        {
+          "sku": "lever_carbine",
+          "price": 900,
+          "cost": 585,
+          "qty": 2
+        },
+        {
+          "sku": "survival_carbine",
+          "price": 1888,
+          "cost": 1227,
+          "qty": 2
+        },
+        {
+          "sku": "marksman_rifle",
+          "price": 900,
+          "cost": 585,
+          "qty": 2
+        },
+        {
+          "sku": "burst_rifle",
+          "price": 1888,
+          "cost": 1227,
+          "qty": 2
+        },
+        {
+          "sku": "dmr",
+          "price": 2550,
+          "cost": 1657,
+          "qty": 2
+        },
+        {
+          "sku": "rifle",
+          "price": 950,
+          "cost": 617,
+          "qty": 2
+        },
+        {
+          "sku": "semi_sniper",
+          "price": 2150,
+          "cost": 1397,
+          "qty": 2
+        },
+        {
+          "sku": "heavy_sniper",
+          "price": 3975,
+          "cost": 2583,
+          "qty": 2
+        },
+        {
+          "sku": "light_mg",
+          "price": 12625,
+          "cost": 8206,
+          "qty": 2
+        },
+        {
+          "sku": "combat_mg",
+          "price": 15250,
+          "cost": 9912,
+          "qty": 2
+        },
+        {
+          "sku": "drum_mg",
+          "price": 10000,
+          "cost": 6500,
+          "qty": 2
+        },
+        {
+          "sku": "pistol_ammo",
+          "price": 20,
+          "cost": 10,
+          "qty": 20
+        },
+        {
+          "sku": "magnum_ammo",
+          "price": 30,
+          "cost": 15,
+          "qty": 20
+        },
+        {
+          "sku": "shotgun_shells",
+          "price": 25,
+          "cost": 12,
+          "qty": 20
+        },
+        {
+          "sku": "rifle_ammo",
+          "price": 35,
+          "cost": 17,
+          "qty": 20
+        },
+        {
+          "sku": "att_reddot",
+          "price": 250,
+          "cost": 150,
+          "qty": 3
+        },
+        {
+          "sku": "att_scope",
+          "price": 600,
+          "cost": 360,
+          "qty": 3
+        },
+        {
+          "sku": "att_suppressor",
+          "price": 900,
+          "cost": 540,
+          "qty": 3
+        },
+        {
+          "sku": "att_laser",
+          "price": 300,
+          "cost": 180,
+          "qty": 3
+        },
+        {
+          "sku": "paint_kit",
+          "price": 40,
+          "cost": 20,
+          "qty": 8
+        },
+        {
+          "sku": "stash_bag",
+          "price": 60,
+          "cost": 30,
+          "qty": 4
+        },
+        {
+          "sku": "knife",
+          "price": 60,
+          "cost": 30,
+          "qty": 4
+        },
+        {
+          "sku": "bat",
+          "price": 45,
+          "cost": 22,
+          "qty": 4
+        },
+        {
+          "sku": "grenade",
+          "price": 12000,
+          "cost": 7800,
+          "qty": 3
+        },
+        {
+          "sku": "pool_cue",
+          "price": 30,
+          "cost": 19,
+          "qty": 4
+        },
+        {
+          "sku": "axe",
+          "price": 70,
+          "cost": 45,
+          "qty": 3
+        },
+        {
+          "sku": "sticky_bomb",
+          "price": 16000,
+          "cost": 10400,
+          "qty": 2
+        }
+      ]
+    },
+    "clinic": {
+      "account": "pub:clinic",
+      "supplier": "biz:supplier",
+      "restockBelow": 2,
+      "restockTo": 8,
+      "stock": [
+        {
+          "sku": "trauma_kit",
+          "price": 40,
+          "cost": 22,
+          "qty": 6
+        }
+      ]
+    }
+  },
+  "issuedGarments": [
+    { "sku": "military_shirt", "name": "Olive service shirt", "slot": "top", "index": 22, "color": 5 },
+    { "sku": "military_trousers", "name": "Olive cargo trousers", "slot": "legs", "index": 21, "color": 5 },
+    { "sku": "military_boots", "name": "Service boots", "slot": "shoes", "index": 1, "color": 23 },
+    { "sku": "military_helmet", "name": "Olive combat helmet", "slot": "hat", "index": 3, "color": 5 },
+    { "sku": "military_vest", "name": "Olive plate carrier", "slot": "outer", "index": 2, "color": 5 },
+    {
+      "sku": "swat_shirt",
+      "name": "Tactical shirt",
+      "slot": "top",
+      "index": 22,
+      "color": 23
+    },
+    {
+      "sku": "swat_trousers",
+      "name": "Tactical cargo trousers",
+      "slot": "legs",
+      "index": 21,
+      "color": 23
+    },
+    {
+      "sku": "swat_boots",
+      "name": "Tactical boots",
+      "slot": "shoes",
+      "index": 1,
+      "color": 23
+    },
+    {
+      "sku": "swat_helmet",
+      "name": "Ballistic helmet",
+      "slot": "hat",
+      "index": 3,
+      "color": 23
+    },
+    {
+      "sku": "swat_vest",
+      "name": "Ballistic vest",
+      "slot": "outer",
+      "index": 2,
+      "color": 23
+    },
+    {
+      "sku": "town_police_shirt",
+      "name": "Town police duty shirt",
+      "slot": "top",
+      "index": 20,
+      "color": 19
+    },
+    {
+      "sku": "town_police_trousers",
+      "name": "Town police duty trousers",
+      "slot": "legs",
+      "index": 1,
+      "color": 16
+    },
+    {
+      "sku": "town_police_cap",
+      "name": "Town police cap",
+      "slot": "hat",
+      "index": 4,
+      "color": 16
+    },
+    {
+      "sku": "town_police_boots",
+      "name": "Town police duty boots",
+      "slot": "shoes",
+      "index": 10,
+      "color": 23
+    },
+    {
+      "sku": "law_enforcement_shirt",
+      "name": "Police duty shirt",
+      "slot": "top",
+      "index": 20,
+      "color": 9
+    },
+    {
+      "sku": "law_enforcement_trousers",
+      "name": "Police duty trousers",
+      "slot": "legs",
+      "index": 1,
+      "color": 9
+    },
+    {
+      "sku": "medical_responder_scrubs",
+      "name": "Medical scrubs top",
+      "slot": "top",
+      "index": 7,
+      "color": 22
+    },
+    {
+      "sku": "medical_responder_trousers",
+      "name": "Medical scrubs trousers",
+      "slot": "legs",
+      "index": 1,
+      "color": 22
+    },
+    {
+      "sku": "law_enforcement_cap",
+      "name": "Police peaked cap",
+      "slot": "hat",
+      "index": 2,
+      "color": 9
+    },
+    {
+      "sku": "law_enforcement_boots",
+      "name": "Police duty boots",
+      "slot": "shoes",
+      "index": 10,
+      "color": 23
+    },
+    {
+      "sku": "inmate_jumpsuit",
+      "name": "Inmate jumpsuit",
+      "slot": "top",
+      "index": 21,
+      "color": 1
+    },
+    {
+      "sku": "inmate_trousers",
+      "name": "Inmate jumpsuit trousers",
+      "slot": "legs",
+      "index": 1,
+      "color": 1
+    },
+    {
+      "sku": "inmate_slippers",
+      "name": "Inmate slip-ons",
+      "slot": "shoes",
+      "index": 8,
+      "color": 21
+    }
+  ],
+  "garments": [
+    {
+      "sku": "pinstripe_jacket_charcoal",
+      "name": "Charcoal pinstripe jacket",
+      "slot": "outer",
+      "index": 1,
+      "color": 23,
+      "price": 380,
+      "qty": 2
+    },
+    {
+      "sku": "pinstripe_trousers_charcoal",
+      "name": "Charcoal pinstripe trousers",
+      "slot": "legs",
+      "index": 20,
+      "color": 23,
+      "price": 190,
+      "qty": 2
+    },
+    {
+      "sku": "pinstripe_jacket_navy",
+      "name": "Navy pinstripe jacket",
+      "slot": "outer",
+      "index": 1,
+      "color": 9,
+      "price": 380,
+      "qty": 2
+    },
+    {
+      "sku": "pinstripe_trousers_navy",
+      "name": "Navy pinstripe trousers",
+      "slot": "legs",
+      "index": 20,
+      "color": 9,
+      "price": 190,
+      "qty": 2
+    },
+    {
+      "sku": "dress_shirt_white",
+      "name": "White dress shirt",
+      "slot": "top",
+      "index": 5,
+      "color": 22,
+      "price": 70,
+      "qty": 3
+    },
+    {
+      "sku": "oxfords_black",
+      "name": "Black oxford shoes",
+      "slot": "shoes",
+      "index": 11,
+      "color": 23,
+      "price": 150,
+      "qty": 2
+    },
+    {
+      "sku": "tee_white",
+      "name": "White tee",
+      "slot": "top",
+      "index": 0,
+      "color": 22,
+      "price": 25,
+      "qty": 4
+    },
+    {
+      "sku": "tee_red",
+      "name": "Red tee",
+      "slot": "top",
+      "index": 0,
+      "color": 0,
+      "price": 25,
+      "qty": 4
+    },
+    {
+      "sku": "hoodie_grey",
+      "name": "Grey hoodie",
+      "slot": "top",
+      "index": 16,
+      "color": 21,
+      "price": 55,
+      "qty": 3
+    },
+    {
+      "sku": "hoodie_black",
+      "name": "Black hoodie",
+      "slot": "top",
+      "index": 16,
+      "color": 23,
+      "price": 55,
+      "qty": 3
+    },
+    {
+      "sku": "shirt_blue",
+      "name": "Blue button shirt",
+      "slot": "top",
+      "index": 5,
+      "color": 8,
+      "price": 45,
+      "qty": 3
+    },
+    {
+      "sku": "polo_green",
+      "name": "Green polo",
+      "slot": "top",
+      "index": 1,
+      "color": 4,
+      "price": 40,
+      "qty": 3
+    },
+    {
+      "sku": "jacket_leather",
+      "name": "Leather jacket",
+      "slot": "top",
+      "index": 8,
+      "color": 16,
+      "price": 320,
+      "qty": 2
+    },
+    {
+      "sku": "coat_camel",
+      "name": "Camel overcoat",
+      "slot": "top",
+      "index": 11,
+      "color": 19,
+      "price": 280,
+      "qty": 2
+    },
+    {
+      "sku": "suit_vest",
+      "name": "Tailored waistcoat",
+      "slot": "top",
+      "index": 9,
+      "color": 23,
+      "price": 1150,
+      "qty": 1
+    },
+    {
+      "sku": "jeans_blue",
+      "name": "Blue jeans",
+      "slot": "legs",
+      "index": 0,
+      "color": 9,
+      "price": 40,
+      "qty": 4
+    },
+    {
+      "sku": "jeans_black",
+      "name": "Black jeans",
+      "slot": "legs",
+      "index": 0,
+      "color": 23,
+      "price": 40,
+      "qty": 4
+    },
+    {
+      "sku": "chinos_tan",
+      "name": "Tan chinos",
+      "slot": "legs",
+      "index": 1,
+      "color": 19,
+      "price": 45,
+      "qty": 3
+    },
+    {
+      "sku": "joggers_grey",
+      "name": "Grey joggers",
+      "slot": "legs",
+      "index": 3,
+      "color": 21,
+      "price": 35,
+      "qty": 3
+    },
+    {
+      "sku": "shorts_navy",
+      "name": "Navy shorts",
+      "slot": "legs",
+      "index": 4,
+      "color": 9,
+      "price": 30,
+      "qty": 3
+    },
+    {
+      "sku": "suit_trousers",
+      "name": "Tailored suit trousers",
+      "slot": "legs",
+      "index": 1,
+      "color": 23,
+      "price": 380,
+      "qty": 1
+    },
+    {
+      "sku": "sneakers_white",
+      "name": "White sneakers",
+      "slot": "shoes",
+      "index": 8,
+      "color": 22,
+      "price": 55,
+      "qty": 4
+    },
+    {
+      "sku": "sneakers_red",
+      "name": "Red sneakers",
+      "slot": "shoes",
+      "index": 8,
+      "color": 0,
+      "price": 60,
+      "qty": 3
+    },
+    {
+      "sku": "boots_brown",
+      "name": "Brown boots",
+      "slot": "shoes",
+      "index": 10,
+      "color": 16,
+      "price": 65,
+      "qty": 3
+    },
+    {
+      "sku": "loafers_black",
+      "name": "Black loafers",
+      "slot": "shoes",
+      "index": 9,
+      "color": 23,
+      "price": 150,
+      "qty": 2
+    },
+    {
+      "sku": "cap_black",
+      "name": "Black cap",
+      "slot": "hat",
+      "index": 1,
+      "color": 23,
+      "price": 25,
+      "qty": 4
+    },
+    {
+      "sku": "balaclava",
+      "name": "Balaclava",
+      "slot": "mask",
+      "index": 1,
+      "color": 23,
+      "price": 18,
+      "qty": 3
+    },
+    {
+      "sku": "bandana",
+      "name": "Bandana",
+      "slot": "mask",
+      "index": 2,
+      "color": 0,
+      "price": 8,
+      "qty": 4
+    },
+    {
+      "sku": "shades",
+      "name": "Sunglasses",
+      "slot": "eyes",
+      "index": 1,
+      "color": 23,
+      "price": 45,
+      "qty": 4
+    },
+    {
+      "sku": "gold_chain",
+      "name": "Gold chain",
+      "slot": "neck",
+      "index": 1,
+      "color": 18,
+      "price": 180,
+      "qty": 2
+    }
+  ],
+  "starterGarments": {
+    "tops": [
+      "tee_white",
+      "tee_red"
+    ],
+    "legs": [
+      "jeans_blue",
+      "jeans_black"
+    ],
+    "shoes": [
+      "sneakers_white",
+      "boots_brown"
+    ]
+  },
+  "salon": {
+    "account": "biz:clothing",
+    "supply": 12,
+    "hairstyles": [
+      {
+        "id": 0,
+        "name": "Bald",
+        "price": 25
+      },
+      {
+        "id": 1,
+        "name": "Clipped Short",
+        "price": 25
+      },
+      {
+        "id": 2,
+        "name": "Combed Back",
+        "price": 35
+      },
+      {
+        "id": 3,
+        "name": "Combed Forward",
+        "price": 30
+      },
+      {
+        "id": 4,
+        "name": "Conservative Part",
+        "price": 35
+      },
+      {
+        "id": 5,
+        "name": "Corn Rows",
+        "price": 90
+      },
+      {
+        "id": 6,
+        "name": "Curly Short",
+        "price": 45
+      },
+      {
+        "id": 7,
+        "name": "Fade",
+        "price": 40
+      },
+      {
+        "id": 8,
+        "name": "Flat Top",
+        "price": 45
+      },
+      {
+        "id": 9,
+        "name": "Long and Straight",
+        "price": 60
+      },
+      {
+        "id": 10,
+        "name": "Long and Wavy",
+        "price": 65
+      },
+      {
+        "id": 11,
+        "name": "Medium Dreads",
+        "price": 90
+      },
+      {
+        "id": 12,
+        "name": "Messy",
+        "price": 25
+      },
+      {
+        "id": 13,
+        "name": "Pompadour",
+        "price": 60
+      },
+      {
+        "id": 14,
+        "name": "Ponytail",
+        "price": 40
+      },
+      {
+        "id": 15,
+        "name": "Small Afro",
+        "price": 55
+      }
+    ],
+    "dyes": [
+      {
+        "id": 0,
+        "name": "Jet black",
+        "price": 30
+      },
+      {
+        "id": 4,
+        "name": "Platinum",
+        "price": 60
+      },
+      {
+        "id": 7,
+        "name": "Copper red",
+        "price": 45
+      }
+    ],
+    "tattoos": [
+      {
+        "id": "rose",
+        "name": "Rose (forearm)",
+        "price": 80
+      },
+      {
+        "id": "anchor",
+        "name": "Anchor (forearm)",
+        "price": 95
+      },
+      {
+        "id": "dragon",
+        "name": "Dragon sleeve",
+        "price": 380
+      },
+      {
+        "id": "tribal",
+        "name": "Tribal band",
+        "price": 450
+      }
+    ]
+  },
+  "control": {
+    "_doc": "GDD 4.9.2: who holds local control of each district at the start (mafia or independent). A rights record only: it shifts dealer quotes and police attention, never property.",
+    "Westside": "independent",
+    "Downtown": "mafia",
+    "North DevTown": "independent",
+    "South DevTown": "independent"
+  },
+  "property": {
+    "rentPerCycle": 180,
+    "cycleDays": 3,
+    "graceDays": 1,
+    "leasePerCycle": 600,
+    "units": [
+      "unit_a",
+      "unit_b",
+      "unit_c",
+      "unit_d",
+      "unit_e"
+    ],
+    "landlordAccount": "biz:landlord",
+    "_titles": "GDD 4.6.6 / 5.x: two fixed-price title transfers (one residential, one commercial), paid from Checking, tax-exempt, to the title's seller. An owned lot is billed every billCycleDays from acquisition; the bill's components go to their own payees.",
+    "titles": {
+      "unit_d": { "price": 2500, "lot": "standard_residence" },
+      "commercial": { "price": 5000, "lot": "standard_commercial" }
+    },
+    "_rents": "Units let on their own terms: the top-floor studio, Apartment 3A, is $100 a week.",
+    "rents": {
+      "unit_e": { "rent": 100, "cycleDays": 7 }
+    },
+    "billCycleDays": 7,
+    "billGraceDays": 1,
+    "billComponents": ["Electricity", "Water", "Waste", "Routine upkeep", "Property service charge"],
+    "billPayees": ["biz:utility", "biz:utility", "gov:treasury", "biz:landlord", "gov:treasury"],
+    "lotClasses": {
+      "small_dwelling": [19, 12, 7, 35, 9],
+      "standard_residence": [28, 19, 12, 70, 11],
+      "large_residence": [58, 35, 23, 140, 36],
+      "standard_commercial": [82, 47, 23, 233, 35],
+      "large_commercial": [163, 82, 47, 373, 82]
+    }
+  },
+  "pay": {
+    "errand": [
+      35,
+      75
+    ],
+    "serviceShift": [
+      140,
+      200
+    ],
+    "publicShift": [
+      180,
+      240
+    ],
+    "groupTask": [
+      100,
+      400
+    ],
+    "shiftMinutes": 8
+  },
+  "law": {
+    "_doc": "Fictional local law (GDD 12): offence -> fine or custody minutes (active play). Sentences add, capped.",
+    "offences": {
+      "THEFT": {
+        "fine": 100,
+        "custody": 0,
+        "label": "theft",
+        "tier": 1
+      },
+      "ASSAULT": {
+        "fine": 250,
+        "custody": 3,
+        "label": "assault",
+        "tier": 2
+      },
+      "MURDER": {
+        "fine": 0,
+        "custody": 10,
+        "label": "intentional lethal attack",
+        "tier": 4
+      },
+      "VANDALISM": {
+        "fine": 100,
+        "custody": 0,
+        "label": "criminal damage"
+      },
+      "OBSTRUCTION": {
+        "fine": 0,
+        "custody": 1,
+        "tier": 2,
+        "label": "obstructing a crime scene"
+      },
+      "TRESPASS": {
+        "fine": 60,
+        "custody": 0,
+        "label": "trespass"
+      },
+      "LOCKPICKING": {
+        "fine": 100,
+        "custody": 0,
+        "label": "breaking and entering"
+      },
+      "ESCAPE": {
+        "fine": 0,
+        "custody": 3,
+        "label": "escape from custody",
+        "tier": 3
+      },
+      "DISORDERLY": {
+        "fine": 80,
+        "custody": 0,
+        "label": "disorderly conduct"
+      },
+      "DEALING": {
+        "fine": 0,
+        "custody": 4,
+        "label": "dealing contraband"
+      },
+      "BRANDISHING": {
+        "fine": 120,
+        "custody": 0,
+        "label": "brandishing a firearm"
+      },
+      "ARMED_ASSAULT": {
+        "fine": 0,
+        "custody": 10,
+        "label": "armed assault",
+        "tier": 4
+      },
+      "SERIOUS_VIOLENCE": {
+        "fine": 0,
+        "custody": 6,
+        "label": "serious violence",
+        "tier": 3
+      },
+      "ROBBERY": {
+        "fine": 600,
+        "custody": 6,
+        "label": "robbery",
+        "tier": 2
+      }
+    },
+    "sentenceCap": 10,
+    "minimumSentence": 3,
+    "prisonCap": 20,
+    "prisonTiers": {
+      "4": 10,
+      "5": 15,
+      "6": 20
+    },
+    "laborCredit": 120,
+    "jailClock": 48
+  },
+  "enforcement": {
+    "_doc": "GDD 6.1 (fictional, data-driven): identification thresholds on combined independent-source confidence, contact range (blocks), search budget (active seconds), Heat decay, rosters and entry points (6.6), recognition thresholds with hysteresis and channel weights. Security cameras, recorders and alarms are the \"security\" section (GDD 2.5.4).",
+    "personOfInterest": 0.2,
+    "suspected": 0.45,
+    "confirmed": 0.7,
+    "confirmSources": 2,
+    "contactRange": 28,
+    "searchSeconds": 60,
+    "heatHalfLifeMinutes": 240,
+    "heatPerReport": 12,
+    "stars": {
+      "1": "Investigation",
+      "2": "Apprehension",
+      "3": "Coordinated pursuit",
+      "4": "Tactical response",
+      "5": "Regional emergency",
+      "6": "Statewide emergency"
+    },
+    "rosters": {
+      "patrol": [
+        "officer",
+        "officer2",
+        "townOfficer",
+        "townOfficer2"
+      ],
+      "tactical": [
+        "tactical1",
+        "tactical2",
+        "tactical3",
+        "tactical4",
+        "tactical5",
+        "tactical6",
+        "tactical7",
+        "tactical8",
+        "tactical9",
+        "tactical10"
+      ],
+      "reserve": [
+        "reserve1",
+        "reserve2",
+        "reserve3",
+        "reserve4"
+      ]
+    },
+    "entryPoints": {
+      "tactical": "police:duty",
+      "reserve": "townpolice:duty"
+    },
+    "sheriff": {
+      "_doc": "GDD 4.19.8.1.1: the county Sheriff's Office (a four-post office: Sheriff, Undersheriff, two Deputies). It commits to pursuits only at five or six stars, at most 'cap' across incidents and never its retained essential-service posts (two for a five-post office, otherwise one). Shares the county police station's building.",
+      "agency": "County Sheriff's Office",
+      "roster": "reserve",
+      "sheriff": "reserve1",
+      "undersheriff": "reserve2",
+      "cap": 3
+    },
+    "recognise": 0.55,
+    "forget": 0.3,
+    "channels": {
+      "appearance": 0.45,
+      "clothing": 0.35,
+      "weapon": 0.2,
+      "associate": 0.25
+    }
+  },
+  "security": {
+    "_doc": "GDD 2.5.4-2.5.6: each building's security profile (data-driven presets, not wanted levels). alarm/cctv: installed capabilities; level: basic/medium/high; watch: the points a camera is aimed to cover (one camera each, mounted high on the best wall for it); recorder: the point the footage computer stands nearest; live: an assigned recipient (resident key) who receives a camera's observation at once while on shift. Working tuning defaults per 2.5.5: 64 records per recorder, one in-game day of local retention, oldest first.",
+    "maxRecords": 64,
+    "retentionMinutes": 1440,
+    "cameraRange": 16,
+    "cameraFov": 110,
+    "alertSeconds": 45,
+    "reviewSeconds": 90,
+    "repairMinutes": 240,
+    "repairCost": 120,
+    "alarmKinds": [
+      "THEFT",
+      "VANDALISM",
+      "ASSAULT",
+      "ARMED_ASSAULT",
+      "SERIOUS_VIOLENCE",
+      "ROBBERY",
+      "MURDER",
+      "TRESPASS",
+      "LOCKPICKING",
+      "BRANDISHING"
+    ],
+    "buildings": [
+      {
+        "place": "police",
+        "alarm": true,
+        "cctv": true,
+        "level": "high",
+        "watch": [
+          "desk",
+          "booking",
+          "evidence"
+        ],
+        "recorder": "duty",
+        "live": "sergeant"
+      },
+      {
+        "place": "prison",
+        "alarm": true,
+        "cctv": true,
+        "level": "high",
+        "watch": [
+          "booking",
+          "common"
+        ],
+        "recorder": "guard",
+        "live": "prisonGuard"
+      },
+      {
+        "place": "townpolice",
+        "alarm": true,
+        "cctv": true,
+        "level": "high",
+        "watch": [
+          "desk"
+        ],
+        "recorder": "duty",
+        "live": "townOfficer"
+      },
+      {
+        "place": "hospital",
+        "alarm": false,
+        "cctv": true,
+        "level": "medium",
+        "watch": [
+          "reception"
+        ],
+        "recorder": "secure"
+      },
+      {
+        "place": "store",
+        "alarm": true,
+        "cctv": true,
+        "level": "medium",
+        "watch": [
+          "register",
+          "aisle"
+        ],
+        "recorder": "stock"
+      },
+      {
+        "place": "gunstore",
+        "alarm": true,
+        "cctv": true,
+        "level": "high",
+        "watch": [
+          "counter"
+        ],
+        "recorder": "locker",
+        "live": "sergeant"
+      },
+      {
+        "place": "clothing",
+        "alarm": false,
+        "cctv": true,
+        "level": "medium",
+        "watch": [
+          "counter"
+        ],
+        "recorder": "clerk"
+      },
+      {
+        "place": "diner",
+        "alarm": true,
+        "cctv": false,
+        "level": "basic",
+        "watch": []
+      },
+      {
+        "place": "restaurant",
+        "alarm": true,
+        "cctv": false,
+        "level": "basic",
+        "watch": []
+      },
+      {
+        "place": "warehouse",
+        "alarm": true,
+        "cctv": true,
+        "level": "medium",
+        "watch": [
+          "stock"
+        ],
+        "recorder": "desk"
+      }
+    ]
+  },
+  "market": {
+    "_doc": "GDD 14: a fictional contraband market (abstract labels; balancing data, not real prices). Quotes refresh once per game day from the seed; spread keeps same-dealer round trips unprofitable.",
+    "seed": 7319,
+    "spread": 0.3,
+    "variation": 0.15,
+    "quoteMinutes": 30,
+    "demandFactor": 1.3,
+    "capacity": 12,
+    "upgradedCapacity": 20,
+    "storageCapacity": 40,
+    "upgradePrice": 300,
+    "commodities": [
+      {
+        "id": "package_a",
+        "name": "Package A",
+        "tier": 1,
+        "reference": 40,
+        "color": 9474192
+      },
+      {
+        "id": "package_b",
+        "name": "Package B",
+        "tier": 2,
+        "reference": 110,
+        "color": 6324350
+      },
+      {
+        "id": "package_c",
+        "name": "Package C",
+        "tier": 3,
+        "reference": 260,
+        "color": 9055202
+      }
+    ],
+    "factions": {
+      "independent": 1.0,
+      "crew": 0.95,
+      "mafia": 1.12
+    },
+    "dealers": [
+      {
+        "resident": "contact",
+        "faction": "independent",
+        "label": "Kip (alley contact)",
+        "catalog": [
+          "package_a",
+          "package_b"
+        ],
+        "modifier": {
+          "package_a": 1.0,
+          "package_b": 1.05
+        },
+        "stock": {
+          "package_a": 14,
+          "package_b": 6
+        },
+        "funds": 900
+      },
+      {
+        "resident": "gangMember",
+        "faction": "crew",
+        "label": "Tasha (the court)",
+        "catalog": [
+          "package_a",
+          "package_b",
+          "package_c"
+        ],
+        "modifier": {
+          "package_c": 0.95
+        },
+        "stock": {
+          "package_a": 10,
+          "package_b": 8,
+          "package_c": 3
+        },
+        "funds": 1400
+      },
+      {
+        "resident": "mafiaMember",
+        "faction": "mafia",
+        "label": "Sal (the restaurant)",
+        "catalog": [
+          "package_b",
+          "package_c"
+        ],
+        "modifier": {
+          "package_b": 1.0,
+          "package_c": 1.05
+        },
+        "stock": {
+          "package_b": 6,
+          "package_c": 6
+        },
+        "funds": 3200
+      }
+    ]
+  },
+  "profile": {
+    "tiers": [
+      [
+        "Professional",
+        -1000000
+      ],
+      [
+        "Sleazy",
+        25
+      ],
+      [
+        "Corrupt",
+        60
+      ],
+      [
+        "Criminal",
+        110
+      ]
+    ],
+    "weights": {
+      "THEFT": 4,
+      "ASSAULT": 8,
+      "MURDER": 30,
+      "FINISHED_DOWNED": 40,
+      "VANDALISM": 3,
+      "BRIBE": 12,
+      "ABUSE_OF_AUTHORITY": 15,
+      "RAMPAGE": 25,
+      "BRANDISHING": 2
+    },
+    "recoveryPerGameHour": 0.6
+  },
+  "residents": [
+    {
+      "key": "landlord",
+      "name": "Rosa Vega",
+      "female": true,
+      "npc": "MERCHANT",
+      "role": "MERCHANT",
+      "rank": 1,
+      "title": "Landlord",
+      "post": "apartments:landlord",
+      "schedule": "office",
+      "pocket": 220,
+      "checking": 1800,
+      "trait": "practical",
+      "ambition": "keep every unit let"
+    },
+    {
+      "key": "manager",
+      "name": "Dale Hutchins",
+      "female": false,
+      "npc": "MERCHANT",
+      "role": "MERCHANT",
+      "rank": 1,
+      "title": "Store manager",
+      "post": "store:clerk",
+      "schedule": "shop",
+      "pocket": 180,
+      "checking": 1400,
+      "trait": "fussy",
+      "ambition": "turn a profit this week"
+    },
+    {
+      "key": "employee",
+      "name": "Priya Shah",
+      "female": true,
+      "npc": "MERCHANT",
+      "role": "SERVICE_WORKER",
+      "rank": 0,
+      "title": "Store clerk",
+      "post": "store:aisle",
+      "schedule": "shop",
+      "employer": "store",
+      "pocket": 90,
+      "checking": 400,
+      "trait": "cheerful",
+      "ambition": "save up for a course",
+      "memberships": [
+        {
+          "role": "UNION",
+          "rank": 0
+        }
+      ]
+    },
+    {
+      "key": "supplier",
+      "name": "Gus Ferreira",
+      "female": false,
+      "npc": "WORKER",
+      "role": "MERCHANT",
+      "rank": 1,
+      "title": "Warehouse dispatcher",
+      "post": "warehouse:dispatcher",
+      "schedule": "shop",
+      "pocket": 150,
+      "checking": 900,
+      "trait": "gruff",
+      "ambition": "never miss a delivery"
+    },
+    {
+      "key": "sergeant",
+      "name": "Ellen Park",
+      "female": true,
+      "npc": "LAWMAN",
+      "role": "LAW_ENFORCEMENT",
+      "rank": 4,
+      "title": "Police Chief",
+      "post": "police:sergeant",
+      "schedule": "police",
+      "pocket": 120,
+      "checking": 2200,
+      "trait": "by-the-book",
+      "ambition": "make chief"
+    },
+    {
+      "key": "officer",
+      "name": "Ray Cole",
+      "female": false,
+      "npc": "GUARD",
+      "role": "LAW_ENFORCEMENT",
+      "rank": 1,
+      "title": "Police officer",
+      "post": "police:deskOfficer",
+      "schedule": "patrol",
+      "pocket": 80,
+      "checking": 900,
+      "trait": "easygoing",
+      "ambition": "a quiet shift"
+    },
+    {
+      "key": "officer2",
+      "name": "Mia Torres",
+      "female": true,
+      "npc": "GUARD",
+      "role": "LAW_ENFORCEMENT",
+      "rank": 1,
+      "title": "Police officer",
+      "post": "police:guard",
+      "schedule": "patrol",
+      "pocket": 80,
+      "checking": 900,
+      "trait": "eager",
+      "ambition": "a promotion"
+    },
+    {
+      "key": "townOfficer",
+      "name": "Sam Reyes",
+      "female": false,
+      "npc": "GUARD",
+      "role": "LAW_ENFORCEMENT",
+      "rank": 1,
+      "title": "DevTown police officer",
+      "post": "townpolice:deskOfficer",
+      "schedule": "patrol",
+      "jurisdiction": "DevTown",
+      "pocket": 70,
+      "checking": 850,
+      "trait": "steady",
+      "ambition": "a quiet beat"
+    },
+    {
+      "key": "townOfficer2",
+      "name": "Nora Blake",
+      "female": true,
+      "npc": "GUARD",
+      "role": "LAW_ENFORCEMENT",
+      "rank": 1,
+      "title": "DevTown police officer",
+      "post": "townpolice:guard",
+      "schedule": "patrol",
+      "jurisdiction": "DevTown",
+      "pocket": 60,
+      "checking": 780,
+      "trait": "watchful",
+      "ambition": "a promotion"
+    },
+    {
+      "key": "medic",
+      "name": "Nadia Okafor",
+      "female": true,
+      "npc": "HEALER",
+      "role": "MEDICAL_RESPONDER",
+      "rank": 2,
+      "title": "Lead medic",
+      "post": "hospital:medic",
+      "schedule": "clinic",
+      "pocket": 140,
+      "checking": 2600,
+      "trait": "calm",
+      "ambition": "a better-stocked ward"
+    },
+    {
+      "key": "gangLeader",
+      "name": "Dee Brooks",
+      "female": false,
+      "npc": "VILLAGER",
+      "role": "INDEPENDENT_CRIMINAL",
+      "rank": 1,
+      "title": "Street hustler",
+      "post": "court:sideline",
+      "schedule": "late",
+      "pocket": 400,
+      "checking": 300,
+      "trait": "proud",
+      "ambition": "keep the court his"
+    },
+    {
+      "key": "gangMember",
+      "name": "Tasha Reed",
+      "female": true,
+      "npc": "VILLAGER",
+      "role": "INDEPENDENT_CRIMINAL",
+      "rank": 0,
+      "title": "Street dealer",
+      "post": "court:hangout",
+      "schedule": "late",
+      "pocket": 120,
+      "checking": 100,
+      "trait": "restless",
+      "ambition": "get out from under Dee"
+    },
+    {
+      "key": "mafiaBoss",
+      "name": "Don Vito",
+      "female": false,
+      "npc": "MERCHANT",
+      "role": "MAFIA",
+      "rank": 4,
+      "title": "Restaurateur",
+      "post": "clubhouse:boss",
+      "schedule": "office",
+      "pocket": 900,
+      "checking": 8000,
+      "trait": "patient",
+      "ambition": "widen his interests",
+      "wear": [
+        "pinstripe_jacket_charcoal",
+        "pinstripe_trousers_charcoal",
+        "dress_shirt_white",
+        "loafers_black"
+      ]
+    },
+    {
+      "key": "mafiaMember",
+      "name": "Sal Russo",
+      "female": false,
+      "npc": "VILLAGER",
+      "role": "MAFIA",
+      "rank": 1,
+      "title": "Maître d'",
+      "post": "restaurant:host",
+      "schedule": "office",
+      "pocket": 300,
+      "checking": 1200,
+      "trait": "smooth",
+      "ambition": "be made capo"
+    },
+    {
+      "key": "contact",
+      "name": "Kip Lowe",
+      "female": false,
+      "npc": "CONTACT",
+      "role": "INDEPENDENT_CRIMINAL",
+      "rank": 1,
+      "title": "Alley regular",
+      "post": "alley:contact",
+      "schedule": "street",
+      "pocket": 350,
+      "checking": 0,
+      "trait": "nervous",
+      "ambition": "one big score"
+    },
+    {
+      "key": "cook",
+      "name": "Lou Martin",
+      "female": false,
+      "npc": "MERCHANT",
+      "role": "SERVICE_WORKER",
+      "rank": 1,
+      "title": "Diner cook",
+      "post": "diner:cook",
+      "schedule": "shop",
+      "employer": "diner",
+      "pocket": 70,
+      "checking": 500,
+      "trait": "talkative",
+      "ambition": "his own place someday",
+      "memberships": [
+        {
+          "role": "UNION",
+          "rank": 0
+        }
+      ]
+    },
+    {
+      "key": "stylist",
+      "name": "Jade Kim",
+      "female": true,
+      "npc": "MERCHANT",
+      "role": "SERVICE_WORKER",
+      "rank": 1,
+      "title": "Stylist",
+      "post": "clothing:clerk",
+      "schedule": "shop",
+      "employer": "clothing",
+      "pocket": 90,
+      "checking": 700,
+      "trait": "stylish",
+      "ambition": "a loyal clientele"
+    },
+    {
+      "key": "gunClerk",
+      "name": "Hank Doyle",
+      "female": false,
+      "npc": "MERCHANT",
+      "role": "MERCHANT",
+      "rank": 1,
+      "title": "Gunstore owner",
+      "post": "gunstore:clerk",
+      "schedule": "shop",
+      "pocket": 200,
+      "checking": 2500,
+      "trait": "wary",
+      "ambition": "no trouble in the shop"
+    },
+    {
+      "key": "omar",
+      "name": "Omar Haddad",
+      "female": false,
+      "npc": "VILLAGER",
+      "role": "CIVILIAN",
+      "rank": 0,
+      "title": "Resident",
+      "post": "plaza:gather",
+      "schedule": "idle",
+      "pocket": 160,
+      "checking": 600,
+      "trait": "generous",
+      "ambition": "help the neighbours"
+    },
+    {
+      "key": "grace",
+      "name": "Grace Bell",
+      "female": true,
+      "npc": "VILLAGER",
+      "role": "CIVILIAN",
+      "rank": 0,
+      "title": "Retiree",
+      "post": "park_1_6:gather",
+      "schedule": "idle",
+      "pocket": 120,
+      "checking": 3000,
+      "trait": "nosy",
+      "ambition": "know everyone's business"
+    },
+    {
+      "key": "theo",
+      "name": "Theo Grant",
+      "female": false,
+      "npc": "VILLAGER",
+      "role": "CIVILIAN",
+      "rank": 0,
+      "title": "Resident",
+      "post": "plaza:fountain",
+      "schedule": "idle",
+      "pocket": 60,
+      "checking": 200,
+      "trait": "lonely",
+      "ambition": "make a real friend"
+    },
+    {
+      "key": "lena",
+      "name": "Lena Novak",
+      "female": true,
+      "npc": "VILLAGER",
+      "role": "CIVILIAN",
+      "rank": 0,
+      "title": "Resident",
+      "post": "diner:seat",
+      "schedule": "idle",
+      "pocket": 110,
+      "checking": 900,
+      "trait": "romantic",
+      "ambition": "find someone kind"
+    },
+    {
+      "key": "unionPresident",
+      "name": "Kenji Arai",
+      "female": false,
+      "npc": "MERCHANT",
+      "role": "UNION",
+      "rank": 4,
+      "title": "Union President",
+      "post": "union:president",
+      "schedule": "office",
+      "pocket": 800,
+      "checking": 7000,
+      "trait": "measured",
+      "ambition": "win the store's workers a fair contract",
+      "jurisdiction": "DevTown"
+    },
+    {
+      "key": "unionSteward",
+      "name": "Mika Sato",
+      "female": true,
+      "npc": "VILLAGER",
+      "role": "UNION",
+      "rank": 1,
+      "title": "Shop Steward",
+      "post": "union:steward",
+      "schedule": "office",
+      "pocket": 250,
+      "checking": 900,
+      "trait": "watchful",
+      "ambition": "settle every open wage claim",
+      "jurisdiction": "DevTown"
+    },
+    {
+      "key": "tactical1",
+      "name": "Marcus Hale",
+      "female": false,
+      "npc": "GUARD",
+      "role": "LAW_ENFORCEMENT",
+      "rank": 1,
+      "title": "Tactical officer",
+      "post": "police:duty",
+      "schedule": "police",
+      "jurisdiction": "DevCity",
+      "pocket": 60,
+      "checking": 800,
+      "trait": "disciplined",
+      "ambition": "make the squad leader"
+    },
+    {
+      "key": "tactical2",
+      "name": "Dana Brooks",
+      "female": true,
+      "npc": "GUARD",
+      "role": "LAW_ENFORCEMENT",
+      "rank": 1,
+      "title": "Tactical officer",
+      "post": "police:duty",
+      "schedule": "police",
+      "jurisdiction": "DevCity",
+      "pocket": 60,
+      "checking": 800,
+      "trait": "alert",
+      "ambition": "a clean operation"
+    },
+    {
+      "key": "tactical3",
+      "name": "Victor Lang",
+      "female": false,
+      "npc": "GUARD",
+      "role": "LAW_ENFORCEMENT",
+      "rank": 1,
+      "title": "Tactical officer",
+      "post": "police:duty",
+      "schedule": "police",
+      "jurisdiction": "DevCity",
+      "pocket": 60,
+      "checking": 800,
+      "trait": "stern",
+      "ambition": "keep the squad together"
+    },
+    {
+      "key": "tactical4",
+      "name": "Nina Ortiz",
+      "female": true,
+      "npc": "GUARD",
+      "role": "LAW_ENFORCEMENT",
+      "rank": 1,
+      "title": "Tactical officer",
+      "post": "police:duty",
+      "schedule": "police",
+      "jurisdiction": "DevCity",
+      "pocket": 60,
+      "checking": 800,
+      "trait": "calm",
+      "ambition": "go home safe"
+    },
+    {
+      "key": "reserve1",
+      "name": "Paul Mercer",
+      "female": false,
+      "npc": "GUARD",
+      "role": "LAW_ENFORCEMENT",
+      "rank": 4,
+      "title": "Sheriff",
+      "post": "townpolice:duty",
+      "schedule": "police",
+      "jurisdiction": "DevTown",
+      "pocket": 60,
+      "checking": 800,
+      "trait": "dutiful",
+      "ambition": "finish the rotation"
+    },
+    {
+      "key": "reserve2",
+      "name": "Iris Cho",
+      "female": true,
+      "npc": "GUARD",
+      "role": "LAW_ENFORCEMENT",
+      "rank": 3,
+      "title": "Undersheriff",
+      "post": "townpolice:duty",
+      "schedule": "police",
+      "jurisdiction": "DevTown",
+      "pocket": 60,
+      "checking": 800,
+      "trait": "sharp",
+      "ambition": "earn a transfer"
+    },
+    {
+      "key": "reserve3",
+      "name": "Leon Ward",
+      "female": false,
+      "npc": "GUARD",
+      "role": "LAW_ENFORCEMENT",
+      "rank": 1,
+      "title": "Sheriff's Deputy",
+      "post": "townpolice:duty",
+      "schedule": "police",
+      "jurisdiction": "DevTown",
+      "pocket": 60,
+      "checking": 800,
+      "trait": "quiet",
+      "ambition": "a quiet rotation"
+    },
+    {
+      "key": "reserve4",
+      "name": "Ruth Keller",
+      "female": true,
+      "npc": "GUARD",
+      "role": "LAW_ENFORCEMENT",
+      "rank": 1,
+      "title": "Sheriff's Deputy",
+      "post": "townpolice:duty",
+      "schedule": "police",
+      "jurisdiction": "DevTown",
+      "pocket": 60,
+      "checking": 800,
+      "trait": "firm",
+      "ambition": "keep the peace"
+    },
+    {
+      "key": "prisonGuard",
+      "name": "Owen Shaw",
+      "female": false,
+      "npc": "GUARD",
+      "role": "LAW_ENFORCEMENT",
+      "rank": 1,
+      "title": "Prison guard",
+      "post": "prison:guard",
+      "schedule": "police",
+      "jurisdiction": "DevTown",
+      "pocket": 60,
+      "checking": 800,
+      "trait": "watchful",
+      "ambition": "no incidents on his watch"
+    },
+    {
+      "key": "intakeGuard",
+      "name": "Clara Voss",
+      "female": true,
+      "npc": "GUARD",
+      "role": "LAW_ENFORCEMENT",
+      "rank": 1,
+      "title": "Prison intake officer",
+      "post": "prison:intakeGuard",
+      "schedule": "police",
+      "jurisdiction": "DevTown",
+      "pocket": 60,
+      "checking": 800,
+      "trait": "by-the-book",
+      "ambition": "an orderly intake"
+    },
+    {
+      "key": "mafiaUnderboss",
+      "name": "Carlo Bianchi",
+      "female": false,
+      "npc": "MERCHANT",
+      "role": "MAFIA",
+      "rank": 3,
+      "title": "Club manager",
+      "post": "clubhouse:meeting",
+      "schedule": "office",
+      "pocket": 500,
+      "checking": 4200,
+      "trait": "measured",
+      "ambition": "keep the Family's books clean",
+      "wear": [
+        "pinstripe_jacket_navy",
+        "pinstripe_trousers_navy",
+        "dress_shirt_white",
+        "loafers_black"
+      ]
+    },
+    {
+      "key": "mafiaCapo",
+      "name": "Rocco Ferraro",
+      "female": false,
+      "npc": "MERCHANT",
+      "role": "MAFIA",
+      "rank": 2,
+      "title": "Restaurant manager",
+      "post": "restaurant:office",
+      "schedule": "office",
+      "pocket": 400,
+      "checking": 2600,
+      "trait": "proud",
+      "ambition": "run a crew of his own",
+      "wear": [
+        "pinstripe_jacket_charcoal",
+        "pinstripe_trousers_charcoal",
+        "dress_shirt_white",
+        "loafers_black"
+      ]
+    },
+    {
+      "key": "mafiaCapo2",
+      "name": "Angela Conti",
+      "female": true,
+      "npc": "MERCHANT",
+      "role": "MAFIA",
+      "rank": 2,
+      "title": "Bookkeeper",
+      "post": "clubhouse:office",
+      "schedule": "office",
+      "pocket": 350,
+      "checking": 2400,
+      "trait": "sharp",
+      "ambition": "be trusted with the treasury",
+      "wear": [
+        "pinstripe_jacket_navy",
+        "pinstripe_trousers_navy",
+        "dress_shirt_white",
+        "loafers_black"
+      ]
+    },
+    {
+      "key": "mafiaSoldier",
+      "name": "Nico Romano",
+      "female": false,
+      "npc": "VILLAGER",
+      "role": "MAFIA",
+      "rank": 1,
+      "title": "Doorman",
+      "post": "clubhouse:door",
+      "schedule": "late",
+      "pocket": 200,
+      "checking": 700,
+      "trait": "watchful",
+      "ambition": "earn his button"
+    },
+    {
+      "key": "mafiaSoldier2",
+      "name": "Frank Esposito",
+      "female": false,
+      "npc": "VILLAGER",
+      "role": "MAFIA",
+      "rank": 1,
+      "title": "Bartender",
+      "post": "clubhouse:bar",
+      "schedule": "late",
+      "pocket": 220,
+      "checking": 800,
+      "trait": "gruff",
+      "ambition": "a bar of his own"
+    },
+    {
+      "key": "mafiaAssociate",
+      "name": "Joey Marino",
+      "female": false,
+      "npc": "VILLAGER",
+      "role": "MAFIA",
+      "rank": 0,
+      "title": "Waiter",
+      "post": "restaurant:dining",
+      "schedule": "shop",
+      "pocket": 120,
+      "checking": 300,
+      "trait": "eager",
+      "ambition": "be noticed"
+    },
+    {
+      "key": "mafiaAssociate2",
+      "name": "Tony Greco",
+      "female": false,
+      "npc": "WORKER",
+      "role": "MAFIA",
+      "rank": 0,
+      "title": "Delivery driver",
+      "post": "clubhouse:storage",
+      "schedule": "shop",
+      "pocket": 140,
+      "checking": 350,
+      "trait": "quiet",
+      "ambition": "stay out of trouble"
+    },
+    {
+      "key": "mafiaAssociate3",
+      "name": "Lucia Ricci",
+      "female": true,
+      "npc": "VILLAGER",
+      "role": "MAFIA",
+      "rank": 0,
+      "title": "Card dealer",
+      "post": "clubhouse:card",
+      "schedule": "late",
+      "pocket": 160,
+      "checking": 400,
+      "trait": "cheerful",
+      "ambition": "pay off her mother's debts"
+    },
+    {
+      "key": "tactical5",
+      "name": "Owen Pike",
+      "female": false,
+      "npc": "GUARD",
+      "role": "LAW_ENFORCEMENT",
+      "rank": 1,
+      "title": "Tactical officer",
+      "post": "police:duty",
+      "schedule": "police",
+      "jurisdiction": "DevCity",
+      "pocket": 60,
+      "checking": 800,
+      "trait": "steady",
+      "ambition": "lead the squad one day"
+    },
+    {
+      "key": "tactical6",
+      "name": "Ray Doyle",
+      "female": false,
+      "npc": "GUARD",
+      "role": "LAW_ENFORCEMENT",
+      "rank": 1,
+      "title": "Tactical officer",
+      "post": "townpolice:duty",
+      "schedule": "police",
+      "jurisdiction": "DevTown",
+      "pocket": 60,
+      "checking": 800,
+      "trait": "alert",
+      "ambition": "a clean operation"
+    },
+    {
+      "key": "tactical7",
+      "name": "Erin Shaw",
+      "female": true,
+      "npc": "GUARD",
+      "role": "LAW_ENFORCEMENT",
+      "rank": 1,
+      "title": "Tactical officer",
+      "post": "townpolice:duty",
+      "schedule": "police",
+      "jurisdiction": "DevTown",
+      "pocket": 60,
+      "checking": 800,
+      "trait": "disciplined",
+      "ambition": "make the squad leader"
+    },
+    {
+      "key": "tactical8",
+      "name": "Luis Vega",
+      "female": false,
+      "npc": "GUARD",
+      "role": "LAW_ENFORCEMENT",
+      "rank": 1,
+      "title": "Tactical officer",
+      "post": "townpolice:duty",
+      "schedule": "police",
+      "jurisdiction": "DevTown",
+      "pocket": 60,
+      "checking": 800,
+      "trait": "calm",
+      "ambition": "go home safe"
+    },
+    {
+      "key": "tactical9",
+      "name": "Holly Grant",
+      "female": true,
+      "npc": "GUARD",
+      "role": "LAW_ENFORCEMENT",
+      "rank": 1,
+      "title": "Tactical officer",
+      "post": "townpolice:duty",
+      "schedule": "police",
+      "jurisdiction": "DevTown",
+      "pocket": 60,
+      "checking": 800,
+      "trait": "stern",
+      "ambition": "keep the squad together"
+    },
+    {
+      "key": "tactical10",
+      "name": "Sam Reyes",
+      "female": false,
+      "npc": "GUARD",
+      "role": "LAW_ENFORCEMENT",
+      "rank": 1,
+      "title": "Tactical officer",
+      "post": "townpolice:duty",
+      "schedule": "police",
+      "jurisdiction": "DevTown",
+      "pocket": 60,
+      "checking": 800,
+      "trait": "steady",
+      "ambition": "a quiet shift"
+    }
+  ],
+  "roles": {
+    "CIVILIAN": {
+      "ranks": [
+        "Civilian"
+      ],
+      "perms": [
+        [
+          "errand"
+        ]
+      ]
+    },
+    "SERVICE_WORKER": {
+      "ranks": [
+        "Employee",
+        "Senior Employee",
+        "Supervisor"
+      ],
+      "org": "store",
+      "perms": [
+        [
+          "shift"
+        ],
+        [
+          "shift",
+          "solo_register"
+        ],
+        [
+          "shift",
+          "solo_register",
+          "assign_shift"
+        ]
+      ]
+    },
+    "MERCHANT": {
+      "ranks": [
+        "Proprietor",
+        "Established Operator"
+      ],
+      "org": "storefront",
+      "perms": [
+        [
+          "order",
+          "price",
+          "hire",
+          "wages",
+          "profit"
+        ],
+        [
+          "order",
+          "price",
+          "hire",
+          "wages",
+          "profit",
+          "bulk_order"
+        ]
+      ]
+    },
+    "MEDICAL_RESPONDER": {
+      "ranks": [
+        "Trainee",
+        "Medic",
+        "Lead Medic"
+      ],
+      "org": "clinic",
+      "perms": [
+        [
+          "aid_call"
+        ],
+        [
+          "aid_call",
+          "treat"
+        ],
+        [
+          "aid_call",
+          "treat",
+          "lead_call"
+        ]
+      ]
+    },
+    "LAW_ENFORCEMENT": {
+      "ranks": [
+        "Cadet",
+        "Officer",
+        "Sergeant",
+        "Lieutenant",
+        "Chief of Police"
+      ],
+      "org": "police",
+      "perms": [
+        [
+          "patrol"
+        ],
+        [
+          "patrol",
+          "fine",
+          "detain",
+          "arrest",
+          "book"
+        ],
+        [
+          "patrol",
+          "fine",
+          "detain",
+          "arrest",
+          "book",
+          "review",
+          "command"
+        ],
+        [
+          "patrol",
+          "fine",
+          "detain",
+          "arrest",
+          "book",
+          "review",
+          "command",
+          "assign_case",
+          "recommend"
+        ],
+        [
+          "patrol",
+          "fine",
+          "detain",
+          "arrest",
+          "book",
+          "review",
+          "command",
+          "assign_case",
+          "recommend",
+          "appoint"
+        ]
+      ]
+    },
+    "UNION": {
+      "ranks": [
+        "Union Member",
+        "Shop Steward",
+        "Business Agent",
+        "Vice President",
+        "Union President"
+      ],
+      "org": "union",
+      "perms": [
+        [
+          "support"
+        ],
+        [
+          "support",
+          "represent"
+        ],
+        [
+          "support",
+          "represent",
+          "negotiate",
+          "recruit",
+          "command"
+        ],
+        [
+          "support",
+          "represent",
+          "negotiate",
+          "recruit",
+          "command",
+          "recommend",
+          "budget"
+        ],
+        [
+          "support",
+          "represent",
+          "negotiate",
+          "recruit",
+          "command",
+          "recommend",
+          "budget",
+          "collective_action",
+          "treasury",
+          "appoint"
+        ]
+      ]
+    },
+    "INDEPENDENT_CRIMINAL": {
+      "ranks": [
+        "Runner",
+        "Trusted Operator"
+      ],
+      "perms": [
+        [
+          "contract"
+        ],
+        [
+          "contract",
+          "big_contract"
+        ]
+      ]
+    },
+    "MAFIA": {
+      "ranks": [
+        "Associate",
+        "Soldier",
+        "Capo",
+        "Underboss",
+        "Boss"
+      ],
+      "org": "mafia",
+      "perms": [
+        [
+          "collection"
+        ],
+        [
+          "collection",
+          "escort"
+        ],
+        [
+          "collection",
+          "escort",
+          "recruit",
+          "command"
+        ],
+        [
+          "collection",
+          "escort",
+          "recruit",
+          "command",
+          "recommend"
+        ],
+        [
+          "collection",
+          "escort",
+          "recruit",
+          "command",
+          "recommend",
+          "affiliation",
+          "distribution",
+          "territory"
+        ]
+      ]
+    }
+  },
+  "orgs": [
+    {
+      "id": "store",
+      "name": "General Store staff",
+      "template": "SERVICE_WORKER",
+      "treasury": "biz:store",
+      "leader": "manager",
+      "members": [
+        "employee"
+      ]
+    },
+    {
+      "id": "clinic",
+      "name": "DevCity Hospital",
+      "template": "MEDICAL_RESPONDER",
+      "treasury": "pub:clinic",
+      "leader": "medic",
+      "members": []
+    },
+    {
+      "id": "police",
+      "name": "Law Enforcement (DevCity and DevTown Police Departments)",
+      "template": "LAW_ENFORCEMENT",
+      "treasury": "pub:police",
+      "leader": "sergeant",
+      "members": [
+        "officer",
+        "officer2",
+        "townOfficer",
+        "townOfficer2",
+        "tactical1",
+        "tactical2",
+        "tactical3",
+        "tactical4",
+        "prisonGuard",
+        "intakeGuard",
+        "tactical5",
+        "tactical6",
+        "tactical7",
+        "tactical8",
+        "tactical9",
+        "tactical10"
+      ],
+      "slots": [
+        99,
+        99,
+        2,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "sheriff",
+      "name": "County Sheriff's Office",
+      "template": "LAW_ENFORCEMENT",
+      "treasury": "pub:police",
+      "leader": "reserve1",
+      "members": [
+        "reserve1",
+        "reserve2",
+        "reserve3",
+        "reserve4"
+      ],
+      "slots": [
+        99,
+        99,
+        2,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "union",
+      "name": "The Union",
+      "template": "UNION",
+      "treasury": "org:union",
+      "leader": "unionPresident",
+      "members": [
+        "unionSteward",
+        "employee",
+        "cook"
+      ],
+      "slots": [
+        99,
+        99,
+        2,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "mafia",
+      "name": "The Family (Italian Mafia)",
+      "template": "MAFIA",
+      "treasury": "org:mafia",
+      "leader": "mafiaBoss",
+      "members": [
+        "mafiaMember",
+        "mafiaUnderboss",
+        "mafiaCapo",
+        "mafiaCapo2",
+        "mafiaSoldier",
+        "mafiaSoldier2",
+        "mafiaAssociate",
+        "mafiaAssociate2",
+        "mafiaAssociate3"
+      ],
+      "affiliation": "restaurant",
+      "slots": [
+        99,
+        99,
+        2,
+        1,
+        1
+      ]
+    }
+  ],
+  "offers": [
+    {
+      "id": "store_job",
+      "role": "SERVICE_WORKER",
+      "giver": "manager",
+      "org": "store",
+      "pay": "$140-200 a shift into Checking",
+      "obligations": "Work shifts at the General Store",
+      "discover": [
+        "notice",
+        "talk"
+      ],
+      "entry": "store_trial",
+      "rule": "none"
+    },
+    {
+      "id": "merchant_lease",
+      "role": "MERCHANT",
+      "giver": "landlord",
+      "org": "storefront",
+      "pay": "Whatever profit the shop makes",
+      "obligations": "Lease the vacant storefront ($600 every 3 days) and run it",
+      "discover": [
+        "notice",
+        "talk"
+      ],
+      "entry": "business_plan",
+      "rule": "checking:1200"
+    },
+    {
+      "id": "clinic_job",
+      "role": "MEDICAL_RESPONDER",
+      "giver": "medic",
+      "org": "clinic",
+      "pay": "$180-240 a call into Checking",
+      "obligations": "Answer calls to downed residents",
+      "discover": [
+        "notice",
+        "talk"
+      ],
+      "entry": "clinic_supplies",
+      "rule": "profile:Corrupt"
+    },
+    {
+      "id": "police_job",
+      "role": "LAW_ENFORCEMENT",
+      "giver": "sergeant",
+      "org": "police",
+      "pay": "$180-240 a shift into Checking",
+      "obligations": "Patrol, investigate reports, make lawful arrests",
+      "discover": [
+        "notice",
+        "talk"
+      ],
+      "entry": "police_qualify",
+      "rule": "clean"
+    },
+    {
+      "id": "union_intro",
+      "role": "UNION",
+      "giver": "unionPresident",
+      "org": "union",
+      "pay": "No dues. Members earn 5% more gross pay on eligible work, funded by the employer",
+      "obligations": "Support and, when asked, represent fellow workers",
+      "discover": [
+        "talk",
+        "referral"
+      ],
+      "entry": "union_support",
+      "rule": "employed"
+    },
+    {
+      "id": "illicit_work",
+      "role": "INDEPENDENT_CRIMINAL",
+      "giver": "contact",
+      "org": "",
+      "pay": "$100-400 cash a job",
+      "obligations": "Deliver what you are given; tell nobody",
+      "discover": [
+        "talk",
+        "referral"
+      ],
+      "entry": "hot_delivery",
+      "rule": "none"
+    },
+    {
+      "id": "mafia_intro",
+      "role": "MAFIA",
+      "giver": "mafiaBoss",
+      "org": "mafia",
+      "pay": "$100-250 an assignment from the Family's treasury, in cash",
+      "obligations": "Discretion and business services for the Family",
+      "discover": [
+        "referral"
+      ],
+      "entry": "mafia_collection",
+      "rule": "profile:Sleazy"
+    }
+  ],
+  "tasks": {
+    "errand": {
+      "role": "CIVILIAN",
+      "title": "Deliver a parcel",
+      "giver": "omar",
+      "payer": "giver",
+      "route": "POCKET",
+      "pay": [
+        35,
+        75
+      ],
+      "steps": [
+        {
+          "do": "deliver",
+          "to": "grace",
+          "item": "package",
+          "label": "Take the parcel to Grace Bell"
+        }
+      ]
+    },
+    "errand2": {
+      "role": "CIVILIAN",
+      "title": "Fetch coffee",
+      "giver": "lena",
+      "payer": "giver",
+      "route": "POCKET",
+      "pay": [
+        35,
+        50
+      ],
+      "steps": [
+        {
+          "do": "go",
+          "at": "diner:counter",
+          "label": "Pick up an order at the Corner Diner"
+        },
+        {
+          "do": "deliver",
+          "to": "lena",
+          "item": "package",
+          "label": "Bring it back to Lena Novak"
+        }
+      ]
+    },
+    "store_trial": {
+      "role": "SERVICE_WORKER",
+      "title": "Trial shift at the store",
+      "giver": "manager",
+      "entry": true,
+      "steps": [
+        {
+          "do": "use",
+          "at": "store:stock",
+          "seconds": 3,
+          "label": "Fetch a box from the stockroom"
+        },
+        {
+          "do": "use",
+          "at": "store:aisle",
+          "seconds": 3,
+          "label": "Stock the shelves"
+        }
+      ]
+    },
+    "store_shift": {
+      "role": "SERVICE_WORKER",
+      "title": "Store shift",
+      "giver": "manager",
+      "payer": "biz:store",
+      "route": "CHECKING",
+      "pay": [
+        140,
+        200
+      ],
+      "duty": true,
+      "steps": [
+        {
+          "do": "go",
+          "at": "store:clerk",
+          "label": "Clock in behind the counter"
+        },
+        {
+          "do": "use",
+          "at": "store:stock",
+          "seconds": 4,
+          "label": "Fetch stock from the stockroom"
+        },
+        {
+          "do": "use",
+          "at": "store:aisle",
+          "seconds": 4,
+          "label": "Fill the shelves"
+        },
+        {
+          "do": "use",
+          "at": "store:stock",
+          "seconds": 4,
+          "label": "Fetch more stock"
+        },
+        {
+          "do": "use",
+          "at": "store:aisle",
+          "seconds": 4,
+          "label": "Fill the shelves"
+        },
+        {
+          "do": "serve",
+          "at": "store:clerk",
+          "seconds": 90,
+          "label": "Serve at the register"
+        }
+      ]
+    },
+    "business_plan": {
+      "role": "MERCHANT",
+      "title": "Business plan",
+      "giver": "landlord",
+      "entry": true,
+      "steps": [
+        {
+          "do": "go",
+          "at": "commercial:manage",
+          "label": "Inspect the vacant storefront"
+        },
+        {
+          "do": "go",
+          "at": "warehouse:desk",
+          "label": "Line up a supplier at the warehouse"
+        },
+        {
+          "do": "go",
+          "at": "apartments:desk",
+          "label": "Bring the plan to Rosa Vega"
+        }
+      ]
+    },
+    "clinic_supplies": {
+      "role": "MEDICAL_RESPONDER",
+      "title": "Basic aid training",
+      "giver": "medic",
+      "entry": true,
+      "steps": [
+        {
+          "do": "use",
+          "at": "hospital:supply",
+          "seconds": 3,
+          "label": "Check the supply cabinet"
+        },
+        {
+          "do": "use",
+          "at": "hospital:bed2",
+          "seconds": 5,
+          "label": "Practise first aid at a ward bed"
+        }
+      ]
+    },
+    "aid_call": {
+      "role": "MEDICAL_RESPONDER",
+      "title": "Medical call",
+      "giver": "medic",
+      "payer": "pub:clinic",
+      "route": "CHECKING",
+      "pay": [
+        180,
+        240
+      ],
+      "duty": true,
+      "steps": [
+        {
+          "do": "use",
+          "at": "hospital:supply",
+          "seconds": 2,
+          "label": "Take a trauma kit from the cabinet"
+        },
+        {
+          "do": "treat",
+          "label": "Reach the downed resident and treat them"
+        }
+      ]
+    },
+    "police_qualify": {
+      "role": "LAW_ENFORCEMENT",
+      "title": "Qualification",
+      "giver": "sergeant",
+      "entry": true,
+      "steps": [
+        {
+          "do": "go",
+          "at": "plaza:fountain",
+          "label": "Walk the square"
+        },
+        {
+          "do": "go",
+          "at": "store:door",
+          "label": "Check in at the General Store"
+        },
+        {
+          "do": "go",
+          "at": "police:desk",
+          "label": "Report back to the front desk"
+        }
+      ]
+    },
+    "patrol": {
+      "role": "LAW_ENFORCEMENT",
+      "title": "Patrol shift",
+      "giver": "sergeant",
+      "payer": "pub:police",
+      "route": "CHECKING",
+      "pay": [
+        180,
+        240
+      ],
+      "duty": true,
+      "steps": [
+        {
+          "do": "go",
+          "at": "plaza:notice",
+          "label": "Patrol: the square"
+        },
+        {
+          "do": "go",
+          "at": "apartments:door",
+          "label": "Patrol: the apartments"
+        },
+        {
+          "do": "go",
+          "at": "restaurant:door",
+          "label": "Patrol: the restaurant"
+        },
+        {
+          "do": "go",
+          "at": "clubhouse:door",
+          "label": "Patrol: the Southside court"
+        },
+        {
+          "do": "go",
+          "at": "police:desk",
+          "label": "Sign off at the front desk"
+        }
+      ]
+    },
+    "union_support": {
+      "role": "UNION",
+      "title": "A worker's claim",
+      "giver": "unionPresident",
+      "entry": true,
+      "steps": [
+        {
+          "do": "go",
+          "at": "union:steward",
+          "label": "Collect a claim form from Mika at the Union Hall"
+        },
+        {
+          "do": "deliver",
+          "to": "employee",
+          "item": "package",
+          "label": "Help Priya Shah fill in her pay claim at the General Store"
+        },
+        {
+          "do": "go",
+          "at": "union:office",
+          "label": "File the claim with Mr. Arai"
+        }
+      ]
+    },
+    "union_duty": {
+      "role": "UNION",
+      "title": "Worker support",
+      "giver": "unionPresident",
+      "duty": true,
+      "steps": [
+        {
+          "do": "use",
+          "at": "union:counter",
+          "seconds": 10,
+          "label": "Answer members' questions at the hall"
+        },
+        {
+          "do": "deliver",
+          "to": "cook",
+          "item": "package",
+          "label": "Take the meeting notice to Lou Martin at the diner"
+        },
+        {
+          "do": "go",
+          "at": "union:steward",
+          "label": "Report back to Mika"
+        }
+      ]
+    },
+    "hot_delivery": {
+      "role": "INDEPENDENT_CRIMINAL",
+      "title": "A quiet delivery",
+      "giver": "contact",
+      "payer": "biz:fence",
+      "route": "POCKET",
+      "pay": [
+        100,
+        160
+      ],
+      "entry": true,
+      "steps": [
+        {
+          "do": "carry",
+          "item": "hot_goods",
+          "at": "warehouse:door",
+          "label": "Leave the box at the warehouse's loading door"
+        }
+      ]
+    },
+    "contract": {
+      "role": "INDEPENDENT_CRIMINAL",
+      "title": "Contract",
+      "giver": "contact",
+      "payer": "biz:fence",
+      "route": "POCKET",
+      "pay": [
+        150,
+        400
+      ],
+      "duty": true,
+      "steps": [
+        {
+          "do": "carry",
+          "item": "hot_goods",
+          "at": "court:hangout",
+          "label": "Drop the box at the basketball court"
+        }
+      ]
+    },
+    "mafia_collection": {
+      "role": "MAFIA",
+      "title": "A collection",
+      "giver": "mafiaBoss",
+      "entry": true,
+      "steps": [
+        {
+          "do": "collect",
+          "at": "warehouse:dispatcher",
+          "amount": 250,
+          "label": "Collect the Family's contract payment at the warehouse"
+        },
+        {
+          "do": "go",
+          "at": "clubhouse:office",
+          "label": "Bring it to Don Vito at the social club"
+        }
+      ]
+    },
+    "collection": {
+      "role": "MAFIA",
+      "title": "Collections",
+      "giver": "mafiaBoss",
+      "payer": "org:mafia",
+      "route": "POCKET",
+      "pay": [
+        100,
+        250
+      ],
+      "duty": true,
+      "steps": [
+        {
+          "do": "collect",
+          "at": "warehouse:dispatcher",
+          "amount": 300,
+          "label": "Collect at the warehouse"
+        },
+        {
+          "do": "collect",
+          "at": "diner:cook",
+          "amount": 200,
+          "label": "Collect the diner's contract payment"
+        },
+        {
+          "do": "go",
+          "at": "clubhouse:office",
+          "label": "Hand it in at the office"
+        }
+      ]
+    },
+    "law_enforcement_milestone2": {
+      "role": "LAW_ENFORCEMENT",
+      "title": "Ride-along across the line",
+      "giver": "sergeant",
+      "payer": "pub:police",
+      "route": "CHECKING",
+      "pay": [
+        200,
+        300
+      ],
+      "milestone": 2,
+      "steps": [
+        {
+          "do": "go",
+          "label": "Walk the square with the duty sergeant",
+          "at": "plaza:fountain"
+        },
+        {
+          "do": "go",
+          "label": "Cross into DevTown",
+          "at": "townpolice:door"
+        },
+        {
+          "do": "go",
+          "label": "Sign in at the DevTown front desk",
+          "at": "townpolice:desk"
+        }
+      ]
+    },
+    "law_enforcement_milestone3": {
+      "role": "LAW_ENFORCEMENT",
+      "title": "Lead the evening patrol",
+      "giver": "sergeant",
+      "payer": "pub:police",
+      "route": "CHECKING",
+      "pay": [
+        200,
+        300
+      ],
+      "milestone": 3,
+      "steps": [
+        {
+          "do": "go",
+          "label": "Brief the patrol at the front desk",
+          "at": "police:desk"
+        },
+        {
+          "do": "go",
+          "label": "Check the apartments",
+          "at": "apartments:door"
+        },
+        {
+          "do": "go",
+          "label": "Check the restaurant",
+          "at": "restaurant:door"
+        },
+        {
+          "do": "go",
+          "label": "Check the Garage",
+          "at": "clubhouse:door"
+        },
+        {
+          "do": "go",
+          "label": "Debrief at the front desk",
+          "at": "police:desk"
+        }
+      ]
+    },
+    "law_enforcement_milestone4": {
+      "role": "LAW_ENFORCEMENT",
+      "title": "Joint operation with DevTown",
+      "giver": "sergeant",
+      "payer": "pub:police",
+      "route": "CHECKING",
+      "pay": [
+        200,
+        300
+      ],
+      "milestone": 4,
+      "steps": [
+        {
+          "do": "go",
+          "label": "Meet the DevTown duty room",
+          "at": "townpolice:duty"
+        },
+        {
+          "do": "use",
+          "label": "Plan the operation",
+          "at": "townpolice:desk",
+          "seconds": 8
+        },
+        {
+          "do": "go",
+          "label": "Check on the basketball court",
+          "at": "court:hangout"
+        },
+        {
+          "do": "go",
+          "label": "Report to the Chief",
+          "at": "police:desk"
+        }
+      ]
+    },
+    "law_enforcement_milestone5": {
+      "role": "LAW_ENFORCEMENT",
+      "title": "Command review",
+      "giver": "sergeant",
+      "payer": "pub:police",
+      "route": "CHECKING",
+      "pay": [
+        200,
+        300
+      ],
+      "milestone": 5,
+      "steps": [
+        {
+          "do": "use",
+          "label": "Present your record to the review board",
+          "at": "police:desk",
+          "seconds": 10
+        },
+        {
+          "do": "go",
+          "label": "Take the DevTown department's endorsement",
+          "at": "townpolice:desk"
+        },
+        {
+          "do": "go",
+          "label": "Return for the appointment",
+          "at": "police:desk"
+        }
+      ]
+    },
+    "union_milestone2": {
+      "role": "UNION",
+      "title": "First grievance",
+      "giver": "unionPresident",
+      "payer": "org:union",
+      "route": "CHECKING",
+      "pay": [
+        150,
+        220
+      ],
+      "milestone": 2,
+      "steps": [
+        {
+          "do": "use",
+          "at": "diner:counter",
+          "seconds": 10,
+          "label": "Hear out Lou's overtime grievance at the diner"
+        },
+        {
+          "do": "use",
+          "at": "union:meeting",
+          "seconds": 8,
+          "label": "Write up the grievance"
+        },
+        {
+          "do": "go",
+          "at": "union:office",
+          "label": "Bring it to Mr. Arai"
+        }
+      ]
+    },
+    "union_milestone3": {
+      "role": "UNION",
+      "title": "Contract talks",
+      "giver": "unionPresident",
+      "payer": "org:union",
+      "route": "CHECKING",
+      "pay": [
+        150,
+        220
+      ],
+      "milestone": 3,
+      "steps": [
+        {
+          "do": "use",
+          "at": "union:meeting",
+          "seconds": 12,
+          "label": "Draft the new terms with the stewards"
+        },
+        {
+          "do": "go",
+          "at": "store:clerk",
+          "label": "Put the terms to Dale Hutchins at the General Store"
+        },
+        {
+          "do": "go",
+          "at": "union:office",
+          "label": "Report the store's answer to Mr. Arai"
+        }
+      ]
+    },
+    "union_milestone4": {
+      "role": "UNION",
+      "title": "Organise the warehouse",
+      "giver": "unionPresident",
+      "payer": "org:union",
+      "route": "CHECKING",
+      "pay": [
+        150,
+        220
+      ],
+      "milestone": 4,
+      "steps": [
+        {
+          "do": "go",
+          "at": "warehouse:dispatcher",
+          "label": "Meet the warehouse crew"
+        },
+        {
+          "do": "use",
+          "at": "warehouse:desk",
+          "seconds": 12,
+          "label": "Sign up the warehouse workers"
+        },
+        {
+          "do": "go",
+          "at": "union:office",
+          "label": "Bring the signed cards to Mr. Arai"
+        }
+      ]
+    },
+    "union_milestone5": {
+      "role": "UNION",
+      "title": "The election",
+      "giver": "unionPresident",
+      "payer": "org:union",
+      "route": "CHECKING",
+      "pay": [
+        150,
+        220
+      ],
+      "milestone": 5,
+      "steps": [
+        {
+          "do": "use",
+          "at": "union:meeting",
+          "seconds": 15,
+          "label": "Address the members' meeting"
+        },
+        {
+          "do": "use",
+          "at": "union:counter",
+          "seconds": 10,
+          "label": "Count the ballots with the stewards"
+        },
+        {
+          "do": "go",
+          "at": "union:president",
+          "label": "Take the President's chair"
+        }
+      ]
+    },
+    "mafia_milestone2": {
+      "role": "MAFIA",
+      "title": "Earn your bones",
+      "giver": "mafiaBoss",
+      "payer": "org:mafia",
+      "route": "POCKET",
+      "pay": [
+        150,
+        250
+      ],
+      "milestone": 2,
+      "steps": [
+        {
+          "do": "collect",
+          "label": "Collect the diner's contract payment",
+          "at": "diner:cook",
+          "amount": 200
+        },
+        {
+          "do": "go",
+          "label": "Bring it to Don Vito at the social club",
+          "at": "clubhouse:office"
+        }
+      ]
+    },
+    "mafia_milestone3": {
+      "role": "MAFIA",
+      "title": "Escort the shipment",
+      "giver": "mafiaBoss",
+      "payer": "org:mafia",
+      "route": "POCKET",
+      "pay": [
+        150,
+        250
+      ],
+      "milestone": 3,
+      "steps": [
+        {
+          "do": "go",
+          "label": "Meet the shipment at the warehouse",
+          "at": "warehouse:dispatcher"
+        },
+        {
+          "do": "go",
+          "label": "See it safely to the restaurant",
+          "at": "restaurant:door"
+        },
+        {
+          "do": "go",
+          "label": "Report to Don Vito",
+          "at": "clubhouse:office"
+        }
+      ]
+    },
+    "mafia_milestone4": {
+      "role": "MAFIA",
+      "title": "Settle the books",
+      "giver": "mafiaBoss",
+      "payer": "org:mafia",
+      "route": "POCKET",
+      "pay": [
+        150,
+        250
+      ],
+      "milestone": 4,
+      "steps": [
+        {
+          "do": "use",
+          "label": "Count the safe",
+          "at": "restaurant:safe",
+          "seconds": 10
+        },
+        {
+          "do": "collect",
+          "label": "Collect what the warehouse owes",
+          "at": "warehouse:dispatcher",
+          "amount": 300
+        },
+        {
+          "do": "go",
+          "label": "Settle up with Don Vito",
+          "at": "clubhouse:office"
+        }
+      ]
+    },
+    "mafia_milestone5": {
+      "role": "MAFIA",
+      "title": "The sit-down",
+      "giver": "mafiaBoss",
+      "payer": "org:mafia",
+      "route": "POCKET",
+      "pay": [
+        150,
+        250
+      ],
+      "milestone": 5,
+      "steps": [
+        {
+          "do": "go",
+          "label": "Deliver the Family's terms to Dee at the court",
+          "at": "court:sideline"
+        },
+        {
+          "do": "use",
+          "label": "Hold the sit-down at the social club",
+          "at": "clubhouse:office",
+          "seconds": 10
+        }
+      ]
+    }
+  },
+  "loadout": {
+    "handguns": 2,
+    "longGuns": 2
+  },
+  "incompatible": [
+    [
+      "LAW_ENFORCEMENT",
+      "UNION"
+    ],
+    [
+      "LAW_ENFORCEMENT",
+      "MAFIA"
+    ],
+    [
+      "LAW_ENFORCEMENT",
+      "INDEPENDENT_CRIMINAL"
+    ]
+  ],
+  "noJointExecutive": [
+    [
+      "UNION",
+      "MAFIA"
+    ]
+  ]
+}

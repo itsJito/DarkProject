@@ -1,0 +1,13 @@
+// Opt-in audit of game and engine Java sources. Run from game/ with --init-script tools/unused-code.gradle.
+allprojects { p ->
+    afterEvaluate {
+        if (p.name in ['darkproject', 'theastrattoengine']) {
+            p.apply plugin: 'pmd'
+            p.pmd {
+                toolVersion = '7.28.0'
+                ruleSets = []
+                ruleSetFiles = p.files(p.name == 'darkproject' ? 'tools/unused-code.xml' : '../game/tools/unused-code.xml')
+            }
+        }
+    }
+}
