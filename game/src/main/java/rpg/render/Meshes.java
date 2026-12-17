@@ -81,7 +81,7 @@ public final class Meshes {
     }
 
     // ------------------------------------------------------------------ hair and faces (head space: the head is 1 x 1 x 1, centred; -z is the face)
-    /** One of the twenty hairstyles of a sex (GDD 2.1), the part on the head: see {@link HairMeshes}. */
+    /** One of the twenty hairstyles of a sex, the part on the head: see {@link HairMeshes}. */
     /** Head-local details share the skin tint in portraits and the street renderer. */
     public static Boxes features(boolean fine, boolean glasses) {
         Boxes b = new Boxes();
@@ -167,7 +167,7 @@ public final class Meshes {
     /** The part of a hairstyle that hangs below the jaw, hung from the neck (torso space, head units). */
     public static Boxes hairHang(boolean female, int index) { return HairMeshes.hang(female, index); }
 
-    /** Facial hair (GDD 2.1: twenty presets, 0 clean-shaven; stubble is painted). */
+    /** Facial hair (twenty presets, 0 clean-shaven; stubble is painted). */
     public static Boxes beard(int index) { return HairMeshes.beard(index); }
 
     /** One arrow or bolt, with its nock at the origin and its tip along +y. */

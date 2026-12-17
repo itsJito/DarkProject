@@ -23,7 +23,7 @@ import rpg.state.DomainEvent;
 import rpg.world.Places;
 
 /**
- * Save and load (GDD 3.8 invariant 7): ids, ownership, items, XP, NPC memory and life, quest facts and failure reasons,
+ * Save and load (invariant 7): ids, ownership, items, XP, NPC memory and life, quest facts and failure reasons,
  * shipments, bounties, node and door states, fires, the clock and the event log all survive. Fixtures are rebuilt by
  * id and given their saved state; things made in play are recreated from the save. The schema is versioned.
  */

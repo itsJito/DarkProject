@@ -10,7 +10,7 @@ import rpg.ai.AiSystem;
 import rpg.ai.Npc;
 
 /**
- * DevCity's persistent residents (GDD 8.2): twenty people from the fixture - the landlord, the store's manager and clerk,
+ * DevCity's persistent residents: twenty people from the fixture - the landlord, the store's manager and clerk,
  * the supplier, the police, the medic, the Union and the Family, the independents (a contact and two street hustlers), the shop staff and ordinary
  * neighbours - each with one primary role, a workplace, a home, a schedule and a short ambition. Their money opens in the
  * ledger when the city starts (dark.City); their role and rank are recorded in dark.role.Roles.
@@ -72,7 +72,7 @@ public final class Residents {
     }
 
     /**
-     * How a resident carries themselves on foot (GDD locomotion sets): from what they do, not from who they are - the
+     * How a resident carries themselves on foot (locomotion sets): from what they do, not from who they are - the
      * tactical team as SWAT, sworn officers and guards as police, the Family and street crime with a swagger, shop and
      * counter staff brisk and neat, everyone else as any townsperson walks.
      */
@@ -87,7 +87,7 @@ public final class Residents {
     }
 
     /**
-     * What each resident wears (GDD 2.1.1): real garments in their equipment slots, projected through the same resolver as
+     * What each resident wears: real garments in their equipment slots, projected through the same resolver as
      * the player's - the fixture's "wear" list if it gives one, else a modern everyday outfit from the clothing catalog. The
      * police and medics wear their issued uniforms (garments, not a costume over the body).
      */
@@ -107,7 +107,7 @@ public final class Residents {
             List<Object> given = Data.raw(p, "wear");
             if (!given.isEmpty()) for (Object o : given) { String sku = String.valueOf(o); var s = w.shop.containsKey(sku) ? w.shop.get(sku) : w.issuedDefs.get(sku); if (s != null) on.put(s.slot, sku); }
             else if (n.role == Npc.Role.GUARD || n.role == Npc.Role.LAWMAN || "LAW_ENFORCEMENT".equals(Data.str(p, "role", ""))) {
-                // each department its own issue (GDD 1.3.2.1): the city's navy, the town's brown and tan, and the city's
+                // each department its own issue: the city's navy, the town's brown and tan, and the city's
                 // tactical team in charcoal with helmet and ballistic vest
                 on.put("shoes", "loafers_black");
                 boolean tactical = Data.raw(Data.obj(Data.obj(Data.root(), "enforcement"), "rosters"), "tactical").contains(key);

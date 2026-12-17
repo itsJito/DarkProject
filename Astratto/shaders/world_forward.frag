@@ -58,6 +58,8 @@ void main() {
     // was written with the rest of the solid world (it has depth: it hides what is behind it, glass included).
     if (!liquid && (paneAlpha() >= GLASS_SOLID || !gl_FrontFacing)) discard;
     vec3 albedo = pow(tex.rgb, vec3(2.2));
+    // 2.15: the land's rim water takes the open sea's shallows, so the shore and the sea past the edge are one water
+    if (liquid && uSeaOn > 0.5) albedo = mix(albedo, uSeaShallow, smoothstep(-16.0, -5.0, seaShore(vWorld.xz)));
     vec3 V = normalize(uCam - vWorld);
     if (dot(N, V) < 0.0) N = -N;
     float ripple=0.0,crest=0.0,rippleLight=0.0;

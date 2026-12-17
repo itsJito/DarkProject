@@ -18,7 +18,7 @@ import rpg.skill.Skill;
 import rpg.state.DomainEvent;
 
 /**
- * The world-state invariants (GDD 3.8), asserted against the live state on demand (the debug panel's "Run invariant
+ * The world-state invariants, asserted against the live state on demand (the debug panel's "Run invariant
  * checks", and every acceptance run): one item, one holder, and every unit accounted for by the ledger; a shipment
  * delivered at most once and never both delivered and lost; no bounty without a valid report; XP equal to the sum of
  * the awards committed (no duplicated rewards); the XP table exact; no dangling references.

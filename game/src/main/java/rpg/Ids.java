@@ -1,7 +1,7 @@
 package rpg;
 
 /**
- * Stable entity ids for the world's authored fixtures and people (GDD 3.8: save-stable ids; authored characters have
+ * Stable entity ids for the world's authored fixtures and people (save-stable ids; authored characters have
  * stable references). Things made in play take ids from the world state, above {@link #DYNAMIC}.
  */
 public final class Ids {

@@ -10,7 +10,7 @@ import rpg.item.Items;
 import rpg.render.GunModels;
 
 /**
- * The firearms (GDD 7.2, 7.4): nine gun classes, three base models in each, every one a data record of how it fires -
+ * The firearms: nine gun classes, three base models in each, every one a data record of how it fires -
  * fire mode, damage, range, rate, magazine, ammunition, pellets, spread, recoil and reload - and of how it looks. Each
  * class declares its carry family (sidearm or longarm), its reload behaviour (a magazine swapped, a revolver's cylinder,
  * shells loaded one at a time) and its attachment compatibility table.
@@ -23,7 +23,7 @@ public final class Guns {
 
     public enum Mode { SEMI, AUTO, BURST, PUMP, BOLT }
     public enum Reload { MAGAZINE, CYLINDER, SHELLS }
-    /** The nine classes (GDD 7.2): carry family, reload behaviour and what may be fitted. */
+    /** The nine classes: carry family, reload behaviour and what may be fitted. */
     public enum GunClass {
         PISTOL("Pistols", CityItems.Gun.HANDGUN, Reload.MAGAZINE, true, false, true, true),
         REVOLVER("Revolvers", CityItems.Gun.HANDGUN, Reload.CYLINDER, false, false, false, true),
@@ -48,7 +48,7 @@ public final class Guns {
 
     public static final Map<String, Model> MODELS = new LinkedHashMap<>();
 
-    // ------------------------------------------------------------------ attachments, the upgrade, finishes (GDD 7.4)
+    // ------------------------------------------------------------------ attachments, the upgrade, finishes
     public record Part(String id, String slot, String name, int price, String effect) {}
     public static final Map<String, Part> PARTS = new LinkedHashMap<>();
     static {
@@ -93,41 +93,41 @@ public final class Guns {
     static void init(ItemDef pistolAmmo, ItemDef magnum, ItemDef shells, ItemDef rifle) {
         if (!MODELS.isEmpty()) return;
         // Pistols: magazine-fed handguns
-        model("compact_pistol", "M19", GunClass.PISTOL, Mode.SEMI, 2.0f, 30, 0.28f, 12, pistolAmmo, 1, 2.6f, 2.0f, 1.3f, 550, "weapon_ceramicpistol", "gun.compact", 1.15f, "A small, light semi-automatic. Easy to conceal.", hand(14, 2, false, BLACK, POLY));
+        model("compact_pistol", "M19", GunClass.PISTOL, Mode.SEMI, 2.0f, 30, 0.28f, 12, pistolAmmo, 1, 2.6f, 2.0f, 1.3f, 550, "weapon_ceramicpistol", "gun.compact_pistol", 1.15f, "A small, light semi-automatic. Easy to conceal.", hand(14, 2, false, BLACK, POLY));
         model("pistol", "KX-17", GunClass.PISTOL, Mode.SEMI, 2.4f, 36, 0.26f, 17, pistolAmmo, 1, 2.0f, 1.8f, 1.2f, 1300, "weapon_combatpistol", "gun.pistol", 1.15f, "A full-size service semi-automatic. Concealable.", hand(17, 3, false, BLACK, POLY));
-        model("heavy_pistol", "Ronin 45", GunClass.PISTOL, Mode.SEMI, 3.0f, 40, 0.3f, 10, pistolAmmo, 1, 1.6f, 2.6f, 1.3f, 3100, "weapon_pistol", "gun.heavypistol", 1.15f, "A large-calibre semi-automatic. Hits hard, kicks hard.", hand(19, 3, false, 0x8C9098, 0x4A3A2E));
+        model("heavy_pistol", "Ronin 45", GunClass.PISTOL, Mode.SEMI, 3.0f, 40, 0.3f, 10, pistolAmmo, 1, 1.6f, 2.6f, 1.3f, 3100, "weapon_pistol", "gun.heavy_pistol", 1.15f, "A large-calibre semi-automatic. Hits hard, kicks hard.", hand(19, 3, false, 0x8C9098, 0x4A3A2E));
         // Revolvers: cylinder-fed; the cylinder is emptied and refilled as a whole, slower than a magazine
-        model("snub_revolver", "Model 36", GunClass.REVOLVER, Mode.SEMI, 2.8f, 24, 0.5f, 5, magnum, 1, 3.0f, 3.2f, 2.2f, 600, "weapon_pistol", "gun.revolver", 1.1f, "A short-barrelled five-shot revolver.", hand(13, 1, true, PARK, WOOD));
-        model("service_revolver", "Marshal .44", GunClass.REVOLVER, Mode.SEMI, 3.6f, 36, 0.5f, 6, magnum, 1, 2.0f, 3.6f, 2.3f, 1438, "weapon_pistol", "gun.revolver", 1.15f, "A six-shot double-action revolver.", hand(15, 5, true, BLACK, WOOD));
-        model("magnum_revolver", "Regent .50", GunClass.REVOLVER, Mode.SEMI, 4.8f, 44, 0.6f, 6, magnum, 1, 1.6f, 5.0f, 2.3f, 3000, "weapon_pistol", "gun.magnum", 1.2f, "A long-barrelled magnum. Devastating and slow.", hand(17, 8, true, 0xA0A4AC, 0x2A2420));
+        model("snub_revolver", "Model 36", GunClass.REVOLVER, Mode.SEMI, 2.8f, 24, 0.5f, 5, magnum, 1, 3.0f, 3.2f, 2.2f, 600, "weapon_pistol", "gun.snub_revolver", 1.1f, "A short-barrelled five-shot revolver.", hand(13, 1, true, PARK, WOOD));
+        model("service_revolver", "Marshal .44", GunClass.REVOLVER, Mode.SEMI, 3.6f, 36, 0.5f, 6, magnum, 1, 2.0f, 3.6f, 2.3f, 1438, "weapon_pistol", "gun.service_revolver", 1.15f, "A six-shot double-action revolver.", hand(15, 5, true, BLACK, WOOD));
+        model("magnum_revolver", "Regent .50", GunClass.REVOLVER, Mode.SEMI, 4.8f, 44, 0.6f, 6, magnum, 1, 1.6f, 5.0f, 2.3f, 3000, "weapon_pistol", "gun.magnum_revolver", 1.2f, "A long-barrelled magnum. Devastating and slow.", hand(17, 8, true, 0xA0A4AC, 0x2A2420));
         // SMGs: compact automatics (longarms: not an extra concealed pistol)
-        model("micro_smg", "M11", GunClass.SMG, Mode.AUTO, 1.3f, 24, 0.07f, 30, pistolAmmo, 1, 4.2f, 1.4f, 1.6f, 825, "weapon_microsmg", "gun.smg", 1.15f, "A machine pistol: very fast, hard to hold on target.", longGun(14, 4, GunModels.STOCK_NONE, GunModels.FEED_BOX, 7, false, false, false, false, false, BLACK, POLY));
+        model("micro_smg", "M11", GunClass.SMG, Mode.AUTO, 1.3f, 24, 0.07f, 30, pistolAmmo, 1, 4.2f, 1.4f, 1.6f, 825, "weapon_microsmg", "gun.micro_smg", 1.15f, "A machine pistol: very fast, hard to hold on target.", longGun(14, 4, GunModels.STOCK_NONE, GunModels.FEED_BOX, 7, false, false, false, false, false, BLACK, POLY));
         model("smg", "KP-9", GunClass.SMG, Mode.AUTO, 1.5f, 30, 0.075f, 30, pistolAmmo, 1, 3.2f, 1.2f, 1.7f, 1550, "weapon_smg", "gun.smg", 1.2f, "A submachine gun with a folding stock.", longGun(16, 8, GunModels.STOCK_FRAME, GunModels.FEED_CURVED, 8, false, false, false, false, false, BLACK, POLY));
-        model("combat_pdw", "Viper 45", GunClass.SMG, Mode.AUTO, 1.8f, 34, 0.08f, 30, pistolAmmo, 1, 2.6f, 1.1f, 1.7f, 3350, "weapon_combatpdw", "gun.smg", 1.2f, "A personal defence weapon: compact, controllable.", longGun(17, 9, GunModels.STOCK_SOLID, GunModels.FEED_BOX, 8, false, false, false, false, false, POLY, POLY));
+        model("combat_pdw", "Viper 45", GunClass.SMG, Mode.AUTO, 1.8f, 34, 0.08f, 30, pistolAmmo, 1, 2.6f, 1.1f, 1.7f, 3350, "weapon_combatpdw", "gun.combat_pdw", 1.2f, "A personal defence weapon: compact, controllable.", longGun(17, 9, GunModels.STOCK_SOLID, GunModels.FEED_BOX, 8, false, false, false, false, false, POLY, POLY));
         // Shotguns: pellets; shells loaded one at a time (the double-barrel breaks open and takes two)
-        model("pump_shotgun", "Model 580", GunClass.SHOTGUN, Mode.PUMP, 0.8f, 22, 0.85f, 6, shells, 8, 6.5f, 6.0f, 0.55f, 700, "weapon_pumpshotgun", "gun.shotgun", 1.1f, "A pump-action shotgun. Each shell a fistful of pellets.", longGun(14, 24, GunModels.STOCK_WOOD, GunModels.FEED_TUBE, 0, true, false, false, false, false, BLACK, WOOD));
-        model("twin_tube_shotgun", "KSG-12", GunClass.SHOTGUN, Mode.PUMP, 0.85f, 24, 0.75f, 12, shells, 9, 6.0f, 5.6f, 0.5f, 1625, "weapon_combatshotgun", "gun.shotgun", 1.1f, "A bullpup pump-action shotgun fed from twin magazine tubes.", longGun(14, 20, GunModels.STOCK_SOLID, GunModels.FEED_TWIN_TUBE, 0, true, false, false, false, false, POLY, POLY));
-        model("auto_shotgun", "Raijin 12", GunClass.SHOTGUN, Mode.SEMI, 0.9f, 26, 0.3f, 10, shells, 9, 5.6f, 5.0f, 0.5f, 3825, "weapon_autoshotgun", "gun.shotgun", 1.1f, "A semi-automatic shotgun: a shell as fast as the trigger.", longGun(16, 20, GunModels.STOCK_SOLID, GunModels.FEED_BOX, 6, false, false, false, false, false, POLY, POLY));
+        model("pump_shotgun", "Model 580", GunClass.SHOTGUN, Mode.PUMP, 0.8f, 22, 0.85f, 6, shells, 8, 6.5f, 6.0f, 0.55f, 700, "weapon_pumpshotgun", "gun.pump_shotgun", 1.1f, "A pump-action shotgun. Each shell a fistful of pellets.", longGun(14, 24, GunModels.STOCK_WOOD, GunModels.FEED_TUBE, 0, true, false, false, false, false, BLACK, WOOD));
+        model("twin_tube_shotgun", "KSG-12", GunClass.SHOTGUN, Mode.PUMP, 0.85f, 24, 0.75f, 12, shells, 9, 6.0f, 5.6f, 0.5f, 1625, "weapon_combatshotgun", "gun.twin_tube_shotgun", 1.1f, "A bullpup pump-action shotgun fed from twin magazine tubes.", longGun(14, 20, GunModels.STOCK_SOLID, GunModels.FEED_TWIN_TUBE, 0, true, false, false, false, false, POLY, POLY));
+        model("auto_shotgun", "Raijin 12", GunClass.SHOTGUN, Mode.SEMI, 0.9f, 26, 0.3f, 10, shells, 9, 5.6f, 5.0f, 0.5f, 3825, "weapon_autoshotgun", "gun.auto_shotgun", 1.1f, "A semi-automatic shotgun: a shell as fast as the trigger.", longGun(16, 20, GunModels.STOCK_SOLID, GunModels.FEED_BOX, 6, false, false, false, false, false, POLY, POLY));
         // Assault rifles: general-purpose automatic rifles
-        model("assault_rifle", "M14A", GunClass.ASSAULT_RIFLE, Mode.AUTO, 2.6f, 60, 0.11f, 30, rifle, 1, 2.0f, 1.6f, 2.2f, 1250, "weapon_assaultrifle", "gun.rifle", 1.3f, "A select-fire rifle with a curved magazine.", longGun(18, 18, GunModels.STOCK_WOOD, GunModels.FEED_CURVED, 9, false, false, false, false, false, BLACK, WOOD));
-        model("carbine_rifle", "KR-56", GunClass.ASSAULT_RIFLE, Mode.AUTO, 2.8f, 64, 0.1f, 30, rifle, 1, 1.7f, 1.4f, 2.0f, 2075, "weapon_assaultsmg", "gun.rifle", 1.3f, "A modern carbine with a railed handguard.", longGun(18, 16, GunModels.STOCK_SOLID, GunModels.FEED_BOX, 9, false, false, false, false, false, POLY, POLY));
-        model("battle_rifle", "Ronin 762", GunClass.ASSAULT_RIFLE, Mode.AUTO, 3.2f, 70, 0.11f, 30, rifle, 1, 1.5f, 1.8f, 2.0f, 3700, "weapon_assaultrifle", "gun.rifle", 1.35f, "A heavier full-power rifle. Slower, harder hitting.", longGun(20, 20, GunModels.STOCK_SOLID, GunModels.FEED_BOX, 8, false, false, true, false, false, PARK, TAN));
+        model("assault_rifle", "M14A", GunClass.ASSAULT_RIFLE, Mode.AUTO, 2.6f, 60, 0.11f, 30, rifle, 1, 2.0f, 1.6f, 2.2f, 1250, "weapon_assaultrifle", "gun.assault_rifle", 1.3f, "A select-fire rifle with a curved magazine.", longGun(18, 18, GunModels.STOCK_WOOD, GunModels.FEED_CURVED, 9, false, false, false, false, false, BLACK, WOOD));
+        model("carbine_rifle", "KR-56", GunClass.ASSAULT_RIFLE, Mode.AUTO, 2.8f, 64, 0.1f, 30, rifle, 1, 1.7f, 1.4f, 2.0f, 2075, "weapon_assaultsmg", "gun.carbine_rifle", 1.3f, "A modern carbine with a railed handguard.", longGun(18, 16, GunModels.STOCK_SOLID, GunModels.FEED_BOX, 9, false, false, false, false, false, POLY, POLY));
+        model("battle_rifle", "Ronin 762", GunClass.ASSAULT_RIFLE, Mode.AUTO, 3.2f, 70, 0.11f, 30, rifle, 1, 1.5f, 1.8f, 2.0f, 3700, "weapon_assaultrifle", "gun.battle_rifle", 1.35f, "A heavier full-power rifle. Slower, harder hitting.", longGun(20, 20, GunModels.STOCK_SOLID, GunModels.FEED_BOX, 8, false, false, true, false, false, PARK, TAN));
         // Small rifles: light carbines, quicker to handle
-        model("light_carbine", "Tora 556", GunClass.SMALL_RIFLE, Mode.SEMI, 2.6f, 58, 0.12f, 30, rifle, 1, 1.5f, 1.0f, 1.5f, 2550, "weapon_assaultsmg", "gun.carbine", 1.3f, "A short, light semi-automatic carbine.", longGun(15, 14, GunModels.STOCK_FRAME, GunModels.FEED_BOX, 6, false, false, false, false, false, BLACK, POLY));
-        model("lever_carbine", "C17", GunClass.SMALL_RIFLE, Mode.PUMP, 2.8f, 52, 0.55f, 8, rifle, 1, 1.6f, 2.4f, 2.6f, 900, "weapon_sniperrifle", "gun.carbine", 1.3f, "A lever-action carbine loaded through the side gate, round by round.", longGun(14, 18, GunModels.STOCK_WOOD, GunModels.FEED_TUBE, 0, false, false, false, false, false, PARK, WOOD));
-        model("survival_carbine", "KC-36", GunClass.SMALL_RIFLE, Mode.SEMI, 2.4f, 54, 0.14f, 30, rifle, 1, 1.8f, 1.1f, 1.6f, 1888, "weapon_assaultsmg", "gun.carbine", 1.25f, "A takedown carbine with a skeleton stock.", longGun(13, 14, GunModels.STOCK_FRAME, GunModels.FEED_BOX, 5, false, false, false, false, false, 0x4A4E44, POLY));
+        model("light_carbine", "Tora 556", GunClass.SMALL_RIFLE, Mode.SEMI, 2.6f, 58, 0.12f, 30, rifle, 1, 1.5f, 1.0f, 1.5f, 2550, "weapon_assaultsmg", "gun.light_carbine", 1.3f, "A short, light semi-automatic carbine.", longGun(15, 14, GunModels.STOCK_FRAME, GunModels.FEED_BOX, 6, false, false, false, false, false, BLACK, POLY));
+        model("lever_carbine", "C17", GunClass.SMALL_RIFLE, Mode.PUMP, 2.8f, 52, 0.55f, 8, rifle, 1, 1.6f, 2.4f, 2.6f, 900, "weapon_sniperrifle", "gun.lever_carbine", 1.3f, "A lever-action carbine loaded through the side gate, round by round.", longGun(14, 18, GunModels.STOCK_WOOD, GunModels.FEED_TUBE, 0, false, false, false, false, false, PARK, WOOD));
+        model("survival_carbine", "KC-36", GunClass.SMALL_RIFLE, Mode.SEMI, 2.4f, 54, 0.14f, 30, rifle, 1, 1.8f, 1.1f, 1.6f, 1888, "weapon_assaultsmg", "gun.survival_carbine", 1.25f, "A takedown carbine with a skeleton stock.", longGun(13, 14, GunModels.STOCK_FRAME, GunModels.FEED_BOX, 5, false, false, false, false, false, 0x4A4E44, POLY));
         // Tactical rifles: precision semi-automatics and burst rifles
-        model("marksman_rifle", "MR-21", GunClass.TACTICAL_RIFLE, Mode.SEMI, 3.6f, 80, 0.38f, 10, rifle, 1, 1.0f, 2.6f, 2.3f, 900, "weapon_sniperrifle", "gun.rifle", 1.6f, "A precise semi-automatic rifle.", longGun(18, 24, GunModels.STOCK_SOLID, GunModels.FEED_BOX, 6, false, false, false, false, false, TAN, TAN));
-        model("burst_rifle", "Adler 762", GunClass.TACTICAL_RIFLE, Mode.BURST, 3.2f, 72, 0.08f, 20, rifle, 1, 1.1f, 1.3f, 2.1f, 1888, "weapon_assaultrifle", "gun.rifle", 1.4f, "Three rounds per trigger pull, then a pause.", longGun(18, 18, GunModels.STOCK_SOLID, GunModels.FEED_CURVED, 8, false, false, false, false, false, POLY, POLY));
-        model("dmr", "TRX-308", GunClass.TACTICAL_RIFLE, Mode.SEMI, 4.2f, 92, 0.32f, 20, rifle, 1, 0.7f, 2.4f, 2.2f, 2550, "weapon_sniperrifle", "gun.rifle", 1.6f, "A long semi-automatic for precise shots at range.", longGun(20, 28, GunModels.STOCK_WOOD, GunModels.FEED_BOX, 6, false, false, false, true, false, BLACK, WOOD));
+        model("marksman_rifle", "MR-21", GunClass.TACTICAL_RIFLE, Mode.SEMI, 3.6f, 80, 0.38f, 10, rifle, 1, 1.0f, 2.6f, 2.3f, 900, "weapon_sniperrifle", "gun.marksman_rifle", 1.6f, "A precise semi-automatic rifle.", longGun(18, 24, GunModels.STOCK_SOLID, GunModels.FEED_BOX, 6, false, false, false, false, false, TAN, TAN));
+        model("burst_rifle", "Adler 762", GunClass.TACTICAL_RIFLE, Mode.BURST, 3.2f, 72, 0.08f, 20, rifle, 1, 1.1f, 1.3f, 2.1f, 1888, "weapon_assaultrifle", "gun.burst_rifle", 1.4f, "Three rounds per trigger pull, then a pause.", longGun(18, 18, GunModels.STOCK_SOLID, GunModels.FEED_CURVED, 8, false, false, false, false, false, POLY, POLY));
+        model("dmr", "TRX-308", GunClass.TACTICAL_RIFLE, Mode.SEMI, 4.2f, 92, 0.32f, 20, rifle, 1, 0.7f, 2.4f, 2.2f, 2550, "weapon_sniperrifle", "gun.dmr", 1.6f, "A long semi-automatic for precise shots at range.", longGun(20, 28, GunModels.STOCK_WOOD, GunModels.FEED_BOX, 6, false, false, false, true, false, BLACK, WOOD));
         // Sniper rifles: built-in optics, long range
-        model("rifle", "Model 710", GunClass.SNIPER_RIFLE, Mode.BOLT, 4.6f, 110, 1.1f, 5, rifle, 1, 0.5f, 4.0f, 2.6f, 950, "weapon_sniperrifle", "gun.sniper", 2.5f, "A bolt-action long gun with a fixed scope. Carried slung on the back, where everyone can see it.", longGun(16, 30, GunModels.STOCK_WOOD, GunModels.FEED_NONE, 0, false, false, false, false, true, BLACK, WOOD));
-        model("semi_sniper", "Falken 338", GunClass.SNIPER_RIFLE, Mode.SEMI, 5.2f, 120, 0.6f, 8, rifle, 1, 0.5f, 3.8f, 2.6f, 2150, "weapon_sniperrifle", "gun.sniper", 2.8f, "A self-loading sniper rifle with a fixed scope.", longGun(20, 30, GunModels.STOCK_SOLID, GunModels.FEED_BOX, 6, false, false, false, true, true, POLY, POLY));
-        model("heavy_sniper", "SRX-50", GunClass.SNIPER_RIFLE, Mode.BOLT, 7.5f, 140, 1.2f, 5, rifle, 1, 0.4f, 6.5f, 3.0f, 3975, "weapon_heavysniper", "gun.heavysniper", 3.2f, "An anti-materiel rifle. Each shot shakes the ground.", longGun(22, 34, GunModels.STOCK_SOLID, GunModels.FEED_BOX, 6, false, false, false, true, true, PARK, POLY));
+        model("rifle", "Model 710", GunClass.SNIPER_RIFLE, Mode.BOLT, 4.6f, 110, 1.1f, 5, rifle, 1, 0.5f, 4.0f, 2.6f, 950, "weapon_sniperrifle", "gun.rifle", 2.5f, "A bolt-action long gun with a fixed scope. Carried slung on the back, where everyone can see it.", longGun(16, 30, GunModels.STOCK_WOOD, GunModels.FEED_NONE, 0, false, false, false, false, true, BLACK, WOOD));
+        model("semi_sniper", "Falken 338", GunClass.SNIPER_RIFLE, Mode.SEMI, 5.2f, 120, 0.6f, 8, rifle, 1, 0.5f, 3.8f, 2.6f, 2150, "weapon_sniperrifle", "gun.semi_sniper", 2.8f, "A self-loading sniper rifle with a fixed scope.", longGun(20, 30, GunModels.STOCK_SOLID, GunModels.FEED_BOX, 6, false, false, false, true, true, POLY, POLY));
+        model("heavy_sniper", "SRX-50", GunClass.SNIPER_RIFLE, Mode.BOLT, 7.5f, 140, 1.2f, 5, rifle, 1, 0.4f, 6.5f, 3.0f, 3975, "weapon_heavysniper", "gun.heavy_sniper", 3.2f, "An anti-materiel rifle. Each shot shakes the ground.", longGun(22, 34, GunModels.STOCK_SOLID, GunModels.FEED_BOX, 6, false, false, false, true, true, PARK, POLY));
         // Machine guns: sustained fire, heavy recoil, slow handling
-        model("light_mg", "KM-46", GunClass.MACHINE_GUN, Mode.AUTO, 2.5f, 60, 0.085f, 100, rifle, 1, 3.4f, 2.0f, 4.0f, 12625, "weapon_assaultsmg", "gun.mg", 1.2f, "A belt-fed light machine gun with a box magazine.", longGun(20, 20, GunModels.STOCK_SOLID, GunModels.FEED_BOX, 7, false, false, true, true, false, BLACK, POLY));
-        model("combat_mg", "Raijin MG", GunClass.MACHINE_GUN, Mode.AUTO, 2.9f, 66, 0.09f, 150, rifle, 1, 3.2f, 2.2f, 4.4f, 15250, "weapon_assaultrifle", "gun.mg", 1.2f, "A general-purpose machine gun: a hundred and fifty rounds before a long reload.", longGun(22, 22, GunModels.STOCK_SOLID, GunModels.FEED_BOX, 9, false, false, true, true, false, PARK, TAN));
-        model("drum_mg", "M82", GunClass.MACHINE_GUN, Mode.AUTO, 2.2f, 52, 0.08f, 50, rifle, 1, 4.4f, 2.2f, 4.2f, 10000, "weapon_tommygun", "gun.mg", 1.15f, "A drum-fed automatic with a wooden stock.", longGun(18, 16, GunModels.STOCK_WOOD, GunModels.FEED_DRUM, 0, false, false, false, false, false, BLACK, WOOD));
+        model("light_mg", "KM-46", GunClass.MACHINE_GUN, Mode.AUTO, 2.5f, 60, 0.085f, 100, rifle, 1, 3.4f, 2.0f, 4.0f, 12625, "weapon_assaultsmg", "gun.light_mg", 1.2f, "A belt-fed light machine gun with a box magazine.", longGun(20, 20, GunModels.STOCK_SOLID, GunModels.FEED_BOX, 7, false, false, true, true, false, BLACK, POLY));
+        model("combat_mg", "Raijin MG", GunClass.MACHINE_GUN, Mode.AUTO, 2.9f, 66, 0.09f, 150, rifle, 1, 3.2f, 2.2f, 4.4f, 15250, "weapon_assaultrifle", "gun.combat_mg", 1.2f, "A general-purpose machine gun: a hundred and fifty rounds before a long reload.", longGun(22, 22, GunModels.STOCK_SOLID, GunModels.FEED_BOX, 9, false, false, true, true, false, PARK, TAN));
+        model("drum_mg", "M82", GunClass.MACHINE_GUN, Mode.AUTO, 2.2f, 52, 0.08f, 50, rifle, 1, 4.4f, 2.2f, 4.2f, 10000, "weapon_tommygun", "gun.drum_mg", 1.15f, "A drum-fed automatic with a wooden stock.", longGun(18, 16, GunModels.STOCK_WOOD, GunModels.FEED_DRUM, 0, false, false, false, false, false, BLACK, WOOD));
         MAKER.put("compact_pistol", "Hawthorne Arms"); TIER.put("compact_pistol", 1);
         MAKER.put("pistol", "Kessler Defense"); TIER.put("pistol", 2);
         MAKER.put("heavy_pistol", "Shinrai Industries"); TIER.put("heavy_pistol", 3);
@@ -158,7 +158,7 @@ public final class Guns {
         rpg.render.ItemModels.gunSpec = Guns::spec;
     }
 
-    /** Each model's manufacturer and internal progression tier (GDD 7.2.1: shown in the Gunstore, never as a rarity). */
+    /** Each model's manufacturer and internal progression tier (shown in the Gunstore, never as a rarity). */
     public static final Map<String, String> MAKER = new java.util.HashMap<>();
     public static final Map<String, Integer> TIER = new java.util.HashMap<>();
     public static String maker(Model m) { return MAKER.getOrDefault(m.id(), ""); }
@@ -185,7 +185,7 @@ public final class Guns {
             default -> false;
         };
     }
-    /** The class's whole compatibility table, in words (GDD 7.4: every class declares it, supported or not). */
+    /** The class's whole compatibility table, in words (every class declares it, supported or not). */
     public static String compatibility(GunClass c) {
         List<String> l = new ArrayList<>();
         l.add("Red-dot " + (c.redDot ? "yes" : "no")); l.add("Scope " + (c.scope ? "yes" : c == GunClass.SNIPER_RIFLE ? "built in" : "no"));
@@ -221,7 +221,7 @@ public final class Guns {
         if ("reddot".equals(optic)) return Math.max(m.zoom(), 1.35f);
         return m.zoom();
     }
-    public static String sound(ItemStack s) { return "suppressor".equals(mod(s, "muzzle")) ? "gun.suppressed" : model(s.def).sound(); }
+    public static String sound(ItemStack s) { return model(s.def).sound() + ("suppressor".equals(mod(s, "muzzle")) ? ".suppressed" : ""); }
 
     // ------------------------------------------------------------------ the look of an instance
     private static final Map<String, ItemDef> VARIANTS = new java.util.concurrent.ConcurrentHashMap<>();

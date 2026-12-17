@@ -16,7 +16,7 @@ import rpg.skill.Skill;
 import rpg.world.Blocks;
 
 /**
- * A gathering node (GDD 3.2, 3.7 ecology): a tree, a rock, a fishing spot or a patch. NPCs gather by the same rules.
+ * A gathering node (3.7 ecology): a tree, a rock, a fishing spot or a patch. NPCs gather by the same rules.
  *
  * <p>Gathering is physical (gamefixes):
  * <ul>
@@ -109,7 +109,7 @@ public final class Node extends WorldObject {
         return a.skills.level(skill) >= toolLevel(held) ? held : null;
     }
 
-    /** The gathering level a tool asks: its tier's one requirement (GDD 2.4), on the gathering skill (Wooden and Stone from 1, Bronze from 5). */
+    /** The gathering level a tool asks: its tier's one requirement, on the gathering skill (Wooden and Stone from 1, Bronze from 5). */
     public static int toolLevel(ItemDef d) { return d.tier == null ? 1 : d.tier.requirement; }
 
     /** Why the actor cannot work this node with what they hold (null: they can). */

@@ -13,7 +13,7 @@ import static dark.CityChecks.g;
 import static dark.CityChecks.t;
 
 /**
- * Fists (GDD 4.18.3, A45): every technique thrown at a sparring partner, framed side-on and shot at its contact,
+ * Fists (A45): every technique thrown at a sparring partner, framed side-on and shot at its contact,
  * graded by MotionQa; combinations from real presses; a timed guard opening a counter; ground strikes at someone down; and
  * two residents fighting through the same controller. Every fighting animation is graded by MotionQa. CITY_ONLY=fists.
  */
@@ -42,8 +42,30 @@ final class CityChecksMelee {
     /** The limits a striker is held to: a fast, snapping action, so a high pop allowance, but clean of walls and joints. */
     static MotionQa.Limits striker() { return new MotionQa.Limits().pop(1400).clip(0.02f).torso(0.03f).life(0.1f); }
     /** The one struck: reeling or knocked off their feet (lying gets the takedown's allowances). */
-    static MotionQa.Limits struck(boolean lying) { return new MotionQa.Limits().pop(lying ? 1600 : 1100).clip(lying ? 0.15f : 0.03f).knee(lying ? 1 : 0.03f).torso(0.03f).life(0.05f); }
+    static MotionQa.Limits struck(boolean lying) { return new MotionQa.Limits().pop(lying ? 1600 : 1100).clip(lying ? 0.15f : 0.03f).knee(lying ? 1 : 0.03f).torso(0.03f).life(lying ? 0.05f : 0); }
     static void grade(MotionQa.Track tr, List<String> faults) { var r = tr.report(); if (!r.ok()) faults.add(tr.name + " " + r.faults); }
+
+    static void postFightKlasp() {
+        t.section("KLASP: held target recovers after melee disengagement");
+        CityChecks004.fresh();
+        c.loadout.holsterHand();
+        var p = g.player;
+        squareUp(6);
+        try {
+            t.need("an unarmed attack starts", c.melee.attack(p, false, p.yaw, 0, 0));
+            c.klasp.aimHeld = true;
+            g.controller.in.offDown = true;
+            t.frames(15);
+            t.need("social targeting stays off during a strike", !c.klasp.targeting);
+            t.frames(150);
+            t.need("held aim returns to social targeting after recovery", p.sheathed && !c.melee.inFight(p) && c.klasp.targeting);
+            t.shot("klasp-after-fight");
+        } finally {
+            g.controller.in.offDown = false;
+            c.klasp.aimHeld = false;
+            g.reviewCam = null;
+        }
+    }
 
     static void fists() {
         t.section("Melee: contextual techniques, combinations, counters, the ground");
@@ -80,7 +102,7 @@ final class CityChecksMelee {
                 long landed0 = m.landed.getOrDefault(x.id, 0);
                 var tr = t.motion.track("melee " + x.id, g.player, striker());
                 var tv = t.motion.track("melee " + x.id + " (struck)", partner, struck(ground));
-                tv.physics = true;
+                tv.physics = ground;   // standing: the drawn rig. mixing rig and ragdoll samples reads as a 20% "stretch"
                 boolean ok = m.force(g.player, partner, x);
                 if (!ok) { faults.add(x.id + ": could not be thrown"); tr.report(); tv.report(); continue; }
                 Melee.Fighter f = m.of(g.player);
@@ -132,10 +154,12 @@ final class CityChecksMelee {
             int counters0 = m.counters;
             m.force(partner, g.player, Techniques.byId("cross"));
             Melee.Fighter pf = m.of(partner);
-            for (int i = 0; i < 60 && pf.tech != null && pf.s() < pf.tech.keyT[2] - 0.12f; i++) t.frames(1);
-            g.controller.in.offDown = true; t.frames(4);
-            g.controller.in.offDown = false;
-            for (int i = 0; i < 40 && pf.tech != null; i++) t.frames(1);
+            // guard (R) goes up just before the active window and stays up through the contact
+            for (int i = 0; i < 60 && pf.tech != null && pf.t < pf.W - 0.04f; i++) t.frames(1);
+            g.controller.in.guardPress = true; g.controller.in.guardHeld = true; t.frames(1);
+            for (int i = 0; i < 40 && pf.tech != null && !pf.blocked && !pf.clean; i++) t.frames(1);
+            g.controller.in.guardHeld = false;
+            System.out.printf("    (melee) timed guard: blocked %s clean %s, my token %s%n", pf.blocked, pf.clean, m.of(g.player) != null && m.of(g.player).tokenOn == partner.id);
             g.controller.in.mainDown = true; t.frames(3); g.controller.in.mainDown = false;
             String countered = "";
             for (int i = 0; i < 20; i++) { t.frames(1); var f = m.of(g.player); if (f != null && f.tech != null) countered = f.tech.id; }
@@ -214,6 +238,190 @@ final class CityChecksMelee {
      * limp, think nothing, answer nothing; the last two hours go from their memory; they come round groggy; a blow on
      * someone out cold goes through. CITY_ONLY=knockout.
      */
+    /**
+     * Fight soak: a pile of resident brawls at once, left to run, every oddity tallied and ranked into
+     * build/logs/fight-soak.tsv. Logic-only by default (fast). CITY_SOAK_QA=1 draws every frame and blames
+     * MotionQa pose faults on whatever move was out. CITY_SOAK_PAIRS, CITY_SOAK_SECONDS, CITY_SOAK_ROUNDS. CITY_ONLY=fightSoak.
+     */
+    static void fightSoak() {
+        t.section("Melee: fight soak (many brawls, ranked oddities)");
+        CityChecks.daytime();
+        CityChecks004.fresh();
+        int pairs = Integer.parseInt(System.getenv().getOrDefault("CITY_SOAK_PAIRS", "6"));
+        int seconds = Integer.parseInt(System.getenv().getOrDefault("CITY_SOAK_SECONDS", CityChecks.QUICK ? "20" : "40"));
+        int rounds = Integer.parseInt(System.getenv().getOrDefault("CITY_SOAK_ROUNDS", CityChecks.QUICK ? "2" : "3"));
+        boolean qa = "1".equals(System.getenv("CITY_SOAK_QA"));
+        Melee m = c.melee;
+        var thrown0 = new java.util.HashMap<>(m.thrown); var landed0 = new java.util.HashMap<>(m.landed); var whiff0 = new java.util.HashMap<>(m.whiffed);
+        int rejected0 = m.rejected, kd0 = m.knockdowns, parries0 = m.parries, guarded0 = m.guarded, evades0 = m.evades, combos0 = m.combos;
+        long holds0 = m.grapple.holds, timeouts0 = m.grapple.timeouts, ko0 = c.consciousness.knockouts;
+        // oddity -> count, and a sample of who/where for each
+        java.util.Map<String, Integer> odd = new java.util.TreeMap<>();
+        java.util.Map<String, String> where = new java.util.HashMap<>();
+        java.util.function.BiConsumer<String, String> flag = (k, w) -> { odd.merge(k, 1, Integer::sum); where.putIfAbsent(k, w); };
+        // first sighting of each oddity gets a side-on picture of that pair
+        java.util.Set<String> pictured = new java.util.HashSet<>();
+        java.util.function.BiConsumer<String, Npc[]> picture = (k, pr) -> {
+            if (pictured.size() >= 8 || !pictured.add(k)) return;
+            Npc a = pr[0], b = pr[1];
+            float mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, dx = b.x - a.x, dz = b.z - a.z, l = Math.max(0.1f, (float) Math.hypot(dx, dz));
+            float y = Math.min(a.y, b.y);
+            // the player (ignored by everyone) goes along, so the world round the bout is streamed in and out of the fog
+            g.teleport(g.player, mx - dz / l * 5f, y, mz + dx / l * 5f);
+            t.frames(2);
+            g.reviewCam = new float[]{mx - dz / l * 3.4f, y + 1.5f, mz + dx / l * 3.4f, mx, y + 1.0f, mz};
+            t.shot("soak-" + k.replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", ""));
+            g.reviewCam = null;
+        };
+        int bouts = 0, settled = 0, frames = 0;
+        g.ui.console.core.set("ai_ignore_player", "1");
+        t.drawAll = qa;
+        try {
+            for (int round = 0; round < rounds; round++) {
+                List<Npc[]> ring = new ArrayList<>();
+                for (int k = 0; k < pairs; k++) {
+                    float[] spot = CityChecks005.clearSpot(g.player.x + 30 + (k % 3) * 14, g.player.z + 30 + (k / 3) * 14 + round * 50, 4, 4);
+                    Npc a = dark.ai.People.make(g, dark.ai.People.Kind.CIVILIAN, spot[0] - 0.9f, spot[1], 0);
+                    Npc b = dark.ai.People.make(g, dark.ai.People.Kind.CIVILIAN, spot[0] + 0.9f, spot[1], 0);
+                    for (Npc x : new Npc[]{a, b}) { x.duty = null; x.hunt = null; x.hp = x.maxHp(); x.stamina = x.maxStamina(); x.sheathed = true; }
+                    a.fightTarget = b.id; b.fightTarget = a.id;
+                    a.provokedBy = b.id; b.provokedBy = a.id; a.provokedUntil = b.provokedUntil = g.time + seconds + 30;
+                    a.cs.lastAttacker = b.id; b.cs.lastAttacker = a.id; a.nextThink = b.nextThink = 0;
+                    ring.add(new Npc[]{a, b}); bouts++;
+                }
+                java.util.Map<Long, Double> idleSince = new java.util.HashMap<>(), apartSince = new java.util.HashMap<>();
+                java.util.Map<Long, java.util.TreeMap<Double, String>> tl = new java.util.HashMap<>();
+                java.util.Map<Long, MotionQa.Track> tracks = new java.util.HashMap<>();
+                double t0 = g.time;
+                if (qa) for (Npc[] pr : ring) for (Npc x : pr) tracks.put(x.id, t.motion.track("soak " + x.name, x, striker()));
+                java.util.Set<Long> done = new java.util.HashSet<>();
+                for (int f = 0; f < 60 * seconds; f++) {
+                    t.frames(1); frames++;
+                    for (Npc[] pr : ring) {
+                        Npc a = pr[0], b = pr[1];
+                        String tag = a.name + " v " + b.name + String.format(" @%.0fs", g.time - t0);
+                        boolean over = !a.alive || !b.alive || c.consciousness.unconscious(a) || c.consciousness.unconscious(b) || a.fightTarget != b.id && b.fightTarget != a.id;
+                        if (over) { if (done.add(a.id)) settled++; continue; }
+                        float d = a.distTo(b);
+                        boolean standing = a.ragdoll == 0 && b.ragdoll == 0 && m.grapple.of(a) == null && m.grapple.of(b) == null;
+                        if (standing && d < 0.32f) { flag.accept("bodies overlapping (< 0.32 m)", tag); picture.accept("overlap", pr); }
+                        if (Math.abs(a.y - b.y) > 0.9f && standing) picture.accept("height", pr);
+                        if (Math.abs(a.y - b.y) > 0.9f && standing) flag.accept("fighters at different heights (> 0.9 m)", tag + String.format(" y %.2f/%.2f react %s/%s ground %.2f/%.2f", a.y, b.y, a.reacting, b.reacting, rpg.world.Ground.at(a.x, a.z), rpg.world.Ground.at(b.x, b.z)));
+                        for (Npc x : pr) {
+                            var fx = m.of(x);
+                            if (fx != null && fx.tech != null) tl.computeIfAbsent(x.id, k -> new java.util.TreeMap<>()).put(g.time, fx.tech.id);
+                            boolean acting = fx != null && (fx.tech != null || x.cs.blocking) || x.ragdoll != 0 || x.reacting || m.grapple.of(x) != null;
+                            if (acting || d > 2.5f) idleSince.remove(x.id);
+                            else { idleSince.putIfAbsent(x.id, g.time); if (g.time - idleSince.get(x.id) > 3) { flag.accept("idle in reach > 3 s (no swing, no guard)", tag + " " + x.name); picture.accept("idle", pr); idleSince.put(x.id, g.time); } }
+                            if (x.cs.blocking && fx != null && fx.tech == null) { /* guard held: fine */ }
+                            if (x.stamina < 1 && fx != null && fx.tech == null && !x.cs.blocking && d < 1.5f) flag.accept("gassed in reach and not guarding", tag + " " + x.name);
+                        }
+                        if (d > 5) { apartSince.putIfAbsent(a.id, g.time); if (g.time - apartSince.get(a.id) > 5) { flag.accept("drifted apart > 5 m for 5 s", tag); apartSince.put(a.id, g.time); } }
+                        else apartSince.remove(a.id);
+                        if (!Float.isFinite(a.x) || !Float.isFinite(b.x)) flag.accept("position NaN", tag);
+                    }
+                }
+                for (var e : tracks.entrySet()) {
+                    var r = e.getValue().report();
+                    if (r.ok()) continue;
+                    var line = tl.get(e.getKey());
+                    double when = r.t0 + r.popAt;
+                    var hit = line == null ? null : line.floorEntry(when);
+                    String tech = hit != null && when - hit.getKey() < 1.2 ? hit.getValue() : "(between moves)";
+                    for (String fault : r.faults) if (!fault.startsWith("too few frames")) flag.accept("pose: " + fault.replaceAll("[0-9.]+", "#") + " during " + tech, r.name);
+                }
+                // clean up the round
+                for (Npc[] pr : ring) for (Npc x : pr) { x.fightTarget = 0; x.provokedUntil = 0; g.ai.calm(x); }
+                t.frames(30);
+            }
+        } finally { t.drawAll = false; g.ui.console.core.set("ai_ignore_player", "0"); }
+        // per move: thrown, landed, whiffed
+        java.util.Set<String> techs = new java.util.TreeSet<>(m.thrown.keySet());
+        StringBuilder tsv = new StringBuilder("kind\tkey\tcount\tsample\n");
+        for (String id : techs) {
+            int th = m.thrown.getOrDefault(id, 0) - thrown0.getOrDefault(id, 0), la = m.landed.getOrDefault(id, 0) - landed0.getOrDefault(id, 0), wh = m.whiffed.getOrDefault(id, 0) - whiff0.getOrDefault(id, 0);
+            if (th == 0) continue;
+            tsv.append(String.format("move\t%s\t%d\tlanded %d, whiffed %d (%.0f%%)%n", id, th, la, wh, 100f * wh / th));
+            if (th >= 5 && wh > th * 0.6f) flag.accept("move whiffs most of the time: " + id, th + " thrown, " + wh + " missed");
+        }
+        var ranked = new ArrayList<>(odd.entrySet()); ranked.sort((x, y) -> y.getValue() - x.getValue());
+        for (var e : ranked) tsv.append("oddity\t").append(e.getKey()).append('\t').append(e.getValue()).append('\t').append(where.get(e.getKey())).append('\n');
+        try { java.nio.file.Files.writeString(java.nio.file.Path.of("build/logs/fight-soak.tsv"), tsv); } catch (java.io.IOException ignored) {}
+        System.out.printf("    (soak) %d bouts, %d settled, %.0f fight-seconds; combos %d, parries %d, guarded %d, evades %d, knockdowns %d, KOs %d, holds %d (%d timed out), rejected %d%n",
+                bouts, settled, frames / 60f * 1, m.combos - combos0, m.parries - parries0, m.guarded - guarded0, m.evades - evades0, m.knockdowns - kd0, c.consciousness.knockouts - ko0, m.grapple.holds - holds0, m.grapple.timeouts - timeouts0, m.rejected - rejected0);
+        for (var e : ranked) System.out.printf("    (soak) %4d  %s   e.g. %s%n", e.getValue(), e.getKey(), where.get(e.getKey()));
+        int overlap = odd.getOrDefault("bodies overlapping (< 0.32 m)", 0), nan = odd.getOrDefault("position NaN", 0);
+        t.need("brawls actually trade blows (moves thrown and landed)", !techs.isEmpty() && m.landed.values().stream().mapToInt(Integer::intValue).sum() > landed0.values().stream().mapToInt(Integer::intValue).sum());
+        t.need("no NaN positions", nan == 0);
+        // a feature counted zero is a dead feature
+        t.need("residents defend themselves (guards, parries or evades happen)", m.guarded - guarded0 + m.parries - parries0 + m.evades - evades0 > 0);
+        t.need("fighters chain combinations", m.combos - combos0 > 0);
+        t.need("nobody ends up standing on someone else", odd.getOrDefault("fighters at different heights (> 0.9 m)", 0) == 0);
+        t.need("bodies rarely overlap (< 1% of pair-frames)", overlap < frames * pairs / 100);
+        t.need("nobody stands in reach doing nothing for long (few idle flags)", odd.getOrDefault("idle in reach > 3 s (no swing, no guard)", 0) <= bouts / 2);
+    }
+
+    /** The fight numbers: stamina up front, guard soaks 70%, a fresh guard parries, openers by distance. CITY_ONLY=meleeRules. */
+    static void meleeRules() {
+        t.section("Melee: the rules (stamina, guard, parry, openers)");
+        CityChecks.daytime();
+        CityChecks004.fresh();
+        g.ui.console.core.set("ai_disabled", "1");
+        ring = null;
+        Melee m = c.melee;
+        Technique jab = Techniques.byId("jab");
+        // stamina is paid at commitment
+        squareUp(jab.ideal);
+        t.frames(10);
+        float st0 = g.player.stamina;
+        m.force(g.player, partner, jab);
+        float paid = st0 - g.player.stamina;
+        var f = m.of(g.player);
+        System.out.printf("    (rules) jab: paid %.1f stamina, windup %.2f active %.2f recovery %.2f%n", paid, f.W, f.A, f.R);
+        t.need("a light costs 8 stamina on commitment", Math.abs(paid - 8) < 0.5f);
+        t.need("a light is on the 0.15/0.10/0.30 clock (within the skill spread)", f.W >= 0.13f && f.W <= 0.17f && Math.abs(f.A - 0.10f) < 1e-3f && f.R >= 0.26f && f.R <= 0.34f);
+        for (int i = 0; i < 60 && f.busy(); i++) t.frames(1);
+        float clean = partner.maxHp() - partner.hp;
+        // a guard up a while: no parry, 70% of it soaked
+        squareUp(jab.ideal);
+        m.guard(partner, true); m.of(partner).guardAt = g.time - 1;
+        t.frames(5);
+        int guarded0 = m.guarded;
+        m.force(g.player, partner, jab);
+        for (int i = 0; i < 60 && m.of(g.player).busy(); i++) { m.guard(partner, true); t.frames(1); }
+        float through = partner.maxHp() - partner.hp;
+        System.out.printf("    (rules) clean %.2f, guarded %.2f (%d guarded)%n", clean, through, m.guarded - guarded0);
+        t.need("a clean jab hurts", clean > 0);
+        t.need("a frontal guard takes the hit and lets about 30% through", m.guarded == guarded0 + 1 && through > 0 && through < clean * 0.45f);
+        m.guard(partner, false);
+        // a guard raised right as it lands: parry, and the defender holds a counter
+        squareUp(jab.ideal);
+        t.frames(5);
+        int parries0 = m.parries;
+        m.force(g.player, partner, jab);
+        boolean raised = false;
+        for (int i = 0; i < 60 && m.of(g.player).busy(); i++) {
+            var pf = m.of(g.player);
+            if (!raised && pf.t >= pf.W - 0.05f) { m.guard(partner, true); raised = true; }
+            t.frames(1);
+        }
+        t.need("a guard raised just before a punch lands parries it", m.parries == parries0 + 1);
+        m.guard(partner, false);
+        // openers
+        squareUp(0.6f);
+        partner.yaw = (float) Math.PI; t.frames(3);
+        String near = m.openerFor(g.player, partner);
+        squareUp(0.9f); t.frames(3);
+        String mid = m.openerFor(g.player, partner);
+        squareUp(1.6f); t.frames(3);
+        String far = m.openerFor(g.player, partner);
+        System.out.printf("    (rules) openers: 0.6 m %s, 0.9 m %s, 1.6 m %s%n", near, mid, far);
+        t.need("openers by distance: slap close, push at arm's length, nothing out of reach", "opening_slap".equals(near) && "opening_push".equals(mid) && far == null);
+        g.reviewCam = null;
+        g.ui.console.core.set("ai_disabled", "0");
+        partner = null;
+    }
+
     static void knockout() {
         t.section("Knockouts: conscious, unconscious, dead");
         CityChecks.daytime();
@@ -384,6 +592,15 @@ final class CityChecksMelee {
                 m.attack(g.player, false, g.player.yaw, 0, 0);
                 for (int i = 0; i < 40; i++) t.frames(1);
                 t.need(way + ": the attack alone strikes in the hold", partner.hp < hp0);
+                // the strike ate most of the 2 s: let go, take a fresh hold for the takedown
+                long esc0 = gr.escapes, to0 = gr.timeouts;
+                boolean still = gr.holding(g.player);
+                if (still) gr.shove(g.player);
+                squareUp(0.8f);
+                if (rear) { partner.yaw = 0; partner.wantYaw = 0; }
+                t.frames(10);
+                m.grabKey(g.player);
+                t.frames(5);
                 // attack with a direction: a takedown that way
                 float fx = (float) -Math.sin(g.player.yaw), fz = (float) -Math.cos(g.player.yaw);
                 float dx = way.endsWith("W") ? fx : way.endsWith("S") ? -fx : -fz, dz = way.endsWith("W") ? fz : way.endsWith("S") ? -fz : fx;
@@ -394,7 +611,7 @@ final class CityChecksMelee {
                 for (int i = 0; i < 60 && gr.holding(g.player); i++) { t.frames(1); if (!shot && gr.of(g.player) != null && gr.of(g.player).actT > 0.35f) { shot = true; t.shot("grapple-" + way.replace(' ', '-')); } }
                 for (int i = 0; i < 50; i++) t.frames(1);
                 float moved = (partner.x - px) * dx + (partner.z - pz) * dz;
-                System.out.printf("    (grapple) %s: %s, thrown %.2f m along the direction, partner ragdoll %s%n", way, kind, moved, partner.ragdoll != 0);
+                System.out.printf("    (grapple) %s: %s, thrown %.2f m along the direction, partner ragdoll %s; hold after the strike %s (escapes %d, timeouts %d)%n", way, kind, moved, partner.ragdoll != 0, still, gr.escapes - esc0, gr.timeouts - to0);
                 t.need(way + ": attack with the direction is a takedown that way (" + kind + ")", !gr.holding(g.player) && partner.ragdoll != 0 && moved > 0.2f);
                 grade(tp, faults); grade(tv, faults);
                 for (int i = 0; i < 60 * 6 && partner.ragdoll != 0; i++) t.frames(1);

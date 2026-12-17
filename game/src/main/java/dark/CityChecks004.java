@@ -328,7 +328,7 @@ final class CityChecks004 {
     }
 
     /**
-     * GDD 1.3.2.1: the uniforms and the tailored outfit, each assembled from separate garments in their own slots - the
+     * the uniforms and the tailored outfit, each assembled from separate garments in their own slots - the
      * city's navy police, the town's brown and tan, the tactical team's charcoal with helmet and ballistic vest, and the
      * pinstripe suit sold piece by piece. The vest is armour: a real item with its own condition that what it stops wears
      * down, that comes off a body with its wear and that the player's armour bar then reads.
@@ -577,11 +577,11 @@ final class CityChecks004 {
             t.need("choosing an empty selector slot holsters the gun (fists)", c.loadout.drawn() == null && p.main() == null);
         } else t.need("(every selector slot is full: the empty-slot pick is not testable here)", true);
         relax();
-        t.need("the number keys are the hotbar, never a gun (GDD 3.2.5)", c.loadout.drawn() == null && hotkeyDrawsNothing());
+        t.need("the number keys are the hotbar, never a gun", c.loadout.drawn() == null && hotkeyDrawsNothing());
     }
     static boolean hotkeyDrawsNothing() { for (int k = 0; k < 5; k++) { g.ui.hotkey(k); if (c.loadout.drawn() != null) return false; } return true; }
 
-    /** Reloads (GDD 3.4.2): never while holstered; interrupted before the magazine seats nothing moves; the sound matches the gun. */
+    /** Reloads: never while holstered; interrupted before the magazine seats nothing moves; the sound matches the gun. */
     static void reloads() {
         t.section("004 Reloads");
         var p = g.player;
@@ -609,7 +609,7 @@ final class CityChecks004 {
         relax();
     }
 
-    /** The hotbar (GDD 3.2.5): carried, usable, non-firearm references on 1-5; a firearm is refused; a used-up stack clears. */
+    /** The hotbar: carried, usable, non-firearm references on 1-5; a firearm is refused; a used-up stack clears. */
     static void hotbar() {
         t.section("004 Hotbar");
         var p = g.player;
@@ -638,7 +638,7 @@ final class CityChecks004 {
         relax();
     }
 
-    // ------------------------------------------------------------------ KLASP (GDD 3.1.7, K01-K06)
+    // ------------------------------------------------------------------ KLASP (K01-K06)
     static void movingPrompt() {
         fresh();
         relax();
@@ -847,15 +847,16 @@ final class CityChecks004 {
         c.loadout.draw(byOrigin(serial)); t.frames(30); relax();
         faceNpc(grace, 2.5f); k.aimHeld = true; t.frames(4);
         long shots = c.firearms.shots;
-        boolean drew = k.locked != null && k.explicitDraw();
+        // the attack button while locked is the opener, never a draw of the preferred sidearm
+        var before = c.loadout.drawn();
+        long openers = c.melee.openers, rejected = c.melee.rejected;
+        boolean thrown = k.locked != null && k.attackPress();
         g.controller.in.mainDown = false; t.frames(30);
-        if (!(drew && c.loadout.drawn() != null && c.loadout.drawn().origin == serial)) System.out.printf("    (diag) K04: drew %s, locked %s targeting %s, drawn %s (serial %d), last drawn %s, grace at %.1f m goal %s duty %s%n",
-                drew, k.locked == null ? "none" : k.locked.name, k.targeting, c.loadout.drawn() == null ? "none" : c.loadout.drawn().origin, serial,
-                c.loadout.lastDrawn() == null ? "none" : c.loadout.lastDrawn().origin, grace.distTo(g.player), grace.goal, grace.duty == null ? "-" : grace.duty.kind + " '" + grace.duty.why + "'");
-        t.need("K04 the attack button while locked draws the last gun", drew && c.loadout.drawn() != null && c.loadout.drawn().origin == serial);
+        t.need("K04 the attack button while locked throws the opener or refuses it with a reason (" + (thrown ? "thrown" : "refused") + ")",
+                thrown ? c.melee.openers == openers + 1 : c.melee.rejected > rejected);
+        t.need("K04 never a draw of the last gun on that press", c.loadout.drawn() == before);
         t.need("K04 no shot on the same press", c.firearms.shots == shots);
         t.frames(4);
-        t.need("K04 with the gun out, the aim button is the gun's again (armed: Threaten offered)", !k.targeting && (k.aimedAt == null || !k.armedActions.isEmpty()));
         k.aimHeld = false; relax();
     }
 
@@ -893,7 +894,7 @@ final class CityChecks004 {
         t.need("an item behind glass is not taken", g.player.count(CityItems.SODA) == before);
     }
 
-    // ------------------------------------------------------------------ building security (GDD 2.5.4-2.5.6, B06)
+    // ------------------------------------------------------------------ building security (B06)
     static dark.property.Security.Building bld(String place) { return c.security.buildings.get(place); }
     /** An offence by the player where they stand (the law's own path: witnesses, the incident, the cameras, the alarm). */
     static long offend(String kind, long victim) {
@@ -1460,7 +1461,8 @@ final class CityChecks004 {
             t.frames(1);
             if (c.firearms.shots > npcShots1) shotAtFrame = i;
         }
-        System.out.printf("    (scenario) officer goal %s, in hand %s, first shot after %d frames%n", o.goal, inHand(o), shotAtFrame);
+        System.out.printf("    (scenario) officer goal %s, in hand %s, first shot after %d frames; standoff %s %s started %d, outcome '%s', officer '%s' sees %s, d %.1f%n", o.goal, inHand(o), shotAtFrame,
+                c.standoff.active(), c.standoff.state, c.standoff.started, c.standoff.outcome, o.lastOutcome, g.ai.canSee(o, g.player), o.distTo(g.player));
         t.need("a gun kept pointed at an officer is answered with fire after the standoff's fixed time, not before (" + String.format("%.1f s", shotAtFrame / 60f) + ")",
                 shotAtFrame >= 0 && shotAtFrame / 60f >= dark.law.Standoff.DEADLINE_ONE - 2 && inHand(o).equals("pistol"));
         t.shot("city-56-police-fires");
@@ -1602,7 +1604,7 @@ final class CityChecks004 {
         // recording is fitted to the reload (it ends when the gun is ready, not after)
         java.util.List<String> gunMissing = new java.util.ArrayList<>(), misfit = new java.util.ArrayList<>();
         for (var m : dark.item.Guns.MODELS.values()) {
-            for (String b : new String[]{m.sound(), dark.combat.Firearms.reloadSound(m), "gun.draw", "gun.dry", "gun.suppressed"}) if (!g.sfx.has(b) && !gunMissing.contains(b)) gunMissing.add(b);
+            for (String b : new String[]{m.sound(), dark.combat.Firearms.reloadSound(m), "gun.draw", "gun.dry", m.sound() + ".suppressed"}) if (!g.sfx.has(b) && !gunMissing.contains(b)) gunMissing.add(b);
             if (m.mode() == dark.item.Guns.Mode.PUMP || m.mode() == dark.item.Guns.Mode.BOLT) { String cy = dark.combat.Firearms.cycleSound(m); if (!g.sfx.has(cy) && !gunMissing.contains(cy)) gunMissing.add(cy); }
             if (m.cls().reload != dark.item.Guns.Reload.SHELLS) {
                 float len = dark.combat.Firearms.RELOAD_SECONDS.get(dark.combat.Firearms.reloadSound(m)), heard = len / dark.combat.Firearms.reloadRate(m, m.reload());
@@ -1696,7 +1698,7 @@ final class CityChecks004 {
         return new float[]{began ? 1 : 0, (float) took, hp0 - v.hp, moved, g.sfx == null ? 0 : g.sfx.played - sounds0};
     }
 
-    /** The five melee weapons (GDD 3.3.2.2) each fight in their own way (gamefixes: every melee weapon must feel different). */
+    /** The five melee weapons each fight in their own way (gamefixes: every melee weapon must feel different). */
     static void melee() {
         t.section("004 Melee weapons");
         CityChecks.daytime();
@@ -1822,7 +1824,7 @@ final class CityChecks004 {
             else t.run(1);
             samples++;
             for (Npc n : g.npcs) {
-                if (!n.alive || n.routine == null || n.asleep() || g.law.inCustody(n)) { anchor.remove(n.id); continue; }
+                if (!n.alive || !n.loaded || n.routine == null || n.asleep() || g.law.inCustody(n)) { anchor.remove(n.id); continue; }   // offstage: nobody sees them stand
                 boolean excused = n.seatFurniture != 0 || Float.isFinite(n.seatX) || n.goal == rpg.ai.Brain.Goal.SLEEP || n.goal == rpg.ai.Brain.Goal.SOCIALIZE
                         || n.goal == rpg.ai.Brain.Goal.HELD || n.speechUntil > g.time || n.goal == rpg.ai.Brain.Goal.WATCH;
                 float[] a = anchor.get(n.id);

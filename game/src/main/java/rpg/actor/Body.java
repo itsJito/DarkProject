@@ -7,7 +7,7 @@ package rpg.actor;
  * geometry, so what is drawn, what collides and what is struck all agree.
  *
  * <p>Male: head 8 x 8 x 8, torso 8 x 12 x 4, arms and legs 4 x 12 x 4. Female: head 8 x 8 x 8, body 6 x 12 x 3, arms
- * 3 x 12 x 4, legs 4 x 12 x 4 (gamefixes, character models). The three GDD body silhouettes (Masculine, Heavy, Skinny)
+ * 3 x 12 x 4, legs 4 x 12 x 4 (gamefixes, character models). The three body silhouettes (Masculine, Heavy, Skinny)
  * are the same parts filled out or drawn in - a girth on the torso, a thickness on the limbs - over the same skeleton
  * heights and the same 128 x 128 skin; they are visual only, and the hitbox does not change with them.
  */

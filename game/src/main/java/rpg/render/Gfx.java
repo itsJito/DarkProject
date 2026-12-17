@@ -386,7 +386,11 @@ public final class Gfx implements AutoCloseable {
     public float environment(double hour, double time) {
         var weather = sceneGame == null ? null : sceneGame.timeSystem.weather;
         double ang = (hour - 6) / 12.0 * Math.PI;   // 6:00 sunrise, 18:00 sunset
-        float sy = (float) Math.sin(ang), sx = (float) Math.cos(ang) * 0.85f, sz = 0.38f;
+        // A longer coastal twilight keeps the sun on the water at the sunset key.
+        float sy = (float) Math.sin(ang);
+        if (sceneGame != null && Look.county(Look.countyAt(camX, camZ)).sea())
+            sy += 0.115f * (float) Math.pow(Math.max(0, -Math.cos(ang)), 4);
+        float sx = (float) Math.cos(ang) * 0.85f, sz = 0.38f;
         float daylight = rpg.ai.Stealth.daylight(hour);
         // how near the sun is to the horizon (dawn and dusk), and how far below it (night)
         float low = (float) Math.exp(-(sy / 0.2f) * (sy / 0.2f));
@@ -398,6 +402,9 @@ public final class Gfx implements AutoCloseable {
               hb = 0.82f * dayK + 0.33f * low * (1 - night * 0.6f) + 0.15f * night;
         float lift = 1 - 0.55f * night;
         float fogR = clamp01(hr * lift) * 0.9f + 0.03f, fogG = clamp01(hg * lift) * 0.9f + 0.035f, fogB = clamp01(hb * lift) * 0.9f + 0.06f;
+        // the county's look (Tropica on the DevMap): the haze is the look's horizon, so the world melts into its own sky
+        Look.Key look = Look.at(Look.countyAt(camX, camZ), hour, weather);
+        if (sceneGame != null) { fogR = look.horizon()[0] * 0.92f + 0.02f; fogG = look.horizon()[1] * 0.92f + 0.02f; fogB = look.horizon()[2] * 0.92f + 0.03f; }
         // (gamefixes: fog as part of the world, its strength by the hour, never plain white) the mist: heaviest round
         // dawn, when it lies in the low ground, thinning through the morning to a light haze at noon, gathering again
         // at dusk and lying over the night; weather thickens it. The volumetric march tears it into drifting banks near
@@ -435,11 +442,22 @@ public final class Gfx implements AutoCloseable {
         boolean roofedNow = !indoorsScene && sceneGame != null && !sceneGame.vox.sight(camX, camY + 0.2f, camZ, camX, camY + 14, camZ);
         indoorFill += ((roofedNow ? 1 : 0) - indoorFill) * Math.min(1, (float) Math.max(0.001, time - atmosAt) * 2.5f);
         float roomDay = indoorFill * clamp01(daylight) * (1 - 0.6f * (weather == null ? 0 : weather.overcast));
-        cmd.env(sx, sy, sz, daylight, (float) time, weather==null?0:weather.rain, weather==null?0:weather.wetness, weather==null?0:weather.snowCover, weather==null?0.1f:weather.overcast, weather==null?0:weather.lightning, fogR, fogG, fogB, indoorsScene ? 1f / 300f : mist, bankStart, bankEnd, indoorsScene ? 0 : Math.min(1f, HORIZON_VEIL + 0.38f * wfog) * (1 - INDOOR_MIST_CUT * indoorFill), indoorsScene ? 0 : Math.min(0.98f, SKY_FOG * smooth01((wfog - 0.15f) / 0.75f)), tr * (sceneGame==null?1:sceneGame.timeSystem.tintR), tg * (sceneGame==null?1:sceneGame.timeSystem.tintG), tb * (sceneGame==null?1:sceneGame.timeSystem.tintB), (0.004f + 0.006f * night + wfog * 0.012f) * (sceneGame==null?1:sceneGame.timeSystem.fogScale) + 0.03f * roomDay, indoorsScene ? Float.NaN : fogX, indoorsScene ? 0 : sceneGame.player.eyeY(), indoorsScene ? 0 : fogZ, (0.05f + 0.03f * low) * (sceneGame == null ? 1f : sceneGame.cfg.bloom),
+        cmd.env(sx, sy, sz, daylight, (float) time, weather==null?0:weather.rain, weather==null?0:weather.wetness, weather==null?0:weather.snowCover, weather==null?0.1f:weather.overcast, weather==null?0:weather.lightning, fogR, fogG, fogB, indoorsScene ? 1f / 300f : mist, bankStart, bankEnd, indoorsScene ? 0 : Math.min(1f, HORIZON_VEIL * (0.08f + 0.92f * smooth01(wfog))) * (1 - INDOOR_MIST_CUT * indoorFill), indoorsScene ? 0 : Math.min(0.98f, SKY_FOG * smooth01((wfog - 0.15f) / 0.75f)), tr * (sceneGame==null?1:sceneGame.timeSystem.tintR), tg * (sceneGame==null?1:sceneGame.timeSystem.tintG), tb * (sceneGame==null?1:sceneGame.timeSystem.tintB), (0.004f + 0.006f * night + wfog * 0.012f) * (sceneGame==null?1:sceneGame.timeSystem.fogScale) + 0.03f * roomDay, indoorsScene ? Float.NaN : fogX, indoorsScene ? 0 : sceneGame.player.eyeY(), indoorsScene ? 0 : fogZ, (0.05f + 0.03f * low) * (sceneGame == null ? 1f : sceneGame.cfg.bloom),
                 0, 0, 0, 0, 0);
         // (0.3.0, gamefixes) the environment preset of the hour, the weather and the roof over the camera: the ambient cube
         // and the grade move with the sky and the fog in one blend
-        atmosphere.apply(cmd, hour, sx, weather, new float[]{fogR, fogG, fogB}, roofedNow, (float) Math.max(0.001, time - atmosAt));
+        if (sceneGame != null) {
+            // open sea past the map's edge when the county has one: the land is the world's own extent
+            boolean sea = Look.county(Look.countyAt(camX, camZ)).sea();
+            float wsz = sceneGame.vox == null ? 0 : sceneGame.vox.sizeX(), wsz2 = sceneGame.vox == null ? 0 : sceneGame.vox.sizeZ();
+            cmd.sky(look.zenith(), look.horizon(), look.sun(), look.cloudLit(), look.cloudDark(), 1, look.sunStrength(),
+                    sea && wsz > 0, rpg.world.Places.FLOOR - 0.4f, new float[]{0, 0, wsz, wsz2}, look.seaShallow(), look.seaDeep());
+            // Use the same prevailing wind as foliage and rain, retaining swell in a lull.
+            if (sea) cmd.ocean(weather.seaWindX, weather.seaWindZ, 65000, 0.4f, 0.85f, 0.24f,
+                    new float[]{1.4f, 0.07f, 0.35f, 4}, 1, 9, null, 0);
+        }
+        else cmd.sky(look.zenith(), look.horizon(), look.sun(), look.cloudLit(), look.cloudDark(), 0, 1);
+        atmosphere.apply(cmd, hour, sx, weather, new float[]{fogR, fogG, fogB}, roofedNow, (float) Math.max(0.001, time - atmosAt), sceneGame != null ? look : null);
         atmosAt = time;
         return daylight;
     }
@@ -1112,7 +1130,13 @@ public final class Gfx implements AutoCloseable {
         o[at + 6] = f.apply("tall", 24f);
         o[at + 7] = f.apply("low", 0f);
         o[at + 8] = f.apply("high", 0f);
-        o[at + 9] = kind == 0 ? 1f : 1f;
+        o[at + 9] = 1f;
+        if (kind == 0) {
+            // Rain has no ground band. Its spare coordinates carry integrated wind drift.
+            var weather = sceneGame.timeSystem.weather;
+            o[at + 7] = (float) (weather.driftX % o[at + 5]);
+            o[at + 8] = (float) (weather.driftZ % o[at + 5]);
+        }
         o[at + 10] = f.apply("turbulence", 0f);
         o[at + 11] = d.containsKey("high") ? 1 : 0;
         o[at + 12] = salt;
@@ -2641,7 +2665,7 @@ public final class Gfx implements AutoCloseable {
     }
 
     /**
-     * The parts of a cosmetic outfit that stand off the body (GDD 2.1 catalogs, {@link Outfit}): hems of tunics and robe
+     * The parts of a cosmetic outfit that stand off the body (catalogs, {@link Outfit}): hems of tunics and robe
      * tops, skirts and robes, collars, a hood, flared cuffs, a drape, the toes of shoes. A skirt is two panels, front and
      * back, hung from the hips; each swings out as far as the legs inside it reach, so a stride never pushes a knee
      * through the cloth. Armor covering the body or legs hides what it covers.

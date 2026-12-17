@@ -190,6 +190,7 @@ public final class WeatherSystem {
     // ------------------------------------------------------------------ saving
     public Map<String, Object> save() {
         Map<String, Object> m = new HashMap<>();
+        m.put("_wind", g.timeSystem.weather.windState());
         for (Cycle c : cycles.values()) if (c.now != null) m.put(c.climate, Map.of("now", c.now, "until", c.until, "draws", c.draws));
         return m;
     }
@@ -197,6 +198,7 @@ public final class WeatherSystem {
         for (Cycle c : cycles.values()) { c.now = null; c.until = 0; c.draws = 0; }
         here = ""; lastPreset = ""; asked = "";
         if (m == null) return;
+        g.timeSystem.weather.restoreWind(list(m, "_wind"));
         for (var e : m.entrySet()) {
             Cycle c = cycles.get(e.getKey());
             Map<String, Object> o = asMap(e.getValue());

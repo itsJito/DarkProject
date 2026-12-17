@@ -4,7 +4,7 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * An authored habitat cell (GDD 3.9): an area with what animals need in it - water to drink at, places to rest and
+ * An authored habitat cell: an area with what animals need in it - water to drink at, places to rest and
  * shelter, ground to graze - which species it supports and how many of each it can carry (a soft cap: breeding stops at
  * it). Its population ledger counts every animal that belongs here, live or held as a cohort when nobody is near, and
  * records each change by its cause, so the totals always add up.

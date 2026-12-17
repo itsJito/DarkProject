@@ -18,12 +18,21 @@ import rpg.ai.Npc;
 import rpg.item.ItemStack;
 
 /**
- * The GDD's additional acceptance checks: A31-A37 (the unified enforcement framework), A38-A44 (the illicit commodity
+ * The additional acceptance checks: A31-A37 (the unified enforcement framework), A38-A44 (the illicit commodity
  * market) and A45-A46 (equipment-driven appearance). Same session and rules as CityChecks: actions go through the game's
  * systems; where a check sets up a scenario (an officer placed in view, a search budget spent) it says so.
  */
 final class CityChecksV12 {
     private CityChecksV12() {}
+
+    /** Run alone (a shard, CITY_ONLY) the player owns nothing yet: a plain outfit so the appearance checks have clothes to work with. */
+    static void outfit() {
+        var w = c.wardrobe;
+        for (String sku : new String[]{"polo_green", "chinos_tan", "boots_brown"}) {
+            var st = w.shop.get(sku);
+            if (st != null && w.garments.stream().noneMatch(x -> x.slot.equals(st.slot))) w.wear(w.add(st.sku, st.name, st.slot, st.index, st.color, "check outfit"));
+        }
+    }
 
     static void all() {
         a45rendering();
@@ -83,6 +92,7 @@ final class CityChecksV12 {
 
     // ------------------------------------------------------------------ A45 equipment-driven rendering
     static void a45rendering() {
+        outfit();
         t.section("A45 Equipment-driven rendering");
         var w = c.wardrobe;
         t.at(DevCity.spawnX, DevCity.FLOOR, DevCity.spawnZ, DevCity.spawnYaw);
@@ -132,6 +142,7 @@ final class CityChecksV12 {
 
     // ------------------------------------------------------------------ A46 appearance authority
     static void a46authority() {
+        outfit();
         t.section("A46 Appearance authority");
         var w = c.wardrobe;
         int hair = g.player.look.hair, tattoos = g.player.look.tattoos;
@@ -211,6 +222,12 @@ final class CityChecksV12 {
     static long a32incident;
 
     // ------------------------------------------------------------------ A33 pursuit
+    private static void expireHeat() {
+        for (var incident : e().incidents.values())
+            if (incident.heatUntil > g.state.minutes && incident.stars < 6) incident.heatUntil = g.state.minutes - 1;
+        tick();
+    }
+
     static void a33pursuit() {
         t.section("A33 Pursuit");
         float[] p = plaza();
@@ -222,11 +239,11 @@ final class CityChecksV12 {
         e().report(minor.id, "witness:" + Residents.id("lena"), c.me, (String) null, 0.8f, 0.8f);
         tick();
         t.need("1 star: a suspected offender - investigation and questioning", minor.stars == 1 && minor.links.get(c.me).stage == Enforcement.Stage.SUSPECTED);
-        // two stars: the confirmed assault, an officer in plain sight
+        // O02 is a one-star simple assault, even after identification.
         Npc o = officerInView("officer");
         tick();
         var in = e().incidents.get(a32incident);
-        t.need("2 stars: a confirmed custody case and an officer's contact - apprehension, pursued", in.stars == 2 && (in.pursuit == Enforcement.Pursuit.PURSUING) && e().hud()[0] == 2 && phase() == FILLED);
+        t.need("one star for confirmed simple assault in officer contact", in.stars == 1 && (in.pursuit == Enforcement.Pursuit.PURSUING) && e().hud()[0] == 1 && phase() == FILLED);
         // four stars: an intentional lethal attack confirmed by the officer's own eyes
         var serious = made("MURDER", g.player.x, g.player.z);
         e().report(serious.id, "officer:" + o.id, c.me, (String) null, 1f, 1f);
@@ -239,6 +256,8 @@ final class CityChecksV12 {
         // scenario: the search budget spent with no new information
         for (var i : e().incidents.values()) if (i.pursuit == Enforcement.Pursuit.SEARCHING) i.searchUntil = g.time - 1;
         tick();
+        t.need("the active search gives way to residual heat", phase() == RESIDUAL);
+        expireHeat();
         t.need("the search ends at zero stars while the warrants remain" + starsDebug(), e().hud()[0] == 0 && serious.pursuit == Enforcement.Pursuit.DORMANT && e().warrantFor(c.me, serious.id) != null && e().warrantFor(c.me, a32incident) != null);
         Npc back = officerInView("officer2");
         tick();
@@ -333,10 +352,11 @@ final class CityChecksV12 {
         // (scenario: the earlier scenarios' searches have run out, so this case's own phase is what shows)
         for (var i : e().incidents.values()) if (i.pursuit == Enforcement.Pursuit.SEARCHING) i.searchUntil = g.time - 1;
         tick();
+        expireHeat();
         var in = made("ASSAULT", p[0], p[1]);
         e().report(in.id, "officer:" + Residents.id("sergeant"), c.me, (String) null, 1f, 1f);
         tick();
-        t.need("a description before any contact: gray stars, the response named in words", e().hud()[0] == 2 && phase() == DEVELOPED && e().hudLabel().contains("description"));
+        t.need("a description before any contact: gray stars, the response named in words", e().hud()[0] == 1 && phase() == DEVELOPED && e().hudLabel().contains("description"));
         t.frames(3); t.shot("city-37a-stars-searching");
         officerInView("officer");
         tick();
@@ -349,8 +369,9 @@ final class CityChecksV12 {
         t.frames(2); tick(); t.shot("city-37c-stars-lost-contact");
         for (var i : e().incidents.values()) if (i.pursuit == Enforcement.Pursuit.SEARCHING) i.searchUntil = g.time - 1;
         tick();
-        t.need("the stars retract at zero active response; a separate red Heat marker remains", e().hud()[0] == 0 && phase() == RESIDUAL && e().hudLabel().startsWith("Heat"));
+        t.need("one red star retains Heat after contact is lost", e().hud()[0] == 1 && phase() == RESIDUAL && e().hudLabel().startsWith("Heat"));
         t.frames(3); t.shot("city-37d-heat-residual");
+        expireHeat();
         var hidden = made("THEFT", p[0], p[1]);
         t.need("no hidden evidence leaks: an undiscovered incident shows no stars and no perimeter", e().hud()[0] == 0 && e().knownPerimeters().stream().noneMatch(pm -> pm.incident == hidden.id) && !hidden.discovered);
         for (String k : new String[]{"officer", "officer2", "sergeant"}) { Npc n = CityChecks.npc(k); if (n.alive) g.teleport(n, n.routine.postX, n.routine.postY, n.routine.postZ); }
@@ -358,7 +379,7 @@ final class CityChecksV12 {
         for (var i : new ArrayList<>(e().incidents.values())) if (i.links.containsKey(c.me) && !i.links.get(c.me).cleared) e().clear(i.id, c.me, "test scenario closed");
     }
 
-    // ------------------------------------------------------------------ A47 the updated wanted system (GDD 6.1, 6.3-6.6)
+    // ------------------------------------------------------------------ A47 the updated wanted system
     static void returnToPost() {
         t.section("009 Recall through a full save and competing duty");
         CityChecks004.fresh();
@@ -534,12 +555,12 @@ final class CityChecksV12 {
         away("officer"); tick();
         for (var i : e().incidents.values()) if (i.pursuit == Enforcement.Pursuit.SEARCHING) i.searchUntil = g.time - 1;
         tick();
-        t.need("the peak stays at 6 after the search ends", t6.peak == 6 && t6.stars == 0);
-        t.need("ending the emergency recalls the service roster", c.military.deployed()==0);
+        t.need("six-star lock survives search timeout", t6.peak == 6 && t6.stars == 6 && c.military.assignedTo(t6.id) > 0);
         // booking at a tier-6 peak: the State Prison, whatever the current stars
         CityChecks.fixture(Money.pocket(c.me), 50);
         g.law.arrest(g.player, DevCity.CITY, CityChecks.npc("sergeant"));
         t.frames(5);
+        t.need("booking ends the six-star lock and recalls the service roster", t6.stars == 0 && c.military.deployed()==0);
         t.need("the booking snapshot routes a peak of 6 to the State Prison (" + c.law.facility + ")", c.law.state == dark.law.CityLaw.State.INCARCERATED && c.law.facility.equals("prison") && DevCity.place("prison").inside(g.player.x, g.player.z));
         t.need("the prison sentence is 10-20 active minutes plus nothing erased (" + (int) (c.law.sentenceLeft / 60) + ")", c.law.sentenceLeft >= 10 * 60 && c.law.sentenceLeft <= 60 * 60);
         t.frames(2); t.shot("city-47b-state-prison");
@@ -856,6 +877,7 @@ final class CityChecksV12 {
         away("officer2"); tick();
         for (var i : e().incidents.values()) if (i.pursuit == Enforcement.Pursuit.SEARCHING) i.searchUntil = g.time - 1;
         tick();
+        expireHeat();
         t.need("the pursuit escaped (search ended, zero stars); the liability stays", e().hud()[0] == 0 && e().warrantFor(c.me, in.id) != null);
         int stored = m().stored("package_b"); long profit = m().realizedProfit;
         new SaveSystem(g).save(SaveSystem.slot("city-a44"));

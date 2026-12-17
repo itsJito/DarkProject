@@ -71,7 +71,7 @@ public final class Gait {
     }
 
     /**
-     * (GDD 4.x locomotion sets; gamefixes: walks per NPC type) How a kind of person carries themselves on foot - the
+     * (.x locomotion sets; gamefixes: walks per NPC type) How a kind of person carries themselves on foot - the
      * same stride clock and footfalls (so the sound stays with the feet), a different body over it: the lean of the
      * trunk, the head's carriage, how far and how bent the arms swing and how wide they hang, the hips' sway and the
      * shoulders' counter-turn, how soft the knees are. Strongest at a walk; a run is a run whoever runs.
@@ -80,11 +80,11 @@ public final class Gait {
         //            lean    head   swing elbow  sway  twist  armOut bend
         CIVILIAN(     0.00f,  0.00f, 1.00f, 0.00f, 1.00f, 1.00f, 0.00f, 0.00f),
         /** Upright and measured: square shoulders, a short, controlled arm swing, little hip. */
-        POLICE(      -0.06f,  -0.05f, 0.62f, 0.18f, 0.50f, 0.60f, 0.95f, 0.00f),
+        POLICE(      -0.04f,  -0.03f, 0.66f, 0.18f, 0.60f, 0.68f, 0.70f, 0.00f),
         /** Tactical: weight forward, knees soft, arms in close and bent, the trunk quiet over the hips. */
         SWAT(         0.15f, -0.10f, 0.35f, 0.75f, 0.40f, 0.40f, 0.95f, 0.70f),
         /** Swagger: carried back a touch, a wide, loose arm swing, the shoulders rolling with each step. */
-        THUG(        -0.07f, -0.10f, 1.55f, 0.25f, 2.10f, 2.40f, 2.20f, 0.20f),
+        THUG(        -0.05f, -0.05f, 1.40f, 0.25f, 1.65f, 1.85f, 1.15f, 0.18f),
         /** Neat and brisk: a small, tidy swing, the elbows bent, the arms in at the sides. */
         CLERK(        0.035f, 0.05f, 0.62f, 0.45f, 0.75f, 0.80f,-0.20f, 0.00f),
         /** Unhurried, looking about: a relaxed swing and an easy sway. */
@@ -94,13 +94,13 @@ public final class Gait {
         // the player's own walks, chosen at character creation (gamefixes: Regular, Masculine, Feminine, Swagger, Posh);
         // Regular is CIVILIAN
         /** Masculine (shown to players under that name): a slouched, bouncing roll - shoulders forward, knees loose, one arm swinging wide and low. */
-        GANGSTER(     0.08f,  0.07f, 1.25f, 0.10f, 1.70f, 2.00f, 1.70f, 0.50f),
+        GANGSTER(     0.06f,  0.05f, 1.20f, 0.12f, 1.45f, 1.65f, 1.00f, 0.35f),
         /** Feminine: upright and light, the hips swinging, the arms close in and the elbows soft. */
-        FEMININE(    -0.03f, -0.05f, 0.85f, 0.30f, 2.60f, 0.55f,-0.30f, 0.00f),
+        FEMININE(    -0.02f, -0.03f, 0.88f, 0.28f, 1.90f, 0.70f,-0.20f, 0.00f),
         /** Swagger: chest out and chin up, a big rolling shoulder and a loose, wide arm swing. */
-        SWAGGER(     -0.09f, -0.13f, 1.45f, 0.20f, 1.80f, 2.70f, 1.90f, 0.12f),
-        /** Posh: straight-backed and chin raised, a short, tidy arm swing and hardly any hip. */
-        POSH(        -0.10f, -0.15f, 0.48f, 0.12f, 0.35f, 0.40f, 0.10f, 0.00f);
+        SWAGGER(     -0.05f, -0.06f, 1.35f, 0.20f, 1.55f, 1.95f, 1.10f, 0.10f),
+        /** Posh: tall, chin a touch up, tidy swing, quiet hips. Not a robot. */
+        POSH(        -0.035f,-0.05f, 0.72f, 0.12f, 0.60f, 0.62f, 0.08f, 0.00f);
         /** The five walks a player can choose, in the creator's order. */
         public static final Style[] PLAYER = {CIVILIAN, GANGSTER, FEMININE, SWAGGER, POSH};
         public static final String[] PLAYER_NAMES = {"Regular", "Masculine", "Feminine", "Swagger", "Posh"};

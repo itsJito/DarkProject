@@ -1,7 +1,7 @@
 package rpg.ai;
 
 /**
- * A dispatched police assignment (GDD 4.1.8.4, 4.1.8.4.1): where to go, how, and what to do there, owned by the case that
+ * A dispatched police assignment: where to go, how, and what to do there, owned by the case that
  * gave it. A RESPOND is an urgent call (an alarm, a report): the officer acknowledges, runs to the scene by navigation and,
  * there, looks over it before the investigation takes over. A CORDON holds a point on a search perimeter, watching outward
  * along the street for the description. A CLEAR is a tactical team member's room in a building sweep: go to its door,

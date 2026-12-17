@@ -12,7 +12,7 @@ import rpg.skill.Skill;
 
 /**
  * Every item definition in the test map's content set. Stats are tuning data derived from tier power, not balance.
- * Requirement mapping (the GDD fixes swords to Strength and armor to Defense; the rest is prototype configuration):
+ * Requirement mapping (the fixes swords to Strength and armor to Defense; the rest is prototype configuration):
  * swords Strength; axes, maces, daggers Attack; armor, helmets, shields Defense; bows Marksmanship.
  */
 public final class Items {
@@ -126,7 +126,7 @@ public final class Items {
     public static final ItemDef BOWSTRING = def("bowstring", "Bowstring", 8, 0xE0E0C8, "For stringing bows.");
     public static final ItemDef PLANK = def("plank", "Plank", 10, 0xB08850, "Sawn timber.");
     public static final ItemDef OAK_PLANK = def("oak_plank", "Oak plank", 24, 0xC09858, "Sawn oak.");
-    // animal products (GDD 2.7 catalog: Meat 38, Rawhide 105, Wool 45, Egg 9, Milk 18, Feather 3, Animal Feed 15; simple cooked food 55)
+    // animal products (catalog: Meat 38, Rawhide 105, Wool 45, Egg 9, Milk 18, Feather 3, Animal Feed 15; simple cooked food 55)
     public static final ItemDef RAW_MEAT = def("raw_meat", "Raw meat", 38, 0xB8463C, "Needs cooking.");
     public static final ItemDef COOKED_MEAT = food("cooked_meat", "Cooked meat", 55, 6, 0x8A4A2A);
     public static final ItemDef BURNT_MEAT = def("burnt_meat", "Burnt meat", 1, 0x2E2420, "Charred through.");
@@ -154,7 +154,7 @@ public final class Items {
     public static final ItemDef FISHING_ROD = tool("fishing_rod", "Fishing rod", 5, 0x806040, "Wield it and cast at a fishing spot for trout.", Skill.FISHING);
     public static final ItemDef FISHING_NET = tool("small_fishing_net", "Small fishing net", 5, 0xB8A878, "Wield it and cast it at a fishing spot for shrimp.", Skill.FISHING);
     public static final ItemDef CRAB_CAGE = tool("crab_cage", "Crab cage", 12, 0x8A6A44, "Wield it and set it at a fishing spot for crabs.", Skill.FISHING);
-    /** (0.3.5) The gear for the bigger catches (GDD 3.7 fishing methods): the harpoon for the great fish of the deep, the pot for lobster, and bait for the rod. */
+    /** (0.3.5) The gear for the bigger catches (fishing methods): the harpoon for the great fish of the deep, the pot for lobster, and bait for the rod. */
     public static final ItemDef HARPOON = tool("harpoon", "Harpoon", 460, 0x8A8A90, "Wield it at a fishing spot to take the big fish: tuna, swordfish, sharks, eels, marlin and whales.", Skill.FISHING);
     public static final ItemDef LOBSTER_POT = tool("lobster_pot", "Lobster pot", 430, 0x7A5A3A, "Wield it and set it on the sea bed at a fishing spot for lobster.", Skill.FISHING);
     public static final ItemDef FISHING_BAIT = stack("fishing_bait", "Fishing bait", 4, 0x9A7050, "Worms and scraps. On a rod's hook, the fish come to it sooner; one is used for each fish landed.");
@@ -179,7 +179,7 @@ public final class Items {
     public static final ItemDef WILLOW_BOW = bow("willow_shortbow", "Willow shortbow", 30, 24, 160, 0x8A8048);
     public static final ItemDef BRONZE_ARROWS = arrows("bronze_arrows", "Bronze arrows", 1, 4, 1, 0xB0703A);
     public static final ItemDef IRON_ARROWS = arrows("iron_arrows", "Iron arrows", 15, 9, 3, 0x6E6E72);
-    /** Alcohol and tobacco (GDD 3.5: content tags for low-Honor corpse loot; their effects are open): an ale warms, a pipe's worth of tobacco is a trade good. */
+    /** Alcohol and tobacco (content tags for low-Honor corpse loot; their effects are open): an ale warms, a pipe's worth of tobacco is a trade good. */
     /**
      * (0.3.4, gamefixes: ale and the glass bottle) Ale comes in a stoppered glass bottle: drunk, it lends the drinker five
      * levels of Strength that ebb away over a few minutes (Skills.boost), and leaves the bottle. The diners brew it from
@@ -234,7 +234,7 @@ public final class Items {
             if (t.armour()) armor(def(k + "_helm", t.title + " helm", 20 * p * p, t.color, t.title + " head armor."), Slot.HEAD, t, 1.5f * p + 1);
             if (t.armour()) armor(def(k + "_body", t.title + " body", 50 * p * p, t.color, t.title + " body armor."), Slot.BODY, t, 4f * p + 2);
             if (t.armour()) armor(def(k + "_legs", t.title + " legs", 35 * p * p, t.color, t.title + " leg armor."), Slot.LEGS, t, 2.5f * p + 1);
-            // every tier carries all thirteen melee families and the five ranged ones (GDD 2.4: tier labels are progression
+            // every tier carries all thirteen melee families and the five ranged ones (tier labels are progression
             // categories - a Stone spear is a knapped-stone one); Chainmail makes no shields
             // the heft: the heavy late metals are a hair slower in the hand
             float heft = 1f + Math.max(0, p - 6) * 0.006f;
@@ -283,7 +283,7 @@ public final class Items {
                 ar.tier = t;
             } else find(k + "_arrows").tier = t;
             if (t.ordinal() <= Tier.STEEL.ordinal()) {
-                // brutal arrows: blunt-headed, heavy-hitting, Wooden to Steel only (GDD 2.4)
+                // brutal arrows: blunt-headed, heavy-hitting, Wooden to Steel only
                 ItemDef br = arrows(k + "_brutal_arrows", t.title + " brutal arrows", t.requirement, 3 + 2.6f * p, Math.max(1, p * 2), t.color);
                 br.tier = t; br.damageType = DamageType.BLUNT; br.examine = "Heavy, blunt-headed arrows that knock the wind out of things.";
             }
@@ -301,7 +301,7 @@ public final class Items {
         }
         ItemDef boots = def("leather_boots", "Leather boots", 6, 0x6A4424, "Sturdy boots."); boots.slot = Slot.FEET; boots.family = Family.ARMOR; boots.armor = 1; boots.reqSkill = Skill.DEFENSE; boots.reqLevel = 1;
         ItemDef gloves = def("leather_gloves", "Leather gloves", 6, 0x7A5030, "Sturdy gloves."); gloves.slot = Slot.HANDS; gloves.family = Family.ARMOR; gloves.armor = 1; gloves.reqSkill = Skill.DEFENSE; gloves.reqLevel = 1;
-        // worn containers: each a grid of its own (GDD 2.4 Backpack slot; gamefixes: equipped containers add separate grids)
+        // worn containers: each a grid of its own (Backpack slot; gamefixes: equipped containers add separate grids)
         ItemDef pack = def("basic_backpack", "Basic backpack", 650, 0x7A5A34, "A leather backpack: a second grid on your back.");
         pack.slot = Slot.BACK; pack.family = Family.BAG; pack.bagW = 8; pack.bagH = 6;
         ItemDef pouch = def("leather_pouch", "Leather pouch", 60, 0x8A6A40, "A belt pouch: a small grid at your hip.");
@@ -313,9 +313,9 @@ public final class Items {
     }
 
     /**
-     * Jewellery (GDD 2.4 Ring and Necklace slots, 2.7 references): gold worked in a mould at the crafting table, set
+     * Jewellery (Ring and Necklace slots, 2.7 references): gold worked in a mould at the crafting table, set
      * with a cut gem or plain. Worn, a ring or a necklace is worth carrying and worth stealing, and is what a high-Honor
-     * corpse is likelier to hold (GDD 3.5); the one with a stated use is the dodgy necklace, a thief's charm.
+     * corpse is likelier to hold; the one with a stated use is the dodgy necklace, a thief's charm.
      */
     private static void jewellery() {
         def("gold_bar", "Gold bar", 1800, 0xE8C048, "A bar of gold. Moulded at a crafting table, it becomes jewellery.");
@@ -459,8 +459,8 @@ public final class Items {
     private static void weapon(ItemDef d, Family f, Tier t, int req, float dmg, float impact, float reach, float speed, DamageType type) {
         d.slot = Slot.MAIN; d.family = f; d.tier = t; d.damage = dmg * rpg.combat.CombatMath.HP_SCALE; d.impact = impact; d.reach = reach; d.speed = speed; d.damageType = type;
         d.reqSkill = f == Family.SWORD || f == Family.LONGSWORD ? Skill.STRENGTH : Skill.ATTACK;
-        // the bonuses: a sword's Strength bonus is the tier's (GDD 2.4, locked); other families take a share of it by
-        // their nature (open in the GDD); the Attack bonus favours the quick families
+        // the bonuses: a sword's Strength bonus is the tier's (locked); other families take a share of it by
+        // their nature (open); the Attack bonus favours the quick families
         if (t != null) {
             float fam = switch (f) { case SWORD -> 1f; case LONGSWORD -> 1.05f; case SCIMITAR -> 0.9f; case DAGGER -> 0.45f; case CLAWS -> 0.55f; case MACE -> 1.1f; case WARHAMMER -> 1.2f;
                 case AXE -> 0.95f; case SPEAR -> 0.95f; case HALBERD -> 1.15f; case PICKAXE -> 0.55f; default -> 0.8f; };

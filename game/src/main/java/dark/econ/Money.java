@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * A resident's three balances and the rules that govern them (GDD 4.2): Pocket Cash (physical, hard cap), Checking (the
+ * A resident's three balances and the rules that govern them: Pocket Cash (physical, hard cap), Checking (the
  * main bank balance, a soft cap that rises with earned income) and Savings (unlimited, protected, unlocked by a
  * milestone). Every movement goes through the {@link Ledger}; this class decides which account a payout or a purchase
  * uses and how much of it fits, and never silently substitutes one account for another.
@@ -24,9 +24,9 @@ public final class Money {
     }
 
     /**
-     * A payout that did not fit, kept at its source until there is room for it (GDD 4.2 overflow). A wage claim keeps
+     * A payout that did not fit, kept at its source until there is room for it (overflow). A wage claim keeps
      * its gross: what is still owed, what has been settled and the tax already withheld on it, so settling it in parts
-     * withholds exactly what settling it whole would have (GDD 2.1.5).
+     * withholds exactly what settling it whole would have.
      */
     public static final class Claim {
         public final long resident; public final String source, reason; public final Route route; public long amount;
@@ -35,7 +35,7 @@ public final class Money {
         public Claim(long resident, String source, long amount, Route route, String reason, long event) { this.resident = resident; this.source = source; this.amount = amount; this.route = route; this.reason = reason; this.event = event; }
         static Claim wage(long resident, String source, long base, long gross, Route route, String reason, long event) { Claim c = new Claim(resident, source, gross, route, reason, event); c.wage = true; c.base = base; return c; }
     }
-    /** One wage as the worker's Finances show it (GDD 2.1.5): base, Union adjustment, gross, tax withheld, net, and what is still owed. */
+    /** One wage as the worker's Finances show it: base, Union adjustment, gross, tax withheld, net, and what is still owed. */
     public record WageReceipt(double minute, String reason, long base, long union, long gross, long tax, long net, long owed) {
         public String status() { return owed == 0 ? "paid" : net == 0 ? "owed $" + owed : "part paid, $" + owed + " owed"; }
     }
@@ -46,7 +46,7 @@ public final class Money {
     public record Wage(boolean ok, long gross, long settled, long tax, long net, long unpaid, String message) {}
 
     public final Ledger ledger;
-    /** Income and sales tax, the treasury and the public budgets (GDD 2.1.5). */
+    /** Income and sales tax, the treasury and the public budgets. */
     public final Tax tax;
     public final long pocketMax, threshold, savingsUnlockChecking, deathFee, arrestFee;
     private final long[][] tiers;
@@ -131,7 +131,7 @@ public final class Money {
     private long room(long r, Route route) { return route == Route.POCKET ? pocketMax - pocketOf(r) : Math.max(0, checkingCap(r) - checkingOf(r)); }
 
     /**
-     * Pays a legitimate wage (GDD 2.1.5): the employer funds the gross, the worker receives the gross less 6% income tax
+     * Pays a legitimate wage: the employer funds the gross, the worker receives the gross less 6% income tax
      * withheld, the government treasury the tax. What the employer cannot fund, or the worker's account cannot take,
      * stays owed at the employer as a wage claim with its gross (never taxed until it is settled).
      */
@@ -241,7 +241,7 @@ public final class Money {
     }
 
     /**
-     * A lawful retail purchase (GDD 2.1.5): 3% sales tax added to the subtotal, the payment account chosen by the final
+     * A lawful retail purchase: 3% sales tax added to the subtotal, the payment account chosen by the final
      * total, the seller paid the subtotal and the treasury the tax - all of it, or nothing.
      */
     public Outcome retail(long r, String seller, long subtotal, String what, long event) {

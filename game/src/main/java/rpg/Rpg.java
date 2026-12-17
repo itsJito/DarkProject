@@ -64,7 +64,7 @@ public final class Rpg implements GameModule {
     public AiSystem ai;
     public Dialogue dialogue;
     public Law law;
-    /** The player's death as it plays out, before waking at the hospital or the safehouse (GDD 7.3). */
+    /** The player's death as it plays out, before waking at the hospital or the safehouse. */
     public final PlayerDeath death = new PlayerDeath(this);
     /** A fixed review camera (eye x, y, z, then the point looked at) for acceptance screenshots; null in play. */
     public float[] reviewCam;

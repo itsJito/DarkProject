@@ -9,7 +9,7 @@ import rpg.item.ItemDef;
 import rpg.item.ItemStack;
 
 /**
- * Thrown explosives (GDD 7.2, 16.7): a grenade is a simulated projectile with a fuse - thrown from the hand along the aim,
+ * Thrown explosives: a grenade is a simulated projectile with a fuse - thrown from the hand along the aim,
  * falling under gravity, bouncing off the world and rolling to a stop - that goes off when its fuse runs out, wherever it
  * lies. The blast hurts everyone within its radius who is not shielded from it by solid cover (less the further away),
  * through the combat system's own resolution so witnesses and the law follow; it shatters glass and breaks wooden cover

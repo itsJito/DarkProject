@@ -5,7 +5,7 @@ import rpg.Rpg;
 import rpg.actor.Actor;
 
 /**
- * Anything physically present that can be interacted with (GDD 3.2): it has an anchor and a reach, offers the actions
+ * Anything physically present that can be interacted with: it has an anchor and a reach, offers the actions
  * available in the present context - enabled, or disabled with a reason - and carries one out on request, revalidating
  * everything at the commit. The UI is not an authority: a request by action id goes through the same validation as
  * the primary button.

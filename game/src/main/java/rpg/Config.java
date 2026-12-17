@@ -1,8 +1,8 @@
 package rpg;
 
 /**
- * Fixture values and tuning data, all in one place (GDD 4.2: every fixture value and action range is configuration).
- * None of these is final balance; the GDD leaves them open.
+ * Fixture values and tuning data, all in one place (every fixture value and action range is configuration).
+ * None of these is final balance; the leaves them open.
  */
 public final class Config {
     /** Interaction: commit range, inspect range, the assist cone (cosine). */

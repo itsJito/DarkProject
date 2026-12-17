@@ -8,7 +8,7 @@ import rpg.item.ItemStack;
 import rpg.objects.Container;
 
 /**
- * Evidence custody (GDD 6.2, 6.3): what an arrest seizes - contraband (goods with no paperwork) and firearms the arrested
+ * Evidence custody: what an arrest seizes - contraband (goods with no paperwork) and firearms the arrested
  * person does not own - goes into the station's evidence locker as a recorded transfer, never into an officer's pocket.
  */
 public final class Evidence {

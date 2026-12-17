@@ -10,7 +10,7 @@ import rpg.item.ItemDef;
 import rpg.item.ItemStack;
 
 /**
- * The Gunstore's modification service (GDD 7.4). It works on one individual gun the resident owns and can reach - carried,
+ * The Gunstore's modification service. It works on one individual gun the resident owns and can reach - carried,
  * or kept in their Gunstore Locker - and changes only that gun. Fitting a part checks the class's compatibility table,
  * the part's stock (or one the resident carries), the price and the account the price must come from, and room for the
  * part it replaces; then it debits, takes the part from stock and fits it in one step. A removed or replaced part goes to

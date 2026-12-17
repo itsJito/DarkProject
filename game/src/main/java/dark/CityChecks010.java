@@ -364,6 +364,16 @@ final class CityChecks010 {
         t.shotUiQuiet(ui -> menu.draw(ui, w, h, 1 / 30f, false, false, false, true, false));
         for (int i = 0; i < 20; i++) t.shotUiQuiet(ui -> menu.draw(ui, w, h, 1 / 30f, false, false));
         t.shotUi("010-main-menu", ui -> menu.draw(ui, w, h, 1 / 30f, false, false));
+        // Park over Settings, move down by keyboard and confirm without touching the pointer.
+        for (int frame = 0; frame < 4; frame++) {
+            final int step = frame;
+            t.shotUiQuiet(ui -> {
+                ui.mx = Math.max(60, w * .08f) + 30;
+                ui.my = h * .52f + 46;
+                menu.draw(ui, w, h, 1 / 30f, step == 3, false, false, step == 1, false);
+            });
+        }
+        t.need("a stationary pointer cannot undo keyboard selection", menu.choice == rpg.ui.TitleScreen.Choice.QUIT);
     }
 
     /**
@@ -548,7 +558,7 @@ final class CityChecks010 {
     }
 
     /**
-     * (gamefixes: fix the Military; GDD 4.19.8.5) six stars deploy soldiers with rifles and field gear from the armory, in
+     * (gamefixes: fix the Military) six stars deploy soldiers with rifles and field gear from the armory, in
      * assault teams that bound toward the last contact and a containment ring; an armed suspect in sight is engaged, and on
      * recall the kit goes back to the armory.
      */

@@ -102,9 +102,17 @@ public final class Atmosphere {
      * Sends this frame's preset: the hour's, weathered, under a roof as much as the camera is; the sun's side is the side
      * of the sky the sun (or the moon) is on. dt eases it.
      */
-    public Preset apply(RenderCommands cmd, double hour, float sunX, Weather w, float[] fog, boolean roofed, float dt) {
+    public Preset apply(RenderCommands cmd, double hour, float sunX, Weather w, float[] fog, boolean roofed, float dt) { return apply(cmd, hour, sunX, w, fog, roofed, dt, null); }
+    /** The same, graded by the county's look: its tint, saturation and the colour of the sky's light. */
+    public Preset apply(RenderCommands cmd, double hour, float sunX, Weather w, float[] fog, boolean roofed, float dt, Look.Key look) {
         indoors += ((roofed ? 1 : 0) - indoors) * Math.min(1, dt * 2.5f);
-        Preset want = interior(weather(forHour(hour), w, fog), indoors);
+        Preset base = weather(forHour(hour), w, fog);
+        if (look != null) {
+            float[] a = look.ambient(), tn = look.tint();
+            base = new Preset(base.name() + "+look", mul(base.sky(), a, 1), mul(base.ground(), a, 0.6f), mul(base.sun(), look.sun(), 0.5f), mul(base.shade(), a, 1),
+                    base.exposure(), base.saturation() * look.saturation(), base.contrast(), v(base.tint()[0] * tn[0], base.tint()[1] * tn[1], base.tint()[2] * tn[2]));
+        }
+        Preset want = interior(base, indoors);
         current = current == null ? want : current.mix(want, Math.min(1, dt * 1.5f));
         Preset p = current;
         // (0.3.1, gamefixes: visual flickering) the sun's side of the ambient turns over smoothly as the sun crosses the

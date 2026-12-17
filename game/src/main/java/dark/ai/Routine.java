@@ -1,7 +1,7 @@
 package dark.ai;
 
 /**
- * A DevCity resident's day as the fixture gives it (GDD 5.3, 8.2): who they are in the town (their primary role and rank),
+ * A DevCity resident's day as the fixture gives it: who they are in the town (their primary role and rank),
  * where they work and live, the shape of their schedule, their personality and their short ambition - and the errand they
  * are on now. The brain's reactive layer (danger, crime, the law) is unchanged; this is what fills the rest of the day.
  */
@@ -21,7 +21,7 @@ public final class Routine {
     public final String employer;
     /** The home place id (a residence or an apartment unit). */
     public String home;
-    /** (GDD 2.4.9) An ambient visitor's category (LOCAL, TOURIST, VAGRANT), or null for a resident. */
+    /** An ambient visitor's category (LOCAL, TOURIST, VAGRANT), or null for a resident. */
     public String visitor;
     public Activity activity = Activity.HOME;
     public String doing = "";

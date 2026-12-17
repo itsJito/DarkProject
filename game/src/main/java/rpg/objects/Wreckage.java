@@ -377,7 +377,7 @@ public final class Wreckage {
         return n;
     }
 
-    /** One piece mended where it stood (a funded repair, GDD 2.5.4): whole again, its cells back. False if it was not damaged. */
+    /** One piece mended where it stood (a funded repair): whole again, its cells back. False if it was not damaged. */
     public boolean restore(Furniture f) {
         State s = states.remove(f.id);
         if (s == null || s.gone.isEmpty() && !s.wrecked) return false;

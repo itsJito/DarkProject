@@ -3,7 +3,7 @@ package rpg.render;
 import astratto.voxel.VoxModel;
 
 /**
- * The city's melee weapons at 1/64 m (GDD 3.3.2.2: baton, pool cue, baseball bat, knife, axe), each built to its real
+ * The city's melee weapons at 1/64 m (baton, pool cue, baseball bat, knife, axe), each built to its real
  * proportions: an aluminium bat with grip tape and a printed band, a two-piece cue with a brass joint and a chalked tip,
  * an expandable steel baton with a ridged rubber handle, a folding utility knife and a fire axe with a painted head and a
  * fibreglass handle. The models stand along +y with the hand's grip point where a person holds them.

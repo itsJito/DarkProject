@@ -4,7 +4,7 @@ import rpg.item.ItemDef;
 import rpg.item.Items;
 
 /**
- * DevCity's items (GDD 4.4, 7.2): food and drink, first aid, the clinic's supply, the firearms (dark.item.Guns: nine classes,
+ * DevCity's items: food and drink, first aid, the clinic's supply, the firearms (dark.item.Guns: nine classes,
  * three models each) and their ammunition, melee weapons and a grenade, a
  * stash bag, and the parcels carried for errands and illicit work. Registered beside the inherited items so the inventory,
  * the hands and the save system treat them like any other. Clothing is not here: garments are owned instances in the
@@ -48,7 +48,7 @@ public final class CityItems {
     public static final ItemDef PACKAGE = def("package", "Parcel", 0, 0xB08A5A, "A taped parcel to deliver.");
     public static final ItemDef HOT_GOODS = def("hot_goods", "Hot goods", 0, 0x606878, "A box of goods with no paperwork. Someone is waiting for it.");
     public static final ItemDef STASH_BAG = stash();
-    // melee weapons (GDD 7.2): carried in the grid, wielded in the hand
+    // melee weapons: carried in the grid, wielded in the hand
     public static final ItemDef KNIFE = melee("knife", "Knife", 60, ItemDef.Family.DAGGER, rpg.item.Tier.STEEL, 9, 8, 0.8f, 0.85f, ItemDef.DamageType.PIERCE, 1, 2, "A folding utility knife. Quick and quiet.");
     public static final ItemDef BAT = melee("bat", "Baseball Bat", 45, ItemDef.Family.MACE, null, 11, 26, 1.25f, 1.1f, ItemDef.DamageType.BLUNT, 1, 3, "An aluminium baseball bat.");
     public static final ItemDef POOL_CUE = melee("pool_cue", "Pool Cue", 30, ItemDef.Family.MACE, null, 8, 18, 1.4f, 1.0f, ItemDef.DamageType.BLUNT, 1, 4, "A wooden pool cue.");
@@ -75,7 +75,7 @@ public final class CityItems {
         d.speed = 1f;   // the style's timings are the weapon's own
         rpg.combat.MeleeStyle.register(d.id, new rpg.combat.MeleeStyle(light, heavy, pattern, swing, swingPitch, layer, layerPitch, impact, shove, snap));
     }
-    // a throwable explosive (GDD 7.2): a fuse, a blast
+    // a throwable explosive: a fuse, a blast
     public static final ItemDef GRENADE = explosive("grenade", "Grenade", 12000, 0x4A5A30, "A fragmentation grenade. Thrown, it goes off three seconds later wherever it lies.");
     public static final ItemDef STICKY_BOMB = explosive("sticky_bomb", "Sticky Bomb", 16000, 0x5A3A2A, "An adhesive explosive. Thrown, it sticks to the first thing it touches and goes off on its fuse.");
     public static final ItemDef PAINT_KIT = def("paint_kit", "Gun paint kit", 40, 0x5A6A3A, "The Gunstore's refinishing supplies: one is used for each gun repainted.");
@@ -149,7 +149,7 @@ public final class CityItems {
     public static String icon(ItemDef d) { Guns.Model m = Guns.model(d); return m == null ? "weapon_unarmed" : m.icon(); }
     public static Gun gunClass(ItemDef d) { GunStats s = d == null ? null : GUNS.get(d.id); return s == null ? null : s.kind(); }
     /**
-     * A garment as a carried item (GDD 5.2: a garment is one owned instance): taken off a body or out of a container it is
+     * A garment as a carried item (a garment is one owned instance): taken off a body or out of a container it is
      * carried in the pack until put away in a wardrobe, where it joins the collection and can be worn. One definition
      * per catalog line; the instance's own provenance travels on the stack.
      */

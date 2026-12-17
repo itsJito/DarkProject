@@ -12,7 +12,7 @@ import rpg.item.ItemDef;
 import rpg.item.ItemStack;
 
 /**
- * DevCity's damage model (GDD 16.5, gamefixes: no RPG damage arithmetic). A hit takes a share of the victim's health that
+ * DevCity's damage model (gamefixes: no RPG damage arithmetic). A hit takes a share of the victim's health that
  * depends only on what struck them and where - never on levels, skills or dice:
  * <ul>
  * <li>a round to the head kills, whatever fired it;</li>
@@ -36,6 +36,8 @@ public final class Ballistics implements CombatSystem.DamageModel {
     private final Rpg g;
     private final City city;
     public long headshots, torn;
+    /** Fist damage share for the next resolve. -1 = unset. */
+    public float meleeShare = -1;
 
     public Ballistics(Rpg g, City city) { this.g = g; this.city = city; }
 
@@ -62,6 +64,12 @@ public final class Ballistics implements CombatSystem.DamageModel {
             return potential * max * (part == Gore.Part.HEAD ? 1.5f : 1);
         }
         if (proj != null) return potential * CombatMath.HP_SCALE / 40f * max * limb(part);   // anything else thrown or shot
+        // a fistfight action supplies its own health value for this one contact (dark.melee.Rules):
+        // pre-defense share of a full body, a little more to the head, a little less to a limb
+        if (meleeShare >= 0) {
+            float s = meleeShare; meleeShare = -1;
+            return s * max * (part == Gore.Part.HEAD ? 1.25f : part == Gore.Part.TORSO ? 1 : 0.8f);
+        }
         // melee: the weapon's own weight of blow, the fist a light one; heavier to the head
         ItemDef w = a.cs.offHand ? a.off() : a.main();
         float share = w == null || w.natural || w.family == ItemDef.Family.SHIELD ? FIST : w.damage / CombatMath.HP_SCALE / 40f;
@@ -79,7 +87,7 @@ public final class Ballistics implements CombatSystem.DamageModel {
         return switch (p) { case ARM_R, ARM_L -> ARM; case LEG_R, LEG_L -> LEG; default -> 1; };
     }
     /**
-     * The trunk behind body armour (GDD 3.4.5: coverage and condition): the vest actually worn - the player's or a
+     * The trunk behind body armour (coverage and condition): the vest actually worn - the player's or a
      * resident's, the same garment either way - stops most of a handgun round and less of a rifle's, and wears by what it
      * stops. A worn-out vest is worn still, and stops nothing.
      */

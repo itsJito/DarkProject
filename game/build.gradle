@@ -144,8 +144,8 @@ tasks.register('cityAcceptance', JavaExec) {
 // the classpath - written once, so the shards start straight from the compiled classes with no Gradle in between
 tasks.register('cityLauncher') {
     group = 'verification'
-    description = 'Writes build/city-launch.txt (java, JVM arguments, classpath) for tools/city-shards.sh.'
-    dependsOn 'classes'
+    description = 'Writes build/city-launch.txt (java, JVM arguments, classpath) for tools/city-par.sh.'
+    dependsOn 'classes', sourceSets.main.runtimeClasspath
     def launcher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
     def cp = sourceSets.main.runtimeClasspath
     def out = layout.buildDirectory.file('city-launch.txt')

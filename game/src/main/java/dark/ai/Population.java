@@ -22,7 +22,7 @@ public final class Population {
     public static final float EVALUATE_EVERY = 5;
     public static final int PER_EVALUATION = (int) dark.Data.lng("population", "perEvaluation", 3);
     /**
-     * The active targets: by day, by night, and the hard ceiling. GDD 2.4.9's island-wide 30/15/50 left the DevMap's
+     * The active targets: by day, by night, and the hard ceiling.'s island-wide 30/15/50 left the DevMap's
      * streets empty; gamefixes ("the DevMap must not feel like a ghost town") sets them higher, in the data.
      */
     public static final int DAY_TARGET = (int) dark.Data.lng("population", "dayTarget", 72), NIGHT_TARGET = (int) dark.Data.lng("population", "nightTarget", 30), CEILING = (int) dark.Data.lng("population", "ceiling", 110);
@@ -294,7 +294,7 @@ public final class Population {
         return g.vox.sight(p.x, p.eyeY(), p.z, x, y + 1.6f, z) || g.vox.sight(p.x, p.eyeY(), p.z, x, y + 0.4f, z);
     }
 
-    /** Whether a visitor has become part of something (GDD 2.4.9's pinning conditions). */
+    /** Whether a visitor has become part of something ('s pinning conditions). */
     boolean involved(Npc n) { return involvement(n) != null; }
     /** Why a visitor is part of something (null: nothing holds them), for the pin and the checks' diagnostics. */
     public String involvement(Npc n) {

@@ -84,7 +84,7 @@ public final class CounterScreen extends ShopFrame {
         float tx = px + box + 26, tw = pw - box - 26;
         ui.text(ui.body, group(d, diner()).toUpperCase(), tx, y + 34, 12, acc);
         ui.text(ui.mission, d.name, tx, y + 54, 30, Style.TEXT);
-        // the shelf price, and the sales tax added at the till (GDD 2.1.5)
+        // the shelf price, and the sales tax added at the till
         long price = city.stores.quote(store(),city.me,l,1);
         long tax = city.money.tax.sales(price);
         ui.text(ui.money, "$" + String.format("%,d", price), tx, y + 100, 30, Style.CASH);

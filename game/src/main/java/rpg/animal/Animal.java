@@ -14,7 +14,7 @@ import rpg.item.Items;
 import rpg.skill.Skill;
 
 /**
- * One animal (GDD 3.9): an actor like any other - skills, hit points, a body the engine walks and a hitbox that blows
+ * One animal: an actor like any other - skills, hit points, a body the engine walks and a hitbox that blows
  * land on - with a species, a life stage, a sex, needs, a home range, a group, a mother, an owner (or none), the people it
  * knows, and a pregnancy when it has one. Its goals come from the shared animal mind ({@link AnimalMind}); what it is
  * doing and why is kept for the inspector. Dead, it is a carcass: still here, butchered once, eaten by scavengers, gone

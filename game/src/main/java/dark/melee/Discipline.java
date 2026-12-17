@@ -1,6 +1,6 @@
 package dark.melee;
 
-/** The fighting types of GDD 4.18.3: data-driven profiles a resident may hold several of, each at its own proficiency. */
+/** The fighting types: data-driven profiles a resident may hold several of, each at its own proficiency. */
 public enum Discipline {
     UNTRAINED("Untrained Civilian"), STREET("Street Brawler"), BOXER("Boxer"), KICKBOXER("Kickboxer"), MUAY_THAI("Muay Thai Fighter"),
     KARATE("Karate Practitioner"), TAEKWONDO("Taekwondo Practitioner"), WRESTLER("Wrestler"), JUDO("Judo Practitioner"),

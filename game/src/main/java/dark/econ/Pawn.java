@@ -15,7 +15,7 @@ import rpg.item.ItemStack;
 import rpg.item.Items;
 
 /**
- * Appraisal and used goods at the store counter (GDD 4.6.6): the store buys supported goods the player lawfully owns and
+ * Appraisal and used goods at the store counter: the store buys supported goods the player lawfully owns and
  * sells them on from a finite used shelf.
  * <ul>
  * <li>Condition is 0-100 from the item's actual wear; an item with no wear simulation is 100 (wear is never invented).</li>

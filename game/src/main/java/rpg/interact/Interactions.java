@@ -10,7 +10,7 @@ import rpg.Rpg;
 import rpg.actor.Actor;
 
 /**
- * The interaction pipeline (GDD 3.2): acquire the target under the crosshair (raycast first, then a small assist cone,
+ * The interaction pipeline: acquire the target under the crosshair (raycast first, then a small assist cone,
  * line of sight always), build its options, and carry out requests - each with a fresh request id so a repeated input
  * cannot transact twice - revalidating at the commit. Timed work runs here too, for the player and NPCs alike.
  */

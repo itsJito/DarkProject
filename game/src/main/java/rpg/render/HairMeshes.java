@@ -70,7 +70,7 @@ public final class HairMeshes {
     }
 
     /**
-     * The hair on the head itself (head space) for a style of the GDD 1.2.1.2 catalog (0 is Bald), the same catalog for
+     * The hair on the head itself (head space) for a style catalog (0 is Bald), the same catalog for
      * both sexes; long hair falls a little longer on women. What hangs below the jaw comes from {@link #hang}.
      */
     public static Boxes head(boolean female, int style) {
@@ -332,7 +332,7 @@ public final class HairMeshes {
         };
     }
 
-    // ------------------------------------------------------------------ facial hair (GDD 1.2.1.2: sixteen presets, 0 Clean Shaven)
+    // ------------------------------------------------------------------ facial hair (sixteen presets, 0 Clean Shaven)
     /**
      * Facial hair as volume (head space). The 5 O'Clock Shadow is painted, not modelled; moustaches and goatees are small
      * volumes on the face; beards hang from the jaw with their length.

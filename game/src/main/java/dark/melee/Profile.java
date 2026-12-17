@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * A resident's persistent combat profile (GDD 4.18.3): the disciplines they know and how well, their competencies, and
+ * A resident's persistent combat profile: the disciplines they know and how well, their competencies, and
  * their fighting habits. Generated once from the resident's stable id (generator version {@link #VERSION}), so streaming,
  * a reload or a change of clothes never regenerates a different fighter; what training and fights add since is kept on
  * top ({@link #gained}) and saved. Personality decides whether someone fights; this decides how well.

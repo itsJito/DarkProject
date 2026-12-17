@@ -13,7 +13,7 @@ import rpg.ai.Npc;
 import rpg.interact.Result;
 
 /**
- * Social intent (GDD 3.1.7.4): Greet and Antagonize, then Talk, Defuse, Provoke or Leave, and each resident's own
+ * Social intent: Greet and Antagonize, then Talk, Defuse, Provoke or Leave, and each resident's own
  * special (Order, Shop, Request Treatment, Surrender...). A press sends an intent; the resident answers from who they are
  * (their temperament, read from their trait), how they regard the player, what they are doing, what they can see in the
  * player's hands and what has passed between them lately. Nobody turns hostile from one press; nobody knows what they
@@ -119,7 +119,7 @@ public final class Social {
         return l > 0.01f && (dx * fx + dz * fz) / l < -0.3f;
     }
 
-    /** Armed aim at a resident: only the commands a drawn gun makes possible (GDD 3.1.7.2 armed mode). */
+    /** Armed aim at a resident: only the commands a drawn gun makes possible (armed mode). */
     public List<Klasp.Action> armed(Npc n) {
         List<Klasp.Action> l = new ArrayList<>();
         if (police(n)) { l.add(new Klasp.Action(Klasp.Slot.NEGATIVE, "threaten", "Threaten", true, null)); return l; }

@@ -25,9 +25,11 @@ public final class TitleScreen {
     private final String version;
     private boolean loading;
     private int cursor;
+    private float lastX = Float.NaN, lastY;
+    private boolean moved;
     private float fade, clock, slide;
 
-    public TitleScreen(String version) { this.version = version; refresh(); }
+    public TitleScreen(String version) { this.version = version; refresh(); cursor = selected == null ? 1 : 0; }
 
     public void refresh() {
         profiles = Profiles.list();
@@ -45,7 +47,7 @@ public final class TitleScreen {
         return List.of(
                 new Item("CONTINUE", any ? "Pick up as " + selected.name + (selected.first.isBlank() ? "" : " (" + selected.first + " " + selected.last + ")") + "." : "No saved resident yet.", any, () -> { choice = Choice.CONTINUE; click("UI_select"); }),
                 new Item("NEW GAME", room ? "Create a new resident and move to town." : "All " + Profiles.MAX + " save slots are in use. Delete one under Load Game.", room, () -> { choice = Choice.NEW; click("NewProfileButton"); }),
-                new Item("LOAD GAME", profiles.isEmpty() ? "No saved residents." : "Choose one of your saved residents.", !profiles.isEmpty(), () -> { loading = true; cursor = 0; click("UIbutton1"); }),
+                new Item("LOAD GAME", profiles.isEmpty() ? "No saved residents." : "Choose one of your saved residents.", !profiles.isEmpty(), () -> { loading = true; cursor = Math.max(0, profiles.indexOf(selected)); click("UIbutton1"); }),
                 new Item("SETTINGS", "Display, sound, controls and accessibility.", true, () -> { settings.run(); click("UIbutton1"); }),
                 new Item("QUIT", "Leave the game.", true, () -> choice = Choice.QUIT));
     }
@@ -54,7 +56,9 @@ public final class TitleScreen {
 
     public void draw(Ui2D ui, int w, int h, float dt, boolean enter, boolean escape, boolean up, boolean down, boolean delete) {
         ui.consumed = false;
-        if (deletion != null && deletion.isDone()) { deletion.join(); deletion = null; confirmDelete = null; refresh(); if (profiles.isEmpty()) loading = false; }
+        moved = !up && !down && !enter && !delete && !Float.isNaN(lastX) && (ui.mx != lastX || ui.my != lastY);
+        lastX = ui.mx; lastY = ui.my;
+        if (deletion != null && deletion.isDone()) { deletion.join(); deletion = null; confirmDelete = null; refresh(); if (profiles.isEmpty()) { loading = false; cursor = 1; } else cursor = Math.min(cursor, profiles.size() - 1); }
         fade = Math.min(1, fade + dt * 1.6f);
         clock += dt;
         backdrop(ui, w, h, clock, fade);
@@ -74,12 +78,12 @@ public final class TitleScreen {
             ui.rect(x, top + slide, 4, rowH - 6, Style.fade(Style.ACCENT, fade));
             for (int i = 0; i < items.size(); i++) {
                 Item it = items.get(i);
-                if (ui.hover(x, y, mw, rowH - 6)) cursor = i;
+                if (moved && ui.hover(x, y, mw, rowH - 6)) cursor = i;
                 boolean lit = cursor == i;
                 float ts = 26, off = lit ? 14 : 0;
                 int col = !it.enabled() ? Style.FAINT : lit ? Style.TEXT : 0xFFC8CCD0;
                 ui.text(lit ? ui.menuHover : ui.menu, it.label(), x + 22 + off, y + (rowH - 6 - ts * 1.2f) / 2, ts, Style.fade(col, fade));
-                if ((it.enabled() && ui.clicked(x, y, mw, rowH - 6)) || enter && lit && it.enabled()) it.run().run();
+                if ((it.enabled() && ui.clicked(x, y, mw, rowH - 6)) || enter && lit && it.enabled()) { cursor = i; it.run().run(); break; }
                 y += rowH;
             }
             ui.rect(x, y + 6, mw, 1, Style.fade(0x40FFFFFF, fade));
@@ -100,7 +104,7 @@ public final class TitleScreen {
         float y = y0, lw = Math.min(760, mw + 240);
         for (int i = 0; i < profiles.size(); i++) {
             Profile p = profiles.get(i);
-            if (ui.hover(x, y, lw, rowH + 10)) cursor = i;
+            if (moved && ui.hover(x, y, lw, rowH + 10)) cursor = i;
             boolean lit = cursor == i;
             if (Style.row(ui, p.name.toUpperCase(), x, y, lw, rowH + 10, lit, true) || enter && lit) { selected = p; choice = Choice.CONTINUE; click("UI_select"); return; }
             String sub = (p.first.isBlank() ? "" : p.first + " " + p.last + "    ") + (p.hasSave() ? "Played " + Profiles.duration(p.playSeconds) + ", " + ago(p.lastPlayed) : "Not yet played");
@@ -108,7 +112,7 @@ public final class TitleScreen {
             if (lit && delete) { confirmDelete = p; click("UIbutton2"); }
             y += rowH + 16;
         }
-        if (ui.hover(x, y, lw, rowH - 6)) cursor = profiles.size();
+        if (moved && ui.hover(x, y, lw, rowH - 6)) cursor = profiles.size();
         if (Style.row(ui, "BACK", x, y, lw, rowH - 6, cursor == profiles.size(), true) || enter && cursor == profiles.size() || escape) { loading = false; cursor = 2; click("UIbutton1"); }
         y += rowH + 12;
         ui.text("Enter to load.  Delete to remove the selected resident.", x + 18, y, 15, Style.DIM);

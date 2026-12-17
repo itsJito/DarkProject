@@ -7,7 +7,7 @@ import rpg.ai.Npc;
 import rpg.objects.Door;
 
 /**
- * The cell block's daily routine (GDD 6.4: guards, common space, a separate prison routine). The cell doors are the
+ * The cell block's daily routine (guards, common space, a separate prison routine). The cell doors are the
  * facility's, not the prisoner's: from unlock in the morning until lights-out they stand open, so an inmate can walk to
  * the mess, the workshop, the bunk, the other inmates - and to the facility's designed way out. At lights-out the guards
  * call everyone in; an inmate still out after the grace period is walked back to their cell, and the doors lock until

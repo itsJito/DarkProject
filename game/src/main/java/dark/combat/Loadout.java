@@ -15,14 +15,14 @@ import rpg.item.ItemStack;
 import rpg.objects.Container;
 
 /**
- * The carried firearms (GDD 7.2, 13.2): a hard limit of two concealed handguns and two long guns, held in the resident's
+ * The carried firearms: a hard limit of two concealed handguns and two long guns, held in the resident's
  * holster (a carried container nobody can see into) or in the hand when drawn - never in the ordinary pack. Every gun
  * keeps its serial (origin), its owner and where it is registered: a gun bought is the buyer's, registered to the
  * Gunstore Locker; a gun picked up from someone else stays theirs. Guns beyond the four live in a locker. Role-issued guns
  * are the organisation's and are recalled when the role ends.
  */
 public final class Loadout {
-    /** The condition of the body armour worn (0-100; 0 with none): the vest itself keeps it (GDD 3.2: armour is an item). */
+    /** The condition of the body armour worn (0-100; 0 with none): the vest itself keeps it (armour is an item). */
     public float armor() { var v = city.wardrobe.armour(g.player); return v == null ? 0 : v.condition; }
 
     private final Rpg g;
@@ -210,7 +210,7 @@ public final class Loadout {
         g.combat.sheathe(p, !p.sheathed);
     }
     /**
-     * Puts a melee weapon (and anything in the off hand) away into the pack (GDD 3.2: an active melee item is in an
+     * Puts a melee weapon (and anything in the off hand) away into the pack (an active melee item is in an
      * equipment slot; put away, its place is the inventory grid again): the hands are then bare, relaxed fists.
      */
     public void unwield(Player p) {
@@ -345,7 +345,7 @@ public final class Loadout {
         return new int[]{owned, lost, bags};
     }
 
-    // ------------------------------------------------------------------ dropping from the selector (GDD 3.1.3.1)
+    // ------------------------------------------------------------------ dropping from the selector
     /** An owned gun left in the world: where it was dropped (a last-known marker, never live tracking). */
     public record Dropped(long origin, String name, float x, float z, double at) {}
     /** The owned guns the player has dropped and not yet reclaimed, by serial. */

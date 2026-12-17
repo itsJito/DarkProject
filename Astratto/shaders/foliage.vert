@@ -30,7 +30,9 @@ void main() {
     vec2 dir = strength > 1e-3 ? uWind.xy / strength : vec2(1.0, 0.0);
     float ph = iRot.z + dot(root.xz, dir) * 0.35;
     float wave = sin(uWind.z * 1.9 - ph) * 0.6 + sin(uWind.z * 4.3 - ph * 1.7 + root.x) * 0.25 + sin(uWind.z * 8.1 + iRot.z * 5.0 + p.y * 5.0) * 0.15;
-    vec2 off = dir * sway * (strength * 0.020 * (1.0 + 0.5 * uWind.w) + wave * (0.012 + strength * 0.010));
+    // Wind already includes gust speed. Limit bending in gales and pin roots in still air.
+    float bend = 0.40 * (1.0 - exp(-strength * 0.063));
+    vec2 off = dir * sway * bend * (1.0 + wave * 0.52);
     // anything wading through bends what it touches over, away from itself. (1.1: the whole plant leans one way, from
     // its root. 1.2: the pushes are summed and capped, so a body and the trail point it has just left never fold a plant
     // twice.) (1.3, the game's 0.3.4: plants looked stretched when bumped or stood in) the lean used to be a sideways

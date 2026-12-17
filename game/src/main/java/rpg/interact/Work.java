@@ -4,7 +4,7 @@ import java.util.function.Supplier;
 import rpg.actor.Actor;
 
 /**
- * A deferred action (GDD 3.2): gathering, crafting, lockpicking. It has a clearly defined commit point - the end of its
+ * A deferred action: gathering, crafting, lockpicking. It has a clearly defined commit point - the end of its
  * duration - before which nothing durable changes; moving away, being hit or losing the target interrupts it with
  * nothing spent. A repeating work starts again after each commit while it stays valid (continuous gathering).
  */

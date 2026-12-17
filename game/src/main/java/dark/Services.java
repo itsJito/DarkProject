@@ -24,7 +24,7 @@ import rpg.objects.Furniture;
 import rpg.ui.Dialog;
 
 /**
- * DevCity's contextual interactions (GDD 13.2): one dispatcher binds every service point to the furniture the map put
+ * DevCity's contextual interactions: one dispatcher binds every service point to the furniture the map put
  * there - the ATMs, the notice board, the shop counters and shelves, the gun counter and the lockers, the wardrobes and the
  * home management, the fitting room, the salon chair and the tattoo counter, the storefront's books, the jail's mess table
  * and hatch - and builds every resident's conversation. Each opens one reusable list (the inherited dialogue box); every
@@ -63,7 +63,7 @@ public final class Services {
         bind("plaza/Notice board", "Read the notice board", null, this::noticeBoard);
         bind("store/Store counter", "Buy something", () -> staffedOr("store"), () -> shop("store"));
         bind("diner/Diner counter", "Order food", () -> staffedOr("diner"), () -> shop("diner"));
-        // the shelves can be pocketed from, the till emptied: real store losses, seen or not (GDD A04, A12)
+        // the shelves can be pocketed from, the till emptied: real store losses, seen or not (A04, A12)
         for (var e : CityFixtures.FURNITURE.entrySet()) if (e.getKey().startsWith("store/Store shelves")) e.getValue().service = new Svc("Pocket something (steal)", () -> city.stores.get("store").stock("sandwich") + city.stores.get("store").stock("soda") > 0 ? null : "The shelf is bare.", () -> shoplift("store"));
         Furniture till = CityFixtures.FURNITURE.get("store/Store counter");
         if (till != null) till.service = new Register(till.service, "store");
@@ -335,7 +335,7 @@ public final class Services {
     }
 
     // ------------------------------------------------------------------ shops
-    // KLASP's specials open the same counters a staffed service point does (one commerce path, GDD 3.1.7.1)
+    // KLASP's specials open the same counters a staffed service point does (one commerce path)
     public void openStore(String storeId) { shop(storeId); }
     public void openGunCounter() { gunCounter(); }
     public void openClothes() { clothes(false); }
@@ -373,7 +373,7 @@ public final class Services {
         g.state.commit("Purchase", city.me, 0, DevCity.CITY, 0, n + " " + l.name() + " at " + s.name + " $" + total);
         return null;
     }
-    /** (GDD 4.6.6) the store's appraisal: each thing carried, its condition and the store's offer, or why there is none. */
+    /** the store's appraisal: each thing carried, its condition and the store's offer, or why there is none. */
     void pawnCounter() {
         var P = city.pawn;
         java.util.List<String> labels = new java.util.ArrayList<>(); java.util.List<Runnable> acts = new java.util.ArrayList<>();
@@ -408,9 +408,9 @@ public final class Services {
         open(d);
     }
     void gunCounter() {
-        // a temporary local restriction after a significant incident (GDD 6.1): the gun counter closes for a while
+        // a temporary local restriction after a significant incident: the gun counter closes for a while
         if (city.enforcement.restricted("gunstore")) { open(new Dialog("Gunstore", "Closed by police order after a serious incident. Try again in a couple of hours.").closeChoice("OK", () -> {})); return; }
-        // the Gunstore's own screen (GDD 7.4): buy, ammunition, modify and finish
+        // the Gunstore's own screen: buy, ammunition, modify and finish
         if (g.ui != null) g.ui.openScreen(new dark.ui.GunstoreScreen(g));
     }
     void gunLocker(rpg.objects.Container locker, String title) {
@@ -485,7 +485,7 @@ public final class Services {
         if (sh == u && (city.market.carried() > 0 || city.market.stored() > 0)) { packageLocker(u); return; }
         gunLocker(u.locker, u.name + " storage locker");
     }
-    /** The safehouse locker's package shelf (GDD 14.5): store or take packages, the locker's capacity shown; then the rest. */
+    /** The safehouse locker's package shelf: store or take packages, the locker's capacity shown; then the rest. */
     void packageLocker(Leases.Unit u) {
         var mk = city.market;
         Dialog d = new Dialog(u.name + " storage locker", "Packages stored: " + mk.stored() + " / " + mk.storageCapacity + ". Carried: " + mk.carried() + " / " + mk.capacityNow() + ".");
@@ -499,7 +499,7 @@ public final class Services {
         open(d);
     }
 
-    // ------------------------------------------------------------------ the market (GDD 14.4): one vendor panel
+    // ------------------------------------------------------------------ the market: one vendor panel
     /** A dealer's panel: each commodity's price to buy and to sell, their stock, what you carry and can carry, your cash. */
     void trade(dark.econ.Market.Dealer dl) {
         var mk = city.market;
@@ -547,7 +547,7 @@ public final class Services {
         d.choice("Cancel", () -> trade(dl));
         open(d);
     }
-    /** The phone's market view (GDD 14.8): reference values, the quotes you've seen (with times), contacts, events, results. */
+    /** The phone's market view: reference values, the quotes you've seen (with times), contacts, events, results. */
     void marketView() {
         var mk = city.market;
         StringBuilder b = new StringBuilder();
@@ -577,7 +577,7 @@ public final class Services {
         open(d);
     }
     /**
-     * The staff and members' doors (GDD 20.2 access zones): each locked door names who it lets through. A refusal says
+     * The staff and members' doors (access zones): each locked door names who it lets through. A refusal says
      * whose door it is, so a closed door is a fact about the place rather than a dead end.
      */
     void doorAccess() {
@@ -612,7 +612,7 @@ public final class Services {
         city.needs.hunger = Math.max(0, city.needs.hunger - 0.4f);
         city.say("You eat the jail food. It's filling, at least.");
     }
-    /** The prison's designed way out (GDD 6.4): workshop duty gets an inmate near the cart that leaves by the loading door. */
+    /** The prison's designed way out: workshop duty gets an inmate near the cart that leaves by the loading door. */
     void laundry() {
         boolean duty = city.law.laborSessions > 0;
         Dialog d = new Dialog("Laundry cart", duty ? "The cart goes out through the loading door when it's full. Hiding under the sheets would take nerve - if the guard checks it, more time is added." : "Only inmates on workshop duty are let near the cart. Work a session in the workshop first.");
@@ -717,7 +717,7 @@ public final class Services {
         d.choice("Helper: stand down", () -> result(city.roles.command("dismiss", 0, null), "Your helper stands down."));
     }
     /**
-     * The Union Hall's reception desk (GDD 2.2.5): the treasury as members see it, the agreement's terms, and the
+     * The Union Hall's reception desk: the treasury as members see it, the agreement's terms, and the
      * member's own standing. Representation and collective action are coordinated through the officers' missions.
      */
     void unionDesk() {
@@ -749,8 +749,8 @@ public final class Services {
         say("Union notice board", "THE UNION - DevCity and DevTown. Every worker deserves fair pay. Members earn 5% more gross on eligible work, funded by the employer. No dues. Ask the steward at the desk about joining - you'll need a job first.");
     }
 
-    // ------------------------------------------------------------------ the phone (GDD 13.2): one list, read-only finances, no teleports
-    /** The phone (GDD 13.6): the active device comes out, unless it can't now (combat, pursuit, custody). */
+    // ------------------------------------------------------------------ the phone: one list, read-only finances, no teleports
+    /** The phone: the active device comes out, unless it can't now (combat, pursuit, custody). */
     public void phone() {
         if (g.ui != null && g.ui.screen instanceof dark.ui.PhoneScreen) {
             if (g.ui.win==rpg.ui.Hud.Win.SCREEN) return;
@@ -764,7 +764,7 @@ public final class Services {
     }
     void back(Dialog d) { d.choice("Back", this::phone); }
 
-    /** The electronics counter (GDD 13.6.1): the three phones at their prices; a new one is bought, the old one kept. */
+    /** The electronics counter: the three phones at their prices; a new one is bought, the old one kept. */
     void electronics() {
         var ph = city.phone;
         Dialog d = new Dialog("Electronics", "Phones. Your current phone stays yours; switch devices in Settings.");
@@ -781,7 +781,7 @@ public final class Services {
     }
 
     /**
-     * The Legal panel (GDD 6.1): what the resident has been told - their warrants, the fines they owe (payable from Checking,
+     * The Legal panel: what the resident has been told - their warrants, the fines they owe (payable from Checking,
      * a legal payment), the history of their cases, where officers are known to be searching, and each district's Heat in
      * words. Hidden evidence, undiscovered incidents and officers' positions never appear. An officer also sees the
      * department's open cases (authorised access).
@@ -827,7 +827,7 @@ public final class Services {
         back(d); open(d);
     }
     /**
-     * (GDD 4.6.6) net worth, as an estimate: cash carried, Checking and Savings, the fixed price of each title held, less
+     * net worth, as an estimate: cash carried, Checking and Savings, the fixed price of each title held, less
      * Bills owed and outstanding fines. Leases, issued equipment, stolen goods and other people's money are not counted;
      * unpriced personal items count as nothing. It can be negative.
      */
@@ -844,7 +844,7 @@ public final class Services {
         Dialog d = new Dialog("Finances (read-only: transfers are at an ATM)", "Cash $" + m.pocketOf(me) + " / $" + m.pocketMax + "   Checking $" + m.checkingOf(me) + " / $" + m.checkingCap(me)
                 + "   Savings " + (m.savingsUnlocked(me) ? "$" + m.savingsOf(me) : "locked") + "   Earned so far $" + m.earned(me)
                 + "   Income tax withheld $" + m.taxWithheld + "   Sales tax paid $" + m.salesTaxPaid);
-        // (GDD 2.1.5) each wage: base pay, the Union adjustment, gross, the 6% withheld, net and its payment status
+        // each wage: base pay, the Union adjustment, gross, the 6% withheld, net and its payment status
         for (int i = m.receipts.size() - 1, k = 0; i >= 0 && k < 5; i--, k++) {
             var w = m.receipts.get(i);
             d.choice(w.reason() + ": base $" + w.base() + (w.union() > 0 ? " + Union $" + w.union() : "") + " = $" + (w.base() + w.union()) + " gross, $" + w.tax() + " tax, $" + w.net() + " net (" + w.status() + ")", this::finances);
@@ -860,7 +860,7 @@ public final class Services {
             shown++;
         }
         for (Leases.Unit u : city.leases.leasedBy(me)) if (!u.owned(me)) d.choice("Rent: " + u.name + " $" + u.rent + " due " + Leases.clock(u.due), this::finances);
-        // (GDD 4.6.6) Bills per owned lot: owed, overdue, next due and its breakdown
+        // Bills per owned lot: owed, overdue, next due and its breakdown
         for (Leases.Unit u : city.leases.ownedBy(me)) {
             long owed = city.bills.outstanding(me, u.id);
             boolean late = city.bills.unpaid(u.id).stream().anyMatch(b -> b.overdue && b.payer == me);
@@ -895,7 +895,7 @@ public final class Services {
         }
         if (city.roles.has(city.me, Roles.Role.LAW_ENFORCEMENT)) for (var cs : city.law.cases) if (cs.open() && cs.suspect != city.me) d.choice("Open case " + cs.id + ": " + g.nameOf(cs.suspect) + " - " + String.join(", ", cs.charges), this::duty);
         if (city.roles.has(city.me, Roles.Role.LAW_ENFORCEMENT)) {
-            // (GDD 2.1.5) the department's actual budget, as its staff see it; the public receipts for its senior officers
+            // the department's actual budget, as its staff see it; the public receipts for its senior officers
             var tx = city.money.tax;
             d.choice("Department budget: $" + city.ledger.balance(dark.econ.Tax.POLICE) + " (tax allocations $" + tx.allocatedPolice + " to date, outside appropriations as needed)", this::duty);
             if (city.roles.record(city.me, Roles.Role.LAW_ENFORCEMENT).rank >= 3)
@@ -944,7 +944,7 @@ public final class Services {
             case "grace" -> d.choice("Heard any gossip?", () -> { city.roles.discover(city.me, "illicit_work", "Grace's gossip"); g.ai.say(n, "That Kip boy in the alley behind the restaurant? Pays cash for 'deliveries'. Nothing good, mark my words."); });
             default -> { }
         }
-        // a market contact (GDD 14): the introduction in person, then business
+        // a market contact: the introduction in person, then business
         var dealer = city.market.dealerFor(n);
         if (dealer != null && dealer.revealed) {
             if (!dealer.discovered) d.choice("Heard you might have something for sale.", () -> { String why = city.market.introduce(dealer); if (why != null) g.ai.say(n, why.startsWith("They don't") ? "Don't know you. Keep walking." : why); else { g.ai.say(n, "Keep it quiet and we'll get along. Come find me when I'm around."); trade(dealer); } });
@@ -1037,7 +1037,7 @@ public final class Services {
             r.closeChoice("Never mind.", () -> {});
             open(r);
         });
-        // (GDD 4.6.6) titles for sale at a fixed price, the Bills on owned property, and selling a title back
+        // titles for sale at a fixed price, the Bills on owned property, and selling a title back
         if (!L.forSale().isEmpty()) d.choice("I'm interested in buying a property.", () -> {
             Dialog r = new Dialog("Property for sale", "A fixed price, paid from Checking, no tax. Owners pay no rent, only the lot's Bills.");
             for (Leases.Unit u : L.forSale()) r.choice(u.name + " - $" + u.price + " (Bills $" + city.bills.periodTotal(u.lot) + " every " + days(city.bills.cycle) + ")", () -> result(L.buy(u), "The title to " + u.name + " is yours."));

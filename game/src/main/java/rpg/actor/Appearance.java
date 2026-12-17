@@ -3,10 +3,10 @@ package rpg.actor;
 import java.util.Random;
 
 /**
- * A human's look (GDD 2.1, the creator's fields and limits): sex, one of three body silhouettes, one of twelve realistic
+ * A human's look (the creator's fields and limits): sex, one of three body silhouettes, one of twelve realistic
  * skin tones, one of twenty hairstyles per sex, one of twenty facial-hair presets, twenty cosmetic tops, twenty legs and
  * twenty shoes, with ten natural hair colours (shared by head and facial hair) and twenty-four garment colours. The
- * numbers stored are the GDD's stable selection ids, from zero. Purely cosmetic: nothing here touches a skill, an
+ * numbers stored are the stable selection ids, from zero. Purely cosmetic: nothing here touches a skill, an
  * attribute, an equipment slot or the rules.
  */
 public final class Appearance {
@@ -22,28 +22,28 @@ public final class Appearance {
 
     public boolean female;
     /**
-     * (DarkProject) Accessories and tattoos, painted over the figure by the minimal overlay in Skin (GDD 4.4): a cap, dark
+     * (DarkProject) Accessories and tattoos, painted over the figure by the minimal overlay in Skin: a cap, dark
      * glasses, a chain at the neck (0 none, else worn), and the tattoos owned (a bit per design, dark.life.Wardrobe.TATTOOS).
      */
     public int hat, glasses, neck, tattoos;
-    /** (DarkProject, GDD 4.12.7) scars a fight left, a bit per mark (1 brow, 2 cheek, 4 chin): earned, never chosen. */
+    /** (DarkProject) scars a fight left, a bit per mark (1 brow, 2 cheek, 4 chin): earned, never chosen. */
     public int scars;
     /**
-     * (GDD 1.2.1.2) The mask worn: its own slot, independent of headwear and eyewear (0 none, MASK_BALACLAVA covering the
+     * The mask worn: its own slot, independent of headwear and eyewear (0 none, MASK_BALACLAVA covering the
      * head but the eyes, MASK_BANDANA the face from the nose down) and its colour.
      */
     public int mask, maskColor;
     public static final int MASKS = 3, MASK_BALACLAVA = 1, MASK_BANDANA = 2;
     /** The outer garment's style (OUTER_*) and colour. */
     public int outer, outerColor;
-    /** (DarkProject, GDD 2.1.1) Empty clothing slots, drawn as the base body in its underwear: 1 top, 2 bottom, 4 footwear. */
+    /** (DarkProject) Empty clothing slots, drawn as the base body in its underwear: 1 top, 2 bottom, 4 footwear. */
     public int bare;
     public static final int BARE_TOP = 1, BARE_LEGS = 2, BARE_FEET = 4;
     public int bodyType = MASCULINE, skin = 3, hair = 1, hairColor = 2, beard = 0, beardColor = 2, top = 0, topColor = 16, bottom = 0, bottomColor = 9, shoes = 0, shoesColor = 16, eyeColor = 1;
 
     /** Twelve realistic skin tones, light to deep (their own catalog; never garment colours). */
     public static final int[] SKIN = {0xF6D9C4, 0xF1C9A5, 0xE8B58E, 0xDDA27A, 0xD09068, 0xC07E58, 0xAD6B47, 0x98593A, 0x82492F, 0x6C3B26, 0x56301F, 0x412519};
-    /** H01-H10: the ten natural hair colours (GDD 2.1 reference swatches). */
+    /** H01-H10: the ten natural hair colours (reference swatches). */
     public static final int[] HAIR = {0x342A26, 0x39271F, 0x68452E, 0x9B7451, 0x79402D, 0x8D3723, 0xBE6030, 0xCE9464, 0xAA9167, 0xE4C78F};
     /** The sole authored creator starting point; randomisation remains optional. */
     public static Appearance henric() {
@@ -58,7 +58,7 @@ public final class Appearance {
     /** The colour a look saved before eyes could be chosen had (it followed from skin, hair and top). */
     private static int oldEyes(int skin, int hairColor, int top) { return new int[]{1, 2, 5, 4, 6}[Math.floorMod(skin * 3 + hairColor + top, 5)]; }
     public static final String[] HAIR_NAMES = {"Black", "Dark Brown", "Medium Brown", "Light Brown", "Chestnut", "Auburn", "Natural Red", "Strawberry Blonde", "Dark Blonde", "Light Blonde"};
-    /** C01-C24: the twenty-four starting-clothes colours (GDD 2.1 reference swatches). */
+    /** C01-C24: the twenty-four starting-clothes colours (reference swatches). */
     public static final int[] PALETTE = {0xD12C36, 0xF08424, 0xEAD43A, 0x9ACF34, 0x278B49, 0x707837, 0x1A827B, 0x35BEDA, 0x3570D6, 0x283B7B, 0x793DAF, 0xB69EE3,
             0xC83F9F, 0xEF97C3, 0xED6C5C, 0x7E2A45, 0x73442F, 0xAD5331, 0xC9A12D, 0xC69A6D, 0xD8C4A3, 0x898C92, 0xF4F2E8, 0x1B1C20};
     public static final String[] COLOR_NAMES = {"Red", "Orange", "Yellow", "Lime", "Green", "Olive", "Teal", "Cyan", "Blue", "Navy", "Purple", "Lavender",
@@ -69,10 +69,10 @@ public final class Appearance {
     public static String[] bodyNames(boolean female) { return female ? BODY_NAMES_FEMALE : BODY_NAMES; }
     public String bodyName() { return bodyNames(female)[Math.floorMod(bodyType, BODY_TYPES)]; }
 
-    /** GDD 1.2.1.2: the hairstyle catalog, the same for every resident (0 Bald is the default). */
+    /** the hairstyle catalog, the same for every resident (0 Bald is the default). */
     public static final String[] HAIRSTYLE_NAMES = {"Bald", "Clipped Short", "Combed Back", "Combed Forward", "Conservative Part", "Corn Rows",
             "Curly Short", "Fade", "Flat Top", "Long and Straight", "Long and Wavy", "Medium Dreads", "Messy", "Pompadour", "Ponytail", "Small Afro"};
-    /** GDD 1.2.1.2: the facial-hair catalog (0 Clean Shaven is the default). */
+    /** the facial-hair catalog (0 Clean Shaven is the default). */
     public static final String[] BEARD_NAMES = {"Clean Shaven", "5 O'Clock Shadow", "Balbo", "Chevron", "Chin Strap", "Full Beard", "Full Goatee",
             "Handlebar Mustache", "Hollywoodian", "Horseshoe", "Long Beard", "Mutton Chops", "Pencil Mustache", "Short Goatee", "Soul Patch", "Trimmed Beard"};
     public String hairName() { return HAIRSTYLE_NAMES[Math.floorMod(hair, HAIRSTYLES)]; }
@@ -176,7 +176,7 @@ public final class Appearance {
     }
 
     /**
-     * (GDD 13 migration) Looks saved before the 1.2.1.2 catalogs (twenty styles each, no mask slot) map explicitly onto
+     * (migration) Looks saved before the 1.2.1.2 catalogs (twenty styles each, no mask slot) map explicitly onto
      * the nearest catalog entry; the missing mask slot is empty and unknown facial hair is Clean Shaven.
      */
     private static final int[] LEGACY_HAIR = {0, 1, 1, 12, 2, 6, 4, 3, 3, 14, 14, 12, 9, 10, 14, 14, 14, 11, 7, 13};

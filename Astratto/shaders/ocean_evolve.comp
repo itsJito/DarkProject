@@ -1,0 +1,30 @@
+#version 450 core
+// 2.16: the spectrum at this time, as four packed complex fields per cascade (two real fields in each):
+// A = (Dx + i Dy, Dz + i dDx/dz), B = (dDy/dx + i dDy/dz, dDx/dx + i dDz/dz)
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(rgba32f, binding = 0) readonly uniform image2DArray uH0;
+layout(rgba32f, binding = 1) writeonly uniform image2DArray uA;
+layout(rgba32f, binding = 2) writeonly uniform image2DArray uB;
+uniform int uN;
+uniform vec4 uCascadeL;
+uniform float uT;
+vec2 cmul(vec2 a, vec2 b) { return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+vec2 pack2(vec2 a, vec2 b) { return vec2(a.x - b.y, a.y + b.x); }   // a + i b
+void main() {
+    ivec3 id = ivec3(gl_GlobalInvocationID);
+    if (id.x >= uN || id.y >= uN) return;
+    float dk = 6.28318530718 / uCascadeL[id.z];
+    vec2 k = (vec2(id.xy) - float(uN / 2)) * dk;
+    float kl = max(length(k), 1e-4);
+    vec4 h0 = imageLoad(uH0, id);
+    float w = sqrt(9.81 * kl) * uT;
+    // The inverse FFT uses +kx. Negative temporal phase travels with the wind.
+    vec2 e = vec2(cos(w), -sin(w));
+    vec2 h = cmul(h0.xy, e) + cmul(h0.zw, vec2(e.x, -e.y));
+    vec2 ih = vec2(-h.y, h.x);
+    vec2 dx = ih * k.x / kl, dz = ih * k.y / kl;
+    vec2 dyx = ih * k.x, dyz = ih * k.y;
+    vec2 dxx = -h * k.x * k.x / kl, dzz = -h * k.y * k.y / kl, dxz = -h * k.x * k.y / kl;
+    imageStore(uA, id, vec4(pack2(dx, h), pack2(dz, dxz)));
+    imageStore(uB, id, vec4(pack2(dyx, dyz), pack2(dxx, dzz)));
+}

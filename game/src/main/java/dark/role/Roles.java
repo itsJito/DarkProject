@@ -14,7 +14,7 @@ import rpg.Rpg;
 import rpg.ai.Npc;
 
 /**
- * Memberships and employment agreements (GDD 2.2). A resident has a stable identity, zero or more faction memberships
+ * Memberships and employment agreements. A resident has a stable identity, zero or more faction memberships
  * and zero or more employment agreements - independent records; an unaffiliated resident is simply a Citizen, with no
  * record. DevCity has exactly three joinable organisations - Law Enforcement, the Union and the Italian Mafia - each a
  * five-tier ladder; independent crime and employment need no enrolment. Several memberships may be held at once when the
@@ -34,7 +34,7 @@ public final class Roles {
         /**
          * A saved name, including the names older builds wrote. Organisations DevCity no longer has (the street gang,
          * the Yakuza) are retired: null, so their memberships are dropped on load without granting a replacement rank
-         * (GDD 5.2.11 S02).
+         * (S02).
          */
         public static Role parse(String name) {
             if (name == null) return null;
@@ -558,7 +558,7 @@ public final class Roles {
      * Sets the Family's one local-control marker (2.4.2: a marker, not ownership - nobody's property, money or home
      * changes hands). The Boss's priority; the Union never claims territory.
      */
-    // ------------------------------------------------------------------ the Union's work (GDD 2.2.5)
+    // ------------------------------------------------------------------ the Union's work
     /** A work stoppage: the employer it is against, the willing members who walked out, and when it lapses. */
     public static final class Stoppage {
         public final String store; public final List<Long> participants = new ArrayList<>(); public double until; public final long event; public long by;
@@ -627,7 +627,7 @@ public final class Roles {
      * and the shop serves as long as someone is behind the counter. It ends when the wages are paid or it lapses.
      */
     public String callStoppage(String storeId) { return callStoppage(storeId, city.me); }
-    /** The same, called by whoever leads the Union (the player, or the resident who holds the post: GDD 4.9.2). */
+    /** The same, called by whoever leads the Union (the player, or the resident who holds the post). */
     public String callStoppage(String storeId, long by) {
         if (!can(by, Role.UNION, "collective_action")) return "Only the Union President calls a stoppage.";
         if (stoppage != null) return "A stoppage is already under way.";

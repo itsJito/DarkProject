@@ -5,7 +5,7 @@ import java.util.Map;
 
 /**
  * Items in one place: a definition, how many, and their legal state - who owns them (an entity id, 0 = whoever holds
- * them) and whether they were stolen (GDD 3.5, 3.8: ownership and provenance travel with the item). Clean stacks of the
+ * them) and whether they were stolen (ownership and provenance travel with the item). Clean stacks of the
  * same definition merge only when their owner agrees; stolen stacks of one definition merge whoever they were taken
  * from (gamefixes), and the stack keeps a ledger of its victims so a confiscation still returns each unit to the one it
  * was taken from. Stolen gold is the exception: coins carry no mark, so taken coins are simply coins. A container item
@@ -27,7 +27,7 @@ public final class ItemStack {
     /** (0.3.7) How worn a tool is (0 new .. 1 spent): a lockpick's strain, carried between locks until it snaps. */
     public float wear;
     /** A signed bounty scroll names a reported case, its subject and the last location known to the police. */
-    /** (DarkProject) An individual firearm's state (GDD 7.4): fitted attachments, upgrade level and finish by slot; null when none. */
+    /** (DarkProject) An individual firearm's state: fitted attachments, upgrade level and finish by slot; null when none. */
     public java.util.Map<String, String> mods;
     /** A stolen stack merged from several victims: who each unit was taken from, oldest first (null: all the owner's). */
     private LinkedHashMap<Long, Integer> ledger;

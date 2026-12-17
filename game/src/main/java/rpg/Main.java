@@ -23,7 +23,7 @@ import static org.lwjgl.glfw.GLFW.*;
  * DarkProject on the Astratto Engine: create a resident, then live in DevCity.
  * <pre>
  *   ./gradlew run              the front menu and character creator, then DevCity
- *   ./gradlew cityAcceptance   off-screen: DevCity's acceptance checks (GDD 11.1), scripted through the real systems, with screenshots
+ *./gradlew cityAcceptance off-screen: DevCity's acceptance checks, scripted through the real systems, with screenshots
  *   ./gradlew bench            frame times over a fixed DevCity tour
  * </pre>
  * Default controls (remappable): WASD walk, Shift sprint, Space jump, mouse look, LMB fire / attack, RMB aim, R reload,
@@ -355,11 +355,10 @@ public final class Main {
             it.mainDown = !free && mainArmed && hud.win != Hud.Win.SCREEN;
             it.offDown = !free && offArmed && hud.win != Hud.Win.SCREEN;
             {
-                // KLASP: the aim button held with nothing drawn targets a resident; the attack button pressed while locked is
-                // an explicit draw, swallowed until it is let go (it never greets, strikes or fires on the same press)
+                // aim with nothing drawn = target someone. attack while locked = opener, nothing else
                 var k = g.city.klasp;
                 k.aimHeld = it.offDown;
-                if (it.mainDown && !mainWasDown && k.targeting && k.locked != null) k.explicitDraw();
+                if (it.mainDown && !mainWasDown && k.targeting && k.locked != null) k.attackPress();
                 mainWasDown = it.mainDown;
                 if (k.swallowAttack) { if (!it.mainDown) k.swallowAttack = false; else it.mainDown = false; }
                 if (k.targeting) it.offDown = false;   // targeting is not a guard
@@ -395,19 +394,25 @@ public final class Main {
             if (closes) hud.closeAll();
             else if (!typing && !hud.captures()) {
                 {
-                    // KLASP's semantic slots (GDD 3.1.7.2): F positive / direct, E negative, G special - one action per input edge
+                    // KLASP's semantic slots: F positive / direct, E negative, G special - one action per input edge
                     var k = g.city.klasp;
-                    // (dark.melee) the fight runs on its own keys, never KLASP's prompts: with the fists up and someone locked
-                    // on, or in a hold, the grab, let-go and break-free keys are the fight's
+                    // in a fight E/R/G are heavy/guard/grapple, not KLASP. in a hold Ctrl and F too
                     var mel = g.city.melee;
-                    if (preferences.pressed(in, Preferences.Action.GRAB)) mel.grabKey(g.player);
-                    if (mel.fightKeys(g.player)) {
-                        if (preferences.pressed(in, Preferences.Action.RELEASE)) mel.releaseKey(g.player);
-                        if (preferences.pressed(in, Preferences.Action.BREAK_FREE)) mel.breakFreeKey(g.player);
+                    boolean fight = mel.handles(g.player) && (mel.inFight(g.player) || !g.player.sheathed && k.locked == null) && !k.qte.active();
+                    if (fight) {
+                        if (preferences.pressed(in, Preferences.Action.FIGHT_HEAVY)) it.heavy = true;
+                        if (preferences.pressed(in, Preferences.Action.FIGHT_GUARD)) it.guardPress = true;
+                        if (preferences.pressed(in, Preferences.Action.FIGHT_GRAPPLE)) it.grapple = true;
+                        if (mel.fightKeys(g.player) && preferences.pressed(in, Preferences.Action.FIGHT_POSITION)) it.position = true;
+                        if (mel.grapple.held(g.player) && preferences.pressed(in, Preferences.Action.FIGHT_STRUGGLE)) mel.breakFreeKey(g.player);
                     }
-                    else if (preferences.pressed(in, Preferences.Action.INTERACT)) k.press(dark.klasp.Klasp.Slot.POSITIVE);
-                    else if (preferences.pressed(in, Preferences.Action.NEGATIVE)) k.press(dark.klasp.Klasp.Slot.NEGATIVE);
-                    else if (preferences.pressed(in, Preferences.Action.SPECIAL) && !hud.radial.open) k.press(dark.klasp.Klasp.Slot.SPECIAL);
+                    it.guardHeld = fight && preferences.down(in, Preferences.Action.FIGHT_GUARD);
+                    if (mel.fightKeys(g.player)) it.sneak = false;   // Ctrl = change position in a hold
+                    if (!fight) {
+                        if (preferences.pressed(in, Preferences.Action.INTERACT)) k.press(dark.klasp.Klasp.Slot.POSITIVE);
+                        else if (preferences.pressed(in, Preferences.Action.NEGATIVE)) k.press(dark.klasp.Klasp.Slot.NEGATIVE);
+                        else if (preferences.pressed(in, Preferences.Action.SPECIAL) && !hud.radial.open) k.press(dark.klasp.Klasp.Slot.SPECIAL);
+                    }
                 }
             }
             if (!typing && preferences.pressed(in, Preferences.Action.AI_INSPECTOR)) hud.aiInspector = !hud.aiInspector;
@@ -426,7 +431,7 @@ public final class Main {
                 // the wheel holds the body still: no steps, no look, no hands
                 hud.radial.pointer((float) in.dx, (float) in.dy);
                 hud.radial.scroll(in.scroll);
-                // (GDD 3.1.3.1) the Drop key in the selector drops the gun under the pointer, and nothing else that press
+                // the Drop key in the selector drops the gun under the pointer, and nothing else that press
                 if (!typing && preferences.pressed(in, Preferences.Action.DROP)) hud.radial.drop();
                 it.forward = 0; it.strafe = 0; it.lookYaw = 0; it.lookPitch = 0; it.sprint = false; it.jump = false; it.jumpHeld = false;
                 it.mainDown = false; it.offDown = false; it.interact = false; it.turnBack = false;
@@ -509,7 +514,7 @@ public final class Main {
     private static boolean shotNext;
 
     /** The game's version (the patch notes' number). */
-    public static final String VERSION = "Alpha 0.0.1.2";
+    public static final String VERSION = "Alpha 0.0.1.4";
     /**
      * (0.4.1, gamefixes: the stutter on loading into the map) everything the first seconds in the world would otherwise do
      * a piece at a time, done before the first frame: the growth about the spawn, the routing graph about it, and the

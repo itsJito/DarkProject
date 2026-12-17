@@ -10,7 +10,7 @@ import rpg.ui.Style;
 import rpg.ui.Ui2D;
 
 /**
- * The clothes screen (GDD 2.1, 13): one screen for the clothing store's rails and for the wardrobe at home. The resident
+ * The clothes screen: one screen for the clothing store's rails and for the wardrobe at home. The resident
  * stands in the middle of the view, turned to face the camera, and whatever is selected is shown on them for free - a
  * shelf line, an owned garment or a saved outfit - until it is bought or worn, or the screen closes and the look goes
  * back to what they actually have on. In the store it opens on the rails; at home only the wardrobe and outfits.
@@ -20,7 +20,8 @@ public final class ClothesScreen extends ShopFrame {
     /** The resident's turn on the stand (drag or the buttons). */
     float turn;
 
-    public ClothesScreen(Rpg g, boolean shop) { super(g, shop ? "Clothing & Salon" : "Wardrobe"); this.shop = shop; }
+    public ClothesScreen(Rpg g, boolean shop) { super(g, shop ? "Clothing & Salon" : "Wardrobe"); this.shop = shop; before = g.player.look.copy(); }
+    private final rpg.actor.Appearance before;
 
     @Override protected boolean seeThrough() { return true; }
     // nothing is tried on until the resident picks it: the figure shows what they actually wear until then
@@ -31,8 +32,8 @@ public final class ClothesScreen extends ShopFrame {
     @Override protected int accent() { return 0xFFE38AA8; }
     @Override protected String kicker() { return "Apparel"; }
     @Override protected String subtitle() {
-        return kind() == 0 ? "Finite stock on the rails. Trying things on is free: select a line to see it on you."
-                : "Changing is free. Select a garment or an outfit to see it on you; Wear keeps it.";
+        return kind() == 0 ? "Try on a piece for free. Drag to turn."
+                : "Preview a look, then choose Wear to keep it.";
     }
     @Override public boolean closed() {
         if (!shop) return false;
@@ -40,16 +41,20 @@ public final class ClothesScreen extends ShopFrame {
         return p != null && !p.inside(g.player.x, g.player.z) && Math.hypot(g.player.x - p.cx(), g.player.z - p.cz()) > 16;
     }
     @Override public void onClose() {
+        var a = g.player.look;
+        // Empty slots retain their underlying colors. Never leak a try-on into the save.
+        a.topColor = before.topColor; a.bottomColor = before.bottomColor; a.shoesColor = before.shoesColor;
+        a.outerColor = before.outerColor; a.maskColor = before.maskColor;
         city.wardrobe.apply();
-        if (framed) { g.controller.camYaw = yaw0; g.controller.camPitch = pitch0; g.player.camDist = dist0; g.controller.shoulder = shoulder0; g.controller.syncCamera(); }
+        if (framed) { g.player.yaw = bodyYaw0; g.controller.camYaw = yaw0; g.controller.camPitch = pitch0; g.player.camDist = dist0; g.controller.shoulder = shoulder0; g.controller.syncCamera(); }
     }
     // the shot: the camera put where there is the most room behind the resident, held there while the screen is open
     private boolean framed;
-    private float yaw0, pitch0, dist0, shoulder0, shotYaw;
+    private float bodyYaw0, yaw0, pitch0, dist0, shoulder0, shotYaw;
     private void frame() {
         var pc = g.controller;
         if (!framed) {
-            framed = true; yaw0 = pc.camYaw; pitch0 = pc.camPitch; dist0 = g.player.camDist; shoulder0 = pc.shoulder;
+            framed = true; bodyYaw0 = g.player.yaw; yaw0 = pc.camYaw; pitch0 = pc.camPitch; dist0 = g.player.camDist; shoulder0 = pc.shoulder;
             // the direction with the clearest line to the resident: walls, counters and furniture, and other people,
             // all count as in the way (a counter between the camera and the figure hides the very clothes being tried)
             float best = -1; shotYaw = pc.camYaw;
@@ -71,7 +76,7 @@ public final class ClothesScreen extends ShopFrame {
             }
             g.player.camDist = Math.min(3.6f, Math.max(1.8f, best - 0.35f));
         }
-        pc.camYaw = shotYaw; pc.camPitch = -0.14f; pc.shoulder = 0;   // nearly level: the whole figure, head to shoes
+        pc.camYaw = shotYaw; pc.camPitch = -0.22f; pc.shoulder = 0;   // nearly level: the whole figure, head to shoes
         g.player.yaw = rpg.actor.Actor.wrap(shotYaw + (float) Math.PI + turn);
         pc.syncCamera();
     }
@@ -147,7 +152,10 @@ public final class ClothesScreen extends ShopFrame {
         Row sel = selectedRow(rows());
         Wardrobe.project(g.player.look, previewOf(sel));
         float mid = w * 0.5f;
-        if (ui.hover(mid - 200, 170, 400, h - 280) && ui.down) turn += (float) (ui.mx - lastMx) * 0.012f;
+        float span = Math.min(200, w * .10f);
+        boolean drag = ui.hover(mid - span, 170, 2 * span, h - 330) && ui.down;
+        if (drag && dragging) turn += (float) (ui.mx - lastMx) * 0.012f;
+        dragging = drag;
         lastMx = ui.mx;
         frame();
         super.draw(ui, w, h, dt);
@@ -155,6 +163,49 @@ public final class ClothesScreen extends ShopFrame {
         if (Style.button(ui, ">", mid + 14, h - 150, 56, 36, true)) turn += 0.5f;
     }
     private double lastMx;
+    private boolean dragging;
+
+    @Override protected boolean rowIcon(Ui2D ui, Row r, float x, float y, float size, boolean on) {
+        int color;
+        if (r.key().startsWith("buy:")) color = city.wardrobe.shop.get(r.key().substring(4)).color;
+        else if (r.key().startsWith("wear:")) color = city.wardrobe.byId(Long.parseLong(r.key().substring(5))).color;
+        else return false;
+        swatch(ui, x + 4, y + 4, color);
+        return true;
+    }
+
+    private void swatch(Ui2D ui, float x, float y, int color) {
+        ui.roundRect(x, y, 24, 24, 5, 0xFF66686C);
+        ui.roundRect(x + 1, y + 1, 22, 22, 4, 0xFF000000 | rpg.actor.Appearance.color(color));
+    }
+
+    @Override protected void emptyPreview(Ui2D ui, float x, float y, float w, float h) {
+        ui.text(ui.mission, "Current look", x + 22, y + 24, 24, Style.TEXT);
+        ui.wrap(nothingSelected(), x + 22, y + 64, w - 44, 14, Style.DIM);
+        lineup(ui, x + 22, y + 122, w - 44, y + h - 12, null);
+    }
+
+    private void lineup(Ui2D ui, float x, float y, float width, float end, Row r) {
+        if (end - y < 74) return;
+        ui.rect(x, y, width, 1, 0x30FFFFFF);
+        ui.text(ui.menu, r == null ? "WEARING" : "PREVIEW", x, y + 14, 13, accent());
+        y += 40;
+        var look = previewOf(r);
+        if (look.isEmpty()) ui.text("No garments equipped", x, y, 14, Style.DIM);
+        for (String slot : Wardrobe.SLOTS) {
+            var gm = look.get(slot);
+            if (gm == null || y + 34 > end) continue;
+            swatch(ui, x, y, gm.color);
+            float size = Math.min(15, 15 * (width - 36) / Math.max(1, ui.width(ui.menu, gm.name, 15)));
+            ui.text(ui.menu, gm.name, x + 36, y + 4, size, Style.TEXT);
+            y += 36;
+        }
+    }
+
+    private void cost(Ui2D ui, float x, float y, float width, String label, long value, int color) {
+        ui.text(ui.body, label, x, y, 14, Style.DIM);
+        ui.right(ui.menu, "$" + String.format("%,d", value), x + width, y, 15, color);
+    }
 
     @Override protected void preview(Ui2D ui, float x, float y, float w, float h, Row r) {
         var wd = city.wardrobe;
@@ -167,15 +218,21 @@ public final class ClothesScreen extends ShopFrame {
                 ui.text(ui.body, slotTitle(s.slot), px, yy, 15, accent()); yy += 30;
                 long total = city.money.tax.total(s.price);
                 boolean checking = city.money.routeFor(total) == dark.econ.Money.Route.CHECKING;
-                ui.text(ui.money, "$" + String.format("%,d", s.price), px, yy, 30, checking ? Style.CHECKING : Style.CASH); yy += 44;
-                ui.text(ui.body, "+ $" + (total - s.price) + " sales tax = $" + String.format("%,d", total) + (checking ? ", paid from Checking" : ", paid in Pocket Cash"), px, yy, 14, Style.DIM); yy += 24;
-                ui.text(ui.body, s.qty > 0 ? s.qty + " on the rails" : "Sold out", px, yy, 14, s.qty > 0 ? Style.FAINT : Style.BAD); yy += 24;
-                if (wd.owns(s.sku)) ui.text(ui.body, "You already own one.", px, yy, 14, Style.GOOD);
+                long available = checking ? city.money.checkingOf(city.me) : city.money.pocketOf(city.me);
+                cost(ui, px, yy, pw, "Price", s.price, Style.TEXT);
+                cost(ui, px, yy + 24, pw, "Sales tax", total - s.price, Style.TEXT);
+                ui.rect(px, yy + 50, pw, 1, 0x30FFFFFF);
+                cost(ui, px, yy + 64, pw, checking ? "Checking" : "Pocket Cash", total, checking ? Style.CHECKING : Style.CASH);
+                String status = s.qty <= 0 ? "Sold out" : available < total ? "$" + (total - available) + " short"
+                        : s.qty + " in stock" + (wd.owns(s.sku) ? "   /   Already owned" : "");
+                ui.text(ui.body, status, px, yy + 92, 14, s.qty <= 0 || available < total ? Style.BAD : Style.GOOD);
+                lineup(ui, px, yy + 130, pw, y + h - 12, r);
             }
             case "wear", "off" -> {
                 var gm = k[0].equals("wear") ? wd.byId(Long.parseLong(k[1])) : null;
                 ui.text(ui.mission, gm == null ? "Nothing" : gm.name, px, yy, 26, Style.TEXT); yy += 40;
                 ui.text(ui.body, slotTitle(gm == null ? k[1] : gm.slot), px, yy, 15, accent()); yy += 30;
+                lineup(ui, px, yy + 48, pw, y + h - 12, r);
                 if (gm != null) ui.wrap(gm.worn ? "You're wearing this." : "In your collection.", px, yy, pw, 14, Style.DIM);
             }
             case "outfit" -> {

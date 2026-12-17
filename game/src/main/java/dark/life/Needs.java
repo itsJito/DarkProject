@@ -9,7 +9,7 @@ import rpg.Rpg;
 import rpg.item.ItemDef;
 
 /**
- * The player's needs (GDD 5.3): hunger, satisfied only by eating real food; rest, the need for sleep over time, restored
+ * The player's needs: hunger, satisfied only by eating real food; rest, the need for sleep over time, restored
  * by sleeping; and fatigue, short-term exertion from sprinting and work, which eases while resting. Neglect never kills:
  * it costs capability - stamina recovers slower when hungry, the legs tire when fatigued, a short temper when exhausted -
  * and the critical states are announced once each time they are reached.

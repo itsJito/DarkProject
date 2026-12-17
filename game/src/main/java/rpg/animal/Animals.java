@@ -21,7 +21,7 @@ import rpg.skill.Skill;
 import static astratto.bridge.AstrattoNative.*;
 
 /**
- * The animal ecosystem (GDD 3.9): every animal on the map, the habitats they belong to and their population ledgers,
+ * The animal ecosystem: every animal on the map, the habitats they belong to and their population ledgers,
  * the farm's fixtures, and the life cycle - pregnancy and birth, clutches and hatching, growing up, death, carcasses
  * that are butchered once or eaten by scavengers and then rot away. Animals near the player are simulated in full
  * (bodies, agents, senses, the shared mind); wild ones far from anyone are held as exact cohort counts and come back
@@ -540,7 +540,7 @@ public final class Animals {
     /** For the tests: the mate she would court now (null: none near). */
     public Animal mateForTest(Animal a) { return mateFor(a); }
 
-    /** Whether a female may breed now (GDD 3.9): an adult, not carrying, rested since her last, fed and watered, calm, room in the habitat, and - for owned stock - fed by her keeper. */
+    /** Whether a female may breed now: an adult, not carrying, rested since her last, fed and watered, calm, room in the habitat, and - for owned stock - fed by her keeper. */
     public String breedRefusal(Animal a) {
         if (!a.alive || a.baby || !a.female) return "not an adult female";
         if (a.dueAt > 0) return "already carrying";

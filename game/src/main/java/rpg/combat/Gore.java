@@ -960,6 +960,12 @@ public final class Gore {
      * (and how fresh), parts torn off, how much blood, shots fired there lately, and a body left to rot. 0 a little blood
      * .. 1 something ordinary people will not stand near.
      */
+    /** Distinct bodies within 15 m of a find. */
+    int bodiesNear(Evidence at) {
+        java.util.Set<Long> who = new java.util.HashSet<>();
+        for (Evidence e : evidence) if (e.kind == Kind.BODY && Math.hypot(e.x - at.x, e.z - at.z) <= 15) who.add(e.source);
+        return who.size();
+    }
     public float severity(Evidence at) {
         int bodies = 0, fresh = 0, parts = 0, stainsNear = 0;
         for (Evidence e : evidence) {
@@ -1018,17 +1024,23 @@ public final class Gore {
                 n.nextThink = 0;
             }
             float grave = severity(e);
-            g.ai.say(n, grave >= 0.75f ? "Multiple casualties! I need every unit here, now!" : e.kind == Kind.BODY ? "Someone's been killed here!" : e.kind == Kind.LIMB ? "Jesus... what happened here?" : "Blood. Fresh.");
+            // "every unit" means several dead, not one bad scene
+            boolean mass = bodiesNear(e) >= dark.life.Ems.MASS;
+            g.ai.say(n, mass ? "Multiple casualties! I need every unit here, now!" : e.kind == Kind.BODY ? "Someone's been killed here!" : e.kind == Kind.LIMB ? "Jesus... what happened here?" : "Blood. Fresh.");
             g.state.commit("SceneSeverity", n.id, e.source, jur, 0, String.format("%.2f", grave));
             // a body brings the rest of the force; a grave scene brings it from further off
-            float call = grave >= 0.75f ? 90 : grave >= 0.45f ? 60 : 40;
-            if (e.kind != Kind.BLOOD || grave >= 0.5f) for (Npc o : g.npcs) if (o != n && o.alive && o.loaded && (o.role == Npc.Role.GUARD || grave >= 0.75f && o.role == Npc.Role.LAWMAN) && o.hunt == null && o.distTo(n) < call) {
+            float call = mass ? 90 : grave >= 0.45f ? 60 : 40;
+            if (e.kind != Kind.BLOOD || grave >= 0.5f) for (Npc o : g.npcs) if (o != n && o.alive && o.loaded && (o.role == Npc.Role.GUARD || mass && o.role == Npc.Role.LAWMAN) && o.hunt == null && o.distTo(n) < call) {
                 Hunt j = new Hunt(0, n.name + " found " + what, e.x, e.z, g.time, 60);
                 j.joined = true;
                 o.hunt = j; o.nextThink = 0;
             }
             return;
         }
+        // Medical crews already have a scene controller. A casualty is their destination.
+        // Live threats still trigger the staging and self-preservation rules.
+        if (g.city != null && g.city.ems.onCrew(n) && n.duty != null
+                && (n.duty.kind == rpg.ai.Duty.Kind.TREAT || n.duty.kind == rpg.ai.Duty.Kind.RECOVER_BODY)) return;
         // anyone else: cries out, and goes to tell the law (a report with no culprit sends the guards to search); how they
         // take it follows how grave the scene is - a stain is looked at, a body is reported, a massacre is fled
         float grave = severity(e);
@@ -1039,7 +1051,7 @@ public final class Gore {
         for (Memory m : n.memories)
             if (m.kind.equals("MURDER") && m.subject == 0 && m.victim == e.source && (e.kind != Kind.BODY || m.detail.endsWith("a body")) && g.state.minutes - m.minutes < 240) return;
         String cry = rot >= 2 ? "Oh God, the smell... there's a body here! Call the police!"
-                : grave >= 0.75f ? "They're all dead! Run! Somebody call the police!"
+                : bodiesNear(e) >= dark.life.Ems.MASS ? "They're all dead! Run! Somebody call the police!"
                 : e.kind == Kind.LIMB ? "Is that an arm?! Somebody call the police!"
                 : e.kind == Kind.BODY ? "There's a body here! Somebody call the police!" : "Help! Somebody call the police!";
         g.ai.say(n, cry);

@@ -24,6 +24,9 @@ void main() {
     // 0.4.7 (gamefixes: fog did not cover the sky) how much of the sky the bank takes in this direction - the clouds of the
     // march included, which are laid over everything below
     float skyK = zc >= 1.0 ? max(bankSkyK(dir), edgeSkyK(dir, uCam)) : 0.0;
+    // 2.15: open sea is real distance, not sky: it hazes out well past the bank (nothing on it pops in)
+    float ts = zc >= 1.0 ? seaT(dir, uCam) : -1.0;
+    if (ts > 0.0) skyK = smoothstep(uWall.x, uWall.y * 6.0, length((uCam + dir * ts - uFogOrigin).xz)) * 0.9;
     if (zc >= 1.0) col = mix(col, uWallCol, skyK);
     else {
         // the air past the end of the march: thinner with height, lit by the open sky (aerial perspective)

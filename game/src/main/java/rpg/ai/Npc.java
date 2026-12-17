@@ -574,7 +574,7 @@ public class Npc extends Actor implements Interactable {
         @Override public Result take(Rpg g,Actor a,int slot,int count,long request){return perform(g,a,"take:"+slot,request);}
     }
 
-    /** A conditional skill check (GDD 3.2): the roll is seeded by the request and stored with the event. */
+    /** A conditional skill check: the roll is seeded by the request and stored with the event. */
     private Result pickpocket(Rpg g, Actor a) {
         long req = g.state.newRequestId();
         String why = dist(g, a, 1.6f);
@@ -584,7 +584,7 @@ public class Npc extends Actor implements Interactable {
         boolean ok = roll < chance;
         int coins = Math.min(inv.count(Items.COINS), 8 + pickpocketLevel);
         var ev = g.state.commit(req, ok ? "Pickpocketed" : "PickpocketFailed", a.id, id, Places.jurisdiction(x, z), 0, String.format("chance=%.2f roll=%.3f", chance, roll));
-        // the dodgy necklace (GDD 2.2 Thieving): a fumble that goes unnoticed one time in four
+        // the dodgy necklace (Thieving): a fumble that goes unnoticed one time in four
         boolean charm = !ok && a.eq.def(rpg.item.ItemDef.Slot.NECK) == Items.get("dodgy_necklace") && g.roll(req + 1, id) < 0.25;
         if (charm) { if (a == g.player) g.chat.say("Your fingers slip - but " + name + " doesn't notice. (Dodgy necklace)"); return Result.ok(); }
         if (!ok || coins <= 0) {

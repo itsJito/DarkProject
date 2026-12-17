@@ -9,7 +9,7 @@ import rpg.objects.Container;
 import rpg.world.Places;
 
 /**
- * The player's death (GDD 3.3.3.1). Only a committed lethal blow starts it. The body falls as a ragdoll for 1.25 seconds,
+ * The player's death. Only a committed lethal blow starts it. The body falls as a ragdoll for 1.25 seconds,
  * the camera settling off the shoulder onto the body and whoever killed them; then the frame freezes and drains to black
  * and white over half a second; DEAD holds for 1.5 seconds; and only then is the recovery destination loaded
  * (dark.life.Recovery: custody first, then a valid safehouse, then the hospital). The timings are presentation time:
@@ -17,7 +17,7 @@ import rpg.world.Places;
  * steady fade with the word.
  */
 public final class PlayerDeath {
-    /** The presentation beats (GDD 3.3.3.1 defaults): the ragdoll, the freeze into monochrome, the DEAD splash. */
+    /** The presentation beats (defaults): the ragdoll, the freeze into monochrome, the DEAD splash. */
     public static final float RAGDOLL = 1.25f, FREEZE = 0.5f, SPLASH = 1.5f, TOTAL = RAGDOLL + FREEZE + SPLASH;
 
     private final Rpg g;
@@ -169,7 +169,7 @@ public final class PlayerDeath {
         if (t >= TOTAL && !manual) proceed();
     }
 
-    /** The end of the presentation: the losses once (GDD 3.3.3), then the recovery destination is loaded. */
+    /** The end of the presentation: the losses once, then the recovery destination is loaded. */
     public void proceed() {
         if (!active) return;
         if (ragdoll != 0) { g.game.commands().ragdollControl(ragdoll, CONTROL_RELEASE, 0); g.game.commands().release(ragdoll); ragdoll = 0; }

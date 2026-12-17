@@ -17,7 +17,7 @@ import rpg.objects.Door;
 import rpg.objects.Furniture;
 
 /**
- * A break-in after hours (GDD 2.5.4-2.5.6): someone who knows what they are doing gets into a closed business through a
+ * A break-in after hours: someone who knows what they are doing gets into a closed business through a
  * locked door away from the street, goes straight to the alarm panel inside the entry delay and switches the cameras and
  * the alarm off, wipes any tape of themselves, empties the till and leaves the way they came. Nobody knows until the first
  * of the staff in finds the panel off, and calls it in.
@@ -163,6 +163,7 @@ public final class Burglary implements Events.Kind {
         public final Npc n;
         public final Security.Building b;
         public Door door;
+        private Door inner;
         public long took;
         public boolean skipPanel, entered, panelDone, wiped;
         /** What the run saw happen, step by step (for the checks and the event history). */
@@ -219,11 +220,30 @@ public final class Burglary implements Events.Kind {
                     if (pickLock(g, n, door, phaseAt, PICK_SECONDS)) {
                         step("lock picked");
                         if (skipPanel) { float[] t = tillSpot(); go(t[0], t[1], false, 0.4f, "going for the till"); phase("till", g.time); }
-                        else { float[] at = Security.standAt(b.panel, 0.7f); go(at[0], at[1], true, 0.35f, "going for the alarm panel"); n.duty.faceYaw = at[2]; phase("panel", g.time); }
+                        else routeToPanel();
+                    }
+                }
+                case "innerApproach" -> {
+                    if (!inner.locked || inner.removed) { routeToPanel(); return; }
+                    if (there() && n.distTo(inner.x, inner.z) < 1.7f) phase("innerPick", g.time);
+                    else if (inPhase() > 30) flee();
+                }
+                case "innerPick" -> {
+                    if (n.distTo(inner.x, inner.z) >= 1.7f) { n.tending = 0; flee(); return; }
+                    if (!inner.locked || inner.removed || pickLock(g, n, inner, phaseAt, PICK_SECONDS)) {
+                        n.tending = 0;
+                        step("interior access");
+                        routeToPanel();
                     }
                 }
                 case "panel" -> {
-                    if (!there()) { if (inPhase() > 45) flee(); return; }
+                    if (!there()) {
+                        float[] at = Security.standAt(b.panel, .7f);
+                        if (n.distTo(at[0], at[1]) > .85f || p == null || !p.inside(n.x, n.z) || Math.abs(n.y - b.panel.floor) > 1) {
+                            if (inPhase() > 45) flee();
+                            return;
+                        }
+                    }
                     if (beatAt == 0) beatAt = g.time + 0.5;
                     if (g.time < beatAt) return;
                     // the cameras first (the alarm going off is then not on tape), then the alarm
@@ -270,6 +290,29 @@ public final class Burglary implements Events.Kind {
                 default -> { }
             }
         }
+        /** Choose a reachable lock only if it opens a route to the actual panel. */
+        private void routeToPanel() {
+            float[] at = Security.standAt(b.panel, .7f);
+            var nav = g.vox.navigation;
+            if (nav.route(n.x, n.y, n.z, at[0], n.y, at[1], d -> !d.locked, false, n.id, null, g.time) == null) {
+                for (var e : CityFixtures.DOORS.entrySet()) {
+                    Door d = e.getValue();
+                    if (!e.getKey().startsWith(b.place + "/") || d == door || !d.locked || d.removed
+                            || d.cellDoor || outside(d, b) != null || Math.abs(d.floor - n.y) > 1) continue;
+                    float[] side = d.front(n.x, n.z);
+                    if (nav.route(n.x, n.y, n.z, side[0], n.y, side[1], q -> !q.locked, false, n.id, null, g.time) == null
+                            || nav.route(side[0], n.y, side[1], at[0], n.y, at[1], q -> q == d || !q.locked, false, n.id, null, g.time) == null) continue;
+                    inner = d;
+                    go(side[0], side[1], true, .35f, "approaching the interior lock");
+                    phase("innerApproach", g.time);
+                    return;
+                }
+            }
+            go(at[0], at[1], true, .35f, "going for the alarm panel");
+            n.duty.faceYaw = at[2];
+            phase("panel", g.time);
+        }
+
         /** How many recordings of the burglar are still on the building's tape. */
         int ownTape() { int c = 0; for (Security.Record r : b.records) if (r.subject == n.id && r.local()) c++; return c; }
         float[] tillSpot() { Furniture f = city.services.tillOf(b.place); return f == null ? new float[]{n.x, n.z} : city.services.tillStand(f); }

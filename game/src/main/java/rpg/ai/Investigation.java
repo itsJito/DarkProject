@@ -1,7 +1,7 @@
 package rpg.ai;
 
 /**
- * One NPC looking into something it noticed but cannot place (gamefixes: the investigation overhaul; GDD 3.10 awareness
+ * One NPC looking into something it noticed but cannot place (gamefixes: the investigation overhaul; awareness
  * states). Not one routine for everyone: what an NPC does about a noise in the dark depends on who they are and how they
  * feel - a guard calls out and goes to see with his hand on his sword, and checks round the spot; a bold farmhand goes
  * near enough to peek; a timid shopkeeper calls out from where she stands and, if it comes again, goes to fetch the

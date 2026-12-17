@@ -1,11 +1,11 @@
 package rpg.item;
 
 /**
- * The material ladder (GDD 2.4, established): one level requirement per tier, for every tiered item - checked against
+ * The material ladder (established): one level requirement per tier, for every tiered item - checked against
  * the item's own governing skill (a hardened-steel blade asks 60 Strength, hardened armour 60 Defense). There are no
  * light/mail/heavy classes: a tier sets baseline power. The Sword-family Strength bonus is the locked baseline.
  * The bottom of the ladder: Wooden weapons, tools and shields and Stone (which replaced Leather) both ask level 1, the
- * GDD's starting baseline - a new character starts with Stone gathering tools and must be able to use them.
+ * 's starting baseline - a new character starts with Stone gathering tools and must be able to use them.
  */
 public enum Tier {
     WOODEN("Wooden", 1, 1, 0x9A7040, 0),
@@ -23,7 +23,7 @@ public enum Tier {
     /** Baseline power the stats are derived from (tuning data). */
     public final int power;
     public final int color;
-    /** The Sword-family Strength bonus (GDD 2.4: locked). */
+    /** The Sword-family Strength bonus (locked). */
     public final float swordStrength;
 
     Tier(String title, int requirement, int power, int color, float swordStrength) { this.title = title; this.requirement = requirement; this.power = power; this.color = color; this.swordStrength = swordStrength; }

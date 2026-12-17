@@ -1032,7 +1032,7 @@ public final class Furnishings {
         if (alongX) b.rgb(along, y, across, sl, sy, sa, rgb); else b.rgb(across, y, along, sa, sy, sl, rgb);
     }
 
-    // ------------------------------------------------------------------ (DarkProject, GDD 2.5.4) building security
+    // ------------------------------------------------------------------ (DarkProject) building security
     /**
      * A wall-mounted security camera high on the wall: a bracket plate and arm, a weatherproof housing under a sun shield,
      * the lens and its red recording light, the cable run down the wall. h is the room's height in cells.
@@ -1057,7 +1057,7 @@ public final class Furnishings {
     }
 
     /**
-     * The footage computer (GDD 2.5.4: an in-world computer with VHS-style recording): a steel security cabinet, the
+     * The footage computer (an in-world computer with VHS-style recording): a steel security cabinet, the
      * recording deck with its counter lit, a CRT monitor showing the camera's grey picture, and a keyboard.
      */
     public static Layer[] footageComputer() {

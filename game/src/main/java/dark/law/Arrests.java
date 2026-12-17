@@ -90,6 +90,34 @@ public final class Arrests {
     // ================================================================== the player
     public boolean busy() { return phase != Phase.NONE; }
 
+    /** Cop got shaken off: give it a few seconds. */
+    private final Map<Long, Double> thrownOff = new HashMap<>();
+    /** Fight-started arrests (checks). */
+    public int takedownsStarted;
+    /** Should this cop grab the player now? Needs a reason (stars, real bounty, or you hit them), no gun on them, in reach. One star: grab as soon as you're not mid-swing. Two+: only once you're beat, gassed, staggered or running. */
+    public boolean mayTakeHold(Npc n, float d) {
+        var p = g.player;
+        if (busy() || !p.alive || g.law.inCustody(p) || p.restraint != 0 || !n.watch() || !n.alive || n.ragdoll != 0 || n.reacting) return false;
+        if (city.consciousness.unconscious(n) || n.cs.staggered > 0 || city.melee.grapple.of(n) != null) return false;
+        if (city.policeArms.lethal(p) || city.melee.grapple.of(p) != null || g.carrying.busy(p)) return false;
+        Double off = thrownOff.get(n.id);
+        if (off != null && g.time - off < 6) return false;
+        int stars = city.enforcement.stars();
+        String jur = n.homeJurisdiction;
+        boolean grounds = stars > 0 || g.law.bounty(p.id, jur) > 0 && !g.law.petty(p.id, jur) || g.law.resisting(p.id, jur)
+                || n.cs.lastAttacker == p.id && g.time - n.cs.lastHurt < 60 || n.provokedBy(p.id, g.time);
+        if (!grounds) return false;
+        if (d > 1.5f || Math.abs(p.y - n.y) > 0.8f || !g.ai.canSee(n, p)) return false;
+        var f = city.melee.of(p);
+        boolean swinging = f != null && f.busy() && !f.recovering();
+        float hp = p.hp / (float) Math.max(1, p.maxHp());
+        boolean beaten = hp <= 0.4f || p.stamina < 15 || p.cs.staggered > 0 || p.reacting || p.ragdoll != 0 || city.melee.balance(p) < 30
+                || f != null && g.time - p.cs.lastAttack > 1.2 && p.cs.lastHurt > 0 && g.time - p.cs.lastHurt < 3;
+        boolean fleeing = (p.running || p.sprinting) && d < 1.3f;
+        if (stars <= 1) return !swinging || beaten;
+        return beaten || fleeing;
+    }
+
     /** An officer takes the player in: the approach, the hold, the window to resist. */
     public void player(Npc by, boolean surrender) {
         if (by == null || !by.alive) { g.law.arrest(g.player, jurisdiction, by); return; }
@@ -200,6 +228,7 @@ public final class Arrests {
     private void breakFree(Npc n) {
         var p = g.player;
         brokeFree++;
+        thrownOff.put(n.id, g.time);
         phase = Phase.BREAK_FREE; phaseAt = g.time;
         g.ai.say(n, "Suspect's loose! Get after them!");
         g.state.commit("ArrestResisted", p.id, n.id, jurisdiction, 0, "broke free (" + Math.round(coefficient * 100) + "%)");

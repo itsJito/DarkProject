@@ -8,7 +8,7 @@ import rpg.ui.Style;
 import rpg.ui.Ui2D;
 
 /**
- * The State Prison workshop (GDD 6.4): sort workshop pieces into their matching bins for 60 active seconds. The required
+ * The State Prison workshop: sort workshop pieces into their matching bins for 60 active seconds. The required
  * count, the mistakes and the prospective credit are always shown. Passing (80% correct with the minimum sorted) credits
  * 120 seconds off the sentence, once per session; active time served while working counts either way. The relaxed pace
  * removes the per-piece timer (no reaction-speed pressure) and keeps the same session length and requirements.

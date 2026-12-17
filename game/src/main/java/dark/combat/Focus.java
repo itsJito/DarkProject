@@ -6,7 +6,7 @@ import java.util.Map;
 import rpg.Rpg;
 
 /**
- * Combat Focus (GDD 16.10): an optional ability unlocked by the Gunstore's range training. While on, the world runs at
+ * Combat Focus: an optional ability unlocked by the Gunstore's range training. While on, the world runs at
  * 0.35 speed and the meter drains 20 units per real (unscaled) second; it regenerates 5 units per active second after 10
  * seconds without attacking or being hurt. Depletion, an invalid state or the player ends it. The weapon selector
  * suspends it (Hud.worldPace never multiplies the two scales).

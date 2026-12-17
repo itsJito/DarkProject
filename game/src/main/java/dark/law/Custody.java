@@ -4,7 +4,7 @@ import dark.world.DevCity;
 import rpg.Rpg;
 
 /**
- * Custody places (GDD 6.4). County Jail: the DevCity Police Department's cell block (it also holds the DevTown
+ * Custody places. County Jail: the DevCity Police Department's cell block (it also holds the DevTown
  * department's prisoners) - three barred cells along the west wall, the common area with the mess table, the guard's post,
  * the maintenance hatch. State Prison: the DevTown compound - four cells behind bars, the mess, the workshop and the laundry
  * cart by the loading door. Each keeps a prisoner inside the block and moves them back if they turn up where they should not.

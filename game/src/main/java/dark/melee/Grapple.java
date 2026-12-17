@@ -8,7 +8,7 @@ import rpg.ai.Npc;
 import rpg.skill.Skill;
 
 /**
- * Grappling (GDD 4.18.3): one body taking hold of another. Driven by the controls alone, never by a prompt.
+ * Grappling: one body taking hold of another. Driven by the controls alone, never by a prompt.
  *
  * <p>Close in with the fists up, F takes hold: face to face a collar tie (the front clinch), from behind a waist lock
  * (the rear clinch). Held, the click is a knee to the body or a short shot in close (front) or a knee to the back of the
@@ -22,7 +22,11 @@ public final class Grapple {
     private final Rpg g;
     private final Melee m;
     public final List<Grip> grips = new ArrayList<>();
-    public long holds, throwsDone, slams, escapes, shoves, knees;
+    public long holds, throwsDone, slams, escapes, shoves, knees, tackles, reversals, timeouts;
+    /** Max hold time without a takedown. */
+    static final float CONTROL_CAP = 2.0f;
+    /** When a finish meets the floor, roughly. */
+    static final float FINISH_CONTACT = 0.4f;
     /** Reach to take hold (m), the held distance front and rear (m), a strike's and the finish's length (s). */
     static final float REACH = 1.15f, FRONT = 0.52f, REAR = 0.42f, STRIKE = 0.48f, FINISH = 0.75f;
     /** The player's escape: what a press adds, how fast it drains (per s), and the full meter. */
@@ -44,6 +48,8 @@ public final class Grapple {
         /** How far the held one has worked loose (0..1). */
         public float loose;
         double nextNpcMove;
+        /** Escape timer; reversal used. */
+        float escapeT; boolean reversalTried;
         Grip(Actor holder, Actor held, boolean rear, double since) { this.holder = holder; this.held = held; this.rear = rear; this.since = since; }
     }
 
@@ -90,6 +96,8 @@ public final class Grapple {
     public void act(Actor a, boolean takedown, float dx, float dz) {
         Grip x = of(a);
         if (x == null || x.holder != a || x.act != null) return;
+        // no follow-up that would land after the cap
+        if (takedown && g.time - x.since + FINISH_CONTACT > CONTROL_CAP) return;
         x.act = takedown ? "finish" : "strike"; x.actT = 0; x.landed = false; x.side = 1 - x.side;
         if (takedown) {
             float l = (float) Math.hypot(dx, dz);
@@ -118,6 +126,67 @@ public final class Grapple {
         x.loose += PRESS * (0.8f + 0.4f * m.profile(a).grappling);
         a.stamina = Math.max(0, a.stamina - 1.5f);
     }
+    /** Held: keep guard up a full second and you're out. */
+    public void escapeHeld(Actor a, boolean held, float dt) {
+        Grip x = of(a);
+        if (x == null || x.held != a) return;
+        if (held) { x.escapeT += dt; if (x.escapeT >= 1) x.loose = 1; }
+        else x.escapeT = 0;
+    }
+    /** One reversal try per hold, 10 stamina. Win the grappling+strength roll and you're on top. */
+    public boolean reverse(Actor a) {
+        Grip x = of(a);
+        if (x == null || x.held != a || x.reversalTried || a.stamina < 10) return false;
+        x.reversalTried = true;
+        a.stamina -= 10;
+        Actor h = x.holder;
+        float mine = m.profile(a).grappling + a.skills.level(Skill.STRENGTH) / 99f * 0.6f + x.loose * 0.6f + (x.rear ? -0.25f : 0);
+        float theirs = m.profile(h).grappling + h.skills.level(Skill.STRENGTH) / 99f * 0.6f;
+        double roll = g.roll(a.id * 17 + h.id, (long) (g.time * 1000));
+        if (mine + (float) roll * 0.5f < theirs + 0.25f) return false;
+        end(x);
+        reversals++;
+        Grip y = new Grip(a, h, false, g.time);
+        y.reversalTried = true;
+        grips.add(y);
+        Melee.Fighter fa = m.fighter(a), fh = m.fighter(h);
+        fa.target = h.id; fh.target = a.id;
+        g.state.commit("GrappleReversal", a.id, h.id, rpg.world.Places.jurisdiction(a.x, a.z), 0, a.name + " reverses " + h.name);
+        return true;
+    }
+    /** Tackle from 1-2.5 m on a run. Miss and you stumble; land it and they go down. */
+    public boolean tackle(Actor a, Actor t) {
+        if (t == null || !t.alive || of(a) != null || of(t) != null || !m.handles(a)) return false;
+        a.stamina = Math.max(0, a.stamina - Rules.Fam.TACKLE.stamina);
+        float dx = t.x - a.x, dz = t.z - a.z, d = Math.max(0.01f, (float) Math.hypot(dx, dz));
+        float ux = dx / d, uz = dz / d, travel = Math.max(0, d - 0.75f);
+        // lunge, checking walls
+        float moved = 0;
+        for (float s = 0.25f; s <= travel + 1e-3f; s += 0.25f) {
+            float nx = a.x + ux * Math.min(s, travel), nz = a.z + uz * Math.min(s, travel);
+            if (!g.vox.navigation.validPoint(nx, a.y, nz, door -> false)) break;
+            moved = Math.min(s, travel);
+        }
+        if (moved > 0) place(a, a.x + ux * moved, a.z + uz * moved);
+        a.yaw = (float) Math.atan2(-ux, -uz);
+        m.thrown.merge("tackle", 1, Integer::sum);
+        if (g.law != null) g.law.swung(a, t);
+        Melee.Fighter ft = m.of(t);
+        boolean slipped = ft != null && ft.evading(g.time);
+        if (a.distTo(t) > 1.0f || slipped || !ok(a, t)) {
+            // whiff: stumble
+            a.cs.staggered = Math.max(a.cs.staggered, 0.5f);
+            nudge(a, ux * 0.4f, uz * 0.4f);
+            m.missed++;
+            return true;
+        }
+        Grip x = take(a, t);
+        if (x == null) return true;
+        tackles++;
+        act(a, true, ux, uz);
+        x.kind = "drive";
+        return true;
+    }
 
     void update(float dt) {
         for (int i = grips.size() - 1; i >= 0; i--) {
@@ -132,18 +201,20 @@ public final class Grapple {
             // the held one working loose: the player's presses (draining), a resident's own grappling against the holder's
             Profile pa = m.profile(a), pt = m.profile(t);
             if (t == g.player) x.loose = Math.max(0, x.loose - DRAIN * dt * (0.6f + 0.6f * pa.grappling));
-            else {
+            else if (!g.aiDisabled()) {
                 float strA = a.skills.level(Skill.STRENGTH) / 99f, strT = t.skills.level(Skill.STRENGTH) / 99f;
                 float rate = 0.12f + 0.35f * pt.grappling + 0.25f * strT - 0.3f * pa.grappling - 0.2f * strA + (x.rear ? -0.08f : 0.05f);
                 x.loose += Math.max(0.02f, rate) * dt * (t.stamina > 10 ? 1 : 0.4f);
             }
             if (x.loose >= 1) { escape(x); continue; }
+            // 2s and no takedown: hold falls apart
+            if (x.act == null && g.time - x.since > CONTROL_CAP) { timeouts++; end(x); nudge(t, (t.x - a.x) * 0.3f, (t.z - a.z) * 0.3f); continue; }
             // a resident holding someone: strikes in the hold, then the finish
             if (a instanceof Npc n && a != g.player && x.act == null && g.time >= x.nextNpcMove) {
                 double held = g.time - x.since;
-                boolean finish = held > 1.6 + 2.4 * g.roll(n.id, (long) (x.since * 1000)) || a.stamina < 15;
+                boolean finish = held > 0.7 + 0.8 * g.roll(n.id, (long) (x.since * 1000)) || a.stamina < 15;
                 act(n, finish, 0, 0);
-                x.nextNpcMove = g.time + 0.65 + 0.5 * g.roll(n.id + 7, (long) (g.time * 1000));
+                x.nextNpcMove = g.time + 0.45 + 0.3 * g.roll(n.id + 7, (long) (g.time * 1000));
             }
             if (x.act != null) perform(x, dt);
             if (grips.contains(x)) pose(x, dt);
@@ -158,6 +229,8 @@ public final class Grapple {
         float tx = a.x + fx * want, tz = a.z + fz * want;
         float k = Math.min(1, dt * 12);
         float nx = t.x + (tx - t.x) * k, nz = t.z + (tz - t.z) * k;
+        // same floor as the holder: overlapping capsules otherwise shove the held one up onto the holder
+        if (Math.abs(t.y - a.y) < 1.2f) t.y = a.y;
         if (!g.vox.solid((int) Math.floor(nx), (int) Math.floor(t.y + 0.5f), (int) Math.floor(nz))) place(t, nx, nz);
         else place(a, t.x - fx * want, t.z - fz * want);   // against a wall: the holder is pressed back instead
         float face = x.rear ? a.yaw : a.yaw + (float) Math.PI;
@@ -231,7 +304,19 @@ public final class Grapple {
         if (g.sfx != null) g.sfx.play("hit", t.x, t.y + 1.2f, t.z, 0.3f, 1.2f, 8);
         g.state.commit("GrappleEscape", t.id, a.id, rpg.world.Places.jurisdiction(t.x, t.z), 0, t.name + " breaks free of " + a.name);
     }
-    void end(Grip x) { grips.remove(x); }
+    void end(Grip x) {
+        grips.remove(x);
+        // part them to a body-width and level them, so nobody's left standing on the other
+        Actor a = x.holder, t = x.held;
+        if (t.ragdoll != 0 || a.ragdoll != 0) return;
+        if (Math.abs(t.y - a.y) < 1.2f) t.y = a.y;
+        float dx = t.x - a.x, dz = t.z - a.z, l = (float) Math.hypot(dx, dz), gap = a.radius + t.radius + 0.05f;
+        if (l < gap) {
+            if (l < 1e-3f) { dx = (float) -Math.sin(a.yaw); dz = (float) -Math.cos(a.yaw); l = 1; }
+            float nx = a.x + dx / l * gap, nz = a.z + dz / l * gap;
+            if (!g.vox.solid((int) Math.floor(nx), (int) Math.floor(t.y + 0.5f), (int) Math.floor(nz))) place(t, nx, nz);
+        } else place(t, t.x, t.z);
+    }
 
     // ------------------------------------------------------------------ the arms where the hold has them
     /** Fills both fighters' poses (figure px, the melee pose channel) for the hold and the action under way. */

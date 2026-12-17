@@ -5,7 +5,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * One thing an NPC knows (GDD 3.3, 3.8 PerceptionAndMemory): what kind of fact, about whom, where and when, how sure
+ * One thing an NPC knows (3.8 PerceptionAndMemory): what kind of fact, about whom, where and when, how sure
  * they are, and where it came from - their own eyes, or a rumor from someone they talked to. Only a witnessed crime
  * can become a report; a rumor changes how they treat the culprit.
  */

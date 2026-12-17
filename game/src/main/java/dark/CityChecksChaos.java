@@ -38,7 +38,7 @@ final class CityChecksChaos {
 
     static void chaos() {
         t.section("Chaos: random scenes against the police, SWAT and Military");
-        int rounds = Integer.parseInt(System.getenv().getOrDefault("CITY_CHAOS_ROUNDS", "6"));
+        int rounds = Integer.parseInt(System.getenv().getOrDefault("CITY_CHAOS_ROUNDS", CityChecks.QUICK ? "2" : "6"));
         long base = Long.parseLong(System.getenv().getOrDefault("CITY_CHAOS_SEED", "7001"));
         Map<String, List<String>> broken = new HashMap<>();
         for (String rule : new String[]{"blue on blue", "bystanders", "stuck", "ignored gunfire", "walked away", "abandoned", "exceptions"}) broken.put(rule, new ArrayList<>());

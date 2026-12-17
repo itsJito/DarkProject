@@ -14,7 +14,7 @@ import rpg.ui.Style;
 import rpg.ui.Ui2D;
 
 /**
- * The phone in the hand (GDD 13.6): the active device drawn at the lower right of the view - its own shell, its own home
+ * The phone in the hand: the active device drawn at the lower right of the view - its own shell, its own home
  * screen and its own way of moving between views - over the same six applications. Arrow keys move the focus, Enter
  * opens, Backspace goes back one view, then home, then puts the phone away (the mouse works too). The phone opens in
  * 300 ms and closes in 250 ms. The town portal and the contact calls reuse the town's own services: their pages are drawn
@@ -22,7 +22,7 @@ import rpg.ui.Ui2D;
  * viewfinder, and Enter keeps the frame on the device (ten photographs at most).
  */
 public final class PhoneScreen implements Screen {
-    /** The logical screen (GDD 13.6.4: 360 x 640), scaled to fit. */
+    /** The logical screen (360 x 640), scaled to fit. */
     static final float LW = 360, LH = 640;
     static final double OPEN = 0.30, CLOSE = 0.25;
 
@@ -74,7 +74,7 @@ public final class PhoneScreen implements Screen {
     @Override public boolean closed() { return done || dev() == null; }
     @Override public boolean escape() { if (top().kind == Kind.CAMERA) { pop(); return true; } return false; }
     @Override public boolean hidesWorldHud() { return top().kind == Kind.CAMERA; }
-    /** The world never waits for the phone (GDD 3.1.6.3): browsing, calls and the camera all run in world time. */
+    /** The world never waits for the phone: browsing, calls and the camera all run in world time. */
     @Override public boolean worldActive() { return true; }
     @Override public void onClose() {
         if (top().kind == Kind.CAMERA) leaveCamera();
@@ -109,7 +109,7 @@ public final class PhoneScreen implements Screen {
                 else if (confirm) { city.phone.decline(); pop(); }
             }
             case PHOTO -> {
-                // deleting asks first (GDD 13.6.6): Enter, then Enter again; Backspace cancels the question before leaving
+                // deleting asks first: Enter, then Enter again; Backspace cancels the question before leaving
                 if (back && v.confirming) { v.confirming = false; return true; }
                 if (confirm && v.photo != null) {
                     if (!v.confirming) { v.confirming = true; hud.sound("UIbutton2", 0.3f); }
@@ -180,7 +180,7 @@ public final class PhoneScreen implements Screen {
             }));
             // the player's own card (their head, their name), below the emergency line that always heads the list
             v.rows.add(new Row(g.player.name, "My card", 0, () -> push(myCard()), g.player.id));
-            // (GDD 4.12.7) the adversaries the player knows of, inside Contacts
+            // the adversaries the player knows of, inside Contacts
             var known = city.adversaries.known();
             if (!known.isEmpty()) {
                 int enemies = 0; for (var r : known) if (city.adversaries.standing(r.npc) == dark.social.Adversaries.Standing.ENEMY) enemies++;
@@ -450,7 +450,7 @@ public final class PhoneScreen implements Screen {
     /** The device's logical size (its shell round the 360 x 640 screen) and the texture scale it is drawn at offscreen. */
     static final float DW = LW + 28, DH = LH + 80, TS = 1.6f;
     static final int PAD = 6, TEX_W = (int) Math.ceil(DW * TS) + PAD * 2, TEX_H = (int) Math.ceil(DH * TS) + PAD * 2;
-    /** The offscreen device texture (GDD 13.6.4): the shell and the live screen drawn into it, then laid on the handset. */
+    /** The offscreen device texture: the shell and the live screen drawn into it, then laid on the handset. */
     private int deviceTex, screenTex;
     static final int SCREEN_W = (int) (LW * TS), SCREEN_H = (int) (LH * TS);
     /** The handset's four corners on screen this frame (clockwise from top-left), for pointer hit-testing. */
@@ -459,7 +459,7 @@ public final class PhoneScreen implements Screen {
     @Override public void draw(Ui2D ui, int w, int h, float dt) {
         if (drawnWith != null && drawnWith != ui) { releaseTextures(); }
         drawnWith = ui;
-        // the phone gives way when the world intrudes: hurt, a fight, a pursuit, custody (GDD 13.6.5) - calls and the
+        // the phone gives way when the world intrudes: hurt, a fight, a pursuit, custody - calls and the
         // camera end safely
         if (city.phone.blocked() != null && closingAt < 0) {
             if (city.phone.call != null) city.phone.decline();

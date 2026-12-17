@@ -175,7 +175,7 @@ void main() {
     float depth = texture(uDepth, vUV).r;
     vec3 Pfar = worldPos(vUV, 1.0);
     vec3 viewDir = normalize(Pfar - uCam);
-    if (depth >= 1.0) { oColor = vec4(skyColor(viewDir), 1.0); return; }
+    if (depth >= 1.0) { float ts = seaT(viewDir, uCam); oColor = vec4(ts > 0.0 ? seaColor(viewDir, uCam, ts) : skyColor(viewDir), 1.0); return; }
     vec4 ga = texture(uAlbedo, vUV), gn = texture(uNormal, vUV), gm = texture(uMat, vUV);
     int flag = int(gn.a * 3.0 + 0.5);
     vec3 N = normalize(gn.xyz * 2.0 - 1.0);

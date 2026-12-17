@@ -7,7 +7,7 @@ import java.util.Map;
 import rpg.animal.Species;
 
 /**
- * The fourteen animals as posable voxel figures (GDD 3.9, gamefixes: a baby is the same model at half scale). Each is
+ * The fourteen animals as posable voxel figures (gamefixes: a baby is the same model at half scale). Each is
  * built from parts - body, head (with its ears, horns, comb or bill), four legs (two for a bird, with a hopper's long
  * hind legs), a tail, a bird's wings - each its own voxel model with a pivot where it joins, at the same voxel size as
  * people (1.8 m / 32). Coats are painted voxel by voxel: a cow's patches, a fox's white chest and black socks, a

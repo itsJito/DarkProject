@@ -1136,8 +1136,11 @@ public final class AiSystem {
     }
 
     public static boolean alliedWatch(Actor a, Actor b) {
+        if (k9(a) && b instanceof Npc m && watch(m) || k9(b) && a instanceof Npc n && watch(n)) return true;   // cops don't fight their own dog
         return a instanceof Npc n && b instanceof Npc m && watch(n) && watch(m) && n.homeJurisdiction.equals(m.homeJurisdiction);
     }
+    /** A police working dog. */
+    public static boolean k9(Actor a) { return a instanceof rpg.animal.Animal d && d.working && d.puppet; }
     private static boolean watch(Npc n) { return n.role == Npc.Role.GUARD || n.role == Npc.Role.LAWMAN; }
 
     /** Whether a may strike v though they share a team (an NPC fighting its chosen opponent). */
@@ -1624,7 +1627,7 @@ public final class AiSystem {
         return Math.hypot(n.x - g.player.x, n.z - g.player.z) > LOD_FAR;
     }
 
-    /** Unloads an NPC: its body goes, and its work is resolved abstractly from the same state and rules (GDD 3.8). */
+    /** Unloads an NPC: its body goes, and its work is resolved abstractly from the same state and rules. */
     public void unload(Npc n) {
         n.riseSince = -1; n.seatViaX = n.seatViaZ = Float.NaN;   // (0.4.9) no rise carried off-stage
         if (!n.loaded || !n.alive) return;

@@ -32,7 +32,7 @@ final class CombatTactics {
             int allies = allies(n, foe);
             boolean fire = incoming(n) || n.cs.lastAttacker == foe.id && g.time - n.cs.lastHurt < 2 && ranged(foe)
                     || g.city.firearms.shotNear(n);
-            // (DarkProject, GDD 16.8) in a gunfight people with guns fight from cover: shot at, reloading, hurt or facing a
+            // (DarkProject) in a gunfight people with guns fight from cover: shot at, reloading, hurt or facing a
             // drawn gun in the open, they take cover first and shoot from it (the short hold below makes them pop out
             // again), whatever their numbers; unarmed people under fire take cover as before
             // a shooter with a clear line takes the shot first: cover is for reloading, for when hurt, and between bursts

@@ -9,7 +9,7 @@ import java.util.Map;
 import rpg.Rpg;
 
 /**
- * The Social Profile (GDD 7.1): how the player conducts themselves - Professional, Sleazy, Corrupt, Criminal - from a
+ * The Social Profile: how the player conducts themselves - Professional, Sleazy, Corrupt, Criminal - from a
  * persistent conduct score built of reason-coded events. It is not a criminal record and not reputation: an unwitnessed
  * act changes it without telling anyone, and it never justifies an arrest. Self-defence and proportionate force do not
  * count; attacks on innocents, finishing the downed, abuse of authority and rampages do. It improves slowly through

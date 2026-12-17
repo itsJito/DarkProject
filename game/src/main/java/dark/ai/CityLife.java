@@ -12,7 +12,7 @@ import rpg.ai.Brain;
 import rpg.ai.Npc;
 
 /**
- * How DevCity's residents spend the parts of the day the brain's reactive layer leaves free (GDD 5.3): at their post on
+ * How DevCity's residents spend the parts of the day the brain's reactive layer leaves free: at their post on
  * their shift, buying a meal from a real shop's stock when hungry (paid from their own Pocket Cash; no food or money is
  * conjured), out at the square or a park of an evening, at home in bed at night. The police walk their patrol on shift.
  * Wages for a shift are paid from the employer's account into the worker's Checking; an employer that cannot pay owes it.
@@ -76,7 +76,7 @@ public final class CityLife {
         }
         r.mealStore = null;
         if (r.visitor != null) { visit(n, r); return; }
-        // out on a Union stoppage (GDD 2.2.5): no work, no shift's pay; they picket outside the door instead
+        // out on a Union stoppage: no work, no shift's pay; they picket outside the door instead
         if (city.roles.striking(n.id) && r.onShift(hour)) { picket(n, r); return; }
         if (r.onShift(hour)) { work(n, r, dt); return; }
         leisure(n, r);
@@ -115,13 +115,13 @@ public final class CityLife {
         } else { r.doing = "walking to work"; n.lastOutcome = "on the way to the " + DevCity.place(r.postPlace).name.toLowerCase(); }
     }
 
-    /** An NPC employee's day of wages (GDD 4.3): funded by the employer, recorded as owed when the till cannot cover it. */
+    /** An NPC employee's day of wages: funded by the employer, recorded as owed when the till cannot cover it. */
     void payShift(Npc n, Routine r, int day) {
         var store = city.stores.get(r.employer);
         if (store == null) return;
         r.paidDay = day; r.workedMinutes = 0;
-        long wage = city.roles.unionGross(n.id, 140);   // the Union's 5% on an active member's shift, funded by the employer (GDD 2.2.5)
-        // a legitimate wage: the employer funds the gross, 6% is withheld for the treasury (GDD 2.1.5)
+        long wage = city.roles.unionGross(n.id, 140);   // the Union's 5% on an active member's shift, funded by the employer
+        // a legitimate wage: the employer funds the gross, 6% is withheld for the treasury
         var out = city.money.wage(store.account, n.id, 140, wage, Money.Route.CHECKING, "shift wages from " + store.name, city.ledger.newEvent());
         if (out.unpaid() == 0) wagesPaid += wage;
         else { wagesOwed += out.unpaid(); g.state.commit("WagesUnpaid", n.id, 0, DevCity.CITY, 0, store.name + " owes " + n.name + " $" + out.unpaid()); }

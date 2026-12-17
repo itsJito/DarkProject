@@ -10,7 +10,7 @@ import rpg.ui.Style;
 import rpg.ui.Ui2D;
 
 /**
- * DevCity's restrained HUD (GDD 13.1): small corner elements shown when useful. Upper right: Pocket Cash and Checking on a
+ * DevCity's restrained HUD: small corner elements shown when useful. Upper right: Pocket Cash and Checking on a
  * money event (with the signed change and the account it went to), the gun in hand with its loaded and reserve rounds,
  * and the police alert the player can know about (never a hidden investigation). Upper left, under health and stamina:
  * needs only when they turn critical. Lower right: the tracked assignment and its step. Top: a short queue of
@@ -44,6 +44,7 @@ public final class CityHud {
         hud.addFragment(task, "hud", Fragment.Placement.at(Fragment.Anchor.BOTTOM_RIGHT, 16, 16));
         hud.addFragment(h.new CoverStatus(), "hud", Fragment.Placement.at(Fragment.Anchor.BOTTOM, 0, 108));
         hud.addFragment(h.new QtePrompt(), "hud", Fragment.Placement.at(Fragment.Anchor.BOTTOM, 0, 170));
+        hud.addFragment(h.new FightBars(), "hud", Fragment.Placement.at(Fragment.Anchor.BOTTOM, 0, 120));
         hud.addFragment(h.new Prompts(), "hud", Fragment.Placement.at(Fragment.Anchor.BOTTOM_RIGHT, 16, 84));
         hud.addFragment(h.new Glyphs(), "world", Fragment.Placement.at(Fragment.Anchor.SCREEN, 0, 0));
         hud.addFragment(h.new Queue(), "hud", Fragment.Placement.at(Fragment.Anchor.TOP, 0, 100));
@@ -83,7 +84,7 @@ public final class CityHud {
     static String money(long v) { return "$" + String.format("%,d", v); }
 
     /**
-     * The status stack (GDD 13.1), top right: the time and the day on the first row (always shown); under it the red health
+     * The status stack, top right: the time and the day on the first row (always shown); under it the red health
      * bar with its heart, the armor bar while armor is worn, the green Pocket Cash and the blue Checking, each with its $;
      * to the right of the stack the equipped weapon's icon (a fist when no gun is in hand) with the loaded and reserve
      * rounds beside it. Everything but the clock fades after five quiet seconds and comes back with combat, damage, aiming,
@@ -232,7 +233,7 @@ public final class CityHud {
     }
 
     /**
-     * The wanted level (GDD 4.1.1), at the very top right: six star positions while a known response exists. The tier is
+     * The wanted level, at the very top right: six star positions while a known response exists. The tier is
      * the count; the phase is how they look - outlined for an unknown-suspect (local) incident, gray for a developed
      * description before contact, filled white during direct enforcement, flashing white and blue for a lost-contact
      * search (steady with reduced motion), and a single red star once active response ends. Under the stars, the case's
@@ -258,10 +259,12 @@ public final class CityHud {
             if (residual && !wasResidual) heatAt = hud.now;
             wasResidual = residual;
             if (residual) {
-                // heat: one red star, nobody responding - and for five seconds after it settles on the player (GDD 4.19.1.6),
-                // the word for it beside the star, slid in from under it and faded away
+                // heat: nobody's responding, but they remember. "HEAT" slides in for a few seconds
+                // red stars at the kept tier
                 float sx = x + width() - R - 4;
-                star(ui, "wanted_heat", sx, cy, size);
+                String heatIcon = city.enforcement.heatDescribed() ? "wanted_heat" : "wanted_heatandsuspectunknown";
+                for (int i = 0; i < Math.max(1, h[0]); i++) star(ui, heatIcon, sx - i * GAP, cy, size);
+                sx -= (Math.max(1, h[0]) - 1) * GAP;
                 float since = (float) (hud.now - heatAt);
                 if (since < HEAT_TEXT) {
                     float in = Math.min(1, since / 0.25f), out = Math.min(1, (HEAT_TEXT - since) / 0.6f), a = Math.min(in, out);
@@ -553,7 +556,7 @@ public final class CityHud {
     }
 
     /**
-     * The location name (GDD 13.1, set in the location face): the district, and the building when inside one, shown at
+     * The location name (set in the location face): the district, and the building when inside one, shown at
      * the lower left above the minimap for a few seconds whenever it changes.
      */
     final class Location extends Fragment {
@@ -604,7 +607,7 @@ public final class CityHud {
     }
 
     /**
-     * The five-slot hotbar (GDD 3.2.5), bottom centre: the number key, the stack's icon and count in each slot. It shows
+     * The five-slot hotbar, bottom centre: the number key, the stack's icon and count in each slot. It shows
      * with the inventory open (where a right click clears a slot) and for a moment after a slot is pressed or changed.
      */
     final class HotbarBar extends Fragment {
@@ -648,13 +651,39 @@ public final class CityHud {
         return KeyGlyphs.draw(ui, g.ui.settings.values.label(action), x, y, size, a, live);
     }
     static rpg.Preferences.Action keyOf(dark.klasp.Klasp.Slot s) {
-        return switch (s) { case POSITIVE -> rpg.Preferences.Action.INTERACT; case NEGATIVE -> rpg.Preferences.Action.NEGATIVE; case SPECIAL -> rpg.Preferences.Action.SPECIAL; };
+        return switch (s) { case POSITIVE -> rpg.Preferences.Action.INTERACT; case NEGATIVE -> rpg.Preferences.Action.NEGATIVE; case SPECIAL -> rpg.Preferences.Action.SPECIAL; case ATTACK -> rpg.Preferences.Action.ATTACK; };
     }
 
     /**
      * A quick-time event: what it is, the key (the KLASP positive key, F unless rebound) pulsing with each press, the meter
      * against its threshold and the time left in the window.
      */
+    /** Fistfight: stamina and balance, plus escape progress when held. */
+    final class FightBars extends Fragment {
+        FightBars() { super("city.fight"); fadeIn = 0.1f; fadeOut = 0.5f; }
+        @Override protected boolean active() { return g.player.alive && city.klasp.qte.current == null && city.melee.inFight(g.player); }
+        @Override public float width() { return 220; }
+        @Override public float height() { return 40; }
+        @Override public void draw(Ui2D ui, float x, float y) {
+            var p = g.player;
+            float st = Math.max(0, Math.min(1, p.stamina / Math.max(1, p.maxStamina())));
+            float bal = city.melee.balance(p) / dark.melee.Rules.BALANCE_MAX;
+            var grip = city.melee.grapple.of(p);
+            var font = ui.use(ui.prompt);
+            try {
+                bar(ui, x, y, "Stamina", st, st < 0.2f ? 0xFFE0573C : 0xFF6FBF73);
+                bar(ui, x, y + 14, "Balance", bal, bal < 0.3f ? 0xFFE0A23C : 0xFF7DB9E8);
+                if (grip != null && grip.held == p) bar(ui, x, y + 28, "Escape", Math.min(1, grip.loose), 0xFFE0573C);
+            } finally { ui.use(font); }
+        }
+        private void bar(Ui2D ui, float x, float y, String label, float v, int color) {
+            ui.text(label, x, y - 1, ts(10), Style.fade(Style.DIM, alpha));
+            float bx = x + 58, bw = width() - 58;
+            ui.roundRect(bx, y + 2, bw, 7, 3, Style.fade(0xC02A2F36, alpha));
+            ui.roundRect(bx, y + 2, Math.max(3, bw * v), 7, 3, Style.fade(color, alpha));
+        }
+    }
+
     final class QtePrompt extends Fragment {
         QtePrompt() { super("city.qte"); fadeIn = 0.06f; fadeOut = 0.2f; }
         @Override protected boolean active() { return g.player.alive && city.klasp.qte.current != null; }
@@ -719,7 +748,7 @@ public final class CityHud {
     }
 
     /**
-     * KLASP's prompt panel (GDD 3.1.7.3), lower right above the task: the target's name or what can be seen of them, and
+     * KLASP's prompt panel, lower right above the task: the target's name or what can be seen of them, and
      * its actions by key. A direct candidate shows a compact prompt; a locked resident the larger group (positive,
      * negative, special); an action that cannot be taken stays listed, dimmed, with its reason.
      */
@@ -750,6 +779,10 @@ public final class CityHud {
                     accent = k.social.heated(k.locked) ? 0xFFE0A23C : 0xFF7DB9E8;
                     sub = wanted(k.locked, sub);
                     rows.addAll(k.socialActions);
+                    // the opener the attack button will throw, shown before it's pressed
+                    String op = k.openerPreview();
+                    rows.add(new dark.klasp.Klasp.Action(dark.klasp.Klasp.Slot.ATTACK, "opener", op == null ? "Attack" : op, op != null,
+                            op == null ? city.melee.openerWhy(g.player, k.locked) : null));
                 }
             } else if (!k.directActions.isEmpty() && k.direct != null) { title = k.nameOf(k.direct); sub = ""; accent = 0xFF6FBF73; rows.addAll(k.directActions); }
         }

@@ -1,7 +1,7 @@
 package rpg.interact;
 
 /**
- * One contextual action (GDD 3.2): a stable id, its label, priority, whether it is enabled - and if not, why - and the
+ * One contextual action: a stable id, its label, priority, whether it is enabled - and if not, why - and the
  * range it needs. Labels may change with state; ids do not.
  */
 public record Option(String id, String label, int priority, boolean enabled, String reason, float range) {

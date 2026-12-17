@@ -1,0 +1,48 @@
+#version 450 core
+// 2.16: wakes - iWave on a grid that follows the eye: the vertical derivative by a precomputed kernel gives water its
+// true dispersion, so a moving hull leaves a Kelvin wake (the 19.5 degree V, transverse and divergent waves).
+// r height, g last height, b foam. Hulls press the water down where they sit; foam is churned at the stern and on steep wake crests.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(rgba32f, binding = 0) readonly uniform image2D uPrev;
+layout(rgba32f, binding = 1) writeonly uniform image2D uNext;
+uniform ivec2 uShift;
+uniform vec2 uOrigin;
+uniform float uCell, uDt, uDamp;
+uniform float uKernel[49];
+uniform int uHulls;
+uniform vec4 uHullA[8], uHullB[8];   // x, z, heading x, heading z | length, beam, draft, speed
+const int N = 256;
+vec4 cell(ivec2 p) { p += uShift; return any(lessThan(p, ivec2(0))) || any(greaterThanEqual(p, ivec2(N))) ? vec4(0.0) : imageLoad(uPrev, p); }
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(p, ivec2(N)))) return;
+    vec4 s = cell(p);
+    float h = s.r, hp = s.g, foam = s.b * exp(-uDt * 0.25);
+    vec2 w = uOrigin + (vec2(p) + 0.5) * uCell;
+    // hulls: a smooth trough under each, deepest amidships
+    for (int i = 0; i < uHulls; i++) {
+        vec2 fwd = normalize(uHullA[i].zw + vec2(1e-5)), side = vec2(-fwd.y, fwd.x), d = w - uHullA[i].xy;
+        float u = dot(d, fwd) / (uHullB[i].x * 0.5), v = dot(d, side) / (uHullB[i].y * 0.5);
+        float m = clamp(1.0 - (u * u + v * v), 0.0, 1.0);
+        m = m * m;
+        h = mix(h, -uHullB[i].z * 0.5, m * 0.35);
+        // the stern churn: white water behind a hull under way
+        float stern = clamp(1.0 - abs(v) * 0.9, 0.0, 1.0) * smoothstep(-1.6, -1.0, u) * (1.0 - smoothstep(-1.0, -0.6, u));
+        foam = max(foam, stern * clamp(uHullB[i].w / 6.0, 0.0, 1.0));
+    }
+    float vd = 0.0;
+    for (int j = -6; j <= 6; j++) for (int i = -6; i <= 6; i++) {
+        float k = uKernel[abs(j) * 7 + abs(i)];
+        if (k != 0.0) vd += k * cell(p + ivec2(i, j)).r;
+    }
+    float a = uDamp * uDt, g = 9.81 / uCell;
+    // Damp velocity, not absolute height. A stationary flat surface must remain flat.
+    float hn = (2.0 * h - (1.0 - a) * hp - g * uDt * uDt * vd) / (1.0 + a);
+    hn = clamp(hn, -3.0, 3.0);
+    // the grid's edge soaks waves up (no reflection back off it)
+    vec2 e = min(vec2(p), vec2(N - 1 - p)) / 12.0;
+    hn *= clamp(min(e.x, e.y), 0.0, 1.0);
+    float lap = cell(p + ivec2(1, 0)).r + cell(p - ivec2(1, 0)).r + cell(p + ivec2(0, 1)).r + cell(p - ivec2(0, 1)).r - 4.0 * hn;
+    foam = max(foam, clamp(abs(lap) * 1.5 - 0.05, 0.0, 1.0));
+    imageStore(uNext, p, vec4(hn, h, min(foam, 1.0), 0.0));
+}

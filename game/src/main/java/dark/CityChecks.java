@@ -18,7 +18,7 @@ import rpg.objects.Furniture;
 import rpg.ui.Dialog;
 
 /**
- * DevCity's acceptance checks (GDD 11.1), A01 to A30, run in order in one persistent session: every action goes through
+ * DevCity's acceptance checks, A01 to A30, run in order in one persistent session: every action goes through
  * the game's own systems - the interaction requests the keyboard makes, the dialogue choices, the tasks, the law -
  * except where a check explicitly sets up a scenario with a developer fixture (seeding money or relationships).
  */
@@ -37,7 +37,10 @@ final class CityChecks {
         // CITY_ONLY=a16escape,a29hud runs just those sections (a developer's quick loop; the full run is the record)
         String only = System.getenv("CITY_ONLY");
         if (only != null && !only.isBlank()) {
-            for (String name : only.split(",")) {
+            String[] names = only.split(",");
+            for (int ni = 0; ni < names.length; ni++) {
+                String name = names[ni];
+                if (overBudget()) { carryOver("CITY_ONLY", java.util.Arrays.asList(names).subList(ni, names.length)); return; }
                 try {
                     java.lang.reflect.Method m;
                     m = null;
@@ -72,18 +75,36 @@ final class CityChecks {
                 Map.entry("stress", CityChecksStress::all),
                 Map.entry("chaos", CityChecksChaos::chaos),
                 Map.entry("qa", CityChecksQa::animQa),
+                Map.entry("postFightKlasp", CityChecksMelee::postFightKlasp),
                 Map.entry("fists", CityChecksMelee::fists),
                 Map.entry("knockout", CityChecksMelee::knockout),
                 Map.entry("grapple", CityChecksMelee::grapple),
                 Map.entry("lockpick", CityChecksMelee::lockpick),
                 Map.entry("closing", () -> { a29hud(); a21engine(); invariants(); }));
-        String shard = System.getenv("CITY_SHARD");
+        String shard = System.getenv("CITY_SHARD"), picked = System.getenv("CITY_BLOCKS");
         java.util.Set<String> mine = shard == null || shard.isBlank() ? null : Shards.assign(shard, blocks.stream().map(Map.Entry::getKey).toList());
+        if (picked != null && !picked.isBlank()) mine = new java.util.HashSet<>(java.util.Arrays.asList(picked.split(",")));
+        List<String> todo = new java.util.ArrayList<>();
+        for (var b : blocks) if (mine == null || mine.contains(b.getKey())) todo.add(b.getKey());
         for (var b : blocks) {
             if (mine != null && !mine.contains(b.getKey())) continue;
+            if (overBudget()) { carryOver("CITY_BLOCKS", todo.subList(todo.indexOf(b.getKey()), todo.size())); return; }
             t.block = b.getKey();
-            b.getValue().run();
+            // one block blowing up doesn't take the rest of the run with it
+            try { b.getValue().run(); }
+            catch (RuntimeException e) { e.printStackTrace(System.out); t.need("block " + b.getKey() + " ran without an exception (" + e + ")", false); }
         }
+    }
+
+    // ---- the time budget: no run past CITY_BUDGET seconds (default 270: a stress run is under 5 minutes, 10 at the very most). what's left is printed to run next
+    static final long STARTED = System.currentTimeMillis();
+    static final double BUDGET = Double.parseDouble(System.getenv().getOrDefault("CITY_BUDGET", "270"));
+    /** CITY_QUICK=1: long soaks and samples cut down for a fast screen. */
+    static final boolean QUICK = "1".equals(System.getenv("CITY_QUICK"));
+    static boolean overBudget() { return BUDGET > 0 && (System.currentTimeMillis() - STARTED) / 1000.0 > BUDGET; }
+    static void carryOver(String var, List<String> left) {
+        System.out.printf("%nbudget of %.0f s reached; continue with: %s=%s%n", BUDGET, var, String.join(",", left));
+        t.need("the run fits its time budget (" + left.size() + " left over)", false);
     }
 
     /** The opening story: a new resident's first days, each section building on the last. */
@@ -242,7 +263,7 @@ final class CityChecks {
         g.ui.openScreen(new dark.ui.AtmScreen(g));
         t.frames(2); t.shot("city-02c-atm-interface");
         g.ui.closeAll(); t.frames(2);
-        t.need("every landmark of GDD 8.1 is laid out (square, apartments, store, ATM, clothing, gunstore, police, hospital, the Union Hall, the Mafia social club and its restaurant, storefront, supplier)",
+        t.need("every landmark is laid out (square, apartments, store, ATM, clothing, gunstore, police, hospital, the Union Hall, the Mafia social club and its restaurant, storefront, supplier)",
                 List.of("plaza", "apartments", "store", "clothing", "gunstore", "police", "hospital", "union", "clubhouse", "restaurant", "commercial", "warehouse", "dock").stream().allMatch(id -> DevCity.placeOrNull(id) != null));
         t.need("the map is 500 x 500 with its two towns filling most of it", DevCity.S == 500 && (DevCity.CITY1 - DevCity.CITY0) * (DevCity.CITY1 - DevCity.CITY0) > 0.55 * 500 * 500);
         towns();
@@ -854,6 +875,9 @@ final class CityChecks {
         t.frames(6);
         t.need("selecting a line on the rails shows it on the resident, for free", g.player.look.top == line.index && g.player.look.topColor == line.color && pocket() == p0 && checking() == k0);
         t.shot("city-24a-clothes-shop");
+        screen.selectTab(1);
+        screen.selectTab(0);
+        t.need("the shop retains the garment across tabs", ("buy:" + line.sku).equals(screen.selected));
         g.ui.escape();
         t.frames(2);
         t.need("closing the screen puts back what they actually wear", g.player.look.top == top0 && g.player.look.topColor == col0 && g.ui.win == rpg.ui.Hud.Win.NONE);
@@ -886,7 +910,21 @@ final class CityChecks {
                 black < 0.02f && mid > 0.2f && mid < 0.9f && hudMid < mid && g.ui.arrival() >= 1 && g.ui.arrivalHud() >= 1);
     }
 
+    static void pauseSettingsReturn() {
+        t.section("Pause settings return");
+        rpg.MainAccess.pause(t.win, g);
+        var pause = g.ui.dialog;
+        g.ui.choose(1);
+        t.need("Settings takes focus from pause", g.ui.settings.open && g.ui.dialog == null);
+        g.ui.escape();
+        t.need("Back restores pause on Settings", !g.ui.settings.open && g.ui.dialog == pause
+                && pause != null && pause.focusedChoice == 1 && g.ui.paused());
+        g.ui.escape();
+        t.need("Back again resumes play", g.ui.dialog == null && !g.ui.settings.open);
+    }
+
     static void pauseReview() {
+        pauseSettingsReturn();
         if (g.sfx != null) g.sfx.recentUi.clear();
         rpg.MainAccess.pause(t.win, g);
         try {
@@ -1052,7 +1090,7 @@ final class CityChecks {
         c.loadout.draw(first);
         t.need("a gun keeps its slot when drawn (the slots don't reshuffle)", c.loadout.slots().get(0) == first);
         c.loadout.holsterHand();
-        // the long guns not in hand ride slung on the back, where they can be seen (GDD 13.2)
+        // the long guns not in hand ride slung on the back, where they can be seen
         t.need("both carried long guns are slung on the back when not in hand", c.loadout.slung(g.player).size() == 2);
         t.frames(10); t.shot("city-22d-slung");
         // the held selector: seven slots round the wheel, release over one to draw it, release in the middle to cancel
@@ -1067,8 +1105,8 @@ final class CityChecks {
         t.need("releasing over the fourth slot draws long gun 2 (and the drawn one is no longer slung)", c.loadout.drawn() == c.loadout.slots().get(3) && c.loadout.slung(g.player).size() == 1);
         c.loadout.holsterHand();
     }
-    // ------------------------------------------------------------------ the arsenal (gamefixes P4, GDD 7.2-7.4)
-    /** GDD 16.5: localized injuries change what the body can do (and full treatment clears them). */
+    // ------------------------------------------------------------------ the arsenal (gamefixes P4)
+    /** localized injuries change what the body can do (and full treatment clears them). */
     static void injuries() {
         t.section("Injuries");
         var p = g.player;
@@ -1193,7 +1231,7 @@ final class CityChecks {
             t.frames(2);
         }
         t.need("gunfire breaks a wooden barricade apart (and it's remembered for mending)", g.vox.block(bx, by, bz) == 0 && c.firearms.blocksBroken > broken0);
-        // cover (GDD 16.6): a tap finds the low wall nearby and the player runs to it; shots from behind it - blind or
+        // cover: a tap finds the low wall nearby and the player runs to it; shots from behind it - blind or
         // aimed - leave over its top, so the wall in front is never what they hit
         float cx0 = px + 8, cz0 = pz;
         t.at(cx0, DevCity.FLOOR, cz0, 0);
@@ -1425,7 +1463,7 @@ final class CityChecks {
         new SaveSystem(g).save(SaveSystem.slot("city-a16"));
         new SaveSystem(g).load(SaveSystem.slot("city-a16"));
         t.need("an ordinary reload does not clear fugitive status or the sentence", c.law.state == CityLaw.State.FUGITIVE && Math.abs(c.law.sentenceLeft - owed) < 0.5);
-        // (GDD 4.1.5) a fugitive dying with no pursuit on them wakes at the hospital or a safehouse, still a fugitive with
+        // a fugitive dying with no pursuit on them wakes at the hospital or a safehouse, still a fugitive with
         // the sentence owed - no recapture and no recapture fee without lawful grounds
         die();
         t.need("dying as a fugitive with no pursuit: free to wake outside, still a fugitive, the sentence still owed, no recapture",
@@ -1551,7 +1589,7 @@ final class CityChecks {
 
     // ------------------------------------------------------------------ E01-E05 taxes and public finance
     /**
-     * GDD 2.1.5 and gates F03, E01-E05 (whole dollars, half up): the 6% income tax withheld from a legitimate wage and
+     * and gates F03, E01-E05 (whole dollars, half up): the 6% income tax withheld from a legitimate wage and
      * the 3% sales tax added at the till, both posted once into the government treasury; the payment boundary judged on
      * the final total; a wage the employer can only part-fund settled later with exactly the tax a whole payment would
      * have withheld; the day's 70/30 allocation and the declared outside appropriations; all of it surviving a reload.
@@ -1630,7 +1668,7 @@ final class CityChecks {
 
     // ------------------------------------------------------------------ A11 groups
     /**
-     * GDD 2.2.4 / 2.2.8 / 5.2.11 F02-F03: the Union ladder walked from the hall's introduction to the presidency - the
+     * F02-F03: the Union ladder walked from the hall's introduction to the presidency - the
      * entry task, duties, the four promotion missions, a vacancy and an authorised superior at each step, the presidency
      * by a recorded handover - and the wage agreement: 5% more gross for an active member, funded by the employer, once
      * whatever the rank.
@@ -1695,7 +1733,7 @@ final class CityChecks {
     }
 
     /**
-     * GDD 2.2.5: the Union's own work, as its President - a member's unpaid wage claim at a short-funded employer, a
+     * the Union's own work, as its President - a member's unpaid wage claim at a short-funded employer, a
      * stoppage only the willing join (the shop closes only if nobody else is behind its counter), assistance from the
      * treasury that does not touch the employer's debt, and representation that gets the wages paid and ends the stoppage.
      */
@@ -1739,7 +1777,7 @@ final class CityChecks {
     }
 
     /**
-     * GDD 2.2.2 / 2.2.3 / 5.2.11 F01 and F04: exactly three organisations with the approved ladders and their
+     * F01 and F04: exactly three organisations with the approved ladders and their
      * headquarters; the Italian Mafia held alongside the Union, but never an executive post in both; suspension stops
      * the Union's benefit for future work while earned pay stands; approval kept per organisation.
      */
@@ -1931,7 +1969,7 @@ final class CityChecks {
         t.need("text size is a setting (it scales DevCity's HUD)", g.ui.settings.values.textScale > 0);
         a29phone();
     }
-    /** GDD 13.6: three devices, six apps, keyboard navigation, messages and calls from events, a waypoint, ten photos. */
+    /** three devices, six apps, keyboard navigation, messages and calls from events, a waypoint, ten photos. */
     static boolean putAway(dark.ui.PhoneScreen screen) {
         for (int back=0; back<24 && g.ui.screen==screen; back++) {
             screen.nav(0,0,false,true);
@@ -1990,7 +2028,7 @@ final class CityChecks {
         screen.nav(1, 0, false, false); t.frames(6);
         screen.nav(0, 0, false, true); screen.nav(0, 1, false, false); screen.nav(0, 0, true, false); t.frames(10);
         t.shot("city-27e-phone-gallery");
-        t.need("browsing the phone never pauses the world (GDD 3.1.6.3)", !g.ui.paused());
+        t.need("browsing the phone never pauses the world", !g.ui.paused());
         // a photo deleted only once confirmed; then the freed slot takes a new picture (never an overwrite)
         long first = dev.photos.get(0).id();
         screen.nav(0, 0, true, false); t.frames(6); screen.nav(0, 0, true, false); t.frames(6);

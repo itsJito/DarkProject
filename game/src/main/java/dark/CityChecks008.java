@@ -178,7 +178,7 @@ final class CityChecks008 {
     }
 
     /**
-     * (GDD 4.6.6) appraisal at the store counter: condition from actual wear (100 where there is none), offer 60% and
+     * appraisal at the store counter: condition from actual wear (100 where there is none), offer 60% and
      * resale 85% of reference x condition, stolen/firearm/explosive goods refused, a quote that does not reroll, payment
      * from the store's own till to the chosen account (not income, not taxed), a finite used shelf sold on with 3% tax,
      * the till and the payout's room both checked, and the shelf saved.
@@ -248,7 +248,7 @@ final class CityChecks008 {
     }
 
     /**
-     * (GDD 4.9.2) bounded faction operations over five world days, the player far away: the Family recruits the willing
+     * bounded faction operations over five world days, the player far away: the Family recruits the willing
      * (armed on joining), pays for supplies only above its reserve, skirmishes with independents at most once a day over a
      * district they hold, never below its floors and never killing anyone offscreen; a control change moves dealer quotes,
      * not property; budgets and control survive a save.
@@ -310,7 +310,7 @@ final class CityChecks008 {
         t.need("and it is on record as the Union's operation", F.log.stream().anyMatch(o -> o.faction().equals("union") && o.outcome().equals("stoppage called")));
         var rep = F.log.stream().filter(o -> o.faction().equals("union") && o.kind().equals("representation")).toList();
         System.out.println("    (scenario) Union representation: " + rep.stream().map(o -> o.detail() + " -> " + o.outcome()).toList());
-        t.need("a representative took the claims to the employer before any stoppage (GDD 4.9.2)", !rep.isEmpty() && !rep.get(rep.size() - 1).outcome().startsWith("settled"));
+        t.need("a representative took the claims to the employer before any stoppage", !rep.isEmpty() && !rep.get(rep.size() - 1).outcome().startsWith("settled"));
         if (R.stoppage != null) { R.stoppage.until = g.state.minutes; R.updateStoppage(); }
         CityChecks.fixture("biz:diner", Math.max(diner0, 1000));   // funded for the next case, whatever earlier sections spent
         c.money.settleWages("biz:diner", lou.id);
@@ -392,7 +392,7 @@ final class CityChecks008 {
     }
 
     /**
-     * (GDD 4.12.6, 4.12.7; gamefixes: the Adversary System, with its own view) a grudge made of a real wrong; the adversary walks
+     * (gamefixes: the Adversary System, with its own view) a grudge made of a real wrong; the adversary walks
      * up and says so in their own terms; the player answers; the pacing caps hold; an apology settles a grievance once; a
      * adversary put down and recovered comes back scarred and titled; an Enemy with a temper squares up only with motive; the
      * phone's Contacts show the adversaries and a file of what the player has learned; and all of it survives a save.
@@ -604,7 +604,7 @@ final class CityChecks008 {
     }
 
     /**
-     * (GDD 4.6.6, 5.x; gamefixes: a rentable DevCity apartment at $100 a week) the top-floor studio is let by the week and
+     * (gamefixes: a rentable DevCity apartment at $100 a week) the top-floor studio is let by the week and
      * reached by its own stairs; a residential title is bought from Checking at its fixed price, no tax; the lot's weekly
      * Bills are announced, fall due as one itemised invoice, go overdue without penalty, are paid in full to each payee,
      * keep accruing, survive a save and outlive a sale.
@@ -683,7 +683,7 @@ final class CityChecks008 {
     }
 
     /**
-     * (GDD 4.19.8.1.1) the county Sheriff's Office: its own agency, never in a pursuit below five stars; the Sheriff leads in
+     * the county Sheriff's Office: its own agency, never in a pursuit below five stars; the Sheriff leads in
      * person, and when the Sheriff cannot, the Undersheriff deploys as acting commander and nobody is conjured in their place.
      */
     static void sheriffOffice() {
@@ -1032,7 +1032,7 @@ final class CityChecks008 {
         t.need("a repeated compliment is noticed", c.klasp.social.last.contains("repeated") || c.klasp.social.last.contains("rebuffed"));
     }
 
-    /** (GDD 3506) a census resident left down past the window dies; an authored one is taken in. */
+    /** a census resident left down past the window dies; an authored one is taken in. */
     static void downedDies() {
         t.section("008 downed window");
         Npc v = deadAt(g.player.x + 3, g.player.z + 2);

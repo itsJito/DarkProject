@@ -10,7 +10,7 @@ import rpg.Chat;
 import rpg.Rpg;
 
 /**
- * One event notification queue and the journal behind it (GDD 13.1): wages, purchases, rank, lease, case, needs and new
+ * One event notification queue and the journal behind it: wages, purchases, rank, lease, case, needs and new
  * opportunities each show briefly in the queue (critical ones first) and are kept in the phone's journal history.
  */
 public final class Notices {

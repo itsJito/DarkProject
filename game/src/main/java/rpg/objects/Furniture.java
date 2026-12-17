@@ -13,7 +13,7 @@ import rpg.world.Blocks;
 import rpg.world.Places;
 
 /**
- * A piece of furniture (GDD 3.2 owned furnishing): an object, not a block and not an item - it has its own model, an
+ * A piece of furniture (owned furnishing): an object, not a block and not an item - it has its own model, an
  * owner, a placement and persistent state, and stands in the world on invisible collision cells so bodies, arrows and
  * eyes meet it where it is drawn. A bed can be slept in by its owner (or in an unowned one), skipping the night through
  * the catch-up clock; the archery target scores the arrows that strike its cells.
@@ -48,7 +48,7 @@ public final class Furniture extends WorldObject {
         TROPHY_HEAD("Mounted trophy", Blocks.AIR), NOTICE_BOARD("Notice board", Blocks.AIR),
         JEWELLERY_STAND("Jewellery stand", Blocks.TABLE),
         WORKBENCH("Workbench", Blocks.TABLE),
-        // (DarkProject, GDD 2.5.4) building security: a wall camera high in a corner, the footage computer that records it,
+        // (DarkProject) building security: a wall camera high in a corner, the footage computer that records it,
         // and the alarm panel by the door - each a destructible piece, damaged by the same hits as any other
         CCTV_CAMERA("Security camera", Blocks.AIR), FOOTAGE_COMPUTER("Footage computer", Blocks.TABLE), ALARM_PANEL("Alarm panel", Blocks.AIR),
         /** (DarkProject) the hospital's cremation retort: where collected bodies are taken (dark.life.Remains). */

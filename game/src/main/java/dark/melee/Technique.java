@@ -4,7 +4,7 @@ import java.util.EnumSet;
 import java.util.Set;
 
 /**
- * One melee technique (GDD 4.18.3): what the body does through the five phases of an action - anticipation, commitment,
+ * One melee technique: what the body does through the five phases of an action - anticipation, commitment,
  * active contact, follow-through and recovery - as keyed poses, with what it needs (reach, room, proficiency) and what it
  * does (the striking limb, damage, impact). Techniques are data: the controller picks among them by context; nothing in
  * the controller names one.
@@ -16,7 +16,7 @@ import java.util.Set;
  * The lead side is the left (an orthodox stance); a southpaw is the mirror.
  */
 public final class Technique {
-    public enum Family { JAB, CROSS, HOOK, UPPERCUT, BODY, OVERHAND, ELBOW, KNEE, LOW_KICK, BODY_KICK, HIGH_KICK, FRONT_KICK, SPINNING, RUNNING, COUNTER, GROUND, GRAPPLE }
+    public enum Family { JAB, CROSS, HOOK, UPPERCUT, BODY, OVERHAND, ELBOW, KNEE, LOW_KICK, BODY_KICK, HIGH_KICK, FRONT_KICK, SPINNING, SHOVE, PUSH, SLAP, COUNTER, GROUND, GRAPPLE }
     public enum Limb { LEAD_HAND, REAR_HAND, LEAD_FOOT, REAR_FOOT, LEAD_KNEE, REAR_KNEE, BOTH_HANDS }
     /** The target's state the technique is for. */
     public enum Against { STANDING, DOWN, CLINCHED }

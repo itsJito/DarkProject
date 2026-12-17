@@ -655,14 +655,14 @@
   "default": "temperate",
   "render": {
     "rain": {
-      "instances": 20000,
+      "instances": 18000,
       "fall": 10.5,
       "size": 0.008,
-      "length": 0.42,
-      "lengthRain": 0.45,
+      "length": 0.23,
+      "lengthRain": 0.24,
       "tile": 36,
       "tall": 26,
-      "alpha": 0.22,
+      "alpha": 0.31,
       "color": [
         0.78,
         0.84,

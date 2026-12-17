@@ -18,7 +18,7 @@ import rpg.world.Blocks;
 import rpg.world.Voxels;
 
 /**
- * Direct physical combat (GDD 2.3), the same rules for the player and every NPC.
+ * Direct physical combat, the same rules for the player and every NPC.
  *
  * A melee move has a wind-up, an active window and a recovery. During the active window the blade - a segment from the
  * hand to the tip, swept along the move's arc in the world - is sampled several times a frame; only where it actually
@@ -34,7 +34,7 @@ public final class CombatSystem {
     private final Rpg g;
     public final List<Projectile> projectiles = new ArrayList<>();
     private final List<Actor> projectileTargets = new ArrayList<>();
-    /** Combat telemetry (GDD 4.2): the last contacts with every number that went into them. */
+    /** Combat telemetry: the last contacts with every number that went into them. */
     public final ArrayDeque<String> telemetry = new ArrayDeque<>();
     public long contacts, blocked, parried, dodged, staggers, kills, deflections, shots, casts, blessings;
     /** Confirmed player contacts only; HUD feedback never predicts a hit. */
@@ -146,7 +146,7 @@ public final class CombatSystem {
         c.move = move; c.offHand = offHand; c.phase = Phase.WINDUP; c.t = 0; c.sweep = 0;
         float[] tm = timing(w, move);
         // a weapon's own heft (its speed); Attack (and the weapon's Attack bonus) quickens the wind-up and the recovery -
-        // how often, never how hard (GDD 2.3); the active window, where the blow lands, is the weapon's own
+        // how often, never how hard; the active window, where the blow lands, is the weapon's own
         float k = w == null || move == Move.PUNCH || move == Move.BASH ? 1f : w.speed;
         float cadence = CombatMath.attackCadence(a.skills.level(Skill.ATTACK), w == null ? 0 : w.attackBonus);
         c.windup = tm[0] * k * cadence * (move == Move.HEAVY ? 1 : 0.92f);
@@ -526,7 +526,7 @@ public final class CombatSystem {
         if (c.staggered > 0) { c.staggered -= dt; c.blocking = false; }
         // Resources: stamina recovers outside guard/recovery.
         c.regenDelay -= dt;
-        if (c.regenDelay <= 0 && !c.blocking) a.stamina = Math.min(a.maxStamina(), a.stamina + g.cfg.staminaRegen * (1 + a.agility() * 0.006f) * coldRegen(a) * (1 - 0.5f * a.hurtTorso()) * dt);   // (GDD 16.5) a hurt torso slows the breath
+        if (c.regenDelay <= 0 && !c.blocking) a.stamina = Math.min(a.maxStamina(), a.stamina + g.cfg.staminaRegen * (1 + a.agility() * 0.006f) * coldRegen(a) * (1 - 0.5f * a.hurtTorso()) * dt);   // a hurt torso slows the breath
         if (g.time - c.lastHurt > 8 && !a.dummy) a.hp = Math.min(a.maxHp(), a.hp + a.maxHp() * 0.004f * dt);
 
         if (c.hitstop > 0) {
@@ -1019,7 +1019,7 @@ public final class CombatSystem {
         float impactBase = weapon ? w.impact : m == Move.BASH ? 26 : 6;
         DamageType type = weapon ? w.damageType : DamageType.BLUNT;
         boolean behind = behind(v, a);
-        // Strength makes the damage of a landed blow (with the weapon's Strength bonus); Attack does not (GDD 2.3)
+        // Strength makes the damage of a landed blow (with the weapon's Strength bonus); Attack does not
         float maximum = physicalMax(a, Skill.STRENGTH, weapon ? w.strengthBonus : 0);
         if (weapon) maximum = Math.max(2, maximum);
         float potential = (float) Math.floor(maximum * CombatMath.moveDamage(m));
@@ -1124,7 +1124,7 @@ public final class CombatSystem {
         // the console's god (nothing hurts) and buddha (hurt, never below 1 HP)
         if (v == g.player && g.ui != null && g.ui.console.god) { dealt = 0; impact = 0; }
         if (v == g.player && g.ui != null && g.ui.console.immortal) dealt = Math.min(dealt, Math.max(0, (int) Math.ceil(v.hp) - 1));
-        // (dark.ai.PoliceArms, GDD 6.8) an officer's baton or hands on someone who is no lethal threat subdue, never kill:
+        // (dark.ai.PoliceArms) an officer's baton or hands on someone who is no lethal threat subdue, never kill:
         // the blow that would finish them leaves them on their feet at the end of their strength, for the cuffs
         // (gamefixes: a street fistfight ended in a death) bare fists between townsfolk beat someone down, they do not beat
         // them to death: the brawl is over when one of them cannot get up. A rampaging berserker is the exception.

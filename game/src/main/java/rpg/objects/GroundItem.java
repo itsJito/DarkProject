@@ -12,7 +12,7 @@ import rpg.item.ItemIO;
 import rpg.item.ItemStack;
 
 /**
- * A loose item lying in the world (GDD 3.2): Take moves it to the taker exactly once, keeping its original owner; with
+ * A loose item lying in the world: Take moves it to the taker exactly once, keeping its original owner; with
  * no room it stays where it is. An owned item can still be taken - as a theft.
  */
 public final class GroundItem extends WorldObject {

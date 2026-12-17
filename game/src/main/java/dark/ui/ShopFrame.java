@@ -29,6 +29,18 @@ public abstract class ShopFrame implements Screen {
     public int tab;
     public String selected;
     protected float scroll;
+    private record TabState(String key, float scroll) {}
+    private final java.util.Map<Integer, TabState> positions = new java.util.HashMap<>();
+
+    public void selectTab(int next) {
+        if (next == tab || next < 0 || next >= tabs().length) return;
+        positions.put(tab, new TabState(selected, scroll));
+        tab = next;
+        var prev = positions.get(next);
+        selected = prev == null ? null : prev.key();
+        scroll = prev == null ? 0 : prev.scroll();
+        message = "";
+    }
     /** The last action's outcome: its words and whether it went through. */
     public String message = ""; public boolean messageOk = true;
     protected double messageAt = -99, now;
@@ -54,6 +66,9 @@ public abstract class ShopFrame implements Screen {
     /** A row's own picture drawn in place of an atlas icon (an item's rendered icon); false when it has none. */
     protected boolean rowIcon(Ui2D ui, Row r, float x, float y, float s, boolean on) { return false; }
     /** What the preview panel says while nothing is selected. */
+    protected void emptyPreview(Ui2D ui, float x, float y, float w, float h) {
+        ui.wrap(nothingSelected(), x + 24, y + 28, w - 48, 16, Style.DIM);
+    }
     protected String nothingSelected() { return "Nothing here."; }
     protected void result(String refusal, String done) {
         messageOk = refusal == null; message = refusal == null ? done : refusal; messageAt = now;
@@ -103,7 +118,7 @@ public abstract class ShopFrame implements Screen {
         float tx = m;
         for (int i = 0; i < tabs.length; i++) {
             float tw = Math.max(150, ui.width(ui.menu, tabs[i], 15) + 40);
-            if (tab(ui, tabs[i], tx, 118, tw, 38, tab == i, acc) && tab != i) { rpg.Breadcrumbs.add(title + ": tab " + tabs[i]); tab = i; selected = null; scroll = 0; message = ""; }
+            if (tab(ui, tabs[i], tx, 118, tw, 38, tab == i, acc) && tab != i) { rpg.Breadcrumbs.add(title + ": tab " + tabs[i]); selectTab(i); }
             tx += tw + 6;
         }
         // the list: a card with a hairline edge; each group under its heading with how many lines it holds
@@ -138,7 +153,16 @@ public abstract class ShopFrame implements Screen {
                     if (rowIcon(ui, r, ix, yy + 5, 32, on)) ix += 42;
                     else if (r.icon() != null) { ui.img(r.icon(), ix, yy + 5, 32, on ? 0xFF0C0D0F : r.enabled() ? 0xFFFFFFFF : 0x80FFFFFF); ix += 42; }
                     int col = !r.enabled() ? Style.FAINT : on ? 0xFF0C0D0F : Style.TEXT;
-                    ui.text(on ? ui.menuHover : ui.menu, r.label(), ix, yy + 12, 15, col);
+                    var face = on ? ui.menuHover : ui.menu;
+                    float available = lx + lw - 24 - ix - (r.right().isEmpty() ? 0 : ui.width(ui.body, r.right(), 14) + 12);
+                    String label = r.label();
+                    if (ui.width(face, label, 15) > available) {
+                        int end = label.length();
+                        while (end > 0 && ui.width(face, label.substring(0, end) + "...", 15) > available)
+                            end = label.offsetByCodePoints(end, -1);
+                        label = label.substring(0, end) + "...";
+                    }
+                    ui.text(face, label, ix, yy + 12, 15, col);
                     if (!r.right().isEmpty()) ui.right(ui.body, r.right(), lx + lw - 20, yy + 13, 14, on ? 0xFF2A2C30 : r.rightColor());
                     if (ui.clicked(lx, cy0, lw, cy1 - cy0) && !on) { selected = r.key(); rpg.Breadcrumbs.add(title + ": select " + r.key()); message = ""; if (g.ui != null) g.ui.sound("click_list", 0.4f); }
                 }
@@ -162,7 +186,7 @@ public abstract class ShopFrame implements Screen {
             try { preview(ui, px, ly, pw, lh, sel); }
             catch (RuntimeException e) { rpg.Main.crashLog(new IllegalStateException(title + " preview of " + sel.key() + " on tab " + tab, e), g); ui.text(ui.body, "Preview unavailable.", px + 24, ly + 24, 16, Style.DIM); }
         }
-        else ui.wrap(nothingSelected(), px + 24, ly + 28, pw - 48, 16, Style.DIM);
+        else emptyPreview(ui, px, ly, pw, lh);
         // the footer: the actions on the right, the last result as a note on the left (or the key to leave)
         float by = h - 78;
         ui.rect(0, h - footH, w, 1, 0x22FFFFFF);

@@ -21,7 +21,7 @@ import static rpg.world.Blocks.*;
  * hangout, its own police station). Outside the ring road is unpoliced wilderness. The ground is flat at the test map's floor height (the first cell a body stands in is
  * {@link #FLOOR}), so the inherited systems that assume a floor keep working.
  * <p>
- * The functional places of the prototype (GDD 8.1) stand round the public square at the centre of the grid; every other
+ * The functional places of the prototype stand round the public square at the centre of the grid; every other
  * block is filled by a seeded generator (taller toward the centre, houses with yards at the edge, a few parks), so no
  * corner of the city is empty. Every place's walls, doors and named anchor points are recorded in {@link #PLACES} for
  * the systems that put fixtures and people in them (dark.world.CityFixtures, dark.ai.CityLife).
@@ -118,7 +118,7 @@ public final class DevCity {
     }
     public static List<Place> of(Use use) { List<Place> l = new ArrayList<>(); for (Place p : PLACES) if (p.use == use) l.add(p); return l; }
 
-    /** Where a new resident arrives (GDD 2.1: by a notice board, an ATM and the rentable rooms), and which way they face. */
+    /** Where a new resident arrives (by a notice board, an ATM and the rentable rooms), and which way they face. */
     public static float spawnX, spawnZ, spawnYaw;
     public static final List<BuildingFace> FACADES = new ArrayList<>();
     /** The street lamps' cells (x, z) - for the minimap and the night. */
@@ -177,6 +177,13 @@ public final class DevCity {
                 set(x, FLOOR - 1, z, GRASS);
             }
             wilderness();
+            if (rpg.render.Look.county(rpg.render.Look.countyAt(0, 0)).sea()) {
+                Coast.beach(S, S, (x, z) -> {
+                    ground(x, z, SAND);
+                    set(x, FLOOR - 2, z, SAND);
+                    clearAbove(x, z);
+                });
+            }
             streets();
             landmarks();
             for (int bx = 0; bx < BLOCKS; bx++) for (int bz = 0; bz < BLOCKS; bz++) if (!taken[bx][bz]) filler(bx, bz);
@@ -408,7 +415,7 @@ public final class DevCity {
             return cells;
         }
         /**
-         * A façade's entrance on a building nobody enters (GDD 20.1: decorative façades are scenery, never advertised as
+         * A façade's entrance on a building nobody enters (decorative façades are scenery, never advertised as
          * enterable): the wall runs on unbroken - no door that looks usable and is not, no door block's collision standing
          * out from the wall.
          */
@@ -428,7 +435,7 @@ public final class DevCity {
             }
         }
 
-        // ---------------------------------------------------------- the landmarks (GDD 8.1)
+        // ---------------------------------------------------------- the landmarks
         /** The east meadow connects to the end of the cross street without moving existing lots. */
         void militaryBase() {
             int west = CITY1 + 6, east = S - 8, mid = GRID0 + 6 * PERIOD + ROAD / 2;
@@ -699,7 +706,7 @@ public final class DevCity {
             furnish(p, "CHAIR", "Guard's chair", cellE - 2, common - 2, cellE - 2, common - 2, 1, 3);
             pt(p, "guard", cellE - 2.5f, common - 1f);
             pt(p, "common", x0 + 3.5f, common + 5.5f);
-            // the maintenance hatch at the back of the common area (the designed way out, GDD 6.4): a vent onto the yard
+            // the maintenance hatch at the back of the common area (the designed way out): a vent onto the yard
             set(x0, FLOOR, z1 - 2, IRON_BARS);
             pt(p, "hatch", x0 + 1.2f, z1 - 1.5f);
             pt(p, "yard", x0 - 2.5f, z1 - 1.5f);
@@ -768,7 +775,7 @@ public final class DevCity {
             pt(g, "locker", gx0 + 2.5f, gz1 - 2.0f);
             pt(g, "door", gx0 - 1.5f, gz0 + 7f);
             // the Gunstore's range: the walled alley behind it, a backstop at the west end, a target in front of it, the
-            // shooting line thirteen metres back (range training: GDD 16.10's early combat training opportunity)
+            // shooting line thirteen metres back (range training:'s early combat training opportunity)
             int rz0 = gz1 + 1, rz1 = gz1 + 3;
             Place r = place("range", "Gunstore Range", Use.PARK, gx0, rz0, gx1 + 2, rz1, 0);
             fill(gx0, FLOOR, rz0, gx0, FLOOR + 3, rz1, CONCRETE);
@@ -815,7 +822,7 @@ public final class DevCity {
         }
 
         /**
-         * The State Prison (GDD 6.4): a walled compound in DevTown for tier 4-6 bookings. Intake (booking desk, the property
+         * The State Prison: a walled compound in DevTown for tier 4-6 bookings. Intake (booking desk, the property
          * room, release processing) at the gate; a secure door into the block: four barred cells, the mess and the guard's
          * post, the labour workshop with its laundry cart by the loading door (the designed way out), a reserve muster.
          */
@@ -873,7 +880,7 @@ public final class DevCity {
         }
 
         /**
-         * The Union Hall in DevTown (GDD 2.2.2): the Union's headquarters. A reception desk where the steward keeps the
+         * The Union Hall in DevTown: the Union's headquarters. A reception desk where the steward keeps the
          * members' claims, a meeting room of tables and chairs with the notice board, and the President's office behind
          * its own door at the back.
          */
@@ -980,13 +987,13 @@ public final class DevCity {
             pt(court, "hangout", (cx0 + cx1) / 2f, (cz0 + cz1) / 2f);
             // the hustlers' spot at the court's edge
             pt(court, "sideline", cx0 + 3.5f, cz0 + 4.5f);
-            // the Family's social club (GDD 2.2.2: the Italian Mafia's headquarters): a bar, the card table, the boss's
+            // the Family's social club (the Italian Mafia's headquarters): a bar, the card table, the boss's
             // corner office
             int x0 = cx1 + 3, z0 = l[1] + 1, x1 = l[2], z1 = z0 + 14;
             Place p = place("clubhouse", "Social Club", Use.CLUBHOUSE, x0, z0, x1, z1, 1);
             shell(x0, z0, x1, z1, 1, STONE_BRICKS, GLASS, PARQUET, false);
             doorway(p, "Club door", x0, z0 + 6, 0, 1, 2, false);
-            // (GDD 2.5 facility table) a public room round the bar, a private meeting room, the office and a storeroom
+            // (facility table) a public room round the bar, a private meeting room, the office and a storeroom
             partition(x0 + 6, z0 + 1, x0 + 6, z0 + 4, PLASTER); partition(x0 + 1, z0 + 5, x0 + 6, z0 + 5, PLASTER);
             doorway(p, "Meeting room door", x0 + 4, z0 + 5, 1, 0, 1, false);
             partition(x1 - 6, z0 + 1, x1 - 6, z0 + 5, PLASTER); partition(x1 - 6, z0 + 5, x1 - 1, z0 + 5, PLASTER);

@@ -10,7 +10,7 @@ import java.util.function.Consumer;
 import rpg.item.ItemDef;
 
 /**
- * The single authoritative world state's bookkeeping (GDD 3.8): stable entity ids, the world revision, the game clock,
+ * The single authoritative world state's bookkeeping: stable entity ids, the world revision, the game clock,
  * the ordered event log with causes, the requests already committed (so a repeated input cannot transact twice), and
  * the item ledger every created or destroyed unit passes through (so item conservation can be asserted at any time).
  *

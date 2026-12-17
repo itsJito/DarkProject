@@ -24,6 +24,21 @@ final class CityChecksHeist {
     /** Waits for the hour of day (the world clock moved on, as a night passing). */
     static void hour(double h) { double now = g.state.hourOfDay(), to = ((h - now) % 24 + 24) % 24; if (to > 0.05) g.advanceTime(to * 60, "the test waits for the hour"); t.frames(3); }
 
+    /** Begin with a quiet approach. A patrol left by another test otherwise ends the
+     * event before the lock gets a turn. Officers remain on duty and can respond. */
+    private static void clearApproach(Security.Building building) {
+        var site = DevCity.place(building.place);
+        int postIndex = 0;
+        for (Npc n : g.npcs) {
+            if (!n.watch() || !n.alive || g.law.inCustody(n) || n.distTo(site.cx(), site.cz()) > 65) continue;
+            var station = DevCity.place("police");
+            float[] post = CityChecks005.clearSpot(station.cx() + (postIndex % 6 - 3) * 2, station.z1 + 4 + postIndex / 6 * 2, 1, 1);
+            postIndex++;
+            g.teleport(n, post[0], DevCity.FLOOR, post[1]);
+            n.nextThink = 0;
+        }
+    }
+
     static void burglary() {
         t.section("Stress: a burglar disables the alarm and cameras, then robs the till");
         CityChecks004.fresh();
@@ -41,11 +56,15 @@ final class CityChecksHeist {
         long alertsBefore = c.security.alerts; int recordsBefore = b.records.size();
 
         // ---- the burglary itself
+        clearApproach(b);
         Burglary.Run r = c.events.burglary.start(b, false);
         t.need("the burglary starts (" + c.events.burglary.lastWhy + ")", r != null);
         if (r == null) return;
         var door = r.door;
         float[] lock = Burglary.outside(door, b);
+        // Stream the street being filmed. A remote camera alone does not load the burglar.
+        float[] observer = CityChecks005.clearSpot(lock[0] + 7, lock[1] + 6, 1, 1);
+        g.teleport(g.player, observer[0], DevCity.FLOOR, observer[1]);
         g.reviewCam = new float[]{lock[0] + 3, DevCity.FLOOR + 2.2f, lock[1] + 3, door.x, DevCity.FLOOR + 1, door.z};
         t.drawAll = true;
         MotionQa.Track pickQa = null;
@@ -61,6 +80,8 @@ final class CityChecksHeist {
                 g.reviewCam = null; t.drawAll = false;
             }
             if (b.entryAt >= 0) entryDelay = true;
+            if (r.entered && r.n.duty != null && i % 300 == 0)
+                System.out.printf("    (route) %s %.1f %.1f to %.1f %.1f %s%n", r.phase, r.n.x, r.n.z, r.n.duty.x, r.n.duty.z, r.n.lastOutcome);
             if (r.phase.equals("panel") && r.n.duty != null && r.n.duty.arrived() && !sawPanel) {
                 sawPanel = true;
                 float[] panel = Security.standAt(b.panel, 0.7f);
@@ -118,6 +139,7 @@ final class CityChecksHeist {
         s.reconcileDrawer(c.ledger.balance(s.account));
         if (s.bundles() == 0) s.depositCash(600);
         long alerts = c.security.alerts;
+        clearApproach(b);
         Burglary.Run a = c.events.burglary.start(b, true);
         t.need("an amateur's break-in starts", a != null);
         if (a == null) return;

@@ -9,7 +9,7 @@ public final class CombatMath {
     public static final float HP_SCALE = 0.1f;
 
     /**
-     * Attack (GDD 2.3: "how often can I hit?"): it never adds damage; it quickens the chain - the share of a move's
+     * Attack ("how often can I hit?"): it never adds damage; it quickens the chain - the share of a move's
      * wind-up and recovery a trained hand saves (to a quarter at 100), with the weapon's Attack bonus on top.
      */
     public static float attackCadence(int attack, float attackBonus) { return 1f - Math.min(0.32f, (attack - 1) * 0.0025f + attackBonus * 0.004f); }

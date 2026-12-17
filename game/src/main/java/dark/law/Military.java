@@ -10,7 +10,7 @@ import rpg.ai.Duty;
 import rpg.ai.Npc;
 
 /**
- * The Military (GDD 4.7.10, 4.19.8.5): fifty service posts in the census. A valid six-star authorization deploys up to
+ * The Military: fifty service posts in the census. A valid six-star authorization deploys up to
  * 35 of them with rifles and field gear from the base armory, in fire teams that advance by bounding overwatch or hold a
  * containment ring; they share contact through the incident, engage only an armed or violent suspect and hold anyone else
  * for the police, who keep warrants, arrest and custody. On recall they walk back and hand the kit in.
@@ -29,7 +29,7 @@ public final class Military {
     public int assignedTo(long incident) { return Collections.frequency(assignments.values(),incident); }
     private double nextCheck;
     /**
-     * The armory (GDD 4.7.10): finite stock by item id or garment line, issued as real instances on an emergency
+     * The armory: finite stock by item id or garment line, issued as real instances on an emergency
      * assignment and returned on recall. What a soldier loses in the field is recorded, never replaced from nothing.
      */
     public final Map<String,Integer> armory = new LinkedHashMap<>();

@@ -33,7 +33,7 @@ public final class Profiles {
         private boolean saved;
         /** The game version its save was last written by (blank: before saves carried one). */
         public String version = "";
-        /** (DarkProject, GDD 2.1) The legal first and last name; {@link #name} is the nickname used in ordinary play. */
+        /** (DarkProject) The legal first and last name; {@link #name} is the nickname used in ordinary play. */
         public String first = "", last = "";
         /** (DarkProject) The walk chosen at creation (a Gait.Style name). */
         public String walk = "CIVILIAN";

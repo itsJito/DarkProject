@@ -4,7 +4,7 @@ import rpg.skill.Skill;
 
 /** An immutable item definition (content data). Instances are {@link ItemStack}s. */
 public final class ItemDef {
-    /** Equipment slots (GDD 2.4), with BACK for a backpack and BELT for a pouch: containers worn, each its own grid. */
+    /** Equipment slots, with BACK for a backpack and BELT for a pouch: containers worn, each its own grid. */
     public enum Slot { HEAD, BODY, LEGS, FEET, HANDS, MAIN, OFF, AMMO, CAPE, BACK, BELT, RING, NECK }
     public enum Family { NONE, SWORD, AXE, MACE, DAGGER, BOW, SHIELD, PICKAXE, ARMOR, ARROW, TOOL, BAG,
         LONGSWORD, SCIMITAR, WARHAMMER, SPEAR, CLAWS, HALBERD, CROSSBOW, BOLT, THROWN, JEWEL, TORCH }
@@ -28,7 +28,7 @@ public final class ItemDef {
     public int reqLevel;
     /** Weapon: base damage, impact, reach (m), swing time scale; armor: protection and guard; arrows: damage bonus. */
     public float damage, impact, reach = 1.2f, speed = 1f, armor, guard;
-    /** Weapon bonuses (GDD 2.4): Strength's (damage of landed hits; the Sword family's is the tier's locked baseline) and Attack's (cadence). */
+    /** Weapon bonuses: Strength's (damage of landed hits; the Sword family's is the tier's locked baseline) and Attack's (cadence). */
     public float strengthBonus, attackBonus;
     /** The charges a stack is made with (a lighter's fuel, a magazine's rounds). */
     public int maxCharges;

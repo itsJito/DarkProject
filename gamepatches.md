@@ -1,3 +1,123 @@
+# Alpha 0.0.1.4 - "House Calls"
+
+Developer: Shadow
+
+### Development preview
+
+Tropica has deeper blue daytime skies, cooler storm clouds and more open water between breaking waves. Trying clothes on restores your original colors and facing when you leave. A parked mouse no longer takes over keyboard selection on the title screen. Closing Settings from pause returns to the same row.
+
+Each of the 27 guns has its own sound with and without a suppressor. Clothing shops remember your place in each tab and show what you will pay with tax. Simple assault starts at one star.
+
+Police now leave unrelated service doors locked during a building search. Holding aim after a fight returns to KLASP once the threat has passed and your hands are free.
+
+## New Features
+
+### Blocks
+- Added a sandy shoreline where the island meets the ocean
+
+## Changes
+
+### Gameplay
+- Changed rain so shorter streaks now follow gusts and splashes stay on the pavement as you move
+- Changed the Tropica sky so clear days now have less haze along the horizon
+- Changed the ocean so waves now travel with the prevailing wind
+- Changed how plants bend so they now settle in still air
+- Changed how waves respond to gusts so the sea now takes longer to calm down
+
+### NPC's
+- Changed how SWAT handles a blocked search. An officer now has to reach an interior door to force it open
+
+## Technical Changes
+
+### Gameplay
+- Changed how medics track treatment so saves now retain time spent caring for the patient
+
+## Fixed Bugs
+
+### NPC's
+- AE-00907 - Fixed bug where medics could finish treatment by spending time away from a patient
+- AE-00908 - Fixed bug where a stalled search could unlock unrelated service doors
+- AE-00909 - Fixed bug where Police could skip the wrong room when searching a building
+- AE-00910 - Fixed bug where confirming simple assault could raise the response to two stars
+
+### Gameplay
+- AE-00911 - Fixed bug where holding Target after a fight could keep KLASP disabled
+
+# Alpha 0.0.1.3 - "Hands On"
+
+Developer: Hoodie
+
+Fistfights have rules now, and the Police finally use their cuffs.
+
+## New Features
+
+### Gameplay
+- Added balance to fistfights. Clean hits knock it down, and running out of it puts you on the ground
+- Added parries. Raise your guard right as a punch lands to knock it aside and earn a counter
+- Added evades. Tap Guard while moving to slip a punch or step back from it
+- Added openers. Attacking someone you're talking to now throws a slap or a push instead of a punch
+- Added tackles. Grapple while running at someone to take them down
+- Added reversals. When held, Grapple gives you one shot at turning the hold around
+- Added a stamina and balance display while fighting
+- Added Heat. When the Police lose your trail they remember the tier you were at for an hour per star, shown as red stars, or black and red if they never got a good look at you
+
+### NPC's
+- Added fighting styles for residents. Some brawl wildly, some keep their guard up, some go straight for a grab
+- Added hands-on arrests from fights. Officers now take hold of a beaten, exhausted or fleeing suspect instead of continuing to hit them
+
+## Changes
+
+### Gameplay
+- Changed fistfight controls: E is a heavy attack, R is Guard, G is Grapple and Ctrl changes position in a hold
+- Changed every punch and kick so it now costs stamina the moment it's thrown, even if it misses
+- Changed missed punches so they now leave you open a little longer
+- Changed guarding so it now lets a portion of each hit through
+- Changed holds so they now break apart after two seconds unless a takedown is under way
+- Changed holds so keeping your guard up for a full second now breaks free
+- Changed running attacks into a shove
+- Changed the Posh, Swagger, Masculine and Feminine walks so they now look more natural
+
+### NPC's
+- Changed Police at one star so Officers now come in for the arrest instead of using the Baton
+- Changed Police so Officers now arrest residents they're fighting once they've worn them down
+- Changed Police so a suspect knocked out in front of an Officer is now cuffed where they lie
+- Changed Police so Officers now call EMS and stand guard over a downed suspect
+- Changed SWAT so it now only deploys to an emergency with an actual suspect in contact
+- Changed residents in a fistfight so they now defend themselves with parries, guards and slips, and cautious fighters now keep their guard up between exchanges
+- Changed untrained residents so they now cover up or back away after taking a punch
+- Changed six stars so the search running out never lowers it
+- Changed responding Officers so they now spread out around a scene instead of arriving in a pile
+- Changed EMS crews so they now wait at the hospital between calls
+
+## Technical Changes
+
+### Gameplay
+- Changed saved controls so broken key bindings are now repaired when the game loads
+
+## Fixed Bugs
+
+### NPC's
+- AE-00889 - Fixed bug where Police never tried to arrest or subdue the player
+- AE-00890 - Fixed bug where Police never tried to arrest residents close enough to grab
+- AE-00891 - Fixed bug where Police could revive a suspect they had killed just to arrest them
+- AE-00892 - Fixed bug where EMS could revive people who had been shot in the head or decapitated
+- AE-00893 - Fixed bug where Officers called for every unit at the sight of a single body
+- AE-00894 - Fixed bug where SWAT was dispatched to a single body with no suspect
+- AE-00895 - Fixed bug where Police and SWAT attacked their own K9
+- AE-00896 - Fixed bug where residents noticed a weapon drawn behind their back
+
+### Gameplay
+- AE-00897 - Fixed bug where the wanted level didn't clear after dying or being booked
+- AE-00898 - Fixed bug where Crouch stopped working on Left Control
+- AE-00899 - Fixed bug where fast punches could pass straight through an opponent
+- AE-00900 - Fixed bug where residents in a fistfight could switch to the old weapon swing mid-fight
+- AE-00901 - Fixed bug where residents in a fistfight never raised their guard
+- AE-00902 - Fixed bug where takedowns in a hold no longer went the way you pushed
+- AE-00903 - Fixed bug where a fistfight could crash the game when a hit pulled someone new into it
+- AE-00904 - Fixed bug where pushes never counted as connecting
+- AE-00905 - Fixed bug where a fighter could end up standing on top of the person they were grappling
+- AE-00906 - Fixed bug where Officers could still punch a one-star suspect while moving in to arrest them
+
 # Alpha 0.0.1.2 preview - "Hold the Line"
 
 Developer: Shadow

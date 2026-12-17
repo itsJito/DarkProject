@@ -1,5 +1,121 @@
 # DarkProject Changelog
 
+## Alpha 0.0.1.4 - House Calls (in development)
+
+Developer: Shadow
+
+### December 17, 15:19 ET
+
+- Passed all 106 checks in the focused Tropica, rain, clothing and A31-A37/A47 package run. Inspected the six shoreline views, storm foam, wet streets, clothing, title and pause captures. The photo compositions and cloud detail still differ.
+- Confirmed keyboard selection with a stationary mouse, Settings return, pause timing and KLASP recovery after fighting in focus24. All five focused Gradle tests passed.
+- Full regression signoff remains open. See docs/alpha-0.0.1.4-qa.md for evidence and carryover.
+
+### December 17, 15:15 ET
+
+- Fixed clothing previews retaining colors for empty slots. Restored the original facing direction and camera on close. The isolated shop and wardrobe checks passed on the next build.
+- Updated pursuit checks for retained red stars and the six-star lock through arrest. Separated previously sentenced obligations from new custody charges on recapture. The first grouped retest stopped on an invalid section name after the clothing checks.
+- Rebalanced the five Tropica sky keys, cloud shadows and low sun lighting. Broke up storm foam with existing noise samples. Visual retest pending.
+- Changed title and profile navigation to ignore a stationary mouse after keyboard input. Returning from Settings restores the pause dialog and its selected row. Menu validation is still open.
+- Burglary still failed to disable security in time and showed wrist clipping. Added panel approach diagnostics and a reach check. The paired medic arrival check remains open.
+
+### December 17, 15:06 ET
+
+- Gave 27 weapon models distinct normal and suppressed mixes built from existing recordings. Checked peak levels and distinct output for all 54 combinations.
+- Verified a one-star arrest without damage after aligning simple assault with O02. The paired medic arrival and burglary scenarios still failed in the focused run.
+- Added per-tab shop selection and scrolling, outfit details and tax-inclusive prices. Added an interior lock approach for burglars. Packaged verification is pending.
+
+### December 17, 14:56 ET
+
+- Added moving shore wash, more detailed foam, a defined low sun and shorter wind-driven rain streaks. Anchored splash positions in world space and reduced the base rain budget from 20,000 to 18,000 instances.
+- All four coastal tests and all 25 coast17 checks passed. The corrected street view measured median frame submission of 12.75 ms dry and 18.17 ms in rain at the highest particle budget. These are short samples, not isolated GPU costs.
+- Fixed the held-target lockout after melee by handing controls back after the two-second disengagement window. The packaged held-aim regression passed. Preserved en-route EMS patient assignments on reload.
+- Traced the one-star arrest escalation to the assault entry and a two-star floor on confirmed custody cases. Applied O02 and P02 to both. Retest pending.
+
+### December 17, 14:47 ET
+
+- Shared gust velocity now drives plant bend and sustained sea wind. A 12-second exponential response filters brief gusts. Added depth-limited wave breaking, corrected the two-sided spectrum energy and tuned cloud cover, sunrise, day and sunset.
+- Passed three coastal unit tests and 25 coastal and street checks in the wind16 run. Inspection showed improved daylight and wave scale but a straight shoreline, weak foam detail and harsh storm wash. The street render timings are preliminary.
+- Added the wind state and integrated drift to weather saves. Round-trip verification is pending. Made the launch task depend on the runtime artifacts and included the engine JAR in the parallel runner snapshot after stale and mid-build class failures.
+- Recorded post-fight KLASP loss, GUI, audio and menu review in the work order.
+
+### December 17, coastal rendering pass
+
+- Added a reusable sand margin for ocean maps and coastLook captures of the five Tropica lighting targets plus a thunderstorm. Reduced the clear-weather horizon veil and adjusted the low western sun and partial cloud response.
+- Corrected FFT propagation direction, wake damping and shallow-water wave travel. Blended the offshore warp back to the deep-water field, protected wake sampling and slope calculations and included the displaced mesh in shallow reflections.
+- Connected swell direction to the weather wind. Shared gust, foliage and wave response validation is underway. No release approval yet.
+
+### December 17, 14:29 ET
+
+- Resumed after a clock gap. Packaged accessChange passed. In the following burglary both intruders fled after detection. The alarm, till and morning investigation remain unverified.
+- Response run passed 39 of 43 assertions including the distant patient, depleted supplies, EMS reload and return to post. One local patient was lost, the kit count differed, a partner fell behind and the arrest approach recorded a blow.
+- Prioritized Tropica ocean physics and reference lighting. Main and pause menu selection review follows the gameplay and visual work.
+
+### December 17, 04:00 ET
+
+- Reproduced a 12/13 room sweep followed by a burglary with no locked exterior entrance. Restricted follow-up breaches to interior doors within reach of a tactical officer. Preserved room accessibility when sorting search objectives.
+- Replaced the EMS contact timestamp with accumulated treatment seconds. The save format still stores elapsed seconds and resumes a paid treatment without another kit. Added checks for depleted stock, an EMS state round trip, recovery across two scenes, inventory consumption and each responder returning to post.
+- Built the packaged game offline. The initial chaos run lost access to classes when the JAR was rebuilt. Subsequent runs use independent copies. The release and visual review remain open.
+
+## Alpha 0.0.1.3 - Hands On (development checkpoint)
+
+Developer: Hoodie
+
+### Fistfighting
+
+- Rebuilt the unarmed melee controller on a data table of action families (`dark.melee.Rules`): push, slap, light, heavy, counter, shove, kick, tackle, held strike and surface strike, each with windup, active and recovery times, reach, health and balance values and a stamina cost. Technique poses are time-warped so their authored contact keys land inside the family's active window, so the table sets the timing and the clips follow it.
+- Stamina is charged once at commitment, including on a miss. An action the fighter cannot afford is rejected. Untrained or exhausted fighters run a slightly slower clock.
+- Contact resolution now follows the defender's actual state in a fixed order: parry, then frontal guard, then clean hit. A parry requires a fresh, stationary guard within 0.10 s of a standing punch, costs 5 stamina, forces the attacker into recovery and grants the defender a counter token. A frontal guard (120 degree cone) costs 5 stamina per impact and lets 30% of health and 50% of balance damage through. A guard raised within 0.20 s of impact also grants a counter. A heavy that empties a guarded fighter's balance breaks the guard.
+- Added balance (0..100) per fighter, with regeneration after a one second delay and 15 balance restored on getting up. Clean light hits cause an additive flinch. Heavies, shoves and pushes cause a directional stagger. Running out of balance means a knockdown. A clean blunt blow that leaves an NPC at 15% health or less with no balance left knocks them out.
+- Added evades. A fresh Guard press with a direction slips sideways (0.55 m) or steps back (0.70 m) over 0.35 s for 15 stamina, with no invulnerability. An evade timed against an incoming blow grants a counter. If there is no room, it falls back to a guard.
+- Chains: a clean hit opens a 0.12 s chain window at the end of recovery. A miss adds 0.15 s of recovery and closes the chain. One press is buffered for 0.15 s.
+- Added the social-lock openers. Attack while KLASP-locked on a resident with free hands now throws a slap (within 0.70 m, cheek visible from the front quarter) or a push (within 1.00 m). It never throws a punch or draws a weapon. If neither fits, the press is spent and the reason is shown. The KLASP prompt previews the opener.
+- Running at a target turns Attack into a combat shove. Grapple while running from 1 to 2.5 m is a tackle that ends in a drive takedown, or a stumble on a miss.
+- Grapple changes: ordinary control is capped at 2 s without a takedown under way. Holding Guard for a full second breaks a hold. The held fighter gets one reversal attempt per hold for 10 stamina. NPC holders commit to a takedown sooner.
+- Fight keys (live only during a fight): E heavy, R guard (hold) or evade (fresh press with a direction), G grapple or reversal, Ctrl change position in a hold, F to struggle while held. These replace the old C, E and F grab, release and break-free bindings. Crouch is suppressed while in a hold so Ctrl is free to change position.
+- NPC fighters use one of four starting styles (inexperienced, pressure, defensive, grappler) derived from their profile. Styles set reaction time (0.20 to 0.40 s), maximum combination length, and guard and grab tendencies. NPC defence (parry, guard or slip) runs through the same controller. Bare-handed NPCs no longer fall back to the legacy weapon swing or dodge.
+- The hit sweep now allows 0.05 s past the active window for render lag, so fast jabs no longer pass through the target.
+- Added a HUD block during fights showing stamina, balance and escape progress when held.
+- Bare-handed NPCs now actually defend. The brain's fight loop was resetting the guard every think, so the melee controller's parries and guards never reached contact (a soak of 120 fight-seconds recorded zero). The melee controller now owns the guard for bare hands. Guard-heavy styles keep a shell guard up between exchanges while they have the stamina for it, and starting a strike drops the guard.
+- NPC defence is chosen by style, with skill deciding whether it comes off. Inexperienced fighters cover up or back away and never parry, and they cover up for about a second after taking a clean hit. Defensive fighters guard early, slip and parry the most. Pressure and grappler styles sit in between. Previously defence scaled only with trained skill, so ordinary residents almost never defended.
+- Holds keep the held fighter on the holder's floor height, and ending a hold levels both fighters and parts them by a body-width. Before this, overlapping capsules could leave one fighter standing on the other; a soak saw a 0.93 m height gap in 101 samples.
+- Attack with a direction while holding someone is a takedown that way again (slam, drive, trip or hip throw). Attack alone strikes. A takedown that would make contact after the 2 s control cap is refused, and frozen (AI-disabled) NPCs no longer work loose of a hold.
+- Ground strikes can step up to 1.1 m onto a body that slid away when it fell. Clean contact now counts as landed whether or not it costs health, so a push registers.
+- Fixed a ConcurrentModificationException in the melee tick when a hit pulled a new fighter into the table mid-loop.
+
+### Police, arrests and wanted
+
+- Officers now arrest instead of only beating. `Arrests.mayTakeHold` starts the existing hands-on arrest (approach, takedown, F-mash resist window, cuffs, booking) from a fight. Grounds are any wanted level, a non-petty bounty, resisting, or an assault on the officer. At one star the officer closes to arm's length without baton strikes and takes hold as soon as the player is not mid-swing. From two stars the player must first be beaten down, exhausted, staggered, off balance or caught running. Other officers hold back while one has the player. An officer the player broke free from waits 6 s before trying again.
+- Officers now arrest residents they fight. `Apprehension.takeHold` cuffs a resident who is worn down, staggered, knocked out or caught fleeing within reach, opening a case on the officer's own observation if none exists. A resident knocked out in front of an officer is handed to that officer to cuff where they lie.
+- Downed suspects are no longer revived by police to be arrested. Officers stand down, request EMS and stand guard. If medics revive the suspect, the case resumes as a surrender. If the suspect dies, the case closes.
+- Head shots and decapitation now kill outright, with no downed window and no field revive. Protected story residents still recover at the hospital later, but are never revived where they fell.
+- Death now ends the wanted response. All linked incidents go dormant at zero stars, search and containment perimeters end, and officer awareness, hunts, fight targets and duties on the player are cleared. Law confrontation state (resisting, halt, defiance) is cleared, and any arrest or standoff in progress is reset. Old cases stay quiet for 180 s after recovery. Warrants, fines and sentences are kept. Booking now also clears officer hunts and fight targets.
+- Wanted Heat now follows the response timeline. When a search runs out, the case keeps its tier as Heat, shown as red stars when police hold a usable description and black/red when they do not, for one world hour per retained star. Renewed contact restores the tier or higher. When the Heat runs out, unidentified cases close and named cases go dormant. At six stars nothing expires and the search never drops the tier; only capture, payoff or death ends it. Retained tier and expiry are saved.
+- Officers taking hold of the player drop any punch they had in flight. At one star, with no lethal threat, officers never throw a strike at the player: the generic fight branch now hands back to the approach for the arrest. A trace showed the officer slipping from "closing in for the arrest" into "quick strike".
+- Responding units now pull up in their own slots round the scene (golden-angle spacing on open ground) instead of on top of each other.
+- SWAT now deploys only when a tier 4+ incident has had real contact or a team has requested it. A body discovered with no suspect no longer brings SWAT.
+- The "Multiple casualties! I need every unit here, now!" call and the "They're all dead!" cry now require three or more distinct bodies within 15 m, instead of a severity score a single fresh body could reach.
+- Police K9s are now treated as allies of officers. Officers no longer target or fight their own dog, including after it bites a suspect.
+
+### Fixes
+
+- Weapon sighting: drawing or swinging a weapon is no longer noticed by residents who cannot see it. The old 4 m hearing radius for draws let NPCs react to a weapon drawn behind their back.
+- Controls: crouch could stop working because old preference files had traded Crouch onto Turn Around's chord. Bindings are now loaded as stored, then conflicts are resolved, instead of swap-binding them one at a time, which cascaded. Preferences format 5 restores Crouch to Left Control and Turn Around to Alt+S where they had been corrupted.
+- EMS standby crews were created out of the simulation and only loaded when dispatched, so nobody stood in the hospital between calls. They now stream in and out by distance like everyone else.
+- Walk styles: retuned Posh (no longer leans back with the chin pointed at the sky, and no longer has a robotic arm swing), Swagger, Masculine, Feminine, Thug and Police, so arm spread and hip sway stay within a natural range.
+
+### Code
+
+- Removed design-document section references from source comments across the codebase. Comments in the new code are short.
+
+- Runtime version raised to Alpha 0.0.1.3.
+
+### Verification
+
+- Added `fightSoak`, which stages many resident brawls at once, runs them at speed and ranks every oddity into build/logs/fight-soak.tsv. It tallies overlapping bodies, fighters stuck in reach, drift, gassed fighters left open, moves that mostly whiff, and per-move thrown, landed and whiffed counts. `CITY_SOAK_QA=1` also grades every fighter with MotionQa and blames each pose fault on the move that was out. Tunable with `CITY_SOAK_PAIRS`, `CITY_SOAK_SECONDS` and `CITY_SOAK_ROUNDS`.
+- The soak now asserts minimum feature rates (defence, combinations), fails on fighters ending up on top of each other, and takes a side-on picture of each new kind of oddity, with the player moved beside the bout so the world is streamed in. Lessons from these runs are collected in docs/stress-test-improvements.md.
+- Added `wantedHeat` (retained tier, an hour a star, expiry, six-star lock, death) and `fixesBatch` (weapon drawn behind the back, K9 alliance, crouch binding repair). The resident idle check skips offstage NPCs. The struck figure in the technique check is graded on the drawn rig while standing, because mixing rig and ragdoll samples read as a fixed 20% upper-arm stretch.
+- New checks: `meleeRules` (stamina at commitment, family timings, guard soak, parry, openers by distance), `arrestOneStar`, `arrestBeaten`, `npcSubdued`, `npcKnockedOut`, `deadSuspect`, `deathClearsWanted`. KLASP check K04 now expects the opener, never a sidearm draw.
+
 ## Alpha 0.0.1.2 - Hold the Line (development checkpoint)
 
 Developer: Shadow

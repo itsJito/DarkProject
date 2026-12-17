@@ -10,13 +10,13 @@ import rpg.Rpg;
 import rpg.ai.Npc;
 
 /**
- * The resident's smartphone (GDD 13.6): physical devices owned like any possession, one of them active, each with its own
+ * The resident's smartphone: physical devices owned like any possession, one of them active, each with its own
  * preferences and its own ten photographs; the resident's contacts, message threads and call history follow the
  * resident, not the device. Three fictional models share the same six applications and the same town services - none
  * knows more than another. Every message and call comes from something that happened in the world.
  */
 public final class Phone {
-    /** The three devices (GDD 13.6.1): name, base price, shell and accent colours. */
+    /** The three devices: name, base price, shell and accent colours. */
     public enum Model {
         PANE("Pane Phone", 150, 0xFF1F6FD1, 0xFF1F6FD1),
         KORE("Kore ePhone", 1200, 0xFFE8E6E1, 0xFF0A84FF),
@@ -24,7 +24,7 @@ public final class Phone {
         public final String title; public final long price; public final int shell, accent;
         Model(String title, long price, int shell, int accent) { this.title = title; this.price = price; this.shell = shell; this.accent = accent; }
     }
-    /** Exactly six applications, by stable id (GDD 13.6.2); each brand labels them its own way. */
+    /** Exactly six applications, by stable id; each brand labels them its own way. */
     public static final String[] APPS = {"contacts", "messages", "map", "town", "camera", "settings"};
     public static final int PHOTO_SLOTS = 10;
     /** Accent palettes a device's Settings offers (Pane and Aurora), wallpapers (Kore and Aurora) and ringtones. */
@@ -94,7 +94,7 @@ public final class Phone {
         callLog.add(0,"Emergency Services - "+service.label+"  "+g.state.clockText());
     }
 
-    /** The free starter Pane Phone, once per resident (GDD 13.6.1: a creation grant, not a purchase). */
+    /** The free starter Pane Phone, once per resident (a creation grant, not a purchase). */
     public void grantStarter() {
         if (granted) return;
         granted = true;
@@ -296,7 +296,7 @@ public final class Phone {
         for (Object o : (List<Object>) m.getOrDefault("delivered", List.of())) delivered.add(String.valueOf(o));
         carrier.clear();
         for (Object o : (List<Object>) m.getOrDefault("carrier", List.of())) { var r = (List<Object>) o; carrier.add(new Carrier(((Number) r.get(0)).longValue(), ((Number) r.get(1)).doubleValue(), Boolean.TRUE.equals(r.get(2)))); }
-        // a save from before phones: one logged starter grant (GDD 13.6.7 migration)
+        // a save from before phones: one logged starter grant (migration)
         if (!granted && devices.isEmpty()) grantStarter();
     }
 }

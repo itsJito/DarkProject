@@ -11,7 +11,7 @@ import static dark.melee.Discipline.*;
 import static dark.melee.Pose.*;
 
 /**
- * The shared technique library (GDD 4.18.3): punches, elbows, knees and kicks; heavy and light; counters; moving attacks;
+ * The shared technique library: punches, elbows, knees and kicks; heavy and light; counters; moving attacks;
  * strikes at someone on the ground. Each is authored once against the guard (Pose.GUARD) and mirrored for a southpaw; the
  * profile's disciplines and proficiency decide who may use what, and how cleanly (Melee). Keys: 1 chambered, 2 contact,
  * 3 follow-through; the hands {out, up, back} from their own shoulder, the feet {out, up, back} from the hip line.
@@ -122,11 +122,25 @@ public final class Techniques {
                 .at(3, REAR_FOOT, 0.1f, 4.0f, -1.6f)
                 .range(0.3f, 0.5f, 0.75f).hits(1.3f, 1.0f, 8).needs(0.1f).by(MUAY_THAI, MMA, STREET, MILITARY_CC, KICKBOXER, POLICE_DT).sexes(1f, 1.2f).flows(Family.ELBOW, Family.KNEE, Family.HOOK);
         // ---------------------------------------------------------------- moving and countering
-        t(l, "running_cross", "Running punch", Family.RUNNING, Limb.REAR_HAND, true, 0.62f, 0.24f, 0.44f, 0.62f)
-                .at(1, REAR_HAND, 0.4f, 1.8f, -0.6f).hold(TWIST, 0.5f, 1).hold(LEAN, 0.22f, 1)
-                .at(2, REAR_HAND, -2.8f, 0.8f, -9.6f).hold(TWIST, -0.5f, 2).hold(LEAN, 0.38f, 2).hold(CROUCH, 1.2f, 2).at(2, LEAD_FOOT, 0.15f, 0, -4.4f).hold(LEAD_FOOT_W, 1, 2)
-                .at(3, REAR_HAND, -2.2f, 0.4f, -6.0f).hold(LEAN, 0.3f, 3)
-                .range(0.9f, 1.4f, 2.2f).advance(0.9f).hits(1.5f, 1.6f, 10).flows(Family.HOOK, Family.UPPERCUT);
+        // running attack = shove
+        t(l, "combat_shove", "Shove", Family.SHOVE, Limb.BOTH_HANDS, false, 0.70f, 0.29f, 0.43f, 0.6f)
+                .at(1, LEAD_HAND, -1.4f, -0.4f, -2.6f).at(1, REAR_HAND, -1.4f, -0.4f, -2.6f).hold(TWIST, 0.05f, 1).hold(CROUCH, 1.6f, 1).hold(LEAN, 0.1f, 1)
+                .at(2, LEAD_HAND, -1.6f, -0.2f, -8.4f).at(2, REAR_HAND, -1.6f, -0.2f, -8.4f).hold(TWIST, 0f, 2).hold(LEAN, 0.32f, 2).hold(CROUCH, 1.0f, 2)
+                .at(2, LEAD_FOOT, 0.2f, 0, -4.2f).hold(LEAD_FOOT_W, 1, 2)
+                .at(3, LEAD_HAND, -1.4f, 0.0f, -6.4f).at(3, REAR_HAND, -1.4f, 0.0f, -6.4f).hold(LEAN, 0.2f, 3)
+                .advance(0.5f).hits(0.1f, 1.8f, 8).flows(Family.JAB, Family.CROSS);
+        // openers: push, slap
+        t(l, "opening_push", "Push", Family.PUSH, Limb.BOTH_HANDS, false, 0.60f, 0.30f, 0.47f, 0.62f)
+                .at(1, LEAD_HAND, -1.6f, -0.6f, -2.8f).at(1, REAR_HAND, -1.6f, -0.6f, -2.8f).hold(TWIST, 0.08f, 1).hold(CROUCH, 1.0f, 1).hold(LEAN, 0.06f, 1)
+                .at(2, LEAD_HAND, -1.7f, -0.3f, -8.0f).at(2, REAR_HAND, -1.7f, -0.3f, -8.0f).hold(TWIST, 0f, 2).hold(LEAN, 0.24f, 2).hold(CROUCH, 0.8f, 2)
+                .at(2, LEAD_FOOT, 0.2f, 0, -3.6f).hold(LEAD_FOOT_W, 1, 2)
+                .at(3, LEAD_HAND, -1.5f, -0.1f, -6.0f).at(3, REAR_HAND, -1.5f, -0.1f, -6.0f).hold(LEAN, 0.12f, 3)
+                .advance(0.15f).hits(0, 1.4f, 4);
+        t(l, "opening_slap", "Slap", Family.SLAP, Limb.REAR_HAND, false, 0.50f, 0.24f, 0.40f, 0.6f)
+                .at(1, REAR_HAND, 2.0f, 2.0f, -2.0f).hold(TWIST, 0.55f, 1).hold(ROLL, 0.06f, 1).hold(CROUCH, 0.6f, 1)
+                .at(2, REAR_HAND, -3.0f, 1.8f, -6.8f).hold(TWIST, -0.35f, 2).hold(LEAN, 0.08f, 2).at(2, REAR_FOOT, 0.3f, 0.6f, 1.6f).hold(REAR_FOOT_W, 1, 2)
+                .at(3, REAR_HAND, -3.8f, 1.2f, -4.6f).hold(TWIST, -0.45f, 3)
+                .hits(0, 0.6f, 4);
         t(l, "slip_cross", "Slip and cross", Family.COUNTER, Limb.REAR_HAND, false, 0.56f, 0.24f, 0.46f, 0.62f)
                 .at(1, REAR_HAND, -0.7f, 1.2f, -2.2f).hold(ROLL, -0.26f, 1).hold(CROUCH, 1.8f, 1).hold(TWIST, 0.6f, 1).hold(LEAN, 0.12f, 1)
                 .at(2, REAR_HAND, -3.2f, 0.8f, -9.2f).hold(ROLL, -0.12f, 2).hold(TWIST, -0.4f, 2).hold(LEAN, 0.22f, 2).hold(CROUCH, 1.2f, 2).at(2, REAR_FOOT, 0.3f, 0.9f, 1.5f).hold(REAR_FOOT_W, 1, 2)

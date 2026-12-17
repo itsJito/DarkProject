@@ -16,7 +16,7 @@ import rpg.item.ItemDef;
 import rpg.item.Items;
 
 /**
- * One task framework for every path (GDD 3.2, 3.3): an errand, a shift, a medical call, a patrol, a delivery, a crew
+ * One task framework for every path: an errand, a shift, a medical call, a patrol, a delivery, a crew
  * assignment and a collection are all a list of steps carried out in the world - go to a place, work at a spot for a
  * while, serve at a counter, hand a parcel to someone, drop a box, treat a downed resident, collect a payment. Entry
  * tasks lead to an offer; duties are paid on completion from the real payer's account into the declared route, and
@@ -204,13 +204,13 @@ public final class Tasks {
     void pay(Def d, Active a) {
         String payer = d.payer().equals("giver") ? Money.pocket(Residents.id(d.giver())) : d.payer();
         if (!city.ledger.has(payer) || a.pay <= 0) return;
-        // (GDD 2.2.5) legitimate work earns an active Union member 5% more gross, funded by the payer like the rest of
+        // legitimate work earns an active Union member 5% more gross, funded by the payer like the rest of
         // the wage; the Family's assignments and illicit contracts never do
         long gross = d.role().legitimateWork() ? city.roles.unionGross(city.me, a.pay, a.started, a.union) : a.pay;
         lastBase = a.pay; lastGross = gross; lastTax = 0; lastNet = gross;
         if (gross > a.pay) g.state.commit("UnionWageAdjustment", city.me, 0, DevCity.CITY, a.event, d.title() + ": $" + a.pay + " base, $" + gross + " gross");
         if (d.role().legitimateWork()) {
-            // (GDD 2.1.5) legitimate pay is a wage: 6% income tax withheld from the gross the payer funds; what the payer
+            // legitimate pay is a wage: 6% income tax withheld from the gross the payer funds; what the payer
             // cannot fund stays owed as a gross wage claim, taxed only when it is settled
             var w = city.money.wage(payer, city.me, a.pay, gross, d.route(), d.title() + (gross > a.pay ? " (Union rate)" : ""), city.ledger.newEvent());
             lastTax = w.tax(); lastNet = w.net();

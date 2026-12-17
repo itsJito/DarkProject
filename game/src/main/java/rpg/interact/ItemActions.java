@@ -17,7 +17,7 @@ import rpg.world.Blocks;
 import rpg.world.Places;
 
 /**
- * What can be done with a carried item (GDD 2.4: gear changes are manual, through the inventory, with no instant
+ * What can be done with a carried item (gear changes are manual, through the inventory, with no instant
  * loadouts): eat, bury, wield or wear (into the main or off hand), light, rub, drop, examine - and remove from the
  * equipment. Each is validated and applied whole: a swap that would not fit changes nothing.
  */

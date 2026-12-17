@@ -7,7 +7,7 @@ import java.util.Map;
 import rpg.Rpg;
 
 /**
- * The Gunstore's range training (GDD 16.10, 17): the early in-world combat training opportunity, open to any resident.
+ * The Gunstore's range training: the early in-world combat training opportunity, open to any resident.
  * Booked at the Gunstore's screen, it starts on the range's shooting line with a minute on the clock; rounds that strike
  * the range target count, scored by how near the centre they land. Ten hits before time runs out passes, and the first
  * pass unlocks Focus. The session ends early if the resident leaves the range. The best score is kept.

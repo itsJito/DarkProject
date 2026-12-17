@@ -17,13 +17,13 @@ import rpg.objects.Door;
 import rpg.objects.Furniture;
 
 /**
- * Rented property (GDD 5.1): the apartments' four units and the vacant storefront. Each unit has a stable id, an owner
+ * Rented property: the apartments' four units and the vacant storefront. Each unit has a stable id, an owner
  * (the landlord), a tenant, a time rent is due, an access list (the tenant, roommates), its door and key, a storage locker,
  * its furnishings and a spawn marker. Rent is a recurring obligation paid to the landlord; missed, the tenant is told,
  * given one day's grace, then the lease ends - access and the key go, the locker's contents move to the landlord's
  * reclaim storage, never destroyed or copied - and a safehouse there is cleared. One residential unit at a time may be the
  * resident's safehouse, where they choose to wake after a death.
- * <p>Two units carry a title for sale (GDD 4.6.6, 5.x): a fixed-price, tax-exempt transfer paid from Checking to the
+ * <p>Two units carry a title for sale (5.x): a fixed-price, tax-exempt transfer paid from Checking to the
  * seller. An owner pays no rent to themselves; the lot's weekly Bills ({@link Bills}) take its place.
  */
 public final class Leases {
@@ -34,7 +34,7 @@ public final class Leases {
         /** How often the rent falls due (world minutes): the building's cycle unless the unit is let by the week. */
         public final double cycle;
         public long tenant;
-        /** The title (GDD 4.6.6): 0 while the landlord holds it; its fixed price and lot class if it is for sale at all. */
+        /** The title: 0 while the landlord holds it; its fixed price and lot class if it is for sale at all. */
         public long owner; public double acquiredAt; public long price; public String lot;
         public double due = -1, leasedAt;
         public boolean warned;
@@ -176,7 +176,7 @@ public final class Leases {
         return n;
     }
 
-    // ------------------------------------------------------------------ titles (GDD 4.6.6, 5.x)
+    // ------------------------------------------------------------------ titles (5.x)
     /** Unit names a title can be bought for, and those owned. */
     public List<Unit> forSale() { List<Unit> l = new ArrayList<>(); for (Unit u : units.values()) if (u.forSale() && u.owner == 0) l.add(u); return l; }
     public List<Unit> ownedBy(long who) { List<Unit> l = new ArrayList<>(); for (Unit u : units.values()) if (u.owned(who)) l.add(u); return l; }

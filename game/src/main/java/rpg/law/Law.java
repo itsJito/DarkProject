@@ -20,7 +20,7 @@ import rpg.ui.Dialog;
 import rpg.world.Places;
 
 /**
- * Crime and law (GDD 3.5, 3.8 invariant 3). A crime is committed as an event; only NPCs that actually see it at that
+ * Crime and law (3.8 invariant 3). A crime is committed as an event; only NPCs that actually see it at that
  * moment gain evidence; nothing changes in law until a witness travels to a lawman of the jurisdiction where it
  * happened and reports it - then, and only then, that jurisdiction's bounty rises. Stop the witness and there is no
  * bounty, though the theft still happened.
@@ -433,7 +433,7 @@ public final class Law {
         long incident = repeat ? (long) spree[0] : ev.id();
         if (repeat) spree[1] = g.time;
         else if (SPREE_KINDS.contains(kind)) sprees.put(new Spree(culprit.id, kind, jur), new double[]{ev.id(), g.time});
-        // (DarkProject, GDD 6.1) every offence is an incident on record (private truth); nobody knows of it until it is reported
+        // (DarkProject) every offence is an incident on record (private truth); nobody knows of it until it is reported
         var in = g.city.enforcement.incident(incident, kind, culprit, where != null ? where.x : culprit.x, where != null ? where.z : culprit.z);
         // the person it was done to (a recovered round, a call record and blood are read against them)
         if (in != null && in.victim == 0 && g.actor(victim) instanceof rpg.ai.Npc) in.victim = victim;
@@ -478,7 +478,7 @@ public final class Law {
             w.nextThink = 0;
             // (0.2.9, gamefixes: the guards stood by while the player was set upon) violence done before an officer of
             // the place is on the books at once - his own word is the report - whoever did it and to whomever
-            // (DarkProject, GDD 6.2) in DevCity any offence an officer sees with their own eyes is a direct observation: on the books at once
+            // (DarkProject) in DevCity any offence an officer sees with their own eyes is a direct observation: on the books at once
             // (an officer of the neighbouring department calls it in to the one whose ground it is)
             if (who != 0 && w.watch())
                 report(w, w.memories.get(w.memories.size() - 1), w);
@@ -617,7 +617,7 @@ public final class Law {
     public void closeCase(Actor offender, String jurisdiction) { settle(offender, jurisdiction); }
 
     // ------------------------------------------------------------------ reports and bounties
-    /** A witness, in person, tells a lawman (GDD 3.5). Validated: a real witness, the right jurisdiction, close enough, alive. */
+    /** A witness, in person, tells a lawman. Validated: a real witness, the right jurisdiction, close enough, alive. */
     public Result report(Npc witness, Memory m, Npc lawman) { return report(witness, m, lawman, false); }
     /** byPhone: (DarkProject) the witness called it in from where they stand rather than walking it over to the officer. */
     public Result report(Npc witness, Memory m, Npc lawman, boolean byPhone) {
@@ -1117,6 +1117,13 @@ public final class Law {
         return count;
     }
 
+    /** Drop the live confrontation with someone (resisting, halt, defiance). Charges stay. */
+    public void standDown(long id) {
+        resisting.remove(id); haltedAt.remove(id);
+        defiance.removeIf(key -> key.startsWith(id + ":"));
+        confronted.removeIf(k -> k.offender() == id);
+        assaultAt.clear();
+    }
     /** Death settles justice everywhere; personal memories, reputation and other people's fights remain. */
     public void playerRespawned() {
         roofWarnings.keySet().removeIf(key->key.actor==g.player.id);

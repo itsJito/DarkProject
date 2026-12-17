@@ -19,7 +19,7 @@ import rpg.interact.Result;
 import rpg.objects.Furniture;
 
 /**
- * Building security (GDD 2.5.4-2.5.6): alarms, CCTV cameras, footage computers and alarm panels as physical devices.
+ * Building security: alarms, CCTV cameras, footage computers and alarm panels as physical devices.
  *
  * <p>A camera is a wall-mounted piece with an authored field of view; while it is operational (installed, enabled on its
  * panel, not damaged) and an offence happens where it can see the person responsible, it records a bounded observation -
@@ -326,7 +326,7 @@ public final class Security {
                 for (Record r : b.records) if (r.camera == c.f.id && r.incident == incident) already = true;
                 if (!already) made.add(capture(c, incident, kind, culprit));
             }
-            // the staff review the tape soon after anything happens on it (a security duty, GDD 2.5.4)
+            // the staff review the tape soon after anything happens on it (a security duty)
             boolean onTape = made.stream().anyMatch(r -> b.records.contains(r));
             if (onTape && b.reviewAt < 0) { b.reviewAt = g.time + reviewSeconds; b.reviewIncident = incident; }
         }
@@ -392,7 +392,7 @@ public final class Security {
         log(b.name + " alarm raised (" + kind.toLowerCase() + ")");
         // the police learn where and what kind of thing - not who (2.5.5)
         city.enforcement.reportWith(incident, "alarm:" + b.place, 0, Map.of(), 0.3f, 0.9f);
-        // the alarm company's call is urgent: the nearest free officer runs to it (GDD 4.1.8.4.1)
+        // the alarm company's call is urgent: the nearest free officer runs to it
         DevCity.Place at = DevCity.placeOrNull(b.place);
         if (at != null) { float[] door = city.enforcement.entrance(at); city.enforcement.respond(incident, door[0], door[1], "the alarm at the " + b.name); }
         // the staff and anyone inside hear it

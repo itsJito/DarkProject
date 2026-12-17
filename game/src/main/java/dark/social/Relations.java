@@ -10,7 +10,7 @@ import rpg.Rpg;
 import rpg.ai.Npc;
 
 /**
- * Relationships (GDD 5.4): persistent and directional - how one resident regards another, not a shared number. Talk,
+ * Relationships: persistent and directional - how one resident regards another, not a shared number. Talk,
  * favours, gifts, shared time and kept promises raise it; insults, conflict and wrongdoing a resident saw or heard lower
  * it. Acquaintance, friendship and rivalry follow from it; romance and cohabitation need both sides willing - the NPC's
  * own regard and their personality decide, never ownership. A resident's regard colours what they will do for the player.
@@ -40,7 +40,7 @@ public final class Relations {
         if (from == to) return;
         boolean direct = why == null || !why.startsWith("knows of your");
         if (direct) dealt.add(Math.min(from, to) + ":" + Math.max(from, to));
-        // a first-hand wrong to someone is a grievance they hold (GDD 4.12.6); hearsay alone is not
+        // a first-hand wrong to someone is a grievance they hold; hearsay alone is not
         if (direct && d < 0 && to == city.me && city.adversaries != null) city.adversaries.grievance(from, why, d);
         float v = Math.max(-1, Math.min(1, of(from, to) + d));
         regard.computeIfAbsent(from, k -> new LinkedHashMap<>()).put(to, v);
@@ -49,7 +49,7 @@ public final class Relations {
     public Kind kind(long npc) {
         if (partner(npc)) return Kind.PARTNER;
         float v = of(npc, city.me);
-        // (GDD 5.4) the negative labels: Disliked at -10, Rival at -25, Enemy at -60 (regard here runs -1..1)
+        // the negative labels: Disliked at -10, Rival at -25, Enemy at -60 (regard here runs -1..1)
         return v <= Adversaries.ENEMY ? Kind.ENEMY : v <= Adversaries.RIVAL ? Kind.RIVAL : v <= Adversaries.DISLIKED ? Kind.DISLIKED : v >= 0.75f ? Kind.CLOSE_FRIEND : v >= 0.45f ? Kind.FRIEND : v >= 0.1f ? Kind.ACQUAINTANCE : Kind.STRANGER;
     }
     public boolean partner(long npc) { for (long[] p : partners) if (p[0] == Math.min(npc, city.me) && p[1] == Math.max(npc, city.me)) return true; return false; }

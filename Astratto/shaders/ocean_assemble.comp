@@ -1,0 +1,23 @@
+#version 450 core
+// 2.16: the spatial fields out of the FFT: displacement (choppy, xyz) with foam in w, and the slopes and stretch.
+// Foam is born where the surface folds (the Jacobian drops) and fades over seconds.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(rgba32f, binding = 0) readonly uniform image2DArray uA;
+layout(rgba32f, binding = 1) readonly uniform image2DArray uB;
+layout(rgba16f, binding = 2) uniform image2DArray uDisp;
+layout(rgba16f, binding = 3) writeonly uniform image2DArray uDeriv;
+uniform int uN;
+uniform float uChop, uDt, uFoamBias, uFoamGain, uFoamDecay;
+void main() {
+    ivec3 id = ivec3(gl_GlobalInvocationID);
+    if (id.x >= uN || id.y >= uN) return;
+    float sgn = ((id.x + id.y) & 1) == 1 ? -1.0 : 1.0;
+    vec4 a = imageLoad(uA, id) * sgn, b = imageLoad(uB, id) * sgn;
+    float Dx = a.x, Dy = a.y, Dz = a.z, Dxz = a.w, Dyx = b.x, Dyz = b.y, Dxx = b.z, Dzz = b.w;
+    float l = uChop;
+    float J = (1.0 + l * Dxx) * (1.0 + l * Dzz) - l * l * Dxz * Dxz;
+    float foam = imageLoad(uDisp, id).w * exp(-uDt * uFoamDecay);
+    foam = max(foam, clamp((uFoamBias - J) * uFoamGain, 0.0, 1.0));
+    imageStore(uDisp, id, vec4(Dx * l, Dy, Dz * l, foam));
+    imageStore(uDeriv, id, vec4(Dyx, Dyz, Dxx * l, Dzz * l));
+}

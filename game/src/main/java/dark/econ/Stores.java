@@ -9,7 +9,7 @@ import rpg.item.ItemDef;
 import rpg.item.Items;
 
 /**
- * DevCity's shops and their real stock (GDD 4.1, 4.3): each store has its own lines - a quantity on the shelf, a price, a
+ * DevCity's shops and their real stock: each store has its own lines - a quantity on the shelf, a price, a
  * supplier cost - and its own account. A sale moves stock and money together or not at all; a shop with nothing on the
  * shelf cannot sell. Restocking is an explicit import: the store pays the warehouse, the warehouse pays its outside
  * supplier, and the goods arrive at the store's loading bay as a scheduled delivery event some game minutes later.
@@ -119,7 +119,7 @@ public final class Stores {
     }
     public Store get(String id) { return stores.get(id); }
 
-    /** (GDD 4.3) The player's own shop in the leased storefront: its own lines (empty until stock is ordered), its own account. */
+    /** The player's own shop in the leased storefront: its own lines (empty until stock is ordered), its own account. */
     public Store addPlayerStore(String id, String name, String account, long manager) {
         if (stores.containsKey(id)) return stores.get(id);
         Store s = new Store(id, name, account, "biz:supplier", false, 0, 0);
@@ -153,7 +153,7 @@ public final class Stores {
     public long owed(long worker) { String st = workers.get(worker); Store s = st == null ? null : stores.get(st); return s == null || money == null ? 0 : money.wagesOwed(s.account, worker); }
     /**
      * A day's wage for every hired worker, owed by the business as a gross wage claim: earned under the worker's Union
-     * standing that day (GDD 2.2.5: the snapshot stays with the claim), withheld and paid when the owner pays wages.
+     * standing that day (the snapshot stays with the claim), withheld and paid when the owner pays wages.
      */
     public void dayWages(dark.City city) {
         long due = 0;
@@ -203,7 +203,7 @@ public final class Stores {
         long subtotal = quote(s,buyer,l,n), tax = money == null ? 0 : money.tax.sales(subtotal);
         if (ledger.balance(Money.pocket(buyer)) < subtotal + tax) return "cannot afford it";
         if (!ledger.transfer(Money.pocket(buyer), s.account, subtotal, "sale: " + n + " " + l.name() + " at " + s.name, ledger.newEvent())) return ledger.lastRefusal;
-        // the same 3% sales tax as anyone pays (GDD 2.1.5: the rules apply to NPCs too)
+        // the same 3% sales tax as anyone pays (the rules apply to NPCs too)
         if (tax > 0) { ledger.transfer(Money.pocket(buyer), Tax.TREASURY, tax, "sales tax: " + l.name(), ledger.newEvent()); money.tax.collected("sales", l.name() + " at " + s.name, subtotal, tax); }
         s.depositCash(subtotal);
         take(s, sku, n, subtotal);

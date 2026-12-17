@@ -27,7 +27,8 @@ void main() {
         float across = 1.0 - smoothstep(0.15, 1.0, abs(vQ.x));
         float along = smoothstep(-1.0, -0.35, vQ.y) * (1.0 - smoothstep(0.55, 1.0, vQ.y));
         a = across * along;
-        col *= 1.0 + 0.35 * (1.0 - abs(vQ.x));
+        float glint = max(0.0, 1.0 - 2.3 * abs(vQ.y - 0.46));
+        col *= 1.0 + (0.35 + glint * glint * (0.45 + vSeed)) * (1.0 - abs(vQ.x));
     } else if (vKind == 1) {
         if (r > 1.0) discard;
         a = (1.0 - smoothstep(0.25, 1.0, r));

@@ -11,8 +11,8 @@ import rpg.animal.Animal.Goal;
 import rpg.item.Items;
 
 /**
- * The one animal mind (GDD 3.9: 14 species x 2 stages share one architecture). It senses (sight through the same
- * stealth exposure people use, hearing, and at arm's length, smell and touch), weighs its options in the GDD's priority
+ * The one animal mind (14 species x 2 stages share one architecture). It senses (sight through the same
+ * stealth exposure people use, hearing, and at arm's length, smell and touch), weighs its options priority
  * bands - danger and its young first, then urgent needs, then following, then feeding, resting and roaming, then
  * courting - with a little inertia so it does not flip goals every look, and carries the choice out through its engine
  * agent. Species and stage only change the numbers and which options are open.
@@ -335,7 +335,7 @@ final class AnimalMind {
 
         s.sort(Comparator.comparing(Score::value).reversed());
         Score best = s.get(0);
-        // inertia: keep what it is doing unless something beats it clearly (hysteresis, GDD 3.9)
+        // inertia: keep what it is doing unless something beats it clearly (hysteresis)
         for (Score c : s) if (c.goal == a.goal && c.other == a.other && c.value >= best.value - 0.08f) { best = c; break; }
         a.scores.clear();
         for (int i = 0; i < Math.min(5, s.size()); i++) a.scores.add(String.format("%.2f %s - %s", s.get(i).value, s.get(i).goal, s.get(i).reason));

@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Every dollar in DevCity, in one atomic ledger (GDD 4.2, 10): residents' Pocket Cash, Checking and Savings, every
+ * Every dollar in DevCity, in one atomic ledger: residents' Pocket Cash, Checking and Savings, every
  * business's till and bank, the treasuries and payrolls - and the declared external accounts money enters and leaves the
  * island by (the starting fixture, outside payroll and contracts, import suppliers, losses). A transfer either moves the
  * whole amount or nothing; no internal account ever goes negative; every movement is logged with its origin, destination,

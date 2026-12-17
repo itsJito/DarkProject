@@ -1,0 +1,58 @@
+#version 450 core
+// 2.16, the ocean: the starting spectrum h0(k) of each cascade - JONSWAP over a directional spread, a gaussian draw per
+// wave. xy h0(k), zw conj(h0(-k)). Rebuilt only when the wind, fetch or swell change.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(rgba32f, binding = 0) writeonly uniform image2DArray uH0;
+uniform int uN;
+uniform vec4 uCascadeL;        // patch size (m) of each cascade
+uniform vec4 uCutLow, uCutHigh; // the band of |k| each cascade owns, so no wave is counted twice
+uniform vec2 uWind;            // m/s
+uniform float uFetch, uSwell, uSeed;
+const float G = 9.81, PI = 3.14159265359;
+uint hashU(uint x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; }
+float rnd(uint s) { return (float(hashU(s)) + 0.5) / 4294967296.0; }
+vec2 gauss(uvec3 id, uint salt) {
+    uint s = hashU(id.x * 73856093u ^ id.y * 19349663u ^ id.z * 83492791u ^ salt ^ uint(uSeed * 1000.0));
+    float u1 = rnd(s), u2 = rnd(s * 2654435761u + 1u);
+    float r = sqrt(-2.0 * log(u1));
+    return vec2(r * cos(2.0 * PI * u2), r * sin(2.0 * PI * u2));
+}
+float jonswap(float w, float U, float F) {
+    float a = 0.076 * pow(U * U / (F * G), 0.22);
+    float wp = 22.0 * pow(G * G / (U * F), 1.0 / 3.0);
+    float sigma = w <= wp ? 0.07 : 0.09;
+    float r = exp(-(w - wp) * (w - wp) / (2.0 * sigma * sigma * wp * wp));
+    return a * G * G / pow(w, 5.0) * exp(-1.25 * pow(wp / w, 4.0)) * pow(3.3, r);
+}
+float lgamma2(float x) { x += 1.0; return (x - 0.5) * log(x) - x + 0.918938533 + 1.0 / (12.0 * x) - 1.0 / (360.0 * x * x * x) - log(x - 1.0); }
+// cos^2s spread; a swell narrows it toward the wind
+float spread(float theta, float w, float U, float F) {
+    float wp = 22.0 * pow(G * G / (U * F), 1.0 / 3.0);
+    float s = (w > wp ? 9.77 * pow(w / wp, -2.5) : 6.97 * pow(w / wp, 4.06)) + 16.0 * tanh(w / wp) * uSwell * uSwell;
+    float c = cos(theta * 0.5);
+    float norm = exp(lgamma2(s + 1.0) * 2.0 - lgamma2(2.0 * s + 1.0)) * pow(2.0, 2.0 * s - 1.0) / PI;
+    return norm * pow(abs(c), 2.0 * s);
+}
+float spectrumAt(vec2 k, float U, float F, float dk) {
+    float kl = length(k);
+    if (kl < 1e-4) return 0.0;
+    float w = sqrt(G * kl);
+    float dwdk = G / (2.0 * w);
+    float theta = atan(k.y, k.x) - (length(uWind) > 0.001 ? atan(uWind.y, uWind.x) : 0.0);
+    float S = jonswap(w, U, F) * spread(theta, w, U, F) * exp(-kl * kl * 0.0001);   // the tiniest ripples trimmed
+    return sqrt(0.5 * S * dwdk / kl * dk * dk);
+}
+void main() {
+    ivec3 id = ivec3(gl_GlobalInvocationID);
+    if (id.x >= uN || id.y >= uN) return;
+    int c = id.z;
+    float L = uCascadeL[c], dk = 2.0 * PI / L;
+    vec2 k = (vec2(id.xy) - float(uN / 2)) * dk;
+    float U = max(length(uWind), 0.5), F = max(uFetch, 1000.0);
+    float kl = length(k);
+    bool inBand = kl >= uCutLow[c] && kl < uCutHigh[c];
+    float a = inBand ? spectrumAt(k, U, F, dk) : 0.0, am = inBand ? spectrumAt(-k, U, F, dk) : 0.0;
+    vec2 g0 = gauss(uvec3(id), 17u), g1 = gauss(uvec3((uN - id.x) % uN, (uN - id.y) % uN, id.z), 17u);
+    vec2 h = g0 * a * 0.70710678, hm = g1 * am * 0.70710678;
+    imageStore(uH0, id, vec4(h, hm.x, -hm.y));
+}

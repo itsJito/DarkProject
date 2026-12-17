@@ -16,7 +16,7 @@ import rpg.ui.Style;
 import rpg.ui.Ui2D;
 
 /**
- * The Gunstore's screen (GDD 7.4): Buy (every model, grouped by its class, with its handling and its class's attachment
+ * The Gunstore's screen: Buy (every model, grouped by its class, with its handling and its class's attachment
  * table), Ammunition (and supplies), Modify (one owned gun at a time: its optic, muzzle and laser slots, and the paid
  * upgrade) and Finish (two colours and a camouflage). Selecting an option previews it for free - the gun drawn with it
  * and its statistics against the gun as it is - and nothing changes until the purchase is confirmed.

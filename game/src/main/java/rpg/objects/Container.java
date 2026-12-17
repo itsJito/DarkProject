@@ -14,7 +14,7 @@ import rpg.item.Inventory;
 import rpg.item.Items;
 
 /**
- * A container (GDD 3.2): a chest, a locker, a crate of cargo. Its contents are items in exactly one place; taking moves
+ * A container: a chest, a locker, a crate of cargo. Its contents are items in exactly one place; taking moves
  * them to the taker atomically (all or nothing - a full inventory takes nothing). Taking what belongs to someone else
  * is physically possible: the item keeps its owner and is marked stolen, and a theft is committed for witnesses to see.
  */

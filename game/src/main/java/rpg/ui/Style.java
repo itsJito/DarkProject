@@ -12,7 +12,7 @@ public final class Style {
             TEXT = 0xFFF4F4F2, DIM = 0xFFB4B8BC, FAINT = 0xFF767C82, ACCENT = 0xFF7DB9E8, ACCENT_BG = 0x337DB9E8,
             GOOD = 0xFF6CC264, BAD = 0xFFE0483C, WARN = 0xFFF0A23C, INFO = 0xFF7DB9E8, MAGIC = 0xFF9A9AE8,
             HP = 0xFFD23C34, STAMINA = 0xFFE8C850, FAITH = 0xFF4FA6A8, MANA = 0xFF5470C0;
-    /** Money colours (GDD 13.1): Pocket Cash green, Checking blue. */
+    /** Money colours: Pocket Cash green, Checking blue. */
     public static final int CASH = 0xFF72C866, CHECKING = 0xFF5AA8F0, ARMOR = 0xFF5AA8F0;
     /** Kept for panels that still name the old frame colours: a dark line, a hairline and its lit edge. */
     public static final int RIM = 0xFF000000, GOLD = 0x40FFFFFF, GOLD_LIT = 0x80FFFFFF;

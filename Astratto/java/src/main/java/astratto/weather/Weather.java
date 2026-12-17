@@ -72,6 +72,43 @@ public final class Weather {
     public float lightning;
     /** The wind over the ground, m/s, gusts included; and the gust alone, -1..1, for things that sway. */
     public float windX, windZ, gust;
+    /** Sustained wind over the water in m/s. Short gusts mainly affect vegetation and spray. */
+    public float seaWindX, seaWindZ;
+    private boolean windReady;
+    /** Integrated metres of drift. Renderers wrap this into the precipitation tile. */
+    public double driftX, driftZ;
+
+    public java.util.List<Number> windState() {
+        return java.util.List.of(windAngle, gustPhase, gust, wind, seaWindX, seaWindZ, driftX, driftZ);
+    }
+    public void restoreWind(java.util.List<?> state) {
+        if (state.size() != 8) return;
+        for (Object o : state) if (!(o instanceof Number n) || !Float.isFinite(n.floatValue())) return;
+        windAngle = ((Number) state.get(0)).floatValue();
+        gustPhase = ((Number) state.get(1)).floatValue();
+        gust = Math.clamp(((Number) state.get(2)).floatValue(), -1f, 1f);
+        wind = Math.clamp(((Number) state.get(3)).floatValue(), 0f, 4f);
+        seaWindX = ((Number) state.get(4)).floatValue();
+        seaWindZ = ((Number) state.get(5)).floatValue();
+        driftX = ((Number) state.get(6)).doubleValue();
+        driftZ = ((Number) state.get(7)).doubleValue();
+        windReady = true;
+        sampleWind(0);
+    }
+
+    private void sampleWind(float dt) {
+        float speed = Math.max(0, wind) * 9.5f * (1 + 0.45f * gust);
+        float x = (float) Math.cos(windAngle), z = (float) Math.sin(windAngle);
+        windX = x * speed;
+        windZ = z * speed;
+        driftX += windX * dt;
+        driftZ += windZ * dt;
+        // Integrate in Cartesian space so a change of bearing crosses north smoothly.
+        float response = windReady ? (float) -Math.expm1(-dt / 12.0) : 1;
+        seaWindX += (windX - seaWindX) * response;
+        seaWindZ += (windZ - seaWindZ) * response;
+        windReady = true;
+    }
     /** Seconds the system has run: the phase of everything that sways with it. */
     public float time;
     public Listener listener;
@@ -122,6 +159,8 @@ public final class Weather {
         rain = tRain; snow = tSnow; fog = tFog; overcast = tCloud; wind = tWind;
         if (rain > 0 && snow > 0) { if (rain >= snow) snow = 0; else rain = 0; }
         hail = tHail; sand = tSand; storm = tStorm; drift = tDrift; dark = tDark; tintR = tTintR; tintG = tTintG; tintB = tTintB;
+        windReady = false;
+        sampleWind(0);
         wetness = tRain > 0 ? 1 : 0; snowCover = tSnow > 0 || tDrift > 0.3f ? 0.85f : 0;
     }
 
@@ -150,8 +189,7 @@ public final class Weather {
         windAngle += dt * 0.02f * (float) Math.sin(time * 0.013f + 1.7f);
         gustPhase += dt * (0.35f + wind * 0.9f);
         gust = (float) (Math.sin(gustPhase) * 0.55 + Math.sin(gustPhase * 2.31 + 1.3) * 0.3 + Math.sin(gustPhase * 5.7 + 0.4) * 0.15);
-        float speed = wind * 9.5f * (1 + 0.45f * gust);
-        windX = (float) Math.cos(windAngle) * speed; windZ = (float) Math.sin(windAngle) * speed;
+        sampleWind(dt);
         if (ps != null) { ps.windX = windX; ps.windZ = windZ; }
 
         if (ps != null && t != null) precipitation(dt, camX, camY, camZ, ps, t);

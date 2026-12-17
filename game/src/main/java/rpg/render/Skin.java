@@ -240,7 +240,7 @@ public final class Skin {
     }
 
     /**
-     * (DarkProject) The accessories and tattoos (GDD 4.4's minimal overlay): dark glasses over the eyes, a gold chain at the
+     * (DarkProject) The accessories and tattoos ('s minimal overlay): dark glasses over the eyes, a gold chain at the
      * collar, a cap over the crown with a brim at the front, and each tattoo on the bare skin of an arm (a sleeve covers it,
      * as cloth would).
      */
@@ -356,7 +356,7 @@ public final class Skin {
     }
 
     /**
-     * (DarkProject, GDD 1.3.2.1) What is worn over the top, on the body's outer shell: a tailored pinstripe suit jacket
+     * (DarkProject) What is worn over the top, on the body's outer shell: a tailored pinstripe suit jacket
      * (lapels open on the shirt beneath, buttoned at the waist, sleeves to the wrist) or a ballistic vest (a plate carrier:
      * no sleeves, shoulder straps, webbing and pouches, the team's lettering front and back).
      */
@@ -439,7 +439,7 @@ public final class Skin {
     }
 
     /**
-     * (DarkProject, GDD 2.1.1) The base body where a clothing slot is empty: bare skin, and the non-removable underwear (plain
+     * (DarkProject) The base body where a clothing slot is empty: bare skin, and the non-removable underwear (plain
      * briefs; a band across the chest for a female body). Painted over the garment the record's indices would otherwise
      * show, and the loose outer layers of that slot cleared, so nothing stale is left on the figure.
      */
@@ -668,7 +668,7 @@ public final class Skin {
             for (int f : new int[]{RIGHT, LEFT}) for (int i = 0; i < 16; i++) for (int j = 12; j < 16; j++) if (f == RIGHT ? i >= 9 : i <= 6) set(Part.HEAD, f, i, j, bc);
             rect(Part.HEAD, FRONT, 6, 13, 10, 14, lip);
         }
-        // (GDD 4.12.7) scars a fight left: a pale, slightly raised line with a darker edge, over everything but a mask
+        // scars a fight left: a pale, slightly raised line with a darker edge, over everything but a mask
         if (look.scars != 0) {
             int scar = mix(skin, 0xFFE9C9C0, 0.55f), edge = shade(skin, 0.78f);
             if ((look.scars & 1) != 0) for (int k = 0; k < 5; k++) { set(Part.HEAD, FRONT, 3 + k / 2, 4 + k, scar); set(Part.HEAD, FRONT, 4 + k / 2, 4 + k, edge); }   // through the left brow
@@ -677,7 +677,7 @@ public final class Skin {
         }
     }
 
-    // ------------------------------------------------------------------ clothes (GDD 2.1 catalogs, see Outfit)
+    // ------------------------------------------------------------------ clothes (catalogs, see Outfit)
     private void torso(Appearance look) {
         Outfit.Top t = Outfit.top(look.top);
         Outfit.Legs l = Outfit.legs(look.bottom);

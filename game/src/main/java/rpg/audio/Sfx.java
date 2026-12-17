@@ -21,7 +21,7 @@ import rpg.world.Blocks;
  * <ul>
  *   <li>ui/ - the interface, quests, trading, loot, the level-up fanfare (the game's own recordings)</li>
  *   <li>voice/ - human voices: the only recorded voices the game has are its death cries, male and female; a hurt
- *       grunt is the start of one, cut short and pitched (GDD: no NPC dialogue is voiced - speech is text)</li>
+ * grunt is the start of one, cut short and pitched (no NPC dialogue is voiced - speech is text)</li>
  *   <li>foley/ - footsteps by surface (grass, earth, stone, wood, cloth), impacts by material, doors, cloth, coins</li>
  *   <li>sfx/, swish/ - blades, swings, stones and wood</li>
  *   <li>outdoorambience.ogg - the outdoor ambience, looped</li>
@@ -29,7 +29,7 @@ import rpg.world.Blocks;
  * See sounds/CREDITS.txt for recording sources and individual licenses. All sounds use recorded assets; missing assets are logged without synthetic replacements.
  */
 public final class Sfx {
-    private static final int RATE = 44100;
+    static final int RATE = 44100;
     private final Game game;
     private final Map<String, List<Long>> banks = new HashMap<>();
     private final Random rnd = new Random(9);
@@ -239,22 +239,23 @@ public final class Sfx {
         // arrows striking wood, stone, earth, flesh and armour are 0 A.D.'s (Wildfire Games, CC BY-SA 3.0)
         bank("bow", "archery/longbow_shoot_0", 6, ".ogg", 1); bank("bow", "archery/recurve_shoot_0", 6, ".ogg", 1);
         bank("crossbow", "archery/crossbow_0", 6, ".ogg", 1);
-        // (DarkProject) firearms: real recorded shots from "The Free Firearm Sound Library" (Ben Jaszczak et al., CC0), one
-        // recorded gun type per class; reloads, magazines and shells from OpenGameArt's CC0 reload sets (see CREDITS.txt)
-        bank("gun.compact", "firearms/compact_", 2, ".wav", 0);
-        bank("gun.pistol", "firearms/pistol_", 3, ".wav", 0);
-        bank("gun.heavypistol", "firearms/heavypistol_", 2, ".wav", 0);
-        bank("gun.revolver", "firearms/revolver_", 2, ".wav", 0); bank("gun.revolver", "firearms/revolver_b_", 2, ".wav", 0);
-        bank("gun.magnum", "firearms/revolver_", 2, ".wav", 0); bank("gun.magnum", "firearms/heavypistol_", 2, ".wav", 0);
-        bank("gun.smg", "firearms/smg_", 3, ".wav", 0); bank("gun.smg", "firearms/smg_b_", 2, ".wav", 0);
-        bank("gun.shotgun", "firearms/shotgun_", 2, ".wav", 0); bank("gun.shotgun", "firearms/shotgun_b_", 2, ".wav", 0); bank("gun.shotgun", "firearms/shotgun_c_", 2, ".wav", 0);
-        bank("gun.rifle", "firearms/rifle_", 2, ".wav", 0); bank("gun.rifle", "firearms/rifle_b_", 2, ".wav", 0);
-        bank("gun.carbine", "firearms/carbine_", 2, ".wav", 0); bank("gun.carbine", "firearms/carbine_b_", 2, ".wav", 0);
-        bank("gun.sniper", "firearms/sniper_", 2, ".wav", 0); bank("gun.sniper", "firearms/sniper_b_", 2, ".wav", 0);
-        bank("gun.heavysniper", "firearms/heavysniper_", 2, ".wav", 0);
-        bank("gun.mg", "firearms/rifle_", 2, ".wav", 0);
-        bank("gun.suppressed", "firearms/suppressed_", 2, ".wav", 0);
-        // reloads by mechanism (GDD 7.2): magazine out and in then the slide or bolt; a revolver's cylinder; a machine gun's belt
+        // Build once from recorded takes. One spatial voice per round, even with a suppressor.
+        for (var mix : FirearmMix.values()) for (int take = 0; take < mix.takes; take++) {
+            String primary = "firearms/" + mix.source + "_" + take + ".wav";
+            String quiet = "firearms/suppressed_" + (take % 2) + ".wav";
+            if (game == null) { ahead(primary, 0); ahead(quiet, 0); continue; }
+            try {
+                float[] raw = decode(primary, 0), suppressed = decode(quiet, 0);
+                if (raw == null || suppressed == null) throw new IOException("Missing firearm recording " + primary);
+                float[] report = trimLead(raw);
+                weight(report);
+                String key = "gun." + mix.name();
+                registerShot(key, mix.render(report, null));
+                registerShot(key + ".suppressed", mix.render(report, trimLead(suppressed)));
+            } catch (IOException | Codecs.Failure e) {
+                System.err.println("[sfx] " + mix + ": " + e.getMessage());
+            }
+        }
         one("gun.reload.pistol", "firearms/reload_pistol.wav", 0); one("gun.reload.smg", "firearms/reload_smg.wav", 0);
         one("gun.reload.rifle", "firearms/reload_rifle.wav", 0); one("gun.reload.revolver", "firearms/reload_revolver.wav", 0);
         one("gun.reload.mg", "firearms/reload_mg.wav", 0); one("gun.reload.shell", "firearms/shell_load.wav", 0);
@@ -305,7 +306,6 @@ public final class Sfx {
             if (raw == null) return;
             float[] w = trimLead(raw);
             if (maxSeconds > 0) fade(w, 0.06f);
-            if (path.startsWith("firearms/") && name.startsWith("gun.") && !name.startsWith("gun.reload") && GUNSHOTS.contains(name)) weight(w);
             long h = game.engine().createSound(w, 1, RATE);
             if (h != 0) { banks.computeIfAbsent(name, k -> new ArrayList<>()).add(h); loaded++; }
         } catch (IOException | Codecs.Failure e) {
@@ -379,13 +379,10 @@ public final class Sfx {
 
     private static float loudest(float[] env, int[] r) { float m = 0; for (int i = r[0]; i < r[1]; i++) m = Math.max(m, env[i]); return m; }
 
-    /**
-     * The silence a recording opens with, cut (keeping 5 ms before the sound): several recordings (the 0 A.D. bow
-     * releases among them) open with over a second of room tone, so the twang came a second after the arrow left.
-     */
-    /** The banks that are shots fired (their recordings get weight on loading). */
-    static final java.util.Set<String> GUNSHOTS = java.util.Set.of("gun.compact", "gun.pistol", "gun.heavypistol", "gun.revolver", "gun.magnum", "gun.smg",
-            "gun.shotgun", "gun.rifle", "gun.carbine", "gun.sniper", "gun.heavysniper", "gun.mg", "gun.suppressed");
+    private void registerShot(String key, float[] samples) {
+        long h = game.engine().createSound(samples, 1, RATE);
+        if (h != 0) { banks.computeIfAbsent(key, k -> new ArrayList<>()).add(h); loaded++; }
+    }
 
     /**
      * (gamefixes: shots sounded thin and cut short) A recorded shot given its body: the crack stays, the low end under it
@@ -418,6 +415,10 @@ public final class Sfx {
         for (int i = 0; i < w.length; i++) w[i] *= k;
     }
 
+    /**
+     * The silence a recording opens with, cut (keeping 5 ms before the sound): several recordings (the 0 A.D. bow
+     * releases among them) open with over a second of room tone, so the twang came a second after the arrow left.
+     */
     static float[] trimLead(float[] w) {
         float peak = 0;
         for (float v : w) peak = Math.max(peak, Math.abs(v));

@@ -14,7 +14,7 @@ import rpg.Rpg;
 import rpg.ai.Npc;
 
 /**
- * Bounded faction operations (GDD 4.9.2): what the Family does with its own hours, whether or not the player is there.
+ * Bounded faction operations: what the Family does with its own hours, whether or not the player is there.
  * <p>Once per world hour the Family may make one consequential move: a <b>recruitment</b> (a willing, compatible resident
  * joins and is armed; a refusal is a refusal), a <b>supply run</b> (a real payment from its treasury to the supplier), or
  * a <b>skirmish</b> with independent operators over a district's <b>local control</b>. A skirmish needs a hostile local
@@ -150,7 +150,7 @@ public final class FactionOps {
         if (u == null || u.leader == 0 || u.leader == city.me || city.roles.stoppage != null) return;
         if (!(g.actor(u.leader) instanceof Npc lead) || !lead.alive || g.law.inCustody(lead)) return;
         for (String s : open) {
-            // representation comes first (GDD 4.9.2): a Steward or above takes the members' claims to the employer, who
+            // representation comes first: a Steward or above takes the members' claims to the employer, who
             // settles what its funds allow; only a dispute the employer has refused or cannot fund goes to a stoppage
             if (!represented.containsKey(s)) { represent(u, s); return; }
             if (g.state.minutes - disputeSince.get(s) < 60) continue;

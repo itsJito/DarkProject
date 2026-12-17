@@ -1,0 +1,43 @@
+#include "include/head.glsl"
+#include "include/sky.glsl"
+#include "include/ocean_field.glsl"
+// 2.16: the ocean's mesh: rings round the eye, finest underfoot, displaced by the FFT field, the surf and the wakes
+layout(location = 0) in vec2 aOffset;
+uniform mat4 uPV;
+uniform vec3 uCam;
+uniform float uOceanTime;
+out vec3 vWorld;
+out vec2 vSample;
+out float vShore, vDepth, vBreak, vDist;
+void main() {
+    vec2 p = uCam.xz + aOffset;
+    float dist = length(aOffset);
+    float d, h;
+    vec2 q = shoreWarp(p, d, h);
+    float amp = shoal(h);
+    vec3 disp = vec3(0.0);
+    for (int c = 0; c < 3; c++) {
+        float w = cascadeW(c, dist);
+        if (w > 0.0) disp += textureLod(uOceanDisp, vec3(q / uCascadeL[c], float(c)), 0.0).xyz * w;
+    }
+    disp *= amp;
+    float br;
+    disp += surf(p, d, h, uOceanTime, br);
+    disp.y += wakeAt(p).x;
+    // Depth-limited breakers. A wave higher than 0.78 times the depth sheds energy.
+    float limit = max(0.01, 0.39 * h);
+    float crest = disp.y;
+    disp.y = limit * tanh(crest / limit);
+    disp.xz *= smoothstep(0.0, 2.5, h);
+    br = max(br, smoothstep(0.8, 1.5, crest / limit) * smoothstep(0.0, 0.35, h));
+    // A thin sheet runs up the last metres of sand. Vary arrival across the shore.
+    float phase = 6.2831853 * uOceanTime / uSurf.w + 0.28 * sin(dot(p, vec2(0.47, 0.36)));
+    float wash = 0.5 + 0.5 * sin(phase + d * 0.68);
+    float reach = min(uShelf.w, 0.6 + 1.7 * wash + 0.55 * min(uSurf.x, 2.0));
+    float sheet = smoothstep(-reach - 0.45, -reach, d) * (1.0 - smoothstep(0.0, 1.8, d));
+    disp.y = mix(disp.y, 0.41 + 0.055 * wash + 0.014 * sin(p.x + p.y), sheet);
+    br = max(br, sheet * (1.0 - smoothstep(0.0, 0.65, d + reach)) * 0.85);
+    vec3 P = vec3(p.x, uSeaLevel, p.y) + disp;
+    vWorld = P; vSample = q; vShore = d; vDepth = h; vBreak = br; vDist = dist;
+    gl_Position = uPV * vec4(P, 1.0);
+}

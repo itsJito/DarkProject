@@ -18,7 +18,7 @@ import rpg.ui.Dialog;
 import rpg.world.Places;
 
 /**
- * An NPC's mind (GDD 3.3, 4.2 gate three): perceive -> remember -> weigh competing needs and duties -> choose a goal ->
+ * An NPC's mind (4.2 gate three): perceive -> remember -> weigh competing needs and duties -> choose a goal ->
  * navigate and act -> see how it went -> reconsider. Every option is scored with a reason, and the scores, the choice,
  * what it perceives, where it is going and what happened last are kept for the AI inspector. Nothing here is a
  * scripted path: goals are chosen from the NPC's state and the world's, and fail and replan when the world says no.
@@ -419,7 +419,7 @@ public final class Brain {
      * a fire, fear, an arrest) goes on regardless; a seated body only turns its head.
      */
     private boolean addressed(Npc n) {
-        // in conversation with the player (the world runs on while they talk: GDD 4.5.3), the speaker stays and faces them
+        // in conversation with the player (the world runs on while they talk), the speaker stays and faces them
         if (g.ui != null && g.ui.dialogWith(n.id)) {
             // whatever they were about (an errand, a duty, a beat), the one talking with the player stays for it; only danger
             // (a fight, a threat, a fire) takes them away mid-sentence
@@ -1965,7 +1965,7 @@ public final class Brain {
         }
     }
     /**
-     * (GDD 4.9.2) the next point of the round: in order, except that a district where local control has just changed hands
+     * the next point of the round: in order, except that a district where local control has just changed hands
      * draws the patrol - from a quiet point they head for the next point of the round that lies in it.
      */
     private int nextPatrol(Npc n, float[][] round) {
@@ -2099,9 +2099,14 @@ public final class Brain {
 
     // ------------------------------------------------------------------ fighting
     /** Tactical choices each moment: close in, strike when the opening is there, guard or dodge a telegraphed blow, back off to recover, retreat when beaten. */
+    /** Bare hands: the melee controller owns the guard, the brain keeps its hands off it. */
+    private void block(Npc n, boolean on) {
+        if (g.city != null && g.city.melee.handles(n)) return;
+        g.combat.setBlock(n, on);
+    }
     private void fight(Npc n, float dt) {
         Actor t = g.actor(n.fightTarget);
-        if (t == null || !t.alive || (t == g.player && !g.player.alive) || ai.threatFor(n) != t) { n.fightTarget = 0; n.goal = Goal.IDLE; n.nextThink = 0; g.combat.setBlock(n, false); return; }
+        if (t == null || !t.alive || (t == g.player && !g.player.alive) || ai.threatFor(n) != t) { n.fightTarget = 0; n.goal = Goal.IDLE; n.nextThink = 0; block(n, false); return; }
         float d = n.distTo(t);
         if (n.hostileToPlayer && Math.hypot(n.x - n.spawnX, n.z - n.spawnZ) > 26 && !(n.cs.lastAttacker == t.id && g.time - n.cs.lastHurt < 12)) { n.fightTarget = 0; n.goal = Goal.RETURN; n.lastOutcome = "gave up the chase (leash)"; ai.giveUp(n, t.id); return; }
         // out of sight for a heartbeat: it heads for where it last saw them, not for where they really are
@@ -2110,13 +2115,13 @@ public final class Brain {
             if (n.tactic != null && tactics.move(n, t, false)) return;
             float[] lk = ai.lastKnown(n, t);
             if (lk != null) {
-                g.combat.setBlock(n, false);
+                block(n, false);
                 n.wantYaw = (float) Math.atan2(-(lk[0] - n.x), -(lk[1] - n.z));
                 ai.combatGoal(n, lk[0], lk[1]);
                 n.lastOutcome = "after them - where they were last seen";
                 return;
             }
-            g.combat.setBlock(n, false); ai.desire(n, AiSystem.A_HOLD); return;
+            block(n, false); ai.desire(n, AiSystem.A_HOLD); return;
         }
         n.wantYaw = (float) Math.atan2(-(t.x - n.x), -(t.z - n.z));
         boolean facing = Math.abs(Actor.wrap(n.wantYaw - n.yaw)) < 0.45f;   // a blow is thrown only at what the body faces
@@ -2127,14 +2132,47 @@ public final class Brain {
         }
         n.pitch = (float) Math.atan2(targetY - n.chestY(), Math.max(0.3f, d));
         ai.target(n, t.body);
+        // cops arrest, not beat. beat/caught (or just in reach at one star) = grab. others back off while one has hold.
+        if (n.watch() && g.city != null) {
+            if (t == g.player && g.city.arrests.busy()) {
+                block(n, false);
+                ai.desire(n, AiSystem.A_HOLD);
+                if (d < 2.2f) backOff(n, t, 2.6f);
+                n.lastOutcome = "covering the arrest";
+                return;
+            }
+            if (t == g.player && g.city.arrests.mayTakeHold(n, d)) {
+                g.city.melee.stand(n);
+                g.city.arrests.player(n, false);
+                g.city.arrests.takedownsStarted++;
+                n.lastOutcome = "taking the player down";
+                return;
+            }
+            // one star: no baton. close in and go for the hold.
+            if (t == g.player && g.city.enforcement.stars() == 1 && !g.city.policeArms.lethal(t) && Math.abs(t.y - n.y) < 0.8f
+                    && !(g.law.bounty(t.id, n.homeJurisdiction) > 0 && !g.law.resisting(t.id, n.homeJurisdiction) && !n.provokedBy(t.id, g.time))) {
+                var pf = g.city.melee.of(g.player);
+                g.city.melee.stand(n);
+                block(n, pf != null && pf.busy() && d < 2.2f);
+                if (n.speech == null && g.time - n.lastSaid("Police! Get on the ground!") > 6) g.ai.say(n, "Police! Get on the ground!");
+                if (d > 1.1f) ai.closeIn(n, t.x + (n.x - t.x) / Math.max(0.1f, d) * 0.8f, t.z + (n.z - t.z) / Math.max(0.1f, d) * 0.8f);
+                else ai.desire(n, AiSystem.A_HOLD);
+                n.lastOutcome = "closing in for the arrest";
+                return;
+            }
+            if (t instanceof Npc s && g.city.apprehension.takeHold(n, s)) {
+                n.lastOutcome = "taking " + s.name + " in";
+                return;
+            }
+        }
         // the law talks before it fights: a wanted player is first told to halt, unless they resist or struck first
         // (in a lockdown there is no talking: the police attacks on sight)
         if (t == g.player && (n.role == Npc.Role.GUARD || n.role == Npc.Role.LAWMAN) && g.law.bounty(t.id, n.homeJurisdiction) > 0
                 && !g.law.lockdown(n.homeJurisdiction)
                 && !g.law.resisting(t.id,n.homeJurisdiction) && !(n.cs.lastAttacker == t.id && g.time - n.cs.lastHurt < 12)
                 && !(n.provokedBy(t.id, g.time))) {
-            g.combat.setBlock(n, false);
-            // (gamefixes, GDD 6.8) an armed suspect is not handed a ticket: the officer draws and holds them at gunpoint,
+            block(n, false);
+            // (gamefixes) an armed suspect is not handed a ticket: the officer draws and holds them at gunpoint,
             // ordering the weapon down, and only talks once it is put away. No shot unless the gun is turned on someone.
             if (g.city.policeArms.lethal(t) && !g.city.policeArms.firedRecently(t)) {
                 g.city.policeArms.ready(n, t);
@@ -2172,6 +2210,8 @@ public final class Brain {
         boolean telegraph = t.cs.phase == Actor.Combat.Phase.WINDUP && d < 3.2f;
         float reaction = Math.max(0.05f, 0.22f - n.skills.level(rpg.skill.Skill.DEFENSE) * 0.002f);
         boolean readIt = (telegraph && t.cs.t >= reaction) || t.cs.phase == Actor.Combat.Phase.ACTIVE && d < 3.2f;
+        // bare-handed NPCs defend through the melee controller, not the old weapon dodge
+        boolean fists = g.city != null && g.city.melee.handles(n);
         boolean opening = t.cs.phase == Actor.Combat.Phase.RECOVER || t.cs.staggered > 0;
         // (0.4.9, gamefixes: fighters a step apart in height swung at the air) a blow is thrown only at someone within
         // the arm's reach up or down; further above or below, the way up (or down) to them is taken first
@@ -2202,7 +2242,7 @@ public final class Brain {
                     if (!standable(gx, gz)) { ang -= side * FRESH_ANGLE * 2; gx = t.x + (float) Math.cos(ang) * r; gz = t.z + (float) Math.sin(ang) * r; }
                     goTo(n, gx, gz, true, 0.8f);
                 }
-                else { n.fightTarget = 0; n.goal = Goal.IDLE; n.nextThink = 0; g.combat.setBlock(n, false); ai.giveUp(n, t.id); n.lastOutcome = "no clear shot; let it be"; return; }
+                else { n.fightTarget = 0; n.goal = Goal.IDLE; n.nextThink = 0; block(n, false); ai.giveUp(n, t.id); n.lastOutcome = "no clear shot; let it be"; return; }
             }
             else if (between != null && !ai.hostile(n, between)) {
                 // someone of no quarrel stands in the line: hold the shot and step aside to a clear one (the side away
@@ -2262,15 +2302,15 @@ public final class Brain {
             // pressed chest to chest: no blow can be thrown from there - a step back makes room for one (to well past
             // reach: the way back in passes through striking distance; a target nearer than a cell would not move him)
             choice = "make room";
-            g.combat.setBlock(n, false);
+            block(n, false);
             backOff(n, t, Math.max(1.6f, reach + 0.9f));
-        } else if (readIt && hasGuard && n.stamina > 15 && (t.cs.move != Move.HEAVY || n.off() != null)) {
+        } else if (readIt && hasGuard && n.stamina > 15 && (t.cs.move != Move.HEAVY || n.off() != null) && !fists) {
             choice = "guard against " + t.cs.move;
-            g.combat.setBlock(n, true);
+            block(n, true);
             ai.desire(n, AiSystem.A_HOLD);
-        } else if (readIt && n.stamina > g.cfg.staminaDodge + 5) {
+        } else if (readIt && n.stamina > g.cfg.staminaDodge + 5 && !fists) {
             choice = "dodge the " + t.cs.move;
-            g.combat.setBlock(n, false);
+            block(n, false);
             float ax = n.x - t.x, az = n.z - t.z, l = Math.max(0.01f, (float) Math.hypot(ax, az));
             float side = (n.id & 1) == 0 ? 1 : -1;
             g.combat.dodge(n, ax / l * 0.6f - az / l * side, az / l * 0.6f + ax / l * side);
@@ -2278,31 +2318,39 @@ public final class Brain {
             // (0.3.7, gamefixes: people in a group should flank and come at the player from behind) the foe is squared up
             // to one of their side: round to its back, out of its eyeline, and strike from there
             choice = "round behind " + t.name;
-            g.combat.setBlock(n, false);
+            block(n, false);
             ai.combatGoal(n, flank[0], flank[1]);
             if (Math.hypot(n.x - t.x, n.z - t.z) > 4.5f) ai.desire(n, ai.pace(n, flank[0], flank[1], 0));
         } else if (d < reach + 4 && !opening && !behind(t, n) && !ai.mayPress(n, t, reach)) {
             // (0.3.0) two already press it: wait a turn on the ring round it, guard up, each at their own place on it
             choice = "wait my turn on the ring";
-            g.combat.setBlock(n, hasGuard && d < reach + 2.5f);
+            block(n, hasGuard && d < reach + 2.5f);
             float ring = reach + 2.2f, ang = (float) (Math.atan2(n.z - t.z, n.x - t.x) + Math.sin(g.time * 0.7 + n.id) * 0.35);
             ai.combatGoal(n, t.x + (float) Math.cos(ang) * ring, t.z + (float) Math.sin(ang) * ring);
         } else if (!level && d < reach + 2.5f && !archer) {
             choice = "find a way " + (t.y > n.y ? "up" : "down") + " to " + t.name;
-            g.combat.setBlock(n, hasGuard);
+            block(n, hasGuard);
             if (!goTo(n, t.x, t.y, t.z, true, Math.max(1.0f, reach))) ai.desire(n, ai.pace(n, t.x, t.z, 0));
         } else if (facing && d <= reach + 0.55f && !n.cs.busy() && !opening && g.time < n.nextSwingAt) {
             // (0.3.0) between blows: a step to the side, guard up - not a blow the instant one is ready, nor standing still
             choice = "measure the next blow";
-            g.combat.setBlock(n, hasGuard && t.cs.phase != Actor.Combat.Phase.IDLE);
+            block(n, hasGuard && t.cs.phase != Actor.Combat.Phase.IDLE);
             circle(n, t, reach + 0.25f);
         } else if (facing && (d <= reach + 0.55f && !n.cs.busy() && n.stamina > 12 && !t.cs.blocking || opening && d <= reach + 0.55f && !n.cs.busy())) {
             boolean heavy = n.powerNext || opening || t.cs.blocking || n.role == Npc.Role.THUG && (n.id + (long) (g.time * 2)) % 3 == 0;
             if (n.powerNext) { n.powerNext = false; if (n.speech == null) ai.say(n, "Hah!"); }   // (0.3.9) the power strike called for
+            // one star, no gun on them: cops go hands-on, they don't throw punches
+            if (n.watch() && t == g.player && g.city != null && g.city.enforcement.stars() == 1 && !g.city.policeArms.lethal(t)) {
+                ai.closeIn(n, t.x, t.z); ai.desire(n, AiSystem.A_HOLD);
+                n.lastOutcome = "closing in for the arrest";
+                return;
+            }
             choice = heavy ? "heavy blow into the opening" : "quick strike";
-            g.combat.setBlock(n, false);
+            block(n, false);
             // (dark.melee) bare hands go through the contextual melee controller (the same as the player's); a weapon swings as before
-            if (g.city == null || !g.city.melee.handles(n) || !g.city.melee.npcAttack(n, t, heavy)) g.combat.attack(n, false, heavy ? Move.HEAVY : CombatSystem.lightMove(n, false));
+            // fists go through the melee controller only. if it says no (tired, combo done) they just don't swing
+            if (g.city != null && g.city.melee.handles(n)) g.city.melee.npcAttack(n, t, heavy);
+            else g.combat.attack(n, false, heavy ? Move.HEAVY : CombatSystem.lightMove(n, false));
             ai.desire(n, AiSystem.A_HOLD);
             // the tempo: a beat before the next, shorter the better the fighter - and the turn passed on now and then
             float skill = Math.min(1, n.skills.level(Skill.ATTACK) / 80f);
@@ -2310,15 +2358,15 @@ public final class Brain {
             if (g.time + 1.2 > n.pressUntil) ai.yieldPress(n);
         } else if (n.stamina < 22) {
             choice = "back off to catch breath";
-            g.combat.setBlock(n, hasGuard && d < 2.5f);
+            block(n, hasGuard && d < 2.5f);
             backOff(n, t, 3.4f);
         } else if (t.cs.blocking && d <= reach + 1.2f) {
             choice = "circle the guard";
-            g.combat.setBlock(n, false);
+            block(n, false);
             circle(n, t, reach + 0.3f);
         } else {
             choice = "close the distance";
-            g.combat.setBlock(n, n.off() != null && n.off().family == ItemDef.Family.SHIELD && d < reach + 2 && !n.cs.busy());
+            block(n, n.off() != null && n.off().family == ItemDef.Family.SHIELD && d < reach + 2 && !n.cs.busy());
             // (to striking distance - within reach, but not in the target's own cell: a goal there walks into them)
             // The mover stops short of its goal. Leave room for that tolerance when approaching unarmed.
             float stand = g.city != null && g.city.melee.handles(n) ? 0.5f

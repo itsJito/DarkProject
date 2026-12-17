@@ -1,7 +1,7 @@
 package rpg.ui;
 
 /**
- * The held weapon wheel (GDD 3.1.3): the Weapon Selector key held opens it in the middle of the screen, the pointer's
+ * The held weapon wheel: the Weapon Selector key held opens it in the middle of the screen, the pointer's
  * direction from the centre picks a slice - a small ring in the middle cancels - and letting the key go takes the pick.
  * The game layer supplies the slices ({@link Selector}: in DevCity the two sidearm and two longarm slots); without a
  * selector the wheel does not open.

@@ -10,7 +10,7 @@ import rpg.skill.Skill;
 import rpg.skill.Skills;
 
 /**
- * Anyone who can act and be hurt: the player and every NPC share this record (GDD 3.3: tiered parity - NPCs have fixed profiles on the
+ * Anyone who can act and be hurt: the player and every NPC share this record (tiered parity - NPCs have fixed profiles on the
  * same skill table, carry real inventories and equipment, and fight with the same combat rules). The
  * engine owns the body (a mover); this is the rules' side of it.
  */
@@ -289,7 +289,7 @@ public class Actor {
     public Traversal.Motion traversal;
     public double traverseAgain = -99;
     public float reachX, reachY, reachZ;
-    /** A phone held up in the right hand (0 down, 1 up) and its body colour: the device in use, seen in the world (GDD 13.6.4). */
+    /** A phone held up in the right hand (0 down, 1 up) and its body colour: the device in use, seen in the world. */
     public transient float phoneUp; public transient int phoneShell = 0x202020;
     /** A firearm reload under way for the rig: when it began, how long it runs (0: none) and a shell's beat for shell-by-shell loading. */
     public transient double gunReloadStart; public transient float gunReloadTime, gunReloadBeat;
@@ -390,7 +390,7 @@ public class Actor {
     public float maxHp() { return dummy ? 1e9f : Math.max(1, skills.level(Skill.HEALTH)); }
     /**
      * Fitness for movement and parkour (vaulting, climbing, hanging, the shoulder charge, hauling out of water): a fixed
-     * profile, never earned. Residents keep their role's value (GDD 6.1: officers differ in fitness); the player's is
+     * profile, never earned. Residents keep their role's value (officers differ in fitness); the player's is
      * {@link Player#FITNESS}, enough for every move.
      */
     public int agility() { return skills.level(Skill.AGILITY); }
@@ -398,7 +398,7 @@ public class Actor {
     /** How fast this body acts against the clock (1: its own pace). A hook kept for drugs, drink and exhaustion. */
     public float actionRate() { return 1; }
     /**
-     * (GDD 16.5) How badly a region is hurt, 0 to 1, from the localized wounds (Gore.Part order: head, torso, right arm,
+     * How badly a region is hurt, 0 to 1, from the localized wounds (Gore.Part order: head, torso, right arm,
      * left arm, right leg, left leg). The worse limb of a pair counts.
      */
     public float hurtHead() { return injury == null ? 0 : Math.min(1, injury[0]); }

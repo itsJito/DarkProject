@@ -54,6 +54,8 @@ public final class MotionQa {
         public float pop, stretch, life;
         public String popJoint = "-", stretchBone = "-", clipJoint = "-";
         public double popAt;
+        /** Game time of the first sample (popAt counts from here). */
+        public double t0;
         public final List<String> faults = new ArrayList<>();
         Result(String name) { this.name = name; }
         public boolean ok() { return faults.isEmpty(); }
@@ -92,6 +94,7 @@ public final class MotionQa {
             Result r = new Result(name);
             int n = pts.size();
             r.frames = n;
+            if (n > 0) r.t0 = at.get(0);
             if (n < 4) { r.faults.add("too few frames drawn (" + n + ")"); log(r); return r; }
             // the usual length of each bone (its median)
             float[] usual = new float[BONES.length];

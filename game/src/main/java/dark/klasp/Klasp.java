@@ -17,7 +17,7 @@ import rpg.objects.Corpse;
 import rpg.objects.GroundItem;
 
 /**
- * KLASP (GDD 3.1.7): the one way the player acts on the world. Every frame it keeps three references apart - the
+ * KLASP: the one way the player acts on the world. Every frame it keeps three references apart - the
  * <b>direct candidate</b> (the best nearby, visible, reachable thing to use with F), the <b>social candidate</b> found
  * while the aim button is held with nothing drawn, and the <b>locked target</b> that candidate becomes - and resolves
  * the actions each one offers into semantic slots: positive (F), negative (E) and special (G).
@@ -36,8 +36,8 @@ public final class Klasp {
     public static final float HALF_ANGLE = (float) Math.toRadians(55), CONE_COS = (float) Math.cos(HALF_ANGLE);
     static final float W_ALIGN = 0.45f, W_DIST = 0.25f, W_FACE = 0.15f, W_PRIO = 0.10f, W_KEEP = 0.05f;
 
-    public enum Slot { POSITIVE, NEGATIVE, SPECIAL }
-    /** A resolved action: what the prompt shows and what the key will run (GDD 3.1.7.3: one instance for both). */
+    public enum Slot { POSITIVE, NEGATIVE, SPECIAL, ATTACK }
+    /** A resolved action: what the prompt shows and what the key will run (one instance for both). */
     public record Action(Slot slot, String id, String label, boolean enabled, String reason) {}
 
     private final Rpg g;
@@ -76,7 +76,7 @@ public final class Klasp {
     // ------------------------------------------------------------------ state
     /** Whether the hands hold nothing drawn: no gun in hand, and any melee weapon or bare fists put away or relaxed. */
     public boolean holstered() { return city.loadout.drawn() == null && g.player.sheathed; }
-    /** Death, a reaction, a carry or a window that owns input suppress every prompt and command (GDD 3.1.7.2). */
+    /** Death, a reaction, a carry or a window that owns input suppress every prompt and command. */
     public boolean restricted() {
         var p = g.player;
         if (!p.alive || p.reacting || g.carrying.busy(p) || qte.active() || p.restraint != 0) return true;
@@ -188,7 +188,7 @@ public final class Klasp {
         return (dx * c.fx + dy * c.fy + dz * c.fz) / (l * fl);
     }
     private boolean inCone(Interactable t) { return alignment(t.ax(), t.ay() + 0.4f, t.az()) >= CONE_COS; }
-    /** The working score (GDD 3.1.7.1); negative outside the cone. */
+    /** The working score; negative outside the cone. */
     float score(Interactable t, float d, float range, int priority, boolean keep) {
         float a = alignment(t.ax(), t.ay() + (t instanceof Actor ? 0.5f : 0), t.az());
         if (a < CONE_COS) return -1;
@@ -247,7 +247,7 @@ public final class Klasp {
     /** Whether the event's choice owns the prompt: nothing aimed, and not locked onto someone else. */
     private boolean eventPrompt() { return !eventActions.isEmpty() && (!targeting || locked == null || locked == confronted); }
 
-    /** The bound action of a slot, in the order the input arbiter takes them: armed, then social, then direct (GDD 3.1.7.2). */
+    /** The bound action of a slot, in the order the input arbiter takes them: armed, then social, then direct. */
     public Action bound(Slot slot) {
         for (Action a : armedActions) if (a.slot == slot) return a;
         if (!armedActions.isEmpty()) return null;
@@ -309,16 +309,22 @@ public final class Klasp {
         else resolve();
     }
 
-    /** The attack button pressed while locked on: an explicit draw - fists come up, or the last gun is drawn; never a strike. */
-    public boolean explicitDraw() {
+    /** Attack while locked: the opener (slap/push) and nothing else. Doesn't fit = press wasted, reason shown. */
+    public boolean attackPress() {
         if (!targeting || locked == null) return false;
         swallowAttack = true;
-        var last = city.loadout.lastDrawn();
-        if (last != null) { String why = city.loadout.draw(last); if (why != null) city.notices.critical(why); }
-        else if (!g.player.sheathable()) { g.player.sheathed = false; g.player.armsUsedAt = g.time; }
-        else g.combat.sheathe(g.player, false);
+        Actor t = locked;
+        boolean ok = city.melee.opener(g.player, t);
+        // fists up now, social lock ends
+        if (!ok) { String why = city.melee.openerWhy(g.player, t); if (why != null) city.notices.post(why); }
         rearm();
-        return true;
+        return ok;
+    }
+    /** Opener name for the prompt, or null. */
+    public String openerPreview() {
+        if (!targeting || locked == null) return null;
+        String id = city.melee.openerFor(g.player, locked);
+        return id == null ? null : id.equals("opening_slap") ? "Slap" : "Push";
     }
 
     // ------------------------------------------------------------------ camera: a soft lean toward the locked resident

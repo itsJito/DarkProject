@@ -10,7 +10,7 @@ import rpg.item.ItemDef;
 import rpg.item.ItemStack;
 
 /**
- * Shooting (GDD 7.2): a firearm in the hand is shouldered and fired as the inherited crossbow is (its aim and stance), but
+ * Shooting: a firearm in the hand is shouldered and fired as the inherited crossbow is (its aim and stance), but
  * the round flies at once along the sight line - the first body or wall in its path within the gun's range takes it. The
  * hit goes through the combat system's own resolution, so witnesses, the law, conduct and the downed state all follow from
  * it as from any blow. The magazine empties a round at a time and reloads from a box of rounds carried. A gun drawn in the
@@ -127,7 +127,7 @@ public final class Firearms {
             }
         }
         boolean aimed = a == g.player ? g.controller.aimHeld : a.cs.aim >= 0.85f;
-        // (GDD 16.5) a hurt arm shakes the aim
+        // a hurt arm shakes the aim
         float spread = Guns.spread(gun, aimed) * (a == g.player ? city.cover.spread() : 1) * (1 + 1.5f * a.hurtArms());
         float range = Guns.range(gun), damage = Guns.damage(gun);
         Actor first = null;
@@ -143,8 +143,13 @@ public final class Firearms {
         float mx = a.x + dx * 0.9f, my = a.chestY() + 0.15f + dy * 0.9f, mz = a.z + dz * 0.9f;
         if (g.fx != null) { g.fx.shotBloom(mx, my, mz, "suppressor".equals(Guns.mod(gun, "muzzle")) ? 1 : 4); }
         flashUntil = g.time + 0.05; flashX = mx; flashY = my; flashZ = mz;
-        if (g.sfx != null) g.sfx.play(Guns.sound(gun), a.x, a.eyeY(), a.z, 1f, 0.95f + 0.06f * (float) g.roll(g.state.tick, shots), 90);   // (gamefixes: shots sounded like pellets) never pitched up thin
-        g.noise(a, a.x, a.eyeY(), a.z, Guns.noise(gun), 1f);
+        float radius = Guns.noise(gun);
+        if (g.sfx != null) {
+            boolean suppressed = "suppressor".equals(Guns.mod(gun, "muzzle"));
+            g.sfx.play(Guns.sound(gun), mx, my, mz, suppressed ? .58f : 1f,
+                    .985f + .03f * (float) g.roll(g.state.tick, shots), radius * 1.5f);
+        }
+        g.noise(a, mx, my, mz, radius, 1f);
         if (model.mode() == Guns.Mode.PUMP || model.mode() == Guns.Mode.BOLT) { cycleAt = g.time + 0.35; cycleBy = a; cycleSound = cycleSound(model); }
         g.ai.arms.shown(a, rpg.ai.Arms.Kind.SHOT);
         g.state.commit("ShotFired", a.id, first == null ? 0 : first.id, rpg.world.Places.jurisdiction(a.x, a.z), 0, gun.def.name + (first == null ? " (missed)" : " hit " + first.name));
@@ -174,7 +179,7 @@ public final class Firearms {
     /**
      * One round or pellet along a line: glass in its way shatters and the round flies on; the first body takes it through
      * the combat system's own resolution; otherwise the surface it strikes shows it (sparks off stone and metal, splinters
-     * off wood, dust off earth), and wooden cover struck often enough breaks (GDD 16.7: destructible cover).
+     * off wood, dust off earth), and wooden cover struck often enough breaks (destructible cover).
      */
     public Actor round(Actor a, ItemStack gun, float ex, float ey, float ez, float dx, float dy, float dz, float range, float damage, Guns.Model model) {
         float travelled = 0, ox = ex, oy = ey, oz = ez;
@@ -207,7 +212,7 @@ public final class Firearms {
             breakableHits++;
             if (!b.broken) { recent.addLast(new ShotLine(a.id, ex, ey, ez, dx, dy, dz, t, g.time)); return null; }
         }
-        // furniture before the body or the wall takes the round (a camera shot out, a shelf splintered: GDD 2.5.4, 16.7)
+        // furniture before the body or the wall takes the round (a camera shot out, a shelf splintered)
         Object[] furn = g.wreckage == null ? null : g.wreckage.ray(ex, ey, ez, dx, dy, dz, bestT);
         if (furn != null && furn[0] instanceof rpg.objects.Furniture fu) {
             float t = (Float) furn[1];
@@ -305,7 +310,7 @@ public final class Firearms {
 
     /** Fills the gun from a box of rounds in the pack: a magazine swapped, a revolver's cylinder emptied and refilled, or shells loaded one at a time. */
     /**
-     * A reload under way (GDD 3.4.2): the rounds move when the magazine seats (or the cylinder closes), not when the key is
+     * A reload under way: the rounds move when the magazine seats (or the cylinder closes), not when the key is
      * pressed. Interrupted before that point - the gun put away, swapped, dropped, the shooter downed - nothing moves and no
      * box is opened; after it, what was loaded stays loaded.
      */
@@ -318,7 +323,7 @@ public final class Firearms {
         if (box == null || !a.has(box, 1)) { if (a == g.player && g.time - shownAt > 1.5) { shownAt = g.time; city.notices.post("Out of rounds. Buy " + (box == null ? "ammunition" : box.name.toLowerCase()) + " at the Gunstore."); } return; }
         var model = Guns.model(gun.def);
         reloadingBy = a;
-        float slow = 1 + 0.6f * a.hurtArms();   // (GDD 16.5) a hurt arm fumbles the reload
+        float slow = 1 + 0.6f * a.hurtArms();   // a hurt arm fumbles the reload
         double t;
         switch (model.cls().reload) {
             case SHELLS -> {
@@ -401,7 +406,7 @@ public final class Firearms {
         reload(a, gun, stats);
     }
     private double lastShot = -99;
-    /** A shot's line for the AI to hear and see (GDD 16.8): who fired, from where, which way, how far, when. */
+    /** A shot's line for the AI to hear and see: who fired, from where, which way, how far, when. */
     public record ShotLine(long shooter, float x, float y, float z, float dx, float dy, float dz, float length, double at) {}
     public final java.util.ArrayDeque<ShotLine> recent = new java.util.ArrayDeque<>();
     /** Where and when shots were fired in the last two minutes ({x, z, time}): how violent a place has lately been. */

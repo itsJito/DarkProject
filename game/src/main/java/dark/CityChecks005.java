@@ -36,7 +36,7 @@ final class CityChecks005 {
         CityChecks004.fresh(); swatTeams();
     }
 
-    /** (GDD) two police stations, each with a five-member SWAT team; a tier 4 response sends the team nearest the incident. */
+    /** two police stations, each with a five-member SWAT team; a tier 4 response sends the team nearest the incident. */
     static void swatTeams() {
         t.section("005 SWAT teams");
         java.util.List<String> keys = new java.util.ArrayList<>();
@@ -267,6 +267,10 @@ final class CityChecks005 {
         in.links.get(me).stage = dark.law.Enforcement.Stage.SUSPECTED;
         in.searchUntil = g.time - 1;
         t.frames(10);
+        // the search ends in heat first (black/red: nothing usable on them), and the case closes when that heat runs out
+        t.need("search over, no identity: heat holds the tier (black/red), the case still open", c.enforcement.phase() == dark.law.Enforcement.Phase.RESIDUAL && !c.enforcement.heatDescribed() && in.links.get(me) != null);
+        in.heatUntil = g.state.minutes - 1;
+        t.frames(10);
         t.need("lost without an identity: closed unidentified, no stars, nothing kept", in.links.get(me) == null && c.enforcement.hud()[0] == 0 && c.enforcement.closed.contains(in.id + "#" + me));
         t.need("a late report can't reopen it", !c.enforcement.reportWith(in.id, "witness:12345", me, Map.of(), 0.9f, 0.9f));
         g.ui.console.core.set("ai_ignore_player", "0");
@@ -327,11 +331,11 @@ final class CityChecks005 {
         g.ui.console.core.set("ai_disabled", "0");
     }
 
-    /** GDD 1.2.1.2: the sixteen hairstyles and sixteen facial-hair presets, lined up on residents for review. */
+    /** the sixteen hairstyles and sixteen facial-hair presets, lined up on residents for review. */
     static void hairCatalog() {
         t.section("005 Hair catalog");
         g.ui.console.core.set("ai_disabled", "1");
-        t.need("sixteen hairstyles and sixteen facial-hair presets, named as the GDD lists them",
+        t.need("sixteen hairstyles and sixteen facial-hair presets, named as authored",
                 rpg.actor.Appearance.HAIRSTYLES == 16 && rpg.actor.Appearance.BEARDS == 16 && rpg.actor.Appearance.HAIRSTYLE_NAMES[0].equals("Bald") && rpg.actor.Appearance.BEARD_NAMES[0].equals("Clean Shaven"));
         java.util.List<Npc> row = new java.util.ArrayList<>();
         for (Npc n : g.npcs) if (n.alive && !n.watch() && row.size() < 4) row.add(n);
@@ -375,7 +379,7 @@ final class CityChecks005 {
     }
 
     /**
-     * The mask slot (gamefixes; GDD 1.2.1.2): its own slot beside headwear and eyewear, worn through the ordinary wardrobe,
+     * The mask slot (gamefixes): its own slot beside headwear and eyewear, worn through the ordinary wardrobe,
      * hiding the face from witnesses (a description, never a legal identity) and showing as the MASK identifier.
      */
     static void maskSlot() {
@@ -475,7 +479,7 @@ final class CityChecks005 {
     }
 
     /**
-     * The selector's Drop (GDD 3.1.3.1): a stowed gun is drawn, then dropped; the same instance lies on the ground with
+     * The selector's Drop: a stowed gun is drawn, then dropped; the same instance lies on the ground with
      * its rounds; an owned gun leaves a last-known marker, and opening its registered locker brings it back.
      */
     static void selectorDrop() {
@@ -590,9 +594,9 @@ final class CityChecks005 {
         t.need("mended, every cell is solid again", back == cells);
     }
     /**
-     * The Family's founding roster (GDD 2.4.10): ten residents - one Boss, an Underboss, two Capos, three Soldiers and
+     * The Family's founding roster: ten residents - one Boss, an Underboss, two Capos, three Soldiers and
      * three Associates - every one a real resident at a real post; the social club holds a public room, a private
-     * meeting room, an office and a storeroom (GDD 2.5); the Family's records name no one in their logic.
+     * meeting room, an office and a storeroom; the Family's records name no one in their logic.
      */
     static void mafiaRoster() {
         t.section("005 The Family's founding roster");
@@ -644,7 +648,7 @@ final class CityChecks005 {
         CityChecks.look("clubhouse", "bar", "meeting"); t.shot("005-club-meeting");
     }
     /**
-     * The ambient population (GDD 2.4.9): the streets fill to the hour's target - at most two arrivals an evaluation,
+     * The ambient population: the streets fill to the hour's target - at most two arrivals an evaluation,
      * never where the player sees or hears, split 18 : 9 : 3 - with no faction personnel among them and the residents
      * untouched; a visitor drawn into something is pinned and leaves the quota; by night the crowd thins out of sight;
      * the records keep across a save.
@@ -734,7 +738,7 @@ final class CityChecks005 {
     }
     static int sum(int[] a) { int s = 0; for (int x : a) s += x; return s; }
     /**
-     * Walks per kind of person (gamefixes, GDD locomotion sets): each style walked by the same body past a side camera,
+     * Walks per kind of person (gamefixes, locomotion sets): each style walked by the same body past a side camera,
      * shot on threes once the stride has settled - the carriage differs (lean, head, swing, sway) on the same feet.
      */
     static void gaitStyles() {

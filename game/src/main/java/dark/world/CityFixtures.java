@@ -69,7 +69,7 @@ public final class CityFixtures {
         float[] satm = store.point("atm");
         Furniture sa = new Furniture(id++, Furniture.Kind.DISPLAY_CABINET, (int) satm[0], (int) satm[2], (int) satm[0], (int) satm[2], 2, 1, 3, false, DevCity.FLOOR);
         sa.name = "ATM"; g.objects.add(sa); g.objects.furniture.add(sa); sa.place(g, true); FURNITURE.put("store/ATM", sa);
-        // the maintenance hatch at the back of the jail's common area (the designed way out, GDD 6.4)
+        // the maintenance hatch at the back of the jail's common area (the designed way out)
         var police = DevCity.place("police");
         float[] h = police.point("hatch");
         Furniture hatch = new Furniture(id++, Furniture.Kind.PAINTING, (int) Math.floor(h[0]) - 1, (int) Math.floor(h[2]), (int) Math.floor(h[0]) - 1, (int) Math.floor(h[2]), 1, 1, 0, false, DevCity.FLOOR);
@@ -92,7 +92,7 @@ public final class CityFixtures {
         }
         // the world's rays and lines of sight, and the routes, know every door (gamefixes: AI saw through shut doors - the
         // city's doors were never handed to the voxel world, so every sight line passed their leaves as if open)
-        // building security (GDD 2.5.4): cameras, footage computers and panels, numbered after every other fixture
+        // building security: cameras, footage computers and panels, numbered after every other fixture
         dark.property.Security.install(g);
         g.objects.registerDoors();
         System.out.printf("[Load] DevCity fixtures: %d doors, %d pieces of furniture%n", DOORS.size(), FURNITURE.size());

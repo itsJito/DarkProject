@@ -1404,7 +1404,9 @@ enum {
     ASTRATTO_RCMD_WATER_FIELD = 21,   /* astratto_rcmd_water_field + n*n RGBA8: the water's motion round the eye, kept until replaced (API 2.12; was 2.10's per-frame rects) */
     ASTRATTO_RCMD_PRECIP = 22,        /* astratto_rcmd_precip + count * astratto_precip_layer: this frame's precipitation (API 2.13) */
     ASTRATTO_RCMD_PORTRAIT = 17,      /* astratto_rcmd_portrait + count * astratto_portrait_part; ordered among UI quads */
-    ASTRATTO_RCMD_UI_TARGET = 23      /* astratto_rcmd_ui_target: UI quads after it draw into a 2D texture until it is ended (API 2.14) */
+    ASTRATTO_RCMD_UI_TARGET = 23,     /* astratto_rcmd_ui_target: UI quads after it draw into a 2D texture until it is ended (API 2.14) */
+    ASTRATTO_RCMD_OCEAN = 25,         /* astratto_rcmd_ocean: the open sea's wind, waves, shore and the hulls on it this frame (API 2.16) */
+    ASTRATTO_RCMD_SKY = 24            /* astratto_rcmd_sky: the caller's sky look (zenith, horizon, sun tint, cloud light and shade), kept until sent again (API 2.15) */
 
 };
 typedef struct astratto_rcmd_camera {
@@ -1465,6 +1467,16 @@ typedef struct astratto_rcmd_grading { astratto_record head; float death, hurt, 
  * frame to frame until sent again.
  */
 typedef struct astratto_rcmd_atmos { astratto_record head; float cube[18]; float exposure, saturation, contrast, tint_r, tint_g, tint_b; } astratto_rcmd_atmos;
+/* 2.15: the sky's own colours (sRGB 0..1) from the caller's look; weight 0 gives the engine's built-in sky back. With sea
+ * on, open water at sea_level runs to the horizon everywhere outside the land rectangle {x0, z0, x1, z1}. */
+typedef struct astratto_rcmd_sky { astratto_record head; float zenith[3], horizon[3], sun[3], cloud_lit[3], cloud_dark[3], weight, sun_strength;
+    float sea, sea_level, land[4], sea_shallow[3], sea_deep[3]; } astratto_rcmd_sky;
+/* 2.16: the FFT ocean. wind (m/s) and fetch (m) shape the JONSWAP spectrum; swell 0..1 narrows it; chop the crests'
+ * curl; shelf: depth at the land's edge, slope out to sea, slope up the beach, how far the sea reaches into the land;
+ * surf_height scales the breakers. Each hull: x, z, heading x, heading z, length, beam, draft, speed (m/s). */
+#define ASTRATTO_OCEAN_MAX_HULLS 8
+typedef struct astratto_rcmd_ocean { astratto_record head; float wind[2], fetch, swell, chop, foam, shelf[4], surf, surf_period; uint32_t hull_count, reserved;
+    float hulls[ASTRATTO_OCEAN_MAX_HULLS * 8]; } astratto_rcmd_ocean;
 typedef struct astratto_rcmd_body { astratto_record head; float x, y, z, radius, height, reserved; } astratto_rcmd_body;
 typedef struct astratto_rcmd_world { astratto_record head; astratto_handle world; } astratto_rcmd_world;
 typedef struct astratto_rcmd_clear { astratto_record head; float r, g, b, a; } astratto_rcmd_clear;

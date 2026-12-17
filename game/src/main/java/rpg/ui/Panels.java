@@ -4,7 +4,7 @@ import rpg.Rpg;
 import rpg.actor.Player;
 
 /**
- * The attaché inventory (GDD 13.2): TAB opens one modal screen - the player's grids on the left (InventoryPanel) and, on
+ * The attaché inventory: TAB opens one modal screen - the player's grids on the left (InventoryPanel) and, on
  * the right, the resident: legal name and nickname, health and armor, needs, the three accounts, legal status,
  * memberships and employment, and what is worn. A container being looked into (a locker) shows beside the grids.
  */

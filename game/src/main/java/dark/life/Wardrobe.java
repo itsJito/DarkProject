@@ -11,7 +11,7 @@ import rpg.Rpg;
 import rpg.actor.Appearance;
 
 /**
- * The resident's clothes and appearance services (GDD 4.4, 5.2). Every garment owned is one instance with a stable id,
+ * The resident's clothes and appearance services. Every garment owned is one instance with a stable id,
  * a slot and its colour, held in one wardrobe collection or worn - never both, never copied. Changing clothes happens at
  * an authorised wardrobe (a home the resident can enter) or a store's fitting room and is free; saved outfits are lists of
  * owned garment ids (ten slots), flagged incomplete if a garment is gone. The clothing store sells real, finite stock;
@@ -27,7 +27,7 @@ public final class Wardrobe {
     public static final class Garment {
         public final long id; public final String sku, name, slot; public final int index, color;
         public String provenance; public boolean worn;
-        /** A ballistic vest's condition, 0-100 (GDD 3.2: armour is an item; what it stops wears it, and it keeps that wear). */
+        /** A ballistic vest's condition, 0-100 (armour is an item; what it stops wears it, and it keeps that wear). */
         public float condition = 100;
         /** Whether this garment is body armour (it protects the trunk while it has condition left). */
         public boolean armour() { return slot.equals("outer") && index == Appearance.OUTER_VEST; }
@@ -61,7 +61,7 @@ public final class Wardrobe {
         salonAccount = Data.str(Data.obj("salon"), "account", "biz:clothing");
     }
 
-    /** The clothing store's stock. A new resident owns no clothes (GDD 2.1): they start in the base underwear. */
+    /** The clothing store's stock. A new resident owns no clothes: they start in the base underwear. */
     public void init() {
         shop.clear();
         for (Map<String, Object> d : Data.list(Data.root(), "garments"))
@@ -117,7 +117,7 @@ public final class Wardrobe {
         if (n > 0) g.state.commit("GarmentsPutAway", city.me, 0, dark.world.DevCity.CITY, 0, n + " garment(s)");
         return n;
     }
-    /** Garments that are never sold: role uniforms, issued and recalled with the role (GDD 2.1.1: real equipped items). */
+    /** Garments that are never sold: role uniforms, issued and recalled with the role (real equipped items). */
     public final Map<String, Stock> issuedDefs = new LinkedHashMap<>();
     /** What was worn in each slot a uniform took over (put back on when the uniform is returned). */
     final Map<String, Long> underUniform = new LinkedHashMap<>();
@@ -147,7 +147,7 @@ public final class Wardrobe {
         was.worn = false; apply();
         return true;
     }
-    /** The look from what is worn: the one appearance record the figure is drawn from (GDD 2.1.1's resolver). */
+    /** The look from what is worn: the one appearance record the figure is drawn from ('s resolver). */
     public void apply() {
         Map<String, Garment> on = new LinkedHashMap<>();
         for (String slot : SLOTS) { Garment gm = worn(slot); if (gm != null) on.put(slot, gm); }
@@ -257,7 +257,7 @@ public final class Wardrobe {
     /** Puts an outfit on, all at once, after checking it can be (an incomplete one is refused, never patched with copies). */
     public String equip(Outfit o) {
         if (!complete(o)) return "\"" + o.name + "\" is missing a garment you no longer own. Repair it by saving it again.";
-        // an empty slot in the preset takes off whatever is worn there (GDD A26)
+        // an empty slot in the preset takes off whatever is worn there (A26)
         for (String slot : SLOTS) if (!o.slots.containsKey(slot)) { Garment w = worn(slot); if (w != null) w.worn = false; }
         for (long id : o.slots.values()) { Garment gm = byId(id); Garment was = worn(gm.slot); if (was != null) was.worn = false; gm.worn = true; }
         apply();

@@ -10,7 +10,7 @@ import rpg.actor.Actor;
 import rpg.world.Places;
 
 /**
- * Word of mouth (gamefixes: the rumor overhaul; GDD 3.3 social knowledge, 3.5 public Honor). What people know about
+ * Word of mouth (gamefixes: the rumor overhaul; social knowledge, 3.5 public Honor). What people know about
  * each other and about the player travels only by actual meetings: two people passing in the street stop a moment and
  * trade their news, friends who sit down to talk trade all of it, and a witness to a killing shouts it to everyone in
  * earshot as they run for the law. Each telling is weaker than the last (a rumor from a rumor is a rumor of a rumor),

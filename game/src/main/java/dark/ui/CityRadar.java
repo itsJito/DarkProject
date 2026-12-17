@@ -15,7 +15,7 @@ import rpg.ui.Ui2D;
 import rpg.world.Blocks;
 
 /**
- * The minimap and the full map (GDD 13.1, 13.2). One flat top-down picture of the town baked from the world's blocks in
+ * The minimap and the full map. One flat top-down picture of the town baked from the world's blocks in
  * a restrained palette - dark asphalt, lighter pavements, pale building roofs, muted parks and water - with the radar
  * icons over it for the places the resident knows: shops, the clinic, the gunstore, homes for rent and the home they
  * hold. The minimap sits bottom left, round, turning with the camera, north marked on its rim, the tracked task's
@@ -113,7 +113,7 @@ public final class CityRadar {
                 boolean safe = unit.id.equals(city.leases.safehouse);
                 l.add(new Object[]{safe ? "radar_propertySafehouse" : unit.residential ? "radar_propertyOwned" : "radar_propertyBusiness", p.cx(), p.cz(), safe ? "Your safehouse" : unit.residential ? "Your home" : "Your business"});
             }
-            // (GDD 4.6.6) titles on the market, and titles someone else now holds
+            // titles on the market, and titles someone else now holds
             else if (unit.forSale() && unit.owner == 0) l.add(new Object[]{"radar_propertyUnowned", p.cx(), p.cz(), unit.name + " (for sale, $" + String.format("%,d", unit.price) + ")"});
             else if (unit.owner != 0) l.add(new Object[]{"radar_propertyOther", p.cx(), p.cz(), unit.name + " (owned by " + g.nameOf(unit.owner) + ")"});
         }

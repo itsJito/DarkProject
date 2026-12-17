@@ -73,7 +73,7 @@ final class HudFragments {
      * choice: Continue (wake at the graveyard) or Exit (to the title). Enter is Continue.
      */
     /**
-     * The death's screen (GDD 3.3.3.1): nothing over the falling body but a letterbox closing in; once the frame has frozen
+     * The death's screen: nothing over the falling body but a letterbox closing in; once the frame has frozen
      * and drained to grey, DEAD - spaced wide, in the middle of the screen, with a dark band behind it so it reads over
      * any frame - and, smaller beneath it, who did it.
      */
@@ -146,7 +146,7 @@ final class HudFragments {
                 float top = p2[1] - 16;
                 if (d <= 18) {
                     if (focus || d < 7) {
-                        // a stranger's name is not known (GDD 3.1.7.3): they are shown by what can be seen of them
+                        // a stranger's name is not known: they are shown by what can be seen of them
                         String name = g.city.klasp.nameOf(n);
                         String tag = !focus || n.routine == null || name.equals(n.routine.title) ? "" : "  " + n.routine.title;
                         String label = name + tag;
@@ -712,7 +712,7 @@ final class HudFragments {
         static float inCubic(float a, float b, float t) { float k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * k; }
         @Override public void draw(Ui2D ui, float x0, float y0) {
             boolean now = active();
-            if (now && (!open || shown != hud.dialog)) { if (!open) openAt = hud.now; open = true; shown = hud.dialog; barY = -1; }
+            if (now && (!open || shown != hud.dialog)) { if (!open) openAt = hud.now; open = true; shown = hud.dialog; barY = -1; barV = 0; lastMouseX = Float.NaN; }
             if (!now && open) {
                 open = false; closeAt = hud.now; hud.pauseShutAt = hud.now;
                 // back to the game (not on into the settings, nor out to the title): the close is heard
@@ -754,7 +754,7 @@ final class HudFragments {
             ui.rect(lx, TOP - 40, 56 + 220 * rule, 3, Style.ACCENT);
             ui.rect(lx, TOP - 40, 56, 3, 0xFFFFFFFF);
             // the choices
-            boolean moved = ui.mx != lastMouseX || ui.my != lastMouseY;
+            boolean moved = !Float.isNaN(lastMouseX) && (ui.mx != lastMouseX || ui.my != lastMouseY);
             lastMouseX = ui.mx; lastMouseY = ui.my;
             int n = d.choices.size();
             float want = TOP + d.focusedChoice * ROW;
@@ -816,7 +816,7 @@ final class HudFragments {
         }
     }
 
-    // ------------------------------------------------------------------ the developer inspectors (GDD 4.2)
+    // ------------------------------------------------------------------ the developer inspectors
     interface Lines { List<String> of(Hud hud); }
     static final class Inspector extends Fragment {
         private final float iw;

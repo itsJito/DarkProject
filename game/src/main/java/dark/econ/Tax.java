@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * DevCity's public finance (GDD 2.1.5): the canonical 6% income tax withheld from legitimate wages and 3% sales tax on
+ * DevCity's public finance: the canonical 6% income tax withheld from legitimate wages and 3% sales tax on
  * lawful retail, both rounded half up to the whole dollar; the government treasury that receives them, together with
  * fines and public fees; the recorded allocation of tax receipts to the police (70%) and civic services (the rest, the
  * hospital and custody) at each day's settlement; and the declared outside appropriations that keep essential services
@@ -50,7 +50,7 @@ public final class Tax {
         dailyAppropriation = Data.lng(m, "dailyAppropriation", 3000);
     }
 
-    /** A share of a whole-dollar amount in basis points, rounded half up (GDD 2.1.5). */
+    /** A share of a whole-dollar amount in basis points, rounded half up. */
     public static long share(long amount, int bp) { return amount <= 0 ? 0 : (amount * bp + 5000) / 10000; }
     /** The income tax withheld from a gross wage. */
     public long income(long gross) { return share(gross, incomeBp); }

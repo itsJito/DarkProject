@@ -1130,7 +1130,7 @@
         "fine": 250,
         "custody": 3,
         "label": "assault",
-        "tier": 2
+        "tier": 1
       },
       "MURDER": {
         "fine": 0,

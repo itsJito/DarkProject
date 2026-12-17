@@ -6,7 +6,7 @@ import rpg.actor.Player;
 import rpg.actor.PlayerController;
 
 /**
- * The cover system (GDD 3.4.6), automatic: a tap of the cover key (Left Alt) finds the best surface around the player
+ * The cover system, automatic: a tap of the cover key (Left Alt) finds the best surface around the player
  * through collision queries - any solid block one or two high, a counter, a wall, a pillar a single block wide; no
  * authored tags - in any direction (the one the camera faces preferred), and the player runs to it and settles in.
  *

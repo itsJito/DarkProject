@@ -13,7 +13,7 @@ import rpg.ui.Hud;
 import rpg.ui.Ui2D;
 
 /**
- * DevCity's scripted acceptance run (GDD 11.1): the real game on the real engine, off-screen, driven through the same
+ * DevCity's scripted acceptance run: the real game on the real engine, off-screen, driven through the same
  * systems play uses - interactions, purchases, tasks, the law - with each check reported and screenshots kept.
  */
 public final class CityAcceptance {

@@ -5,7 +5,7 @@ import java.util.Set;
 import rpg.item.ItemDef.DamageType;
 
 /**
- * The fourteen land animals (GDD 3.9) as data: one shared animal mind reads these numbers, so the species differ by what
+ * The fourteen land animals as data: one shared animal mind reads these numbers, so the species differ by what
  * they are - their size (the gamefixes hitboxes, width x height in metres), their gaits, what they eat and what eats
  * them, how they keep together, how they meet a threat, how they fight (their own skill levels, as people have), how
  * they breed and grow, and what is left when one dies. Babies are the same model at half scale (a foal at its own).

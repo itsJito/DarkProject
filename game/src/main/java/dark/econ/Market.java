@@ -18,7 +18,7 @@ import rpg.item.Items;
 import rpg.objects.Container;
 
 /**
- * The illicit commodity market (GDD 14): one repeatable loop - explore, discover a contact, trade, store, resolve the risk.
+ * The illicit commodity market: one repeatable loop - explore, discover a contact, trade, store, resolve the risk.
  * Three fictional commodities (Package A, B, C: one per tier, abstract labels, nothing about real substances), three
  * persistent dealers who are ordinary residents (the alley contact, the street crew, the restaurant), in two districts.
  *
@@ -152,7 +152,7 @@ public final class Market {
     public Dealer dealerFor(Npc n) { for (Dealer d : dealers.values()) if (Residents.IDS.getOrDefault(d.key, 0L) == n.id) return d; return null; }
     /**
      * Whether the player may be introduced. An independent contact deals with anyone; a street dealer (independent too,
-     * GDD 2.2.2) only with someone known to them - a friend, or someone who already takes contract work; the Family's
+     *) only with someone known to them - a friend, or someone who already takes contract work; the Family's
      * contact only with a member of the Family.
      */
     public String introRefusal(Dealer d) {
@@ -191,7 +191,7 @@ public final class Market {
         long h = seed * 0x9E3779B97F4A7C15L ^ idx * 0xC2B2AE3D27D4EB4FL ^ d.key.hashCode() * 31L ^ c.id.hashCode();
         h ^= h >>> 33; h *= 0xFF51AFD7ED558CCDL; h ^= h >>> 33;
         double v = ((h >>> 11) / (double) (1L << 53)) * 2 - 1;
-        // (GDD 4.9.2) local control: a dealer in a district the other side holds charges a risk premium
+        // local control: a dealer in a district the other side holds charges a risk premium
         double turf = city.factionOps == null ? 1 : city.factionOps.quoteModifier(d.faction, d.district);
         return c.reference() * factionModifier.getOrDefault(d.faction, 1.0) * d.modifier.getOrDefault(c.id, 1.0) * turf * (1 + v * variation);
     }

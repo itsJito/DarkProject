@@ -51,12 +51,19 @@ public final class Hud {
     /** (0.5.2) The house whose household window is open. */
     public String household;
     public Dialog dialog;
+    private Dialog pauseBeforeSettings;
+    private void returnFromSettings() {
+        if (!settings.open && pauseBeforeSettings != null) {
+            if (dialog == null && scene == Scene.WORLD && win == Win.NONE) dialog = pauseBeforeSettings;
+            pauseBeforeSettings = null;
+        }
+    }
     /** (0.3.7) A lock being picked: its window over the world (the world goes on round it). */
     public rpg.interact.Lockpicking.Attempt picking;
     public final SettingsPanel settings;
     Menu menu;
     public boolean aiInspector, stateInspector, telemetry;
-    /** The Show HUD key is held: the whole status stack shows, with its labels (GDD 13.1). */
+    /** The Show HUD key is held: the whole status stack shows, with its labels. */
     public boolean showHud;
     int inspectIndex;
     public float[] flag;
@@ -224,16 +231,16 @@ public final class Hud {
     String pickMsg; float pickMsgT, pickShake, pickOpenT, pickWarm, pickPulse, pickTurn;
     public boolean captures() { return picking != null || transition >= 0 || settings.open || g.death.active || console.isOpen() || scene != Scene.WORLD || win != Win.NONE || dialog != null || menu != null || inventory.dragging(); }
     /**
-     * Whether the world stands still (GDD 13.5: modal menus pause the simulation): the attaché inventory, the map, a
+     * Whether the world stands still (modal menus pause the simulation): the attaché inventory, the map, a
      * window, a dialogue or the pause menu, the hold-E menu. Only the interface carries on.
      */
     /**
-     * Whether the world is held still. A conversation with a resident is not a pause (GDD: ordinary speech and NPC-initiated
+     * Whether the world is held still. A conversation with a resident is not a pause (ordinary speech and NPC-initiated
      * exchanges never pause the world - gamefixes: everyone froze while an officer questioned the player and resumed at
      * once when the box closed); the game menu and boxes with nobody speaking still are.
      */
     public boolean paused() { return transition >= 0 || settings.open || console.isOpen() || scene != Scene.WORLD || win != Win.NONE && !worldActiveScreen() || dialog != null && (dialog.npc == 0 || dialog.pauseMenu) || menu != null; }
-    /** A screen open over a world that runs on (GDD 13.6.5: the live camera, a connected call). */
+    /** A screen open over a world that runs on (the live camera, a connected call). */
     public boolean worldActiveScreen() { return win == Win.SCREEN && screen != null && screen.worldActive(); }
     /** Whether typed keys belong to the interface (the inventory's filter box has the focus). */
     public boolean typing() { return settings.open || console.isOpen() || scene == Scene.INVENTORY && inventory.filterFocus; }
@@ -273,7 +280,7 @@ public final class Hud {
 
     public boolean escape() {
         if (transition >= 0) return true;
-        if (settings.escape()) return true;
+        if (settings.escape()) { returnFromSettings(); return true; }
         if (console.isOpen()) { console.close(); return true; }
         if (inventory.dragging()) { inventory.cancelDrag(); return true; }
         if (menu != null) { menu = null; return true; }
@@ -292,6 +299,7 @@ public final class Hud {
                 dialog = speaker.canTalk(g) && speaker.distTo(g.player)<=6 && g.vox.sight(g.player.x,g.player.eyeY(),g.player.z,speaker.x,speaker.eyeY(),speaker.z) ? g.dialogue.talk(speaker) : null; return;
             }
             dialog = null; sound("UI_select", 0.4f); d.choices.get(n).action().run();
+            if (d.pauseMenu && settings.open) { d.focusedChoice = n; pauseBeforeSettings = d; }
             if (dialog != null && dialog.npc == 0 && !dialog.pauseMenu && d.npc != 0) dialog.npc = d.npc;
             if(dialog==null && !d.event && !d.choices.get(n).closes() && !d.pauseMenu && d.npc!=0 && win==Win.NONE && scene==Scene.WORLD && !g.law.inCustody(g.player)
                     && g.actor(d.npc) instanceof rpg.ai.Npc speaker && speaker.alive && speaker.loaded && speaker.distTo(g.player)<4)dialog=g.dialogue.talk(speaker);
@@ -301,18 +309,18 @@ public final class Hud {
 
     public boolean menuOpen() { return menu != null; }
 
-    /** The number keys in the world: the hotbar's slots (in the city five, never a firearm: guns use the selector, GDD 3.2.5). */
+    /** The number keys in the world: the hotbar's slots (in the city five, never a firearm: guns use the selector). */
     public void hotkey(int k) { g.city.hotbar.use(k); }
 
     /**
-     * The world's pace (GDD 13.4): the held weapon selector slows the simulation to 0.2; Focus slows it while active. The
+     * The world's pace: the held weapon selector slows the simulation to 0.2; Focus slows it while active. The
      * two never stack - the selector suspends Focus while it is open.
      */
     public boolean radialOpen() { return radial.open; }
     /** The look a container window takes (for checks). */
     public static String lookOf(rpg.objects.Container c) { return Windows.Look.of(c).name(); }
     /**
-     * (GDD 3.1.7) Whether a modal view owns the interface - the inventory or a container being looted, a window (the phone,
+     * Whether a modal view owns the interface - the inventory or a container being looted, a window (the phone,
      * a store, a locker), a dialogue, a menu, the weapon selector: world prompts are suspended under it.
      */
     public boolean modal() { return scene != Scene.WORLD || win != Win.NONE || dialog != null || menu != null || radial.open || settings.open || console.isOpen() || picking != null; }
@@ -414,6 +422,7 @@ public final class Hud {
         inventory.drawDragged(ui);
         flushTooltip(ui);
         if (settings.open) settings.draw(ui, w, h);
+        returnFromSettings();
         // the arrival: the world up out of black with its sound
         { float k = arrival(); if (k < 1) { ui.alpha = 1; ui.rect(0, 0, w, h, Style.fade(0xFF000000, 1 - k)); } }
         if (transition >= 0) {

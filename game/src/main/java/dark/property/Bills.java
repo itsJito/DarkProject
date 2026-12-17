@@ -11,7 +11,7 @@ import java.util.Map;
 import rpg.Rpg;
 
 /**
- * The Bills on owned property (GDD 4.6.6). Each owned lot has a weekly schedule from the time it was acquired; at each due
+ * The Bills on owned property. Each owned lot has a weekly schedule from the time it was acquired; at each due
  * time one invoice is made for that lot and period - its components (electricity, water, waste, routine upkeep, the
  * property service charge) each owed to its own payee, the total fixed by the lot's class, whole dollars, tax-exempt. The
  * payer is told a day before, at the due time, and when the day's grace runs out (then the invoice is flagged overdue -
@@ -48,7 +48,7 @@ public final class Bills {
         for (Object o : Data.raw(p, "billPayees")) payees.add(String.valueOf(o));
     }
 
-    /** The components of one period's bill for a lot class (the GDD's table, from data). */
+    /** The components of one period's bill for a lot class (the table, from data). */
     public long[] parts(String lotClass) {
         List<Object> l = Data.raw(Data.obj(Data.obj("property"), "lotClasses"), lotClass);
         long[] out = new long[components.size()];

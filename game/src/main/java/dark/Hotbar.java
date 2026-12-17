@@ -12,7 +12,7 @@ import rpg.item.Inventory;
 import rpg.item.ItemStack;
 
 /**
- * The five-slot hotbar (GDD 3.2.5): each slot holds a reference to a carried, usable, non-firearm stack - never a copy -
+ * The five-slot hotbar: each slot holds a reference to a carried, usable, non-firearm stack - never a copy -
  * and the number keys submit that stack's normal use or equip action. Firearms use the weapon selector instead.
  *
  * <p>The reference follows the stack: if it is merged into another stack of the same kind, the slot moves to the

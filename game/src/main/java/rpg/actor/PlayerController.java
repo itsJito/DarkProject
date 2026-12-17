@@ -35,7 +35,9 @@ public final class PlayerController {
         public boolean sheathe;
         /** The back key was just pressed (two taps of it close together turn the player about). */
         public boolean turnBack;
-        public void clearEdges() { jump = dodge = interact = toggleCamera = turnBack = jogToggle = sheathe = false; lookYaw = lookPitch = 0; }
+        /** Fight inputs (only fed during a fight). */
+        public boolean heavy, guardPress, guardHeld, grapple, position;
+        public void clearEdges() { jump = dodge = interact = toggleCamera = turnBack = jogToggle = sheathe = heavy = guardPress = grapple = position = false; lookYaw = lookPitch = 0; }
     }
 
     private final Rpg g;
@@ -55,8 +57,6 @@ public final class PlayerController {
     private ItemDef queuedWeapon;
     private double queuedUntil;
     private static final float MELEE_BUFFER = 0.2f;
-    /** Seconds of quiet (nothing thrown, nothing taken) before raised fists relax. */
-    private static final float FISTS_RELAX = 8f;
     private float stepClock;
     /** After a sprint is stopped short, a moment to recover; a quick turn in progress (seconds left) and its heading. */
     private float sprintRecover, quickTurn, quickYaw, quickCam, sprintTime;
@@ -86,7 +86,7 @@ public final class PlayerController {
         camPitch = Math.max(-1.45f, Math.min(1.35f, camPitch + in.lookPitch));
         // in cover the keys move the body only along the surface (dark.combat.Cover)
         g.city.cover.steer(in, camYaw);
-        // the shoulder-switch action: the over-the-shoulder camera moves to the other side (GDD 13.4)
+        // the shoulder-switch action: the over-the-shoulder camera moves to the other side
         if (in.toggleCamera) shoulder = -shoulder;
         placeCamera(p);
         assistAim(p, dt);
@@ -142,7 +142,12 @@ public final class PlayerController {
         // raises them, and after a quiet spell with nothing thrown or taken they relax again
         boolean fists = !p.sheathable();
         if (fists && p.sheathed && in.mainDown && !mainWas) { p.sheathed = false; p.armsUsedAt = g.time; }
-        if (fists && !p.sheathed && !in.offDown && !in.mainDown && p.cs.phase == Actor.Combat.Phase.IDLE && g.time - p.armsUsedAt > FISTS_RELAX && g.time - p.cs.lastHurt > FISTS_RELAX) p.sheathed = true;
+        if (fists && !p.sheathed && !in.mainDown && !in.guardHeld && !in.heavy && !in.grapple
+                && p.cs.phase == Actor.Combat.Phase.IDLE && g.city.melee.canRelax(p)) {
+            p.sheathed = true;
+            // The social target takes over a continuously held aim. Do not raise fists again on this edge.
+            in.offDown = false;
+        }
         if (fists && in.mainDown) p.armsUsedAt = g.time;
         if (p.sheathed && p.sheathable() || !g.combat.armsReady(p)) {
             queuedMelee = null; p.cs.blocking = false; p.cs.draw = p.cs.charge = 0;
@@ -150,29 +155,33 @@ public final class PlayerController {
             mainWas = in.mainDown; offWas = in.offDown; mainHeld = 0;
             return;
         }
-        // (dark.melee) bare hands in the city: the contextual melee controller. Holding the aim button is Melee Focus with
-        // the guard up; a click is an attack (held, a heavy one), chosen by the moment; a press during an action is kept
-        // for the next (a combination); the dodge is an evasion, timed against a blow it opens a counter
+        // fists: RMB target, LMB light, E heavy, R guard (tap+move = evade), G grab/tackle. in a hold: LMB strike,
+        // Ctrl takedown, R let go. held: hold R to escape, G to reverse, mash F.
         if (g.city != null && fists && g.city.melee.handles(p)) {
             queuedMelee = null;
+            var mel = g.city.melee;
             float fx = (float) -Math.sin(camYaw), fz = (float) -Math.cos(camYaw), rx = (float) Math.cos(camYaw), rz = (float) -Math.sin(camYaw);
             float mx = fx * in.forward + rx * in.strafe, mz = fz * in.forward + rz * in.strafe;
-            if (in.offDown) g.city.melee.focus(p, camYaw);
-            g.combat.setBlock(p, in.offDown && !in.mainDown);
-            if (in.mainDown) mainHeld += dt;
+            if (in.offDown) mel.focus(p, camYaw);
             p.cs.charge = 0;   // the controller's own pose shows the wind-up, not the old swing's
-            if (!in.mainDown && mainWas) g.city.melee.attack(p, mainHeld >= 0.32f, camYaw, mx, mz);
-            if (!in.mainDown) mainHeld = 0;
-            mainWas = in.mainDown; offWas = in.offDown;
-            if (in.dodge && p.riding == 0) {
-                // holding someone, the dodge lets go with a shove; held, there is no dodging out (break free first)
-                if (g.city.melee.grapple.holding(p)) g.city.melee.releaseKey(p);
-                else if (!g.city.melee.grapple.held(p)) {
-                    float dx = mx, dz = mz;
-                    if (dx == 0 && dz == 0) { dx = -fx; dz = -fz; }
-                    g.combat.dodge(p, dx, dz);
-                }
+            if (in.mainDown && !mainWas) mel.attack(p, false, camYaw, mx, mz);
+            if (in.heavy) mel.attack(p, true, camYaw, mx, mz);
+            boolean moving = Math.abs(in.forward) > 0.2f || Math.abs(in.strafe) > 0.2f;
+            if (mel.grapple.holding(p)) {
+                if (in.position) mel.positionKey(p, mx, mz);
+                if (in.guardPress) mel.releaseKey(p);
+                mel.guard(p, false);
+            } else if (mel.grapple.held(p)) {
+                mel.grapple.escapeHeld(p, in.guardHeld, dt);
+                if (in.grapple) mel.grabKey(p);
+                mel.guard(p, false);
+            } else {
+                if (in.grapple) mel.grabKey(p);
+                if (in.guardPress && moving && p.riding == 0) { if (!mel.evade(p, mx, mz)) mel.guard(p, true); }
+                else mel.guard(p, in.guardHeld && !in.mainDown);
             }
+            mainWas = in.mainDown; offWas = in.offDown;
+            mainHeld = 0;
             return;
         }
         ItemDef main = p.main(), off = p.off();
@@ -400,7 +409,7 @@ public final class PlayerController {
         if (!p.running) max *= aiming(p) ? 0.75f : along < -0.3f ? 0.8f : 1f;
         if (sprintRecover > 0) max *= 0.5f;
         if (g.time < p.pinnedUntil) max = Math.min(max, g.cfg.walkSpeed * 0.18f);   // a dog has hold: hardly a step
-        // (GDD 16.5) a hurt leg takes the sprint out of a run first, never so much that help is out of reach
+        // a hurt leg takes the sprint out of a run first, never so much that help is out of reach
         float leg = p.hurtLegs();
         if (leg > 0) max *= p.running ? 1 - 0.45f * leg : 1 - 0.2f * leg;
         if (p.sneaking || p.crouched) max = Math.min(max, g.cfg.sneakSpeed);

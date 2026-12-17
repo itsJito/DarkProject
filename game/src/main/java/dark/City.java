@@ -36,7 +36,7 @@ public final class City {
     public final dark.social.Adversaries adversaries;
     /** Random events and the robberies both ways (dark.events). */
     public final dark.events.Events events;
-    /** Melee combat (GDD 4.18.3): profiles, techniques and the fights under way. */
+    /** Melee combat: profiles, techniques and the fights under way. */
     public final dark.melee.Melee melee;
     /** Tools (a kit apart from the pockets, kept through death and arrest): the lockpick. */
     public final dark.tools.Tools tools;
@@ -60,11 +60,11 @@ public final class City {
     public final dark.social.Profile profile;
     public final dark.social.Relations relations;
     public final dark.combat.Loadout loadout;
-    /** The five-slot hotbar (GDD 3.2.5): carried, usable, non-firearm stack references on the number keys. */
+    /** The five-slot hotbar: carried, usable, non-firearm stack references on the number keys. */
     public final Hotbar hotbar;
-    /** KLASP (GDD 3.1.7): the single contextual interaction layer - direct candidate, social lock, semantic slots. */
+    /** KLASP: the single contextual interaction layer - direct candidate, social lock, semantic slots. */
     public final dark.klasp.Klasp klasp;
-    /** Building security (GDD 2.5.4): cameras, footage computers, alarms and their panels. */
+    /** Building security: cameras, footage computers, alarms and their panels. */
     public final dark.property.Security security;
     /** The police answer to a weapon out in the street (warned, then an offence; pointed at an officer, at once). */
     public final dark.law.ArmsWatch armsWatch;
@@ -86,7 +86,7 @@ public final class City {
     public final dark.law.Leads leads;
     /** Lines waiting to be spoken in answer: {speaker id, line, when}. */
     public final java.util.List<Object[]> sceneReplies = new java.util.ArrayList<>();
-    /** (GDD 2.4.9) The ambient population: visitors who come and go. */
+    /** The ambient population: visitors who come and go. */
     public final dark.ai.Population population;
     /** Gunmen on a rampage (console spawn): who each turns on next. */
     public final dark.ai.Rampage rampage;
@@ -177,10 +177,10 @@ public final class City {
         rampage = new dark.ai.Rampage(g, this);
         alarm = new dark.ai.Alarm(g, this);
         services = new dark.Services(g, this);
-        // the player: a new resident with the fixture's starting money (GDD 2.1), declared as fixture income, not earned
+        // the player: a new resident with the fixture's starting money, declared as fixture income, not earned
         money.openResident(me, g.player.name);
         var m = Data.obj("money");
-        // GDD 2.1 / 4.2: $100 Pocket Cash and $0 Checking
+        // $100 Pocket Cash and $0 Checking
         long pocket = Data.lng(m, "startPocket", 100), checking = Data.lng(m, "startChecking", 0);
         if (pocket > 0) ledger.transfer("ext:fixture", Money.pocket(me), pocket, "starting cash", ledger.newEvent());
         if (checking > 0) ledger.transfer("ext:fixture", Money.checking(me), checking, "starting Checking", ledger.newEvent());
@@ -226,7 +226,7 @@ public final class City {
         ems.initialize();
         population.initialize();
         notices.journal("Arrived in DevCity with $" + money.pocketOf(me) + " cash and $" + money.checkingOf(me) + " in Checking. The notice board on the square lists work.");
-        // the short, optional introduction (GDD 2.1): where things are, nothing forced
+        // the short, optional introduction: where things are, nothing forced
         notices.post("Work is on the notice board. The ATM is beside it.");
         notices.post("Rent a room from Rosa Vega across the road.");
     }
@@ -328,7 +328,7 @@ public final class City {
         wallets.hourly();
     }
     private void daily() {
-        // the day's fiscal settlement (GDD 2.1.5): tax receipts apportioned 70/30 to the police and civic services, and
+        // the day's fiscal settlement: tax receipts apportioned 70/30 to the police and civic services, and
         // declared outside appropriations keep the essential budgets at their operating floor
         String fiscal = money.tax.settle();
         if (!fiscal.isEmpty()) g.state.commit("FiscalSettlement", 0, 0, dark.world.DevCity.CITY, 0, fiscal);
@@ -461,7 +461,7 @@ public final class City {
         }
     }
 
-    /** The resident's legal identity (GDD 2.1): first and last name for formal records; the nickname is the everyday name. */
+    /** The resident's legal identity: first and last name for formal records; the nickname is the everyday name. */
     public String first = "", last = "";
     public String legalName() {
         if (first.isBlank() && g.profile != null && !g.profile.first.isBlank()) { first = g.profile.first; last = g.profile.last; }

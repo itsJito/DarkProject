@@ -9,7 +9,7 @@ import rpg.item.ItemDef;
 import rpg.item.ItemStack;
 
 /**
- * What the police carry, and which of it is in hand (gamefixes, GDD 6.8: no automatic lethal force).
+ * What the police carry, and which of it is in hand (gamefixes, no automatic lethal force).
  *
  * <p>Every sworn officer carries a baton and a service pistol with spare magazines. A sergeant also has a pump shotgun,
  * and the tactical (SWAT) team carbines. All of it is real inventory: issued at fixture time, minted into the economy,
@@ -145,7 +145,7 @@ public final class PoliceArms {
 
     /**
      * Deadly force against this officer: someone with a blade out who has cut or stabbed them in the last few seconds and
-     * left them badly hurt. The baton is no answer to a knife that is winning; the gun is (GDD 6.8: proportion, not a
+     * left them badly hurt. The baton is no answer to a knife that is winning; the gun is (proportion, not a
      * fixed rule - a knife in a pocket is no lethal threat, a knife in the officer's side is).
      */
     public boolean deadlyAssault(Npc officer, Actor t) {

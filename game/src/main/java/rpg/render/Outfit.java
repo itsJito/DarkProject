@@ -1,7 +1,7 @@
 package rpg.render;
 
 /**
- * The GDD 2.1 starting-outfit catalogs as construction data: what each of the twenty tops, twenty legs and twenty shoes
+ * The starting-outfit catalogs as construction data: what each of the twenty tops, twenty legs and twenty shoes
  * is made of. {@link Skin} paints them onto the figure's texture (and its outer layer, for loose cloth), and the
  * renderer hangs what stands off the body - tunic and robe hems, skirts, collars, hoods, flared cuffs, toes - as
  * pieces of their own, so every entry reads as its own garment, not a recolour.

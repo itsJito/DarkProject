@@ -15,7 +15,7 @@ import rpg.world.Blocks;
 import rpg.world.Places;
 
 /**
- * A door (GDD 3.2; gamefixes: doors are physical): open or shut, locked or not; opened by hand or by the key, or picked
+ * A door (gamefixes: doors are physical): open or shut, locked or not; opened by hand or by the key, or picked
  * with a lockpick and Thieving. Each leaf is a rigid body (Impulsis) hung on a hinge at its post: a shut door is
  * latched - its hinge held at zero, so it stands like a wall and a body walking into it is stopped by it - and opening
  * it lifts the latch and swings the leaf in. An open leaf is a free body on its hinge, swinging between shut and its
@@ -65,7 +65,7 @@ public final class Door extends WorldObject {
     /** Opened by an NPC passing through (closed again behind them); relock: they unlocked it, and lock it again once shut. */
     public boolean autoOpened, relock;
     /**
-     * Who may pass a locked door without its key (GDD 20.2: each door validates the resident's permissions and current
+     * Who may pass a locked door without its key (each door validates the resident's permissions and current
      * context): null when the actor is authorised (staff on duty, a member of the premises' organisation), otherwise the
      * reason they are not. Null hook: only the key or the lock decide.
      */

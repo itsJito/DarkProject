@@ -252,14 +252,16 @@ bool Renderer::create(const astratto_renderer_desc& d, const std::unordered_map<
                       {&folG_, "foliage.vert", "foliage_gbuffer.frag"}, {&folS_, "foliage.vert", "foliage_shadow.frag"},
                       {&propG_, "props.vert", "props_gbuffer.frag"}, {&propS_, "props.vert", "props_shadow.frag"}, {&decal_, "decal.vert", "decal.frag"},
                       {&lens_, "fullscreen.vert", "lens.frag"}, {&leafBake_, "fullscreen.vert", "leaf_bake.frag"}, {&rain_, "fullscreen.vert", "rain.frag"}, {&precip_, "precip.vert", "precip.frag"},
-                      {&focus_, "fullscreen.vert", "focus.frag"}};
+                      {&focus_, "fullscreen.vert", "focus.frag"}, {&ocean_, "ocean.vert", "ocean.frag"}, {&oceanRefl_, "world.vert", "ocean_reflect.frag"}};
     for (const P& p : list) {
         if (p.p == &gWorld_ || p.p == &lighting_ || p.p == &vol_ || p.p == &fogApply_ || p.p == &fWorld_ || p.p == &fModel_) continue;
         std::string vs = src(p.vs), fs = src(p.fs);
         if (vs.empty() || fs.empty()) { error_ = std::string("no shader source handed over for ") + (vs.empty() ? p.vs : p.fs); return false; }
         if (!p.p->build(g_, vs, fs, error_)) { error_ = std::string(p.vs) + " + " + p.fs + ": " + error_; return false; }
     }
-    const P comp[] = {{&cull_, "light_cull.comp", nullptr}, {&chemistryParticles_, "chemistry_particles.comp", nullptr}, {&waterWaves_, "water_waves.comp", nullptr}};
+    const P comp[] = {{&cull_, "light_cull.comp", nullptr}, {&chemistryParticles_, "chemistry_particles.comp", nullptr}, {&waterWaves_, "water_waves.comp", nullptr},
+                      {&oceanSpec_, "ocean_spectrum.comp", nullptr}, {&oceanEvolve_, "ocean_evolve.comp", nullptr}, {&oceanFft_, "ocean_fft.comp", nullptr},
+                      {&oceanAssemble_, "ocean_assemble.comp", nullptr}, {&oceanWake_, "ocean_wake.comp", nullptr}};
     for (const P& p : comp) {
         std::string cs = src(p.vs);
         if (cs.empty()) { error_ = std::string("no shader source handed over for ") + p.vs; return false; }
@@ -267,6 +269,7 @@ bool Renderer::create(const astratto_renderer_desc& d, const std::unordered_map<
     }
     g_.GenVertexArrays(1, &fsVao_);
     bakeLeaves();
+    oceanReady_ = oceanCreate();
     g_.GenBuffers(1, &lightBuf_);
     g_.GenBuffers(1, &tileBuf_);
     // the quad index buffer every column draws with
@@ -991,6 +994,18 @@ void Renderer::environment() {
     horizon_[0] = lin(e.fog[0]) * 1.25f + 0.004f; horizon_[1] = lin(e.fog[1]) * 1.25f + 0.005f; horizon_[2] = lin(e.fog[2]) * 1.25f + 0.008f;
     const float grey = (zenith_[0] + zenith_[1] + zenith_[2]) / 3.0f * 0.8f;
     for (int i = 0; i < 3; i++) zenith_[i] += (grey - zenith_[i]) * cloud * 0.85f;
+    // 2.15: the caller's look takes over the sky's colours (the caller already blended its weather into it)
+    {
+        const float w = std::max(0.0f, std::min(1.0f, look_.weight));
+        const float lum = std::max(sunCol_[0], std::max(sunCol_[1], sunCol_[2]));   // the built-in sun's strength, before the tint
+        for (int i = 0; i < 3; i++) {
+            zenith_[i] += (lin(look_.zenith[i]) - zenith_[i]) * w;
+            horizon_[i] += (lin(look_.horizon[i]) - horizon_[i]) * w;
+            sunCol_[i] += (lum * look_.sunStrength * lin(look_.sun[i]) - sunCol_[i]) * w;
+            cloudLit_[i] = lin(look_.cloudLit[i]);
+            cloudDark_[i] = lin(look_.cloudDark[i]);
+        }
+    }
     const float fm = std::max(1e-3f, std::max(e.fog[0], std::max(e.fog[1], e.fog[2])));
     fogCol_[0] = 0.55f + 0.45f * e.fog[0] / fm; fogCol_[1] = 0.55f + 0.45f * e.fog[1] / fm; fogCol_[2] = 0.55f + 0.45f * e.fog[2] / fm;
     for (int i = 0; i < 3; i++) ambient_[i] = horizon_[i] * 0.65f + zenith_[i] * 0.35f;
@@ -1010,6 +1025,14 @@ void Renderer::skyUniforms(Program& s) {
     s.f1("uRain", env_.overcast >= 0 ? env_.overcast : env_.rain);
     s.f1("uTime", env_.time);
     s.f1("uLightning", env_.lightning);
+    s.f3("uCloudLit", cloudLit_[0], cloudLit_[1], cloudLit_[2]);
+    s.f3("uCloudDark", cloudDark_[0], cloudDark_[1], cloudDark_[2]);
+    s.f1("uSkyLook", std::max(0.0f, std::min(1.0f, look_.weight)));
+    s.f1("uSeaOn", look_.sea);
+    s.f1("uSeaLevel", look_.seaLevel);
+    s.f4("uLand", look_.land[0], look_.land[1], look_.land[2], look_.land[3]);
+    s.f3("uSeaShallow", lin(look_.seaShallow[0]), lin(look_.seaShallow[1]), lin(look_.seaShallow[2]));
+    s.f3("uSeaDeep", lin(look_.seaDeep[0]), lin(look_.seaDeep[1]), lin(look_.seaDeep[2]));
 }
 
 void Renderer::probeUniforms(Program& s, int unit) {
@@ -1191,6 +1214,32 @@ bool Renderer::parse(const uint8_t* cmds, uint32_t bytes) {
                 astratto_rcmd_grading c;
                 if (!readRecord(r, head.bytes, c)) { error_ = "short grading record"; return false; }
                 grading_.death = c.death; grading_.hurt = c.hurt; grading_.infection = c.infection; grading_.flash = c.flash; grading_.bile = c.bile;
+                break;
+            }
+            case ASTRATTO_RCMD_OCEAN: {
+                astratto_rcmd_ocean c;
+                if (!readRecord(r, head.bytes, c)) { error_ = "short ocean record"; return false; }
+                bool ok = c.hull_count <= ASTRATTO_OCEAN_MAX_HULLS;
+                const float* f = c.wind;
+                for (int i = 0; i < 12 && ok; i++) ok = std::isfinite(f[i]);
+                for (uint32_t i = 0; i < c.hull_count * 8 && ok; i++) ok = std::isfinite(c.hulls[i]);
+                if (!ok) break;
+                oceanCfg_ = c; hasOcean_ = true;
+                break;
+            }
+            case ASTRATTO_RCMD_SKY: {
+                astratto_rcmd_sky c;
+                if (!readRecord(r, head.bytes, c)) { error_ = "short sky record"; return false; }
+                const float* src = c.zenith;
+                bool ok = std::isfinite(c.weight) && std::isfinite(c.sun_strength);
+                for (int i = 0; i < 15 && ok; i++) ok = std::isfinite(src[i]) && src[i] >= 0 && src[i] <= 4;
+                if (!ok) break;
+                for (int i = 0; i < 3; i++) { look_.zenith[i] = c.zenith[i]; look_.horizon[i] = c.horizon[i]; look_.sun[i] = c.sun[i]; look_.cloudLit[i] = c.cloud_lit[i]; look_.cloudDark[i] = c.cloud_dark[i]; }
+                look_.weight = std::clamp(c.weight, 0.0f, 1.0f); look_.sunStrength = std::clamp(c.sun_strength, 0.0f, 4.0f);
+                const bool seaOk = std::isfinite(c.sea_level) && std::isfinite(c.land[0]) && std::isfinite(c.land[1]) && std::isfinite(c.land[2]) && std::isfinite(c.land[3]);
+                look_.sea = seaOk && c.sea > 0.5f ? 1.0f : 0.0f; look_.seaLevel = seaOk ? c.sea_level : 0;
+                for (int i = 0; i < 4; i++) look_.land[i] = seaOk ? c.land[i] : 0;
+                for (int i = 0; i < 3; i++) { look_.seaShallow[i] = std::clamp(c.sea_shallow[i], 0.0f, 1.0f); look_.seaDeep[i] = std::clamp(c.sea_deep[i], 0.0f, 1.0f); }
                 break;
             }
             case ASTRATTO_RCMD_ATMOS: {
@@ -2038,6 +2087,8 @@ void Renderer::advanceChemicalParticles() {
 
 void Renderer::forwardPass(VoxelWorld* world) {
     advanceWater(world);
+    // 2.16: the open sea - simulated, its reflection of the near scenery drawn, then laid down before the glass and water
+    if (look_.sea > 0.5f && hasOcean_ && oceanReady_) { oceanSimulate(); oceanReflection(world); oceanDraw(); }
     const float density = env_.fogDensity * 0.62f;
     g_.BindFramebuffer(FRAMEBUFFER, hdrBFbo_);
     g_.Viewport(0, 0, rw_, rh_);

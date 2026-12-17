@@ -214,7 +214,8 @@ public final class Apprehension {
         if (!s.alive && city.recovery.isDowned(s)) { downed(c, s); return; }
         if (!s.alive) { close(c, "the suspect is dead"); return; }
         if (g.law.inCustody(s)) { close(c, "in custody"); return; }
-        if (!live(c)) { close(c, "no live case"); return; }
+        // direct cases don't need a reported incident
+        if (c.incident != 0 && !live(c)) { close(c, "no live case"); return; }
         // an officer down at the suspect's hand: every unit is sent, wherever they are (no longer a job for whoever is near)
         if (!c.allUnits) for (long id : c.officers) if (g.actor(id) instanceof Npc o && (!o.alive || city.recovery.isDowned(o)) && o.cs.lastAttacker == s.id) {
             c.allUnits = true;
@@ -491,33 +492,26 @@ public final class Apprehension {
         if (g.time - c.stepAt > 120) { c.step = Step.FLEE; c.stepAt = g.time; away(s, c); }
     }
     /** A running suspect's next stretch: away from the nearest officer, along open ground. */
-    /**
-     * The suspect is down: the nearest officer on the case walks over (fight over: every officer stands down from it),
-     * calls it in, gives first aid and cuffs them - first aid before custody, as an officer is bound to.
-     */
+    /** Suspect down: cops stop, call EMS, stand guard. They don't revive people to cuff them. Medics bring them back = arrest. Dead = case closed. */
     void downed(Case c, Npc s) {
         Npc best = null;
         for (long id : c.officers) if (g.actor(id) instanceof Npc o) {
             if (o.fightTarget == s.id) { g.ai.calm(o); o.fightTarget = 0; }
             if (best == null || o.distTo(s) < best.distTo(s)) best = o;
         }
+        if (!city.recovery.revivable(s)) { close(c, "the suspect is dead"); return; }
         if (best == null) { Npc n = nearestFree(s.x, s.z); if (n != null) { c.officers.add(n.id); best = n; } }
         if (best == null) return;
         if (c.step != Step.SURRENDER) {
             c.step = Step.SURRENDER; c.stepAt = g.time;
-            radio(best, "Suspect down! Moving in, start medical.");
-            note(s.name + ": down; the officers move in");
+            radio(best, "Suspect down! Requesting EMS to my location.");
+            note(s.name + ": down; EMS requested, the officers hold the scene");
         }
-        // to their side, not onto them: the body is in the way of its own spot, and an officer held short of it at the nearest
-        // reachable point never came close enough to cuff before the suspect was back on their feet
-        if (best.distTo(s) > 2.2f) {
+        // stand guard
+        if (best.distTo(s) > 2.6f) {
             float[] side = beside(best, s);
-            go(best, c, side[0], side[1], true, "going to a downed suspect");
-            return;
+            go(best, c, side[0], side[1], true, "standing by a downed suspect");
         }
-        say(best, "Stay with me. You're under arrest.");
-        city.recovery.treat(s, best);
-        if (s.alive) arrest(c, s, best, "downed and cuffed");
     }
     /** A point at the suspect's side facing the officer, 0.9 m out: where an officer stands to cuff them. */
     static float[] beside(Npc o, Npc s) {
@@ -538,6 +532,53 @@ public final class Apprehension {
         s.nextThink = 0;
     }
 
+    // --- hands on
+    /** Cop fighting an NPC: once they're beat, gassed, staggered, out cold or caught running, stop hitting and cuff them. Not if they're still shooting. */
+    public boolean takeHold(Npc o, Npc s) {
+        if (!o.watch() || !o.alive || s.watch() || s.soldier || !s.alive || s.dummy || g.law.inCustody(s) || city.recovery.isDowned(s)) return false;
+        if (city.policeArms.lethal(s) && !s.sheathed) return false;
+        Case c = cases.get(s.id);
+        boolean grounds = c != null || o.provokedBy == s.id || s.fightTarget != 0 || o.cs.lastAttacker == s.id && g.time - o.cs.lastHurt < 60
+                || s.cs.lastAttack > 0 && g.time - s.cs.lastAttack < 30;
+        if (!grounds) return false;
+        float d = o.distTo(s);
+        boolean out = city.consciousness.unconscious(s);
+        boolean beaten = out || s.hp < s.maxHp() * 0.35f || s.stamina < 15 || s.cs.staggered > 0 || s.reacting
+                || city.melee.balance(s) < 30 || s.ragdoll != 0;
+        boolean caught = d < catchReach && (s.goal == rpg.ai.Brain.Goal.FLEE || c != null && c.step == Step.FLEE);
+        if (!beaten && !caught) return false;
+        if (d > catchReach + 0.3f || Math.abs(s.y - o.y) > 1.2f) return false;
+        if (c == null) c = adopt(s, o);
+        if (!c.officers.contains(o.id)) c.officers.add(0, o.id);
+        g.ai.calm(o); o.fightTarget = 0;
+        say(o, out ? "Suspect's out. Cuffing them." : caught ? "Got you! Stay down!" : pick(c, "Stop resisting! Hands behind your back!", "That's enough! You're under arrest.", "Down! Stay down!"));
+        takedowns++;
+        arrest(c, s, o, out ? "knocked out and cuffed" : caught ? "caught" : "subdued and cuffed");
+        return true;
+    }
+    /** Knocked out in front of a cop: cop walks over and cuffs them. */
+    public void subdued(Npc s, Npc o, String how) {
+        if (s.watch() || g.law.inCustody(s)) return;
+        Case c = cases.get(s.id);
+        if (c == null) c = adopt(s, o);
+        if (!c.officers.contains(o.id)) c.officers.add(0, o.id);
+        c.step = Step.SURRENDER; c.stepAt = g.time - 1;
+        note(s.name + ": " + how + " in front of " + o.name + "; the officer moves in");
+    }
+    /** Case opened on the cop's own eyes. */
+    Case adopt(Npc s, Npc o) {
+        Case c = new Case(s.id);
+        c.incident = 0; c.lastX = s.x; c.lastZ = s.z; c.stepAt = g.time; c.openedMinutes = g.state.minutes; c.seenAt = g.time;
+        c.step = Step.FIGHT; c.answer = "fought";
+        c.officers.add(o.id);
+        cases.put(s.id, c);
+        g.law.witnessedBy(o, s, "ASSAULT", o.cs.lastAttacker == s.id ? o.id : 0, 60);
+        g.state.commit("ResidentPursuit", o.id, s.id, DevCity.CITY, 0, "taken on sight");
+        return c;
+    }
+    /** Fight arrests (checks). */
+    public int takedowns;
+
     // ------------------------------------------------------------------ custody
     void arrest(Case c, Npc s, Npc by, String how) {
         if (s.duty != null && s.duty.kind == Duty.Kind.EVENT) s.duty = null;
@@ -545,7 +586,7 @@ public final class Apprehension {
         String jur = by != null ? by.homeJurisdiction : Places.jurisdiction(s.x, s.z);
         long restored = city.events == null ? 0 : city.events.restitution(s);
         g.law.arrest(s, jur, by);
-        // held for what the cases carry (custody in the GDD's jail minutes, an hour of the city's day each; four at least)
+        // held for what the cases carry (custody jail minutes, an hour of the city's day each; four at least)
         long custody = 0;
         for (var o : e().obligations.values()) if (o.suspect == s.id && o.live() && o.kind.equals("CUSTODY")) { custody += o.amount; o.status = "SERVING"; }
         for (var o : e().obligations.values()) if (o.suspect == s.id && o.live() && o.kind.equals("FINE")) { o.paid = Math.min(o.amount, city.money.pocketOf(s.id)); city.money.fee(s.id, "pub:police", o.paid, "fine on arrest", city.ledger.newEvent()); o.status = "PAID"; }

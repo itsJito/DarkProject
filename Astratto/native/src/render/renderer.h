@@ -290,6 +290,10 @@ private:
     uint64_t frameNo_ = 0;
     bool historyValid_ = false;
     float sunDir_[3] = {}, moonDir_[3] = {0, 1, 0}, sunCol_[3] = {}, zenith_[3] = {}, horizon_[3] = {}, fogCol_[3] = {}, ambient_[3] = {};
+    // 2.15: the caller's sky look (sRGB in, linear once applied); weight 0 = the built-in sky
+    struct SkyLook { float zenith[3] = {}, horizon[3] = {}, sun[3] = {1, 1, 1}, cloudLit[3] = {1, 1, 1}, cloudDark[3] = {0.5f, 0.5f, 0.5f}, weight = 0, sunStrength = 1;
+        float sea = 0, seaLevel = 0, land[4] = {}, seaShallow[3] = {}, seaDeep[3] = {}; } look_;
+    float cloudLit_[3] = {}, cloudDark_[3] = {};
     int lastSunBucket_ = INT32_MIN;
 
     // resources the caller made
@@ -349,6 +353,24 @@ private:
     uint64_t rng_ = 7;
     int probesUpdated_ = 0, probesUnsettled_ = 0;
     void freeWorld();
+
+    // ---- 2.16: the FFT ocean (ocean.cpp)
+    bool oceanCreate();
+    void oceanSimulate();
+    void oceanReflection(VoxelWorld* w);
+    void oceanDraw();
+    void oceanUniforms(Program& s);
+    Program oceanSpec_, oceanEvolve_, oceanFft_, oceanAssemble_, oceanWake_, ocean_, oceanRefl_;
+    astratto_rcmd_ocean oceanCfg_{};
+    bool hasOcean_ = false, oceanReady_ = false;
+    float specKey_[6] = {-1, -1, -1, -1, -1, -1};
+    gl::GLuint h0_ = 0, fftA_ = 0, fftB_ = 0, disp_ = 0, deriv_ = 0, wake_[2] = {}, reflTex_ = 0, reflDepth_ = 0, reflFbo_ = 0;
+    gl::GLuint oceanVao_ = 0, oceanVbo_ = 0, oceanIbo_ = 0;
+    int oceanIndices_ = 0, wakeIdx_ = 0, reflW_ = 0, reflH_ = 0;
+    float oceanTime_ = 0, wakeOrigin_[2] = {0, 0}, wakeKernel_[49] = {};
+    bool wakePlaced_ = false, reflValid_ = false;
+    static constexpr int OCEAN_N = 256, WAKE_N = 256;
+    static constexpr float WAKE_CELL = 0.5f;
 };
 
 }  // namespace astratto

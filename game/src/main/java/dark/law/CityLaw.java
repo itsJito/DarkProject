@@ -19,7 +19,7 @@ import rpg.interact.Result;
 import rpg.ui.Dialog;
 
 /**
- * DevCity's law on the inherited witness-and-report machinery (GDD 6): police are not omniscient - an offence becomes a
+ * DevCity's law on the inherited witness-and-report machinery: police are not omniscient - an offence becomes a
  * case only when a witness reports it (or an officer sees it); a case records the suspect, the charges, the evidence and
  * its status. Minor offences carry a fine (paid through the ledger to the police); qualifying offences carry custody. A
  * formal arrest takes all Pocket Cash and a small Checking fee once, secures possessions and books a sentence that runs
@@ -40,7 +40,7 @@ public final class CityLaw {
         Case(long id, long suspect, double opened) { this.id = id; this.suspect = suspect; this.opened = opened; }
         public boolean open() { return status.equals("OPEN"); }
     }
-    /** An offence: its fine, its custody minutes, and the initial authorized response tier (GDD 6.7). */
+    /** An offence: its fine, its custody minutes, and the initial authorized response tier. */
     public record Offence(String kind, long fine, int custody, String label, int tier) {}
 
     private final Rpg g;
@@ -107,7 +107,7 @@ public final class CityLaw {
     }
     /** A witness's report reached an officer (Law.report): the case opens or grows, on that witness's word. */
     public void reported(Npc witness, Memory m, Npc lawman, long event) {
-        // (GDD 6.1) the report reaches the enforcement record: its source (the original eyewitness, so retold copies of one
+        // the report reaches the enforcement record: its source (the original eyewitness, so retold copies of one
         // account never count twice), what they saw of the clothes, how sure they were
         long source = m.witness != 0 ? m.witness : witness.id;
         boolean own = witness == lawman && source == lawman.id;
@@ -163,7 +163,7 @@ public final class CityLaw {
         return d;
     }
     /**
-     * A fine paid through the ledger to the government's collection account (GDD 2.1.5: never to the officers or a police
+     * A fine paid through the ledger to the government's collection account (never to the officers or a police
      * revenue budget): the open case's fine settled (remembered wrongdoing stays).
      */
     public Result payFine(Actor a, Npc to, long req) {
@@ -209,7 +209,8 @@ public final class CityLaw {
         boolean prison = snap[0] >= 4 || recaptured && facility.equals("prison");
         int minutes = prison ? Math.max(prisonMinutes(4), Math.min(prisonCap, Math.max(snap[1], c.custody))) : Math.max(minimumSentence, Math.min(sentenceCap, Math.max(c.custody, snap[1])));
         // outstanding time is carried separately (never erased by the cap); recapture adds the escape charge
-        double left = recaptured ? sentenceLeft + offence("ESCAPE").custody * 60.0 : minutes * 60.0;
+        int newTime = Math.max(offence("ESCAPE").custody, snap[1]);
+        double left = recaptured ? sentenceLeft + Math.min(prison ? prisonCap : sentenceCap, newTime) * 60.0 : minutes * 60.0;
         sentenceLeft = left;
         if (recaptured) recaptures++;
         c.status = "CUSTODY";
@@ -326,7 +327,7 @@ public final class CityLaw {
         city.notices.post("Released. Belongings returned.");
     }
 
-    // ------------------------------------------------------------------ the hatch (GDD 6.4's designed escape)
+    // ------------------------------------------------------------------ the hatch ('s designed escape)
     /** Begins working the maintenance hatch loose: a choice made knowing the guard may look over. */
     public String startEscape() {
         if (state != State.INCARCERATED) return "You aren't in custody.";
@@ -372,7 +373,7 @@ public final class CityLaw {
         return null;
     }
     /**
-     * Where a prisoner is, each tick (GDD 4.1.4.1). Inside the block they are where they may be. Out of it but still inside
+     * Where a prisoner is, each tick. Inside the block they are where they may be. Out of it but still inside
      * the facility (the intake, the yard, a corridor) a guard who sees them orders them back and, if they stay out under his
      * eye, it is a failed attempt: a minute added and the walk back to the cell. Past the facility's walls they are out -
      * however they got there (a door left open, a wall blown through) - and the escape is committed: EscapedFugitive, the
@@ -489,7 +490,7 @@ public final class CityLaw {
         observed.remove(n.id);
         g.state.commit("OfficerArrest", city.me, n.id, DevCity.CITY, 0, n.name + " on " + grounds);
         city.notices.post("Arrested " + n.name + ".");
-        // an arrest counts toward the officer's duty record; it earns no commission (GDD 2.1.5: arrest volume is never rewarded with pay)
+        // an arrest counts toward the officer's duty record; it earns no commission (arrest volume is never rewarded with pay)
         city.roles.dutyDone(city.me, dark.role.Roles.Role.LAW_ENFORCEMENT);
         return null;
     }

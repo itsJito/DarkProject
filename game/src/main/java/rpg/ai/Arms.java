@@ -38,7 +38,8 @@ public final class Arms {
         if (who != g.player || !who.alive || g.notarget()) return;
         boolean town = !Places.OUTSIDE.equals(Places.jurisdiction(who.x, who.z));
         if (kind == Kind.DRAW && !town) return;   // outside the city limits a drawn weapon is nobody's business
-        float sight = kind == Kind.SWING || kind == Kind.DRAW ? 12 : 18, hearing = kind == Kind.SWING ? 0 : kind == Kind.DRAW ? 4 : kind == Kind.SHOT ? 9 : 12;
+        // a draw or a swing makes no real noise: if they can't see it, they don't know (no eyes in the back of the head)
+        float sight = kind == Kind.SWING || kind == Kind.DRAW ? 12 : 18, hearing = kind == Kind.SWING || kind == Kind.DRAW ? 0 : kind == Kind.SHOT ? 9 : 12;
         int startled = 0;
         for (Npc n : g.npcs) {
             if (!n.alive || !n.loaded || n.asleep() || n.goal == Brain.Goal.FIGHT || n.goal == Brain.Goal.HELD) continue;
@@ -88,7 +89,7 @@ public final class Arms {
 
     /** One witness's answer; true if it was more than a glance. */
     private boolean react(Npc n, Actor p, Kind kind, float d, boolean seen, boolean town) {
-        if (kind == Kind.DRAW) return drawnAnswer(n, p, d, town);
+        if (kind == Kind.DRAW) return seen && drawnAnswer(n, p, d, town);
         int times = (int) n.armsSeen;
         boolean quiet = g.time - n.armsSaidAt < 6;
         String word;

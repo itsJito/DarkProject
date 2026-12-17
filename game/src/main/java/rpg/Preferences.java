@@ -30,8 +30,10 @@ public final class Preferences {
         CHOICE_1("Menu choice 1", GLFW_KEY_1, 1), CHOICE_2("Menu choice 2", GLFW_KEY_2, 1), CHOICE_3("Menu choice 3", GLFW_KEY_3, 1),
         CHOICE_4("Menu choice 4", GLFW_KEY_4, 1), CHOICE_5("Menu choice 5", GLFW_KEY_5, 1), CHOICE_6("Menu choice 6", GLFW_KEY_6, 1),
         CHOICE_7("Menu choice 7", GLFW_KEY_7, 1), CHOICE_8("Menu choice 8", GLFW_KEY_8, 1), CHOICE_9("Menu choice 9", GLFW_KEY_9, 1), CHOICE_0("Menu choice 10", GLFW_KEY_0, 1),
-        // (dark.melee) the fight's own keys, live with the fists up: grab whoever is locked on, let go; held, break free
-        GRAB("Grab (whoever is locked on)", GLFW_KEY_C), RELEASE("Let go (holding someone)", GLFW_KEY_E, 3), BREAK_FREE("Break free (held: press repeatedly)", GLFW_KEY_F, 4);
+        // fight keys, only live mid-fight
+        FIGHT_HEAVY("Fight: heavy attack", GLFW_KEY_E, 5), FIGHT_GUARD("Fight: guard (hold) / evade (press + direction)", GLFW_KEY_R, 5),
+        FIGHT_GRAPPLE("Fight: grapple / reversal", GLFW_KEY_G, 5), FIGHT_POSITION("Fight: change position (in a hold)", GLFW_KEY_LEFT_CONTROL, 5),
+        FIGHT_STRUGGLE("Fight: struggle free (held: press repeatedly)", GLFW_KEY_F, 5);
         public final String title; public final int defaultKey, context;
         /** The controls Settings lists, in order. */
         public static java.util.List<Action> listed() { return java.util.List.of(values()); }
@@ -47,14 +49,15 @@ public final class Preferences {
     public float bloom = 1f;
     public int depthOfField = 0;
     public boolean volumetrics = true;
-    /** (DarkProject) The interface text size (0.8 to 1.6): DevCity's HUD, its prompts and lists scale with it (GDD 13.3). */
+    /** (DarkProject) The interface text size (0.8 to 1.6): DevCity's HUD, its prompts and lists scale with it. */
     public float textScale = 1f;
     /**
      * The settings format: 2 (Alpha 0.0.0.2) moved Crouch to Left Control; 3 (Alpha 0.0.0.3) moved cover to Left Alt and the
      * phone to Up Arrow; 4 (Alpha 0.0.0.4) laid out KLASP - F interact and positive, E negative, G special - and moved
-     * Holster to X.
+     * Holster to X; 5 (Alpha 0.0.1.3) gave the fistfight its keys and repaired Crouch and Turn Around where an older
+     * save had traded them onto each other's chords.
      */
-    public static final int VERSION = 4;
+    public static final int VERSION = 5;
     public int version = VERSION;
     public Preferences() { for (Action a : Action.values()) keys.put(a, a.defaultKey); }
 
@@ -66,6 +69,11 @@ public final class Preferences {
         int previous = keys.get(action);
         for (Action a : Action.values()) if (a != action && a.context == action.context && keys.get(a) == binding) keys.put(a, previous);
         keys.put(action, binding); return true;
+    }
+    static boolean valid(Action action, int binding) {
+        int key = binding & 0xffff, mods = binding >>> 16;
+        boolean mouse = key >= astratto.platform.Input.MOUSE_OFFSET && key <= astratto.platform.Input.MOUSE_OFFSET + GLFW_MOUSE_BUTTON_LAST;
+        return (mouse || key >= GLFW_KEY_SPACE && key <= GLFW_KEY_LAST) && (key != GLFW_KEY_ESCAPE || action == Action.MENU) && (mods & ~15) == 0;
     }
     public static boolean modifier(int key) { return key >= GLFW_KEY_LEFT_SHIFT && key <= GLFW_KEY_RIGHT_SUPER; }
     public static int modifiers(astratto.platform.Input in) {
@@ -178,7 +186,10 @@ public final class Preferences {
         p.bloom = clamp(p.bloom, 0, 2); p.depthOfField = Math.max(0, Math.min(2, p.depthOfField)); p.textScale = clamp(p.textScale, 0.8f, 1.6f);
         Object bindings = m.get("keys");
         if (bindings instanceof Map<?, ?> map) {
-            for (Action a : Action.values()) if (map.get(a.name()) instanceof Number n) p.bind(a, n.intValue());
+            // load as-is (binding one by one cascaded swaps), then settle clashes
+            for (Action a : Action.values()) if (map.get(a.name()) instanceof Number n && valid(a, n.intValue())) p.keys.put(a, n.intValue());
+            for (Action a : Action.values()) for (Action b : Action.values())
+                if (b.ordinal() > a.ordinal() && a.context == b.context && p.keys.get(a).equals(p.keys.get(b))) p.keys.put(b, b.defaultKey);
             if (map.get("QUICK_WHEEL") instanceof Number n && !map.containsKey("WEAPON_WHEEL")) p.bind(Action.WEAPON_WHEEL, n.intValue());   // renamed in format 4
         }
         if (!(m.get("version") instanceof Number)) p.version = 1;
@@ -191,16 +202,25 @@ public final class Preferences {
         if (p.version < 3) {
             for (Action a : Action.values()) if (a != Action.COVER && a.context == Action.COVER.context && p.keys.get(a) == Action.COVER.defaultKey) p.keys.put(a, a.defaultKey);
             p.keys.put(Action.COVER, Action.COVER.defaultKey);
-            // the phone moved to Up Arrow (GDD 13.6.5)
+            // the phone moved to Up Arrow
             for (Action a : Action.values()) if (a != Action.PHONE && a.context == Action.PHONE.context && p.keys.get(a) == Action.PHONE.defaultKey) p.keys.put(a, a.defaultKey);
             p.keys.put(Action.PHONE, Action.PHONE.defaultKey);
         }
         if (p.version < 4) {
-            // KLASP (GDD 3.1.7): F, E and G take their semantic slots and Holster moves off F; anything else bound to one of
+            // KLASP: F, E and G take their semantic slots and Holster moves off F; anything else bound to one of
             // those keys goes back to its own default
             for (Action k : new Action[]{Action.INTERACT, Action.NEGATIVE, Action.SPECIAL, Action.SHEATHE}) {
                 for (Action a : Action.values()) if (a != k && a.context == k.context && p.keys.get(a) == k.defaultKey) p.keys.put(a, a.defaultKey);
                 p.keys.put(k, k.defaultKey);
+            }
+        }
+        if (p.version < 5) {
+            // old saves swapped Crouch onto Turn Around's chord. put both back.
+            int crouch = p.keys.get(Action.CROUCH);
+            if (crouch != Action.CROUCH.defaultKey && ((crouch >>> 16) != 0 || (crouch & 0xffff) == (Action.QUICK_TURN.defaultKey & 0xffff)) || (p.keys.get(Action.QUICK_TURN) >>> 16 & GLFW_MOD_CONTROL) != 0) {
+                for (Action a : Action.values()) if (a != Action.CROUCH && a.context == 0 && p.keys.get(a) == Action.CROUCH.defaultKey) p.keys.put(a, a.defaultKey);
+                p.keys.put(Action.CROUCH, Action.CROUCH.defaultKey);
+                p.keys.put(Action.QUICK_TURN, Action.QUICK_TURN.defaultKey);
             }
         }
         p.version = VERSION;

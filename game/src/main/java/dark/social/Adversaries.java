@@ -13,14 +13,14 @@ import rpg.ai.Npc;
 import rpg.ui.Dialog;
 
 /**
- * The Adversary System (GDD 4.12, 5.4): the people who actually hold a grudge against the player become recurring
+ * The Adversary System: the people who actually hold a grudge against the player become recurring
  * characters, and their histories lead to encounters.
  * <p>A grudge is made of committed events between the two - a provocation, a threat at gunpoint, an assault on them, being
  * put down in a fight - never of hearsay alone. Regard sets the standing (Disliked at -0.10, Adversary at -0.25, Enemy at
  * -0.60). A small director turns grudges into encounters: first recognition, escalation, confrontation, an ambush attempt,
  * reconciliation, and a recovered rival's return. It runs on committed events and world-hour boundaries, never a per-frame
  * scan of the town; it ranks candidates by significance (.40), unresolved history (.25), opportunity (.20) and variety
- * (.15); and it keeps the GDD's caps: one major encounter at a time, three active minutes between any two, six world hours
+ * (.15); and it keeps the caps: one major encounter at a time, three active minutes between any two, six world hours
  * per person, three per family, four a day, a queue of at most 24. A return waits for recovery and a day after the defeat,
  * a week and a new grievance between returns, and at most one return a day island-wide.
  * <p>Nobody is conjured: the adversary walks from wherever they are, and an encounter that cannot be reached in two world
@@ -34,7 +34,7 @@ public final class Adversaries {
     public enum Standing { NONE, DISLIKED, RIVAL, ENEMY }
 
     public static final float DISLIKED = -0.10f, RIVAL = -0.25f, ENEMY = -0.60f;
-    /** Pacing (GDD 4.12.7): active seconds between majors; world minutes per actor, per family, per day; queue and expiry. */
+    /** Pacing: active seconds between majors; world minutes per actor, per family, per day; queue and expiry. */
     public static final double GLOBAL_COOLDOWN = 180, ACTOR_COOLDOWN = 360, FAMILY_COOLDOWN = 180, DAY = 1440,
             EXPIRE = 1440, RESERVATION = 120, RETURN_AFTER = 1440, RETURN_REPEAT = 7 * 1440;
     public static final int PER_DAY = 4, QUEUE = 24;
@@ -354,7 +354,7 @@ public final class Adversaries {
             return d;
         }
         if (gv != null && !gv.apologised) d.closeChoice("I'm sorry about that. I mean it.", () -> {
-            // an apology for a specific grievance is accepted once (+5 in the GDD's terms)
+            // an apology for a specific grievance is accepted once (+5 terms)
             gv.apologised = true; gv.resolved = true;
             city.relations.nudge(n.id, city.me, 0.05f, "accepted an apology");
             r.outcomes.add(stamp() + "\tYou apologised: " + gv.what);

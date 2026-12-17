@@ -3,7 +3,7 @@ package rpg.item;
 import rpg.skill.Skills;
 
 /**
- * Worn and held items, one per slot (GDD 2.4). Eligibility is checked per item against its own governing skill, never
+ * Worn and held items, one per slot. Eligibility is checked per item against its own governing skill, never
  * the combat level: Strength 90 wields a Godly sword whatever Defense is, and Defense 50 wears no armor above 50.
  */
 public final class Equipment {

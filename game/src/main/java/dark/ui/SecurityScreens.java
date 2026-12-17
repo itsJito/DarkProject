@@ -10,7 +10,7 @@ import rpg.ui.Style;
 import rpg.ui.Ui2D;
 
 /**
- * The security devices' screens (GDD 2.5.6): the alarm panel (installed capabilities, enable and disable with a
+ * The security devices' screens: the alarm panel (installed capabilities, enable and disable with a
  * confirmation, silence an alert) and the footage computer (a VHS-style clip list with camera and time labels, a preview
  * of what the record holds, and a confirmed erase). Both are modal; every change goes through {@link Security}, which
  * owns the device state - the screens only show it and ask.

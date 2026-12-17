@@ -38,7 +38,8 @@ void main() {
     float roof;
     if (kind == 4) {
         // a splash: somewhere in the tile, on the roof (the ground or whatever stands there), alive a moment in its cycle
-        vec2 xz = uCam.xz + (fract(seed.xy + floor(uTime * 2.3 + seed.z) * vec2(0.618, 0.381)) - 0.5) * tile;
+        vec2 origin = (seed.xy + floor(uTime * 2.3 + seed.z) * vec2(0.618, 0.381)) * tile;
+        vec2 xz = uCam.xz + mod(origin - uCam.xz + tile * 0.5, tile) - tile * 0.5;
         roof = texture(uRoof, xz / uWorld).r;
         float phase = fract(uTime * 2.3 + seed.z);
         p = vec3(xz.x, roof + 0.02, xz.y);
@@ -55,6 +56,9 @@ void main() {
     }
     // where in the box: its seed, moved by the drift, wrapped round the camera
     vec3 base = vec3(seed.x * tile, seed.y * tall, seed.z * tile) + vel * t;
+    // Integrate horizontal motion independently of drop age. Multiplying instantaneous
+    // gust speed by session uptime sent drops sideways when the wind changed.
+    if (kind == 0) base.xz = seed.xz * tile + uBox.zw;
     if (uMotion.y > 0.0) {
         // flakes and dust tumble: a slow wander of their own on top of the drift
         base.x += sin(t * (0.9 + seed.y) + seed.x * 40.0) * uMotion.y;
@@ -83,6 +87,10 @@ void main() {
     // wind-borne wisps close to the eye were long smears filling the view, all pointing at the wind's vanishing point:
     // they come in only past an arm's length or two and shorten as they near
     float nearK = 1.0;
+    if (kind == 0) {
+        nearK = mix(0.36, 1.0, smoothstep(1.2, 7.0, d)) * (0.68 + 0.55 * seed.z);
+        vFade *= (0.62 + 0.55 * seed.y) * smoothstep(0.05, uLayer.w + 0.05, p.y - roof);
+    }
     if (kind == 3) { vFade *= smoothstep(1.6, 5.0, d); nearK = clamp(d / 8.0, 0.25, 1.0); }
     vec3 corner;
     if (kind == 0 || kind == 3 && uLayer.w > 0.0) {

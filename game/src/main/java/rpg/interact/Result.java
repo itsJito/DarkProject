@@ -1,6 +1,6 @@
 package rpg.interact;
 
-/** What a request came to (GDD 3.2): committed, rejected with a reason code, interrupted, or started as timed work. */
+/** What a request came to: committed, rejected with a reason code, interrupted, or started as timed work. */
 public record Result(Status status, String reason) {
     public enum Status { COMMITTED, REJECTED, INTERRUPTED, STARTED }
     public static Result ok() { return new Result(Status.COMMITTED, null); }

@@ -174,6 +174,38 @@ public final class RenderCommands {
         buf.putFloat(exposure).putFloat(saturation).putFloat(contrast).putFloat(tintR).putFloat(tintG).putFloat(tintB);
     }
 
+    /**
+     * API 2.15: the sky's look - zenith, horizon, the sun's tint, the clouds' lit and shaded colours (sRGB 0..1), how much it
+     * replaces the built-in sky (0..1) and the sun's strength against the built-in. Kept until sent again.
+     */
+    public void sky(float[] zenith, float[] horizon, float[] sun, float[] cloudLit, float[] cloudDark, float weight, float sunStrength) {
+        sky(zenith, horizon, sun, cloudLit, cloudDark, weight, sunStrength, false, 0, new float[4], new float[3], new float[3]);
+    }
+
+    /** The same, with open sea at seaLevel everywhere outside the land {x0, z0, x1, z1}, shallow by the shore and deep out. */
+    public void sky(float[] zenith, float[] horizon, float[] sun, float[] cloudLit, float[] cloudDark, float weight, float sunStrength,
+                    boolean sea, float seaLevel, float[] land, float[] seaShallow, float[] seaDeep) {
+        head(AstrattoNative.RCMD_SKY, 8 + 29 * 4);
+        for (float[] c : new float[][]{zenith, horizon, sun, cloudLit, cloudDark}) buf.putFloat(c[0]).putFloat(c[1]).putFloat(c[2]);
+        buf.putFloat(weight).putFloat(sunStrength).putFloat(sea ? 1 : 0).putFloat(seaLevel);
+        buf.putFloat(land[0]).putFloat(land[1]).putFloat(land[2]).putFloat(land[3]);
+        buf.putFloat(seaShallow[0]).putFloat(seaShallow[1]).putFloat(seaShallow[2]).putFloat(seaDeep[0]).putFloat(seaDeep[1]).putFloat(seaDeep[2]);
+    }
+
+    /**
+     * API 2.16: the FFT ocean - wind (m/s), fetch (m), swell 0..1, chop, foam, the shelf {depth at the edge, slope out,
+     * slope up the beach, reach into the land}, surf height and period (s), and up to 8 hulls of 8 floats
+     * {x, z, heading x, heading z, length, beam, draft, speed}.
+     */
+    public void ocean(float windX, float windZ, float fetch, float swell, float chop, float foam, float[] shelf, float surf, float surfPeriod, float[] hulls, int hullCount) {
+        int n = Math.min(8, Math.max(0, hullCount));
+        head(AstrattoNative.RCMD_OCEAN, 8 + 12 * 4 + 8 + 64 * 4);
+        buf.putFloat(windX).putFloat(windZ).putFloat(fetch).putFloat(swell).putFloat(chop).putFloat(foam);
+        buf.putFloat(shelf[0]).putFloat(shelf[1]).putFloat(shelf[2]).putFloat(shelf[3]).putFloat(surf).putFloat(surfPeriod);
+        buf.putInt(n).putInt(0);
+        for (int i = 0; i < 64; i++) buf.putFloat(i < n * 8 && hulls != null && i < hulls.length ? hulls[i] : 0);
+    }
+
     /** An upright capsule that shadows local lights (a person in a car's headlights). */
     public void shadowBody(float x, float y, float z, float radius, float height) { head(AstrattoNative.RCMD_SHADOW_BODY, 32).buf.putFloat(x).putFloat(y).putFloat(z).putFloat(radius).putFloat(height).putFloat(0); }
 

@@ -90,7 +90,14 @@ public final class Consciousness {
         g.state.commit("KnockedOut", by == null ? 0 : by.id, n.id, rpg.world.Places.jurisdiction(n.x, n.z), 0,
                 n.name + " knocked out" + (by == null ? "" : " by " + by.name) + String.format(" (%.0f s)", seconds));
         // whoever did it, and anyone watching who was fighting alongside, leaves an unconscious body be
-        for (Actor a : g.actors()) if (a instanceof Npc m && m.fightTarget == n.id) { m.fightTarget = 0; m.nextThink = 0; }
+        // cop was fighting them? cop cuffs them where they lie
+        Npc officer = null;
+        for (Actor a : g.actors()) if (a instanceof Npc m && m.fightTarget == n.id) {
+            if (m.watch() && m.alive && !n.watch() && (officer == null || m.distTo(n) < officer.distTo(n))) officer = m;
+            m.fightTarget = 0; m.nextThink = 0;
+        }
+        if (officer == null && by instanceof Npc bo && bo.watch() && !n.watch()) officer = bo;
+        if (officer != null) city.apprehension.subdued(n, officer, "knocked out");
         if (by == g.player) city.adversaries.defeated(n, "a fight");
         forget(n, AMNESIA_MINUTES);
     }

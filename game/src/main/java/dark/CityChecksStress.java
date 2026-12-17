@@ -21,6 +21,14 @@ final class CityChecksStress {
 
     /** The arrest mechanic and the fights around it, each from a fresh scene (CITY_ONLY=allArrest). */
     static void arrestSet() {
+        CityChecks004.fresh(); arrestOneStar();
+        CityChecks004.fresh(); arrestBeaten();
+        CityChecks004.fresh(); npcSubdued();
+        CityChecks004.fresh(); npcKnockedOut();
+        CityChecks004.fresh(); deadSuspect();
+        CityChecks004.fresh(); deathClearsWanted();
+        CityChecks004.fresh(); wantedHeat();
+        CityChecks004.fresh(); fixesBatch();
         CityChecks004.fresh(); arrestResist();
         CityChecks004.fresh(); arrestComply();
         CityChecks004.fresh(); escortToCell();
@@ -47,6 +55,12 @@ final class CityChecksStress {
         CityChecks004.fresh(); lifeSweep();
         CityChecks004.fresh(); shopTalk();
         CityChecks004.fresh(); handContact();
+        CityChecks004.fresh(); arrestOneStar();
+        CityChecks004.fresh(); arrestBeaten();
+        CityChecks004.fresh(); npcSubdued();
+        CityChecks004.fresh(); npcKnockedOut();
+        CityChecks004.fresh(); deadSuspect();
+        CityChecks004.fresh(); deathClearsWanted();
         CityChecks004.fresh(); arrestResist();
         CityChecks004.fresh(); arrestComply();
         CityChecks004.fresh(); escortToCell();
@@ -926,13 +940,41 @@ final class CityChecksStress {
         float[] far = CityChecks005.clearSpot(spot[0] - 120, spot[1] + 60, 3, 3);
         Npc lone = CityChecks008.victim(far[0], far[1]);
         if (lone != null) { lone.duty = null; g.teleport(lone, far[0], rpg.world.Ground.at(far[0], far[1]), far[1]); if (!lone.loaded) g.ai.reload(lone); t.frames(5); g.combat.bleedOutNow(lone); }
+        var kits = c.stores.get("clinic").lines.get("trauma_kit");
+        int initialKits = kits.qty;
+        try {
+            kits.qty = 0;
+            t.run(12);
+            t.need("without supplies neither scene starts treatment", kits.qty == 0
+                    && c.ems.crews.stream().noneMatch(cr -> cr.careSeconds >= 0)
+                    && c.recovery.isDowned(hit.get(0)) && c.recovery.isDowned(hit.get(1)) && c.recovery.isDowned(lone));
+        } finally { kits.qty = initialKits; }
         int maxOn = 0, loneCrews = 0; boolean together = true, mass = false, calledByOfficer = false, oneScene = true; String apart = "";
         List<Long> ids = new ArrayList<>(); for (Npc v : hit) ids.add(v.id);
         int treated = 0, shots = 0; boolean allHandled = false, tended = false;
-        for (int i = 0; i < 60 * 420 && !allHandled; i++) {
+        boolean resumed = false, loneRecovered = false;
+        var responders = new java.util.HashSet<Long>();
+        for (int i = 0; i < 60 * 420 && !(allHandled && loneRecovered); i++) {
             t.frames(1);
+            for (var crew : c.ems.crews) {
+                if (crew.scene == 0) continue;
+                responders.add(crew.lead);
+                responders.add(crew.partner);
+                if (!resumed && crew.careSeconds >= 1 && crew.careSeconds < 2) {
+                    long patient = crew.patient;
+                    double elapsed = crew.careSeconds;
+                    var clinic = c.stores.get("clinic");
+                    int stock = clinic.stock("trauma_kit");
+                    var assignments = c.ems.crews.stream().map(cr -> cr.patient).toList();
+                    c.ems.load(c.ems.save());
+                    t.need("crews still en route keep their patients", assignments.equals(c.ems.crews.stream().map(cr -> cr.patient).toList()));
+                    resumed = true;
+                    t.need("EMS restores hands-on time and patient without a second kit",
+                            crew.patient == patient && crew.careSeconds == elapsed && clinic.stock("trauma_kit") == stock);
+                }
+            }
             // the treatment, photographed once both are knelt over the patient (hands on) for a second
-            if (shots < 2) for (var cr : c.ems.crews) if (cr.treatAt >= 0 && g.time - cr.treatAt > 1.2 + shots * 2.5 && g.actor(cr.lead) instanceof Npc l && l.tending != 0) {
+            if (shots < 2) for (var cr : c.ems.crews) if (cr.careSeconds > 1.2 + shots * 2.5 && g.actor(cr.lead) instanceof Npc l && l.tending != 0) {
                 tended = true;
                 g.reviewCam = viewOf(l, 3.2f, 1.5f); t.shot("ems-treatment-" + (shots + 1)); g.reviewCam = null; shots++;
                 break;
@@ -973,6 +1015,7 @@ final class CityChecksStress {
                 if (k >= 2 && (b == null || b.phase.ordinal() >= dark.life.Remains.Phase.CARRYING.ordinal())) handled++;
             }
             allHandled = handled == 5;
+            loneRecovered = lone != null && lone.alive && !c.recovery.isDowned(lone);
         }
         System.out.printf("    (stress) scene: one %s, mass %s, called by the officer %s (%d police calls), up to %d crews; lone scene %d crews; %d treated; apart: %s%n",
                 oneScene, mass, calledByOfficer, c.ems.policeCalls - police0, maxOn, loneCrews, treated, apart.isEmpty() ? "-" : apart);
@@ -988,8 +1031,17 @@ final class CityChecksStress {
         t.need("the one alone across town is a scene of its own with one crew", lone != null && loneCrews == 1);
         t.need("crews work in pairs: the partner is at the lead's side at the patient", together);
         t.need("the hurt are treated and the dead collected", allHandled && treated == 2);
+        t.need("the distant patient recovers", loneRecovered);
+        t.need("care was interrupted for a save", resumed);
+        t.need("three patients consume exactly three kits across the reload", initialKits - kits.qty == 3);
         t.need("the medic kneels over the patient with their hands on them while treating", tended);
         if (o.alive) { o.duty = null; g.ai.calm(o); }
+        for (int second = 0; second < 240 && !responders.isEmpty(); second++) {
+            responders.removeIf(id -> g.actor(id) instanceof Npc n && n.alive && !c.remains.busy(id)
+                    && n.duty == null && n.distTo(n.postX, n.postZ) <= 4);
+            if (!responders.isEmpty()) t.run(1);
+        }
+        t.need("every responding medic returns to their hospital post, outstanding " + responders, responders.isEmpty());
     }
 
     static void canineRecall() {
@@ -1123,6 +1175,228 @@ final class CityChecksStress {
         t.need("a resident who ran is taken to the ground (tackled or dived on) and fights it", seen.size() > 1 && (seen.get(1).startsWith("TACKLE") || seen.get(1).startsWith("DIVE")) && struggled);
         t.need("they are up on their feet and walked off once cuffed", walked && up);
     }
+
+    /** One star, standing still: cop walks up and puts hands on, no baton. */
+    static void arrestOneStar() {
+        t.section("Arrest: one star, the officer goes hands-on");
+        CityChecks.daytime();
+        float[] spot = CityChecks005.clearSpot(g.player.x, g.player.z, 6, 6);
+        g.teleport(g.player, spot[0], DevCity.FLOOR, spot[1]); g.controller.snapTo(0);
+        g.ui.console.core.set("ai_ignore_player", "0");
+        c.enforcement.devWanted(1);
+        Npc o = officerNear(spot[0] + 4, spot[1] + 3);
+        if (o == null) { t.need("an officer", false); return; }
+        int started = c.arrests.takedownsStarted;
+        float hp0 = g.player.hp;
+        boolean took = false; String last = "", hitBy = "";
+        List<String> trail = new ArrayList<>();
+        for (int i = 0; i < 60 * 25 && !took; i++) {
+            // only the officer who was put here: keep him on it
+            if (o.fightTarget == 0 && o.hunt == null) { o.fightTarget = g.player.id; o.provokedBy = g.player.id; o.provokedUntil = g.time + 30; o.nextThink = 0; }
+            float before = g.player.hp;
+            t.frames(1);
+            took = c.arrests.busy();
+            if (g.player.hp < before - 0.01f) hitBy += String.format("%.1f%s ", before - g.player.hp, took ? "@hold" : "") + (g.actor(g.player.cs.lastAttacker) instanceof Npc h ? h.name : "?") + "(" + (h0(g.player.cs.lastAttacker)) + ") ";
+            last = o.lastOutcome;
+            var of = c.melee.of(o);
+            String step = o.lastOutcome + (of != null && of.tech != null ? "/" + of.tech.id : "") + " *" + c.enforcement.stars();
+            if (trail.isEmpty() || !trail.get(trail.size() - 1).equals(step)) trail.add(step);
+        }
+        System.out.println("    (arrest) officer trail: " + trail);
+        float hpAtHold = g.player.hp;
+        System.out.printf("    (arrest) one star: took hold %s, phase %s, officer '%s', d %.1f, hp %.1f -> %.1f at the hold, hits before it: %s%n", took, c.arrests.phase, last, o.distTo(g.player), hp0, hpAtHold, hitBy);
+        t.need("at one star an officer in reach takes hold of the player (a takedown, not a beating)", took && c.arrests.takedownsStarted == started + 1);
+        t.need("no blows on the way in", hpAtHold >= hp0 - 0.01f);
+        // no struggle: the cuffs and the booking follow
+        for (int i = 0; i < 60 * 20 && c.arrests.busy(); i++) t.frames(1);
+        t.need("not resisted, it ends in custody", g.law.inCustody(g.player));
+        t.need("booked: the stars are gone", !g.law.inCustody(g.player) || c.enforcement.stars() == 0);
+        if (g.law.inCustody(g.player)) { c.law.release(); t.frames(10); }
+        c.enforcement.devWanted(0);
+    }
+
+    /** Two stars, the player beaten down: the officer stops hitting and takes them. */
+    static void arrestBeaten() {
+        t.section("Arrest: two stars, a beaten player is taken in");
+        CityChecks.daytime();
+        float[] spot = CityChecks005.clearSpot(g.player.x, g.player.z, 6, 6);
+        g.teleport(g.player, spot[0], DevCity.FLOOR, spot[1]); g.controller.snapTo(0);
+        g.ui.console.core.set("ai_ignore_player", "0");
+        c.enforcement.devWanted(2);
+        g.player.hp = Math.max(1, g.player.maxHp() * 0.3f);
+        Npc o = officerNear(spot[0] + 2.5f, spot[1] + 1);
+        if (o == null) { t.need("an officer", false); return; }
+        int started = c.arrests.takedownsStarted;
+        boolean took = false;
+        for (int i = 0; i < 60 * 25 && !took; i++) {
+            if (o.fightTarget == 0) { o.fightTarget = g.player.id; o.provokedBy = g.player.id; o.provokedUntil = g.time + 30; o.nextThink = 0; }
+            t.frames(1);
+            took = c.arrests.busy();
+        }
+        System.out.printf("    (arrest) beaten: took %s, officer '%s', hp %.0f/%.0f%n", took, o.lastOutcome, g.player.hp, (float) g.player.maxHp());
+        t.need("a wanted player beaten down is taken hold of", took && c.arrests.takedownsStarted == started + 1);
+        for (int i = 0; i < 60 * 20 && c.arrests.busy(); i++) t.frames(1);
+        if (g.law.inCustody(g.player)) { c.law.release(); t.frames(10); }
+        c.enforcement.devWanted(0);
+    }
+
+    /** A resident fighting an officer, worn down: cuffed, not beaten to death. */
+    static void npcSubdued() {
+        t.section("Arrest: a resident worn down in a fight with an officer is cuffed");
+        CityChecks.daytime();
+        float[] spot = CityChecks005.clearSpot(g.player.x + 20, g.player.z + 20, 6, 6);
+        Npc s = CityChecks008.victim(spot[0], spot[1]);
+        Npc o = officerNear(spot[0] + 1.2f, spot[1]);
+        if (s == null || o == null) { t.need("a resident and an officer", false); return; }
+        s.duty = null; g.teleport(s, spot[0], DevCity.FLOOR, spot[1]); if (!s.loaded) g.ai.reload(s);
+        g.teleport(g.player, spot[0] + 8, DevCity.FLOOR, spot[1] + 8);
+        // the resident has just swung at the officer and is spent
+        s.hp = Math.max(1, s.maxHp() * 0.25f); s.cs.lastAttack = g.time;
+        s.fightTarget = o.id; s.provokedBy = o.id; s.provokedUntil = g.time + 30;
+        o.fightTarget = s.id; o.provokedBy = s.id; o.provokedUntil = g.time + 30; o.cs.lastAttacker = s.id; o.cs.lastHurt = g.time; o.nextThink = 0;
+        int t0 = c.apprehension.takedowns;
+        boolean cuffed = false;
+        for (int i = 0; i < 60 * 20 && !cuffed; i++) { t.frames(1); cuffed = g.law.inCustody(s); }
+        System.out.printf("    (arrest) resident: cuffed %s, takedowns %d -> %d, hp %.0f, alive %s, officer '%s'%n", cuffed, t0, c.apprehension.takedowns, s.hp, s.alive, o.lastOutcome);
+        t.need("the officer takes the worn-down resident into custody, alive", cuffed && s.alive);
+    }
+
+    /** Knocked out in front of a cop: the cop cuffs them where they lie. */
+    static void npcKnockedOut() {
+        t.section("Arrest: a resident knocked out in a fight with an officer is cuffed");
+        CityChecks.daytime();
+        float[] spot = CityChecks005.clearSpot(g.player.x + 20, g.player.z - 20, 6, 6);
+        Npc s = CityChecks008.victim(spot[0], spot[1]);
+        Npc o = officerNear(spot[0] + 3, spot[1]);
+        if (s == null || o == null) { t.need("a resident and an officer", false); return; }
+        s.duty = null; g.teleport(s, spot[0], DevCity.FLOOR, spot[1]); if (!s.loaded) g.ai.reload(s);
+        g.teleport(g.player, spot[0] + 8, DevCity.FLOOR, spot[1] + 8);
+        s.fightTarget = o.id; s.cs.lastAttack = g.time;
+        o.fightTarget = s.id; o.provokedBy = s.id; o.provokedUntil = g.time + 30;
+        t.frames(5);
+        c.consciousness.knockOut(s, o, 0.5f, 1, 0);
+        boolean cuffed = false;
+        for (int i = 0; i < 60 * 25 && !cuffed; i++) { t.frames(1); cuffed = g.law.inCustody(s); }
+        System.out.printf("    (arrest) knocked out: cuffed %s, out %s, officer %.1f m '%s'%n", cuffed, c.consciousness.unconscious(s), o.distTo(s), o.lastOutcome);
+        t.need("the officer cuffs a suspect knocked out in front of them", cuffed);
+    }
+
+    /** A suspect shot through the head is dead: nobody revives them to cuff them. */
+    static void deadSuspect() {
+        t.section("Police: a suspect killed outright is not revived for an arrest");
+        CityChecks.daytime();
+        float[] spot = CityChecks005.clearSpot(g.player.x - 20, g.player.z + 20, 6, 6);
+        Npc s = CityChecks008.victim(spot[0], spot[1]);
+        Npc o = officerNear(spot[0] + 3, spot[1]);
+        if (s == null || o == null) { t.need("a resident and an officer", false); return; }
+        s.duty = null; g.teleport(s, spot[0], DevCity.FLOOR, spot[1]); if (!s.loaded) g.ai.reload(s);
+        g.teleport(g.player, spot[0] + 10, DevCity.FLOOR, spot[1] + 10);
+        s.fightTarget = o.id; o.fightTarget = s.id; o.provokedBy = s.id; o.provokedUntil = g.time + 30;
+        c.apprehension.takeHold(o, s);   // no grounds to cuff yet (fresh): opens nothing
+        // a round through the head
+        s.cs.lastRanged = true; s.cs.hitPart = 2; s.cs.hitAt = g.time;
+        long treated0 = c.recovery.treated;
+        g.combat.bleedOutNow(s);
+        t.frames(5);
+        boolean downed = c.recovery.isDowned(s), dead = !s.alive;
+        boolean revived = false, cuffed = false;
+        for (int i = 0; i < 60 * 30; i++) { t.frames(1); revived |= s.alive; cuffed |= g.law.inCustody(s); }
+        System.out.printf("    (police) dead suspect: downed %s, dead %s, revived %s, cuffed %s, treated %d -> %d%n", downed, dead, revived, cuffed, treated0, c.recovery.treated);
+        t.need("a head shot is death, not a downed window", dead && !downed);
+        t.need("nobody brings them back to arrest them", !revived && !cuffed && c.recovery.treated == treated0);
+    }
+
+    /** Dying ends the wanted response: stars to zero, no cop still swinging, and it doesn't snap back at the hospital. */
+    static void deathClearsWanted() {
+        t.section("Wanted: death clears the response");
+        CityChecks.daytime();
+        g.ui.console.core.set("ai_ignore_player", "0");
+        c.enforcement.devWanted(2);
+        Npc o = officerNear(g.player.x + 3, g.player.z + 3);
+        if (o != null) { o.fightTarget = g.player.id; o.provokedBy = g.player.id; o.provokedUntil = g.time + 30; }
+        int before = c.enforcement.stars();
+        c.enforcement.recovered(c.me);
+        t.frames(60 * 5);
+        int after = c.enforcement.stars();
+        boolean swinging = false; for (Npc n : g.npcs) if (n.watch() && n.fightTarget == g.player.id) swinging = true;
+        System.out.printf("    (wanted) death: stars %d -> %d, officers on the player %s%n", before, after, swinging);
+        t.need("after death the stars are zero and stay zero for a while", before > 0 && after == 0);
+        t.need("no officer is still fighting the player", !swinging);
+        c.enforcement.devWanted(0);
+    }
+
+    /** Search runs out: the tier stays as red heat. At six stars the search running out changes nothing. */
+    static void wantedHeat() {
+        t.section("Wanted: heat keeps the tier, six stars stays locked");
+        CityChecks.daytime();
+        g.ui.console.core.set("ai_ignore_player", "1");   // nobody can re-acquire the player
+        try {
+            c.enforcement.devWanted(3);
+            t.frames(5);
+            for (var in : c.enforcement.incidents.values()) if (in.links.containsKey(c.me) && in.stars > 0) {
+                in.pursuit = dark.law.Enforcement.Pursuit.SEARCHING; in.searchUntil = g.time - 1;
+                var l = in.links.get(c.me); if (l.stage.ordinal() < dark.law.Enforcement.Stage.CONFIRMED.ordinal()) l.stage = dark.law.Enforcement.Stage.CONFIRMED;
+            }
+            t.frames(30);
+            int[] h = c.enforcement.hud();
+            var ph = dark.law.Enforcement.Phase.values()[h[1]];
+            System.out.printf("    (wanted) after the search: %d %s%n", h[0], ph);
+            t.need("a search that runs out leaves heat at the same tier (red, nobody responding)", ph == dark.law.Enforcement.Phase.RESIDUAL && h[0] == 3);
+            dark.law.Enforcement.Incident hot = null;
+            for (var in : c.enforcement.incidents.values()) if (in.links.containsKey(c.me) && in.retained > 0) hot = in;
+            t.need("heat lasts an hour a star", hot != null && Math.abs(hot.heatUntil - g.state.minutes - 180) < 5);
+            if (hot != null) { hot.heatUntil = g.state.minutes - 1; t.frames(30); }
+            System.out.printf("    (wanted) after the heat ran out: phase %s, case %s%n", c.enforcement.phase(), hot == null ? "-" : hot.pursuit);
+            t.need("when the heat runs out the stars go, a named case stays dormant", c.enforcement.phase() != dark.law.Enforcement.Phase.RESIDUAL && hot != null && hot.pursuit == dark.law.Enforcement.Pursuit.DORMANT);
+            c.enforcement.devWanted(0);
+            c.enforcement.devWanted(6);
+            t.frames(5);
+            for (var in : c.enforcement.incidents.values()) if (in.links.containsKey(c.me) && in.stars > 0) { in.pursuit = dark.law.Enforcement.Pursuit.SEARCHING; in.searchUntil = g.time - 1; }
+            t.frames(60 * 3);
+            System.out.printf("    (wanted) six stars after the search ran out: %d%n", c.enforcement.stars());
+            t.need("six stars does not drop when the search runs out", c.enforcement.stars() == 6);
+            c.enforcement.recovered(c.me);
+            t.frames(10);
+            t.need("death ends the six-star lock and the heat", c.enforcement.stars() == 0 && c.enforcement.hud()[1] != dark.law.Enforcement.Phase.RESIDUAL.ordinal());
+        } finally { g.ui.console.core.set("ai_ignore_player", "0"); c.enforcement.devWanted(0); }
+    }
+
+    /** Quick asserts for this round's one-line bug fixes. */
+    static void fixesBatch() {
+        t.section("Fixes: weapon behind the back, K9 allies, crouch binding");
+        CityChecks.daytime();
+        // a draw behind someone's back goes unnoticed
+        float[] spot = CityChecks005.clearSpot(g.player.x + 15, g.player.z - 15, 5, 5);
+        g.teleport(g.player, spot[0], DevCity.FLOOR, spot[1]);
+        Npc v = CityChecks008.victim(spot[0], spot[1] - 2.5f);
+        if (v != null) {
+            v.duty = new rpg.ai.Duty(rpg.ai.Duty.Kind.STANDOFF, 0, spot[0], spot[1] - 2.5f, 0, false, g.time + 10, "standing about");
+            g.teleport(v, spot[0], DevCity.FLOOR, spot[1] - 2.5f);
+            v.yaw = v.wantYaw = 0;   // facing -z: back to the player
+            t.frames(20);
+            boolean sees = g.ai.canSee(v, g.player);
+            float seen0 = v.armsSeen;
+            g.ai.arms.shown(g.player, rpg.ai.Arms.Kind.DRAW);
+            t.frames(5);
+            System.out.printf("    (fix) behind the back: can see %s, arms seen %.2f -> %.2f, goal %s%n", sees, seen0, v.armsSeen, v.goal);
+            t.need("a weapon drawn behind someone's back goes unnoticed", sees || v.armsSeen == seen0);
+            v.duty = null;
+        } else t.need("a resident to stand there", false);
+        // the K9 is on the officers' side
+        rpg.animal.Animal dog = null;
+        for (var a : g.animals.all()) if (rpg.ai.AiSystem.k9(a)) { dog = a; break; }
+        Npc cop = null; for (Npc n : g.npcs) if (n.watch() && n.alive) { cop = n; break; }
+        if (dog != null && cop != null) t.need("officers and their K9 are allies", rpg.ai.AiSystem.alliedWatch(cop, dog) && rpg.ai.AiSystem.alliedWatch(dog, cop));
+        else System.out.println("    (fix) no K9 on duty to check");
+        // a preferences file that traded Crouch onto Turn Around's chord loads back to Left Control
+        int ctrlS = 83 | (2 << 16);
+        var prefs = rpg.Preferences.from(java.util.Map.of("version", 4, "keys", java.util.Map.of("CROUCH", rpg.Preferences.Action.QUICK_TURN.defaultKey, "QUICK_TURN", ctrlS)));
+        System.out.printf("    (fix) crouch %d (want %d), turn around %d (want %d)%n", prefs.keys.get(rpg.Preferences.Action.CROUCH), rpg.Preferences.Action.CROUCH.defaultKey, prefs.keys.get(rpg.Preferences.Action.QUICK_TURN), rpg.Preferences.Action.QUICK_TURN.defaultKey);
+        t.need("crouch comes back to Left Control", prefs.keys.get(rpg.Preferences.Action.CROUCH) == rpg.Preferences.Action.CROUCH.defaultKey);
+        t.need("turn around comes back to its default", prefs.keys.get(rpg.Preferences.Action.QUICK_TURN) == rpg.Preferences.Action.QUICK_TURN.defaultKey);
+    }
+
+    private static String h0(long id) { return g.actor(id) instanceof Npc n && n.main() != null && !n.sheathed ? n.main().id : "fists"; }
 
     static Npc officerNear(float x, float z) {
         Npc o = g.actor(dark.ai.Residents.id("officer")) instanceof Npc n ? n : null;
