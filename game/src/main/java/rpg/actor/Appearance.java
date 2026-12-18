@@ -89,7 +89,19 @@ public final class Appearance {
 
     public int skinRgb() { return SKIN[Math.floorMod(skin, SKIN_TONES)]; }
     /** A garment colour by its id (C01 = 0). */
-    public static int color(int index) { return PALETTE[Math.floorMod(index, COLORS)]; }
+    // Issued cloth swatches stay outside the civilian palette and its seeded rolls.
+    public static int color(int index) {
+        return switch(index) {
+            case 24 -> 0x82BEE5;
+            case 25 -> 0x243E72;
+            case 26 -> 0x28573F;
+            case 27 -> 0x888F98;
+            default -> PALETTE[Math.floorMod(index,COLORS)];
+        };
+    }
+    public static String department(int index) {
+        return switch(index) { case 25 -> "RPD"; case 26 -> "SPD"; case 27 -> "VPD"; default -> "PCPD"; };
+    }
     /** A natural hair colour by its id (H01 = 0). */
     public static int hairColor(int index) { return HAIR[Math.floorMod(index, HAIR_COLORS)]; }
 
@@ -185,7 +197,7 @@ public final class Appearance {
     public void clamp() {
         bodyType = Math.floorMod(bodyType, BODY_TYPES); skin = Math.floorMod(skin, SKIN_TONES); hair = Math.floorMod(hair, HAIRSTYLES);
         beard = female ? 0 : Math.floorMod(beard, BEARDS); top = Math.floorMod(top, TOPS); bottom = Math.floorMod(bottom, BOTTOMS); shoes = Math.floorMod(shoes, SHOES);
-        hairColor = Math.floorMod(hairColor, HAIR_COLORS); beardColor = Math.floorMod(beardColor, HAIR_COLORS); topColor = Math.floorMod(topColor, COLORS);
+        hairColor = Math.floorMod(hairColor, HAIR_COLORS); beardColor = Math.floorMod(beardColor, HAIR_COLORS); if (top!=20 || topColor<24 || topColor>27) topColor = Math.floorMod(topColor, COLORS);
         bottomColor = Math.floorMod(bottomColor, COLORS); shoesColor = Math.floorMod(shoesColor, COLORS); eyeColor = Math.floorMod(eyeColor, EYE_COLORS);
         hat = Math.floorMod(hat, HATS); mask = Math.floorMod(mask, MASKS); maskColor = Math.floorMod(maskColor, COLORS); outer = Math.floorMod(outer, OUTERS); outerColor = Math.floorMod(outerColor, COLORS);
     }

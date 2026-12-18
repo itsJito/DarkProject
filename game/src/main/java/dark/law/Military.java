@@ -45,6 +45,8 @@ public final class Military {
     public static final String RIFLE = "assault_rifle", AMMO = "rifle_ammo", HELMET = "military_helmet", VEST = "military_vest";
     static final int AMMO_BOXES = 3, TEAM = 4;
     static final float BOUND = 14, SIGHT = 60;
+    /** Bounding overwatch starts this close to the last contact (m). Further out they just bloody run. */
+    static final float MARCH = 55;
 
     public Military(City city) { this.city = city; g = city.g; }
     public int size() { return posts.size(); }
@@ -193,6 +195,7 @@ public final class Military {
         contact();
         garrison();
         for (long old:authorizations) if (!ids.contains(old)) {
+            lineSide.remove(old); spots.clear();
             record("Recall",old);
             for (Npc n:posts) if (Objects.equals(assignments.get(n.id),old)) release(n);
             recalling.add(old);
@@ -200,6 +203,11 @@ public final class Military {
         for (long id:ids) if (!authorizations.contains(id)) {
             recalling.remove(id);
             record("Issued",id);
+            // a fresh emergency turns round whoever's still walking home. they used to finish the bloody stroll first, so a
+            // second six stars got nobody at all
+            for (Npc n:posts) if (n.alive && returning(n.id) && (n.duty==null || n.duty.kind==Duty.Kind.RETURN_POST)) {
+                returning.remove(n.id); n.duty=null; n.nextThink=0;
+            }
         }
         authorizations.clear();
         authorizations.addAll(ids);
@@ -296,7 +304,9 @@ public final class Military {
         for (int sector=0;sector<ring.size();sector++) {
             Npc n=ring.get(sector);
             if (n.fightTarget==g.player.id) continue;
-            double a=2*Math.PI*sector/ring.size();
+            // someone's shooting: the ring opens on the far side, or they're all each other's backstop
+            Float side=lineSide.get(in.id);
+            double a=side==null ? 2*Math.PI*sector/ring.size() : side+(ring.size()<2?0:(double)sector/(ring.size()-1)-0.5)*LINE_ARC;
             // the ring at 22 m where there is open ground for it, closer or wider where buildings or the map's edge are
             float[] at = null;
             for (float r : new float[]{22, 16, 30, 11}) if (at==null) at = city.enforcement.openGround(in.lastX+(float)Math.cos(a)*r,in.lastZ+(float)Math.sin(a)*r,8);
@@ -312,6 +322,21 @@ public final class Military {
     /** One soldier of an assault team: moving with their pair toward the last known position, or covering the other pair. */
     private void advance(Enforcement.Incident in,Npc n,int ft,int pair,List<Npc> mates) {
         if (n.fightTarget==g.player.id) return;
+        // they used to leapfrog fourteen metres at a time all the way from the base, across the whole damn city. nobody lived
+        // long enough to meet them. now they run till they're near, then do it properly
+        float far=(float)Math.hypot(in.lastX-n.x,in.lastZ-n.z);
+        if (far>MARCH) {
+            Duty d=n.duty;
+            if (d==null || d.kind!=Duty.Kind.PURSUE || d.incident!=in.id || d.arrived() || Math.hypot(d.x-in.lastX,d.z-in.lastZ)>MARCH) {
+                float side=((n.id&1)==0?1:-1)*(2+pair+ft%3*2);
+                float ux=(in.lastX-n.x)/far,uz=(in.lastZ-n.z)/far;
+                float[] at=city.enforcement.openGround(in.lastX-ux*30-uz*side,in.lastZ-uz*30+ux*side,10);
+                if (at==null) at=new float[]{in.lastX,in.lastZ};
+                n.duty=new Duty(Duty.Kind.PURSUE,in.id,at[0],at[1],(float)Math.atan2(-(in.lastX-n.x),-(in.lastZ-n.z)),true,g.time+5,"double time to the last known position");
+                n.nextThink=0;
+            } else d.until=g.time+5;
+            return;
+        }
         String key=in.id+":"+ft;
         int moving=bound.getOrDefault(key,0);
         // the moving pair set (both arrived, or stalled ten seconds): the other pair goes
@@ -393,6 +418,42 @@ public final class Military {
                 city.enforcement.respond(incident,p.x,p.z,"soldiers holding a suspect");
             }
         }
+    }
+
+    /** The firing line: how far out it stands (m), and how much of the circle it covers. Never the far side. */
+    static final float LINE = 16, LINE_ARC = (float)Math.toRadians(165);
+    /** Which side of the suspect each incident's line is on, set at first contact so the whole lot don't orbit him like pricks. */
+    private final Map<Long,Float> lineSide = new HashMap<>();
+    /**
+     * A soldier's own place on the firing line, or null when they're on no incident. Everyone's on one side of the suspect:
+     * a full ring had all thirty-five standing behind each other's target, so not one of the poor bastards could shoot.
+     */
+    public float[] station(Npc n,rpg.actor.Actor t) {
+        if (!assignments.containsKey(n.id)) return null;
+        Spot had=spots.get(n.id);
+        if (had!=null && had.target==t.id && g.time<had.until && g.time>=had.until-SPOT_KEPT) return had.at;
+        float[] at=findStation(n,t);
+        spots.put(n.id,new Spot(t.id,g.time+SPOT_KEPT,at));
+        return at;
+    }
+    /** Worked out once a second, not every bloody frame for thirty-five of them. */
+    private record Spot(long target,double until,float[] at) {}
+    private static final double SPOT_KEPT = 1;
+    private final Map<Long,Spot> spots = new HashMap<>();
+    private float[] findStation(Npc n,rpg.actor.Actor t) {
+        long incident=assignments.get(n.id);
+        List<Npc> line=new ArrayList<>();
+        float mx=0,mz=0;
+        for (Npc m:posts) if (m.alive && Objects.equals(assignments.get(m.id),incident)) { line.add(m); mx+=m.x; mz+=m.z; }
+        final float cx=mx/line.size(),cz=mz/line.size();
+        float side=lineSide.computeIfAbsent(incident,k -> (float)Math.atan2(cz-t.z,cx-t.x));
+        int slot=line.indexOf(n);
+        float a=side+(line.size()<2?0:((float)slot/(line.size()-1)-0.5f)*LINE_ARC);
+        for (float r:new float[]{LINE,12,21}) {
+            float[] at=city.enforcement.openGround(t.x+(float)Math.cos(a)*r,t.z+(float)Math.sin(a)*r,3);
+            if (at!=null && g.vox.sight(at[0],t.eyeY(),at[1],t.x,t.chestY(),t.z)) return at;
+        }
+        return null;
     }
 
     private void release(Npc n) {

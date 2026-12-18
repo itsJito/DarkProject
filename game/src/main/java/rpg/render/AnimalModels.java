@@ -185,7 +185,7 @@ public final class AnimalModels {
         // (0.4.0, gamefixes: every animal's walk, run and attack polished) every four-legged animal tall enough to show it
         // has a jointed leg: the hoofed ones' knee and hock a little above the middle; the hunters' (who walk on their toes)
         // the hock and the wrist lower, a long upper leg over a short lower one
-        if (horseLike(s) || legH >= 5 && !s.equals(Species.RABBIT)) {
+        if (horseLike(s) || s == Species.DOG || legH >= 5 && !s.equals(Species.RABBIT)) {
             int knee = Math.round(legH * (hunter(s) ? 0.42f : 0.52f));
             f.kneeAt = legH - knee;
             f.legFrontHi = new ItemModels.Model(slice(lf, knee, legH), legW / 2f, legH - knee, legW / 2f);

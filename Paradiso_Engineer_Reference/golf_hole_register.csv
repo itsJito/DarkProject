@@ -1,0 +1,19 @@
+id,venue,hole,par,tee_x,tee_y,cup_x,cup_y,length_m,design
+GOLF-H01,Sunset Links Golf Club,1,3,-1110,-885,-1200,-915,94.87,"Compact walking course; tee/green/fairway reservations, terrain and ball physics pending"
+GOLF-H02,Sunset Links Golf Club,2,4,-1200,-945,-1395,-900,200.12,"Compact walking course; tee/green/fairway reservations, terrain and ball physics pending"
+GOLF-H03,Sunset Links Golf Club,3,5,-1425,-900,-1680,-750,295.85,"Compact walking course; tee/green/fairway reservations, terrain and ball physics pending"
+GOLF-H04,Sunset Links Golf Club,4,3,-1650,-735,-1545,-765,109.2,"Compact walking course; tee/green/fairway reservations, terrain and ball physics pending"
+GOLF-H05,Sunset Links Golf Club,5,4,-1545,-735,-1335,-780,214.77,"Compact walking course; tee/green/fairway reservations, terrain and ball physics pending"
+GOLF-H06,Sunset Links Golf Club,6,4,-1350,-810,-1155,-870,204.02,"Compact walking course; tee/green/fairway reservations, terrain and ball physics pending"
+GOLF-H07,Sunset Links Golf Club,7,5,-1155,-840,-1380,-690,270.42,"Compact walking course; tee/green/fairway reservations, terrain and ball physics pending"
+GOLF-H08,Sunset Links Golf Club,8,3,-1410,-690,-1500,-690,90.0,"Compact walking course; tee/green/fairway reservations, terrain and ball physics pending"
+GOLF-H09,Sunset Links Golf Club,9,4,-1530,-690,-1710,-705,180.62,"Compact walking course; tee/green/fairway reservations, terrain and ball physics pending"
+MINI-H01,Jardines del Sol Mini Golf,1,2,-1489,-284,-1486,-277,7.62,straight
+MINI-H02,Jardines del Sol Mini Golf,2,2,-1481,-284,-1478,-282,3.61,bank
+MINI-H03,Jardines del Sol Mini Golf,3,3,-1473,-284,-1470,-277,7.62,ramp
+MINI-H04,Jardines del Sol Mini Golf,4,2,-1489,-273,-1486,-271,3.61,narrow passage
+MINI-H05,Jardines del Sol Mini Golf,5,3,-1481,-273,-1478,-266,7.62,moving gate
+MINI-H06,Jardines del Sol Mini Golf,6,3,-1473,-273,-1470,-271,3.61,bank
+MINI-H07,Jardines del Sol Mini Golf,7,2,-1489,-262,-1486,-255,7.62,straight
+MINI-H08,Jardines del Sol Mini Golf,8,3,-1481,-262,-1478,-260,3.61,ramp
+MINI-H09,Jardines del Sol Mini Golf,9,3,-1473,-262,-1470,-255,7.62,narrow passage

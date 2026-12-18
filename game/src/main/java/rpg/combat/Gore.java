@@ -48,6 +48,9 @@ public final class Gore {
 
     /** One body's injuries: how badly each part is hurt (share of full health), what is gone, how fast it bleeds. */
     public static final class Wounds {
+        final List<Opening> openings = new ArrayList<>();
+        float remaining = 1;
+        int cursor;
         public final float[] hurt = new float[Part.values().length];
         public final boolean[] severed = new boolean[Part.values().length];
         /** Bleeding, as a share of full health lost a second at 1.0; clots over time unless a limb is gone. */
@@ -64,6 +67,105 @@ public final class Gore {
         double nextSpurt;
         public boolean any() { for (boolean b : severed) if (b) return true; return false; }
         public boolean lost(Part p) { return severed[p.ordinal()]; }
+        void stop() { bleed = 0; spurtUntil = 0; openings.clear(); }
+    }
+
+    public final BloodWater water = new BloodWater();
+    public void saveInjuries(Actor a, Map<String,Object> actor) {
+        if (a.bloodied>0) actor.put("bloodied",a.bloodied);
+        Wounds w = wounds.get(a.id);
+        if (w != null) {
+            var parts = new ArrayList<Object>();
+            for (int i=0;i<w.hurt.length;i++) parts.add(List.of(w.hurt[i],w.severed[i]));
+            var holes = new ArrayList<Object>();
+            for (Opening o : w.openings) holes.add(List.of(o.part.name(),o.joint,o.side,o.height,o.back,o.strength));
+            actor.put("wounds",Map.of("parts",parts,"openings",holes,"last",w.last.name(),"by",w.by,
+                    "remaining",w.remaining,"rate",w.bleed,"pulse",Math.max(0,w.spurtUntil-g.time),
+                    "drip",Math.max(0,w.nextDrip-g.time),"beat",Math.max(0,w.nextSpurt-g.time)));
+        }
+        if (a.blood.any()) actor.put("stains",a.blood.marks.stream().map(m -> List.of(m.part(),m.face(),m.u(),m.v(),
+                m.radius(),m.wet(),m.seed(),g.time-m.at(),m.scorch())).toList());
+    }
+    public void loadInjuries(Actor a, Map<String,Object> actor) {
+        a.bloodied=actor.get("bloodied") instanceof Number amount ? amount.floatValue() : 0;
+        wounds.remove(a.id);
+        a.injury = null;
+        a.blood.clear();
+        if (actor.get("wounds") instanceof Map<?,?> m) {
+            Wounds w = of(a);
+            w.by = ((Number)m.get("by")).longValue();
+            w.last = Part.valueOf((String)m.get("last"));
+            w.remaining = ((Number)m.get("remaining")).floatValue();
+            w.bleed = ((Number)m.get("rate")).floatValue();
+            w.spurtUntil = g.time + ((Number)m.get("pulse")).doubleValue();
+            w.nextSpurt = g.time + ((Number)m.get("beat")).doubleValue();
+            w.nextDrip = g.time + ((Number)m.get("drip")).doubleValue();
+            int i=0;
+            for (Object row : (List<?>)m.get("parts")) {
+                if (i==w.hurt.length) break;
+                List<?> r=(List<?>)row;
+                w.hurt[i]=((Number)r.get(0)).floatValue();
+                w.severed[i++]=(boolean)r.get(1);
+            }
+            for (Object row : (List<?>)m.get("openings")) {
+                List<?> r=(List<?>)row;
+                w.openings.add(new Opening(Part.valueOf((String)r.get(0)),((Number)r.get(1)).intValue(),
+                        ((Number)r.get(2)).floatValue(),((Number)r.get(3)).floatValue(),
+                        ((Number)r.get(4)).floatValue(),((Number)r.get(5)).floatValue()));
+            }
+        }
+        if (actor.get("stains") instanceof List<?> rows) for (Object row : rows) {
+            List<?> r=(List<?>)row;
+            a.blood.restore(new rpg.actor.Blood.Mark(((Number)r.get(0)).intValue(),((Number)r.get(1)).intValue(),
+                    ((Number)r.get(2)).floatValue(),((Number)r.get(3)).floatValue(),((Number)r.get(4)).floatValue(),
+                    (boolean)r.get(5),((Number)r.get(6)).intValue(),g.time-((Number)r.get(7)).doubleValue(),(boolean)r.get(8)));
+        }
+    }
+    private record Opening(Part part, int joint, float side, float height, float back, float strength) {}
+
+    private float[] points(Actor a) {
+        if (a.ragdoll != 0 && g.lastBodies != null) {
+            var body = g.lastBodies.ragdoll(a.ragdoll);
+            if (body != null) return body.p;
+        }
+        return a.posePts;
+    }
+
+    static float flow(Part part, DamageType type, float injury) {
+        if (type != DamageType.PIERCE && type != DamageType.SLASH) return 0;
+        float scale = switch (part) {
+            case HEAD, TORSO -> 1.3f;
+            case LEG_L, LEG_R -> .95f;
+            default -> .7f;
+        };
+        return Math.min(1.5f, injury * scale * (type == DamageType.SLASH ? 1.2f : 1));
+    }
+
+    private void open(Actor a, Wounds w, Part part, float x, float y, float z, float strength) {
+        if (strength <= .005f || w.remaining <= 0 || w.lost(part)) return;
+        float[] pts = points(a);
+        int j = pts == null ? -1 : 3 * ragdollPoint(a,x,y,z);
+        if (pts == null || j + 2 >= pts.length) j = -1;
+        float dx = x - (j < 0 ? a.x : pts[j]), dz = z - (j < 0 ? a.z : pts[j+2]);
+        float dy = y - (j < 0 ? a.y : pts[j+1]);
+        float c = (float)Math.cos(a.yaw), s = (float)Math.sin(a.yaw);
+        if (w.openings.size() == 8) w.openings.remove(0);
+        w.openings.add(new Opening(part,j,dx*c-dz*s,dy,dx*s+dz*c,strength));
+        w.bleed = Math.min(2, w.bleed + strength);
+        w.nextDrip = g.time;
+    }
+
+    private float[] outlet(Actor a, Opening hole) {
+        float[] pts = points(a);
+        if (hole == null || hole.joint >= 0 && (pts == null || hole.joint+2 >= pts.length))
+            return new float[]{a.x,a.y+(a.alive ? a.height*.6f : .18f),a.z};
+        int j = hole.joint;
+        float c = (float)Math.cos(a.yaw), s = (float)Math.sin(a.yaw);
+        float x=j<0?a.x:pts[j], y=j<0?a.y:pts[j+1], z=j<0?a.z:pts[j+2];
+        if (j>=0 && pts==a.posePts && Float.isFinite(a.poseX)) {
+            x+=a.x-a.poseX; y+=a.y-a.poseY; z+=a.z-a.poseZ;
+        }
+        return new float[]{x+hole.side*c+hole.back*s,y+hole.height,z-hole.side*s+hole.back*c};
     }
 
     /** Something an NPC can find: blood on the ground, a body, a severed limb. */
@@ -195,7 +297,7 @@ public final class Gore {
         if (a != null) w.by = a.id;
         float bleedy = switch (type) { case SLASH -> 1.2f; case PIERCE -> 1.0f; case BLUNT -> 0.25f; default -> 0f; };
         if (bleedy <= 0) return;
-        w.bleed = Math.min(2f, w.bleed + share * bleedy * (part == Part.HEAD || part == Part.TORSO ? 1.3f : 1f));
+        open(v,w,part,px,py,pz,flow(part,type,share));
         // the spray: droplets thrown along the blow - a mist of fine drops and heavier gouts - and where they land,
         // stains: on a wall behind (streaked the way the blow went), on the floor below
         int drops = 10 + Math.min(60, (int) (share * 160 * bleedy));
@@ -208,7 +310,7 @@ public final class Gore {
         if (part == Part.HEAD && type == DamageType.SLASH && share >= 0.2f && !animal) of(v).spurtUntil = g.time + 4;
         float close = a == null ? 9 : (float) Math.hypot(a.x - v.x, a.z - v.z);
         if (a == g.player || a instanceof Npc) a.bloodied = Math.min(1, a.bloodied + share * bleedy * (close < 1.6f ? 1.5f : 0.6f));
-        pool(v.x, v.z, 0.18f + Math.min(0.5f, share * 2), v.id, a == null ? 0 : a.id);
+        if (type != DamageType.BLUNT) pool(px, pz, .08f + Math.min(.4f, share), v.id, w.by);
         // blood on the body itself: the wound, where the blow landed on the figure; and on the one who struck close
         // (the striking hand and forearm, and the chest for a heavy cut)
         if (!animal) {
@@ -271,12 +373,13 @@ public final class Gore {
         w.last = part;
         if (a != null) w.by = a.id;
         float wet = switch (type) { case SLASH -> 0.8f; case PIERCE -> 0.6f; case BLUNT -> 0.3f; default -> 0.2f; };
+        open(body,w,part,px,py,pz,flow(part,type,share)*.35f);
         if (g.fx != null) {
             for (int i = 0; i < 1 + (int) Math.min(5, share * 10); i++) g.fx.blood(px, py, pz, dirX * 0.4f, dirZ * 0.4f);
             g.fx.bloodMist(px, py, pz, dirX, dirZ, Math.min(0.6f, share * 2 * wet));
         }
         spatter(px, py, pz, dirX, dirZ, share * wet, body.id, a == null ? 0 : a.id);
-        pool(body.x, body.z, 0.12f + Math.min(0.3f, share), body.id, a == null ? 0 : a.id);
+        if (w.remaining > 0) pool(px, pz, (.08f + Math.min(.3f, share))*w.remaining, body.id, w.by);
         float[] at = rpg.actor.Blood.locate(body, px, py, pz);
         body.blood.add((int) at[0], (int) at[1], at[2], at[3], 1.2f + Math.min(3.5f, share * 12 * wet), g.time);
         if (g.sfx != null) g.sfx.play(type == DamageType.SLASH ? "soft.heavy" : "hit", px, py, pz, 0.5f);
@@ -405,10 +508,10 @@ public final class Gore {
     private void spurt(Actor a, Wounds w) {
         float beat = (float) Math.max(0.25, (w.spurtUntil - g.time) / 6);
         float yaw = a.yaw + (rnd.nextFloat() - 0.5f) * 1.2f, dx = (float) -Math.sin(yaw), dz = (float) -Math.cos(yaw);
-        float y = a.y + (a.alive ? 1.35f : 0.25f);
-        if (g.fx != null) g.fx.spurt(a.x, y, a.z, dx, dz, beat);
-        spatter(a.x, y, a.z, dx * 1.6f, dz * 1.6f, 0.25f * beat, a.id, w.by);
-        pool(a.x + dx * 0.9f, a.z + dz * 0.9f, 0.3f * beat, a.id, w.by);
+        float[] at = outlet(a,w.openings.isEmpty() ? null : w.openings.getLast());
+        if (g.fx != null) g.fx.spurt(at[0],at[1],at[2],dx,dz,beat);
+        spatter(at[0],at[1],at[2],dx*1.6f,dz*1.6f,.25f*beat,a.id,w.by);
+        pool(at[0]+dx*.9f,at[2]+dz*.9f,.3f*beat,a.id,w.by);
     }
 
     /** (0.5.1) Rain's work on blood: seconds of a downpour to rinse a blade clean, the chance a stain on the body goes each two seconds, a pool's size lost a second. */
@@ -420,9 +523,16 @@ public final class Gore {
     public void pool(float x, float z, float size, long source, long culprit) {
         int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
         Actor owner=g.actor(source);int from=(int)Math.floor(owner==null?Places.FLOOR+2:owner.y+owner.height);
-        int top = 0;
-        for (int y = Math.min(rpg.world.WorldMap.active().sizeY-1,from); y >= 0; y--) if (g.vox.solid(bx, y, bz)) { top = y; break; }
-        if (g.vox.block(bx, top + 1, bz) == Blocks.WATER) return;   // into water: it washes away
+        if (bx < 0 || bz < 0 || bx >= g.vox.sizeX() || bz >= g.vox.sizeZ()) {
+            if (rpg.render.Look.county(rpg.render.Look.countyAt(x,z)).sea()) water.deposit(x,z,size);
+            return;
+        }
+        int top = -1;
+        for (int y = Math.min(rpg.world.WorldMap.active().sizeY-1,from); y >= 0; y--) {
+            if (g.vox.block(bx,y,bz) == Blocks.WATER) { water.deposit(x,z,size); return; }
+            if (g.vox.solid(bx,y,bz)) { top = y; break; }
+        }
+        if (top < 0) return;
         float y = top + 1;
         stain(x + (rnd.nextFloat() - 0.5f) * 0.2f, y, z + (rnd.nextFloat() - 0.5f) * 0.2f, 0, 1, 0, size);
         // a pool joins the nearest blood close by rather than making another
@@ -461,6 +571,17 @@ public final class Gore {
      */
     public void sever(Actor v, Part part, float dirX, float dirZ, Actor by, boolean destroy) {
         Wounds w = of(v);
+        if (w.lost(part)) return;
+        int joint = switch(part) {
+            case ARM_R -> RD_R_SHOULDER;
+            case ARM_L -> RD_L_SHOULDER;
+            case LEG_R -> RD_R_HIP;
+            case LEG_L -> RD_L_HIP;
+            default -> RD_NECK;
+        };
+        w.openings.removeIf(o -> o.part==part);
+        if (w.openings.size()>=8) w.openings.remove(0);
+        w.openings.add(new Opening(part,joint*3,0,0,0,.8f));
         w.severed[part.ordinal()] = true;
         severs++;
         if (destroy) { obliterate(v, part, dirX, dirZ, by); return; }
@@ -636,6 +757,7 @@ public final class Gore {
 
     // ------------------------------------------------------------------ each tick
     public void update(float dt) {
+        water.advance(dt,g.fluids == null ? null : g.fluids.field);
         slipCheck();
         // (0.3.0) fresh blood on bodies runs down them for a few seconds before it dries
         for (Actor a : g.actors()) if (a.blood.any()) a.blood.trickle(g.time);
@@ -650,11 +772,12 @@ public final class Gore {
             // point) it is gone - the hunch, the hanging arm and the limp ease off as health comes back
             if (a.alive && !w.any()) {
                 float missing = 1 - a.hp / Math.max(1, a.maxHp());
-                if (a.hp >= a.maxHp() - 0.5f) { java.util.Arrays.fill(w.hurt, 0); w.bleed = 0; w.spurtUntil = 0; a.injuries.clear(); }
+                if (a.hp >= a.maxHp() - 0.5f) { java.util.Arrays.fill(w.hurt, 0); w.stop(); w.remaining = 1; a.injuries.clear(); }
                 else for (int i = 0; i < w.hurt.length; i++) w.hurt[i] = Math.min(w.hurt[i], missing * 1.6f);
             }
-            if (w.bleed <= 0.005f) { w.bleed = 0; continue; }
-            if (a.alive && g.law != null && g.law.inCustody(a)) { w.bleed = 0; w.spurtUntil = 0; continue; }   // held: dressed
+            if (w.bleed <= .005f || w.remaining <= 0 || a.alive && g.law != null && g.law.inCustody(a)) {
+                w.stop(); continue;
+            }
             if (a.alive && !a.dummy) {
                 // the player bleeds to a lesser degree, and a wound alone never finishes them (a blow does)
                 boolean player = a == g.player;
@@ -662,21 +785,22 @@ public final class Gore {
                 if (player) a.hp = Math.max(1, a.hp);
                 else if (a.hp <= 0) { a.hp = 0; bledOut++; g.combat.bleedOut(a, w.by); }
             }
-            w.bleed *= (float) Math.exp(-dt / (w.any() ? 140f : a.alive ? 28f : 50f));
-            if (w.spurtUntil > g.time && g.time >= w.nextSpurt) { w.nextSpurt = g.time + 0.85 + rnd.nextFloat() * 0.25; spurt(a, w); }
+            w.remaining = Math.max(0, w.remaining - dt*w.bleed*.018f);
+            w.bleed *= (float) Math.exp(-dt / (!a.alive ? 9f : w.any() ? 140f : 28f));
+            if (!a.alive) w.spurtUntil = 0;
+            if (a.alive && w.spurtUntil > g.time && g.time >= w.nextSpurt) { w.nextSpurt = g.time + 0.85 + rnd.nextFloat() * 0.25; spurt(a, w); }
             if (g.time >= w.nextDrip) {
                 // a drip: the faster the bleeding the more often, a pool where it falls (a trail behind someone walking)
-                w.nextDrip = g.time + Math.max(0.25, 2.2 / (0.2 + w.bleed * 3));
-                // (0.3.1, gamefixes: the bleeding) the drop leaves from the wound - off the brow, down the shirt front, off
-                // the fingers of a cut arm - at the wound's own height, on the body's front, not from the middle of the body
-                if (g.fx != null) {
-                    float h = !a.alive ? 0.2f : switch (bloodPart(w.last)) { case rpg.actor.Blood.HEAD -> 0.86f; case rpg.actor.Blood.TORSO -> 0.62f; case rpg.actor.Blood.R_ARM, rpg.actor.Blood.L_ARM -> 0.42f; default -> 0.3f; };
-                    float fx = (float) -Math.sin(a.yaw), fz = (float) -Math.cos(a.yaw), ahead = a.alive ? a.radius * 0.9f : 0;
-                    g.fx.drip(a.x + fx * ahead, a.y + a.height * h, a.z + fz * ahead);
-                }
-                pool(a.x, a.z, a.alive ? 0.12f + w.bleed * 0.1f : 0.25f + w.bleed * 0.3f, a.id, a.cs.lastAttacker);
-                // and on the body: it runs down from the wound (a person's; an animal's coat is not painted)
-                if (a.alive && !(a instanceof rpg.animal.Animal) && w.bleed > 0.08f) a.blood.run(bloodPart(w.last), g.time);
+                Opening hole = w.openings.isEmpty() ? null : w.openings.get(w.cursor++ % w.openings.size());
+                float[] at = outlet(a,hole);
+                float rate = Math.min(w.bleed,hole == null ? w.bleed : hole.strength) * w.remaining;
+                boolean stream = rate > .19f && a.alive;
+                w.nextDrip = g.time + (stream ? .055 : Math.min(3,.22/(.04+rate)));
+                if (g.fx != null && !g.fluids.in(at[0],at[1],at[2]))
+                    g.fx.drip(at[0],at[1],at[2]);
+                pool(at[0],at[2],Math.min(.42f,rate*(stream?.18f:1.2f)),a.id,w.by);
+                if (!(a instanceof rpg.animal.Animal) && rate > .08f)
+                    a.blood.run(bloodPart(hole == null ? w.last : hole.part),g.time);
             }
         }
         // blood on hands and blades: washed off in water, otherwise it fades slowly
@@ -687,7 +811,7 @@ public final class Gore {
         float rain = g.timeSystem == null || g.timeSystem.weather == null ? 0 : g.timeSystem.weather.rain;
         for (Actor a : g.actors()) {
             if (a.bloodied <= 0 && !a.blood.any()) continue;
-            boolean water = g.vox.block((int) Math.floor(a.x), (int) Math.floor(a.y + 0.3f), (int) Math.floor(a.z)) == Blocks.WATER;
+            boolean water = g.fluids.in(a.x,a.y+.3f,a.z);
             boolean rained = rain > 0.15f && !water && g.vox.skyLight((int) Math.floor(a.x), (int) Math.floor(a.eyeY()), (int) Math.floor(a.z)) > 0.7f;
             a.bloodied = water ? 0 : Math.max(0, a.bloodied - dt / 400f - (rained ? dt * rain / RINSE_BLADE : 0));
             // blood on the body: water washes it all off; otherwise it dries, darker, and in time flakes away
@@ -800,7 +924,7 @@ public final class Gore {
     /** The bleeding is stopped (a prisoner's wounds dressed): the marks stay, nothing more runs from them. */
     public void staunch(Actor a) {
         Wounds w = wounds.get(a.id);
-        if (w != null) { w.bleed = 0; w.spurtUntil = 0; }
+        if (w != null) w.stop();
     }
 
     /** A body taken away for good (collected and cremated, or decomposed): it is no longer something anyone can find. */
@@ -1092,6 +1216,7 @@ public final class Gore {
     }
 
     public void clear() {
+        water.load(List.of());
         for (Limb l : limbs) g.game.commands().release(l.body);
         limbs.clear(); evidence.clear(); stains.clear(); wounds.clear(); noticed.clear();
     }

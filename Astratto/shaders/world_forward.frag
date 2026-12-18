@@ -14,11 +14,12 @@ uniform vec3 uWaveGrid;
 // 2.12: the water's motion field round the eye (corner x, z, cell, cells across): flow (m/s), whitewater, open water
 uniform sampler2D uFlowField;
 uniform vec4 uFlowGrid;
+uniform int uWaterDye;
 vec4 flowAt(vec2 xz) {
     if (uFlowGrid.w <= 0.0) return vec4(0.0);
     vec2 uv = (xz - uFlowGrid.xy) / (uFlowGrid.z * uFlowGrid.w);
     if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return vec4(0.0);
-    vec4 t = texture(uFlowField, uv);
+    vec4 t = texture(uFlowField, uv * uFlowGrid.w / vec2(textureSize(uFlowField,0)));
     return vec4((t.rg * 255.0 - 128.0) / 32.0, t.b, t.a);
 }
 uniform mat4 uPV, uInvPV;
@@ -124,6 +125,10 @@ void main() {
             vec3 refracted=texture(uSceneColor,distorted).rgb;
             col=mix(col,refracted*vec3(0.76,0.88,0.94),0.55);
         }
+    }
+    if (liquid && uWaterDye != 0) {
+        float dye = flowAt(vWorld.xz + N.xz * .23).a;
+        col = mix(col, vec3(.31,.009,.012) * (irr + .28), 1.0-exp(-3.2*dye));
     }
     col = mix(col, refl, fres);
     // 2.12: white water where it runs hard - below a fall, through a rapid, along a fast channel's banks: broken foam

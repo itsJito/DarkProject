@@ -45,6 +45,32 @@ public final class Console {
         core.onRun = (name, line) -> g.state.commit("ConsoleCommand", g.player.id, 0, null, 0, line);
         core.onToggle = open -> { if (g.sfx != null) g.sfx.ui(open ? "MenuScreenOpen" : "UI_windowclose", 0.35f); };
         register();
+        for(String brand:new String[]{"sphynx","wolfe","gazelle"})
+            cmd("test_"+brand,"Give one pack of "+brand,args->{
+                if(g.city!=null) for(var item:dark.item.CityItems.PACKS)
+                    if(item.id.equals("cigarettes_"+brand)) g.give(g.player,item,1);
+            });
+        for(String place:new String[]{"beach","plaza","court","park_1_6","park_6_1","park_6_6"})
+            cmd("visit_"+place,"Watch live activities at "+place,args->{
+                if(g.city==null) return;
+                var site=dark.world.DevCity.placeOrNull(place);
+                if(site!=null && site.has("gather")) {
+                    var at=site.point("gather");
+                    g.teleport(g.player,at[0],at[1],at[2]);
+                }
+            });
+        for(String weather:new String[]{"Sunny","Clouds","Overcast","Rain","Thunderstorm"})
+            cmd("sky_"+weather.toLowerCase(java.util.Locale.ROOT),"Preview "+weather,args->{
+                if(g.city!=null) g.weatherSystem.force(weather,g.player.x,g.player.z,3);
+            });
+        cmd("test_speech","Test the nearest speaker",args->{
+            rpg.ai.Npc nearest=null;
+            for(var n:g.npcs) if(n.loaded && n.alive && n.distTo(g.player)<18 &&
+                    (nearest==null || n.distTo(g.player)<nearest.distTo(g.player))) nearest=n;
+            if(nearest!=null) g.ai.say(nearest,"Hey! Can you hear me? One, two, three.");
+        });
+        for(String prefix:new String[]{"law_enforcement","puerto_police","avista_police","palmera_police","swat"})
+            cmd("issue_"+prefix,"Issue the "+prefix+" uniform",args->{ if(g.city!=null) g.city.wardrobe.issue(prefix); });
         print("Developer console. 'help' for a start, 'commands' and 'vars' for everything, Tab to complete.", DIM);
     }
 

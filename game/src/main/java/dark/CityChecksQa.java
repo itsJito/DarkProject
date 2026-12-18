@@ -22,6 +22,16 @@ import static dark.CityChecks.t;
 final class CityChecksQa {
     private CityChecksQa() {}
 
+    static void walkQa() {
+        t.section("QA: locomotion");
+        CityChecks.daytime();
+        t.drawAll = true;
+        List<MotionQa.Result> all = new ArrayList<>();
+        try { walks(all); npcWalks(all); }
+        finally { t.drawAll = false; }
+        t.need("all five styles and both NPC walks pass",all.size()==7 && all.stream().allMatch(MotionQa.Result::ok));
+    }
+
     static void animQa() {
         t.section("QA: motion quality of the animations");
         CityChecks.daytime();
@@ -74,6 +84,354 @@ final class CityChecksQa {
         }
     }
 
+    static void uniformQa() {
+        t.section("QA: police department and tactical issue");
+        CityChecks.daytime();
+        var p=g.player;
+        g.weatherSystem.force("Sunny",p.x,p.z,3);
+        float[] spot=CityChecks005.clearSpot(p.x,p.z,4,12);
+        float x=spot[0], z=spot[1];
+        g.teleport(p,x+5,DevCity.FLOOR,z+5);
+        var n=dark.ai.People.make(g,dark.ai.People.Kind.POLICE,x,z,0);
+        try {
+            int index=0;
+            for(String prefix:new String[]{"law_enforcement","puerto_police","avista_police","palmera_police","swat"}) {
+                var on=new java.util.LinkedHashMap<String,String>();
+                for(var s:c.wardrobe.issuedDefs.values()) if(s.sku.startsWith(prefix+"_")) on.put(s.slot,s.sku);
+                c.wardrobe.dress(n,on);
+                n.poseReset=true;
+                n.yaw=0;
+                n.sheathed=true;
+                boolean swat=prefix.equals("swat");
+                t.need(prefix+" complete issue "+on,on.size()==(swat?5:4) && (swat?n.look.outer==rpg.actor.Appearance.OUTER_VEST:
+                        n.look.top==20 && n.look.topColor==24+index));
+                for(int side:new int[]{-1,1}) {
+                    g.reviewCam=new float[]{n.x+.36f,n.y+1.14f,n.z+side*2.3f,n.x,n.y+1.02f,n.z};
+                    t.shot("issue-"+index+(side<0?"-front":"-rear"));
+                }
+                index++;
+            }
+        } finally { g.reviewCam=null; }
+    }
+
+    static void smokeQa() {
+        t.section("QA: cigarette packs, KLASP hold and disposal");
+        CityChecks.daytime();
+        var p=g.player;
+        var store=c.stores.get("store");
+        for(var brand:dark.item.CityItems.PACKS) {
+            var pack=new rpg.item.ItemStack(brand,1);
+            t.need(brand.name+" sold in individual packs of twelve",store.line(brand.id)!=null &&
+                    !brand.stackable && pack.charges==12);
+            pack.charges=4;
+            t.need("partial pack round trip",rpg.item.ItemIO.stack((Object)rpg.item.ItemIO.stack(pack)).charges==4);
+        }
+        var brand=dark.item.CityItems.SPHYNX;
+        g.give(p,brand,1);
+        int slot=p.inv.first(brand);
+        if(!t.need("pack in inventory",slot>=0)) return;
+        var pack=p.inv.get(slot);
+        t.need("action available without recharge",g.items.options(p,p.inv,slot).stream().anyMatch(o->o.id().equals("smoke") && o.enabled())
+                && g.items.options(p,p.inv,slot).stream().noneMatch(o->o.id().equals("recharge")));
+        float hp=p.hp;
+        var start=g.items.perform(p,slot,"smoke");
+        if(!t.need("opening consumes one cigarette "+start,!start.rejected() && p.smoking!=null && pack.charges==11)) return;
+        t.need("a second start cannot double spend",g.items.perform(p,slot,"smoke").rejected() && pack.charges==11);
+        boolean film="1".equals(System.getenv("CITY_SMOKE_FRAMES"));
+        try {
+            float dx=(float)Math.sin(p.yaw), dz=(float)Math.cos(p.yaw);
+            g.reviewCam=new float[]{p.x-1.65f*dx+1.3f*dz,p.y+1.55f,p.z-1.65f*dz-1.3f*dx,p.x,p.y+1.32f,p.z};
+            for(int frame=1;frame<=648;frame++) {
+                c.klasp.interactHeld=frame>156 && (frame<=252 || frame>312);
+                t.frames(1);
+                if(frame==150) t.need("lit cigarette waits for KLASP",p.smoking!=null && p.hp==hp &&
+                        c.klasp.directActions.stream().anyMatch(a->a.id().equals("smoke")));
+                if(frame==218) t.need("one second of inhalation costs one health",Math.abs(hp-p.hp-1)<.01);
+                if(frame==312) t.need("release pauses burn and health",p.smoking!=null &&
+                        Math.abs(p.smoking.inhaled-1.6f)<.01 && Math.abs(hp-p.hp-1)<.01);
+                if(film && frame%3==1 || !film && (frame==43 || frame==103 || frame==193 || frame==290 || frame==592))
+                    t.shot(String.format("smoke-%03d",frame));
+            }
+            t.need("six seconds, six health and automatic discard, hp "+hp+" -> "+p.hp,p.smoking==null && Math.abs(hp-p.hp-6)<.01);
+            pack.charges=1;
+            t.need("last cigarette retires the pack",!g.items.perform(p,slot,"smoke").rejected() && p.inv.first(brand)<0);
+            c.klasp.press(dark.klasp.Klasp.Slot.NEGATIVE);
+            t.frames(70);
+            t.need("manual discard ends the interaction",p.smoking==null);
+        } finally { c.klasp.interactHeld=false; g.reviewCam=null; }
+    }
+
+    static void leisureQa() {
+        t.section("QA: outdoor leisure observed in live routines");
+        CityChecks.daytime();
+        g.weatherSystem.force("Sunny",g.player.x,g.player.z,3);
+        var seen=java.util.EnumSet.noneOf(Npc.Leisure.class);
+        var beach=DevCity.placeOrNull("beach");
+        if(!t.need("dry shoreline has sunbathing points",beach!=null && beach.has("sun0"))) return;
+        for(String site:new String[]{"beach","plaza","park_1_6","park_6_1","park_6_6","court"}) {
+            var place=DevCity.place(site);
+            var at=place.point("gather");
+            g.teleport(g.player,at[0]+6,at[1],at[2]+3);
+            for(int i=0;i<90;i++) {
+                t.frames(12);
+                for(Npc n:g.npcs) {
+                    if(!n.loaded || n.leisureBlend<.9f || n.leisure==Npc.Leisure.NONE || n.distTo(g.player)>23 ||
+                            n.leisure==Npc.Leisure.SELFIE && n.phoneUp<.85f || !seen.add(n.leisure)) continue;
+                    float dx=(float)Math.sin(n.yaw), dz=(float)Math.cos(n.yaw);
+                    boolean sun=n.leisure==Npc.Leisure.SUNBATHE;
+                    g.reviewCam=new float[]{n.x-2.4f*dx+1.6f*dz,n.y+(sun?2.3f:1.65f),n.z-2.4f*dz-1.6f*dx,n.x,n.y+(sun?.25f:1.12f),n.z};
+                    t.shot("leisure-"+n.leisure);
+                    g.reviewCam=null;
+                }
+            }
+            if(seen.size()==Npc.Leisure.values().length-1) break;
+        }
+        t.need("residents independently performed "+seen,seen.size()==Npc.Leisure.values().length-1);
+    }
+
+    static void scenarioPoints() {
+        t.section("QA: DevCity scenario points and pet walks");
+        CityChecks.daytime();
+        if(g.state.hourOfDay()<10) g.advanceTime(60,"midmorning");
+        int clusters=0, nodes=0;
+        List<String> blocked=new ArrayList<>();
+        for(var place:DevCity.PLACES) {
+            if(!place.has("chat0")) continue;
+            clusters++;
+            List<String> slots=new ArrayList<>(List.of("chat0","chat1","view"));
+            for(String extra:new String[]{"sun0","sun1","pause","map","selfie"}) if(place.has(extra)) slots.add(extra);
+            if(place.has("walk0")) slots.addAll(List.of("walk0","walk1","walk2","shelter0","shelter1","shelter2"));
+            for(String slot:slots) {
+                nodes++;
+                if(!place.has(slot)) { blocked.add(place.id+"/"+slot+" missing"); continue; }
+                float[] point=place.point(slot);
+                int x=(int)point[0], y=(int)point[1], z=(int)point[2];
+                if(g.vox.solid(x,y,z) || g.vox.solid(x,y+1,z) || !g.vox.solid(x,y-1,z)
+                        || slot.startsWith("shelter") && !g.vox.solid(x,y+3,z))
+                    blocked.add(place.id+"/"+slot);
+            }
+        }
+        t.need(nodes+" points in "+clusters+" clusters have footing, headroom and shelter roofs "+blocked,
+                blocked.isEmpty() && clusters>=6);
+        Npc theo=(Npc)g.actor(dark.ai.Residents.id("theo"));
+        for(String key:new String[]{"omar","grace"}) {
+            Npc n=(Npc)g.actor(dark.ai.Residents.id(key));
+            var r=n.routine;
+            // Both owners have already been ticking while the camera watched the other park.
+            // Begin each observation with a fresh opportunity, leaving navigation and the pet autonomous.
+            c.life.scenarios.reset();
+            r.nextWalk=g.time;
+            r.beatUntil=-1;
+            n.nextThink=g.time;
+            var a=g.animals.all().stream().filter(p->p.owner==n.id && !p.working).findFirst().orElseThrow();
+            float[] at=DevCity.place(r.postPlace).point("walk1");
+            g.teleport(g.player,at[0]+10,at[1],at[2]+6);
+            g.reviewCam=new float[]{at[0],at[1]+2,at[2]+8,at[0],at[1]+1,at[2]};
+            boolean walk=false,phone=false,follow=false;
+            float x=a.x,z=a.z;
+            boolean capture="1".equals(System.getenv("CITY_PET_FRAMES"));
+            int frame=0;
+            for(int i=0;i<200;i++) {
+                g.timeSystem.weather.rain=0;
+                if(capture && frame<60 && (frame>0 || Math.hypot(a.vx,a.vz)>.4)) {
+                    for(int j=0;j<6;j++) {
+                        t.frames(1);
+                        if(++frame%3!=1) continue;
+                        float dx=1.55f*(float)Math.cos(a.yaw), dz=-1.55f*(float)Math.sin(a.yaw);
+                        if((n.x-a.x)*dx+(n.z-a.z)*dz>0) { dx=-dx; dz=-dz; }
+                        g.reviewCam=new float[]{a.x+dx,a.y+.88f,a.z+dz,a.x,a.y+.32f,a.z};
+                        t.shot(String.format("pet-%s-%03d",key,frame));
+                    }
+                } else t.frames(6);
+                if(n.goal==rpg.ai.Brain.Goal.CITY && r.doing.startsWith("walking the ")) {
+                    walk=true;
+                    if(!follow && a.distTo(n)<3.5 && Math.hypot(x-a.x,z-a.z)>2) {
+                        follow=true;
+                        g.reviewCam=new float[]{n.x+3,n.y+1.6f,n.z+4,n.x,n.y+.85f,n.z};
+                        t.shot("walk-"+key);
+                    }
+                }
+                if(theo.phoneUp>.8 && !phone) { phone=true; g.reviewCam=new float[]{theo.x-3,theo.y+1.6f,theo.z-3,theo.x,theo.y+1,theo.z}; t.shot("phone-"+key); }
+            }
+            t.need(key+" takes a walk with "+a.species+" ("+r.doing+", "+n.goal+", "+a.goal+", "+a.distTo(n)+", walking "+walk+", travel "+Math.hypot(x-a.x,z-a.z)+")",walk && follow && a.species==r.pet);
+            if(key.equals("omar")) t.need("a second resident raises their phone",phone);
+            boolean cover=false;
+            for(int i=0;i<120;i++) {
+                g.timeSystem.weather.rain=.85f;
+                t.frames(6);
+                if(r.doing.contains("cover") && Math.hypot(n.x-r.beatX,n.z-r.beatZ)<1.3 && g.vox.solid((int)n.x,DevCity.FLOOR+3,(int)n.z)) { cover=true; break; }
+            }
+            t.need(key+" reaches a roof when rain interrupts ("+r.doing+")",cover);
+            g.reviewCam=null;
+        }
+    }
+
+    static void oceanReturn() {
+        t.section("QA: surface swimming, diving and returning to shore");
+        CityChecks.daytime();
+        var p=g.player;
+        g.teleport(p,4.5f,DevCity.FLOOR,g.vox.sizeZ()*.5f);
+        g.controller.snapTo((float)Math.PI/2);
+        t.frames(30);
+        try {
+            for(int i=0;i<360 && p.x>-15;i++) {
+                g.controller.in.forward=1; g.controller.in.sprint=true; t.frames(1);
+            }
+            t.need("normal pitch keeps the swimmer near the surface at "+p.x+"/"+p.y,p.x < -10 && p.y>2.8f);
+            t.shot("ocean-surface");
+            for(int i=0;i<40;i++) { g.controller.in.sneak=true; t.frames(1); }
+            t.need("diving submerges the head",g.swimming.headUnder(p,p.x,p.y,p.z));
+            g.controller.in.sneak=false;
+            g.controller.snapTo(-(float)Math.PI/2);
+            for(int i=0;i<720 && p.x<4;i++) {
+                g.controller.in.forward=1; g.controller.in.sprint=true; g.controller.in.jumpHeld=true; t.frames(1);
+            }
+            t.need("can swim back and walk onto sand at "+p.x+"/"+p.y,p.x>=3 && p.y>=DevCity.FLOOR-.1 && !g.swimming.active(p));
+            t.need("a short swim is safe",g.fishery.sharks.count(p)==0);
+            t.shot("ocean-return");
+        } finally {
+            g.controller.in.forward=0; g.controller.in.sprint=false;
+            g.controller.in.sneak=false; g.controller.in.jumpHeld=false;
+        }
+    }
+
+    static void sharkNpc() {
+        t.section("QA: offshore attacks on a resident");
+        var p=g.player;
+        float z=g.vox.sizeZ()*.5f;
+        g.teleport(p,4.5f,DevCity.FLOOR,z);
+        t.frames(30);
+        var n=dark.ai.People.make(g,dark.ai.People.Kind.CIVILIAN,4.5f,z+2,0);
+        t.need("a swimmer is available",n!=null);
+        if(n==null) return;
+        g.teleport(n,-38,2.3f,z);
+        int start=g.fishery.sharks.bites;
+        boolean seen=false;
+        for(int i=0;i<60*60 && n.alive;i++) {
+            t.frames(1);
+            if(i%600==0) System.out.printf("    [resident] %.2f %.2f %.2f hp %.1f%n",n.x,n.y,n.z,n.hp);
+            if(!seen && n.sharkHold>.8f) {
+                seen=true;
+                g.reviewCam=new float[]{n.x+4,6,n.z+2,n.x,3,n.z};
+                t.shot("shark-npc"); g.reviewCam=null;
+            }
+        }
+        t.need("the shark grabs a resident without opening a player prompt",seen && c.klasp.qte.current==null);
+        t.need("a stranded resident is attacked repeatedly",g.fishery.sharks.bites>=start+2);
+        t.need("a stranded resident can die offshore",!n.alive);
+        if (!n.alive) {
+            var injuries = new java.util.HashMap<String,Object>();
+            g.gore.saveInjuries(n,injuries);
+            float rate = g.gore.of(n).bleed;
+            g.gore.staunch(n);
+            t.need("staunching stops active bleeding",g.gore.of(n).bleed==0);
+            g.gore.loadInjuries(n,astratto.util.Json.parseObject(astratto.util.Json.write(injuries)));
+            t.need("the wound survives a JSON round trip",rate>0 && Math.abs(rate-g.gore.of(n).bleed)<.0001f);
+            g.gore.water.load(List.of());
+            t.frames(120);
+            var after = g.gore.of(n);
+            t.need("a body drains into the water with declining flow and no pulse",
+                    after.bleed<rate && after.spurtUntil<=g.time && g.gore.water.active());
+            g.reviewCam=new float[]{n.x+3,8,n.z+2,n.x,3,n.z};
+            t.shot("shark-aftermath"); g.reviewCam=null;
+        }
+    }
+
+    static void oceanEscape() {
+        t.section("QA: escaping a hold and swimming back to the beach");
+        var p=g.player;
+        var sharks=g.fishery.sharks;
+        g.teleport(p,4.5f,DevCity.FLOOR,g.vox.sizeZ()*.5f);
+        g.controller.snapTo((float)Math.PI/2);
+        t.frames(30);
+        int escapes=sharks.escapes;
+        try {
+            for(int i=0;i<60*50 && p.alive;i++) {
+                boolean back=sharks.escapes>escapes;
+                if(back && p.x>=3) break;
+                if(back) g.controller.snapTo(-(float)Math.PI/2);
+                g.controller.in.forward=back || p.x>-34?1:0;
+                g.controller.in.jumpHeld=back && p.x>-3;
+                g.controller.in.sprint=true;
+                t.frames(1);
+                if(sharks.holding(p) && i%8==0) c.klasp.press(dark.klasp.Klasp.Slot.POSITIVE);
+            }
+            t.need("after release the swimmer can get back to sand ("+p.x+", "+p.hp+")",
+                    p.alive && p.x>=3 && sharks.escapes>escapes && sharks.count(p)==0 && c.klasp.qte.current==null);
+        } finally {
+            g.controller.in.forward=0; g.controller.in.sprint=false; g.controller.in.jumpHeld=false;
+        }
+    }
+
+    static void oceanSwim() {
+        t.section("QA: wading, offshore pursuit, struggle, escape and renewed attack");
+        CityChecks.daytime();
+        var p=g.player;
+        var sharks=g.fishery.sharks;
+        float z=g.vox.sizeZ()*.5f;
+        g.teleport(p,4.5f,DevCity.FLOOR,z);
+        g.controller.snapTo((float)Math.PI/2);
+        t.frames(30);
+        int bites=sharks.bites, escapes=sharks.escapes;
+        boolean swam=false, filmed=false;
+        int biteFrame=0;
+        try {
+            for (int i=0;i<60*55 && p.alive && sharks.bites<bites+2;i++) {
+                g.controller.in.forward=1; g.controller.in.sprint=true;
+                t.frames(1);
+                if (p.x<0 && g.swimming.active(p) && !swam) { swam=true; t.shot("ocean-enter"); }
+                if (i%300==0) System.out.printf("    [swim] %.2f %.2f %.2f mode %d sharks %d hp %.1f%n",p.x,p.y,p.z,p.swimMode,sharks.count(p),p.hp);
+                if (sharks.count(p)>1 && !filmed) {
+                    filmed=true;
+                    g.reviewCam=new float[]{p.x+3,10,p.z+5,p.x,3,p.z};
+                    t.shot("ocean-school"); g.reviewCam=null;
+                }
+                if (sharks.holding(p) && sharks.escapes==escapes) {
+                    if ("1".equals(System.getenv("CITY_SHARK_FRAMES")) && ++biteFrame%3==1)
+                        t.shot(String.format("bite-%03d",biteFrame));
+                    if (i%8==0) c.klasp.press(dark.klasp.Klasp.Slot.POSITIVE);
+                    if (c.klasp.qte.current!=null && c.klasp.qte.current.presses==6 && i%8==0) t.shot("shark-hold");
+                }
+            }
+            t.need("walking off the sand enters swimming beyond the map",swam);
+            t.need("several live sharks pursue the swimmer",filmed);
+            t.need("discrete interaction presses win a release",sharks.escapes>escapes);
+            t.need("a second attack is possible offshore",sharks.bites>bites+1);
+            t.need("an open bite stains the surrounding water",g.gore.water.active());
+            if (sharks.holding(p)) {
+                t.shot("shark-return");
+                for (int i=0;i<60*45 && p.alive;i++) t.frames(1);
+                t.need("unanswered attacks are lethal",!p.alive);
+                t.need("death releases the struggle",!sharks.holding(p) && c.klasp.qte.current==null);
+            }
+        } finally {
+            g.controller.in.forward=0; g.controller.in.sprint=false; g.reviewCam=null;
+        }
+    }
+
+    static void bloodWater() {
+        t.section("QA: blood entering water spreads and clears");
+        CityChecks.daytime();
+        var p = g.player;
+        float z = g.vox.sizeZ() * .5f, x = -3.5f;
+        g.teleport(p,4.5f,DevCity.FLOOR,z);
+        t.frames(45);
+        try {
+            g.reviewCam = new float[]{1,DevCity.FLOOR+4,z+2,x,DevCity.FLOOR-.4f,z};
+            t.shot("water-clean");
+            int before = g.gore.stainCount;
+            g.gore.pool(x,z,1.4f,p.id,0);
+            t.need("water receives blood without a floor stain",g.gore.water.active() && before == g.gore.stainCount);
+            t.frames(8);
+            t.shot("water-fresh");
+            t.frames(240);
+            t.shot("water-dispersing");
+            t.frames(60*38);
+            t.need("the plume dissipates",!g.gore.water.active());
+            t.shot("water-clear");
+        } finally { g.reviewCam = null; }
+    }
+
     static void coastLook() {
         t.section("QA: county shoreline, surf and sunset");
         var p = g.player;
@@ -111,7 +469,8 @@ final class CityChecksQa {
         g.teleport(p, spot[0], DevCity.FLOOR, spot[1]); g.controller.snapTo(0);
         double day0 = Math.floor(g.state.minutes / 1440) * 1440 + 1440;
         String[][] plan = {{"sunrise", "6.2", "Sunny"}, {"morning", "8.5", "Sunny"}, {"day", "12", "Clouds"}, {"golden", "17.2", "Sunny"},
-                {"sunset", "18.3", "Clouds"}, {"dusk", "19.2", "Overcast"}, {"night", "23", "Sunny"}, {"cloudy", "12", "Overcast"}, {"rain", "13", "Rain"}};
+                {"late-golden", "17.8", "Clouds"}, {"sunset", "18.3", "Clouds"}, {"afterglow", "18.55", "Clouds"},
+                {"twilight", "18.85", "Clouds"}, {"dusk", "19.2", "Overcast"}, {"blue-hour", "19.8", "Overcast"}, {"night", "23", "Sunny"}, {"cloudy", "12", "Overcast"}, {"rain", "13", "Rain"}};
         String pick = System.getenv("CITY_SKY_HOURS");
         var tsv = new StringBuilder("look\thour\tweather\tzenith\thorizon\tsun\n");
         float drawn = Gfx_reviewFog();
@@ -126,7 +485,7 @@ final class CityChecksQa {
                 float dir = hour < 12 ? 1 : -1;
                 g.reviewCam = new float[]{p.x - dir * 4, DevCity.FLOOR + 26, p.z - 3, p.x + dir * 60, DevCity.FLOOR + 30, p.z + 8};
                 t.shot("sky-" + row[0] + "-high");
-                g.reviewCam = new float[]{p.x - dir * 2, DevCity.FLOOR + 1.7f, p.z, p.x + dir * 40, DevCity.FLOOR + 5, p.z + 2};
+                g.reviewCam = new float[]{p.x + dir * .65f, DevCity.FLOOR + 1.7f, p.z, p.x + dir * 40, DevCity.FLOOR + 5, p.z + 2};
                 t.shot("sky-" + row[0] + "-street");
                 g.reviewCam = null;
                 var k = rpg.render.Look.at(rpg.render.Look.countyAt(p.x, p.z), hour, g.timeSystem.weather);
@@ -150,7 +509,16 @@ final class CityChecksQa {
             p.gaitStyle = style;
             t.frames(20);
             var tr = t.motion.track("walk " + style.name().toLowerCase(), p, new MotionQa.Limits().life(0.15f));
-            for (int i = 0; i < 150; i++) { g.controller.in.forward = 1; t.frames(1); }
+            boolean capture = style.name().equalsIgnoreCase(System.getenv("CITY_WALK_FRAMES"));
+            for (int i = 0; i < 150; i++) {
+                g.controller.in.forward = 1;
+                t.frames(1);
+                if (capture && i % 3 == 0) {
+                    g.reviewCam = new float[]{p.x+3.3f,p.y+0.95f,p.z+0.6f,p.x,p.y+0.95f,p.z};
+                    try { t.shot(String.format("stride-%03d",i+1)); }
+                    finally { g.reviewCam = null; }
+                }
+            }
             for (int i = 0; i < 80; i++) { g.controller.in.forward = 1; g.controller.in.sprint = true; t.frames(1); }
             g.controller.in.forward = 0; g.controller.in.sprint = false;
             t.frames(50);

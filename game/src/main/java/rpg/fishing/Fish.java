@@ -42,6 +42,7 @@ public final class Fish implements Interactable {
     public double lastHurt = -99;
     /** The swim cycle (tail beats), for drawing. */
     public float phase;
+    public float jaw;
     /** How hungry a hunter is (0 fed .. 1 starving); the fish it is after; the lure it is going to or hooked on. */
     public float hunger;
     public Fish prey;

@@ -454,15 +454,18 @@ public final class Ems {
         // During transport the partner follows the carrier, not the distant drop-off point.
         boolean transport = kind == Duty.Kind.RECOVER_BODY && city.remains.bodies.get(incident) instanceof Remains.Body body
                 && body.phase == Remains.Phase.CARRYING;
-        float tx = !transport && l.duty != null ? l.duty.x : l.x, tz = !transport && l.duty != null ? l.duty.z : l.z;
+        boolean enRoute = !transport && l.duty != null && !l.duty.arrived();
+        float tx = enRoute ? l.duty.x : l.x, tz = enRoute ? l.duty.z : l.z;
         float yaw = l.yaw, rx = (float) Math.cos(yaw), rz = (float) -Math.sin(yaw);
         float fx = tx + rx * 1.1f, fz = tz + rz * 1.1f;
         if (!g.vox.navigation.validPoint(fx, l.y, fz, q -> true)) { fx = tx - rx * 1.1f; fz = tz - rz * 1.1f; }
         if (!g.vox.navigation.validPoint(fx, l.y, fz, q -> true)) { fx = l.x; fz = l.z; }
         Duty d = p.duty;
-        if (d == null || d.kind != kind || d.incident != incident || Math.hypot(d.x - fx, d.z - fz) > 1.5f) {
+        if (d == null || d.kind != kind || d.incident != incident || Math.hypot(d.x - fx, d.z - fz) > 1.1f
+                || d.arrived() && p.distTo(l)>2.6f) {
             p.duty = new Duty(kind, incident, fx, fz, l.yaw, true, g.time + 5, why);
-            p.duty.y = !transport && l.duty != null ? l.duty.y : l.y; p.nextThink = 0;
+            p.duty.within=.85f;
+            p.duty.y = enRoute ? l.duty.y : l.y; p.nextThink = 0;
         } else d.until = g.time + 5;
     }
     /** Back to the hospital: their own duties cleared (the routine walks them back to the bay). */
@@ -470,7 +473,11 @@ public final class Ems {
         c.patient = 0;
         c.scene = 0;
         c.careSeconds = -1;
-        for (Npc n : new Npc[]{l, p}) if (n != null && n.duty != null && n.duty.kind == Duty.Kind.TREAT && !(n == l && city.remains.busy(n.id))) { n.duty = null; n.nextThink = 0; }
+        for (Npc n : new Npc[]{l, p}) if (n != null && n.duty != null && !city.remains.busy(n.id)
+                && (n.duty.kind == Duty.Kind.TREAT || n.duty.kind == Duty.Kind.RECOVER_BODY)) {
+            n.duty = null;
+            n.nextThink = 0;
+        }
         if (p != null && p.duty != null && p.duty.kind == Duty.Kind.RECOVER_BODY && !city.remains.busy(p.id)) { p.duty = null; p.nextThink = 0; }
     }
 

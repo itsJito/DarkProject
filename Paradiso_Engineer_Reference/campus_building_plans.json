@@ -1,0 +1,1885 @@
+{
+ "campuses": {
+  "MIL": {
+   "name": "Fort Paradiso",
+   "origin": [
+    -1120,
+    220
+   ],
+   "size": [
+    500,
+    500
+   ],
+   "address": "Fort Ridge Road, Avista County",
+   "style": "Light stucco, basalt plinths, shaded roof overhangs, louvered verandas, native windbreaks. Low-rise administrative campus and training fields."
+  },
+  "PRISON": {
+   "name": "Paradiso State Prison",
+   "origin": [
+    -1100,
+    -250
+   ],
+   "size": [
+    250,
+    400
+   ],
+   "address": "West Ridge Road, Avista County",
+   "style": "Light concrete and masonry, durable breezeways, covered institutional walks, low landscaped courtyards, corrosion-resistant roofs and sheltered public visitor forecourt. Fictional correctional campus."
+  }
+ },
+ "buildings": [
+  {
+   "id": "MIL-01",
+   "campus": "MIL",
+   "name": "Service and Administration Hall",
+   "x": -1096,
+   "y": 600,
+   "w": 60,
+   "h": 36,
+   "floors": 2,
+   "beds": 0,
+   "purpose": "Enlistment, administration, duty and command",
+   "object_types": "Service desk; duty board; administrative workstations",
+   "floorplans": [
+    {
+     "floor": 0,
+     "clear_height_m": 3,
+     "rooms": [
+      {
+       "name": "Public reception and enlistment",
+       "x": 0,
+       "y": 0,
+       "width": 24,
+       "depth": 12
+      },
+      {
+       "name": "Interview and records",
+       "x": 24,
+       "y": 0,
+       "width": 20,
+       "depth": 12
+      },
+      {
+       "name": "Circulation",
+       "x": 44,
+       "y": 0,
+       "width": 16,
+       "depth": 12
+      },
+      {
+       "name": "Service desk and duty board",
+       "x": 0,
+       "y": 12,
+       "width": 26,
+       "depth": 12
+      },
+      {
+       "name": "Training administration",
+       "x": 26,
+       "y": 12,
+       "width": 20,
+       "depth": 12
+      },
+      {
+       "name": "Storage",
+       "x": 46,
+       "y": 12,
+       "width": 14,
+       "depth": 12
+      },
+      {
+       "name": "Briefing room",
+       "x": 0,
+       "y": 24,
+       "width": 32,
+       "depth": 12
+      },
+      {
+       "name": "Staff office",
+       "x": 32,
+       "y": 24,
+       "width": 16,
+       "depth": 12
+      },
+      {
+       "name": "Support",
+       "x": 48,
+       "y": 24,
+       "width": 12,
+       "depth": 12
+      }
+     ]
+    },
+    {
+     "floor": 1,
+     "clear_height_m": 3,
+     "rooms": [
+      {
+       "name": "Command office",
+       "x": 0,
+       "y": 0,
+       "width": 20,
+       "depth": 12
+      },
+      {
+       "name": "Meeting room",
+       "x": 20,
+       "y": 0,
+       "width": 25,
+       "depth": 12
+      },
+      {
+       "name": "Circulation",
+       "x": 45,
+       "y": 0,
+       "width": 15,
+       "depth": 12
+      },
+      {
+       "name": "Roster and budget desks",
+       "x": 0,
+       "y": 12,
+       "width": 30,
+       "depth": 12
+      },
+      {
+       "name": "Staff workroom",
+       "x": 30,
+       "y": 12,
+       "width": 18,
+       "depth": 12
+      },
+      {
+       "name": "Records",
+       "x": 48,
+       "y": 12,
+       "width": 12,
+       "depth": 12
+      },
+      {
+       "name": "Readiness review",
+       "x": 0,
+       "y": 24,
+       "width": 30,
+       "depth": 12
+      },
+      {
+       "name": "Staff lounge",
+       "x": 30,
+       "y": 24,
+       "width": 18,
+       "depth": 12
+      },
+      {
+       "name": "Support",
+       "x": 48,
+       "y": 24,
+       "width": 12,
+       "depth": 12
+      }
+     ]
+    }
+   ],
+   "architecture": "Light stucco, basalt plinths, shaded roof overhangs, louvered verandas, native windbreaks. Low-rise administrative campus and training fields.",
+   "entry": {
+    "id": "ENTRY-MIL-01",
+    "building_id": "MIL-01",
+    "path_id": "MIL-W1",
+    "points": [
+     [
+      -1096,
+      618.0
+     ],
+     [
+      -1108.0,
+      618.0
+     ]
+    ],
+    "width_m": 2
+   }
+  },
+  {
+   "id": "MIL-02",
+   "campus": "MIL",
+   "name": "Barracks 1",
+   "x": -1096,
+   "y": 490,
+   "w": 64,
+   "h": 42,
+   "floors": 1,
+   "beds": 25,
+   "purpose": "Assigned temporary accommodation and private equipment storage",
+   "object_types": "Beds; wardrobe; personal lockers; reclaim anchors",
+   "floorplans": [
+    {
+     "floor": 0,
+     "clear_height_m": 3,
+     "rooms": [
+      {
+       "name": "Sleeping bay A \u2014 5 beds",
+       "x": 0,
+       "y": 0,
+       "width": 16,
+       "depth": 14
+      },
+      {
+       "name": "Sleeping bay B \u2014 5 beds",
+       "x": 16,
+       "y": 0,
+       "width": 16,
+       "depth": 14
+      },
+      {
+       "name": "Sleeping bay C \u2014 5 beds",
+       "x": 32,
+       "y": 0,
+       "width": 16,
+       "depth": 14
+      },
+      {
+       "name": "Quiet room / storage",
+       "x": 48,
+       "y": 0,
+       "width": 16,
+       "depth": 14
+      },
+      {
+       "name": "Common circulation",
+       "x": 0,
+       "y": 14,
+       "width": 64,
+       "depth": 8
+      },
+      {
+       "name": "Sleeping bay D \u2014 5 beds",
+       "x": 0,
+       "y": 22,
+       "width": 16,
+       "depth": 20
+      },
+      {
+       "name": "Sleeping bay E \u2014 5 beds",
+       "x": 16,
+       "y": 22,
+       "width": 16,
+       "depth": 20
+      },
+      {
+       "name": "Washrooms",
+       "x": 32,
+       "y": 22,
+       "width": 16,
+       "depth": 20
+      },
+      {
+       "name": "Lounge and wardrobe",
+       "x": 48,
+       "y": 22,
+       "width": 16,
+       "depth": 20
+      }
+     ]
+    }
+   ],
+   "architecture": "Light stucco, basalt plinths, shaded roof overhangs, louvered verandas, native windbreaks. Low-rise administrative campus and training fields.",
+   "entry": {
+    "id": "ENTRY-MIL-02",
+    "building_id": "MIL-02",
+    "path_id": "MIL-W1",
+    "points": [
+     [
+      -1096,
+      511.0
+     ],
+     [
+      -1108.0,
+      511.0
+     ]
+    ],
+    "width_m": 2
+   }
+  },
+  {
+   "id": "MIL-03",
+   "campus": "MIL",
+   "name": "Barracks 2",
+   "x": -1008,
+   "y": 490,
+   "w": 64,
+   "h": 42,
+   "floors": 1,
+   "beds": 25,
+   "purpose": "Assigned temporary accommodation and private equipment storage",
+   "object_types": "Beds; wardrobe; personal lockers; reclaim anchors",
+   "floorplans": [
+    {
+     "floor": 0,
+     "clear_height_m": 3,
+     "rooms": [
+      {
+       "name": "Sleeping bay A \u2014 5 beds",
+       "x": 0,
+       "y": 0,
+       "width": 16,
+       "depth": 14
+      },
+      {
+       "name": "Sleeping bay B \u2014 5 beds",
+       "x": 16,
+       "y": 0,
+       "width": 16,
+       "depth": 14
+      },
+      {
+       "name": "Sleeping bay C \u2014 5 beds",
+       "x": 32,
+       "y": 0,
+       "width": 16,
+       "depth": 14
+      },
+      {
+       "name": "Quiet room / storage",
+       "x": 48,
+       "y": 0,
+       "width": 16,
+       "depth": 14
+      },
+      {
+       "name": "Common circulation",
+       "x": 0,
+       "y": 14,
+       "width": 64,
+       "depth": 8
+      },
+      {
+       "name": "Sleeping bay D \u2014 5 beds",
+       "x": 0,
+       "y": 22,
+       "width": 16,
+       "depth": 20
+      },
+      {
+       "name": "Sleeping bay E \u2014 5 beds",
+       "x": 16,
+       "y": 22,
+       "width": 16,
+       "depth": 20
+      },
+      {
+       "name": "Washrooms",
+       "x": 32,
+       "y": 22,
+       "width": 16,
+       "depth": 20
+      },
+      {
+       "name": "Lounge and wardrobe",
+       "x": 48,
+       "y": 22,
+       "width": 16,
+       "depth": 20
+      }
+     ]
+    }
+   ],
+   "architecture": "Light stucco, basalt plinths, shaded roof overhangs, louvered verandas, native windbreaks. Low-rise administrative campus and training fields.",
+   "entry": {
+    "id": "ENTRY-MIL-03",
+    "building_id": "MIL-03",
+    "path_id": "MIL-W2",
+    "points": [
+     [
+      -976.0,
+      490
+     ],
+     [
+      -976.0,
+      475.0
+     ]
+    ],
+    "width_m": 2
+   }
+  },
+  {
+   "id": "MIL-04",
+   "campus": "MIL",
+   "name": "Mess and Commons",
+   "x": -920,
+   "y": 498,
+   "w": 62,
+   "h": 34,
+   "floors": 1,
+   "beds": 0,
+   "purpose": "Funded food service and off-duty social activity",
+   "object_types": "Meal service; seating; storage",
+   "floorplans": [
+    {
+     "floor": 0,
+     "clear_height_m": 3,
+     "rooms": [
+      {
+       "name": "Dining room",
+       "x": 0,
+       "y": 0,
+       "width": 38,
+       "depth": 14
+      },
+      {
+       "name": "Covered commons",
+       "x": 38,
+       "y": 0,
+       "width": 24,
+       "depth": 14
+      },
+      {
+       "name": "Serving area",
+       "x": 0,
+       "y": 14,
+       "width": 30,
+       "depth": 8
+      },
+      {
+       "name": "Circulation",
+       "x": 30,
+       "y": 14,
+       "width": 32,
+       "depth": 8
+      },
+      {
+       "name": "Kitchen",
+       "x": 0,
+       "y": 22,
+       "width": 30,
+       "depth": 12
+      },
+      {
+       "name": "Food stockroom",
+       "x": 30,
+       "y": 22,
+       "width": 16,
+       "depth": 12
+      },
+      {
+       "name": "Dish return",
+       "x": 46,
+       "y": 22,
+       "width": 16,
+       "depth": 12
+      }
+     ]
+    }
+   ],
+   "architecture": "Light stucco, basalt plinths, shaded roof overhangs, louvered verandas, native windbreaks. Low-rise administrative campus and training fields.",
+   "entry": {
+    "id": "ENTRY-MIL-04",
+    "building_id": "MIL-04",
+    "path_id": "MIL-W1",
+    "points": [
+     [
+      -858,
+      515.0
+     ],
+     [
+      -840.0,
+      515.0
+     ]
+    ],
+    "width_m": 2
+   }
+  },
+  {
+   "id": "MIL-05",
+   "campus": "MIL",
+   "name": "Training and Fitness Hall",
+   "x": -820,
+   "y": 490,
+   "w": 72,
+   "h": 44,
+   "floors": 1,
+   "beds": 0,
+   "purpose": "Supervised training and qualification anchors",
+   "object_types": "Training stations; gym equipment; seating",
+   "floorplans": [
+    {
+     "floor": 0,
+     "clear_height_m": 4,
+     "rooms": [
+      {
+       "name": "Indoor physical training",
+       "x": 0,
+       "y": 0,
+       "width": 48,
+       "depth": 24
+      },
+      {
+       "name": "Classroom",
+       "x": 48,
+       "y": 0,
+       "width": 24,
+       "depth": 24
+      },
+      {
+       "name": "Circulation",
+       "x": 0,
+       "y": 24,
+       "width": 72,
+       "depth": 8
+      },
+      {
+       "name": "Exercise briefing",
+       "x": 0,
+       "y": 32,
+       "width": 24,
+       "depth": 12
+      },
+      {
+       "name": "Equipment return",
+       "x": 24,
+       "y": 32,
+       "width": 24,
+       "depth": 12
+      },
+      {
+       "name": "Washroom",
+       "x": 48,
+       "y": 32,
+       "width": 24,
+       "depth": 12
+      }
+     ]
+    }
+   ],
+   "architecture": "Light stucco, basalt plinths, shaded roof overhangs, louvered verandas, native windbreaks. Low-rise administrative campus and training fields.",
+   "entry": {
+    "id": "ENTRY-MIL-05",
+    "building_id": "MIL-05",
+    "path_id": "MIL-W2",
+    "points": [
+     [
+      -784.0,
+      490
+     ],
+     [
+      -784.0,
+      475.0
+     ]
+    ],
+    "width_m": 2
+   }
+  },
+  {
+   "id": "MIL-06",
+   "campus": "MIL",
+   "name": "Equipment Issue and Maintenance",
+   "x": -1090,
+   "y": 360,
+   "w": 58,
+   "h": 40,
+   "floors": 1,
+   "beds": 0,
+   "purpose": "Canonical equipment issue, return, inspection and funded repair",
+   "object_types": "Equipment lockers; inventory workstation; maintenance anchor",
+   "floorplans": [
+    {
+     "floor": 0,
+     "clear_height_m": 3,
+     "rooms": [
+      {
+       "name": "Authorized issue counter",
+       "x": 0,
+       "y": 0,
+       "width": 28,
+       "depth": 16
+      },
+      {
+       "name": "Inventory processing",
+       "x": 28,
+       "y": 0,
+       "width": 30,
+       "depth": 16
+      },
+      {
+       "name": "Circulation",
+       "x": 0,
+       "y": 16,
+       "width": 58,
+       "depth": 8
+      },
+      {
+       "name": "Equipment storage",
+       "x": 0,
+       "y": 24,
+       "width": 34,
+       "depth": 16
+      },
+      {
+       "name": "Inspection and repair",
+       "x": 34,
+       "y": 24,
+       "width": 24,
+       "depth": 16
+      }
+     ]
+    }
+   ],
+   "architecture": "Light stucco, basalt plinths, shaded roof overhangs, louvered verandas, native windbreaks. Low-rise administrative campus and training fields.",
+   "entry": {
+    "id": "ENTRY-MIL-06",
+    "building_id": "MIL-06",
+    "path_id": "MIL-W3",
+    "points": [
+     [
+      -1061.0,
+      360
+     ],
+     [
+      -1061.0,
+      345.0
+     ]
+    ],
+    "width_m": 2
+   }
+  },
+  {
+   "id": "MIL-07",
+   "campus": "MIL",
+   "name": "Supply Depot",
+   "x": -1010,
+   "y": 360,
+   "w": 76,
+   "h": 46,
+   "floors": 1,
+   "beds": 0,
+   "purpose": "Actual supply manifests and funded delivery tasks",
+   "object_types": "Receiving; grid storage; dispatch workstation",
+   "floorplans": [
+    {
+     "floor": 0,
+     "clear_height_m": 3,
+     "rooms": [
+      {
+       "name": "Receiving and dispatch",
+       "x": 0,
+       "y": 0,
+       "width": 34,
+       "depth": 20
+      },
+      {
+       "name": "Storage hall",
+       "x": 34,
+       "y": 0,
+       "width": 42,
+       "depth": 20
+      },
+      {
+       "name": "Circulation",
+       "x": 0,
+       "y": 20,
+       "width": 76,
+       "depth": 8
+      },
+      {
+       "name": "Supply staging",
+       "x": 0,
+       "y": 28,
+       "width": 44,
+       "depth": 18
+      },
+      {
+       "name": "Inventory office",
+       "x": 44,
+       "y": 28,
+       "width": 20,
+       "depth": 18
+      },
+      {
+       "name": "Utility",
+       "x": 64,
+       "y": 28,
+       "width": 12,
+       "depth": 18
+      }
+     ]
+    }
+   ],
+   "architecture": "Light stucco, basalt plinths, shaded roof overhangs, louvered verandas, native windbreaks. Low-rise administrative campus and training fields.",
+   "entry": {
+    "id": "ENTRY-MIL-07",
+    "building_id": "MIL-07",
+    "path_id": "MIL-W3",
+    "points": [
+     [
+      -972.0,
+      360
+     ],
+     [
+      -972.0,
+      345.0
+     ]
+    ],
+    "width_m": 2
+   }
+  },
+  {
+   "id": "MIL-08",
+   "campus": "MIL",
+   "name": "Medical and Welfare Center",
+   "x": -910,
+   "y": 360,
+   "w": 56,
+   "h": 36,
+   "floors": 1,
+   "beds": 0,
+   "purpose": "Routine welfare and authorized medical care",
+   "object_types": "Beds; treatment anchor; supplies",
+   "floorplans": [
+    {
+     "floor": 0,
+     "clear_height_m": 3,
+     "rooms": [
+      {
+       "name": "Reception",
+       "x": 0,
+       "y": 0,
+       "width": 20,
+       "depth": 12
+      },
+      {
+       "name": "Consultation",
+       "x": 20,
+       "y": 0,
+       "width": 20,
+       "depth": 12
+      },
+      {
+       "name": "Staff",
+       "x": 40,
+       "y": 0,
+       "width": 16,
+       "depth": 12
+      },
+      {
+       "name": "Circulation",
+       "x": 0,
+       "y": 12,
+       "width": 56,
+       "depth": 8
+      },
+      {
+       "name": "Treatment and recovery",
+       "x": 0,
+       "y": 20,
+       "width": 32,
+       "depth": 16
+      },
+      {
+       "name": "Supplies",
+       "x": 32,
+       "y": 20,
+       "width": 12,
+       "depth": 16
+      },
+      {
+       "name": "Support",
+       "x": 44,
+       "y": 20,
+       "width": 12,
+       "depth": 16
+      }
+     ]
+    }
+   ],
+   "architecture": "Light stucco, basalt plinths, shaded roof overhangs, louvered verandas, native windbreaks. Low-rise administrative campus and training fields.",
+   "entry": {
+    "id": "ENTRY-MIL-08",
+    "building_id": "MIL-08",
+    "path_id": "MIL-W1",
+    "points": [
+     [
+      -854,
+      378.0
+     ],
+     [
+      -840.0,
+      378.0
+     ]
+    ],
+    "width_m": 2
+   }
+  },
+  {
+   "id": "MIL-09",
+   "campus": "MIL",
+   "name": "Facilities Workshop",
+   "x": -820,
+   "y": 360,
+   "w": 62,
+   "h": 38,
+   "floors": 1,
+   "beds": 0,
+   "purpose": "Facilities maintenance and grounds work",
+   "object_types": "Repair bench; supply storage",
+   "floorplans": [
+    {
+     "floor": 0,
+     "clear_height_m": 3,
+     "rooms": [
+      {
+       "name": "Maintenance shop",
+       "x": 0,
+       "y": 0,
+       "width": 38,
+       "depth": 18
+      },
+      {
+       "name": "Materials storage",
+       "x": 38,
+       "y": 0,
+       "width": 24,
+       "depth": 18
+      },
+      {
+       "name": "Circulation",
+       "x": 0,
+       "y": 18,
+       "width": 62,
+       "depth": 8
+      },
+      {
+       "name": "Utility and grounds office",
+       "x": 0,
+       "y": 26,
+       "width": 32,
+       "depth": 12
+      },
+      {
+       "name": "Equipment return",
+       "x": 32,
+       "y": 26,
+       "width": 30,
+       "depth": 12
+      }
+     ]
+    }
+   ],
+   "architecture": "Light stucco, basalt plinths, shaded roof overhangs, louvered verandas, native windbreaks. Low-rise administrative campus and training fields.",
+   "entry": {
+    "id": "ENTRY-MIL-09",
+    "building_id": "MIL-09",
+    "path_id": "MIL-W3",
+    "points": [
+     [
+      -789.0,
+      360
+     ],
+     [
+      -789.0,
+      345.0
+     ]
+    ],
+    "width_m": 2
+   }
+  },
+  {
+   "id": "MIL-10",
+   "campus": "MIL",
+   "name": "Community Emergency Training Center",
+   "x": -730,
+   "y": 360,
+   "w": 70,
+   "h": 40,
+   "floors": 1,
+   "beds": 0,
+   "purpose": "Public assistance training and funded incident response exercises",
+   "object_types": "Training anchors; duty workstation",
+   "floorplans": [
+    {
+     "floor": 0,
+     "clear_height_m": 4,
+     "rooms": [
+      {
+       "name": "Classroom",
+       "x": 0,
+       "y": 0,
+       "width": 36,
+       "depth": 16
+      },
+      {
+       "name": "Briefing",
+       "x": 36,
+       "y": 0,
+       "width": 34,
+       "depth": 16
+      },
+      {
+       "name": "Circulation",
+       "x": 0,
+       "y": 16,
+       "width": 70,
+       "depth": 8
+      },
+      {
+       "name": "Emergency assistance practice",
+       "x": 0,
+       "y": 24,
+       "width": 46,
+       "depth": 16
+      },
+      {
+       "name": "Equipment staging",
+       "x": 46,
+       "y": 24,
+       "width": 24,
+       "depth": 16
+      }
+     ]
+    }
+   ],
+   "architecture": "Light stucco, basalt plinths, shaded roof overhangs, louvered verandas, native windbreaks. Low-rise administrative campus and training fields.",
+   "entry": {
+    "id": "ENTRY-MIL-10",
+    "building_id": "MIL-10",
+    "path_id": "MIL-W3",
+    "points": [
+     [
+      -695.0,
+      360
+     ],
+     [
+      -695.0,
+      345.0
+     ]
+    ],
+    "width_m": 2
+   }
+  },
+  {
+   "id": "PR-01",
+   "campus": "PRISON",
+   "name": "Reception and Administration",
+   "x": -1080,
+   "y": 55,
+   "w": 92,
+   "h": 44,
+   "floors": 1,
+   "beds": 0,
+   "purpose": "Intake, custody commit, public reception, discharge and reclaim",
+   "object_types": "Booking desk; authorized reclaim storage; administrative workstation",
+   "floorplans": [
+    {
+     "floor": 0,
+     "clear_height_m": 3,
+     "rooms": [
+      {
+       "name": "Visitor and reception hall",
+       "x": 0,
+       "y": 0,
+       "width": 36,
+       "depth": 16
+      },
+      {
+       "name": "Booking interaction zone",
+       "x": 36,
+       "y": 0,
+       "width": 32,
+       "depth": 16
+      },
+      {
+       "name": "Records office",
+       "x": 68,
+       "y": 0,
+       "width": 24,
+       "depth": 16
+      },
+      {
+       "name": "Internal circulation",
+       "x": 0,
+       "y": 16,
+       "width": 92,
+       "depth": 8
+      },
+      {
+       "name": "Discharge and reclaim",
+       "x": 0,
+       "y": 24,
+       "width": 36,
+       "depth": 20
+      },
+      {
+       "name": "Staff workroom",
+       "x": 36,
+       "y": 24,
+       "width": 32,
+       "depth": 20
+      },
+      {
+       "name": "Support",
+       "x": 68,
+       "y": 24,
+       "width": 24,
+       "depth": 20
+      }
+     ]
+    }
+   ],
+   "architecture": "Light concrete and masonry, durable breezeways, covered institutional walks, low landscaped courtyards, corrosion-resistant roofs and sheltered public visitor forecourt. Fictional correctional campus.",
+   "entry": {
+    "id": "ENTRY-PR-01",
+    "building_id": "PR-01",
+    "path_id": "PRISON-W1",
+    "points": [
+     [
+      -1034.0,
+      55
+     ],
+     [
+      -1034.0,
+      45.0
+     ]
+    ],
+    "width_m": 2
+   }
+  },
+  {
+   "id": "PR-02",
+   "campus": "PRISON",
+   "name": "Resident Housing A",
+   "x": -1080,
+   "y": -65,
+   "w": 88,
+   "h": 86,
+   "floors": 1,
+   "beds": 24,
+   "purpose": "24 assigned sleeping spaces, dayroom, rest and routine",
+   "object_types": "Beds; hygiene; seating; authorized storage",
+   "floorplans": [
+    {
+     "floor": 0,
+     "clear_height_m": 3,
+     "rooms": [
+      {
+       "name": "Housing cluster A1 \u2014 12 beds",
+       "x": 0,
+       "y": 0,
+       "width": 40,
+       "depth": 30
+      },
+      {
+       "name": "Shared sanitation",
+       "x": 40,
+       "y": 0,
+       "width": 8,
+       "depth": 30
+      },
+      {
+       "name": "Housing cluster A2 \u2014 12 beds",
+       "x": 48,
+       "y": 0,
+       "width": 40,
+       "depth": 30
+      },
+      {
+       "name": "Common circulation and shared rest",
+       "x": 0,
+       "y": 30,
+       "width": 88,
+       "depth": 12
+      },
+      {
+       "name": "Dayroom and seating",
+       "x": 0,
+       "y": 42,
+       "width": 44,
+       "depth": 24
+      },
+      {
+       "name": "Activity / reading area",
+       "x": 44,
+       "y": 42,
+       "width": 44,
+       "depth": 24
+      },
+      {
+       "name": "Quiet room",
+       "x": 0,
+       "y": 66,
+       "width": 28,
+       "depth": 20
+      },
+      {
+       "name": "Washroom and hygiene",
+       "x": 28,
+       "y": 66,
+       "width": 28,
+       "depth": 20
+      },
+      {
+       "name": "Support and circulation",
+       "x": 56,
+       "y": 66,
+       "width": 32,
+       "depth": 20
+      }
+     ]
+    }
+   ],
+   "architecture": "Light concrete and masonry, durable breezeways, covered institutional walks, low landscaped courtyards, corrosion-resistant roofs and sheltered public visitor forecourt. Fictional correctional campus.",
+   "entry": {
+    "id": "ENTRY-PR-02",
+    "building_id": "PR-02",
+    "path_id": "PRISON-W1",
+    "points": [
+     [
+      -1080,
+      -22.0
+     ],
+     [
+      -1090.0,
+      -22.0
+     ]
+    ],
+    "width_m": 2
+   }
+  },
+  {
+   "id": "PR-03",
+   "campus": "PRISON",
+   "name": "Resident Housing B",
+   "x": -960,
+   "y": -65,
+   "w": 88,
+   "h": 86,
+   "floors": 1,
+   "beds": 24,
+   "purpose": "24 assigned sleeping spaces, dayroom and routine",
+   "object_types": "Beds; hygiene; seating; authorized storage",
+   "floorplans": [
+    {
+     "floor": 0,
+     "clear_height_m": 3,
+     "rooms": [
+      {
+       "name": "Housing cluster B1 \u2014 12 beds",
+       "x": 0,
+       "y": 0,
+       "width": 40,
+       "depth": 30
+      },
+      {
+       "name": "Shared sanitation",
+       "x": 40,
+       "y": 0,
+       "width": 8,
+       "depth": 30
+      },
+      {
+       "name": "Housing cluster B2 \u2014 12 beds",
+       "x": 48,
+       "y": 0,
+       "width": 40,
+       "depth": 30
+      },
+      {
+       "name": "Common circulation and shared rest",
+       "x": 0,
+       "y": 30,
+       "width": 88,
+       "depth": 12
+      },
+      {
+       "name": "Dayroom and seating",
+       "x": 0,
+       "y": 42,
+       "width": 44,
+       "depth": 24
+      },
+      {
+       "name": "Activity / reading area",
+       "x": 44,
+       "y": 42,
+       "width": 44,
+       "depth": 24
+      },
+      {
+       "name": "Quiet room",
+       "x": 0,
+       "y": 66,
+       "width": 28,
+       "depth": 20
+      },
+      {
+       "name": "Washroom and hygiene",
+       "x": 28,
+       "y": 66,
+       "width": 28,
+       "depth": 20
+      },
+      {
+       "name": "Support and circulation",
+       "x": 56,
+       "y": 66,
+       "width": 32,
+       "depth": 20
+      }
+     ]
+    }
+   ],
+   "architecture": "Light concrete and masonry, durable breezeways, covered institutional walks, low landscaped courtyards, corrosion-resistant roofs and sheltered public visitor forecourt. Fictional correctional campus.",
+   "entry": {
+    "id": "ENTRY-PR-03",
+    "building_id": "PR-03",
+    "path_id": "PRISON-W2",
+    "points": [
+     [
+      -916.0,
+      -65
+     ],
+     [
+      -916.0,
+      -75.0
+     ]
+    ],
+    "width_m": 2
+   }
+  },
+  {
+   "id": "PR-04",
+   "campus": "PRISON",
+   "name": "Health and Wellbeing Center",
+   "x": -960,
+   "y": 55,
+   "w": 88,
+   "h": 44,
+   "floors": 1,
+   "beds": 0,
+   "purpose": "Funded infirmary, recovery and welfare",
+   "object_types": "Recovery beds; treatment; supplies",
+   "floorplans": [
+    {
+     "floor": 0,
+     "clear_height_m": 3,
+     "rooms": [
+      {
+       "name": "Medical reception",
+       "x": 0,
+       "y": 0,
+       "width": 28,
+       "depth": 16
+      },
+      {
+       "name": "Consultation / treatment",
+       "x": 28,
+       "y": 0,
+       "width": 36,
+       "depth": 16
+      },
+      {
+       "name": "Staff support",
+       "x": 64,
+       "y": 0,
+       "width": 24,
+       "depth": 16
+      },
+      {
+       "name": "Circulation",
+       "x": 0,
+       "y": 16,
+       "width": 88,
+       "depth": 8
+      },
+      {
+       "name": "Recovery and observation",
+       "x": 0,
+       "y": 24,
+       "width": 44,
+       "depth": 20
+      },
+      {
+       "name": "Clinical supplies",
+       "x": 44,
+       "y": 24,
+       "width": 20,
+       "depth": 20
+      },
+      {
+       "name": "Wellbeing room",
+       "x": 64,
+       "y": 24,
+       "width": 24,
+       "depth": 20
+      }
+     ]
+    }
+   ],
+   "architecture": "Light concrete and masonry, durable breezeways, covered institutional walks, low landscaped courtyards, corrosion-resistant roofs and sheltered public visitor forecourt. Fictional correctional campus.",
+   "entry": {
+    "id": "ENTRY-PR-04",
+    "building_id": "PR-04",
+    "path_id": "PRISON-W1",
+    "points": [
+     [
+      -960,
+      77.0
+     ],
+     [
+      -975.0,
+      45.0
+     ]
+    ],
+    "width_m": 2
+   }
+  },
+  {
+   "id": "PR-05",
+   "campus": "PRISON",
+   "name": "Food Service and Dining",
+   "x": -1080,
+   "y": -160,
+   "w": 88,
+   "h": 72,
+   "floors": 1,
+   "beds": 0,
+   "purpose": "Institutional meals and Tray Rush",
+   "object_types": "Tray Rush; meal requisitions; seating; bins",
+   "floorplans": [
+    {
+     "floor": 0,
+     "clear_height_m": 3,
+     "rooms": [
+      {
+       "name": "Dining hall",
+       "x": 0,
+       "y": 0,
+       "width": 54,
+       "depth": 28
+      },
+      {
+       "name": "Meal service",
+       "x": 54,
+       "y": 0,
+       "width": 34,
+       "depth": 28
+      },
+      {
+       "name": "Circulation",
+       "x": 0,
+       "y": 28,
+       "width": 88,
+       "depth": 8
+      },
+      {
+       "name": "Kitchen / Tray Rush",
+       "x": 0,
+       "y": 36,
+       "width": 44,
+       "depth": 24
+      },
+      {
+       "name": "Meal stock",
+       "x": 44,
+       "y": 36,
+       "width": 24,
+       "depth": 24
+      },
+      {
+       "name": "Dish return",
+       "x": 68,
+       "y": 36,
+       "width": 20,
+       "depth": 24
+      },
+      {
+       "name": "Cleaning and support",
+       "x": 0,
+       "y": 60,
+       "width": 44,
+       "depth": 12
+      },
+      {
+       "name": "Staff work area",
+       "x": 44,
+       "y": 60,
+       "width": 44,
+       "depth": 12
+      }
+     ]
+    }
+   ],
+   "architecture": "Light concrete and masonry, durable breezeways, covered institutional walks, low landscaped courtyards, corrosion-resistant roofs and sheltered public visitor forecourt. Fictional correctional campus.",
+   "entry": {
+    "id": "ENTRY-PR-05",
+    "building_id": "PR-05",
+    "path_id": "PRISON-W3",
+    "points": [
+     [
+      -1036.0,
+      -160
+     ],
+     [
+      -1036.0,
+      -170.0
+     ]
+    ],
+    "width_m": 2
+   }
+  },
+  {
+   "id": "PR-06",
+   "campus": "PRISON",
+   "name": "Laundry and Custodial Work",
+   "x": -960,
+   "y": -160,
+   "w": 88,
+   "h": 72,
+   "floors": 1,
+   "beds": 0,
+   "purpose": "Spin Cycle and indoor Clean Sweep, linen and supplies",
+   "object_types": "3 washer; 3 dryer authoring slots; folding/dispatch; bin; cleaning anchors",
+   "floorplans": [
+    {
+     "floor": 0,
+     "clear_height_m": 3,
+     "rooms": [
+      {
+       "name": "Laundry / Spin Cycle",
+       "x": 0,
+       "y": 0,
+       "width": 48,
+       "depth": 24
+      },
+      {
+       "name": "Clean linen staging",
+       "x": 48,
+       "y": 0,
+       "width": 40,
+       "depth": 24
+      },
+      {
+       "name": "Circulation",
+       "x": 0,
+       "y": 24,
+       "width": 88,
+       "depth": 8
+      },
+      {
+       "name": "Janitorial store and issue",
+       "x": 0,
+       "y": 32,
+       "width": 36,
+       "depth": 24
+      },
+      {
+       "name": "Clean Sweep interior zone",
+       "x": 36,
+       "y": 32,
+       "width": 52,
+       "depth": 24
+      },
+      {
+       "name": "Staff workspace",
+       "x": 0,
+       "y": 56,
+       "width": 44,
+       "depth": 16
+      },
+      {
+       "name": "Reclaim support inventory",
+       "x": 44,
+       "y": 56,
+       "width": 44,
+       "depth": 16
+      }
+     ]
+    }
+   ],
+   "architecture": "Light concrete and masonry, durable breezeways, covered institutional walks, low landscaped courtyards, corrosion-resistant roofs and sheltered public visitor forecourt. Fictional correctional campus.",
+   "entry": {
+    "id": "ENTRY-PR-06",
+    "building_id": "PR-06",
+    "path_id": "PRISON-W3",
+    "points": [
+     [
+      -916.0,
+      -160
+     ],
+     [
+      -916.0,
+      -170.0
+     ]
+    ],
+    "width_m": 2
+   }
+  },
+  {
+   "id": "PR-07",
+   "campus": "PRISON",
+   "name": "Learning and Recreation Hall",
+   "x": -1080,
+   "y": -230,
+   "w": 100,
+   "h": 48,
+   "floors": 1,
+   "beds": 0,
+   "purpose": "Indoor exercise and purposeful recreation",
+   "object_types": "Seating; recreation equipment; books",
+   "floorplans": [
+    {
+     "floor": 0,
+     "clear_height_m": 3,
+     "rooms": [
+      {
+       "name": "Indoor activity room",
+       "x": 0,
+       "y": 0,
+       "width": 60,
+       "depth": 24
+      },
+      {
+       "name": "Education / library room",
+       "x": 60,
+       "y": 0,
+       "width": 40,
+       "depth": 24
+      },
+      {
+       "name": "Circulation",
+       "x": 0,
+       "y": 24,
+       "width": 100,
+       "depth": 8
+      },
+      {
+       "name": "Community program room",
+       "x": 0,
+       "y": 32,
+       "width": 44,
+       "depth": 16
+      },
+      {
+       "name": "Hygiene",
+       "x": 44,
+       "y": 32,
+       "width": 20,
+       "depth": 16
+      },
+      {
+       "name": "Storage and staff",
+       "x": 64,
+       "y": 32,
+       "width": 36,
+       "depth": 16
+      }
+     ]
+    }
+   ],
+   "architecture": "Light concrete and masonry, durable breezeways, covered institutional walks, low landscaped courtyards, corrosion-resistant roofs and sheltered public visitor forecourt. Fictional correctional campus.",
+   "entry": {
+    "id": "ENTRY-PR-07",
+    "building_id": "PR-07",
+    "path_id": "PRISON-W1",
+    "points": [
+     [
+      -980,
+      -206.0
+     ],
+     [
+      -975.0,
+      -206.0
+     ]
+    ],
+    "width_m": 2
+   }
+  },
+  {
+   "id": "PR-08",
+   "campus": "PRISON",
+   "name": "Operations and Facilities",
+   "x": -955,
+   "y": -230,
+   "w": 83,
+   "h": 48,
+   "floors": 1,
+   "beds": 0,
+   "purpose": "Funded maintenance and authorized staff support",
+   "object_types": "Service workspace; storage",
+   "floorplans": [
+    {
+     "floor": 0,
+     "clear_height_m": 3,
+     "rooms": [
+      {
+       "name": "Maintenance and utility",
+       "x": 0,
+       "y": 0,
+       "width": 45,
+       "depth": 24
+      },
+      {
+       "name": "Authorized staff area",
+       "x": 45,
+       "y": 0,
+       "width": 38,
+       "depth": 24
+      },
+      {
+       "name": "Circulation",
+       "x": 0,
+       "y": 24,
+       "width": 83,
+       "depth": 8
+      },
+      {
+       "name": "Facilities stock",
+       "x": 0,
+       "y": 32,
+       "width": 43,
+       "depth": 16
+      },
+      {
+       "name": "Administrative support",
+       "x": 43,
+       "y": 32,
+       "width": 40,
+       "depth": 16
+      }
+     ]
+    }
+   ],
+   "architecture": "Light concrete and masonry, durable breezeways, covered institutional walks, low landscaped courtyards, corrosion-resistant roofs and sheltered public visitor forecourt. Fictional correctional campus.",
+   "entry": {
+    "id": "ENTRY-PR-08",
+    "building_id": "PR-08",
+    "path_id": "PRISON-W3",
+    "points": [
+     [
+      -913.5,
+      -182
+     ],
+     [
+      -913.5,
+      -170.0
+     ]
+    ],
+    "width_m": 2
+   }
+  }
+ ],
+ "grounds": [
+  {
+   "id": "MIL-G01",
+   "campus": "MIL",
+   "name": "Parade and assembly green",
+   "x": -1096,
+   "y": 665,
+   "w": 420,
+   "h": 32,
+   "purpose": "Ceremonial assembly and funded training"
+  },
+  {
+   "id": "MIL-G02",
+   "campus": "MIL",
+   "name": "Outdoor exercise grounds",
+   "x": -1090,
+   "y": 244,
+   "w": 220,
+   "h": 90,
+   "purpose": "Supervised fitness and training"
+  },
+  {
+   "id": "MIL-G03",
+   "campus": "MIL",
+   "name": "Emergency assistance practice field",
+   "x": -848,
+   "y": 244,
+   "w": 188,
+   "h": 90,
+   "purpose": "Scenario exercises and crew coordination"
+  },
+  {
+   "id": "MIL-G04",
+   "campus": "MIL",
+   "name": "Shaded commons garden",
+   "x": -850,
+   "y": 560,
+   "w": 190,
+   "h": 70,
+   "purpose": "Seating, canopy trees, rain gardens"
+  },
+  {
+   "id": "MIL-G05",
+   "campus": "MIL",
+   "name": "Receiving apron",
+   "x": -1012,
+   "y": 418,
+   "w": 80,
+   "h": 50,
+   "purpose": "Supply staging, pedestrian circulation"
+  },
+  {
+   "id": "PR-G01",
+   "campus": "PRISON",
+   "name": "Visitor forecourt",
+   "x": -1080,
+   "y": 112,
+   "w": 208,
+   "h": 23,
+   "purpose": "Sheltered public forecourt and landscaping"
+  },
+  {
+   "id": "PR-G02",
+   "campus": "PRISON",
+   "name": "Outdoor recreation court",
+   "x": -1078,
+   "y": 25,
+   "w": 206,
+   "h": 22,
+   "purpose": "Permitted exercise and fresh air"
+  },
+  {
+   "id": "PR-G03",
+   "campus": "PRISON",
+   "name": "Outdoor Clean Sweep courtyard",
+   "x": -1078,
+   "y": -180,
+   "w": 206,
+   "h": 14,
+   "purpose": "Second authored cleaning zone"
+  },
+  {
+   "id": "PR-G04",
+   "campus": "PRISON",
+   "name": "Inner garden promenade",
+   "x": -986,
+   "y": -66,
+   "w": 20,
+   "h": 86,
+   "purpose": "Shaded internal movement and landscape"
+  }
+ ],
+ "walks": [
+  {
+   "id": "MIL-W1",
+   "campus": "MIL",
+   "name": "Fort Walk",
+   "width_m": 6,
+   "points": [
+    [
+     -1120,
+     680
+    ],
+    [
+     -1108,
+     680
+    ],
+    [
+     -1108,
+     320
+    ],
+    [
+     -840,
+     320
+    ],
+    [
+     -840,
+     650
+    ],
+    [
+     -640,
+     650
+    ]
+   ]
+  },
+  {
+   "id": "MIL-W2",
+   "campus": "MIL",
+   "name": "Barracks Walk",
+   "width_m": 5,
+   "points": [
+    [
+     -1108,
+     475
+    ],
+    [
+     -640,
+     475
+    ]
+   ]
+  },
+  {
+   "id": "MIL-W3",
+   "campus": "MIL",
+   "name": "Service Walk",
+   "width_m": 5,
+   "points": [
+    [
+     -1108,
+     345
+    ],
+    [
+     -640,
+     345
+    ]
+   ]
+  },
+  {
+   "id": "PRISON-W1",
+   "campus": "PRISON",
+   "name": "Campus Commons Walk",
+   "width_m": 4,
+   "points": [
+    [
+     -1100,
+     -100
+    ],
+    [
+     -1090,
+     -100
+    ],
+    [
+     -1090,
+     45
+    ],
+    [
+     -975,
+     45
+    ],
+    [
+     -975,
+     -235
+    ]
+   ]
+  },
+  {
+   "id": "PRISON-W2",
+   "campus": "PRISON",
+   "name": "Program Walk",
+   "width_m": 4,
+   "points": [
+    [
+     -1090,
+     -75
+    ],
+    [
+     -860,
+     -75
+    ]
+   ]
+  },
+  {
+   "id": "PRISON-W3",
+   "campus": "PRISON",
+   "name": "Activity Walk",
+   "width_m": 4,
+   "points": [
+    [
+     -1090,
+     -170
+    ],
+    [
+     -860,
+     -170
+    ]
+   ]
+  }
+ ]
+}

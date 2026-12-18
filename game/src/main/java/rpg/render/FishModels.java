@@ -88,6 +88,14 @@ final class FishModels {
         b.rgb(0, 0.02f, -0.46f, 0.11f, 0.06f, 0.06f, k.back);   // the broad flat head
     }
 
+    static float[] lowerJaw() {
+        Meshes.Boxes jaw = new Meshes.Boxes();
+        jaw.rgb(0,-.01f,-.066f,.094f,.024f,.139f,0xCBD3CF);
+        jaw.rgb(0,.004f,-.067f,.076f,.009f,.122f,0x622B32);
+        for (int s : new int[]{-1,1}) for (int i=0;i<5;i++)
+            jaw.rgb(s*.035f,.013f,-.035f-.02f*i,.009f,.016f,.009f,0xF2EFDA);
+        return jaw.vertices();
+    }
     private static void shark(Meshes.Boxes b, Meshes.Boxes t, FishKind k, float hinge) {
         int n = 10;
         for (int i = 0; i < n; i++) {

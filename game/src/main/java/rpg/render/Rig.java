@@ -73,8 +73,10 @@ public final class Rig {
         float pray, talk, rest; int restStyle;
         /** (Arrests) the body in a hold, sprung: lean, twist, roll and crouch, each with its velocity (a slam overshoots and settles). */
         final float[] holdPos = new float[4], holdVel = new float[4]; int holdStyle = -1; double holdAt;
+        final float[][] freeWrist = new float[2][], wristLead = new float[2][];
+        final float[][] gripTarget = new float[2][];
         /** Down on the knees (0..1): the shins laid flat behind, the knees on the ground under the hips - not a squat. */
-        float kneelDown;
+        final float[] kneelDown = new float[2], kneelBrace = new float[2];
         /** (dark.life.Ems) Kneeling over a patient, hands on them (0..1). */
         float tend;
         /** (0.4.0) the head's answer to a blow this frame: nodded (+ down, - thrown back) and tipped aside. */
@@ -171,6 +173,7 @@ public final class Rig {
             st.lastVx = vx; st.lastVz = vz;
             st.svx = rvx; st.svz = rvz; vx = rvx; vz = rvz;
             st.lastYaw = yaw; st.turnRate = 0;
+            st.freeWrist[0] = st.freeWrist[1] = st.wristLead[0] = st.wristLead[1] = null;
             st.init = true;
         }
         st.lastX = a.x; st.lastZ = a.z;
@@ -260,7 +263,12 @@ public final class Rig {
         // a walk from standing begins with a step: the foot that will be left behind first (the one further back along the
         // way the body sets off, or the right) lifts at once, while the other takes the weight - never both planted while
         // the body moves off over them
-        if (walking && !wasWalking && st.stance[0] && st.stance[1]) {
+        if (walking && !wasWalking && st.stance[0] != st.stance[1]) {
+            // A shuffle already in flight becomes the first stride. Restarting
+            // the clock in stance would teleport that ankle straight to contact.
+            int moving = st.stance[0] ? 1 : 0;
+            st.phase = (beta + st.swing[moving] * (1 - beta) + moving * .5f) % 1;
+        } else if (walking && !wasWalking && st.stance[0] && st.stance[1]) {
             float z0 = toFigure(a, st.foot[0][0], st.foot[0][1], st.foot[0][2])[2], z1 = toFigure(a, st.foot[1][0], st.foot[1][1], st.foot[1][2])[2];
             float back0 = z0 * -st.dz, back1 = z1 * -st.dz;
             st.phase = back1 > back0 + 0.3f ? (beta + 0.5f - 0.02f) % 1f : beta - 0.02f;
@@ -278,8 +286,11 @@ public final class Rig {
                     boolean own = !walking;
                     float t = own ? st.swing[k] + dt / Math.max(0.12f, st.swingTime[k]) : (ph - beta) / (1 - beta);
                     if (!own && t < st.swing[k] - 0.5f) t = 1;   // the cycle wrapped: the step is done
-                    stepTarget(a, st, k, hipX, Math.max(0, 1 - t) * st.swingTime[k], stanceTime, vx, vz);
-                    capStep(a, st, k, hipX, reachHalf * (1.25f + 0.9f * runF), vx * Math.max(0, 1 - t) * st.swingTime[k], vz * Math.max(0, 1 - t) * st.swingTime[k]);
+                    // Recompute time to contact as cadence rises. The first slow
+                    // step otherwise projects the ankle far past the moving hip.
+                    float remaining = Math.max(0, 1 - t) * (own ? st.swingTime[k] : swingTime);
+                    stepTarget(a, st, k, hipX, remaining, stanceTime, vx, vz);
+                    capStep(a, st, k, hipX, reachHalf * (1.25f + 0.9f * runF), vx * remaining, vz * remaining);
                     if (t >= 1 || !own && ph < beta) plant(a, st, k);
                     else st.swing[k] = t;
                 }
@@ -327,7 +338,9 @@ public final class Rig {
         // read as a lunge)
         // (0.2.0, gamefixes: the sprint still bounded - the trailing leg kicked out straight and low) a sprinter's heel
         // comes right up under the seat as the foot leaves the ground and is carried through high and tight, not trailed
-        float lift = (1.3f + 4.6f * runF + 6.0f * sprintF) * Math.max(0.55f, st.amp);
+        // Heel lift and forward drive overlap. Keep their sum below the hip
+        // through mid-swing so the shin cannot fold through the thigh.
+        float lift = (1.3f + 4.6f * runF + 1.5f * sprintF) * Math.max(0.55f, st.amp);
         float sd = Math.max(1e-3f, speed), tdx = vx / sd, tdz = vz / sd;
         for (int k = 0; k < 2; k++) {
             float wx, wy, wz;
@@ -339,10 +352,12 @@ public final class Rig {
                 float kick = runF * (2.2f - 1.4f * sprintF) * Body.PX * (float) Math.sin(Math.PI * Math.min(1, t * 1.7f)) * (1 - t);
                 wx = st.from[k][0] + (st.to[k][0] - st.from[k][0]) * er - tdx * kick;
                 wz = st.from[k][2] + (st.to[k][2] - st.from[k][2]) * er - tdz * kick;
-                float arc = (float) Math.sin(Math.PI * Math.pow(t, 1 - 0.55f * runF));
+                // Heel clears early, then the knee opens into a soft landing.
+                float arc = (float) Math.sin(Math.PI * (t + (.46f + .32f * runF) * t * (1 - t)));
+                arc *= 1 - (1 - runF) * (1 - arc) * .55f;
                 // (0.3.0) the knee drives up through the front of the swing (a runner's thigh near level), then the foot
                 // comes down under the hips rather than reaching out in front of them
-                float drive = runF * (1.8f + 2.2f * sprintF) * (float) Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.35f) / 0.55f))));
+                float drive = runF * (1.8f + .5f * sprintF) * (float) Math.sin(Math.PI * smooth(clamp01((t - .35f) / .55f)));
                 wy = st.from[k][1] + (st.to[k][1] - st.from[k][1]) * e + (lift * arc + drive) * Body.PX;
                 st.foot[k][0] = wx; st.foot[k][1] = wy; st.foot[k][2] = wz;
             }
@@ -753,7 +768,10 @@ public final class Rig {
             want = Math.min(want, (float) Math.sqrt(L * L - hd * hd) + foot[k][1]);
         }
         // the weight goes over the standing foot
-        if (planted == 1) sway = st.stance[0] ? 0.55f : -0.55f;
+        if (planted == 1) {
+            float support = walking ? (float)Math.sin(Math.PI * clamp01((st.phase % .5f) / .5f)) : 1;
+            sway = (st.stance[0] ? .66f : -.66f) * support;
+        }
         // a limp: the weight comes down hard and short on a hurt leg - the hips drop and lurch over it
         if (planted == 1 && walking) { float limp = st.stance[0] ? hurtLegR : hurtLegL; want -= limp * 1.6f * st.amp; sway *= 1 + limp * 0.8f; }
         sway *= (1 - runF * 0.6f) * styleSway;
@@ -815,6 +833,10 @@ public final class Rig {
         extraTwist += 0.34f * chargeF;
         // (0.3.4) a swimmer's body rolls toward each stroking arm
         if (a.swimPose > 0.01f) extraTwist += 0.42f * a.swimPose * (float) Math.sin(a.swimStroke * 2 * Math.PI);
+        if (a.sharkHold > 0) {
+            roll += a.sharkHold*.32f*(float)Math.sin(time*11);
+            extraTwist += a.sharkHold*.38f*(float)Math.sin(time*8);
+        }
         float twist = gaitTwist + extraTwist + sideTurn;
         float[] tm = seg[CharModel.Seg.TORSO.ordinal()];
         identity(tm);
@@ -853,7 +875,13 @@ public final class Rig {
         // (0.5.1) bowed by a loss: the head hangs
         if (a.grief > 0.01f) rotX(hm, -0.34f * a.grief);
         // (gamefixes) looking at a phone held up: the head bows a little to the screen
-        if (a.phoneUp > 0.01f) rotX(hm, -0.3f * a.phoneUp * a.phoneUp * (3 - 2 * a.phoneUp));
+        if (who!=null && (who.leisure==rpg.ai.Npc.Leisure.READ || who.leisure==rpg.ai.Npc.Leisure.MAP)) {
+            rotX(hm,-.36f*who.leisureBlend);
+            rotY(hm,.13f*who.leisureBlend*(float)Math.sin(2*who.leisureTime));
+        }
+        if (a.smoking!=null && a.smoking.age<2.2f)
+            rotX(hm,-.32f*(float)Math.sin(Math.PI*a.smoking.age/2.2));
+        if (a.phoneUp > 0.01f && (who==null || who.leisure!=rpg.ai.Npc.Leisure.SELFIE)) rotX(hm, -0.3f * a.phoneUp * a.phoneUp * (3 - 2 * a.phoneUp));
         // (0.3.4) laid flat in the water, the chin comes up so the eyes look ahead along the stroke
         if (a.swimPose > 0.01f) rotX(hm, a.swimPose * (0.95f - clamp(a.pitch * 0.7f, -0.7f, 0.7f)));
         // (0.2.9) sighting a shouldered crossbow, the cheek goes down onto the stock: the head tips forward and leans to it
@@ -868,30 +896,29 @@ public final class Rig {
         // on the knees (a held suspect made to kneel, an officer across a back, someone praying): the feet go back behind
         // under the shins and the knees come down to the ground (the officer's off knee stays up, a foot planted)
         boolean kneelWant = a.restraint != 0 && a.restraintBlend > 0.5f && (a.restraint != Actor.HOLDING && a.restraintStyle == Actor.R_KNEEL || a.restraint == Actor.HOLDING && a.restraintStyle == Actor.R_PRONE) || st.pray > 0.6f || st.tend > 0.6f;
-        st.kneelDown += ((kneelWant ? 1 : 0) - st.kneelDown) * (1 - (float) Math.exp(-9 * dt));
+        float kneelBlend = 1 - (float) Math.exp(-9 * dt);
         for (int k = 0; k < 2; k++) {
             int side = k == 0 ? 1 : -1;
             float cs = (float) Math.cos(hipTwist), sn = (float) Math.sin(hipTwist);
             float[] hip = {pelvis[0] + side * hipX * cs, pelvis[1], pelvis[2] - side * hipX * sn};
             float[] target = foot[k];
             // (the holding officer and the medic keep one knee up, that foot planted: the near leg down, the far one braced)
-            float kd = st.kneelDown * ((a.restraint == Actor.HOLDING || st.tend > 0.6f && a.restraint == 0) && k == (a.restrainSide >= 0 || a.restraint == 0 ? 0 : 1) ? 0 : 1);
-            if (kd > 0.001f) {
-                float[] down = {target[0], target[1] + 0.7f, hip[2] + L_LEG2 * 0.92f};
-                target = lerp(target, down, kd);
-            } else if (st.kneelDown > 0.001f) target = lerp(target, new float[]{target[0], target[1], hip[2] - L_LEG2 * 0.55f}, st.kneelDown);
+            // Preserve each foot's role through release and changes of support.
+            boolean brace = (a.restraint == Actor.HOLDING || st.tend > .6f && a.restraint == 0)
+                    && k == (a.restrainSide >= 0 || a.restraint == 0 ? 0 : 1);
+            st.kneelDown[k] += ((kneelWant && !brace ? 1 : 0) - st.kneelDown[k]) * kneelBlend;
+            st.kneelBrace[k] += ((kneelWant && brace ? 1 : 0) - st.kneelBrace[k]) * kneelBlend;
+            float kd = st.kneelDown[k], kb = st.kneelBrace[k];
+            if (kd + kb > .001f) target = new float[]{target[0], target[1] + .7f * kd,
+                    target[2] + (hip[2] - target[2]) * (kd + kb) + L_LEG2 * (.92f * kd - .55f * kb)};
             float[] d = sub(target, hip);
             float dd = len(d);
             if (dd > legLen - 0.02f) target = add(hip, d, (legLen - 0.02f) / dd);   // out of reach: the leg straight toward it
-            // the knee points along the foot's own heading, which leads the hips a little in a turn - and down: (0.2.1) a heel
-            // kicked up behind left the leg's line nearly opposite a level pole, so only its small outward lean survived the
-            // projection and the knee swung out to the side as a sprint braked (SprintStopTest)
-            float[] pole = norm(new float[]{side * 0.06f + sn * -1, -0.6f, -cs});
-            // (0.3.6, SprintStopTest) a leg folded tight with the foot ahead and below (braking a sprint, the swing foot came
-            // through high) has the pole almost along its own line; what was left of it was its small outward lean, and the
-            // knee swung out to the side. Then the knee bends forward, in the leg's own plane
+            // Bend in the pelvis's sagittal plane. The pole follows a rising
+            // ankle through horizontal without reversing when the heel lifts.
             float[] axis = norm(sub(target, hip));
-            if (Math.abs(pole[0] * axis[0] + pole[1] * axis[1] + pole[2] * axis[2]) > POLE_ALONG) pole = norm(new float[]{-sn, 0, -cs});
+            float[] right = {cs, 0, -sn};
+            float[] pole = norm(add(cross(right, axis), right, side * .06f));
             // Let the knee lead a rising kick through horizontal without flipping the bend plane.
             float kickWeight = a.mW * a.mFootW[k];
             if (kickWeight > 0 && axis[2] < 0) {
@@ -900,7 +927,6 @@ public final class Rig {
             }
             if (kd > 0.001f) pole = norm(lerp(pole, new float[]{side * 0.08f, -0.25f, -1}, kd));
             float[] knee = ik(hip, target, L_LEG1, L_LEG2, pole);
-            float[] right = {cs, 0, -sn};
             bone(seg[(k == 0 ? CharModel.Seg.R_LEG_UP : CharModel.Seg.L_LEG_UP).ordinal()], hip, knee, right);
             bone(seg[(k == 0 ? CharModel.Seg.R_LEG_LO : CharModel.Seg.L_LEG_LO).ordinal()], knee, target, right);
         }
@@ -1427,6 +1453,50 @@ public final class Rig {
                     }
                 }
             }
+            if (who!=null && holds==null && who.leisureBlend>0 && a.restraint==0) {
+                float u=smooth(who.leisureBlend), t=who.leisureTime;
+                switch(who.leisure) {
+                    case MAP, READ -> {
+                        float span=who.leisure==rpg.ai.Npc.Leisure.MAP?4.1f:2.9f;
+                        target=lerp(target,torsoPoint(shoulder,side*(span-b.shoulderX()),
+                                -2.1f+.27f*(float)Math.sin(t*2),-6.1f),u);
+                    }
+                    case SELFIE -> {
+                        if(isMain) {
+                            target=lerp(target,torsoPoint(shoulder,1.2f,3.8f+.4f*(float)Math.sin(t),-8.2f),a.phoneUp);
+                            dir=norm(lerp(dir,torsoDir(0,1,.12f),a.phoneUp));
+                        }
+                    }
+                    case DRINK -> {
+                        if(isMain) {
+                            float sip=smooth(clamp01(((float)Math.sin(t*1.55-1)+.1f)*1.3f));
+                            target=lerp(target,torsoPoint(shoulder,-1-1.65f*sip,-4+7.3f*sip,-4.7f),u);
+                            dir=norm(lerp(dir,torsoDir(0,1-.8f*sip,.9f*sip),u));
+                        }
+                    }
+                    case SUNBATHE -> target=lerp(target,torsoPoint(shoulder,side*3,-7,-1),u);
+                    default -> {}
+                }
+            }
+            if(a.smoking!=null && holds==null) {
+                var smoke=a.smoking;
+                float t=smoke.age;
+                float draw=smooth(clamp01(t/.48f)), out=smooth(clamp01((t-.72f)/.64f));
+                float light=smooth(clamp01((t-1.06f)/.45f))*smooth(clamp01((2.28f-t)/.35f));
+                float toss=smooth(clamp01(smoke.throwTime/.38f));
+                if(isMain) {
+                    float[] pack=torsoPoint(shoulder,-b.shoulderX(),-1.2f+1.6f*smooth(clamp01((t-.5f)/.35f)),-5.6f);
+                    float[] low=torsoPoint(shoulder,1,-7,-3);
+                    float[] lips=torsoPoint(shoulder,1-b.shoulderX(),3.5f,-4.1f);
+                    float[] handPose=lerp(pack,lerp(low,lips,Math.max(light,smooth(smoke.lift))),out);
+                    handPose=lerp(handPose,torsoPoint(shoulder,2,-2,-8),toss);
+                    target=lerp(target,handPose,draw*(1-smooth(clamp01((smoke.throwTime-.36f)/.52f))));
+                } else {
+                    float[] pack=torsoPoint(shoulder,b.shoulderX()-.8f,-3.2f,-5.6f);
+                    target=lerp(target,pack,draw*smooth(clamp01((1.28f-t)/.36f)));
+                    target=lerp(target,torsoPoint(shoulder,b.shoulderX()-.7f,2,-5.6f),light);
+                }
+            }
             // (0.3.4, gamefixes: swimming) the arms in the water: flat out, a crawl - the hand enters ahead of the head,
             // pulls down under the chest to the hip, and comes back over the water with the elbow high, the arms half a
             // stroke apart; afloat, a sculling sweep in front of the chest, in and out; hauling out, both hands up on the lip
@@ -1452,6 +1522,10 @@ public final class Rig {
                 dir = norm(lerp(dir, torsoDir(-0.25f * side, 0.2f, -1), a.mW));
             }
             // (dark.life.Ems) treating: both hands on the patient's chest, one over the other, pressing down with the body
+            if (a.sharkHold > 0) {
+                float thrust = (float)Math.sin(time*12+side*1.45);
+                target = lerp(target,torsoPoint(shoulder,side*(3+2*thrust),2+4*thrust,-5+thrust),a.sharkHold);
+            }
             if (st.tend > 0.001f && a.restraint == 0 && a.tendStyle == Actor.TEND_FINE) {
                 // the pick and the tension wrench: both hands at the lock, the wrench hand a little under and steady, the pick
                 // hand raking in small quick strokes, with a pause now and then as the pins are felt
@@ -1478,7 +1552,11 @@ public final class Rig {
                     // until the cuffs are on, where the hands are depends on the hold: flat on the wall, laced behind the
                     // head, out on the ground ahead, or each arm out and back in an officer's grip
                     if (a.restraint == Actor.HELD) switch (a.restraintStyle) {
-                        case Actor.R_WALL -> { back = torsoPoint(shoulder, side * (1.3f + 0.6f * Math.max(0, jerk)), 1.2f + 1.2f * jerk, -6.0f + 0.8f * Math.max(0, -jerk)); facing = torsoDir(0, 0.3f, -1); }
+                        case Actor.R_WALL -> {
+                            back = torsoPoint(shoulder, side * (1.3f + 0.6f * Math.max(0, jerk)), 1.2f + 1.2f * jerk, -6.0f + 0.8f * Math.max(0, -jerk));
+                            if (a.wallBraceDepth > 0) back[2] = Math.max(back[2], -a.wallBraceDepth / Body.PX);
+                            facing = torsoDir(0, 0.3f, -1);
+                        }
                         case Actor.R_KNEEL -> { back = torsoPoint(shoulder, -side * 0.8f, 3.3f + 0.4f * jerk, 1.4f); facing = torsoDir(-side, 0.5f, 0.3f); }
                         case Actor.R_PRONE -> { back = torsoPoint(shoulder, side * (2.0f + 0.9f * jerk), 5.2f, -1.6f + 0.8f * Math.max(0, jerk)); facing = torsoDir(side * 0.3f, 1, -0.2f); }
                         case Actor.R_TEAM -> { back = torsoPoint(shoulder, side * (b.shoulderX() + 0.9f + 0.5f * jerk), -7.4f + jerk, 2.4f); facing = torsoDir(side * 0.5f, -0.3f, 1); }
@@ -1496,7 +1574,24 @@ public final class Rig {
                     float[] grip = toFigure(a, a.restrainX + (float) Math.cos(a.yaw) * lateral, a.restrainY - (k == 0 ? 0 : 0.28f), a.restrainZ - (float) Math.sin(a.yaw) * lateral);
                     target = lerp(target, grip, rw); dir = norm(lerp(dir, new float[]{0, -0.3f, -1}, rw));
                 }
-            }
+                // The hands travel between holds even when the restraint
+                // changes style in one simulation tick.
+                if (st.gripTarget[k] != null)
+                    target = lerp(st.gripTarget[k],target,1-(float)Math.exp(-17*dt));
+                if (a.restraint == Actor.HELD && a.restraintStyle == Actor.R_WALL && a.wallBraceDepth > 0)
+                    target[2] = Math.max(target[2],-a.wallBraceDepth/Body.PX);
+                st.gripTarget[k] = target.clone();
+            } else st.gripTarget[k] = null;
+            // Filter only free hands. A grip, strike or climb needs its exact contact.
+            if (who != null && holds == null && !swimArm && a.restraint == 0 && a.mW == 0
+                    && a.carryBody == 0 && c.phase == Phase.IDLE && a.phoneUp == 0
+                    && who.fightTarget == 0 && st.tend < .001f && st.pray < .001f) {
+                // Two short stages keep velocity continuous across curb steps.
+                float ease = 1-(float)Math.exp(-29*dt);
+                st.wristLead[k] = st.wristLead[k] == null ? target : lerp(st.wristLead[k], target, ease);
+                if (st.freeWrist[k] != null) target = lerp(st.freeWrist[k], st.wristLead[k], ease);
+                st.freeWrist[k] = target;
+            } else st.freeWrist[k] = st.wristLead[k] = null;
             float[] pole = norm(lerp(torsoDir(side * 0.45f, -0.25f, 1f), new float[]{side, 0.1f, 0.3f}, st.crouchBlend));
             if (rainArm > 0 && k == 0) pole = norm(lerp(pole, torsoDir(side, 0.35f, 0.15f), rainArm));
             if (swimArm) pole = norm(lerp(torsoDir(side, -0.5f, 0.3f), torsoDir(side * 0.7f, -0.1f, 0.8f), a.swimPose));
@@ -1903,8 +1998,6 @@ public final class Rig {
     static float len(float[] a) { return (float) Math.sqrt(dot(a, a)); }
     static float[] norm(float[] a) { float l = len(a); return l < 1e-6f ? new float[]{0, -1, 0} : new float[]{a[0] / l, a[1] / l, a[2] / l}; }
     static float[] cross(float[] a, float[] b) { return new float[]{a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]}; }
-    /** (0.3.6) How nearly the knee's pole may lie along the leg's own line before the knee bends straight forward instead. */
-    static final float POLE_ALONG = 0.9f;
     static float clamp01(float v) { return Math.max(0, Math.min(1, v)); }
     static float clamp(float v, float lo, float hi) { return Math.max(lo, Math.min(hi, v)); }
     static float wrap(float a) { while (a > Math.PI) a -= (float) (2 * Math.PI); while (a < -Math.PI) a += (float) (2 * Math.PI); return a; }

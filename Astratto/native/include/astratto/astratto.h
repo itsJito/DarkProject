@@ -1442,7 +1442,7 @@ typedef struct astratto_rcmd_model {
 } astratto_rcmd_model;
 typedef struct astratto_rcmd_ripple { astratto_record head; float x,z,radius,strength; } astratto_rcmd_ripple;
 /* 2.12: a square of n x n cells from (x0, z0), cell metres each, row by row along x: R, G the flow along x and z
-   (128 + 32 per m/s), B whitewater (0..255), A how much of the cell is open water (0..255) */
+   (128 + 32 per m/s), B whitewater (0..255), A open water or, with reserved bit 0 set, suspended red dye (0..255) */
 typedef struct astratto_rcmd_water_field { astratto_record head; float x0,z0,cell; uint32_t n,reserved; } astratto_rcmd_water_field;
 /* (2.13) precipitation: the wind and the clock, then each layer - kind (0 rain, 1 snow, 2 hail, 3 dust, 4 splash),
    instances, fall (m/s), size, streak length, tile width, tile height, ground band low and high, wind share, turbulence,

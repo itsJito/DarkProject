@@ -34,6 +34,16 @@ public final class CityItems {
         return d;
     }
 
+    private static ItemDef pack(String brand,int color) {
+        ItemDef d=def("cigarettes_"+brand.toLowerCase(java.util.Locale.ROOT), brand+" cigarettes", 6, color,
+                "A pack of 12. Hold Smoke to take a drag. Each second costs 1 health.");
+        d.maxCharges=12;
+        d.stackable=false;
+        return d;
+    }
+    public static final ItemDef SPHYNX=pack("Sphynx",0x174B70), WOLFE=pack("Wolfe",0xAA303F), GAZELLE=pack("Gazelle",0x18785D);
+    public static final java.util.List<ItemDef> PACKS=java.util.List.of(SPHYNX,WOLFE,GAZELLE);
+
     public static final ItemDef SANDWICH = food("sandwich", "Sandwich", 9, 2, 0.35f, 0xE0B070, "A wrapped deli sandwich.");
     public static final ItemDef SODA = food("soda", "Soda", 3, 0, 0.08f, 0xC03030, "A cold can of soda.");
     public static final ItemDef COFFEE = food("coffee", "Coffee", 4, 0, 0.06f, 0x5A3A22, "Hot coffee in a paper cup. Eases tiredness a little.");

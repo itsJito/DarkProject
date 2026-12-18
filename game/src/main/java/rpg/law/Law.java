@@ -191,7 +191,7 @@ public final class Law {
         if (a == g.player) g.controller.cancelHandInput();
         if (bounties.containsKey(jur)) bounties.get(jur).remove(a.id);
         charges.remove(new Key(a.id, jur));
-        confronted.remove(new Key(a.id, jur)); fineDeclined.remove(new Key(a.id, jur)); fineAsked.remove(new Key(a.id, jur)); fineAskedAt.remove(new Key(a.id, jur));
+        confronted.remove(new Key(a.id, jur)); fineAsked.remove(new Key(a.id, jur)); fineAskedAt.remove(new Key(a.id, jur));
         resisting.remove(a.id); haltedAt.remove(a.id);defiance.remove(defianceKey(a.id,jur));
         if(a==g.player){reminder="";if(g.ui!=null && g.ui.dialog!=null && g.ui.dialog.standoff)g.ui.closeDialog();}
         Set<Actor> stoodDown = new HashSet<>();
@@ -294,24 +294,17 @@ public final class Law {
     }
     /**
      * A petty bounty (gamefixes: the police attacked over $10): at or under the pursuit line the police does not hunt
-     * or strike - an officer who sees the offender close by walks up and asks for the fine, and one who is put off lets
-     * it stand on the books and leaves them be for a while ({@link #FINE_GRACE} seconds).
+     * or strike - an officer who sees the offender close by walks up and asks for the fine. Told no, it goes on the books
+     * and they're left alone; told no twice, they're nicked (CityLaw.refuseFine).
      */
     public boolean petty(long offender, String jurisdiction) { int b = bounty(offender, jurisdiction); return b > 0 && b <= g.cfg.pursuitBounty; }
     static final double FINE_GRACE = 240;
-    private final Map<Key, Double> fineDeclined = new HashMap<>();
     /** The fine last asked for in each place (its amount then) and when: the same fine is not asked again in the grace. */
     private final Map<Key, int[]> fineAsked = new HashMap<>();
     private final Map<Key, Double> fineAskedAt = new HashMap<>();
-    public boolean fineDeferred(long offender,String jurisdiction) {
-        Double at=fineDeclined.get(new Key(offender,jurisdiction));
-        return petty(offender,jurisdiction) && at!=null && g.time-at<=FINE_GRACE;
-    }
     /** Whether an officer who sees a petty offender this close should go and ask for the fine now. */
     public boolean fineDue(Npc officer, Actor offender) {
-        if (!petty(offender.id, officer.homeJurisdiction) || officer.distTo(offender) > 9) return false;
-        Double at = fineDeclined.get(new Key(offender.id, officer.homeJurisdiction));
-        return at == null || g.time - at > FINE_GRACE;
+        return petty(offender.id, officer.homeJurisdiction) && officer.distTo(offender) <= 9;
     }
     /** A town in lockdown (gamefixes): the player is in it with a bounty this high - shops shut, the police attacks on sight. */
     public boolean lockdown(String jurisdiction) {
@@ -340,9 +333,9 @@ public final class Law {
     int charge(Memory m) {
         // a fine-only offence's charge is its fine in dollars; a custody offence's is a severity above the fine range,
         // so the pursuit rules tell the two apart
-        return g.city.law.charge(m.kind);
-
+        return charge(m.kind);
     }
+    private int charge(String kind) { return g.city.law.charge(kind); }
     /** The bounty a murder carries, by who was killed. */
     private static int murderCharge(Actor victim) {
         if (victim instanceof Npc n) {
@@ -842,7 +835,7 @@ public final class Law {
     /** The guard catches up with the wanted player: Halt! Pay, come quietly, or resist. A petty bounty is a fine asked for, never a fight. */
     public Dialog halt(Npc guard, Actor p) {
         String jur = guard.homeJurisdiction;
-        if(refusesPeace(p.id,jur))return null;
+        if(refusesPeace(p.id,jur) || bounty(p.id,jur)<=0 && g.city.law.casesAgainst(p.id).isEmpty())return null;
         // whoever calls for it, the challenge is put face to face (the player's own Talk-to reaches a little further)
         if (!withinSpeech(guard, p) && !(guard.distTo(p) <= g.cfg.interactRange + 0.6f && Math.abs(p.y - guard.y) <= SPEECH_RISE)) return null;
         boolean petty = petty(p.id, jur);
@@ -861,7 +854,7 @@ public final class Law {
         Key key = new Key(p.id, jur);
         int[] asked = fineAsked.get(key);
         if (petty && asked != null && asked[0] == bounty(p.id, jur) && g.time - fineAskedAt.getOrDefault(key, -1e9) < FINE_GRACE) {
-            if (!fineDeclined.containsKey(key)) declineFine(p, guard, false);
+            declineFine(p, guard, false);
             return null;
         }
         haltedAt.put(p.id, g.time);
@@ -895,10 +888,23 @@ public final class Law {
     /** A fine put off: the officer lets it stand, the police leaves the offender be for a while; nobody is fought over it. */
     private void declineFine(Actor p, Npc guard) { declineFine(p, guard, true); }
     private void declineFine(Actor p, Npc guard, boolean aloud) {
-        Key key = new Key(p.id, guard.homeJurisdiction);
-        if (fineDeclined.containsKey(key) && g.time - fineDeclined.get(key) < 1) return;   // the same answer twice in a frame
-        fineDeclined.put(key, g.time);
-        confronted.remove(key); haltedAt.remove(p.id);
+        String jur = guard.homeJurisdiction;
+        int owed = bounty(p.id, jur);
+        if (owed <= 0) return;   // already answered. one "fuck off" is plenty
+        if (p == g.player) {
+            boolean letGo = g.city.law.refuseFine(p, guard);
+            settle(p, jur);   // it's a debt now, not a reason to chase anyone
+            g.state.commit("FineDeclined", p.id, guard.id, jur, 0, "$" + owed + " left owing");
+            if (letGo) { if (aloud) g.ai.say(guard, "Suit yourself. It stays on the books until it's paid."); return; }
+            // second one on the tab: no more asking nicely
+            bounties.computeIfAbsent(jur, k -> new HashMap<>()).put(p.id, charge("FINE_DEFAULT"));
+            addCharge(p.id, jur, "refusing to pay an outstanding fine");
+            defiance.add(defianceKey(p.id, jur));
+            g.ai.say(guard, "That's two you owe. You're under arrest!");
+            guard.hunt = null; guard.fightTarget = p.id; guard.goal = rpg.ai.Brain.Goal.FIGHT; guard.nextThink = 0;
+            return;
+        }
+        confronted.remove(new Key(p.id, jur)); haltedAt.remove(p.id);
         for (Npc n : g.npcs) if ((n.role == Npc.Role.GUARD || n.role == Npc.Role.LAWMAN) && n.homeJurisdiction.equals(guard.homeJurisdiction)) {
             boolean involved=n.fightTarget==p.id || n.hunt!=null && n.hunt.target==p.id;
             if(n.hunt!=null && n.hunt.target==p.id)n.hunt=null;
@@ -906,8 +912,7 @@ public final class Law {
             n.fightTarget = 0; n.goal = rpg.ai.Brain.Goal.IDLE; n.hasGoalPos = false; n.nextThink = 0;
             g.combat.setBlock(n, false);
         }
-        if (aloud) g.ai.say(guard, "Suit yourself. It stays on the books until it's paid.");
-        g.state.commit("FineDeclined", p.id, guard.id, guard.homeJurisdiction, 0, "$" + bounty(p.id, guard.homeJurisdiction) + " left owing");
+        g.state.commit("FineDeclined", p.id, guard.id, jur, 0, "$" + owed + " left owing");
     }
 
     /** Arrest: the bounty is settled by the sentence, stolen goods are confiscated back to their owners, the offender is held. */
@@ -1065,7 +1070,7 @@ public final class Law {
         }
     }
 
-    public void clear() { defiance.clear();confronted.clear(); fineDeclined.clear(); fineAsked.clear(); fineAskedAt.clear(); lastJurisdiction = ""; reminder = ""; roofWarnings.clear();roofCheck=0; reportedCrimes.clear(); reportedLegacy.clear(); swingAt.clear(); bounties.clear(); charges.clear(); homicide.cases.clear(); resisting.clear(); haltedAt.clear(); assaultAt.clear(); settledAt.clear(); sentenceUntil = -1; sentenceJurisdiction = ""; jailAdmissions = 0; sentenceBounty = 0; }
+    public void clear() { defiance.clear();confronted.clear(); fineAsked.clear(); fineAskedAt.clear(); lastJurisdiction = ""; reminder = ""; roofWarnings.clear();roofCheck=0; reportedCrimes.clear(); reportedLegacy.clear(); swingAt.clear(); bounties.clear(); charges.clear(); homicide.cases.clear(); resisting.clear(); haltedAt.clear(); assaultAt.clear(); settledAt.clear(); sentenceUntil = -1; sentenceJurisdiction = ""; jailAdmissions = 0; sentenceBounty = 0; }
 
     /** Below this a bounty costs nothing at death; from it the law takes its share of what the dead carried (gamefixes). */
     public static final int FORFEIT_FROM = 25;

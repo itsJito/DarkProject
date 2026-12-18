@@ -307,6 +307,12 @@ public final class Fx {
                     0.12f+i*0.045f,0.65f,0.66f,0.68f,0.25f*scale,0.34f+i*0.13f,0,1);
     }
 
+    public void cigarette(float x,float y,float z,float dx,float dz,boolean breath) {
+        float size=breath?.11f:.052f;
+        add(1,x,y,z,dx+s()*.034f,.23f+rnd.nextFloat()*.11f,dz+s()*.034f,
+                size,.79f,.84f,.89f,breath?.31f:.32f,1.35f+rnd.nextFloat()*.65f,-.04f,.22f);
+    }
+
     public void puff(float x, float y, float z) {
         for (int i = 0; i < 8; i++) add(1, x + s() * 0.3f, y, z + s() * 0.3f, s() * 0.5f, 0.6f, s() * 0.5f, 0.4f, 0.55f, 0.52f, 0.48f, 0.5f, 1.4f, 0, 0.8f);
     }

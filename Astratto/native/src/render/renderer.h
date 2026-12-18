@@ -273,6 +273,7 @@ private:
     /** 2.12: the water's motion round the eye (RGBA8, astratto_rcmd_water_field), its corner, cell and size (0 until one is sent). */
     gl::GLuint flowField_ = 0;
     float flowGrid_[4] = {0, 0, 1, 0};
+    bool waterDye_ = false;
     std::vector<float> particles_;       // 12 floats a particle
     std::vector<Quads> quads_;
     std::vector<Portrait> portraits_;

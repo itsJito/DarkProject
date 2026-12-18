@@ -1,23 +1,115 @@
+
+# Alpha 0.0.1.6 - Shore Leave
+
+Developer: Shadow
+
+The beach is getting some use.
+
+## New Features
+
+### NPCs
+
+- Added leisure activities so residents can now read, drink water, smoke and sunbathe
+- Added tourist activities so visitors can now check a map and take selfies
+
+### Items
+
+- Added Sphynx, Wolfe and Gazelle packs that each hold 12 cigarettes
+- Added a Smoke action that now costs one health per second while you hold Interact
+- Added a Put out action so players can now stop early
+
+## Changes
+
+### NPCs
+
+- Changed Police uniforms to show department initials and county colors
+- Changed how dogs and cats place their paws and follow their owners
+
+### Gameplay
+
+- Changed the coast so swimmers now rise and fall with the swell
+
+## Technical Changes
+
+### NPCs
+
+- Added letter-by-letter speech bubbles with synthesized voices and matching mouth movement
+
+## Fixed Bugs
+
+### NPCs
+
+- Fixed a sudden ankle snap when a shuffle turned into a walk
+- Fixed raised phones staying up after a conversation moved on
+
+# Alpha 0.0.1.5 - "No Thanks, Officer"
+
+Developer: Hoodie
+
+### Development preview
+
+You can now tell a Policeman where to put his fine. Once.
+
+## New Features
+
+### Gameplay
+- Added refusing a fine. The Police now let you go and the fine stays on your record. Refuse another before paying and they will arrest you
+
+## Changes
+
+### Gameplay
+- Changed Police searches so they now last 30 seconds for each star
+- Changed heat so it now keeps showing what the Police know about you
+
+### NPC's
+- Changed how soldiers fight so they now form a firing line on one side of the suspect
+
+## Fixed Bugs
+
+### Gameplay
+- AE-00920 - Fixed bug where the game could crash when a visitor left town in the middle of an activity
+- AE-00921 - Fixed bug where heat icons could show the wrong color or disappear
+
+### NPC's
+- AE-00922 - Fixed bug where dogs could attack players standing near them
+- AE-00923 - Fixed bug where soldiers could take too long to reach a suspect at six stars and then hold their fire
+- AE-00924 - Fixed bug where soldiers walking back to base could ignore a new emergency
+- AE-00925 - Fixed bug where soldiers could turn on the Police after being hit by a stray shot
+
 # Alpha 0.0.1.4 - "House Calls"
 
 Developer: Shadow
 
 ### Development preview
 
-Tropica has deeper blue daytime skies, cooler storm clouds and more open water between breaking waves. Trying clothes on restores your original colors and facing when you leave. A parked mouse no longer takes over keyboard selection on the title screen. Closing Settings from pause returns to the same row.
-
-Each of the 27 guns has its own sound with and without a suppressor. Clothing shops remember your place in each tab and show what you will pay with tax. Simple assault starts at one star.
-
-Police now leave unrelated service doors locked during a building search. Holding aim after a fight returns to KLASP once the threat has passed and your hands are free.
+Tropica's lifeguards have their work cut out for them.
 
 ## New Features
 
 ### Blocks
 - Added a sandy shoreline where the island meets the ocean
 
+### NPC's
+- Added phone stops where residents can now check messages or frame a picture
+- Added meeting spots where neighbours can now stop for a chat
+- Added covered stops where residents can now wait out the rain
+- Added pet walks for residents in new games
+
+### Gameplay
+- Added ocean swimming so players can now wade out from the beach and dive offshore
+- Added Sharks that now circle swimmers who venture too far from shore
+- Added a struggle when a Shark grabs you. Players can now tap Interact repeatedly to escape before it comes back
+- Added Shark attacks on residents who swim too far out
+- Added local blood clouds that now spread in water and fade over time
+
 ## Changes
 
 ### Gameplay
+- Changed bleeding so deeper wounds now leave a stronger trail
+- Changed wet blood so it now darkens fabric around the impact
+- Changed clothing shops so each tab now remembers your selection and shows the price with tax
+- Changed simple assault so it now starts at one star
+- Changed firearm sounds so each of the 27 guns now has separate regular and suppressed mixes
 - Changed rain so shorter streaks now follow gusts and splashes stay on the pavement as you move
 - Changed the Tropica sky so clear days now have less haze along the horizon
 - Changed the ocean so waves now travel with the prevailing wind
@@ -30,6 +122,7 @@ Police now leave unrelated service doors locked during a building search. Holdin
 ## Technical Changes
 
 ### Gameplay
+- Changed saves so wounds and blood in the water now survive a reload
 - Changed how medics track treatment so saves now retain time spent caring for the patient
 
 ## Fixed Bugs
@@ -39,9 +132,17 @@ Police now leave unrelated service doors locked during a building search. Holdin
 - AE-00908 - Fixed bug where a stalled search could unlock unrelated service doors
 - AE-00909 - Fixed bug where Police could skip the wrong room when searching a building
 - AE-00910 - Fixed bug where confirming simple assault could raise the response to two stars
+- AE-00912 - Fixed bug where a burglar could spend the entire alarm delay trying to reach a keypad through a wall
+- AE-00913 - Fixed bug where a medic stepping aside could restart the wait for Police clearance
+- AE-00918 - Fixed bug where a resident could try to stand inside the fountain
+- AE-00919 - Fixed bug where a Policeman could start an arrest conversation without a bounty or an open case
 
 ### Gameplay
 - AE-00911 - Fixed bug where holding Target after a fight could keep KLASP disabled
+- AE-00914 - Fixed bug where wounds could keep pulsing after death
+- AE-00915 - Fixed bug where current ripples could appear away from the flowing water
+- AE-00916 - Fixed bug where a stationary mouse could take over keyboard selection on the title screen
+- AE-00917 - Fixed bug where leaving Settings could lose the selected pause menu row
 
 # Alpha 0.0.1.3 - "Hands On"
 

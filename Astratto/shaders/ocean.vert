@@ -30,13 +30,18 @@ void main() {
     disp.y = limit * tanh(crest / limit);
     disp.xz *= smoothstep(0.0, 2.5, h);
     br = max(br, smoothstep(0.8, 1.5, crest / limit) * smoothstep(0.0, 0.35, h));
+    // Match Fluids.swell on the simulation clock. The FFT adds local chop.
+    float longWave = 0.157*d + 0.18*sin(dot(p,vec2(0.11,0.08))) + 1.24*uTime;
+    float crossWave = dot(p,vec2(0.28,-0.19)) + 1.82*uTime;
+    disp.y += smoothstep(0.0,6.0,d)*(0.13+0.23*min(1.0,sqrt(uSurf.x/3.15)))*
+              (sin(longWave)+0.36*sin(crossWave));
     // A thin sheet runs up the last metres of sand. Vary arrival across the shore.
-    float phase = 6.2831853 * uOceanTime / uSurf.w + 0.28 * sin(dot(p, vec2(0.47, 0.36)));
+    float phase = 6.2831853 * uOceanTime / uSurf.w + 0.75 * sin(dot(p, vec2(0.31, 0.24))) + 0.35*sin(dot(p,vec2(0.87,0.63)));
     float wash = 0.5 + 0.5 * sin(phase + d * 0.68);
-    float reach = min(uShelf.w, 0.6 + 1.7 * wash + 0.55 * min(uSurf.x, 2.0));
+    float reach = min(uShelf.w, 0.18 + wash * (1.9 + 0.65 * min(uSurf.x, 2.0)));
     float sheet = smoothstep(-reach - 0.45, -reach, d) * (1.0 - smoothstep(0.0, 1.8, d));
-    disp.y = mix(disp.y, 0.41 + 0.055 * wash + 0.014 * sin(p.x + p.y), sheet);
-    br = max(br, sheet * (1.0 - smoothstep(0.0, 0.65, d + reach)) * 0.85);
+    disp.y = mix(disp.y, 0.405 + 0.075 * wash + 0.018 * sin(p.x + p.y + phase), sheet);
+    br = max(br, sheet * (1.0 - smoothstep(0.1, 1.1, d + reach)) * (0.72 + 0.28*wash));
     vec3 P = vec3(p.x, uSeaLevel, p.y) + disp;
     vWorld = P; vSample = q; vShore = d; vDepth = h; vBreak = br; vDist = dist;
     gl_Position = uPV * vec4(P, 1.0);

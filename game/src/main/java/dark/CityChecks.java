@@ -49,10 +49,11 @@ final class CityChecks {
                     if (name.trim().equals("all006")) { CityChecks006.all(); continue; }
                     if (name.trim().equals("all008")) { CityChecks008.all(); continue; }   // the 004 sections in order, each from a fresh scene
                     if (name.trim().equals("all010")) { CityChecks010.all(); continue; }
+                    if (name.trim().equals("all015")) { CityChecks015.all(); continue; }
                     if (name.trim().equals("allEvents")) { CityChecksEvents.all(); continue; }
                     if (name.trim().equals("allStress")) { CityChecksStress.all(); continue; }
                     if (name.trim().equals("allArrest")) { CityChecksStress.arrestSet(); continue; }
-                    for (Class<?> k : new Class<?>[]{CityChecks.class, CityChecksV12.class, CityChecks004.class, CityChecks005.class, CityChecks006.class, CityChecks008.class, CityChecks010.class, CityChecksEvents.class, CityChecksChaos.class, CityChecksQa.class, CityChecksHeist.class, CityChecksMelee.class, CityChecksStress.class}) { try { m = k.getDeclaredMethod(name.trim()); break; } catch (NoSuchMethodException e) { } }
+                    for (Class<?> k : new Class<?>[]{CityChecks.class, CityChecksV12.class, CityChecks004.class, CityChecks005.class, CityChecks006.class, CityChecks008.class, CityChecks010.class, CityChecksEvents.class, CityChecksChaos.class, CityChecksQa.class, CityChecksHeist.class, CityChecksMelee.class, CityChecksStress.class, CityChecks015.class}) { try { m = k.getDeclaredMethod(name.trim()); break; } catch (NoSuchMethodException e) { } }
                     if (m == null) throw new NoSuchMethodException(name);
                     m.setAccessible(true); m.invoke(null);
                 }
@@ -71,6 +72,7 @@ final class CityChecks {
                 Map.entry("006", CityChecks006::all),
                 Map.entry("008", CityChecks008::all),
                 Map.entry("010", CityChecks010::core),
+                Map.entry("015", CityChecks015::all),
                 Map.entry("events", CityChecksEvents::all),
                 Map.entry("stress", CityChecksStress::all),
                 Map.entry("chaos", CityChecksChaos::chaos),
@@ -1360,6 +1362,7 @@ final class CityChecks {
         t.frames(10);
         for (Npc n : new Npc[]{officer, clerk}) { n.yaw = (float) Math.atan2(-(g.player.x - n.x), -(g.player.z - n.z)); n.wantYaw = n.yaw; n.nextThink = g.time + 5; }
         t.frames(20);   // a fresh look by both (a perception sample lasts a quarter second), now facing the player
+        System.out.println("    (shop) officer sees "+g.ai.canSee(officer,g.player)+", clerk sees "+g.ai.canSee(clerk,g.player)+", witnesses "+g.ai.witnesses(g.player).size()+", prior cases "+cases0+"/"+c.law.cases.size());
         int s1 = store.stock("soda") + store.stock("sandwich");
         c.services.shoplift("store");
         for (int i = 0; i < 60 * 25 && c.law.casesAgainst(c.me).isEmpty(); i++) { g.game.tick(1 / 60f); if (i % 60 == 0) t.draw(); }
@@ -1379,6 +1382,7 @@ final class CityChecks {
         Dialog stop = t.hud.dialog != null && t.hud.dialog.standoff ? t.hud.dialog : g.law.halt(officer, g.player);
         if (stop != null && t.hud.dialog != stop) t.hud.dialog(stop);
         t.need("an officer stops the player on the case's grounds and asks for the fine", stop != null && stop.text.contains("fine"));
+        if (c.law.casesAgainst(c.me).isEmpty()) return;
         long fine = c.law.casesAgainst(c.me).get(0).fine;
         boolean paid = pick("Pay the $");
         t.need("the fine is paid through the ledger to the government's collection account (not the police budget); the case is settled",

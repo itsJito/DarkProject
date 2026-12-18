@@ -84,7 +84,7 @@ public final class People {
         Map<String, String> on = new LinkedHashMap<>();
         var w = city.wardrobe;
         switch (kind) {
-            case POLICE -> { issue(w, town ? "town_police_" : "law_enforcement_", on); on.putIfAbsent("shoes", "loafers_black"); }
+            case POLICE -> { issue(w, policePrefix(juris), on); on.putIfAbsent("shoes", "loafers_black"); }
             case SWAT -> issue(w, "swat_", on);
             case MEDIC -> { issue(w, "medical_responder_", on); on.putIfAbsent("shoes", "sneakers_white"); }
             case SOLDIER -> on.putAll(Map.of("top", "military_shirt", "legs", "military_trousers", "shoes", "military_boots", "hat", "military_helmet", "outer", "military_vest"));
@@ -136,6 +136,17 @@ public final class People {
         return n;
     }
     /** Every issued garment of a department's uniform. */
+    static String policePrefix(String jurisdiction) {
+        if(dark.world.DevCity.TOWN.equals(jurisdiction)) return "town_police_";
+        String key=jurisdiction==null?"":jurisdiction.toLowerCase(java.util.Locale.ROOT);
+        return switch(key) {
+            case "puerto","rockstone" -> "puerto_police_";
+            case "avista","suerte" -> "avista_police_";
+            case "palmera","ventura" -> "palmera_police_";
+            default -> "law_enforcement_";
+        };
+    }
+
     private static void issue(dark.life.Wardrobe w, String prefix, Map<String, String> on) {
         for (var st : w.issuedDefs.values()) if (st.sku.startsWith(prefix)) on.put(st.slot, st.sku);
     }

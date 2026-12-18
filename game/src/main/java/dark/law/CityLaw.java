@@ -102,7 +102,7 @@ public final class CityLaw {
     public List<Case> casesAgainst(long who) { List<Case> l = new ArrayList<>(); for (Case c : cases) if (c.suspect == who && c.open()) l.add(c); return l; }
     /** Whether a resident has an open case or a conviction in the last three days (a police application looks). */
     public boolean hasRecord(long who) {
-        for (Case c : cases) if (c.suspect == who && (c.open() || (c.status.equals("CUSTODY") || c.status.equals("FINED")) && g.state.minutes - c.opened < 3 * 1440)) return true;
+        for (Case c : cases) if (c.suspect == who && (c.open() || (c.status.equals("CUSTODY") || c.status.equals("FINED") || c.status.equals("OWED")) && g.state.minutes - c.opened < 3 * 1440)) return true;
         return false;
     }
     /** A witness's report reached an officer (Law.report): the case opens or grows, on that witness's word. */
@@ -137,7 +137,7 @@ public final class CityLaw {
         for (Npc n : g.npcs) if (n.alive && n.fightTarget == city.me && (n.role == Npc.Role.GUARD || n.role == Npc.Role.LAWMAN)) pursued = true;
         if (pursued) return "Police pursuit";
         List<Case> mine = casesAgainst(city.me);
-        if (mine.isEmpty()) return null;
+        if (mine.isEmpty()) return city.enforcement.bounty(city.me) > 0 ? "Fine owed" : null;
         boolean custody = false; for (Case c : mine) if (c.custody > 0) custody = true;
         return custody ? "Wanted" : "Fine owed";
     }
@@ -154,13 +154,38 @@ public final class CityLaw {
             Money.Route r = city.money.routeFor(fine);
             d.choice("Pay the $" + fine + " fine (" + (r == Money.Route.POCKET ? "cash" : "Checking") + ").", () -> { Result res = payFine(p, guard, g.state.newRequestId()); if (res.rejected()) { city.notices.critical(res.reason()); } });
             d.choice("You have the wrong person. (lie; risk arrest)", () -> g.law.denyCharge(p, guard, g.state.newRequestId()));
-            d.closeChoice("Not now. (the fine stays on your record)", () -> {});
+            boolean owes = city.enforcement.refusedFine(p.id);
+            d.closeChoice(owes ? "I'm not paying. (you already owe one: they will arrest you)" : "I'm not paying. (the fine stays on your record)", () -> g.law.resist(p, guard));
+            d.dismissed = () -> { if (guard.alive) g.law.resist(p, guard); };   // walking off is an answer too, smartass
         } else {
             d.choice("I'll come quietly.", () -> { if (p == g.player) city.arrests.player(guard, true); else g.law.arrest(p, DevCity.CITY, guard); });
             d.choice("You have the wrong person. (lie; risk a harder arrest)", () -> g.law.denyCharge(p, guard, g.state.newRequestId()));
             d.closeChoice("Run. (resist arrest)", () -> g.law.resist(p, guard));
         }
         return d;
+    }
+    /**
+     * The player told an officer where to stick the fine. First time: the stars and the heat go, the debt stays. With one
+     * already refused and still owed it's a custody offence, seen by the officer it was said to. True when they're let go.
+     */
+    public boolean refuseFine(Actor p, Npc officer) {
+        boolean again = city.enforcement.refusedFine(p.id);
+        city.enforcement.refuseFines(p.id);
+        for (Case c : casesAgainst(p.id)) if (c.custody == 0) c.status = "OWED";
+        if (!again) {
+            record.add(g.state.clockText() + " fine refused; $" + city.enforcement.bounty(p.id) + " owed");
+            if (p == g.player) city.notices.post("You still owe $" + city.enforcement.bounty(p.id) + ". Refuse another fine before paying and you'll be arrested.");
+            return true;
+        }
+        Offence o = offence("FINE_DEFAULT");
+        long id = city.enforcement.newIncidentId("FINE_DEFAULT", p.id);
+        city.enforcement.incident(id, "FINE_DEFAULT", p, p.x, p.z);
+        city.enforcement.reportWith(id, "officer:" + officer.id, p.id, java.util.Map.of("appearance", Enforcement.appearanceOf(p)), 0.95f, 1f);
+        Case c = openCase(p.id);
+        c.charges.add(o.label); c.witnesses.add(officer.id); c.custody = Math.min(sentenceCap, c.custody + o.custody);
+        c.grounds = "observed by " + officer.name;
+        record.add(g.state.clockText() + " case " + c.id + ": " + o.label + " - " + c.grounds);
+        return false;
     }
     /**
      * A fine paid through the ledger to the government's collection account (never to the officers or a police

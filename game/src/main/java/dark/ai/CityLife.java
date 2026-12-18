@@ -22,7 +22,8 @@ public final class CityLife {
     private final City city;
     public long mealsBought, mealsRefused, wagesPaid, wagesOwed;
 
-    public CityLife(Rpg g, City city) { this.g = g; this.city = city; }
+    public final Scenarios scenarios;
+    public CityLife(Rpg g, City city) { this.g = g; this.city = city; scenarios = new Scenarios(g,this); }
 
     /** The routine's goals, scored beside the brain's reactive ones (a threat, a crime to report and so on outweigh them). */
     public void score(Npc n, List<Brain.Score> s, rpg.actor.Actor threat) {
@@ -105,6 +106,11 @@ public final class CityLife {
             if (travel(n, r.postX, r.postY, r.postZ, 0.8f)) atWork = true;
         }
         if (atWork) {
+            if (r.schedule == Routine.Schedule.IDLE && place.has("chat0")) {
+                leisureBeat(n,r,place,place.point(r.postPoint));
+                n.lastOutcome=r.doing+" at "+place.name;
+                return;
+            }
             workBeat(n, r, place);
             r.doing = r.beat.isEmpty() ? "at work" : r.beat;
             n.lastOutcome = r.doing + " at the " + place.name.toLowerCase();
@@ -316,6 +322,7 @@ public final class CityLife {
 
     /** At leisure: a seat on a bench near the spot, a stroll about it, a while standing taking it in, or the next spot. */
     private void leisureBeat(Npc n, Routine r, DevCity.Place place, float[] at) {
+        if (place.has("chat0") && scenarios.play(n,place)) return;
         if (g.time < r.beatUntil && !Float.isNaN(r.beatX)) { doBeat(n, r); return; }
         if (n.seatFurniture != 0) g.ai.brain().seating.stand(n);
         double roll = g.roll(n.id, r.beats * 19L + 11);

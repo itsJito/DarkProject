@@ -344,7 +344,7 @@ public final class Skin {
     /** Block letters three pixels wide, five high (the vest's lettering). */
     private static final java.util.Map<Character, int[]> GLYPHS = java.util.Map.of(
             'S', new int[]{7, 4, 7, 1, 7}, 'W', new int[]{5, 5, 7, 7, 5}, 'A', new int[]{2, 5, 7, 5, 5}, 'T', new int[]{7, 2, 2, 2, 2},
-            'P', new int[]{6, 5, 6, 4, 4}, 'O', new int[]{7, 5, 5, 5, 7}, 'L', new int[]{4, 4, 4, 4, 7}, 'I', new int[]{7, 2, 2, 2, 7}, 'C', new int[]{7, 4, 4, 4, 7}, 'E', new int[]{7, 4, 6, 4, 7});
+            'P', new int[]{6, 5, 6, 4, 4}, 'D', new int[]{6, 5, 5, 5, 6}, 'R', new int[]{6, 5, 6, 5, 5}, 'V', new int[]{5, 5, 5, 5, 2}, 'C', new int[]{7, 4, 4, 4, 7}, 'E', new int[]{7, 4, 6, 4, 7});
     /** A word in block letters, centred on the face at row y (letters that do not fit are left off). */
     private void letters(Part p, int f, String word, int y, int rgb) {
         int w = faceW(p, f), n = Math.min(word.length(), (w + 1) / 4), x0 = (w - (n * 4 - 1)) / 2;
@@ -407,6 +407,7 @@ public final class Skin {
             // the marking says whose vest it is: SWAT's black carries the word, the Military's olive a name tape and a
             // subdued flag, anyone else's is plain (a civilian's armour announces nobody)
             boolean swat = look.outerColor == 23, military = look.outerColor == 5;
+            if(swat) { c=0xFF2D3641; plate=0xFF39434E; pouch=0xFF202733; web=0xFF141C24; }
             for (int f = RIGHT; f <= BACK; f++) { int fw = faceW(p, f); for (int j = 1; j < 21; j++) for (int i = 0; i < fw; i++) set(p, f, i, j, grain(c, p, f, i, j, 0.05f)); }
             // shoulder straps only: the neck and the shoulders' points stay open
             for (int j = 0; j < th; j++) for (int i = 0; i < tw; i++) if (i >= 1 && i <= 3 || i >= tw - 4 && i <= tw - 2) set(p, TOP, i, j, web);
@@ -414,7 +415,11 @@ public final class Skin {
             rect(p, FRONT, cx - 3, 1, cx + 3, 3, 0);                                                // the neck's cut
             // the front plate (raised, lettered), the webbing rows, three magazine pouches and the cummerbund
             rect(p, FRONT, 2, 3, w - 2, 12, plate); rect(p, FRONT, 2, 11, w - 2, 12, shade(c, 0.8f));
-            if (swat) letters(p, FRONT, "SWAT", 5, ink);
+            if (swat) {
+                rect(p,FRONT,0,4,w,11,0xFF10161F);
+                letters(p,FRONT,"SWAT",5,0xFFF2F3EB);
+                for(int i:new int[]{2,w-4}) rect(p,FRONT,i,1,i+2,3,0xFF626B71);
+            }
             else if (military) {
                 int tape = shade(c, 0.6f), thread = shade(c, 1.5f);
                 rect(p, FRONT, 3, 5, w - 3, 7, tape);
@@ -431,7 +436,11 @@ public final class Skin {
             rect(p, FRONT, 1, 20, w - 1, 21, shade(c, 0.6f));
             // the back: the drag handle, the big lettering, the hydration pouch outline
             rect(p, BACK, cx - 2, 1, cx + 2, 3, web);
-            if (swat) letters(p, BACK, "SWAT", 6, ink);
+            if (swat) {
+                rect(p,BACK,0,5,w,12,0xFF10161F);
+                letters(p,BACK,"SWAT",6,ink);
+                rect(p,BACK,3,2,w-3,3,0xFF515B67);
+            }
             else if (military) { rect(p, BACK, 3, 6, w - 3, 8, shade(c, 0.6f)); rect(p, BACK, cx - 1, 9, cx + 1, 11, shade(c, 0.8f)); }
             rect(p, BACK, 3, 13, w - 3, 19, pouch); rect(p, BACK, 3, 13, w - 3, 14, web);
             rect(p, BACK, 1, 20, w - 1, 21, shade(c, 0.6f));
@@ -515,9 +524,15 @@ public final class Skin {
                 hh ^= hh >>> 31; hh *= 0xBF58476D1CE4E5B9L; hh ^= hh >>> 29;
                 float noise = (hh & 1023) / 1023f;
                 float d = (float) Math.hypot(i + 0.5f - cx, (j + 0.5f - cy) * 1.15f) / Math.max(0.5f, rad);
-                if (d > 0.7f + noise * 0.55f) continue;
+                float edge = .7f + noise * .55f;
+                if (d > edge + (m.wet() && rad >= 1.4f ? .32f : 0)) continue;
                 int c = get(p, m.face(), i, j);
                 if ((c >>> 24) == 0) continue;
+                // Wet fabric darkens beyond the opaque centre of the stain.
+                if (d > edge) {
+                    set(p, m.face(), i, j, shade(c, .66f + (d-edge)));
+                    continue;
+                }
                 float t = Math.max(0.35f, Math.min(0.9f, 1.05f - d * 0.6f));
                 set(p, m.face(), i, j, mix(c, shade(base, 0.85f + noise * 0.3f), t));
             }
@@ -796,9 +811,9 @@ public final class Skin {
                 rect(p, FRONT, cx - 1, 19, cx + 1, 22, silver);
                 rect(p, FRONT, 1, 19, 3, 22, 0xFF22242A); rect(p, FRONT, w - 3, 19, w - 1, 22, 0xFF22242A);
                 rect(p, RIGHT, 1, 19, 4, 23, 0xFF1A1B1F); rect(p, LEFT, 1, 19, 4, 23, 0xFF1A1B1F);
-                // the back: a reflective POLICE panel across the shoulders
-                rect(p, BACK, 2, 3, w - 2, 6, shade(top, 0.62f));
-                for (int i = 3; i < w - 3; i += 2) set(p, BACK, i, 4, 0xFFE8E8E0);
+                rect(p,BACK,0,3,w,10,0xFF182333);
+                letters(p,BACK,Appearance.department(look.topColor),4,0xFFF3F2DC);
+                rect(p,BACK,1,10,w-1,11,shade(top,.76f));
             }
             case Outfit.T_TACTICAL -> {
                 // a quarter-zip collar, two sleeve-pen pockets high on the chest, a darker side panel down each flank

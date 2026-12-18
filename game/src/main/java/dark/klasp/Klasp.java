@@ -93,9 +93,21 @@ public final class Klasp {
 
     private boolean wasArmed;
 
+    public boolean interactHeld;
     public void update(float dt) {
+        dark.life.Smoking.tick(g,g.player,dt,interactHeld && !restricted());
         if (!aimHeld) aimRearm = false;
         if (restricted()) { clear(); suspended = true; return; }
+        if (g.player.smoking!=null) {
+            clear();
+            suspended=true;
+            var s=g.player.smoking;
+            if(!s.discarding) {
+                directActions.add(new Action(Slot.POSITIVE,"smoke","Hold to smoke",true,null));
+                directActions.add(new Action(Slot.NEGATIVE,"discard","Put out",true,null));
+            }
+            return;
+        }
         if (suspended) { suspended = false; nextScan = 0; }
         boolean wasTargeting = targeting;
         // the aim button targets only with nothing drawn; drawn, it aims the gun (armed mode)
@@ -271,6 +283,10 @@ public final class Klasp {
         // a quick-time event takes the positive key (every QTE defaults to it)
         if (qte.active()) { if (slot == Slot.POSITIVE) { qte.press(); return true; } refused++; return false; }
         if (restricted()) { refused++; return false; }
+        if(g.player.smoking!=null) {
+            if(slot==Slot.NEGATIVE) g.player.smoking.discarding=true;
+            return slot==Slot.POSITIVE || slot==Slot.NEGATIVE;
+        }
         // Input runs before the world tick. Never substitute a newly acquired target or
         // the direct action underneath a social prompt on the same button edge.
         if (targeting != socialAim() || wasArmed != armedAim()) { refused++; return false; }

@@ -564,6 +564,15 @@ public final class Arrests {
             default -> Actor.R_TURN;
         };
         float pfx = (float) -Math.sin(p.yaw), pfz = (float) -Math.cos(p.yaw), prx = (float) Math.cos(p.yaw), prz = (float) -Math.sin(p.yaw);
+        if (st.kind == Takedown.WALL) {
+            // Leave room for the palm and the sampling interval of solidAt.
+            float depth = .65f;
+            for (int hand = -1; hand <= 1; hand += 2) {
+                float hit = solidAt(p.x + hand * prx * .28f, p.y, p.z + hand * prz * .28f, pfx, pfz, 1.4f, .85f);
+                depth = Math.min(depth, hit - .14f);
+            }
+            p.wallBraceDepth = depth;
+        }
         float wob = p.struggle * 0.12f * (float) Math.sin(g.time * 9);
         // behind, on the shoulder of the side they came in from (the arm they took); bent over, a little more over the back
         // (calm: at their side, half a step back - wherever the officer came from, nobody is turned or pushed)

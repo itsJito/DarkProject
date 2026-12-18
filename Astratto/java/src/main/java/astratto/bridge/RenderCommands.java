@@ -52,8 +52,12 @@ public final class RenderCommands {
      * row by row along x, four bytes a cell - the flow along x and z (128 + 32 per m/s), whitewater, open water (0..255).
      */
     public void waterField(float x0,float z0,float cell,int n,java.nio.ByteBuffer cells) {
+        waterField(x0,z0,cell,n,cells,false);
+    }
+    /** With dye enabled the fourth channel carries suspended pigment concentration. */
+    public void waterField(float x0,float z0,float cell,int n,java.nio.ByteBuffer cells,boolean dye) {
         int bytes=n*n*4;
-        head(AstrattoNative.RCMD_WATER_FIELD,8+20+bytes); buf.putFloat(x0).putFloat(z0).putFloat(cell).putInt(n).putInt(0);
+        head(AstrattoNative.RCMD_WATER_FIELD,8+20+bytes); buf.putFloat(x0).putFloat(z0).putFloat(cell).putInt(n).putInt(dye?1:0);
         for(int i=0;i<bytes;i++)buf.put(cells.get(i));
     }
     /**

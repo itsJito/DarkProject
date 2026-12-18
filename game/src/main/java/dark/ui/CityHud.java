@@ -245,6 +245,7 @@ public final class CityHud {
         Stars() { super("city.stars"); fadeOut = 0.4f; }
         static final float R = 17, GAP = 44, CELL = 34, ROW = 46, STEP = 46;   // STEP: one heat icon to the next, wide enough for its label
         final java.util.Set<String> known = new java.util.HashSet<>();
+        long knownCase;
         /** When residual heat last settled on the player (its label shows for five seconds), and whether it was on last frame. */
         double heatAt = -99; boolean wasResidual; static final float HEAT_TEXT = 5;
         @Override protected boolean active() { int[] h = city.enforcement.hud(); return g.player.alive && (h[0] > 0 || h[1] == dark.law.Enforcement.Phase.RESIDUAL.ordinal()); }
@@ -272,31 +273,35 @@ public final class CityHud {
                     int alpha = (int) (a * 255) << 24;
                     ui.centeredFade("HEAT", sx - R - 30 + 14 * (1 - ease), cy - 8, 15, alpha | 0x00FF5A4A);
                 }
+                identifiers(ui, x, y);
                 return;
             }
             if (h[0] == 0) return;
             boolean reduced = g.ui != null && g.ui.settings != null && g.ui.settings.values.reducedMotion;
             boolean lit = hud.now * 2 % 1 < 0.5;
             // the star by what the police are doing (Asset Queue icons): pursued; responding to a description; searching
-            // since the visual was lost (flashing between pursued and lost); a local incident, suspect unknown - with heat
-            // still on the player from before, the heat-and-unknown star
+            // since the visual was lost (flashing between pursued and lost); a local incident, suspect unknown
             String icon = switch (ph) {
                 case FILLED -> "wanted_inpursuit";
                 case FLASHING -> lit || reduced ? "wanted_inpursuit" : "wanted_visuallost";
                 case DEVELOPED -> "wanted_copsresponding";
-                case OUTLINED -> city.enforcement.residual() ? "wanted_heatandsuspectunknown" : "wanted_suspectunknown";
+                case OUTLINED -> "wanted_suspectunknown";
                 default -> "wanted_inpursuit";
             };
             for (int i = 0; i < h[0]; i++) star(ui, icon, x + width() - R - 4 - i * GAP, cy, size);
-            // the identifiers (heat), right-aligned under the stars: identity, accomplice, outfit, weapon, CCTV
+            identifiers(ui, x, y);
+        }
+        /** What they've got on you, right-aligned under the stars: identity, accomplice, outfit, weapon, CCTV. */
+        private void identifiers(Ui2D ui, float x, float y) {
             var rows = rows();
+            long shown = city.enforcement.shownCase();
+            if (shown != knownCase) { knownCase = shown; known.clear(); }   // new case, new file: the cue plays again
             boolean fresh = false;
             float ix = x + width() - rows.size() * STEP + (STEP - CELL), iy = y + R * 2 + 14;
             for (var r : rows) {
                 boolean unknown = r.state().equals("UNKNOWN"), match = r.state().equals("MATCH") || r.state().equals("RECORDED") || r.state().equals("ACQUIRED");
                 if (!unknown && known.add(r.key())) fresh = true;
                 String badge = HEAT.get(r.key());
-                if (badge == null) { ix += 0; continue; }
                 int tint = unknown ? 0x48FFFFFF : match ? 0xFFFFFFFF : 0x80FFFFFF;
                 ui.img(badge, ix + 1, iy - 2, CELL - 2, Style.fade(tint, ui.alpha));
                 if (unknown) ui.centeredFade("?", ix + CELL / 2, iy + (CELL - 2) / 2 - 8, 12, 0xD0FFFFFF);
@@ -304,7 +309,6 @@ public final class CityHud {
                 ui.centeredFade(r.label(), ix + CELL / 2, iy + CELL + 1, 9, unknown ? 0x90FFFFFF : 0xFFE8E4DC);
                 ix += STEP;
             }
-            if (rows.isEmpty()) known.clear();
             if (fresh) city.wantedCue();
         }
         /** The heat identifiers' icons (Asset Queue); an identifier with no icon is not shown. */
@@ -766,7 +770,15 @@ public final class CityHud {
         void refresh() {
             var k = city.klasp;
             rows.clear();
-            if (!k.armedActions.isEmpty() && k.aimedAt != null) { title = k.nameOf(k.aimedAt); sub = wanted(k.aimedAt, "At gunpoint"); accent = 0xFFE0573C; rows.addAll(k.armedActions); }
+            if(g.player.smoking!=null) {
+                var s=g.player.smoking;
+                title=s.pack.name;
+                sub=(s.age<s.DRAW?"Opening pack":s.age<s.LIGHT?"Lighting":s.pulling?"Smoking":"Ready")
+                        +"  /  "+s.left+" left  /  "+Math.round(100*s.inhaled/s.BURN)+"%";
+                accent=0xff000000 | s.pack.color;
+                rows.addAll(k.directActions);
+            }
+            else if (!k.armedActions.isEmpty() && k.aimedAt != null) { title = k.nameOf(k.aimedAt); sub = wanted(k.aimedAt, "At gunpoint"); accent = 0xFFE0573C; rows.addAll(k.armedActions); }
             else if (!k.eventActions.isEmpty() && k.confronted != null && (!k.targeting || k.locked == null || k.locked == k.confronted)) {
                 title = k.nameOf(k.confronted); sub = city.events.subtitle(k.confronted); accent = 0xFFE0573C; rows.addAll(k.eventActions);
             }

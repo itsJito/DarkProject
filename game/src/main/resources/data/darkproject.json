@@ -171,6 +171,9 @@
           "cost": 1,
           "qty": 16
         },
+        { "sku": "cigarettes_sphynx", "price": 6, "cost": 3, "qty": 8 },
+        { "sku": "cigarettes_wolfe", "price": 6, "cost": 3, "qty": 8 },
+        { "sku": "cigarettes_gazelle", "price": 6, "cost": 3, "qty": 8 },
         { "sku": "donut", "price": 2, "cost": 1, "qty": 16 },
         {
           "sku": "coffee",
@@ -514,6 +517,18 @@
     }
   },
   "issuedGarments": [
+    {"sku": "puerto_police_shirt", "name": "Rockstone Police duty shirt", "slot": "top", "index": 20, "color": 25},
+    {"sku": "avista_police_shirt", "name": "Suerte Police duty shirt", "slot": "top", "index": 20, "color": 26},
+    {"sku": "palmera_police_shirt", "name": "Ventura Police duty shirt", "slot": "top", "index": 20, "color": 27},
+    {"sku": "puerto_police_trousers", "name": "Rockstone Police duty trousers", "slot": "legs", "index": 1, "color": 23},
+    {"sku": "avista_police_trousers", "name": "Suerte Police duty trousers", "slot": "legs", "index": 1, "color": 23},
+    {"sku": "palmera_police_trousers", "name": "Ventura Police duty trousers", "slot": "legs", "index": 1, "color": 23},
+    {"sku": "puerto_police_cap", "name": "Rockstone Police peaked cap", "slot": "hat", "index": 2, "color": 23},
+    {"sku": "avista_police_cap", "name": "Suerte Police peaked cap", "slot": "hat", "index": 2, "color": 23},
+    {"sku": "palmera_police_cap", "name": "Ventura Police peaked cap", "slot": "hat", "index": 2, "color": 23},
+    {"sku": "puerto_police_boots", "name": "Rockstone Police duty boots", "slot": "shoes", "index": 10, "color": 23},
+    {"sku": "avista_police_boots", "name": "Suerte Police duty boots", "slot": "shoes", "index": 10, "color": 23},
+    {"sku": "palmera_police_boots", "name": "Ventura Police duty boots", "slot": "shoes", "index": 10, "color": 23},
     { "sku": "military_shirt", "name": "Olive service shirt", "slot": "top", "index": 22, "color": 5 },
     { "sku": "military_trousers", "name": "Olive cargo trousers", "slot": "legs", "index": 21, "color": 5 },
     { "sku": "military_boots", "name": "Service boots", "slot": "shoes", "index": 1, "color": 23 },
@@ -559,7 +574,7 @@
       "name": "Town police duty shirt",
       "slot": "top",
       "index": 20,
-      "color": 19
+      "color": 24
     },
     {
       "sku": "town_police_trousers",
@@ -584,10 +599,10 @@
     },
     {
       "sku": "law_enforcement_shirt",
-      "name": "Police duty shirt",
+      "name": "Paradise City duty shirt",
       "slot": "top",
       "index": 20,
-      "color": 9
+      "color": 24
     },
     {
       "sku": "law_enforcement_trousers",
@@ -1149,6 +1164,12 @@
         "tier": 2,
         "label": "obstructing a crime scene"
       },
+      "FINE_DEFAULT": {
+        "fine": 0,
+        "custody": 1,
+        "tier": 1,
+        "label": "refusing to pay an outstanding fine"
+      },
       "TRESPASS": {
         "fine": 60,
         "custody": 0,
@@ -1217,7 +1238,7 @@
     "confirmed": 0.7,
     "confirmSources": 2,
     "contactRange": 28,
-    "searchSeconds": 60,
+    "searchSeconds": 30,
     "heatHalfLifeMinutes": 240,
     "heatPerReport": 12,
     "stars": {
@@ -1827,6 +1848,7 @@
     },
     {
       "key": "omar",
+      "pet": "DOG",
       "name": "Omar Haddad",
       "female": false,
       "npc": "VILLAGER",
@@ -1842,6 +1864,7 @@
     },
     {
       "key": "grace",
+      "pet": "CAT",
       "name": "Grace Bell",
       "female": true,
       "npc": "VILLAGER",

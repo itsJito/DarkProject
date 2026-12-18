@@ -361,6 +361,8 @@ public final class Population {
         n.postX = r.postX; n.postY = r.postY; n.postZ = r.postZ; n.dutyX = r.postX; n.dutyZ = r.postZ;
         n.spawnX = x; n.spawnZ = z;
         n.homeJurisdiction = DevCity.CITY;
+        if (fresh && ("restless".equals(r.trait) || "nervous".equals(r.trait)))
+            g.give(n,dark.item.CityItems.PACKS.get(Math.floorMod(v.seed,3)),1);
         n.routine = r;
         n.gaitStyle = walk(v, r.trait);
         if (fresh) {

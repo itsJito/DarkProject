@@ -12,9 +12,59 @@ import rpg.actor.Body;
  * to the side, nor left stretched far ahead or behind once the body has stopped.
  */
 class SprintStopTest {
+    @Test void sprintKeepsKneesAndAnklesContinuous() {
+        for (float speed : new float[]{5.2f, 6.2f, 7.2f}) {
+            Actor a = new Actor(1, "Runner", 1);
+            a.grounded = true;
+            Rig rig = new Rig();
+            Rig.State st = new Rig.State();
+            float[] previous = new float[6], velocity = new float[6];
+            float peak = 0;
+            for (int i = 0; i < 240; i++) {
+                a.vz = -Math.min(speed, i * .18f);
+                a.z += a.vz / 60;
+                rig.pose(a, st, 1f / 60, i / 60f, false);
+                float[] shin = rig.seg[CharModel.Seg.L_LEG_LO.ordinal()];
+                float[] foot = footFigure(rig, 1);
+                float[] hip = rig.seg[CharModel.Seg.L_LEG_UP.ordinal()];
+                float knee = 0, ankle = 0;
+                for (int j = 0; j < 6; j++) {
+                    float p = (j < 3 ? shin[12+j] : foot[j-3]) - hip[12+j%3];
+                    float v = (p - previous[j]) * Body.PX * 60;
+                    float acc = (v - velocity[j]) * 60;
+                    if (j < 3) knee += acc * acc;
+                    else ankle += acc * acc;
+                    velocity[j] = v;
+                    previous[j] = p;
+                }
+                if (i > 1) peak = Math.max(peak, (float) Math.sqrt(Math.max(knee, ankle)));
+            }
+            assertTrue(peak <= 650, "peak " + peak + " at speed " + speed);
+        }
+    }
+
     private static float[] footFigure(Rig rig, int k) {
         float[] shin = rig.seg[(k == 0 ? CharModel.Seg.R_LEG_LO : CharModel.Seg.L_LEG_LO).ordinal()];
         return new float[]{shin[12] - shin[4] * Body.SHIN, shin[13] - shin[5] * Body.SHIN, shin[14] - shin[6] * Body.SHIN};
+    }
+
+    @Test void standingAfterFineWorkDoesNotSwapTheBracedFoot() {
+        Actor a = new Actor(1, "Test", 1);
+        a.grounded = true;
+        a.tendStyle = Actor.TEND_FINE;
+        a.tendY = 1;
+        a.tendZ = -.5f;
+        Rig rig = new Rig();
+        Rig.State st = new Rig.State();
+        float previous = 0;
+        for (int i = 0; i < 180; i++) {
+            a.tending = i < 90 ? 2 : 0;
+            rig.pose(a, st, 1f / 60, i / 60f, false);
+            float z = footFigure(rig, 0)[2];
+            if (i == 89) assertTrue(z < -2, "front foot must brace");
+            if (i >= 90) assertTrue(Math.abs(z - previous) < 1.5f, "ankle jumped at frame " + i);
+            previous = z;
+        }
     }
 
     @Test void stoppingASprintKeepsTheFeetUnderTheBody() {

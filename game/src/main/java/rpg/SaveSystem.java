@@ -69,6 +69,7 @@ public final class SaveSystem {
         g.combat.landAll();
         Map<String, Object> root = new HashMap<>();
         root.put("schema", SCHEMA);
+        if (g.gore != null && g.gore.water.active()) root.put("bloodWater",g.gore.water.save());
         root.put("version", Main.VERSION);
         // (0.4.0) the map the game was played on: a save belongs to its world (the large map's, or the legacy test map's)
         root.put("map", g.map.id);
@@ -180,6 +181,7 @@ public final class SaveSystem {
         List<Object> look = new ArrayList<>(); for (int v : a.look.toArray()) look.add(v);
         m.put("look", look);
         m.put("injuries",a.injuries.save()); m.put("charred",a.charred); m.put("eatenMinutes",a.eatenMinutes);
+        if (g.gore != null) g.gore.saveInjuries(a,m);
         // (0.3.9) a companion's bond, order and team kept
         if (a instanceof Npc c && c.companionOf != 0) { m.put("companionOf", c.companionOf); m.put("order", c.order.name()); m.put("orderX", c.orderX); m.put("orderZ", c.orderZ); m.put("orderTarget", c.orderTarget); m.put("homeTeam", c.homeTeam); }
         return m;
@@ -230,6 +232,7 @@ public final class SaveSystem {
         // the player
         Map<String, Object> pm = Json.obj(root, "player");
         applyActor(g.player, pm);
+        if (g.gore != null) g.gore.water.load(Json.list(root,"bloodWater"));
         g.player.alive = Json.bool(pm, "alive", true);
         if (!g.player.alive) { g.player.alive = true; g.player.restore(); }
         g.player.diedAt = -1;
@@ -315,6 +318,7 @@ public final class SaveSystem {
         g.repairs.load(Json.list(root, "repairs"));
         g.wreckage.load(Json.obj(root, "wreckage"));
         g.animals.load(Json.obj(root, "animals"));
+        g.city.life.scenarios.reset();
         g.law.load(Json.obj(root, "law"));
         g.chemistry.load(Json.list(root, "chemistry"));g.foliage.load(Json.obj(root,"foliage"));g.farming.load(Json.obj(root,"farming"));if(g.fishery!=null)g.fishery.load(Json.obj(root,"fishery"));g.traps.afterLoad();
         g.timeSystem.load(Json.obj(root,"timeSystem"));
@@ -350,6 +354,7 @@ public final class SaveSystem {
         a.hp = (float) Json.num(m, "hp", a.maxHp()); a.stamina = (float) Json.num(m, "stamina", a.maxStamina());
         a.cs.cancel(); a.cs.staggered = 0;
         a.injuries.load(Json.list(m,"injuries"));a.charred=(float)Json.num(m,"charred",0);a.burnSince=-1;a.rollContact=0;
+        if (g.gore != null) g.gore.loadInjuries(a,m);
         a.eatenMinutes=(float)Json.num(m,"eatenMinutes",0);
     }
 }

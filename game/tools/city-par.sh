@@ -12,7 +12,10 @@
 # From game/. Compiles once with Gradle; no Gradle runs while the checks do. Each JVM writes build/logs/<name>.log and its
 # shots to build/city-shots-<name>. Extra env (CITY_DRAW, CITY_CHAOS_ROUNDS, ...) passes through to every JVM.
 # Time: each JVM stops starting sections after CITY_BUDGET seconds (default 270, a 5-minute stress run) and prints a "continue with:" line
-# naming what's left; MAX_JVM (default 4) caps how many run at once; CITY_QUICK=1 shortens the long soaks.
+# naming what's left; CITY_QUICK=1 shortens the long soaks.
+# Host safety (four at once nearly took the PC down, 2026-12-17: docs/testing.md): ONE JVM at a time, below-normal
+# priority, vsync on, half the cores, and nothing starts under MIN_FREE_MB of free RAM. MAX_JVM=2 is the ceiling and has
+# to be asked for. Ctrl+C or a stop takes the JVMs down too.
 set -u
 cd "$(dirname "$0")/.."
 mode=${1:-shards}; shift || true
@@ -48,19 +51,39 @@ else
   specs=("$@")
 fi
 mkdir -p build/logs
+jobs_max=${MAX_JVM:-1}; [ "$jobs_max" -gt 2 ] && { echo "MAX_JVM capped at 2: more than that nearly killed the host"; jobs_max=2; }
+cores=$(( $(nproc) / 2 )); [ "$cores" -lt 2 ] && cores=2
+running() { local n=0 p; for p in "${pids[@]}"; do kill -0 "$p" 2>/dev/null && n=$((n+1)); done; echo $n; }
+free_mb() { awk '/MemFree/ {print int($2/1024)}' /proc/meminfo; }
+# the watchdog: load written down every five seconds, and the run killed before the host runs out of memory
+LOAD="build/logs/host-load.log"
+watch_host() {
+  while sleep 5; do
+    f=$(free_mb)
+    echo "$(date +%T) ram_free_mb=$f gpu=$(nvidia-smi --query-gpu=utilization.gpu,memory.used,temperature.gpu --format=csv,noheader,nounits 2>/dev/null | tr -d ' ')" >> "$LOAD"
+    if [ "$f" -lt "${KILL_FREE_MB:-2500}" ]; then echo "host down to $f MB free: stopping the run" | tee -a "$LOAD"; kill "$@" 2>/dev/null; fi
+  done
+}
+trap '[ -n "${watcher:-}" ] && kill $watcher 2>/dev/null' EXIT
+trap 'kill $(jobs -rp) 2>/dev/null; rm -rf "$snap"; exit 130' INT TERM
 start=$(date +%s)
 pids=()
 for spec in "${specs[@]}"; do
   name="${spec%%=*}"; what="${spec#*=}"
   mkdir -p "build/city-shots-$name"
   if [ "${what:0:1}" = "@" ]; then env_kv=(CITY_SHARD="${what:1}"); else env_kv=(CITY_ONLY="$what"); fi
-  # never more than MAX_JVM at once (5 together crashed one in engine start-up): wait for a slot
-  while [ "$(jobs -rp | wc -l)" -ge "${MAX_JVM:-4}" ]; do sleep 5; done
+  while [ "$(running)" -ge "$jobs_max" ]; do sleep 2; done
+  free=$(free_mb)
+  if [ "$free" -lt "${MIN_FREE_MB:-5000}" ]; then echo "not starting $name: only $free MB of RAM free"; break; fi
   # hard stop: a JVM past its budget plus a minute's grace is killed (the run's own CITY_BUDGET stops it cleanly first)
-  env "${env_kv[@]}" ASTRATTO_JAVA_FALLBACK=0 ASTRATTO_NOVSYNC=1 \
-    timeout "$(( ${CITY_BUDGET:-270} + 60 ))" "$JAVA" "${JVM[@]}" -cp "$CP" rpg.Main --city --hidden --shots "$(pwd)/build/city-shots-$name" > "build/logs/$name.log" 2>&1 &
+  # (the engine only looks at whether NOVSYNC exists, so "0" still turns vsync off: leave the damn thing unset)
+  [ -n "${CITY_NOVSYNC:-}" ] && env_kv+=(ASTRATTO_NOVSYNC=1)
+  env -u ASTRATTO_NOVSYNC "${env_kv[@]}" ASTRATTO_JAVA_FALLBACK=0 \
+    nice -n 10 timeout "$(( ${CITY_BUDGET:-270} + 60 ))" "$JAVA" "${JVM[@]}" -XX:ActiveProcessorCount=$cores -cp "$CP" rpg.Main --city --hidden --shots "$(pwd)/build/city-shots-$name" > "build/logs/$name.log" 2>&1 &
   pids+=($!)
-  [ ${#pids[@]} -lt ${#specs[@]} ] && sleep 15   # staggered: the world builds are the memory peak
+  [ -n "${watcher:-}" ] && kill $watcher 2>/dev/null
+  echo "== $(date '+%F %T') $name=$what" >> "$LOAD"; watch_host "${pids[@]}" & watcher=$!
+  [ "$jobs_max" -gt 1 ] && [ ${#pids[@]} -lt ${#specs[@]} ] && sleep 15   # staggered: the world builds are the memory peak
 done
 fail=0
 for p in "${pids[@]}"; do wait "$p" || fail=1; done

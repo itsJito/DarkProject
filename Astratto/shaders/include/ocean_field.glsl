@@ -35,8 +35,12 @@ vec3 surf(vec2 p, float d, float h, float t, out float breaking) {
     float acc = 0.0, dd = clamp(d, -uShelf.w, 120.0);
     for (int i = 0; i < 4; i++) acc += 1.0 / sqrt(9.81 * max(shelfDepth(dd * (float(i) + 0.5) / 4.0), 0.05));
     float phase = w * (dd * acc / 4.0 + t);
-    float amp = uSurf.x * 0.35 * uSurf.z * shoal(h) * (1.0 - smoothstep(60.0, 120.0, d));
-    float steep = clamp(amp / max(h * 0.78, 0.05), 0.0, 1.3);
+    // Swell sets arrive in groups and break at different points along the beach.
+    float along = dot(p,vec2(-n.y,n.x));
+    phase += 0.48*sin(along*0.16 + t*0.23) + 0.22*sin(along*0.43 - t*0.14);
+    float group = 0.84 + 0.16*sin(phase*0.31 + along*0.055);
+    float amp = group * (0.16 + uSurf.x * 0.35) * uSurf.z * shoal(h) * (1.0 - smoothstep(60.0, 120.0, d));
+    float steep = clamp(amp / max(h * 0.39, 0.05), 0.0, 1.3);
     breaking = smoothstep(0.55, 1.0, steep) * pow(max(0.0, sin(phase)), 3.0);
     amp *= mix(1.0, 0.35, smoothstep(0.9, 1.3, steep));     // broken: the wave spends itself as foam
     float q = clamp(steep * 0.9, 0.0, 0.9);

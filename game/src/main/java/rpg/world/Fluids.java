@@ -39,17 +39,52 @@ public final class Fluids {
     }
     public List<Current> currents() { return currents; }
 
-    public boolean water(int x, int y, int z) { return vox.block(x, y, z) == Blocks.WATER; }
+    public static final float SEA_LEVEL = Places.FLOOR - .4f;
+    private float seaTime, seaWind;
+
+    public void seaState(float time, float windX, float windZ) {
+        seaTime = time;
+        seaWind = (float)Math.hypot(windX,windZ);
+    }
+
+    // Long waves shared with ocean.vert. Short FFT ripples stay visual.
+    static float swell(float x,float z,float distance,float time,float wind) {
+        float fade = Math.clamp(distance/6,0,1);
+        float amplitude = .13f + .23f * Math.min(1,wind/15);
+        double phase = .157*distance + .18*Math.sin(.11*x+.08*z) + 1.24*time;
+        double cross = .28*x - .19*z + 1.82*time;
+        return fade*fade*(3-2*fade)*amplitude*(float)(Math.sin(phase)+.36*Math.sin(cross));
+    }
+
+    public float seaSurface(float x,float z) {
+        float d=Math.max(Math.max(-x,x-vox.sizeX()),Math.max(-z,z-vox.sizeZ()));
+        return SEA_LEVEL+swell(x,z,d,seaTime,seaWind);
+    }
+
+    public boolean ocean(int x,int z) {
+        return (x<0 || z<0 || x>=vox.sizeX() || z>=vox.sizeZ())
+                && rpg.render.Look.county(rpg.render.Look.countyAt(x,z)).sea();
+    }
+    public float offshore(float x,float z) {
+        if (!ocean((int)Math.floor(x),(int)Math.floor(z))) return 0;
+        return (float)Math.hypot(Math.max(0,Math.max(-x,x-vox.sizeX())),Math.max(0,Math.max(-z,z-vox.sizeZ())));
+    }
+    public boolean solid(int x,int y,int z) { return ocean(x,z) ? y<0 : vox.solid(x,y,z); }
+    public boolean water(int x, int y, int z) {
+        return ocean(x,z) ? y>=0 && y<seaSurface(x+.5f,z+.5f) : vox.block(x,y,z)==Blocks.WATER;
+    }
 
     /** How high the water in this cell stands above the cell's floor (0: none, {@link #TOP}: the surface cell, 1: full). */
     public float height(int x, int y, int z) {
         if (!water(x, y, z)) return 0;
+        if (ocean(x,z)) return Math.min(1,seaSurface(x+.5f,z+.5f)-y);
         return water(x, y + 1, z) ? 1f : TOP;
     }
 
     /** Whether a point is in water (below the surface of the cell it is in). */
     public boolean in(float x, float y, float z) {
         int bx = (int) Math.floor(x), by = (int) Math.floor(y), bz = (int) Math.floor(z);
+        if (ocean(bx,bz)) return y>=0 && y<seaSurface(x,z);
         float h = height(bx, by, bz);
         return h > 0 && y < by + h;
     }
@@ -60,6 +95,7 @@ public final class Fluids {
      */
     public float surface(float x, float y, float z) {
         int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+        if (ocean(bx,bz)) return seaSurface(x,z);
         int top = (int) Math.floor(y) + 2;
         for (int h = top; h >= Math.max(0, top - 14); h--)
             if (water(bx, h, bz) && !water(bx, h + 1, bz)) return h + TOP;
@@ -71,6 +107,7 @@ public final class Fluids {
         float s = surface(x, y, z);
         if (Float.isNaN(s)) return 0;
         int bx = (int) Math.floor(x), bz = (int) Math.floor(z), h = (int) Math.floor(s), n = 0;
+        if (ocean(bx,bz)) return (int)Math.ceil(s);
         while (h >= 0 && water(bx, h, bz)) { n++; h--; }
         return n;
     }

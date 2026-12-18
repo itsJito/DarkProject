@@ -1138,6 +1138,7 @@ bool Renderer::parse(const uint8_t* cmds, uint32_t bytes) {
                 g_.TexSubImage2D(TEXTURE_2D,0,0,0,static_cast<GLsizei>(c.n),static_cast<GLsizei>(c.n),RGBA,UNSIGNED_BYTE,r+sizeof c);
                 g_.PixelStorei(UNPACK_ALIGNMENT,4);
                 flowGrid_[0]=c.x0;flowGrid_[1]=c.z0;flowGrid_[2]=c.cell;flowGrid_[3]=static_cast<float>(c.n);
+                waterDye_ = (c.reserved & 1u) != 0;
                 break;
             }
             case ASTRATTO_RCMD_PRECIP: {
@@ -2112,6 +2113,7 @@ void Renderer::forwardPass(VoxelWorld* world) {
     fWorld_.f3("uWaveGrid",waterOrigin_[0],waterOrigin_[1],WATER_CELL);
     fWorld_.tex("uFlowField",10,TEXTURE_2D,flowField_);
     fWorld_.f4("uFlowGrid",flowGrid_[0],flowGrid_[1],flowGrid_[2],flowGrid_[3]);
+    fWorld_.i1("uWaterDye", waterDye_ ? 1 : 0);
     fWorld_.tex("uWaterNoise",9,TEXTURE_2D,textures_.count(noiseTex_)?textures_[noiseTex_].id:white_);
     probeUniforms(fWorld_, 1);
     fWorld_.f3("uCam", cam_.x, cam_.y, cam_.z);

@@ -231,6 +231,7 @@ public final class Rpg implements GameModule {
         flies = new rpg.objects.Flies(this);
         city.init();
         animals.init();
+        city.life.scenarios.seedPets();
         worldReady=true;
         state.commit("SessionStarted", player.id, 0, null, 0, player.name + " on " + map.title);
         chat.add("Welcome to DevCity. Tab frees the mouse for menus; Up Arrow opens your phone. F5 saves; F6 loads.", Chat.Kind.GAME);
@@ -269,6 +270,10 @@ public final class Rpg implements GameModule {
     @Override public void update(GameContext ctx, float dt) {
         if (PROF) profAt = System.nanoTime();
         time += dt;
+        if (fluids != null) {
+            var weather = timeSystem.weather;
+            fluids.seaState((float)time, weather.seaWindX, weather.seaWindZ);
+        }
         lastDt = dt;
         state.tick++;
         // (0.4.2) the ambience bed's level follows the place and the hour (a few times a second is plenty for a fade)
@@ -304,7 +309,7 @@ public final class Rpg implements GameModule {
         if (PROF) mark(4);
         gore.update(dt);
         if (PROF) mark(5);
-        if (!aiDisabled()) { repairs.update(); ai.update(dt); riding.update(dt); animals.update(dt); riding.landings(); }
+        if (!aiDisabled()) { repairs.update(); ai.update(dt); city.life.scenarios.update(dt); riding.update(dt); animals.update(dt); riding.landings(); }
         if (PROF) mark(6);
         carrying.update();
         if (PROF) mark(7);

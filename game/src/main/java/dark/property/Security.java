@@ -471,7 +471,10 @@ public final class Security {
     /** Where someone stands to use a wall device (a panel, the footage computer): in front of it, square to it. */
     public static float[] standAt(Furniture f, float off) {
         float cos = (float) Math.cos(f.yaw()), sin = (float) Math.sin(f.yaw());
-        return new float[]{f.x + off * sin, f.z + off * cos, (float) Math.atan2(sin, cos)};
+        // Facing points into the supporting wall. The keypad is recessed into
+        // the open cell, while the recorder occupies its whole desk cell.
+        float offset = (f.kind == Furniture.Kind.ALARM_PANEL ? .44f : 0) - off;
+        return new float[]{f.x + offset * sin, f.z + offset * cos, (float) Math.atan2(-sin, -cos)};
     }
 
     /** Whether someone works there with the authority to use its security (staff, or the police at a police building). */

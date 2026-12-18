@@ -1,8 +1,55 @@
 # DarkProject Changelog
 
+## Alpha 0.0.1.6 - Shore Leave (in development)
+
+Developer: Shadow
+
+- Recomputed foot contact during acceleration, preserved the swing phase when a shuffle becomes a step and smoothed free NPC wrists. All five player styles and both NPC walks passed the isolated motion check.
+- Added species-specific paw placement for walks and trots, terrier joints, owner-relative tracking, sniffing and grooming. Added every-third-frame pet and walk capture options.
+- Expanded leisure reservations to the court, diner and beach. Added sunbathing, reading, map checks, selfies, water breaks and smoking. Updated phone release and rain interrupts.
+- Added individual saved 12-cigarette packs, inventory actions, KLASP hold and discard, shared NPC use, health ticks and smoke particles. One cigarette lasts six seconds of cumulative inhalation. Packs cost $6 each.
+- Added deterministic synthesized dialogue sounds with filtered envelopes, punctuation and speaker variation. The reveal clock also controls mouth opening.
+- Added four department shirt colors and back lettering. Adjusted tactical plates and webbing. Added 20 console commands for visiting locations, changing weather, issuing uniforms, testing speech and obtaining packs.
+- Coupled buoyancy and long waves, varied breaking surf, revised haze and Tropica colors. Added a local lighting and motion gallery generator.
+- Packaged checks passed empty trigger use across 27 guns, burglary, swimming and SWAT access changes. EMS partner separation and friendly fire in chaos seed 7004 require follow-up. Full regression, takedown motion, voice listening and visual sign-off remain open. No installation.
+
+
+## Alpha 0.0.1.5 - No Thanks, Officer (in development)
+
+Developer: Hoodie
+
+### December 17, 19:30 ET
+
+- Fixed the crash while walking around. A visitor leaving town in the middle of a scenario lost their routine while `Scenarios.update` still wrote to it. Both crash reports on disk show this fault.
+- Stopped dogs treating people near them as a threat. They now defend only after a person hurts them, their pups or their owner. Strays and pets both follow this rule.
+- Fixed the Military response at six stars. Soldiers now run until 55 m from the last contact instead of bounding 14 m at a time from the base. A new emergency turns round soldiers still walking home. Soldiers fire from one side of the suspect, because the full ring put them in each other's line of fire. Half of them keep shooting while the rest take cover.
+- Stopped soldiers fighting Police officers and Police dogs after a stray round.
+- Tied stars, heat color and identifiers to one case through `Enforcement.shown`. Identifiers stay visible during heat. The developer command for zero stars also closes the crime scene.
+- Added fine refusal. The first refusal clears the stars and heat and leaves the debt. Refusing again while a debt is outstanding is a custody offence (`FINE_DEFAULT`). The refusal is saved. Removed the four minute deferral it replaces.
+- Set the search time to 30 seconds for each star of the case's peak, as the GDD specifies. It was 60 seconds plus 25% for each extra star.
+- The empty gun crash was not reproduced. All 27 guns passed sustained dry firing before and after the changes.
+- Host incident at 18:45. Four game processes in parallel made the development PC nearly unusable. `tools/city-par.sh` now runs one process at low priority, records RAM and GPU load and stops if memory runs low. See docs/testing.md.
+- Added `CityChecks015` and docs/alpha-0.0.1.5-qa.md. The packaged suite has not been run on this version.
+
 ## Alpha 0.0.1.4 - House Calls (in development)
 
 Developer: Shadow
+
+### December 17, 17:59 ET
+
+- Prevented a Police stop from opening a case against someone with neither an outstanding case nor a bounty. Added witness diagnostics and guarded the subsequent fine check when no case exists. The isolated A12, A13 and roster replay passed. The earlier full run lost the report. Its cause remains unconfirmed.
+- Adjusted deep-water sprint recovery and buoyancy during a hold. Removing a dead shark no longer inflicts the failed escape penalty. In street35 the swimmer broke free, returned to the beach with 7.9 health and cleared the pursuit.
+- Separated pet walk timing from other leisure activities. In street35 the dog walk, phone and both shelter checks passed. Grace's cat moved 9.4 m but the camera missed the walk state. Added a separate observation window for each owner.
+- The earlier package and focused runs used different sources. Outstanding work includes full regression, animation faults, EMS spacing, recorded audio, interface coverage, remaining design checks and visual approval. No installation was made.
+
+### December 17, 17:54 ET
+
+- Connected the island rim to the offshore water surface. Corrected swimming at the native map boundary, diving at neutral pitch and the transition back onto land. Added coordinated shark pursuit, jaw motion, swimmer struggle poses, a side camera and a KLASP escape check. Residents struggle using stamina. Bites use the ordinary injury and death paths.
+- Bound up to eight bleeding sites to body joints, including stump locations. Flow varies by wound and remaining supply. Circulation stops at death while residual blood drains. Restored wound marks, lost limbs, bleeding state and dispersed blood on load.
+- Added a bounded blood concentration field for rivers and the ocean. The renderer reads pigment from the flow texture alpha channel. Corrected the flow sampling scale, updated both water materials and rebuilt the native Windows renderer.
+- Corrected keypad approach and wrist placement during break-ins. Adjusted knee bends, heels, wall bracing and transitions to restraint poses. Separated the time spent waiting for scene clearance from the time spent treating a patient. Redirected ambulance partners to the attending medic.
+- Added plaza and park scenario points with temporary reservations, facing targets, conversation timing, phone use and covered stops. Seeded two owner relationships in new games. Follow commands and ordinary animal needs govern the pets between stops. Active reservations clear on reload.
+- Passed 21 focused unit checks and 24 coastal package checks. Full regression and visual review remain open. See docs/alpha-0.0.1.4-qa.md for build boundaries.
 
 ### December 17, 15:19 ET
 

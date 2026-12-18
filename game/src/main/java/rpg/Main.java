@@ -358,6 +358,7 @@ public final class Main {
                 // aim with nothing drawn = target someone. attack while locked = opener, nothing else
                 var k = g.city.klasp;
                 k.aimHeld = it.offDown;
+                k.interactHeld = !typing && !hud.captures() && preferences.down(in,Preferences.Action.INTERACT);
                 if (it.mainDown && !mainWasDown && k.targeting && k.locked != null) k.attackPress();
                 mainWasDown = it.mainDown;
                 if (k.swallowAttack) { if (!it.mainDown) k.swallowAttack = false; else it.mainDown = false; }
@@ -514,7 +515,7 @@ public final class Main {
     private static boolean shotNext;
 
     /** The game's version (the patch notes' number). */
-    public static final String VERSION = "Alpha 0.0.1.4";
+    public static final String VERSION = "Alpha 0.0.1.5";
     /**
      * (0.4.1, gamefixes: the stutter on loading into the map) everything the first seconds in the world would otherwise do
      * a piece at a time, done before the first frame: the growth about the spawn, the routing graph about it, and the

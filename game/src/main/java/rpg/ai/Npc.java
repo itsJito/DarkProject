@@ -64,6 +64,9 @@ public class Npc extends Actor implements Interactable {
     public Role role;
     /** (DarkProject) A DevCity resident's day (dark.ai.CityLife): their post, home, schedule and the errand under way; null elsewhere. */
     public transient dark.ai.Routine routine;
+    public enum Leisure { NONE, READ, MAP, SELFIE, DRINK, SMOKE, SUNBATHE }
+    public transient Leisure leisure = Leisure.NONE;
+    public transient float leisureBlend, leisureTime;
     /** (0.2.2) Its pack is full: off to sell what it carries, or to bank it, before the work can go on. */
     public boolean unloading;
     /** (0.5.0) A companion: when it will follow the leader's lead in drawing or sheathing (-1: in step with them). */
@@ -322,6 +325,8 @@ public class Npc extends Actor implements Interactable {
     /** A line said aloud (shown over their head) until a time. */
     public String speech;
     /** (0.3.2) When the line was begun (its balloon eases in from then) and until when it is shown. */
+    public transient rpg.audio.SpeechTrack speechTrack;
+    public transient Object dialogueSource;
     public double speechAt = -99, speechUntil;
     /**
      * (0.3.1, gamefixes: four kinds of overhead dialogue) how the line is said, which sets its balloon: said to someone
@@ -333,7 +338,9 @@ public class Npc extends Actor implements Interactable {
     public void speak(String text,double now,double duration,boolean reply){
         if(text==null || text.isBlank())return;String key=text.trim().toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+"," ");
         if(now-spoken.getOrDefault(key,-1000d)<12 || !reply && speech!=null && now<speechUntil+.75)return;
-        spoken.put(key,now);while(spoken.size()>16)spoken.remove(spoken.keySet().iterator().next());speech=text;speechAt=now;speechUntil=now+duration;
+        spoken.put(key,now);while(spoken.size()>16)spoken.remove(spoken.keySet().iterator().next());speech=text;speechAt=now;
+        speechTrack=new rpg.audio.SpeechTrack(text,id,now);
+        speechUntil=now+Math.max(duration,speechTrack.duration());
     }
     /** (0.3.3) When this was last said aloud (game seconds; long ago if never or forgotten). */
     public double lastSaid(String text){ if(text==null)return -1000; return spoken.getOrDefault(text.trim().toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+"," "),-1000d); }

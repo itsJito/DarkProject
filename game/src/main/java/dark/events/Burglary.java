@@ -148,8 +148,9 @@ public final class Burglary implements Events.Kind {
      */
     public static boolean pickLock(Rpg g, Actor a, Door d, double startedAt, float seconds) {
         float lx = d.x, lz = d.z, ly = d.floor + 1.0f;
-        // the lock is on the face toward the one picking it
-        if (d.alongXAxis()) lz += Math.signum(a.z - d.z) * 0.12f; else lx += Math.signum(a.x - d.x) * 0.12f;
+        // Keep the wrists outside the closed door's solid cell. The tools
+        // project forward from the hands toward the lock.
+        if (d.alongXAxis()) lz += Math.copySign(.56f, a.z - d.z); else lx += Math.copySign(.56f, a.x - d.x);
         a.tending = d.id; a.tendStyle = Actor.TEND_FINE; a.tendX = lx; a.tendY = ly; a.tendZ = lz;
         if (a instanceof Npc n) n.wantYaw = (float) Math.atan2(-(lx - a.x), -(lz - a.z));
         if (g.time - startedAt < seconds) return false;
@@ -210,13 +211,22 @@ public final class Burglary implements Events.Kind {
                 flee(); return;
             }
             switch (phase) {
-                case "approach" -> {
+                case "approach", "returnToLock" -> {
+                    boolean firstAttempt = phase.equals("approach");
                     if (there()) { phase("pick", g.time); n.duty.until = g.time + 60; step("at the lock");
                         // the attempt is an offence where it is done (seen only by whoever is about; no alarm reads a pick)
-                        g.law.crime(n, "LOCKPICKING", door.owner, 0, null, g.state.newRequestId()); }
+                        if (firstAttempt) g.law.crime(n, "LOCKPICKING", door.owner, 0, null, g.state.newRequestId()); }
                     else if (inPhase() > 120) end("never got there");
                 }
                 case "pick" -> {
+                    if (n.distTo(door.x, door.z) >= 1.7f || Math.abs(n.y - door.floor) > 1) {
+                        n.tending = 0;
+                        float[] at = outside(door, b);
+                        if (at == null) { flee(); return; }
+                        go(at[0], at[1], false, .4f, "returning to the lock");
+                        phase("returnToLock", g.time);
+                        return;
+                    }
                     if (pickLock(g, n, door, phaseAt, PICK_SECONDS)) {
                         step("lock picked");
                         if (skipPanel) { float[] t = tillSpot(); go(t[0], t[1], false, 0.4f, "going for the till"); phase("till", g.time); }

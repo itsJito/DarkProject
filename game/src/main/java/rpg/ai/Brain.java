@@ -2224,7 +2224,20 @@ public final class Brain {
             // (DarkProject) a trained shooter checks the whole danger zone, the backstop included, at any range
             boolean disciplined = (n.watch() || n.soldier) && dark.item.CityItems.firearm(main);
             if (between == null && disciplined) between = g.city.firearms.unsafeShot(n, t);
-            if (d < 5) { choice = "back off to shooting range"; backOff(n, t, 9); }
+            // (dark.law.Military) soldiers shoot from their own spot on the line. no barging about looking for an angle
+            float[] line = n.soldier && disciplined ? g.city.military.station(n, t) : null;
+            float offLine = line == null ? 0 : (float) Math.hypot(line[0] - n.x, line[1] - n.z);
+            if (line != null) n.shotsHere = 0;
+            if (line != null && offLine > 1.5f && !n.cs.busy() && (d < 7 || offLine > 9 || between != null || inLineOfFire(n, t) != null)) {
+                choice = "onto the firing line"; n.cs.draw = 0; n.asideSince = -1;
+                goTo(n, line[0], line[1], true, 0.8f);
+            }
+            else if (line != null && between != null && !ai.hostile(n, between)) {
+                choice = "on the line, " + between.name + " in the way"; n.cs.draw = 0; n.asideSince = -1;
+                ai.desire(n, AiSystem.A_HOLD);
+                n.wantYaw = (float) Math.atan2(-(t.x - n.x), -(t.z - n.z));
+            }
+            else if (d < 5) { choice = "back off to shooting range"; backOff(n, t, 9); }
             else if (between != null && !ai.hostile(n, between) && n.asideSince >= 0 && g.time - n.asideSince > 8) {
                 // (0.3.3, gamefixes: everyone performing their duties) no clear line to be had: a hunter spent a whole
                 // afternoon stepping round a wolf lying behind its packmate. A mark that is not coming for them is let be;

@@ -293,6 +293,8 @@ public final class Gfx implements AutoCloseable {
     private static final int FIELD_N=128;
     private int fieldX=Integer.MIN_VALUE,fieldZ=Integer.MIN_VALUE;
     private rpg.world.FlowField fieldSent;
+    private rpg.combat.BloodWater pigmentSent;
+    private int pigmentRevision;
     private final java.nio.ByteBuffer fieldBytes=java.nio.ByteBuffer.allocateDirect(FIELD_N*FIELD_N*4);
 
     private void pointLight(float x, float y, float z, float radius, float r, float g, float b, int flags) {
@@ -419,7 +421,7 @@ public final class Gfx implements AutoCloseable {
         }
         if (weather != null && weather.dark > 0) { float k = 1 - 0.55f * weather.dark; fogR *= k; fogG *= k; fogB *= k; }
         // (0.2.1) the noon haze thinner (it washed the near world out), the depth kept by the bank further off
-        float mist = 0.0022f + 0.0075f * dawn + 0.0045f * dusk + 0.0045f * night + wfog * 0.012f + wfog * wfog * wfog * 0.03f;
+        float mist = 0.0019f + 0.0052f * dawn + 0.0036f * dusk + 0.0045f * night + wfog * 0.012f + wfog * wfog * wfog * 0.03f;
         boolean indoorsScene = sceneGame == null;
         // (0.4.7) under a roof the air of the room, not the weather's: the haze indoors is a fraction of the open air's
         mist *= 1 - INDOOR_MIST_CUT * indoorFill;
@@ -430,6 +432,13 @@ public final class Gfx implements AutoCloseable {
         // (0.4.6) dense fog, a sandstorm, a whiteout: the bank closes right in (a few dozen metres and the world is gone)
         float bankStart = indoorsScene ? 1e9f : Math.max(FOG_MIN * (1 - 0.6f * wfog * wfog), (FOG_START - 10*dawn - 6*dusk - 8*night - 10*wfog) * (1 - 0.72f * wfog * wfog * wfog)) * reviewFogScale;
         float bankEnd = indoorsScene ? 2e9f : bankStart + (FOG_DEPTH + 6*(1-night)) * reviewFogScale;
+        // Keep the second street legible in clear air. Dense weather retains
+        // its visibility limit and the same submission cutoff as before.
+        if (!indoorsScene && sceneGame.city != null) {
+            float clear = (1-wfog)*(1-wfog)*daylight;
+            bankStart += 6 * clear;
+            bankEnd += 14 * clear;
+        }
         fogFar = indoorsScene ? 400 : bankEnd;
         fogNear = indoorsScene ? 300 : bankStart;
         if (sceneGame != null) { fogX = sceneGame.player.x; fogZ = sceneGame.player.z; } else { fogX = camX; fogZ = camZ; }
@@ -451,7 +460,7 @@ public final class Gfx implements AutoCloseable {
             boolean sea = Look.county(Look.countyAt(camX, camZ)).sea();
             float wsz = sceneGame.vox == null ? 0 : sceneGame.vox.sizeX(), wsz2 = sceneGame.vox == null ? 0 : sceneGame.vox.sizeZ();
             cmd.sky(look.zenith(), look.horizon(), look.sun(), look.cloudLit(), look.cloudDark(), 1, look.sunStrength(),
-                    sea && wsz > 0, rpg.world.Places.FLOOR - 0.4f, new float[]{0, 0, wsz, wsz2}, look.seaShallow(), look.seaDeep());
+                    sea && wsz > 0, rpg.world.Fluids.SEA_LEVEL, new float[]{0, 0, wsz, wsz2}, look.seaShallow(), look.seaDeep());
             // Use the same prevailing wind as foliage and rain, retaining swell in a lull.
             if (sea) cmd.ocean(weather.seaWindX, weather.seaWindZ, 65000, 0.4f, 0.85f, 0.24f,
                     new float[]{1.4f, 0.07f, 0.35f, 4}, 1, 9, null, 0);
@@ -507,6 +516,12 @@ public final class Gfx implements AutoCloseable {
         float mist=(1-rpg.ai.Stealth.daylight(g.state.hourOfDay()))*0.6f+g.timeSystem.weather.wetness*0.4f;
         for(var fog:g.timeSystem.fogVolumes)if(mist>0.05f && Math.hypot(fog.x()-camX,fog.z()-camZ)<45)
             n=putSmoke(n,fog.x(),fog.y(),fog.z(),fog.radius(),fog.density()*mist,fog.red(),fog.green(),fog.blue(),0,0.03f,0.4f,71+n);
+        for(Actor a:g.actors()) {
+            var s=a.smoking;
+            if(s==null || s.age<2.2f || s.discarding || Math.hypot(a.x-camX,a.z-camZ)>14) continue;
+            if(n>=32) break;
+            n=putSmoke(n,a.hand[0],a.hand[1]+.16f,a.hand[2],.17f,.24f,.78f,.81f,.85f,0,.32f,.18f,a.id);
+        }
         if (n > 0) cmd.smoke(smoke, n);
         hotMetal(g);
     }
@@ -712,20 +727,25 @@ public final class Gfx implements AutoCloseable {
         // (0.4.5, gamefixes: flowing water for all water, by itself) the water's motion round the eye - the world's own
         // flow field (rpg.world.FlowField), 128 m square at a metre a cell - sent when the eye has moved on far enough
         // (the renderer keeps it): every river, brook and outflow in sight drifts its own way and churns white below a drop
-        if(g.fluids!=null && g.fluids.field!=null){
+        {
+            var f = g.fluids == null ? null : g.fluids.field;
+            var pigment = g.gore == null ? null : g.gore.water;
+            int revision = pigment == null ? 0 : pigment.revision;
             int ox=(int)Math.floor(camX/16f)*16-FIELD_N/2,oz=(int)Math.floor(camZ/16f)*16-FIELD_N/2;
-            if(ox!=fieldX || oz!=fieldZ || g.fluids.field!=fieldSent){
-                fieldX=ox;fieldZ=oz;fieldSent=g.fluids.field;
-                var f=g.fluids.field;
+            if(ox!=fieldX || oz!=fieldZ || f!=fieldSent || pigment!=pigmentSent || revision!=pigmentRevision){
+                fieldX=ox;fieldZ=oz;fieldSent=f;
+                pigmentSent=pigment; pigmentRevision=revision;
                 for(int z=0;z<FIELD_N;z++)for(int x=0;x<FIELD_N;x++){
                     int at=(z*FIELD_N+x)*4,wx=ox+x,wz=oz+z;
-                    float vx=f.vx(wx,wz),vz=f.vz(wx,wz);
+                    float vx=f==null?0:f.vx(wx,wz),vz=f==null?0:f.vz(wx,wz);
                     fieldBytes.put(at,(byte)Math.max(0,Math.min(255,Math.round(128+vx*32))));
                     fieldBytes.put(at+1,(byte)Math.max(0,Math.min(255,Math.round(128+vz*32))));
-                    fieldBytes.put(at+2,(byte)Math.round(f.foam(wx,wz)*255));
-                    fieldBytes.put(at+3,(byte)(vx!=0||vz!=0?255:0));
+                    fieldBytes.put(at+2,(byte)(f==null?0:Math.round(f.foam(wx,wz)*255)));
+                    fieldBytes.put(at+3,(byte)0);
                 }
-                cmd.waterField(ox,oz,1f,FIELD_N,fieldBytes);
+                boolean dyed = pigment != null && pigment.active();
+                if (dyed) pigment.paint(fieldBytes,ox,oz,FIELD_N);
+                cmd.waterField(ox,oz,1f,FIELD_N,fieldBytes,dyed);
             }
         }
         // charged water: a cold blue-white light jumping about over the surface (a new place and strength every few
@@ -991,7 +1011,8 @@ public final class Gfx implements AutoCloseable {
             int[] mesh = fishMesh.computeIfAbsent(f.kind, k -> {
                 var parts = FishModels.of(k);
                 fishHinge.put(k, parts.hinge());
-                return new int[]{upload(parts.body()), parts.tail() == null ? 0 : upload(parts.tail()), parts.glow() == null ? 0 : upload(parts.glow())};
+                return new int[]{upload(parts.body()), parts.tail() == null ? 0 : upload(parts.tail()), parts.glow() == null ? 0 : upload(parts.glow()),
+                        k == rpg.fishing.FishKind.SHARK ? upload(FishModels.lowerJaw()) : 0};
             });
             float len = f.length(), sp = f.speed();
             float beat = (float) Math.sin(f.phase), swing = beat * (0.22f + Math.min(0.4f, sp / Math.max(0.2f, len) * 0.12f));
@@ -1001,6 +1022,11 @@ public final class Gfx implements AutoCloseable {
             m.scale(len, len, len);
             put(mesh[0], AstrattoNative.MODEL_NO_SHADOW, 1, 1, 1, 0, 1, 0.45f, 0.15f);
             if (mesh[2] != 0) { float k = 0.7f + 0.3f * (float) Math.sin(g.time * 2.3 + f.id); int c = f.kind.fin; put(mesh[2], AstrattoNative.MODEL_NO_SHADOW, ((c >> 16) & 255) / 255f, ((c >> 8) & 255) / 255f, (c & 255) / 255f, 2.4f * k, 1, 0.4f, 0); }
+            if (mesh[3] != 0) {
+                m.translate(0,-.055f,-.35f).rotateX(-f.jaw);
+                put(mesh[3], AstrattoNative.MODEL_NO_SHADOW, 1, 1, 1, 0, 1, .45f, .15f);
+                m.rotateX(f.jaw).translate(0,.055f,.35f);
+            }
             if (mesh[1] != 0) {
                 m.translate(0, 0, fishHinge.getOrDefault(f.kind, 0.18f));
                 if (f.kind == rpg.fishing.FishKind.WHALE) m.rotateX(swing * 0.8f); else m.rotateY(swing);
@@ -1279,6 +1305,60 @@ public final class Gfx implements AutoCloseable {
     }
 
     /** The phone in the hand: a slim slab in the device's body colour with a lit screen facing the holder. */
+    private final Mat4 propBase=new Mat4();
+    private void detail(float x,float y,float z,float w,float h,float d,int color) {
+        m.set(propBase).translate(x,y,z).scale(w,h,d);
+        put(box,color,1,.65f,0);
+    }
+
+    private void paperProp(Npc n,float[] r,float[] l,float yaw) {
+        boolean map=n.leisure==Npc.Leisure.MAP;
+        float half=map?.24f:.17f;
+        for(int sign:new int[]{-1,1}) {
+            float turn=map?.12f:.34f;
+            propBase.identity().translate((r[0]+l[0])*.5f,(r[1]+l[1])*.5f+.045f,(r[2]+l[2])*.5f)
+                    .rotateY(yaw).rotateX(.66f).rotateY(-sign*turn);
+            detail(sign*half/2,0,0,half,.235f,.018f,map?0xECE4C4:0x733D31);
+            detail(sign*half/2,0,.014f,half-.012f,.215f,.015f,0xF7EBD2);
+            if(map) {
+                detail(sign*.13f,0,.025f,.038f,.20f,.004f,0x539BB7);
+                detail(sign*.062f,.032f,.026f,.067f,.074f,.005f,0x86AB6B);
+                detail(sign*.12f,-.04f,.03f,.22f,.012f,.004f,0xD97543);
+            } else {
+                for(int i=0;i<5;i++) detail(sign*.085f,.068f-i*.028f,.024f,.107f,.007f,.003f,0x77695B);
+                detail(sign*.085f,.035f,-.012f,.09f,.053f,.005f,0xD8AB61);
+            }
+        }
+    }
+
+    private void smokingProp(Actor a,int k,float[] grip,float yaw) {
+        var s=a.smoking;
+        float t=s.age;
+        propBase.identity().translate(grip[0],grip[1],grip[2]).rotateY(yaw);
+        if(k==1) {
+            if(t<1.13f && !s.discarding) {
+                m.set(propBase).scale(1.32f,1.32f,1.32f);
+                drawItem(s.pack,0);
+                for(int i=0;i<Math.min(3,s.left);i++)
+                    detail((i-1)*.036f,.138f,0,.018f,.045f,.018f,0xD4A066);
+            } else if(t<2.17f && !s.discarding) {
+                detail(0,.038f,0,.047f,.108f,.035f,0x445665);
+                detail(0,.095f,0,.05f,.024f,.037f,0xBDBFB8);
+                if(t>1.52f) detail(0,.135f,0,.021f,.046f+.012f*(float)Math.sin(t*47),.019f,0xFFAD25);
+            }
+            return;
+        }
+        if(t<.52f) return;
+        float fly=Math.max(0,s.throwTime-.32f);
+        float lift=Math.clamp((t-.55f)*1.8f,0,1);
+        propBase.translate(.32f*fly,.065f+fly*(.9f-4.905f*fly),-.085f*lift-1.8f*fly)
+                .rotateX(-1.44f*lift+fly*12);
+        float len=.137f-.095f*s.inhaled/dark.life.Smoking.BURN;
+        detail(0,.008f,0,.019f,.046f,.019f,0xBD783E);
+        detail(0,.031f+len*.5f,0,.017f,len,.017f,0xF0EFE4);
+        if(t>1.68f) detail(0,.032f+len,0,.019f,.014f,.019f,s.pulling?0xFF5B18:0x995235);
+    }
+
     private void phoneProp(Actor a, float[] grip, float[] dir, float yaw) {
         m.frame(grip, dir, right(yaw));
         float ps = heldScale * 1.45f;   // read at the figures' blocky scale (a true-size slab vanishes in the hand)
@@ -1621,6 +1701,8 @@ public final class Gfx implements AutoCloseable {
         return 0.12f * (float) Math.sin(u / 0.6 * Math.PI);
     }
 
+    private final float[] pawAngles = new float[8];
+
     /** (0.3.4) A two-part leg: the upper part swung from its joint on the body, the lower hung from the knee (or hock) and folded there. */
     private void jointed(rpg.combat.Gore.Part which, AnimalModels.Figure f, boolean front, float vs, float jx, float jy, float jz, float swing, float knee) {
         ItemModels.Model hi = front ? f.legFrontHi : f.legBackHi, lo = front ? f.legFrontLo : f.legBackLo;
@@ -1780,6 +1862,11 @@ public final class Gfx implements AutoCloseable {
             wantAmp = switch (hg) { case 1 -> Math.min(0.42f, speed / (sp.walk * baby) * 0.34f); case 2 -> 0.55f; default -> hunter ? 0.82f : 0.62f; };
             cadence = switch (hg) { case 1 -> speed / (legLen * 2.3f); case 2 -> speed / (legLen * 3.1f); default -> Math.min(3.6f, speed / (legLen * (hunter ? 4.4f : 3.6f))); };
         }
+        boolean cat = sp == Species.CAT;
+        boolean paws = (cat || sp == Species.DOG) && !dead && hg < 4 && a.grounded
+                && a.swimMode == 0 && !a.cs.busy() && !a.rearing;
+        float trot = Math.clamp((speed / (sp.walk * baby) - 1.05f) / .65f, 0, 1);
+        if (paws) cadence = speed / (legM * PawGait.stride(cat,trot));
         // (0.3.6, gamefixes: a horse backing up moonwalked) going backwards the stride runs backwards: each hoof is set
         // down behind and swept forward under the body, the cycle turned round, rather than the forward walk's
         float along = -(a.vx * (float) Math.sin(a.yaw) + a.vz * (float) Math.cos(a.yaw));
@@ -1830,6 +1917,13 @@ public final class Gfx implements AutoCloseable {
         }
         // a straight leg swung through an arc is shorter at its ends: the body rides down to keep the feet on the ground
         float reachDrop = f.bird || f.hopper ? 0 : f.legH * (1 - (float) Math.cos(amp * 0.95f)) * 0.8f;
+        float pawWeight = Math.min(1, amp / .31f);
+        if (paws) {
+            // Leg pivots sit one voxel above the nominal standing height.
+            bob = 0;
+            reachDrop = 1 + f.legH * (.038f + pawWeight * (.105f +
+                    (cat ? .009f : .021f) * (float)Math.cos(2*ph)));
+        }
         float standY = f.bodyY - crouch * 1.2f + bob - reachDrop;
         float lyingY = dead ? f.bw * 0.5f : f.bird ? f.bh * 0.45f : f.bh * 0.5f;
         float y = standY + (lyingY - standY) * lie;
@@ -1970,6 +2064,15 @@ public final class Gfx implements AutoCloseable {
                 float tau = (float) Math.PI * 2;
                 float kfl = -flex(ph + off[0] * tau) * lift, kfr = -flex(ph + off[1] * tau) * lift;
                 float kbl = flex(ph + off[2] * tau) * lift * 0.85f, kbr = flex(ph + off[3] * tau) * lift * 0.85f;
+                if (paws) {
+                    for (int leg=0; leg<4; leg++)
+                        PawGait.solve(pawAngles,leg,cat,ph/(2*(float)Math.PI),trot,
+                                f.legH,f.kneeAt,reachDrop-1,pawWeight);
+                    fl = pawAngles[0]*(1-fold)+1.45f*fold; kfl=pawAngles[1];
+                    fr = pawAngles[2]*(1-fold)+1.45f*fold; kfr=pawAngles[3];
+                    bl = pawAngles[4]*(1-fold)-1.35f*fold; kbl=pawAngles[5];
+                    br = pawAngles[6]*(1-fold)-1.35f*fold; kbr=pawAngles[7];
+                }
                 if (dead) { kfl = kfr = -0.15f; kbl = kbr = 0.1f; }
                 kfl = kfl * (1 - fold) - 2.35f * fold; kfr = kfr * (1 - fold) - 2.35f * fold;
                 kbl = kbl * (1 - fold) + 2.0f * fold; kbr = kbr * (1 - fold) + 2.0f * fold;
@@ -2128,6 +2231,17 @@ public final class Gfx implements AutoCloseable {
             // small box carries it low), or tipped a little forward treading water
             float pivot = 0.95f, centre = pivot + (0.30f - pivot) * a.swimPose;
             root.identity().translate(a.x, a.y + centre, a.z).rotateY(a.yaw).rotateX(-a.swimTilt).translate(0, -pivot, 0).scale(Body.PX, Body.PX, Body.PX);
+        } else if (a instanceof Npc sun && sun.leisure==Npc.Leisure.SUNBATHE && sun.alive && sun.restraint==0) {
+            float k=sun.leisureBlend*sun.leisureBlend*(3-2*sun.leisureBlend);
+            if(k>.45f) {
+                propBase.identity().translate(a.x,a.y+.011f,a.z).rotateY(a.yaw);
+                detail(0,0,0,1.04f,.018f,2.18f,0x477D91);
+                for(float end:new float[]{-.91f,.91f}) detail(0,.01f,end,1.04f,.006f,.09f,0xF0DFB6);
+            }
+            float angle=k*1.56f;
+            float pivot=.88f;
+            root.identity().translate(a.x,a.y+pivot*(float)Math.cos(angle)+.225f*k,a.z)
+                    .rotateY(a.yaw).rotateX(angle).translate(0,-pivot,0).scale(Body.PX,Body.PX,Body.PX);
         } else root.identity().translate(a.x, a.y, a.z).rotateY(a.yaw).scale(Body.PX, Body.PX, Body.PX);
         if (bed == null) keepPose(a, b);
         if (bed == null) { float[] hw = world(rig.hand[0]); a.hand[0] = hw[0]; a.hand[1] = hw[1]; a.hand[2] = hw[2]; a.handAt = clock; }
@@ -2252,6 +2366,14 @@ public final class Gfx implements AutoCloseable {
                 }
                 else held(holds, grip, dir, yaw, true);   // carried edge-forward
                 if (holds.family == Family.TORCH) torchFlame(a, grip, dir);
+            }
+            if (holds==null && a.smoking!=null) smokingProp(a,k,grip,yaw);
+            if (k==0 && holds==null && a instanceof Npc guest && guest.leisureBlend>.35f) {
+                switch(guest.leisure) {
+                    case READ, MAP -> paperProp(guest,grip,world(rig.hand[1]),yaw);
+                    case DRINK -> held(rpg.item.Items.WATER_BOTTLE,grip,dir,yaw,true);
+                    default -> {}
+                }
             }
             if (k == 0 && holds == null && a.phoneUp > 0.4f) phoneProp(a, grip, dir, yaw);
             // (0.3.2) a drink in hand at a diner's table (Rig lifts it to the mouth now and then)
@@ -2535,7 +2657,7 @@ public final class Gfx implements AutoCloseable {
         }
         if (look.mask == 0) portraitPart(features(look), portraitHead, look.skinRgb());
         if (showBeard(look)) portraitPart(beardMesh(look), portraitHead, Appearance.hairColor(look.beardColor));
-        var mood=Faces.mood(sceneGame,npc); int mouth=alive && npc instanceof Npc talker && talker.speechUntil>clock?Faces.speech(now,talker.speech):0;
+        var mood=Faces.mood(sceneGame,npc); int mouth=alive && npc instanceof Npc talker && talker.speechTrack!=null?talker.speechTrack.mouth(clock):0;
         portraitPart(expression(look,mood,mouth),portraitHead,0xFFFFFF);
         if(look.glasses == 0 && (eyesShut(npc,false)||alive && Faces.blinking(npc,now,mood)))portraitPart(mesh("lids:"+look.skinRgb()+":"+look.female,()->Meshes.eyelids(look.skinRgb(),look.female)),portraitHead,0xFFFFFF);
         cmd.portrait(x, y, w, h, portraitMeshes, portraitMatrices, portraitColors, portraitCount, alpha);
@@ -2544,7 +2666,7 @@ public final class Gfx implements AutoCloseable {
     // Fitted hats replace the crown. Painted roots and the length below the neck remain.
     private static boolean showHair(Actor actor, Appearance look) {
         var head = actor.eq.def(Slot.HEAD);
-        return look.hair != 0 && look.mask != Appearance.MASK_BALACLAVA && look.hat != Appearance.HAT_HELMET
+        return look.hair != 0 && look.hat != Appearance.HAT_POLICE && look.hat != Appearance.HAT_TOWN && look.mask != Appearance.MASK_BALACLAVA && look.hat != Appearance.HAT_HELMET
                 && (head == null || Garments.onHair(head));
     }
 
@@ -2614,7 +2736,7 @@ public final class Gfx implements AutoCloseable {
         if (look.mask == 0) unit(headBase, b.head[1] / 2f, b, features(look), look.skinRgb(), shadowOnly);
         if (a.alive && !shadowOnly) {
             Faces.Mood mood=Faces.mood(sceneGame,a);
-            int mouth=a instanceof Npc npc && npc.speechUntil>clock ? Faces.speech(clock, npc.speech) : 0;
+            int mouth=a instanceof Npc npc && npc.speechTrack!=null ? npc.speechTrack.mouth(clock) : 0;
             if(mood!=Faces.Mood.NEUTRAL || mouth>0)unit(headBase,b.head[1]/2f,b,expression(look,mood,mouth),0xFFFFFF,false);
         }
         if (shut && !shadowOnly && look.glasses == 0) {

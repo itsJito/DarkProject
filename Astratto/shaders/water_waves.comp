@@ -51,7 +51,7 @@ void main() {
  vec2 flow=vec2(0.0);
  if(uFlowGrid.w>0.0) {
   vec2 fuv=(world-uFlowGrid.xy)/(uFlowGrid.z*uFlowGrid.w);
-  if(all(greaterThanEqual(fuv,vec2(0.0)))&&all(lessThanEqual(fuv,vec2(1.0)))) flow=(texture(uFlowField,fuv).rg*255.0-128.0)/32.0;
+  if(all(greaterThanEqual(fuv,vec2(0.0)))&&all(lessThanEqual(fuv,vec2(1.0)))) flow=(texture(uFlowField,fuv*uFlowGrid.w/vec2(textureSize(uFlowField,0))).rg*255.0-128.0)/32.0;
  }
  imageStore(uNext,p,vec4(h,clamp(v,-2.0,2.0),flow));
 }

@@ -914,14 +914,6 @@ public final class AiSystem {
         if (n.companionOf != 0) return brain.companions.foe(n);
 
         boolean law = n.role == Npc.Role.GUARD || n.role == Npc.Role.LAWMAN;
-        if(law) {
-            long subject=n.fightTarget!=0?n.fightTarget:n.hunt!=null?n.hunt.target:0;
-            // (a suspect who shot or pointed a gun at the police is fought whatever the fine: dark.ai.PoliceArms)
-            if(subject!=0 && g.law.fineDeferred(subject,n.homeJurisdiction) && !g.law.resisting(subject,n.homeJurisdiction)
-                    && !(n.cs.lastAttacker==subject && g.time-n.cs.lastHurt<12) && !n.provokedBy(subject, g.time)) {
-                n.fightTarget=0;if(n.hunt!=null && n.hunt.target==subject)n.hunt=null;n.cs.cancel();n.cs.blocking=false;
-            }
-        }
         // nobody knows where a foe is unless their senses say so: in sight (or out of it for a heartbeat, behind a post)
         // it is still the fight; lost for longer, all that is left is where they were last placed - a search (Hunt)
         // charmed (Charm Person): no lifted hand against the player while it lasts
@@ -1136,7 +1128,9 @@ public final class AiSystem {
     }
 
     public static boolean alliedWatch(Actor a, Actor b) {
-        if (k9(a) && b instanceof Npc m && watch(m) || k9(b) && a instanceof Npc n && watch(n)) return true;   // cops don't fight their own dog
+        if (k9(a) && b instanceof Npc m && (watch(m) || m.soldier) || k9(b) && a instanceof Npc n && (watch(n) || n.soldier)) return true;   // cops don't fight their own dog
+        // soldiers and cops are on the same bloody side. one stray police round and the army used to turn its rifles on them
+        if (a instanceof Npc n && b instanceof Npc m && (n.soldier || m.soldier) && (n.soldier || watch(n)) && (m.soldier || watch(m))) return true;
         return a instanceof Npc n && b instanceof Npc m && watch(n) && watch(m) && n.homeJurisdiction.equals(m.homeJurisdiction);
     }
     /** A police working dog. */

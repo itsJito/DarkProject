@@ -7,6 +7,22 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CoastalWeatherTest {
+    @Test void swellTravelsWithWindAndFadesAtTheShore() {
+        float low=1, high=-1, previous=0;
+        for(int i=0;i<900;i++) {
+            float time=i/60f;
+            assertEquals(0,Fluids.swell(0,22,0,time,22),1e-6);
+            float height=Fluids.swell(-14,22,14,time,20);
+            if(i>0) assertTrue(Math.abs(height-previous)<.013f);
+            assertTrue(Math.abs(height)<=.49f);
+            assertTrue(Math.abs(Fluids.swell(-14,22,14,time,0))<=Math.abs(height));
+            low=Math.min(height,low);
+            high=Math.max(height,high);
+            previous=height;
+        }
+        assertTrue(high-low>.65f);
+    }
+
     private Weather wind(float strength) {
         Weather w = new Weather();
         w.target("wind", 0, 0, 0, 0, 0, strength, 0, 0, 0, 0, 1, 1, 1);

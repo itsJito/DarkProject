@@ -45,7 +45,10 @@ public final class ItemActions {
         if (d.strengthBoost > 0) o.add(Option.on("drink", "Drink", 10, 0));
         if (d == Items.GLASS_BOTTLE) o.add(Option.when(nearWater(a), "fill_bottle", "Fill", 9, "You need to be at the water's edge.", 0));
         if (d == Items.WATER_BOTTLE) o.add(Option.on("empty_bottle", "Empty", 5, 0));
-        if (d.maxCharges > 0) o.add(Option.when(a.has(Items.COAL, 1) && s.charges < d.maxCharges, "recharge", "Recharge (coal)", 6, s.charges >= d.maxCharges ? "It is fully charged." : "You need coal.", 0));
+        if (dark.item.CityItems.PACKS.contains(d))
+            o.add(Option.when(s.charges>0 && a.smoking==null,"smoke","Smoke ("+s.charges+"/12)",12,
+                    s.charges<=0?"Empty pack":"Already smoking",0));
+        else if (d.maxCharges > 0) o.add(Option.when(a.has(Items.COAL, 1) && s.charges < d.maxCharges, "recharge", "Recharge (coal)", 6, s.charges >= d.maxCharges ? "It is fully charged." : "You need coal.", 0));
         if (d == Items.BUCKET) o.add(Option.when(nearWater(a), "fill", "Fill", 9, "You need to be at the water's edge.", 0));
         if (d == Items.BUCKET_OF_WATER) o.add(Option.on("empty", "Empty", 9, 0));
         if ((d == Items.RAW_SHRIMP || d == Items.RAW_TROUT || d.id.equals("raw_crab")) && !s.stolen)
@@ -94,6 +97,7 @@ public final class ItemActions {
         if (s == null) return Result.no("Nothing there.");
         ItemDef d = s.def;
         Result r = switch (action) {
+            case "smoke" -> dark.life.Smoking.start(g,a,grid,slot);
             case "eat" -> eat(a, grid, slot, req);
             case "drink" -> {
                 // (0.3.5, gamefixes: nothing done instantly) the drink is raised and drunk down over a moment; moving
@@ -108,6 +112,7 @@ public final class ItemActions {
                 yield Result.started();
             }
             case "recharge" -> {
+                if(dark.item.CityItems.PACKS.contains(d)) yield Result.no("This pack cannot be refilled.");
                 var coal = a.takeItems(Items.COAL, 1);
                 if (coal.isEmpty()) yield Result.no("You need coal to recharge it.");
                 g.state.burn(Items.COAL, 1);

@@ -13,6 +13,9 @@ public final class CityGoods {
 
     public static ItemModels.Model of(String id) {
         return switch (id) {
+            case "cigarettes_sphynx" -> pack(0x174B70,0xE7BD65);
+            case "cigarettes_wolfe" -> pack(0xAA303F,0xDDE4EC);
+            case "cigarettes_gazelle" -> pack(0x18785D,0xEADFA3);
             case "donut" -> donut();
             case "burger" -> burger();
             case "meal" -> meal();
@@ -25,6 +28,16 @@ public final class CityGoods {
             case "pet_food" -> petFood();
             default -> null;
         };
+    }
+
+    private static ItemModels.Model pack(int ink,int foil) {
+        VoxModel m=new VoxModel(8,12,4);
+        for(int x=0;x<8;x++) for(int y=0;y<12;y++) for(int z=0;z<4;z++) {
+            int color=y==9 || y==1?foil:y>=8?0xF1E9D8:ink;
+            if((z==0 || z==3) && Math.abs(x-3.5)+Math.abs(y-5)<2.5) color=foil;
+            m.set(x,y,z,mat(color));
+        }
+        return new ItemModels.Model(m,4,0,2);
     }
 
     private static int mat(int rgb) { return ItemModels.mat(rgb); }

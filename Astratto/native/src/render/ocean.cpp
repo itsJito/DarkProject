@@ -254,6 +254,9 @@ void Renderer::oceanDraw() {
     ocean_.tex("uReflection", 8, TEXTURE_2D, reflValid_ ? reflTex_ : white_);
     ocean_.i1("uHasReflection", reflValid_ ? 1 : 0);
     ocean_.tex("uWaterNoise", 9, TEXTURE_2D, textures_.count(noiseTex_) ? textures_[noiseTex_].id : white_);
+    ocean_.tex("uFlowField", 10, TEXTURE_2D, flowField_);
+    ocean_.f4("uFlowGrid",flowGrid_[0],flowGrid_[1],flowGrid_[2],flowGrid_[3]);
+    ocean_.i1("uWaterDye", waterDye_ ? 1 : 0);
     ocean_.i1("uSSR", q_.ssr ? 1 : 0);
     ocean_.f2("uScreen", static_cast<float>(rw_), static_cast<float>(rh_));
     skyUniforms(ocean_);

@@ -67,6 +67,12 @@ public final class Fishery {
     private final Rpg g;
     public final List<Water> waters = new ArrayList<>();
     public final List<Fish> live = new ArrayList<>();
+    public final Sharks sharks;
+    Fish oceanShark(float x,float z,float size) {
+        Fish f = new Fish(nextId++,FishKind.SHARK,sharks.sea,x,rpg.world.Fluids.SEA_LEVEL-1,z,size);
+        live.add(f);
+        return f;
+    }
     public final List<Lure> lures = new ArrayList<>();
     private final Random rnd = new Random(0x5EA5EAL);
     private long nextId = Fish.ID_BASE + 1;
@@ -91,6 +97,7 @@ public final class Fishery {
      */
     public Fishery(Rpg g) {
         this.g = g;
+        sharks = new Sharks(g,this);
         waters.add(new Water("the west pond", FishKind.W.POND, 24 - 14, 250 - 10, 24 + 14, 250 + 10)
                 .hold(FishKind.SHRIMP, 8).hold(FishKind.GUPPY, 10).hold(FishKind.CRAB, 3).hold(FishKind.TROUT, 4).hold(FishKind.BASS, 4).hold(FishKind.CATFISH, 3));
         waters.add(new Water("the east pond", FishKind.W.POND, 470 - 10, 120 - 13, 470 + 10, 120 + 13)
@@ -257,6 +264,7 @@ public final class Fishery {
         alarms.removeIf(a -> g.time > a[3]);
         inWater.clear();
         for (Actor a : g.actors()) if (a.alive && (a.swimMode != 0 || g.fluids.in(a.x, a.y + 0.3f, a.z))) inWater.add(a);
+        sharks.update(inWater,dt);
         thinkClock += dt;
         boolean think = thinkClock >= 0.1;
         if (think) thinkClock = 0;
@@ -265,6 +273,7 @@ public final class Fishery {
         for (int i = live.size() - 1; i >= 0; i--) {
             Fish f = live.get(i);
             if (!f.alive) continue;
+            if (f.water==sharks.sea) continue;
             if (think) think(f);
             move(f, dt);
         }
@@ -324,6 +333,7 @@ public final class Fishery {
                 nudge(o, nx * overlap * (1 - share), ny * overlap * (1 - share), nz * overlap * (1 - share));
             }
             for (Actor a : inWater) {
+                if (f.water==sharks.sea && f.struckBy==-a.id) continue;
                 if (Math.abs(a.x - f.x) > half + 2 || Math.abs(a.z - f.z) > half + 2) continue;
                 float ra = Math.max(0.25f, a.radius), cy = a.y + Math.min(0.9f, a.height * 0.45f);
                 float[] d = apart(f, ax, az, half, a.x, cy, a.z);
@@ -847,6 +857,7 @@ public final class Fishery {
     // ------------------------------------------------------------------ saving
     public Map<String, Object> save() {
         Map<String, Object> m = new HashMap<>();
+        m.put("offshoreSharks",sharks.sea.stock[FishKind.SHARK.ordinal()]);
         for (Water w : waters) {
             List<Object> l = new ArrayList<>();
             for (int s : w.stock) l.add(s);
@@ -855,6 +866,10 @@ public final class Fishery {
         return m;
     }
     public void load(Map<String, Object> m) {
+        sharks.reset();
+        int k=FishKind.SHARK.ordinal();
+        sharks.sea.stock[k]=m!=null && m.get("offshoreSharks") instanceof Number count
+                ? Math.max(0,Math.min(sharks.sea.capacity[k],count.intValue())) : sharks.sea.capacity[k];
         live.clear(); lures.clear();
         for (Water w : waters) {
             w.live = false;

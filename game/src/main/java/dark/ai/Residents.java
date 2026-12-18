@@ -41,6 +41,7 @@ public final class Residents {
             Routine r = new Routine(key, Data.str(p, "title", "Resident"), Routine.Schedule.valueOf(Data.str(p, "schedule", "idle").toUpperCase()),
                     post[0], post[1], Data.str(p, "employer", null), Data.str(p, "trait", ""), Data.str(p, "ambition", ""));
             r.postX = at[0]; r.postY = at[1]; r.postZ = at[2];
+            if (p.containsKey("pet")) r.pet = rpg.animal.Species.valueOf(Data.str(p,"pet",""));
             n.postX = at[0]; n.postZ = at[2]; n.postY = at[1];
             n.dutyX = at[0]; n.dutyZ = at[2];
             // a home of their own: a residence near the centre (a bed and a door that is theirs)
@@ -111,7 +112,7 @@ public final class Residents {
                 // tactical team in charcoal with helmet and ballistic vest
                 on.put("shoes", "loafers_black");
                 boolean tactical = Data.raw(Data.obj(Data.obj(Data.root(), "enforcement"), "rosters"), "tactical").contains(key);
-                uniform(w, tactical ? "swat_" : dark.world.DevCity.TOWN.equals(n.homeJurisdiction) ? "town_police_" : "law_enforcement_", on);
+                uniform(w, tactical ? "swat_" : People.policePrefix(n.homeJurisdiction), on);
             }
             else if (n.role == Npc.Role.HEALER || "MEDICAL_RESPONDER".equals(Data.str(p, "role", ""))) { on.put("shoes", "sneakers_white"); uniform(w, "medical_responder_", on); }
             else { on.put("top", tops[i % tops.length]); on.put("legs", legs[(i * 3) % legs.length]); on.put("shoes", shoes[(i * 5) % shoes.length]); }

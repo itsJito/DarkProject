@@ -98,6 +98,10 @@ public final class Swimming {
      */
     public boolean update(Player p, float forward, float strafe, boolean sprint, boolean jump, boolean sneak, float yaw, float pitch, float dt) {
         State s = player;
+        if (p.sharkHold > 0) {
+            forward *= .08f; strafe *= .08f; sprint = jump = sneak = false;
+            s.vx *= .85; s.vz *= .85;
+        }
         if (!p.alive || p.reacting || p.riding != 0 || g.traversal.busy(p) || p.climb != null || g.ui != null && g.ui.console.noclip) {
             if (s.active) release(p, s); settle(p, dt);
             // (0.3.6) knocked down or climbing, the head can still be under: the breath runs out all the same
@@ -105,6 +109,10 @@ public final class Swimming {
             return false;
         }
         if (!s.active) {
+            // Recover a swimmer loaded at the native world's outer collision
+            // lip before the walking mover can pin them above open water.
+            if (g.fluids.offshore(p.x,p.z)>0 && p.y<=g.fluids.seaSurface(p.x,p.z)+.55f)
+                p.y=Math.min(p.y,g.fluids.seaSurface(p.x,p.z)-.48f);
             float h = p.height, r = 0.3f;
             float sub = g.fluids.submerged(p.x - r, p.y, p.z - r, p.x + r, p.y + h, p.z + r);
             // (0.3.6, gamefixes: climbing out of a well or the fountain glitched the player) water too shallow to float
@@ -167,14 +175,20 @@ public final class Swimming {
         // sprint and the water do; the box stands up again only where a standing body fits
         // (0.3.7) judged against where a body floats now (the float line came down from 0.84 to 0.70): a body afloat at the
         // surface is deep enough to strike out and dive, as it was before
-        boolean deepEnough = s.submerged >= (FLOAT_LINE - 0.12f) * s.height || s.eyeUnder;
+        boolean deepEnough = s.submerged >= (FLOAT_LINE - 0.12f) * s.height || s.eyeUnder
+                || s.submerged>=.30f && s.depth>=2 && g.fluids.offshore((float)s.x,(float)s.z)>0;
         if (s.swimming) s.swimming = s.sprint && s.inWater && fwd > 0.1f;
         else s.swimming = s.sprint && s.inWater && fwd > 0.1f && deepEnough;
         // the flat swimming box only where it fits (pressed to a wall it stays as it is), and a body found inside rock is eased
         // up out of it, never down
         if (s.swimming && (s.width == SWIM_BOX && s.height == SWIM_BOX || free(s.x, s.y, s.z, SWIM_BOX, SWIM_BOX, false))) setBox(s, SWIM_BOX, SWIM_BOX);
-        if (!free(s.x, s.y, s.z, s.width, s.height, false)) for (double up = 0.05; up <= 1.2; up += 0.05) if (free(s.x, s.y + up, s.z, s.width, s.height, false)) { s.y += up; s.py = s.y; break; }
-        else if (s.height < p.height && free(s.x, s.y, s.z, 0.6f, p.height, false)) { setBox(s, 0.6f, p.height); sample(p, s); }
+        if (!free(s.x, s.y, s.z, s.width, s.height, false)) {
+            for (double up = .05; up <= 1.2; up += .05)
+                if (free(s.x,s.y+up,s.z,s.width,s.height,false)) { s.y+=up; s.py=s.y; break; }
+        } else if (!s.swimming && s.height < p.height && free(s.x,s.y,s.z,.6f,p.height,false)) {
+            setBox(s,.6f,p.height);
+            sample(p,s);
+        }
         boolean cramped = !s.swimming && s.height < p.height;
         // 4. the strokes' push (stronger with Agility)
         float push = ACCEL * (1 + 0.6f * skill) * (s.inWater ? 1 : 0.2f);
@@ -183,9 +197,13 @@ public final class Swimming {
         // 5. the vertical: pitch steering while swimming, never up through the surface; the jump key, the crouch; floating
         if (s.swimming) {
             double look = Math.sin(s.pitch);
+            // The normal over-shoulder pitch looks slightly down. Keep a
+            // surface stroke there, with deliberate pitch or crouch to dive.
+            if (!s.sneak && Math.abs(look)<.22 && g.fluids.offshore((float)s.x,(float)s.z)>0)
+                look = Math.clamp((g.fluids.seaSurface((float)s.x,(float)s.z)-.34-s.y)*.65,-.18,.35);
             double e = look < -0.2 ? 0.085 : 0.06;
             boolean waterOver = g.fluids.in((float) s.x, (float) (s.y + s.height + 0.15f), (float) s.z);
-            if (look <= 0 || s.jump || waterOver) s.vy += (look - s.vy) * e;
+            if (look <= 0 || s.jump || waterOver || s.submerged>.38f) s.vy += (look - s.vy) * e;
         }
         if (s.jump && s.inWater && s.submerged > JUMP_DEPTH) s.vy += RISE;
         if (s.sneak && s.inWater) s.vy -= DIVE;
@@ -193,7 +211,7 @@ public final class Swimming {
             // afloat: buoyancy grows with how much of the body is under, holding it with the head out; a swimmer flat out
             // is held level (neutral: the pitch alone takes it up or down), a body let go under rises back up
             float frac = s.submerged / Math.max(0.3f, s.height);
-            float line = s.swimming ? 1 : FLOAT_LINE - 0.06f * skill;
+            float line = s.swimming ? 1 : FLOAT_LINE - 0.06f * skill + p.sharkHold*.13f;
             s.vy += GRAVITY * Math.min(s.swimming ? 1f : 1.3f, frac / line);
         }
         // the current's own push
@@ -210,6 +228,10 @@ public final class Swimming {
         // 8. a bank to climb out on: pressed against it, open air above it, the water's edge right there
         if (s.hCollide && s.inWater) exit(p, s, ix, iz, agility, startY);
         // 9. out of the water: hand the body back - or to the walking body standing in water too shallow to float in
+        if (g.fluids.offshore((float)s.x,(float)s.z)>0 && s.y>g.fluids.seaSurface((float)s.x,(float)s.z)-.32f) {
+            s.y=g.fluids.seaSurface((float)s.x,(float)s.z)-.32f;
+            s.vy=Math.min(0,s.vy);
+        }
         sample(p, s);
         boolean wading = s.onGround && s.depth < FLOAT_DEPTH && !s.swimming && s.vy <= 0.01;
         if (!s.inWater || wading || s.submerged < LET_GO && (s.onGround || s.vy > 0)) { if (s.height >= p.height * 0.9f || free(s.x, s.y, s.z, 0.6f, p.height, false)) s.active = false; }
@@ -259,7 +281,7 @@ public final class Swimming {
         // face behind it, and turned a small rise into a drop of the body's whole height - through the bed of the lake
         double sign = Math.signum(d);
         for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) {
-            if (!g.vox.solid(x, y, z)) continue;
+            if (!g.fluids.solid(x, y, z)) continue;
             if (axis == 0) { if (d > 0 ? x + eps < s.x + r : x + 1 - eps > s.x - r) continue; d = d > 0 ? Math.min(d, x - (s.x + r)) : Math.max(d, x + 1 - (s.x - r)); }
             else if (axis == 1) { if (d > 0 ? y + eps < s.y + s.height : y + 1 - eps > s.y) continue; d = d > 0 ? Math.min(d, y - (s.y + s.height)) : Math.max(d, y + 1 - s.y); }
             else { if (d > 0 ? z + eps < s.z + r : z + 1 - eps > s.z - r) continue; d = d > 0 ? Math.min(d, z - (s.z + r)) : Math.max(d, z + 1 - (s.z - r)); }
@@ -273,7 +295,7 @@ public final class Swimming {
     private boolean free(double x, double y, double z, float w, float h, boolean dry) {
         double r = w / 2;
         int x0 = (int) Math.floor(x - r + 1e-3), x1 = (int) Math.floor(x + r - 1e-3), y0 = (int) Math.floor(y + 1e-3), y1 = (int) Math.floor(y + h - 1e-3), z0 = (int) Math.floor(z - r + 1e-3), z1 = (int) Math.floor(z + r - 1e-3);
-        for (int bx = x0; bx <= x1; bx++) for (int by = y0; by <= y1; by++) for (int bz = z0; bz <= z1; bz++) if (g.vox.solid(bx, by, bz)) return false;
+        for (int bx = x0; bx <= x1; bx++) for (int by = y0; by <= y1; by++) for (int bz = z0; bz <= z1; bz++) if (g.fluids.solid(bx, by, bz)) return false;
         return !dry || !g.fluids.contact(x - r, y, z - r, x + r, y + h, z + r);
     }
 

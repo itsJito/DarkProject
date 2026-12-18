@@ -23,6 +23,8 @@ public final class Routine {
     public String home;
     /** An ambient visitor's category (LOCAL, TOURIST, VAGRANT), or null for a resident. */
     public String visitor;
+    public rpg.animal.Species pet;
+    public double nextWalk;
     public Activity activity = Activity.HOME;
     public String doing = "";
     /** Where the current errand leads, and when it was taken up. */

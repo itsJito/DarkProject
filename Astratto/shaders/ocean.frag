@@ -12,6 +12,9 @@ in float vShore, vDepth, vBreak, vDist;
 uniform vec3 uCam, uAmbient;
 uniform mat4 uPV, uInvPV;
 uniform sampler2D uSceneColor, uSceneDepth, uReflection, uWaterNoise;
+uniform sampler2D uFlowField;
+uniform vec4 uFlowGrid;
+uniform int uWaterDye;
 uniform int uSSR, uHasReflection;
 uniform vec2 uScreen;
 uniform float uFoamTex;
@@ -99,6 +102,13 @@ void main() {
     float crest = clamp(texture(uOceanDisp, vec3(vSample / uCascadeL[0], 0.0)).y * 0.4 * amp + 0.3, 0.0, 1.0);
     float sss = pow(max(dot(V, -normalize(uSunDir + vec3(0.0, 0.25, 0.0))), 0.0), 4.0) * crest * sunUp;
     body += uSeaShallow * uSunCol * sss * 0.9;
+    if (uWaterDye != 0) {
+        vec2 cell = (vWorld.xz + N.xz * .23 - uFlowGrid.xy) / uFlowGrid.z;
+        if (all(greaterThanEqual(cell, vec2(0))) && all(lessThan(cell, vec2(uFlowGrid.w)))) {
+            float dye = texture(uFlowField, cell / vec2(textureSize(uFlowField,0))).a;
+            body = mix(body, vec3(.31,.009,.012) * (light * .65 + .12), 1.0-exp(-3.2*dye));
+        }
+    }
     vec3 col = mix(body, refl, fres);
     // the sun's road: a sharp glint, softer farther off
     float rough = mix(0.04, 0.18, smoothstep(50.0, 1500.0, dist));
@@ -119,7 +129,8 @@ void main() {
     col = mix(col, foamCol, f * 0.9);
     // ---- the air: sea haze to the horizon, well past the land's fog bank (nothing out here pops in)
     float haze = smoothstep(uWall.x, uWall.y * 6.0, length((vWorld - uFogOrigin).xz)) * 0.9;
-    col = mix(col, bankSky(normalize(vWorld - uCam)), haze);
+    vec3 ray = normalize(vWorld - uCam);
+    col = mix(col, bankSky(ray), max(haze, 1.0-smoothstep(0.0,0.018,-ray.y)));
     // the water fades in over the last of the beach (no hard line on the sand)
     float a = smoothstep(0.0, 0.25, vDepth + 0.08) * mix(0.32 + 0.65 * f, 1.0, smoothstep(-1.5, 0.4, vShore));
     oColor = vec4(col, a);

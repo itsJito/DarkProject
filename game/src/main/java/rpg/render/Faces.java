@@ -73,10 +73,4 @@ public final class Faces {
         return within > offset && within < offset + 0.11;
     }
 
-    /** The mouth's opening (0 shut .. 3 wide) for a line being said: by the letter the words have reached. */
-    public static int speech(double time, String line) {
-        if (line == null || line.isEmpty()) return 0;
-        char c = Character.toLowerCase(line.charAt((int) (time * 14) % line.length()));
-        return switch (c) { case 'a', 'o' -> 3; case 'e', 'i', 'u', 'y' -> 2; case 'm', 'b', 'p', ' ', '.', ',', '-' -> 0; default -> 1; };
-    }
 }

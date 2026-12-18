@@ -50,6 +50,8 @@ final class AnimalMind {
         if (rpg.mount.Riding.mountable(a) && !(t instanceof Player p0 && (p0.sprinting || p0.charging))
                 && (Animals.feedFor(a, t) != null || a.tame > 0.1f || a.saddledBy == t.id)) return 0;
         if (a.owned() && t instanceof Npc n && n.homeJurisdiction.equals(rpg.world.Places.jurisdiction(a.homeX, a.homeZ))) return 0;   // the household and the neighbours
+        // out with its owner: some bastard walking past is scenery
+        if (a.species == Species.DOG && !(t instanceof Player r && r.sprinting) && a.owner != 0 && g.actor(a.owner) instanceof Actor with && with.alive && a.distTo(with) < 8) return 0;
         if (a.species.domestic) return t instanceof Player p && p.sprinting ? 0.6f : 0.25f;
         return a.species.predator() || a.species == Species.BROWN_BEAR ? 0.5f : 1f;
     }
@@ -99,6 +101,12 @@ final class AnimalMind {
             }
         }
         if (a.fear < 0.3f) a.alarmed = false;
+    }
+
+    /** Whether this person has just laid into the dog's owner (close enough for the dog to give a shit). */
+    private boolean ownerHurtBy(Animal a, Actor by) {
+        return a.owner != 0 && g.actor(a.owner) instanceof Actor owner && owner.alive && owner.cs.lastAttacker == by.id
+                && g.time - owner.cs.lastHurt < 12 && a.distTo(owner) < 14;
     }
 
     static final float DOG_REACH = rpg.Tuning.f("animals.dogReach", 14f), DOG_ALARM = rpg.Tuning.f("animals.dogAlarm", 22f), DOG_EVERY = rpg.Tuning.f("animals.dogEvery", 2.4f),
@@ -200,7 +208,11 @@ final class AnimalMind {
             // young no harm - someone walking past the herd is shied from, not charged; only a blow (to it, or to its calf)
             // is fought back against
             boolean person = !(threat instanceof Animal);
-            if (stands && sp.domestic && sp != Species.DOG && person && !hurt && !sys.youngHurtBy(a, threat, 20)) stands = false;
+            // (dogs were let off this rule, so every mutt in town bit whoever stood near it. not any more: hurt it, its pups or
+            // its owner first. a police dog is the handler's problem, not this code's)
+            boolean wronged = hurt || sys.youngHurtBy(a, threat, 20) || sp == Species.DOG && ownerHurtBy(a, threat);
+            if (stands && sp.domestic && person && !wronged) stands = false;
+            boolean calmDog = sp == Species.DOG && person && !wronged;
             // (0.5.1, gamefixes: systems interconnected - fire and the wild) a wild beast does not come at a flame: someone
             // with a lit torch in hand, or by a fire, is kept off - backed away from close, watched from out past the light -
             // unless they have struck it or come at its young (a cornered or hurt beast fights whatever is in its face)
@@ -210,10 +222,11 @@ final class AnimalMind {
                 if (d < FIRE_KEEP) s.add(new Score(Goal.FLEE, 0.95f, threat.id, "backing off from " + threat.name + "'s fire"));
                 else s.add(new Score(Goal.ALERT, 0.8f, threat.id, "kept off by " + threat.name + "'s fire" + String.format(" %.0f m off", d)));
             } else if (stands) {
-                if (hurt || d < Math.max(1.6f, sp.wary * 0.3f) || young && d < sp.wary * 0.6f) s.add(new Score(Goal.DEFEND, 0.96f, threat.id, (young ? "protecting its young from " : hurt ? "fighting back against " : "cornered by ") + threat.name));
+                if (wronged || d < Math.max(1.6f, sp.wary * 0.3f) || young && d < sp.wary * 0.6f) s.add(new Score(Goal.DEFEND, 0.96f, threat.id, (young ? "protecting its young from " : hurt ? "fighting back against " : "cornered by ") + threat.name));
                 else if (d < sp.wary) s.add(new Score(Goal.WARN, 0.9f, threat.id, "warning " + threat.name + " off"));
                 else s.add(new Score(Goal.ALERT, 0.8f, threat.id, "watching " + threat.name));
-            } else if (d < Math.max(sp.flight, 1.2f) * 2.5f || a.fear > 0.7f || hurt) s.add(new Score(Goal.FLEE, 0.95f, threat.id, "fleeing " + threat.name));
+            } else if (calmDog) s.add(new Score(Goal.ALERT, 0.45f, threat.id, "keeping an eye on " + threat.name));   // below following and staying: it looks, then gets on with it
+            else if (d < Math.max(sp.flight, 1.2f) * 2.5f || a.fear > 0.7f || hurt) s.add(new Score(Goal.FLEE, 0.95f, threat.id, "fleeing " + threat.name));
             else s.add(new Score(Goal.ALERT, 0.8f, threat.id, "uneasy: " + threat.name + String.format(" %.0f m off", d)));
         }
         // (0.5.1, gamefixes: systems interconnected - the animals and stealth) a town's dog that catches a stranger creeping
@@ -249,7 +262,21 @@ final class AnimalMind {
         // (0.3.4) what its keeper told it: come along (close behind, and quickly if left far back), or stay where it was put
         Actor keeper = a.command != Animal.Command.NONE ? g.actor(a.commandBy) : null;
         if (keeper != null && keeper.alive && !a.baby) {
-            if (a.command == Animal.Command.FOLLOW && a.distTo(keeper) > 3.2f) s.add(new Score(Goal.SEEK, 0.68f, keeper.id, "following " + keeper.name + ", as told"));
+            boolean outWalking = keeper instanceof rpg.ai.Npc && keeper.id == a.owner && !a.working
+                    && (sp == Species.CAT || sp == Species.DOG) && a.command == Animal.Command.FOLLOW;
+            boolean moving = Math.hypot(keeper.vx,keeper.vz) > .3;
+            float gap = keeper instanceof rpg.ai.Npc ? 1.7f : 3.2f;
+            if (outWalking) {
+                // Dogs keep pace. Cats linger until the owner moves ahead.
+                gap = sp == Species.CAT ? (moving ? 1.75f : 2.1f) : (moving ? .95f : 1.55f);
+                if (!moving && a.distTo(keeper) <= gap && a.fear < .2f && a.hunger < .55f && a.thirst < .55f) {
+                    if (sp == Species.DOG && g.time >= a.careAgain)
+                        s.add(new Score(Goal.SEEK, .51f, keeper.id, "sniffing the ground"));
+                    if (sp == Species.CAT && g.time >= a.careAgain)
+                        s.add(new Score(Goal.GROOM, .51f, 0, "washing its face"));
+                }
+            }
+            if (a.command == Animal.Command.FOLLOW && a.distTo(keeper) > gap) s.add(new Score(Goal.SEEK, 0.68f, keeper.id, "following " + keeper.name + ", as told"));
             else if (a.command == Animal.Command.STAY) s.add(new Score(Goal.STAY, 0.67f, keeper.id, "staying where " + keeper.name + " told it to"));
             // (0.5.0, the Hunting skill: what it was taught)
             else if (a.command == Animal.Command.GUARD) {
@@ -515,11 +542,26 @@ final class AnimalMind {
             }
             case FOLLOW, SEEK -> {
                 if (o == null || !o.alive) { a.nextThink = 0; break; }
-                float off = a.goal == Goal.SEEK ? 2.2f : a.baby && o.id == a.mother ? 1.2f : spacing(a) * 0.4f;   // (young keep at their mother's side)
+                boolean pet = o instanceof rpg.ai.Npc && o.id == a.owner && a.command == Animal.Command.FOLLOW;
+                float off = pet ? .85f : a.goal == Goal.SEEK ? 2.2f : a.baby && o.id == a.mother ? 1.2f : spacing(a) * 0.4f;   // (young keep at their mother's side)
                 double ang = (a.id * 2.399) % (2 * Math.PI);
                 float tx = o.x + (float) Math.cos(ang) * off, tz = o.z + (float) Math.sin(ang) * off;
+                if (pet && !a.working && (a.species == Species.CAT || a.species == Species.DOG)) {
+                    boolean cat = a.species == Species.CAT;
+                    float side = ((a.id & 1) == 0 ? 1 : -1) * (cat ? .48f : .8f);
+                    float behind = cat ? 1.05f : .24f;
+                    float sin = (float)Math.sin(o.yaw), cos = (float)Math.cos(o.yaw);
+                    tx = o.x + side*cos + behind*sin;
+                    tz = o.z - side*sin + behind*cos;
+                    if (!cat && a.distTo(o) < 1.6f && Math.hypot(o.vx,o.vz) < .3 && g.time >= a.careAgain) {
+                        sys.desire(a,A_HOLD);
+                        a.headDown=true;
+                        if(g.time-a.goalSince>1.6) { a.careAgain=g.time+9; a.nextThink=0; }
+                        break;
+                    }
+                }
                 boolean young = a.baby && o.id == a.mother;   // (a little one trots to catch a walking mother: at a walk it never closes the gap)
-                if (sys.goTo(a, tx, tz, a.distTo(o) > (young ? 4 : 9), 1.0f)) a.nextThink = Math.min(a.nextThink, g.time + 0.8);
+                if (sys.goTo(a, tx, tz, a.distTo(o) > (pet ? 2.8 : young ? 4 : 9), pet ? .55f : 1.0f)) a.nextThink = Math.min(a.nextThink, g.time + 0.8);
             }
             case MATE -> {
                 if (!(o instanceof Animal m) || !m.alive) { a.nextThink = 0; break; }

@@ -10,7 +10,7 @@ uniform vec3 uSeaShallow, uSeaDeep;
 float h21(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
-vec3 skyBase(vec3 d) { return mix(uSkyHorizon, uSkyZenith, smoothstep(-0.02, 0.36, d.y)); }
+vec3 skyBase(vec3 d) { return mix(uSkyHorizon, uSkyZenith, smoothstep(-0.025, 0.43, d.y)); }
 /**
  * 1.0, atmospheric scattering: the light of the sun (or moon) scattered once on its way to the eye, laid over the
  * base gradient (which stands for everything scattered more than once). Rayleigh scattering by the air - blue, even
@@ -33,10 +33,10 @@ vec3 skyScatter(vec3 d) {
 vec3 skyColor(vec3 d) {
     vec3 col = skyBase(d) + skyScatter(d) * mix(1.0, 0.35, uSkyLook);
     float sd = max(dot(d, uSunDir), 0.0);
-    col += uSunCol * (pow(sd, 900.0) * 6.0 + pow(sd, 14.0) * 0.12) * (1.0 - uRain * 0.8) * step(-0.05, uSunDir.y);
+    col += uSunCol * (pow(sd, 1700.0) * 4.6 + pow(sd, 14.0) * 0.12) * (1.0 - uRain * 0.8) * step(-0.05, uSunDir.y);
     // Keep a defined disc and a warmer band near a low sun.
     float lowSun = (1.0 - smoothstep(0.0, 0.2, abs(uSunDir.y))) * step(0.0, uSunDir.y);
-    col += uSunCol * lowSun * (1.0 - uRain) * (smoothstep(0.99985, 0.99995, sd) * 24.0 + pow(sd, 38.0) * 0.65);
+    col += uSunCol * lowSun * (1.0 - uRain) * (smoothstep(0.99972, 0.99991, sd) * 24.0 + pow(sd, 38.0) * 0.65);
     float md = max(dot(d, uMoonDir), 0.0);
     col += vec3(0.8, 0.85, 0.95) * pow(md, 1500.0) * 1.2 * (1.0 - uDay);
     if (d.y > 0.0) {
@@ -48,7 +48,7 @@ vec3 skyColor(vec3 d) {
         cp += (vec2(n2(cp * 0.6 + 3.1), n2(cp * 0.6 - 1.7)) - 0.5) * 1.3;
         float c = n2(cp) * 0.5 + n2(cp * 2.1) * 0.27 + n2(cp * 4.3) * 0.15 + n2(cp * 8.9) * 0.08;
         float cover = mix(0.64, 0.19, smoothstep(0.18, 0.97, uRain));
-        float cl = smoothstep(cover, cover + 0.19, c + 0.065 * (n2(cp * 17.0) - 0.5)) * smoothstep(0.0, 0.2, d.y);
+        float cl = smoothstep(cover, cover + 0.19, c + 0.065 * (n2(cp * 17.0) - 0.5)) * smoothstep(0.005, 0.14, d.y);
         float thick = smoothstep(cover, cover + 0.55, c);
         vec2 toSun = uSunDir.xz / max(length(uSunDir.xz), 1e-3) * 0.22;
         float c2 = n2(cp + toSun) * 0.5 + n2((cp + toSun) * 2.1) * 0.27 + n2((cp + toSun) * 4.3) * 0.15;

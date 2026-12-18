@@ -181,6 +181,9 @@ public final class DevCity {
                 Coast.beach(S, S, (x, z) -> {
                     ground(x, z, SAND);
                     set(x, FLOOR - 2, z, SAND);
+                    int rim = Math.min(Math.min(x,z),Math.min(S-1-x,S-1-z));
+                    if (rim < 2) set(x,FLOOR-1,z,WATER);
+                    if (rim == 0) { set(x,FLOOR-2,z,WATER); set(x,FLOOR-3,z,SAND); }
                     clearAbove(x, z);
                 });
             }
@@ -190,6 +193,25 @@ public final class DevCity {
             lamps();
             patrol();
             militaryBase();
+            // Find a continuous strip of dry sand with room for a reclining body.
+            for (int z=S/2;z<S-12;z++) {
+                boolean clear=true;
+                for(int dz=-8;dz<=8;dz++) for(int x=3;x<=6;x++)
+                    if(get(x,FLOOR-1,z+dz)!=SAND || get(x,FLOOR,z+dz)!=AIR) clear=false;
+                if(!clear) continue;
+                Place beach=place("beach","Beach",Use.PARK,3,z-8,7,z+8,0);
+                pt(beach,"map",6.5f,z-1.5f);
+                pt(beach,"selfie",3.5f,z+3.5f);
+                pt(beach,"gather",5.5f,z+.5f);
+                pt(beach,"focus",.5f,z+.5f);
+                pt(beach,"chat0",5.5f,z+3.5f);
+                pt(beach,"chat1",5.5f,z+5.5f);
+                pt(beach,"view",3.5f,z+1.5f);
+                pt(beach,"sun0",4.5f,z-5.5f);
+                pt(beach,"sun1",4.5f,z-2.5f);
+                pt(beach,"pause",4.5f,z+7.5f);
+                break;
+            }
             return c;
         }
 
@@ -525,8 +547,10 @@ public final class DevCity {
             // the notice board (opportunities) and a street ATM on the square's south-east, where a new resident arrives
             pt(p, "notice", x1 - 6.5f, z1 - 4.5f);
             pt(p, "atm", x1 - 3.5f, z1 - 8.5f);
-            pt(p, "fountain", cx, cz);
+            // A meeting point beside the basin, clear of the stone centre column.
+            pt(p, "fountain", cx + .5f, cz + 4.5f);
             pt(p, "gather", cx - 6, cz + 6);
+            promenade(p, cx, cz, true);
             spawnX = x1 - 4.5f; spawnZ = z1 - 5.0f;
             spawnYaw = (float) Math.atan2(-(cx - spawnX), -(cz - spawnZ));
         }
@@ -795,6 +819,10 @@ public final class DevCity {
             furnish(d, "DINING_TABLE", "Booth table", dx1 - 2, dz0 + 2, dx1 - 1, dz0 + 3, 1, 0);
             pt(d, "cook", (dx0 + dx1) / 2f + 0.5f, dz1 - 1.5f);
             pt(d, "counter", (dx0 + dx1) / 2f + 0.5f, dz1 - 4.6f);
+            pt(d, "chat0", dx0 + 2.5f, dz0 + 4.5f);
+            pt(d, "chat1", dx0 + 4.5f, dz0 + 4.5f);
+            pt(d, "view", dx1 - 2.5f, dz0 + 4.5f);
+            pt(d, "indoors", dx0 + 3.5f, dz0 + 4.5f);
             pt(d, "seat", dx0 + 3.5f, dz0 + 4.5f);
             pt(d, "door", (dx0 + dx1) / 2f + 1f, dz0 - 1.5f);
             // the clothing store and salon along the south of the block
@@ -984,7 +1012,17 @@ public final class DevCity {
                 if (x == cx0 || x == cx1 || z == cz0 || z == cz1) { if (!(z == cz0 && Math.abs(x - (cx0 + cx1) / 2) <= 1)) fill(x, FLOOR, z, x, FLOOR + 1, z, IRON_BARS); }
             }
             for (int z : new int[]{cz0 + 2, cz1 - 2}) { int hx = (cx0 + cx1) / 2; fill(hx, FLOOR, z, hx, FLOOR + 2, z, FENCE); set(hx, FLOOR + 3, z, IRON_BLOCK); }
+            pt(court, "gather", cx1-4.5f, (cz0+cz1)/2f);
+            pt(court, "pause", cx1-4.5f, (cz0+cz1)/2f-4);
             pt(court, "hangout", (cx0 + cx1) / 2f, (cz0 + cz1) / 2f);
+            // Keep the playing surface free. Gather along the east sideline.
+            int mid = (cz0 + cz1) / 2;
+            pt(court, "chat0", cx1 - 2.5f, mid - 1.5f);
+            pt(court, "chat1", cx1 - 2.5f, mid + .5f);
+            pt(court,"map",cx1-5.5f,mid+2.5f);
+            pt(court,"selfie",cx1-2.5f,mid-4.5f);
+            pt(court, "view", cx1 - 2.5f, mid + 3.5f);
+            pt(court, "focus", cx0 + 8.5f, mid + .5f);
             // the hustlers' spot at the court's edge
             pt(court, "sideline", cx0 + 3.5f, cz0 + 4.5f);
             // the Family's social club (the Italian Mafia's headquarters): a bar, the card table, the boss's
@@ -1079,6 +1117,26 @@ public final class DevCity {
                 if (get(x, FLOOR, z) == AIR) furnish(p, "BENCH", "Park bench", x, z, x, z + 1, 1, 3);
             }
             pt(p, "gather", x0 + BLOCK / 2f, z0 + BLOCK / 2f);
+            promenade(p,x0+BLOCK/2,z0+BLOCK/2,false);
+        }
+
+        void promenade(Place p, int x, int z, boolean square) {
+            for (int i=0;i<3;i++) {
+                int d=(i-1)*5;
+                pt(p,"walk"+i,x+.5f+(square?d:0),z+.5f+(square?5:d));
+            }
+            pt(p,"map",x+(square?2.5f:.5f),z+(square?4.5f:2.5f));
+            pt(p,"selfie",x+4.5f,z+(square?7.5f:-4.5f));
+            pt(p,"pause",x+2.5f,z+(square?6.5f:-2.5f));
+            pt(p,"chat0",x-2.5f,z+(square?5.5f:.5f));
+            pt(p,"chat1",x-.5f,z+(square?5.5f:.5f));
+            pt(p,"view",x+3.5f,z+(square?4.5f:3.5f));
+            pt(p,"focus",x+.5f,z+.5f);
+            int sx=x-5, sz=z+(square?5:0);
+            fill(sx-2,FLOOR,sz-1,sx+1,FLOOR+2,sz+1,AIR);
+            fill(sx-2,FLOOR+3,sz-1,sx+1,FLOOR+3,sz+1,CONCRETE);
+            for(int dx:new int[]{-2,1}) fill(sx+dx,FLOOR,sz-1,sx+dx,FLOOR+2,sz-1,STONE_BRICKS);
+            for(int i=0;i<3;i++) pt(p,"shelter"+i,sx-1.5f+i*1.5f,sz+.5f);
         }
 
         // ---------------------------------------------------------- the rest of the city

@@ -21,12 +21,12 @@ import rpg.world.Blocks;
  * <ul>
  *   <li>ui/ - the interface, quests, trading, loot, the level-up fanfare (the game's own recordings)</li>
  *   <li>voice/ - human voices: the only recorded voices the game has are its death cries, male and female; a hurt
- * grunt is the start of one, cut short and pitched (no NPC dialogue is voiced - speech is text)</li>
+ * grunt is the start of one, cut short and pitched (dialogue uses separate synthetic voices)</li>
  *   <li>foley/ - footsteps by surface (grass, earth, stone, wood, cloth), impacts by material, doors, cloth, coins</li>
  *   <li>sfx/, swish/ - blades, swings, stones and wood</li>
  *   <li>outdoorambience.ogg - the outdoor ambience, looped</li>
  * </ul>
- * See sounds/CREDITS.txt for recording sources and individual licenses. All sounds use recorded assets; missing assets are logged without synthetic replacements.
+ * See sounds/CREDITS.txt for recording sources and individual licenses. Dialogue is synthesized separately from recorded effects.
  */
 public final class Sfx {
     static final int RATE = 44100;
@@ -211,7 +211,10 @@ public final class Sfx {
         for (HumanVoice voice : HumanVoice.values()) for (String recording : voice.recordings) {
             one(voice.deathBank, recording, 0);
             one(voice.hurtBank, recording, 0.32f);
+
         }
+        if(game!=null) for(int v=0;v<2;v++) for(int k=0;k<8;k++)
+            registerShot("speech."+v+"."+k,syllable(v,k));
         // ---- recorded: the interface (the game's own)
         for (String f : new String[]{"AchievementMenuClose", "AchievementMenuOpen", "ContainerOpen", "FishReelIn", "FishingHooked", "LogoutProfileButton",
                 "LootCoinSmall", "MenuScreenOpen", "NewProfileButton", "QuestActivate", "QuestActivate2", "QuestComplete", "QuestFailed", "QuestMenuOpen",
@@ -378,6 +381,26 @@ public final class Sfx {
     }
 
     private static float loudest(float[] env, int[] r) { float m = 0; for (int i = r[0]; i < r[1]; i++) m = Math.max(m, env[i]); return m; }
+
+    static float[] syllable(int profile,int k) {
+        float[] pcm=new float[RATE*(40+k*3)/1000];
+        double low=0, phase=0, hz=(profile==0?145:212)+k*6;
+        var noise=new java.util.Random(127+k);
+        for(int i=0;i<pcm.length;i++) {
+            double u=(double)i/(pcm.length-1);
+            phase+=2*Math.PI*hz*(1.05-.1*u)/RATE;
+            double voiced=Math.sin(phase+.78*Math.sin(phase*2))+.42*Math.sin(phase*(3+k%3))
+                    +.23*Math.sin(phase*(6+k%5));
+            double burst=(noise.nextDouble()-.5)*Math.exp(-u*25);
+            low+=.32*(voiced+burst-low);
+            pcm[i]=(float)(.43*low*Math.min(1,Math.min(u*8,(1-u)*3)));
+        }
+        return pcm;
+    }
+
+    public void letter(Actor a,SpeechTrack.Beat beat) {
+        voice("speech."+(a.look.female?1:0)+"."+beat.slice(),a.x,a.y+a.height*.88f,a.z,beat.gain(),beat.pitch());
+    }
 
     private void registerShot(String key, float[] samples) {
         long h = game.engine().createSound(samples, 1, RATE);

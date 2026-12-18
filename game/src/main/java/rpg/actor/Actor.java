@@ -65,6 +65,7 @@ public class Actor {
      * the water next takes a point of health from a body out of breath. Animation only reads these.
      */
     public int swimMode;
+    public transient float sharkHold;
     public float swimStroke, swimTilt, swimPose, oxygen = -1;
     public double drownAt;
     /** (0.3.3) Hands held out to a fire's warmth (eased 0..1); the arms hugged round against the night's cold (0..1). */
@@ -255,6 +256,7 @@ public class Actor {
     public transient float mW, mElbow, mTwist, mLean, mCrouch, mRoll;
     public static final int HOLDING = 1, HELD = 2, CUFFED = 3;
     public transient float restraintBlend, struggle, restrainX, restrainY, restrainZ;
+    public transient float wallBraceDepth;
     /**
      * (dark.law.Arrests) The shape of the hold, chosen from the space around it: turned and held standing, pinned face to a
      * wall, taken down prone, bent over a waist-high surface, on the knees, or held by two officers an arm apiece. The
@@ -290,6 +292,7 @@ public class Actor {
     public double traverseAgain = -99;
     public float reachX, reachY, reachZ;
     /** A phone held up in the right hand (0 down, 1 up) and its body colour: the device in use, seen in the world. */
+    public transient dark.life.Smoking smoking;
     public transient float phoneUp; public transient int phoneShell = 0x202020;
     /** A firearm reload under way for the rig: when it began, how long it runs (0: none) and a shell's beat for shell-by-shell loading. */
     public transient double gunReloadStart; public transient float gunReloadTime, gunReloadBeat;

@@ -33,6 +33,7 @@ public final class Remains {
         public double reportedAt = -1;   // game seconds (the call goes through then)
         public long unit;
         double lastProgress;
+        double sceneArrival = Double.NaN;
         float closest;
         long stalledUnit;
         double retryAt;
@@ -132,9 +133,10 @@ public final class Remains {
                     }
                     return;
                 }
-                if (!u.duty.arrived()) u.duty.arrivedAt = g.time;
-                // the scene first: a unit waits while the police still work it (a while, not forever)
-                if (scene(d) && g.time - u.duty.arrivedAt < SCENE_WAIT) return;
+                // Police clearance belongs to the scene. Navigation can reset
+                // arrival when a medic steps aside or another crew takes over.
+                if (Double.isNaN(b.sceneArrival)) b.sceneArrival = g.time;
+                if (scene(d) && g.time - b.sceneArrival < SCENE_WAIT) return;
                 b.phase = Phase.BAGGING; b.phaseAt = g.time;
                 g.ai.say(u, "Let's get this one bagged.");
                 u.lookAt = d.id; u.lookUntil = g.time + BAG_SECONDS;
@@ -240,7 +242,8 @@ public final class Remains {
     public Map<String, Object> save() {
         Map<String, Object> m = new LinkedHashMap<>();
         List<Object> rows = new ArrayList<>();
-        for (Body b : bodies.values()) rows.add(List.of(b.npc, b.diedAt, b.reportedAt < 0 ? -1.0 : g.time - b.reportedAt, b.phase.name(), b.unit));
+        for (Body b : bodies.values()) rows.add(List.of(b.npc, b.diedAt, b.reportedAt < 0 ? -1.0 : g.time - b.reportedAt,
+                b.phase.name(), b.unit, Double.isNaN(b.sceneArrival) ? -1.0 : g.time - b.sceneArrival));
         m.put("bodies", rows);
         m.put("stats", List.of(reported, collected, cremated, decomposed));
         return m;
@@ -254,6 +257,8 @@ public final class Remains {
             double ago = ((Number) l.get(2)).doubleValue();
             b.reportedAt = ago < 0 ? -1 : g.time - ago;
             Phase p = Phase.valueOf((String) l.get(3));
+            if (l.size() > 5 && l.get(5) instanceof Number wait && wait.doubleValue() >= 0)
+                b.sceneArrival = g.time - wait.doubleValue();
             // a collection in progress resumes from the report: the unit is sent again (a carry is not saved mid-way)
             b.phase = p == Phase.LYING ? Phase.LYING : p == Phase.GONE ? Phase.GONE : Phase.REPORTED;
             if (b.phase == Phase.REPORTED && b.reportedAt < 0) b.reportedAt = g.time - CALL_DELAY;

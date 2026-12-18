@@ -683,15 +683,18 @@ public final class PlayerController {
         if(g.death.active)g.death.camera(this);else placeCamera(g.player,false);
     }
     private void placeCamera(Player p,boolean focus) {
-        float cp = (float) Math.cos(camPitch), sp = (float) Math.sin(camPitch);
-        fx = (float) -Math.sin(camYaw) * cp; fy = sp; fz = (float) -Math.cos(camYaw) * cp;
+        float grab = p.sharkHold;
+        float pitch = camPitch + (-.54f-camPitch)*grab;
+        float yaw = camYaw + grab*.86f;
+        float cp = (float) Math.cos(pitch), sp = (float) Math.sin(pitch);
+        fx = (float) -Math.sin(yaw) * cp; fy = sp; fz = (float) -Math.cos(yaw) * cp;
         float ex = p.x, ey = p.alive ? p.eyeY() : p.y + 0.5f, ez = p.z;
         {
             float rx = (float) Math.cos(camYaw), rz = (float) -Math.sin(camYaw);
             float side = 0.55f * shoulder + g.city.cover.lean();
             float px = ex + rx * side, py = ey + 0.15f, pz = ez + rz * side;
             if (!g.vox.clear(ex, ey, ez, px, py, pz)) { px = ex; py = ey + 0.15f; pz = ez; }
-            float back = p.camDist + (p.riding != 0 ? 2.0f : 0);
+            float back = p.camDist + (p.riding != 0 ? 2.0f : 0) + grab*1.35f;
             Voxels.Hit h = g.vox.ray(px, py, pz, -fx, -fy, -fz, back + 0.3f, false);
             if (h.hit) back = Math.max(0.3f, h.dist - 0.3f);
             cx = px - fx * back; cy = py - fy * back; cz = pz - fz * back;

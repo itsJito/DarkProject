@@ -177,7 +177,29 @@ final class HudFragments {
                     // talking: the words in the bubble, and how they are (if anything) at the bubble's side
                     float appear = says == n.speech && n.speechAt >= 0 ? (float) Math.min(Math.min(1, (g.time - n.speechAt) / 0.18), Math.max(0, (n.speechUntil - g.time) / 0.35)) : 1;
                     appear = Math.max(0.02f, appear * appear * (3 - 2 * appear));
-                    float bw = bubble(ui, says, p2[0], top - 4, d, talk != null && talk.npc == n.id ? Npc.Voice.SAY : n.voice, appear);
+                    boolean dialog=talk!=null && talk.npc==n.id;
+                    Object source=dialog?talk:null;
+                    if(n.speechTrack==null || n.dialogueSource!=source || !n.speechTrack.raw.equals(says)) {
+                        n.dialogueSource=source;
+                        n.speechTrack=new rpg.audio.SpeechTrack(says,n.id,dialog?g.time:n.speechAt);
+                    }
+                    var track=n.speechTrack;
+                    int visible=track.index(g.time);
+                    if(visible==0) continue;
+                    if(visible>track.cursor && g.sfx!=null) {
+                        // Drop missed sounds after an occlusion instead of playing a burst.
+                        for(int j=visible-1;j>=track.cursor;j--) {
+                            var beat=track.beats.get(j);
+                            if(beat.slice()<0) continue;
+                            if(g.time-track.lastSound>=.03 && g.time-track.start-beat.at()<.085) {
+                                g.sfx.letter(n,beat);
+                                track.lastSound=g.time;
+                            }
+                            break;
+                        }
+                        track.cursor=visible;
+                    }
+                    float bw = bubble(ui, track.prefix(g.time), p2[0], top - 4, d, talk != null && talk.npc == n.id ? Npc.Voice.SAY : n.voice, appear);
                     mood(ui, n, Math.max(14, p2[0] - bw / 2 - 14), top - 20, d);
                 } else if (!awareness(ui, n, p2[0], top - 14)) mood(ui, n, p2[0], top - 16, d);
             }

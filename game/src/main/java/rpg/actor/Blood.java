@@ -134,7 +134,13 @@ public final class Blood {
     /** Water washes the blood off (a scorch is burnt in: it stays). */
     public void wash() { if (marks.removeIf(m -> !m.scorch)) version++; }
     /** Healed whole (a new life, a mending): every mark goes. */
-    public void clear() { if (!marks.isEmpty()) { marks.clear(); version++; } }
+    public void clear() { runs.clear(); ranAt = -99; if (!marks.isEmpty()) { marks.clear(); version++; } }
+    public void restore(Mark m) {
+        marks.add(m);
+        seeds = Math.max(seeds,m.seed()/0x2F6B+1);
+        trim();
+        version++;
+    }
 
     private static float clamp(float x) { return Math.max(0.04f, Math.min(0.96f, x)); }
 

@@ -45,9 +45,13 @@ final class CombatTactics {
                         || (n.watch() || n.soldier) && g.city.policeArms.firedRecently(foe)
                             && !covered(foe.x, foe.eyeY(), foe.z, n.x, n.eyeY(), n.z) && g.time - n.coverAt > COVER_AGAIN);
             boolean shooter = dark.item.CityItems.firearm(n.main());
+            // (dark.law.Military) the firing line: half of them keep shooting while the other half gets behind something. all
+            // thirty-five diving for cover at once meant nobody fired a fucking shot
+            boolean line = n.soldier && shooter && g.city.military.station(n, foe) != null;
+            if (line && (n.id & 1) == 0 && n.cs.reload <= 0.4f && n.hp >= n.maxHp() * 0.65f) return false;
             if (gunfight || !shooter && fire && (allies == 0 || n.hp < n.maxHp() * 0.65f || n.cs.reload > 0)) plan = cover(n, foe);
-            if(plan==null && Squads.ranged(n))plan=highGround(n,foe);
-            if (plan == null && allies > 0 && n.stamina > 25) {
+            if(plan==null && !line && Squads.ranged(n))plan=highGround(n,foe);
+            if (plan == null && !line && allies > 0 && n.stamina > 25) {
                 var order=squads.order(n,foe);
                 if(order!=null && standable(order.x(),order.z()) && !occupied(n,order.x(),order.z())) {
                     Kind kind=switch(order.duty()){case ANCHOR->Kind.ANCHOR;case SUPPORT->Kind.SUPPORT;default->Kind.FLANK;};

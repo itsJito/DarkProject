@@ -70,10 +70,14 @@ final class CityChecksHeist {
         MotionQa.Track pickQa = null;
         boolean entryDelay = false, sawPanel = false, alarmOffInDelay = false, pickPose = false;
         double tillAt = -1;
+        boolean capturePick = "1".equals(System.getenv("CITY_PICK_FRAMES"));
+        int pickFrame = 0;
         for (int i = 0; i < 60 * 240 && !r.done; i++) {
             t.frames(1);
             if (r.phase.equals("pick") && pickQa == null) pickQa = t.motion.track("burglar picking a lock", r.n, new MotionQa.Limits().life(0.02f).clip(0.06f));
             if (r.phase.equals("pick") && r.n.tending == door.id && r.n.tendStyle == rpg.actor.Actor.TEND_FINE) pickPose = true;
+            if (capturePick && r.phase.equals("pick") && ++pickFrame % 3 == 1)
+                t.shot(String.format("pick-%03d", pickFrame));
             if (pickQa != null && !r.phase.equals("pick") && !r.phase.equals("approach")) {
                 var res = pickQa.report(); pickQa = null;
                 t.need("the lock-picking pose is clean " + res.faults, res.ok());
@@ -129,7 +133,12 @@ final class CityChecksHeist {
         for (long inc : reported) { var in = c.enforcement.incidents.get(inc); if (in != null && in.discovered) nowKnown = true; }
         t.need("they call it in: the police have the break-in", nowKnown);
         Npc coming = null;
-        for (Npc o : g.npcs) if (o.alive && o.watch() && o.duty != null && o.duty.kind == rpg.ai.Duty.Kind.RESPOND && reported.contains(o.duty.incident)) coming = o;
+        // Dispatch may have advanced to scene work by the next observation.
+        for (int tick = 0; tick <= 60 && coming == null; tick++) {
+            if (tick > 0) t.frames(10);
+            for (Npc o : g.npcs) if (o.alive && o.watch() && o.duty != null && reported.contains(o.duty.incident)
+                    && (o.duty.kind == rpg.ai.Duty.Kind.RESPOND || o.duty.kind == rpg.ai.Duty.Kind.SCENE)) coming = o;
+        }
         t.need("an officer comes out to the break-in", coming != null);
 
         // ---- the amateur: never goes near the panel, the alarm catches him
