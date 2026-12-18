@@ -14,7 +14,7 @@ class SpeechTrackTest {
         for(int i=1;i<a.beats.size();i++) assertTrue(a.beats.get(i).at()-a.beats.get(i-1).at()>.03);
     }
     @Test void syntheticVoicesAreBoundedAndFade() {
-        for(int v=0;v<2;v++) for(int k=0;k<8;k++) {
+        for(int v=0;v<8;v++) for(int k=0;k<8;k++) {
             float[] pcm=Sfx.syllable(v,k);
             assertEquals(0,pcm[0],1e-6);
             assertEquals(0,pcm[pcm.length-1],1e-6);

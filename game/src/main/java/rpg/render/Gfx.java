@@ -143,9 +143,12 @@ public final class Gfx implements AutoCloseable {
 
     /** Draws a model's layers with the current matrix. */
     private void drawLayers(String key, Supplier<Props.Layer[]> make) {
+        drawLayers(key, make, 1);
+    }
+    private void drawLayers(String key, Supplier<Props.Layer[]> make, float power) {
         int[] ids = layers(key, make);
         Surface[] info = layerInfo.get(key);
-        for (int i = 0; i < ids.length; i++) if (ids[i] != 0) put(ids[i], 0, 1, 1, 1, info[i].emissive(), 1, info[i].rough(), info[i].metal());
+        for (int i = 0; i < ids.length; i++) if (ids[i] != 0) put(ids[i], 0, 1, 1, 1, info[i].emissive()*power, 1, info[i].rough(), info[i].metal());
     }
 
     /** Finds the lamp blocks once (for night lights). */
@@ -414,6 +417,12 @@ public final class Gfx implements AutoCloseable {
         // at the horizon, a cool blue-grey by day, gold-grey at dawn, deep blue at night.
         float dawn = (float) Math.exp(-Math.pow((hour - 6.6) / 1.4, 2)), dusk = (float) Math.exp(-Math.pow((hour - 19.4) / 1.3, 2));
         float wfog = weather == null ? 0 : weather.fog;
+        // Multiple scattering mutes the sunrise tint in a dense bank.
+        float diffuse = .82f*smooth01(wfog);
+        float grey = .25f*fogR+.60f*fogG+.15f*fogB;
+        fogR+=(grey*.94f-fogR)*diffuse;
+        fogG+=(grey-fogG)*diffuse;
+        fogB+=(grey*1.09f-fogB)*diffuse;
         // (0.4.6) a sandstorm's ochre, a whiteout's white: the air takes the weather's tint as it thickens
         if (weather != null && (Math.abs(weather.tintR - 1) + Math.abs(weather.tintG - 1) + Math.abs(weather.tintB - 1)) > 0.01f) {
             float k = Math.min(1, weather.fog);
@@ -500,10 +509,13 @@ public final class Gfx implements AutoCloseable {
      */
     private void smoke(Rpg g) {
         int n = 0;
+        var wind=g.timeSystem.weather;
+        float drift=1/(1+(float)Math.hypot(wind.windX,wind.windZ)*.16f);
+        float wx=wind.windX*.27f*drift,wz=wind.windZ*.27f*drift;
         for (WorldObject o : g.objects.all()) {
-            if (!(o instanceof Fire f) || f.removed || n >= 30) continue;
-            n = putSmoke(n, f.x, f.y + 1.3f, f.z, 0.95f, 0.55f, 0.30f, 0.28f, 0.26f, 0.12f, 0.7f, 0.95f, f.id);
-            n = putSmoke(n, f.x + 0.15f, f.y + 2.7f, f.z - 0.1f, 1.4f, 0.22f, 0.36f, 0.35f, 0.34f, 0.0f, 0.9f, 0.9f, f.id + 7);
+            if (!(o instanceof Fire f) || f.removed || n >= 30 || Math.hypot(f.x-camX,f.z-camZ)>70) continue;
+            n = putSmoke(n, f.x+wx*.28f, f.y + 1.3f, f.z+wz*.28f, 0.73f, 1.45f*drift, 0.14f, 0.13f, 0.12f, 0.12f, 0.7f, 0.95f, f.id);
+            n = putSmoke(n, f.x+wx, f.y + 2.7f, f.z+wz, 1.23f, 0.58f*drift, 0.21f, 0.20f, 0.19f, 0.0f, 0.9f, 0.9f, f.id + 7);
         }
         // whatever else is alight - a burning body, a bush, a door - smokes the same way, the camera's nearest first
         int burning = 0;
@@ -512,6 +524,12 @@ public final class Gfx implements AutoCloseable {
             if (body != null) g.chemistry.center(body, burnPosition);
             float x = body == null ? chemical.x() : burnPosition[0], y = body == null ? chemical.y() : burnPosition[1], z = body == null ? chemical.z() : burnPosition[2];
             n = putSmoke(n, x, y + 1.1f, z, 0.75f, 0.45f, 0.26f, 0.25f, 0.24f, 0.1f, 0.8f, 0.95f, chemical.id());
+        }
+        for(var e:g.wreckage.states.entrySet()) {
+            if(n>=32) break;
+            float spray=e.getValue().pressure();
+            if(spray>0 && g.objects.get(e.getKey()) instanceof Furniture f && Math.hypot(f.x-camX,f.z-camZ)<45)
+                n=putSmoke(n,f.x+wx*.35f,f.floor+1.75f*spray,f.z+wz*.35f,.86f,.26f*spray,.82f,.91f,.99f,0,1.6f,.85f,f.id);
         }
         float mist=(1-rpg.ai.Stealth.daylight(g.state.hourOfDay()))*0.6f+g.timeSystem.weather.wetness*0.4f;
         for(var fog:g.timeSystem.fogVolumes)if(mist>0.05f && Math.hypot(fog.x()-camX,fog.z()-camZ)<45)
@@ -814,7 +832,7 @@ public final class Gfx implements AutoCloseable {
         // eye, not across the whole town to the fog (thousands of pieces behind walls cost every frame)
         float near2 = INTERIOR_DRAW * INTERIOR_DRAW;
         for (WorldObject o : g.objects.all()) {
-            if (o.id >= rpg.Ids.CITY_FIXTURES && o.id < rpg.Ids.FIXED_END) { float dx = o.x - camX, dz = o.z - camZ; if (dx * dx + dz * dz > near2) continue; }
+            if (o.id >= rpg.Ids.CITY_FIXTURES && o.id < rpg.Ids.FIXED_END && !(o instanceof Furniture f && f.kind.failure!=null)) { float dx = o.x - camX, dz = o.z - camZ; if (dx * dx + dz * dz > near2) continue; }
             if (inFog(o.x, o.z, FOG_PAD)) object(g, o, dt);
         }
         sect(8);
@@ -2651,7 +2669,9 @@ public final class Gfx implements AutoCloseable {
             portraitPart(fall(look), portraitHead.translate(0, -0.5f, 0), tint);
             portraitHead.set(portraitRoot).translate(0, b.head[1] / 2f, 0).scale(b.head[0], b.head[1], b.head[2]);
         }
-        if (look.hat == Appearance.HAT_HELMET) {
+        if (look.hat==Appearance.HAT_HARD) {
+            portraitPart(mesh("hardhat",HairMeshes::hardHat),portraitHead,0xFFFFFF);
+        } else if (look.hat == Appearance.HAT_HELMET) {
             boolean military = look.outerColor == 5 && look.outer == Appearance.OUTER_VEST || look.topColor == 5 && look.top == 22;
             portraitPart(mesh("helmet:" + military, () -> HairMeshes.helmet(military)), portraitHead, 0xFFFFFF);
         }
@@ -2666,7 +2686,7 @@ public final class Gfx implements AutoCloseable {
     // Fitted hats replace the crown. Painted roots and the length below the neck remain.
     private static boolean showHair(Actor actor, Appearance look) {
         var head = actor.eq.def(Slot.HEAD);
-        return look.hair != 0 && look.hat != Appearance.HAT_POLICE && look.hat != Appearance.HAT_TOWN && look.mask != Appearance.MASK_BALACLAVA && look.hat != Appearance.HAT_HELMET
+        return look.hair != 0 && look.hat != Appearance.HAT_POLICE && look.hat != Appearance.HAT_TOWN && look.mask != Appearance.MASK_BALACLAVA && look.hat != Appearance.HAT_HELMET && look.hat!=Appearance.HAT_HARD
                 && (head == null || Garments.onHair(head));
     }
 
@@ -2727,8 +2747,9 @@ public final class Gfx implements AutoCloseable {
             unit(headBase, 0, b, fall(look), hairRgb, shadowOnly);
         }
         if (showBeard(look)) unit(headBase, b.head[1] / 2f, b, beardMesh(look), Appearance.hairColor(look.beardColor), shadowOnly);
-        // a helmet is a shell standing clear of the head, not a cap painted on it (the Military's or the tactical team's)
-        if (look.hat == Appearance.HAT_HELMET) {
+        if (look.hat==Appearance.HAT_HARD) {
+            unit(headBase,b.head[1]/2f,b,mesh("hardhat",HairMeshes::hardHat),0xFFFFFF,shadowOnly);
+        } else if (look.hat == Appearance.HAT_HELMET) {
             boolean military = look.outerColor == 5 && look.outer == Appearance.OUTER_VEST || look.topColor == 5 && look.top == 22;
             unit(headBase, b.head[1] / 2f, b, mesh("helmet:" + military, () -> HairMeshes.helmet(military)), 0xFFFFFF, shadowOnly);
         }
@@ -3311,19 +3332,40 @@ public final class Gfx implements AutoCloseable {
 
     /** (0.3.8) A furnishing with parts knocked off it: its own mesh of what is left, remade when a blow takes more. */
     private void wreckedFurniture(Rpg g, Furniture fu, rpg.objects.Wreckage.State ws) {
-        Props.Layer[] ls = g.wreckage.remaining(fu);
+        Props.Layer[] ls = rpg.objects.Wreckage.model(fu);
         if (ws.gpu == null || ws.gpuVersion != ws.version) {
             if (ws.gpu != null) for (int id : ws.gpu) if (id != 0) r.release(AstrattoNative.RES_MESH, id);
+            ls = g.wreckage.remaining(fu);
             ws.gpu = new int[ls.length];
-            for (int i = 0; i < ls.length; i++) { Meshes.Boxes b = ls[i].boxes(); ws.gpu[i] = b.count() == 0 ? 0 : r.mesh(b.vertices(), b.count()); }
+            for (int i = 0; i < ls.length; i++) {
+                if (ls[i].boxes().count()==0) continue;
+                float[] vertices=ls[i].boxes().vertices();
+                if(ws.street!=null) vertices=ws.street.mesh(fu.kind,vertices);
+                ws.gpu[i]=r.mesh(vertices,vertices.length/10);
+            }
             ws.gpuVersion = ws.version;
         }
-        for (int i = 0; i < ws.gpu.length; i++) if (ws.gpu[i] != 0) put(ws.gpu[i], 0, 1, 1, 1, ls[i].emissive(), 1, ls[i].rough(), ls[i].metal());
+        boolean off=ws.street!=null && (ws.powerCut() || fu.kind.light()!=null && rpg.ai.Stealth.daylight(g.state.hourOfDay())>.45f);
+        for (int i=0;i<ws.gpu.length;i++) if(ws.gpu[i]!=0) {
+            float tint=off && ls[i].emissive()>0 ? .23f : 1;
+            put(ws.gpu[i],0,tint,tint,tint,off?0:ls[i].emissive(),1,ls[i].rough(),ls[i].metal());
+        }
     }
 
     /** (0.3.8) The parts knocked off the furniture, each where its body lies. */
     private void furnitureShards(Rpg g) {
         if (g.wreckage == null) return;
+        for(int id:g.wreckage.freed) r.release(AstrattoNative.RES_MESH,id);
+        g.wreckage.freed.clear();
+        for(var e:g.wreckage.states.entrySet()) {
+            var s=e.getValue().street;
+            if(s==null || s.body==0) continue;
+            var rb=g.lastRigids.body(s.body);
+            if(rb==null || !(g.objects.get(e.getKey()) instanceof Furniture f)) continue;
+            rb.matrix(m.m);
+            m.translate(0,-s.centre,0);
+            wreckedFurniture(g,f,e.getValue());
+        }
         for (rpg.objects.Wreckage.Shard s : g.wreckage.shards) {
             Snapshots.Rigid rb = g.lastRigids.body(s.body);
             if (rb == null) continue;
@@ -3402,6 +3444,15 @@ public final class Gfx implements AutoCloseable {
     private void furnitureLight(Rpg g, Furniture fu) {
         float[] l = fu.kind.light();
         if (l == null || !inFog(fu.x, fu.z, 10)) return;
+        if (fu.kind.failure != null) {
+            if (rpg.ai.Stealth.daylight((float) g.state.hourOfDay()) > .45f) return;
+            var state = g.wreckage.states.get(fu.id);
+            if (state != null && state.powerCut()) return;
+            float reach = fu.kind == Furniture.Kind.STREET_LIGHT ? 1.23f : 0;
+            pointLight(fu.x-reach*(float)Math.sin(fu.yaw()),fu.floor+l[4],fu.z-reach*(float)Math.cos(fu.yaw()),
+                    l[0],l[1],l[2],l[3],Math.hypot(fu.x-camX,fu.z-camZ)<24 ? AstrattoNative.LIGHT_SHADOW : 0);
+            return;
+        }
         // (0.4.6, gamefixes: a broken chandelier still lit the room) a broken light gives none; one knocked about gives less
         // (its candles gone with the parts that held them)
         var wr = g.wreckage == null ? null : g.wreckage.states.get(fu.id);
@@ -3464,17 +3515,20 @@ public final class Gfx implements AutoCloseable {
         } else if (o instanceof Fire f) {
             for (int i = 0; i < 3; i++) { m.identity().translate(f.x, f.y + 0.06f, f.z).rotateY(i * 1.05f).scale(0.6f, 0.1f, 0.1f); put(box, 0x5A3A20, 0.6f, 0.9f, 0); }
         } else if (o instanceof Furniture fu) {
+            if(!fu.exists()) return;
             float w = fu.facing % 2 == 0 ? fu.width() : fu.depth(), d = fu.facing % 2 == 0 ? fu.depth() : fu.width();
             // (0.4.7) a chair drawn out from its table as far as it stands
             float pulled = fu.pull * Furniture.CHAIR_PULL;
             m.identity().translate(fu.x + (float) Math.sin(fu.yaw()) * pulled, fu.floor, fu.z + (float) Math.cos(fu.yaw()) * pulled).rotateY(fu.yaw());
             var ws = g.wreckage == null ? null : g.wreckage.states.get(fu.id);
-            if (ws != null && !ws.gone.isEmpty()) wreckedFurniture(g, fu, ws);
+            if (ws != null && (ws.street!=null || !ws.gone.isEmpty())) wreckedFurniture(g, fu, ws);
             // (0.3.8, optimisation) its key made once, not every frame
             else {
                 if (fu.drawKey == null) furnitureKey(fu);
                 int seed = fu.drawSeed;
-                drawLayers(fu.drawKey, () -> furnitureModel(fu, w, d, seed));
+                float power = fu.kind.failure==Furniture.Kind.Failure.MAST && fu.kind.light()!=null
+                        && rpg.ai.Stealth.daylight(g.state.hourOfDay())>.45f ? 0 : 1;
+                drawLayers(fu.drawKey, () -> furnitureModel(fu, w, d, seed),power);
                 int visible = fu.visibleBundles(g.time);
                 if (visible >= 0) {
                     float slide = fu.drawerExtension(g.time);

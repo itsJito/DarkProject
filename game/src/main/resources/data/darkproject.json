@@ -532,6 +532,8 @@
     { "sku": "military_shirt", "name": "Olive service shirt", "slot": "top", "index": 22, "color": 5 },
     { "sku": "military_trousers", "name": "Olive cargo trousers", "slot": "legs", "index": 21, "color": 5 },
     { "sku": "military_boots", "name": "Service boots", "slot": "shoes", "index": 1, "color": 23 },
+    { "sku": "works_hat", "name": "Yellow hard hat", "slot": "hat", "index": 5, "color": 12 },
+    { "sku": "works_vest", "name": "Reflective work vest", "slot": "outer", "index": 2, "color": 12 },
     { "sku": "military_helmet", "name": "Olive combat helmet", "slot": "hat", "index": 3, "color": 5 },
     { "sku": "military_vest", "name": "Olive plate carrier", "slot": "outer", "index": 2, "color": 5 },
     {
@@ -1885,9 +1887,10 @@
       "npc": "VILLAGER",
       "role": "CIVILIAN",
       "rank": 0,
-      "title": "Resident",
-      "post": "plaza:fountain",
-      "schedule": "idle",
+      "title": "Construction Worker",
+      "wear": ["works_hat", "works_vest", "shirt_blue", "jeans_blue", "boots_brown"],
+      "post": "warehouse:works",
+      "schedule": "construction",
       "pocket": 60,
       "checking": 200,
       "trait": "lonely",
@@ -2333,6 +2336,21 @@
       "checking": 800,
       "trait": "steady",
       "ambition": "a quiet shift"
+    },
+    {
+      "key": "inez",
+      "name": "Inez Vega",
+      "female": true,
+      "npc": "VILLAGER",
+      "role": "CIVILIAN",
+      "rank": 0,
+      "title": "Street Photographer",
+      "post": "plaza:view",
+      "schedule": "idle",
+      "pocket": 45,
+      "checking": 350,
+      "trait": "nosy",
+      "ambition": "photograph every neighbourhood"
     }
   ],
   "roles": {

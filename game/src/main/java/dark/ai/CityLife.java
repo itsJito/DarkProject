@@ -23,6 +23,7 @@ public final class CityLife {
     public long mealsBought, mealsRefused, wagesPaid, wagesOwed;
 
     public final Scenarios scenarios;
+    public final PublicWorks works = new PublicWorks();
     public CityLife(Rpg g, City city) { this.g = g; this.city = city; scenarios = new Scenarios(g,this); }
 
     /** The routine's goals, scored beside the brain's reactive ones (a threat, a crime to report and so on outweigh them). */
@@ -79,7 +80,10 @@ public final class CityLife {
         if (r.visitor != null) { visit(n, r); return; }
         // out on a Union stoppage: no work, no shift's pay; they picket outside the door instead
         if (city.roles.striking(n.id) && r.onShift(hour)) { picket(n, r); return; }
-        if (r.onShift(hour)) { work(n, r, dt); return; }
+        if (r.onShift(hour)) {
+            if (r.schedule==Routine.Schedule.CONSTRUCTION && works.act(g,n,this)) return;
+            work(n, r, dt); return;
+        }
         leisure(n, r);
     }
 

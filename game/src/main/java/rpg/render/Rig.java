@@ -60,6 +60,7 @@ public final class Rig {
         // feet, in the world: where each stands (or is swinging to), the swing's start and how far through it is
         final float[][] foot = new float[2][3], from = new float[2][3], to = new float[2][3];
         final boolean[] stance = {true, true};
+        float startOffset;
         final float[] swing = new float[2], swingTime = new float[2];
         int corrective = -1;
         // the hips' height (a spring), their side shift, the lean
@@ -263,6 +264,7 @@ public final class Rig {
         // a walk from standing begins with a step: the foot that will be left behind first (the one further back along the
         // way the body sets off, or the right) lifts at once, while the other takes the weight - never both planted while
         // the body moves off over them
+        if (!walking || !wasWalking) st.startOffset = 0;
         if (walking && !wasWalking && st.stance[0] != st.stance[1]) {
             // A shuffle already in flight becomes the first stride. Restarting
             // the clock in stance would teleport that ankle straight to contact.
@@ -271,7 +273,11 @@ public final class Rig {
         } else if (walking && !wasWalking && st.stance[0] && st.stance[1]) {
             float z0 = toFigure(a, st.foot[0][0], st.foot[0][1], st.foot[0][2])[2], z1 = toFigure(a, st.foot[1][0], st.foot[1][1], st.foot[1][2])[2];
             float back0 = z0 * -st.dz, back1 = z1 * -st.dz;
-            st.phase = back1 > back0 + 0.3f ? (beta + 0.5f - 0.02f) % 1f : beta - 0.02f;
+            // Starting side by side leaves only half a stance before the
+            // supporting ankle reaches its limit. Start partway into recovery.
+            st.startOffset = .22f * (1 - runF);
+            float start = beta + (1 - beta) * st.startOffset;
+            st.phase = back1 > back0 + 0.3f ? (start + .5f) % 1f : start;
         }
         if (walking || st.corrective < 0 && st.stance[0] != st.stance[1]) {
             // the stride cycle: foot 0 (right) in stance for the first beta of it, foot 1 half a cycle later
@@ -284,14 +290,17 @@ public final class Rig {
                 if (st.stance[k] && !inStance) liftOff(st, k, swingTime);
                 if (!st.stance[k]) {
                     boolean own = !walking;
-                    float t = own ? st.swing[k] + dt / Math.max(0.12f, st.swingTime[k]) : (ph - beta) / (1 - beta);
+                    float t = own ? st.swing[k] + dt / Math.max(0.12f, st.swingTime[k]) : ((ph - beta) / (1 - beta) - st.startOffset) / (1 - st.startOffset);
                     if (!own && t < st.swing[k] - 0.5f) t = 1;   // the cycle wrapped: the step is done
                     // Recompute time to contact as cadence rises. The first slow
                     // step otherwise projects the ankle far past the moving hip.
-                    float remaining = Math.max(0, 1 - t) * (own ? st.swingTime[k] : swingTime);
+                    float remaining = Math.max(0, 1 - t) * (own ? st.swingTime[k] : swingTime * (1 - st.startOffset));
+                    // On the wrap the foot touched down earlier in this frame.
+                    // Keep the contact position instead of adding a final frame of slide.
+                    if(!own && ph<beta) remaining=-Math.min(dt,ph/cadence);
                     stepTarget(a, st, k, hipX, remaining, stanceTime, vx, vz);
                     capStep(a, st, k, hipX, reachHalf * (1.25f + 0.9f * runF), vx * remaining, vz * remaining);
-                    if (t >= 1 || !own && ph < beta) plant(a, st, k);
+                    if (t >= 1 || !own && ph < beta) { plant(a, st, k); st.startOffset = 0; }
                     else st.swing[k] = t;
                 }
             }
@@ -386,6 +395,8 @@ public final class Rig {
         if (rise >= 0 && rise < 0.5f) { float k = 1 - rise / 0.5f; k = k * k * (3 - 2 * k); crouch += 10 * k; extraLean += 0.4f * k; }
         float looting = a instanceof rpg.ai.Npc npc && (npc.goal == rpg.ai.Brain.Goal.AID || npc.goal == rpg.ai.Brain.Goal.WORK && npc.role == rpg.ai.Npc.Role.HUNTER) && time < npc.lootUntil
                 ? Math.max(0, Math.min(1, Math.min((float) (time - npc.lootStarted) / 0.25f, (float) (npc.lootUntil - time) / 0.2f))) : 0;
+        if (a instanceof rpg.actor.Player player && time >= player.pocketAt && time < player.pocketAt + .52)
+            looting = (float)Math.sin(Math.PI * (time - player.pocketAt) / .52);
         if (a.traversal != null) extraLean += 0.38f * (float) Math.sin(Math.PI * a.traversal.progress);
         // (0.3.0) hanging and shimmying, the body tips toward the way it goes and sways with each hand-over-hand
         if (a.traversal != null && a.traversal.hold) {
@@ -769,13 +780,14 @@ public final class Rig {
         }
         // the weight goes over the standing foot
         if (planted == 1) {
-            float support = walking ? (float)Math.sin(Math.PI * clamp01((st.phase % .5f) / .5f)) : 1;
+            // Follow the free ankle through single support, including shortened starts.
+            float support = walking ? (float)Math.sin(Math.PI * st.swing[st.stance[0] ? 1 : 0]) : 1;
             sway = (st.stance[0] ? .66f : -.66f) * support;
         }
         // a limp: the weight comes down hard and short on a hurt leg - the hips drop and lurch over it
         if (planted == 1 && walking) { float limp = st.stance[0] ? hurtLegR : hurtLegL; want -= limp * 1.6f * st.amp; sway *= 1 + limp * 0.8f; }
         sway *= (1 - runF * 0.6f) * styleSway;
-        st.sway += (sway * Math.min(1, st.amp + 0.3f) - st.sway) * Math.min(1, dt * 7);
+        st.sway += (sway * Math.min(1, st.amp + 0.3f) - st.sway) * (1 - (float)Math.exp(-12 * dt));
         // the pendulum rides down between the feet only so far: a stride is not a lunge
         if (grounded && (runF < 0.5f || !walking)) want = Math.max(want, hipFloor);
         // nor is a run: the reaching leg straightens toward a long stride rather than dragging the hips down into a lunge
@@ -913,7 +925,15 @@ public final class Rig {
                     target[2] + (hip[2] - target[2]) * (kd + kb) + L_LEG2 * (.92f * kd - .55f * kb)};
             float[] d = sub(target, hip);
             float dd = len(d);
-            if (dd > legLen - 0.02f) target = add(hip, d, (legLen - 0.02f) / dd);   // out of reach: the leg straight toward it
+            // Smooth the last few millimetres of extension. A hard clamp
+            // reverses knee velocity in one sample as a planted leg unlocks.
+            float softness = walking ? .42f * (1-runF) : 0;
+            float limit = legLen - .02f;
+            if (dd > limit - softness) {
+                float reach = softness==0 ? limit : limit - softness *
+                        (float)Math.exp(-(dd-limit+softness)/softness);
+                target = add(hip,d,reach/dd);
+            }
             // Bend in the pelvis's sagittal plane. The pole follows a rising
             // ankle through horizontal without reversing when the heel lifts.
             float[] axis = norm(sub(target, hip));

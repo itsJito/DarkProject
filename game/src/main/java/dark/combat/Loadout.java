@@ -66,6 +66,37 @@ public final class Loadout {
         for (ItemStack s : h.contents.stacks()) if (CityItems.gunClass(s.def) == CityItems.Gun.LONG_GUN) l.add(dark.item.Guns.visual(s));
         return l;
     }
+    /** Top up the registered locker without changing the four carried slots. */
+    public int devStock() {
+        var grid = gunstoreLocker().contents;
+        Map<ItemDef,Integer> lines = new LinkedHashMap<>();
+        for (var model : dark.item.Guns.MODELS.values()) {
+            lines.put(rpg.item.Items.find(model.id()), 1);
+            lines.merge(model.ammo(), Math.max(120, model.magazine()*6), Integer::max);
+        }
+        for (ItemDef d : List.of(CityItems.KNIFE, CityItems.BAT, CityItems.POOL_CUE, CityItems.AXE,
+                CityItems.NIGHTSTICK, CityItems.GRENADE, CityItems.STICKY_BOMB)) lines.put(d, 1);
+        int added = 0;
+        for (var line : lines.entrySet()) {
+            ItemDef d = line.getKey();
+            boolean gun = CityItems.firearm(d);
+            int missing = line.getValue() - grid.count(d);
+            if (gun) {
+                for (var s : grid.stacks()) if (s.def == d) s.charges = d.maxCharges;
+                if (carried().stream().anyMatch(s -> s.def == d && owns(city.me,s))) continue;
+            }
+            if (missing <= 0) continue;
+            var grant = new ItemStack(d, missing, city.me, false, gun ? g.state.newEntityId() : 0);
+            if (gun) grant.charges = d.maxCharges;
+            if (!grid.canAdd(grant)) grid.growRows(grid.h + 5);
+            if (!grid.add(grant)) throw new IllegalStateException("Locker cannot fit " + d.id);
+            if (gun) registry.put(grant.origin, "gunstore");
+            g.state.mint(d, missing);
+            added++;
+        }
+        return added;
+    }
+
     public Container gunstoreLocker() { return locker("gunlocker", "Gunstore Locker", "gunstore"); }
     Container locker(String def, String name, String place) {
         for (var o : g.objects.all()) if (o instanceof Container c && def.equals(c.def) && c.owner == city.me) return c;

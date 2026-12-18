@@ -30,7 +30,7 @@ public final class Wardrobe {
         /** A ballistic vest's condition, 0-100 (armour is an item; what it stops wears it, and it keeps that wear). */
         public float condition = 100;
         /** Whether this garment is body armour (it protects the trunk while it has condition left). */
-        public boolean armour() { return slot.equals("outer") && index == Appearance.OUTER_VEST; }
+        public boolean armour() { return slot.equals("outer") && index == Appearance.OUTER_VEST && !sku.equals("works_vest"); }
         Garment(long id, String sku, String name, String slot, int index, int color, String provenance) { this.id = id; this.sku = sku; this.name = name; this.slot = slot; this.index = index; this.color = color; this.provenance = provenance; }
     }
     /** A stand-in garment for a free preview of a shelf line (never owned, never saved). */
@@ -130,6 +130,26 @@ public final class Wardrobe {
     public Garment byId(long id) { for (Garment gm : garments) if (gm.id == id) return gm; return null; }
     public Garment worn(String slot) { for (Garment gm : garments) if (gm.worn && gm.slot.equals(slot)) return gm; return null; }
     public List<Garment> forSlot(String slot) { List<Garment> l = new ArrayList<>(); for (Garment gm : garments) if (gm.slot.equals(slot)) l.add(gm); return l; }
+    public boolean wearingTaken() {
+        for (Garment gm : garments) if (gm.worn && gm.provenance.startsWith("taken:")) return true;
+        return false;
+    }
+
+    /** Move the entire look together, retaining wear on body armour and leaving personal clothes at home. */
+    public boolean takeOutfit(rpg.ai.Npc n) {
+        var on = people.get(n.id);
+        if (on == null || on.isEmpty()) return false;
+        for (Garment gm : garments) gm.worn = false;
+        for (Garment old : on.values()) {
+            Garment gm = add(old.sku, old.name, old.slot, old.index, old.color, "taken:" + n.id);
+            gm.condition = old.condition;
+            gm.worn = true;
+        }
+        on.clear();
+        project(n.look, on);
+        apply();
+        return true;
+    }
     public boolean owns(String sku) { for (Garment gm : garments) if (gm.sku.equals(sku)) return true; return false; }
 
     /** Puts a garment on (the one in its slot comes off into the collection) and applies the look. */

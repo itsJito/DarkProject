@@ -324,7 +324,7 @@ public final class Rpg implements GameModule {
         if (PROF) mark(10);
         glass.update();
         breakables.update();
-        wreckage.update();
+        wreckage.update(dt);
         if (PROF) mark(11);
         city.update(dt);
         if (PROF) mark(12);
@@ -382,6 +382,8 @@ public final class Rpg implements GameModule {
     @Override public void agentHeard(long agent, int loudness) { ai.agentHeard(agent, loudness); }
     /** Impulsis: two things met at speed - what is heard, and a pane broken by a body flung into it. */
     @Override public void rigidImpact(long a, long b, long mover, float x, float y, float z, float nx, float ny, float nz, float speed, float impulse, int ma, int mb) {
+        if (b==0 && mover==0 && speed>3 && impulse>16)
+            wreckage.impact(x,y,z,-nx,-ny,-nz,impulse);
         if (ma == rpg.objects.Glass.MATERIAL_GLASS) glass.clink(x, y, z, speed);
         else if (ma == rpg.objects.Breakables.MATERIAL_WOOD && breakables.byBody(a) != null) breakables.impact(a, x, y, z, nx, ny, nz, speed, impulse);
         else if (mb == rpg.objects.Breakables.MATERIAL_WOOD && b != 0 && breakables.byBody(b) != null) breakables.impact(b, x, y, z, -nx, -ny, -nz, speed, impulse);

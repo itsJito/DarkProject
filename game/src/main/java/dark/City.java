@@ -375,6 +375,7 @@ public final class City {
         m.put("range", range.save());
         m.put("recovery", recovery.save());
         m.put("remains", remains.save());
+        m.put("works",life.works.save());
         m.put("ems", ems.save());
         m.put("forensics", forensics.save());
         m.put("leads", leads.save());
@@ -434,6 +435,7 @@ public final class City {
         section("range", () -> range.load((Map<String, Object>) m.get("range")));
         section("recovery", () -> recovery.load((Map<String, Object>) m.getOrDefault("recovery", Map.of())));
         section("remains", () -> remains.load((Map<String, Object>) m.getOrDefault("remains", Map.of())));
+        section("works", () -> life.works.load((Map<String,Object>)m.getOrDefault("works",Map.of())));
         section("ems", () -> ems.load((Map<String, Object>) m.getOrDefault("ems", Map.of())));
         section("forensics", () -> forensics.load((Map<String, Object>) m.getOrDefault("forensics", Map.of())));
         section("leads", () -> leads.load((Map<String, Object>) m.getOrDefault("leads", Map.of())));

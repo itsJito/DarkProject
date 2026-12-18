@@ -952,7 +952,11 @@ public final class Enforcement {
             double d = Math.hypot(g.player.x - pm.x, g.player.z - pm.z);
             if (d > pm.r && pm.warnings > 0) { city.notices.clearSceneWarning(); pm.warnings = 0; pm.nextWarning = 0; }
             if (!pm.active() || in == null || !investigating(in)) {
+                if (pm.active()) pm.status="CLEARED";
+                if (pm.backup!=0 || pm.interviewing!=0 || pm.warnings!=0) city.notices.clearSceneWarning();
                 pm.backup=0;
+                pm.interviewing=0;
+                pm.warnings=0;
                 continue;
             }
             Task task = null;

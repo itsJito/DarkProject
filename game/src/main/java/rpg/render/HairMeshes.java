@@ -220,6 +220,15 @@ public final class HairMeshes {
         return style == 9 || style == 10 || style == 11 || style == 14;
     }
 
+    public static Boxes hardHat() {
+        Boxes b=new Boxes();
+        b.span(-.56f,.28f,-.56f,.56f,.56f,.56f,0xF6AE16);
+        b.span(-.61f,.25f,-.78f,.61f,.31f,.61f,0xFFBE24);
+        b.span(-.49f,.56f,-.49f,.49f,.68f,.49f,0xFFCB36);
+        for(int i=-1;i<=1;i++) b.span(.22f*i-.04f,.68f,-.43f,.22f*i+.04f,.735f,.43f,0xF4B32A);
+        return b;
+    }
+
     /**
      * A ballistic helmet's shell, standing clear of the head (head units): a crown with a raised dome, sides down over the
      * ears, the back down to the nape, a brow band and a lip over the eyes, the face open. The Military's carries a cloth

@@ -93,6 +93,8 @@ public final class Klasp {
 
     private boolean wasArmed;
 
+    private Corpse searching;
+    private double searchStarted;
     public boolean interactHeld;
     public void update(float dt) {
         dark.life.Smoking.tick(g,g.player,dt,interactHeld && !restricted());
@@ -124,9 +126,21 @@ public final class Klasp {
             else if (g.time - lockSeenAt > GRACE) { locked = null; revision++; }
         }
         resolve();
+        if (searching != null) {
+            Corpse body = searching;
+            Action action = bound(Slot.POSITIVE);
+            if (targetOf(Slot.POSITIVE) != body || action == null || !action.id.equals("open")
+                    || !action.enabled || !body.exists() || qte.active() || !visible(body)) searching = null;
+            else if (!interactHeld || g.time - searchStarted >= .4) {
+                searching = null;
+                g.interact.request(g.player, body, interactHeld ? "open" : "cash");
+                afterAction();
+            }
+        }
         steerCamera(dt);
     }
     private void clear() {
+        searching = null;
         if (direct != null || locked != null || targeting || aimedAt != null) revision++;
         direct = null; locked = null; aimedAt = null; targeting = false; confronted = null;
         directActions.clear(); socialActions.clear(); armedActions.clear(); eventActions.clear();
@@ -314,6 +328,12 @@ public final class Klasp {
         float d = (float) Math.hypot(t.ax() - g.player.x, t.az() - g.player.z);
         if (d > directReach(t) + 0.4f) { refused++; city.notices.critical("Too far away."); return true; }
         executed++;
+        if (t instanceof Corpse body && slot == Slot.POSITIVE && a.id.equals("open")) {
+            searching = body;
+            searchStarted = g.time;
+            return true;
+        }
+        searching = null;
         Result r = g.interact.request(g.player, t, a.id, req);
         afterAction();
         return r != null;

@@ -65,9 +65,9 @@ public final class Corpse extends Container {
     @Override public List<Option> options(Rpg g, Actor a) {
         List<Option> o = new ArrayList<>();
         float r = g.cfg.interactRange;
-        o.add(Option.on("open", "Search body" + (isTheft(a) ? " (theft)" : "") + (empty(g) ? " (nothing left)" : ""), 10, r));
+        o.add(Option.on("open", "Tap for cash / Hold to search" + (isTheft(a) ? " (theft)" : "") + (empty(g) ? " (nothing left)" : ""), 10, r));
         Npc n = npc(g);
-        if (clothes != null && n != null && !clothes.worn(g, n).isEmpty()) o.add(Option.on("strip", "Take clothes" + (isTheft(a) ? " (theft)" : ""), 8, r));
+        if (clothes != null && n != null && !clothes.worn(g, n).isEmpty()) o.add(Option.on("strip", "Wear outfit" + (isTheft(a) ? " (theft)" : ""), 8, r));
         o.add(Option.when(heldBy == 0 && a.carryBody == 0, "carry", "Carry body", 5, "That body is already being carried.", 2.2f));
         return o;
     }
@@ -75,7 +75,7 @@ public final class Corpse extends Container {
     @Override public Result perform(Rpg g, Actor a, String action, long req) {
         if (action.equals("carry")) return g.carrying.begin(a, this);
         if (heldBy != 0) return Result.no("Put the body down before searching it.");
-        if (action.equals("open") || action.startsWith("takeall")) pocketCash(g, a);
+        if (action.equals("cash")) return pocketCash(g, a, req);
         if (action.equals("strip")) return strip(g, a, req);
         if (action.startsWith("takeworn:")) return takeWorn(g, a, ItemDef.Slot.valueOf(action.substring(9)), req);
         if (action.startsWith("takeall")) {
@@ -92,20 +92,23 @@ public final class Corpse extends Container {
         return super.perform(g, a, action, req);
     }
 
-    /**
-     * (DarkProject) The cash in the dead person's pockets comes with the search (the city keeps cash in the ledger, not
-     * as items): an outlaw's is anyone's, anyone else's taken is theft.
-     */
-    void pocketCash(Rpg g, Actor a) {
-        if (a == null) return;
+    private Result pocketCash(Rpg g, Actor a, long req) {
+        String why = reach(g, a, g.cfg.interactRange);
+        if (why != null) return Result.no(why);
         var money = g.city.money;
         long has = money.pocketOf(body);
-        if (has <= 0) return;
+        if (has <= 0) return Result.no("Their pockets are empty.");
         long took = money.hand(body, a.id, has, "cash taken from " + name + "'s body", g.city.ledger.newEvent());
-        if (took <= 0) return;
-        var ev = g.state.commit(g.state.newRequestId(), "CashTaken", a.id, id, jurisdiction(), 0, "$" + took + " from " + name);
+        if (took <= 0) return Result.no("No cash taken.");
+        var ev = g.state.commit(req, "CashTaken", a.id, id, jurisdiction(), 0, "$" + took + " from " + name);
         if (isTheft(a)) g.law.crime(a, "THEFT", owner, (int) took, this, ev.id());
-        if (a == g.player) g.city.notices.post("You found $" + took + " on " + name + ".");
+        if (a == g.player) {
+            g.city.notices.post("You found $" + took + " on " + name + ".");
+            g.player.pocketAt = g.time;
+            a.reachX = x; a.reachY = y + .2f; a.reachZ = z;
+            if (g.sfx != null) g.sfx.ui("moneypickup", .55f);
+        }
+        return Result.ok();
     }
 
     /** Takes a worn piece off the body: all of it or nothing, theft as for anything else of theirs. */
@@ -127,24 +130,16 @@ public final class Corpse extends Container {
         return Result.ok();
     }
 
-    /** Takes every garment off the body into the taker's pack (stops at the first that will not fit; none is lost). */
+    /** Changes into the outfit without routing any garments through the pack. */
     public Result strip(Rpg g, Actor a, long req) {
         String why = reach(g, a, g.cfg.interactRange);
         if (why != null) return Result.no(why);
         Npc n = npc(g);
         if (clothes == null || n == null) return Result.no("There's nothing to take.");
         boolean theft = isTheft(a);
-        int took = 0;
-        for (String slot : clothes.worn(g, n)) {
-            ItemStack s = clothes.take(g, n, slot);
-            if (s == null) continue;
-            if (theft) s.markStolen(owner);
-            if (!a.canStore(s) || !a.store(s)) g.objects.drop(s, a.x, a.y + 0.4f, a.z);
-            var ev = g.state.commit(req, "ItemTaken", a.id, id, jurisdiction(), 0, s + " worn by " + n.name);
-            if (theft) g.law.theft(a, owner, s, this, ev.id());
-            took++;
-        }
-        if (took == 0) return Result.no("There's nothing to take.");
+        if (a != g.player || !g.city.wardrobe.takeOutfit(n)) return Result.no("There's nothing to wear.");
+        var event = g.state.commit(req, "OutfitTaken", a.id, id, jurisdiction(), 0, n.name);
+        if (theft) g.law.crime(a, "THEFT", owner, 1, this, event.id());
         if (a == g.player && g.sfx != null) g.sfx.ui("pickup", 0.5f);
         return Result.ok();
     }

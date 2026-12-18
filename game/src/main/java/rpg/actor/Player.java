@@ -2,6 +2,7 @@ package rpg.actor;
 
 /** The player: an actor with a camera and its own death state. */
 public final class Player extends Actor {
+    public double pocketAt = -99;
     /** The player's fixed movement fitness: every parkour move is open (see {@link Actor#agility()}). */
     public static final int FITNESS = 50;
     @Override public int agility() { return FITNESS; }

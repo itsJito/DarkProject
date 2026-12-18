@@ -6,7 +6,7 @@ package dark.ai;
  * are on now. The brain's reactive layer (danger, crime, the law) is unchanged; this is what fills the rest of the day.
  */
 public final class Routine {
-    public enum Schedule { SHOP, OFFICE, POLICE, PATROL, CLINIC, LATE, STREET, IDLE }
+    public enum Schedule { CONSTRUCTION, SHOP, OFFICE, POLICE, PATROL, CLINIC, LATE, STREET, IDLE }
     public enum Activity { WORK, EAT, LEISURE, SOCIAL, SLEEP, HOME, ERRAND }
 
     public final String key, title, trait, ambition;
@@ -65,6 +65,7 @@ public final class Routine {
     /** The working hours of a schedule: {start, end} in hours of the day. */
     public double[] hours() {
         return switch (schedule) {
+            case CONSTRUCTION -> new double[]{7, 19};
             case SHOP -> new double[]{8, 18};
             case OFFICE -> new double[]{9, 19};
             case POLICE, PATROL -> new double[]{7, 19};

@@ -98,7 +98,19 @@ final class InventoryPanel extends Fragment {
         ui.text(filter.isEmpty() && !filterFocus ? "Filter by name..." : filter + (blink ? "|" : ""), bx + 8, by + 5, 13, filter.isEmpty() && !filterFocus ? Style.FAINT : Style.TEXT);
         if (!filter.isEmpty() && Style.button(ui, "x", bx + bw - 22, by + 3, 18, 18, live)) filter = "";
         if (live && ui.clicked(bx, by, bw, 24)) filterFocus = true;
-        by += 36;
+        by += 30;
+        boolean taken = g.city.wardrobe.wearingTaken();
+        int cloth = taken ? Style.ACCENT : Style.TEXT;
+        ui.rect(bx+4, by+1, 14, 5, cloth);
+        ui.rect(bx+7, by+4, 8, 6, cloth);
+        ui.rect(bx+7, by+11, 3, 6, cloth);
+        ui.rect(bx+12, by+11, 3, 6, cloth);
+        if (taken) {
+            ui.rect(bx+17, by+8, 6, 5, cloth);
+            ui.rect(bx+15, by+14, 10, 4, cloth);
+        }
+        ui.text(taken ? "Taken outfit" : "My outfit", bx+31, by+2, 12, cloth);
+        by += 24;
         List<String> names = new ArrayList<>(List.of("Carried"));
         for (Slot sl : new Slot[]{Slot.BACK, Slot.BELT}) { ItemStack bag = p.eq.get(sl); if (bag != null && bag.inner != null) names.add(bag.def.name); }
         for (int i = 1; i < grids.size(); i++) {

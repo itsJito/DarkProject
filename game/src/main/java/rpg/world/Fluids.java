@@ -53,7 +53,9 @@ public final class Fluids {
         float amplitude = .13f + .23f * Math.min(1,wind/15);
         double phase = .157*distance + .18*Math.sin(.11*x+.08*z) + 1.24*time;
         double cross = .28*x - .19*z + 1.82*time;
-        return fade*fade*(3-2*fade)*amplitude*(float)(Math.sin(phase)+.36*Math.sin(cross));
+        // Deep-water group velocity is half the crest velocity.
+        float group=(float)(.91+.09*Math.cos(.0785*distance+.31*time+.19*Math.sin(.07*z)));
+        return fade*fade*(3-2*fade)*amplitude*group*(float)(Math.sin(phase)+.36*Math.sin(cross));
     }
 
     public float seaSurface(float x,float z) {

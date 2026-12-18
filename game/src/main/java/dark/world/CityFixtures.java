@@ -94,6 +94,7 @@ public final class CityFixtures {
         // city's doors were never handed to the voxel world, so every sight line passed their leaves as if open)
         // building security: cameras, footage computers and panels, numbered after every other fixture
         dark.property.Security.install(g);
+        Streets.install(g);
         g.objects.registerDoors();
         System.out.printf("[Load] DevCity fixtures: %d doors, %d pieces of furniture%n", DOORS.size(), FURNITURE.size());
     }

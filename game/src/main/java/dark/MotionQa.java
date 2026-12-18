@@ -51,7 +51,8 @@ public final class MotionQa {
     public static final class Result {
         public final String name;
         public int frames, nan, clip, knee, torso, pops;
-        public float pop, stretch, life;
+        public float pop, stretch, life, startupPeak;
+        public int gaps;
         public String popJoint = "-", stretchBone = "-", clipJoint = "-";
         public double popAt;
         /** Game time of the first sample (popAt counts from here). */
@@ -60,8 +61,8 @@ public final class MotionQa {
         Result(String name) { this.name = name; }
         public boolean ok() { return faults.isEmpty(); }
         @Override public String toString() {
-            return String.format("%-34s %4d frames  pop %6.0f m/s2 (%s at +%.2f s, %d over)  stretch %4.1f%% (%s)  clip %3d (%s)  knee %3d  torso %3d  life %5.2f m/s  nan %d%s",
-                    name, frames, pop, popJoint, popAt, pops, stretch * 100, stretchBone, clip, clipJoint, knee, torso, life, nan, faults.isEmpty() ? "" : "  FAULTS " + faults);
+            return String.format("%-34s %4d frames  pop %6.0f m/s2 (%s at +%.2f s, %d over)  stretch %4.1f%% (%s)  clip %3d (%s)  knee %3d  torso %3d  life %5.2f m/s  nan %d  first 600ms %.0f m/s2  gaps %d%s",
+                    name, frames, pop, popJoint, popAt, pops, stretch * 100, stretchBone, clip, clipJoint, knee, torso, life, nan, startupPeak, gaps, faults.isEmpty() ? "" : "  FAULTS " + faults);
         }
     }
 
@@ -138,6 +139,7 @@ public final class MotionQa {
                     float[] q = pts.get(i - 1), o = pts.get(i - 2);
                     float framePeak = 0;
                     double dt1 = at.get(i) - at.get(i - 1), dt0 = at.get(i - 1) - at.get(i - 2);
+                    if (dt1<=0 || dt1>.05) r.gaps++;
                     if (dt1 <= 0 || dt0 <= 0 || dt1 > 0.2 || dt0 > 0.2) continue;
                     for (int j = 0; j < RD_PARTICLES; j++) {
                         if (j == RD_PELVIS) continue;
@@ -152,6 +154,7 @@ public final class MotionQa {
                         framePeak = Math.max(framePeak, acc);
                         if (acc > r.pop) { r.pop = acc; r.popJoint = JOINT[j]; r.popAt = at.get(i) - at.get(0); }
                     }
+                    if (at.get(i)-at.get(0)<=.6) r.startupPeak=Math.max(r.startupPeak,framePeak);
                     if (framePeak > lim.pop) r.pops++;
                 }
                 if (i >= 1) {
@@ -165,6 +168,8 @@ public final class MotionQa {
                 }
             }
             r.life = span > 0 ? (float) (travel / (RD_PARTICLES - 1) / span) : 0;
+            if(name.startsWith("walk ") && (n<120 || r.gaps>0))
+                r.faults.add("incomplete locomotion capture: "+n+" frames, "+r.gaps+" gaps");
             if (r.nan > 0) r.faults.add("nan");
             if (r.pop > lim.pop) r.faults.add(String.format("pop %.0f > %.0f at %s", r.pop, lim.pop, r.popJoint));
             if (r.stretch > lim.stretch) r.faults.add(String.format("stretch %.0f%% at %s", r.stretch * 100, r.stretchBone));
@@ -195,11 +200,11 @@ public final class MotionQa {
     }
     /** The table of every result this run (appended to by each run's scenarios). */
     public void write(java.io.File out) {
-        StringBuilder b = new StringBuilder("scenario\tframes\tpop\tpop_joint\tstretch\tclip\tknee\ttorso\tlife\tnan\tfaults\n");
+        StringBuilder b = new StringBuilder("scenario\tframes\tpop\tpop_joint\tstretch\tclip\tknee\ttorso\tlife\tnan\tstartup_peak\tgaps\tpeak_time\tfaults\n");
         for (Result r : results.values())
             b.append(r.name).append('\t').append(r.frames).append('\t').append(String.format("%.0f", r.pop)).append('\t').append(r.popJoint).append('\t')
                     .append(String.format("%.3f", r.stretch)).append('\t').append(r.clip).append('\t').append(r.knee).append('\t').append(r.torso).append('\t')
-                    .append(String.format("%.3f", r.life)).append('\t').append(r.nan).append('\t').append(String.join("; ", r.faults)).append('\n');
+                    .append(String.format("%.3f", r.life)).append('\t').append(r.nan).append('\t').append(r.startupPeak).append('\t').append(r.gaps).append('\t').append(r.popAt).append('\t').append(String.join("; ", r.faults)).append('\n');
         try { out.getParentFile().mkdirs(); java.nio.file.Files.writeString(out.toPath(), b.toString()); }
         catch (java.io.IOException e) { System.out.println("    (motion) table not written: " + e.getMessage()); }
     }

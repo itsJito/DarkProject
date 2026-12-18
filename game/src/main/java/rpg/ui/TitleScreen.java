@@ -27,6 +27,13 @@ public final class TitleScreen {
     private int cursor;
     private float lastX = Float.NaN, lastY;
     private boolean moved;
+    private int hover=-1;
+
+    private void focus(int index,boolean enabled) {
+        if(enabled && hover!=index) click("UI_hover");
+        hover=index;
+        cursor=index;
+    }
     private float fade, clock, slide;
 
     public TitleScreen(String version) { this.version = version; refresh(); cursor = selected == null ? 1 : 0; }
@@ -58,6 +65,7 @@ public final class TitleScreen {
         ui.consumed = false;
         moved = !up && !down && !enter && !delete && !Float.isNaN(lastX) && (ui.mx != lastX || ui.my != lastY);
         lastX = ui.mx; lastY = ui.my;
+        if(up || down || enter || escape || ui.click) hover=-1;
         if (deletion != null && deletion.isDone()) { deletion.join(); deletion = null; confirmDelete = null; refresh(); if (profiles.isEmpty()) { loading = false; cursor = 1; } else cursor = Math.min(cursor, profiles.size() - 1); }
         fade = Math.min(1, fade + dt * 1.6f);
         clock += dt;
@@ -72,13 +80,14 @@ public final class TitleScreen {
             if (down) cursor = Math.floorMod(cursor + 1, items.size());
             float y = h * 0.52f - items.size() * rowH / 2f;
             float top = y;
+            if(!ui.hover(x,top,mw,items.size()*rowH) || (ui.my-top)%rowH>=rowH-6) hover=-1;
             slide += ((cursor * rowH) - slide) * Math.min(1, dt * 14);
             // the selection: a soft band and a blue bar that glide to the item
             ui.rect(x, top + slide, mw, rowH - 6, Style.fade(0x22FFFFFF, fade));
             ui.rect(x, top + slide, 4, rowH - 6, Style.fade(Style.ACCENT, fade));
             for (int i = 0; i < items.size(); i++) {
                 Item it = items.get(i);
-                if (moved && ui.hover(x, y, mw, rowH - 6)) cursor = i;
+                if (moved && ui.hover(x, y, mw, rowH - 6)) focus(i,it.enabled());
                 boolean lit = cursor == i;
                 float ts = 26, off = lit ? 14 : 0;
                 int col = !it.enabled() ? Style.FAINT : lit ? Style.TEXT : 0xFFC8CCD0;
@@ -102,9 +111,10 @@ public final class TitleScreen {
         if (up) cursor = Math.floorMod(cursor - 1, n);
         if (down) cursor = Math.floorMod(cursor + 1, n);
         float y = y0, lw = Math.min(760, mw + 240);
+        if(!ui.hover(x,y0,lw,profiles.size()*(rowH+16)+rowH-6) || (ui.my-y0)%(rowH+16)>=rowH+10) hover=-1;
         for (int i = 0; i < profiles.size(); i++) {
             Profile p = profiles.get(i);
-            if (moved && ui.hover(x, y, lw, rowH + 10)) cursor = i;
+            if (moved && ui.hover(x, y, lw, rowH + 10)) focus(i,true);
             boolean lit = cursor == i;
             if (Style.row(ui, p.name.toUpperCase(), x, y, lw, rowH + 10, lit, true) || enter && lit) { selected = p; choice = Choice.CONTINUE; click("UI_select"); return; }
             String sub = (p.first.isBlank() ? "" : p.first + " " + p.last + "    ") + (p.hasSave() ? "Played " + Profiles.duration(p.playSeconds) + ", " + ago(p.lastPlayed) : "Not yet played");
@@ -112,7 +122,7 @@ public final class TitleScreen {
             if (lit && delete) { confirmDelete = p; click("UIbutton2"); }
             y += rowH + 16;
         }
-        if (moved && ui.hover(x, y, lw, rowH - 6)) cursor = profiles.size();
+        if (moved && ui.hover(x, y, lw, rowH - 6)) focus(profiles.size(),true);
         if (Style.row(ui, "BACK", x, y, lw, rowH - 6, cursor == profiles.size(), true) || enter && cursor == profiles.size() || escape) { loading = false; cursor = 2; click("UIbutton1"); }
         y += rowH + 12;
         ui.text("Enter to load.  Delete to remove the selected resident.", x + 18, y, 15, Style.DIM);

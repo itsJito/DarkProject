@@ -35,6 +35,7 @@ float smokeOne(int i, vec3 p, out vec3 albedo, out float glow) {
     float l = length(q * vec3(1.15, 0.6, 1.15));
     if (l >= 1.0) return 0.0;
     vec3 n = p * (1.6 / max(a.w, 0.3)) - vec3(0.0, uTime * c.y / max(a.w, 0.3) * 1.6, 0.0) + vec3(c.w * 17.0);
+    n.xz -= uCloudOffset * (0.32 / max(a.w,0.3));
     float billow = vnoise(n) * 0.5 + vnoise(n * 2.3 + 7.1) * 0.3 + vnoise(n * 5.1 + 3.3) * 0.2;
     return max(0.0, b.x * (1.0 - smoothstep(0.2, 1.0, l)) * mix(1.0, smoothstep(0.25, 0.75, billow) * 1.8, clamp(c.z, 0.0, 1.0)));
 }
@@ -66,7 +67,10 @@ float density(vec3 p, float air) {
     // 0.1.9, the mist: a layer a few metres deep lying on the ground, torn by slow noise into banks that drift with
     // the air - thick in the hollows, clear between - so the fog is a thing in the world, not a tint over it. Only in
     // the open air (the probes' sky light): a room keeps its own air.
-    vec3 q = p * vec3(0.05, 0.16, 0.05) + vec3(uTime * 0.011, -uTime * 0.004, uTime * 0.006);
+    // The renderer integrates wind into this offset. A gust changes
+    // advection speed without jumping an entire bank to a new position.
+    vec3 q = (p - vec3(uCloudOffset.x,0.0,uCloudOffset.y)*0.42)
+             * vec3(0.05,0.16,0.05) - vec3(0.0,uTime*0.004,0.0);
     float n = vnoise(q) * 0.62 + vnoise(q * 2.6 + vec3(5.3, 1.7, 9.1)) * 0.38;
     float layer = exp(-max(h + 0.5, 0.0) * 0.36);
     float mist = smoothstep(0.36, 0.82, n) * layer * smoothstep(0.3, 0.75, air);

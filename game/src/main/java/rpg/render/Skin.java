@@ -402,6 +402,16 @@ public final class Skin {
                 sides(sl, 18, 19, lapel, 0.02f);
                 for (int f = RIGHT; f <= BACK; f++) { set(sl, f, 1, 17, 0xFF15161A); }
             }
+        } else if (look.outer==Appearance.OUTER_VEST && look.outerColor==12) {
+            for(int f=RIGHT;f<=BACK;f++) {
+                int width=faceW(p,f);
+                rect(p,f,0,1,width,21,0xFFF96816);
+                for(int j:new int[]{12,17}) rect(p,f,0,j,width,j+2,0xFFE9EFCA);
+                if(f==FRONT || f==BACK) for(int x:new int[]{3,width-5})
+                    rect(p,f,x,0,x+2,13,0xFFE9EFCA);
+            }
+            rect(p,FRONT,cx-1,0,cx+1,21,0xFF303A40);
+            for(int x:new int[]{3,tw-5}) rect(p,TOP,x,0,x+2,th,0xFFE9EFCA);
         } else if (look.outer == Appearance.OUTER_VEST) {
             int web = shade(c, 0.72f), plate = shade(c, 1.12f), pouch = shade(c, 0.9f), ink = 0xFFE6E6E0;
             // the marking says whose vest it is: SWAT's black carries the word, the Military's olive a name tape and a

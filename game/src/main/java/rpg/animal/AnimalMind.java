@@ -550,13 +550,20 @@ final class AnimalMind {
                     boolean cat = a.species == Species.CAT;
                     float side = ((a.id & 1) == 0 ? 1 : -1) * (cat ? .48f : .8f);
                     float behind = cat ? 1.05f : .24f;
+                    // Dogs keep pace at the shoulder. Cats pause and catch up.
+                    if (cat && a.distTo(o)<1.9 && Math.hypot(o.vx,o.vz)<.25) {
+                        sys.desire(a,A_HOLD);
+                        break;
+                    }
+                    if (!cat) behind -= Math.min(.45f, (float)Math.hypot(o.vx,o.vz)*.18f);
                     float sin = (float)Math.sin(o.yaw), cos = (float)Math.cos(o.yaw);
                     tx = o.x + side*cos + behind*sin;
                     tz = o.z - side*sin + behind*cos;
                     if (!cat && a.distTo(o) < 1.6f && Math.hypot(o.vx,o.vz) < .3 && g.time >= a.careAgain) {
                         sys.desire(a,A_HOLD);
                         a.headDown=true;
-                        if(g.time-a.goalSince>1.6) { a.careAgain=g.time+9; a.nextThink=0; }
+                        if (a.sniffUntil == 0) a.sniffUntil=g.time+1.2+(a.id%5)*.15;
+                        if (g.time>=a.sniffUntil) { a.sniffUntil=0; a.careAgain=g.time+9; a.nextThink=0; }
                         break;
                     }
                 }

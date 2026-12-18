@@ -34,10 +34,13 @@ void main() {
     float longWave = 0.157*d + 0.18*sin(dot(p,vec2(0.11,0.08))) + 1.24*uTime;
     float crossWave = dot(p,vec2(0.28,-0.19)) + 1.82*uTime;
     disp.y += smoothstep(0.0,6.0,d)*(0.13+0.23*min(1.0,sqrt(uSurf.x/3.15)))*
-              (sin(longWave)+0.36*sin(crossWave));
+              (sin(longWave)+0.36*sin(crossWave)) *
+              (0.91+0.09*cos(0.0785*d+0.31*uTime+0.19*sin(0.07*p.y)));
     // A thin sheet runs up the last metres of sand. Vary arrival across the shore.
     float phase = 6.2831853 * uOceanTime / uSurf.w + 0.75 * sin(dot(p, vec2(0.31, 0.24))) + 0.35*sin(dot(p,vec2(0.87,0.63)));
-    float wash = 0.5 + 0.5 * sin(phase + d * 0.68);
+    // Fast uprush, slower drainage. The distorted phase stays monotonic.
+    float shorePhase = phase + d * 0.68;
+    float wash = 0.5 + 0.5 * sin(shorePhase + 0.46*sin(shorePhase));
     float reach = min(uShelf.w, 0.18 + wash * (1.9 + 0.65 * min(uSurf.x, 2.0)));
     float sheet = smoothstep(-reach - 0.45, -reach, d) * (1.0 - smoothstep(0.0, 1.8, d));
     disp.y = mix(disp.y, 0.405 + 0.075 * wash + 0.018 * sin(p.x + p.y + phase), sheet);

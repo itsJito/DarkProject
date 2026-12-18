@@ -792,7 +792,10 @@ final class HudFragments {
                 ui.alpha = Math.min(1, panel * 1.4f) * k;
                 float slide = (1 - k) * -36;
                 boolean hover = live && open && ui.hover(lx - 20, by, PW - 108, ROW);
-                if (hover && moved) d.focusedChoice = i;
+                if (hover && moved && d.focusedChoice!=i) {
+                    d.focusedChoice=i;
+                    hud.sound("UI_hover",.45f);
+                }
                 boolean sel = d.focusedChoice == i;
                 ui.text(sel ? ui.menuHover : ui.menu, d.choices.get(i).label().toUpperCase(), lx + slide + (sel ? 10 : 0), by + 12, 24, sel ? 0xFFFFFFFF : 0xB8E6E8EA);
                 ui.text(Integer.toString(i + 1), lx + PW - 160 + slide, by + 18, 13, sel ? Style.ACCENT : 0x66B4B8BC);

@@ -178,6 +178,15 @@ public final class Console {
 
         // ---- the body
         // (DarkProject) the city's own developer commands: the law, custody, money and needs
+        cmd("unlockall", "unlockall weapons | clothes", a -> {
+            String kind = a.length == 2 ? norm(a[1]) : "";
+            switch (kind) {
+                case "weapons" -> print("Gunstore Locker stocked. " + g.city.loadout.devStock() + " weapon and ammunition lines added.", GOOD);
+                case "clothes" -> print(g.city.wardrobe.devAll() + " garments added to your wardrobe.", GOOD);
+                default -> print("Usage: unlockall weapons | clothes", WARN);
+            }
+        });
+        core.completer("unlockall", t -> List.of("weapons","clothes").stream().filter(s -> s.startsWith(t)).toList());
         cmd("wanted", "wanted <0-6 | +n | -n>: sets the wanted level (0 clears every case against you; the police respond for real).", a -> {
             if (a.length < 2) { print("Usage: wanted 0-6 | +n | -n (now " + g.city.enforcement.hud()[0] + ")", WARN); return; }
             int now = g.city.enforcement.hud()[0];

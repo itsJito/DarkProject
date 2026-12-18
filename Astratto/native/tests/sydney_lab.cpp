@@ -26,7 +26,14 @@ FILE* dump = nullptr;
 float frameT = 0;
 const char* STATES[] = {"STAND", "STEP", "FALL", "DOWN", "GETUP", "DEAD"};
 
-void makeWorld() {
+float setting(const char* key,float fallback,float low,float high) {
+    const char* raw=std::getenv(key);
+    if (!raw) return fallback;
+    const float value=static_cast<float>(std::atof(raw));
+    return std::isfinite(value) ? std::min(high,std::max(low,value)) : fallback;
+}
+
+void makeWorld(const std::string& scene) {
     astratto_block_def defs[3]{};
     defs[1].flags = ASTRATTO_BLOCK_SOLID | ASTRATTO_BLOCK_OPAQUE;
     table.set(defs, 3);
@@ -34,6 +41,8 @@ void makeWorld() {
     std::vector<uint8_t> cells(static_cast<size_t>(SX) * SY * SZ, 0);
     for (int x = 0; x < SX; x++) for (int z = 0; z < SZ; z++) for (int y = 0; y < SY; y++) {
         bool solid = y < FLOOR;
+        if(scene=="wall" && z==19 && y<FLOOR+4) solid=true;
+        if(scene=="stairs" && z>=18 && y<FLOOR+std::min(3,z-17)) solid=true;
         // a platform 3 m high, its edge at x = 32 (for ledges and drops)
         if (x >= 32 && x < 44 && z >= 10 && z < 40 && y < FLOOR + 3) solid = true;
         cells[(static_cast<size_t>(x) * SZ + z) * SY + y] = solid ? 1 : 0;
@@ -46,6 +55,7 @@ void tune(SydneyConfig& c) {
     const char* e = std::getenv("LAB_CFG");
     if (!e) return;
     struct F { const char* n; float* p; } fields[] = {
+        {"brace", &c.brace}, {"fallStrength", &c.fallStrength}, {"deathFade", &c.deathFade},
         {"stepTime", &c.stepTime}, {"strength", &c.strength}, {"stepReach", &c.stepReach}, {"stepLift", &c.stepLift}, {"stepOvershoot", &c.stepOvershoot}, {"stepThreshold", &c.stepThreshold},
         {"stepWidth", &c.stepWidth}, {"shiftTime", &c.shiftTime}, {"balanceGain", &c.balanceGain}, {"stanceGain", &c.stanceGain}, {"stanceHip", &c.stanceHip},
         {"standPosture", &c.standPosture}, {"lostReach", &c.lostReach}, {"fallTilt", &c.fallTilt}, {"landBrake", &c.landBrake}, {"hipStrategy", &c.hipStrategy}, {"pelvisGain", &c.pelvisGain}, {"rootMode", &c.rootMode}, {"spineStiff", &c.spineStiff}, {"hipRollKeep", &c.hipRollKeep}, {"rollTwist", &c.rollTwist},
@@ -77,6 +87,14 @@ struct Sim {
     Sim(float x, float y, float z, float yaw, bool active) {
         body.gravity = 22.0f;
         body.standAt(x, y, z, yaw);
+        const float friction=setting("LAB_FRICTION",1,.05f,2);
+        const float damping=setting("LAB_DAMPING",1,.05f,5);
+        for(int i=0;i<PARTS;++i) {
+            body.body(i).friction*=friction;
+            body.body(i).angDamp*=damping;
+        }
+        for(int i:{L_KNEE,R_KNEE})
+            body.space.joint(body.jointHandle[i])->lo=-setting("LAB_KNEE",2.4f,1.2f,2.65f);
         if (active) {
             SydneyConfig c = SydneyConfig::human(); tune(c); sy = new SydneyCharacter(&body, c);
             // LAB_TRAITS="strength,agility,toughness,endurance": a weaker or stronger body (a new player is about 0.76)
@@ -187,7 +205,6 @@ int pointByName(const char* n) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    makeWorld();
     const char* what = argc > 1 ? argv[1] : "stand";
     float dirX = 1, dirZ = 0, impulse = 120, extra = 0;
     int at = rd::NECK;
@@ -199,7 +216,36 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(argv[i], "--extra") && i + 1 < argc) extra = static_cast<float>(atof(argv[++i]));
     }
     const std::string w = what;
-    if (w == "stand") {
+    makeWorld(w);
+    if(w=="runhit" || w=="walkhit" || w=="stairs" || w=="wall" || w=="slope") {
+        const bool stairs=w=="stairs", slope=w=="slope";
+        Sim s(20.5f,FLOOR+(stairs?3.0f:slope?1.6f:0.0f),stairs?21.55f:20.7f,0,true);
+        if(slope) {
+            Body ramp;
+            ramp.handle=900;
+            ramp.flags=ASTRATTO_RIGID_STATIC;
+            ramp.shape.half=V3(6,.2f,5);
+            ramp.p=V3(20.5f,FLOOR+1.3f,20.7f);
+            ramp.q=axisAngle(V3(1,0,0),-.245f);
+            s.body.space.add(ramp);
+        }
+        if(!slope) s.run(.5f);
+        if(w=="walkhit" || w=="runhit") {
+            SydneyIntent intent;
+            intent.kind=ASTRATTO_INTENT_WALK;
+            intent.z=-1.1f;
+            s.sy->setIntent(intent);
+            s.run(.42f);
+            s.sy->setIntent(SydneyIntent{});
+            float speed=w=="runhit"?4.5f:1.45f;
+            s.body.kickAll(0,0,-speed-s.body.body(TORSO).v.z);
+        }
+        if(stairs) s.body.kickAll(0,0,-2.3f);
+        s.sy->hit(at,dirX,0,dirZ,impulse,impulse*.25f);
+        s.run(extra>0?extra:8);
+        report(what,s);
+        if(s.sy->invalid) return 2;
+    } else if (w == "stand") {
         Sim s(20.5f, FLOOR, 20.5f, 0, true);
         float minHead = 1e9f, maxHead = -1e9f, drift = 0;
         const float x0 = s.body.com().x, z0 = s.body.com().z;

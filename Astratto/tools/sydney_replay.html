@@ -1,0 +1,46 @@
+﻿<!doctype html><meta charset="utf-8"><title>Sydney | Impact review</title>
+<style>
+body{background:#101b25;color:#ebf3f7;font:16px system-ui;margin:4vw}h1{font-weight:500}button,select{background:#284151;border:0;color:white;padding:10px;margin-right:5px}canvas{width:100%;display:block;margin:16px 0}input{width:80%}output{font-variant-numeric:tabular-nums}
+</style>
+<h1>Sydney impact review</h1>
+<select id="scene"></select><select id="view"><option>Fixed side</option><option>Fixed front</option><option>Follow pelvis</option></select>
+<button id="play">Play</button><button id="back">−1 frame</button><button id="next">+1 frame</button>
+<canvas width="1440" height="600" id="screen"></canvas>
+<input id="seek" type="range" min="0" step="1" value="0"><output id="time"></output>
+<script>
+const data=/*DATA*/,bones=/*BONES*/,canvas=document.getElementById('screen'),ctx=canvas.getContext('2d');
+const states=['Standing','Stepping','Falling','Down','Getting up','Dead'];
+for(const key of Object.keys(data[0])) scene.add(new Option(key,key));
+let start=0,tick=0,playing=false;
+function draw(){
+ const key=scene.value;
+ seek.max=Math.max(...data.map(d=>d[key].length))-1;
+ time.value='Frame '+(+seek.value+1)+'   '+(+seek.value/60).toFixed(2)+' s';
+ data.forEach((d,i)=>{
+ let seq=d[key],frame=seq[Math.min(+seek.value,seq.length-1)],p=frame[2],centre=view.selectedIndex===2?p[2]:seq[0][2][2];
+ let h=view.selectedIndex===1?0:2;
+ const project=q=>[360+(q[h]-centre[h])*105,420-(q[1]-centre[1])*105];
+ ctx.save();ctx.translate(i*720,0);ctx.beginPath();ctx.rect(0,0,717,600);ctx.clip();
+ ctx.fillStyle='#182b38';ctx.fillRect(0,0,720,600);
+ ctx.fillStyle='#39505f';
+ for(let x=0;x<720;x++){
+ let z=h===2?(x-360)/105+centre[2]:p[2][2];
+ let floor=key==='stairs'?4+Math.min(3,Math.max(0,Math.floor(z)-17)):key==='slope'&&Math.abs(z-20.7)<4.8?5.3+.2/Math.cos(.245)+(z-20.7)*Math.tan(.245):key==='wall'&&z>=19&&z<20?8:4;
+ ctx.fillRect(x,420-(floor-centre[1])*105,1,600);
+ }
+ ctx.fillStyle='#e4eff4';ctx.font='24px system-ui';ctx.fillText((i?'Candidate':'Baseline')+'   /   '+states[frame[1]],24,42);
+ ctx.lineCap='round';
+ for(let [a,b] of bones) {
+ ctx.strokeStyle=[3,4,5,9,10,11].includes(b)?'#6bcbe6':b>=6?'#ffae6e':'#e0e9ef';
+ ctx.lineWidth=b===2?30:b===1?16:11;
+ ctx.beginPath();ctx.moveTo(...project(p[a]));ctx.lineTo(...project(p[b]));ctx.stroke();
+ }
+ ctx.beginPath();ctx.arc(...project(p[0]),13,0,Math.PI*2);ctx.fill();ctx.restore()
+ })
+}
+function stop(){playing=false;play.textContent='Play'}
+function loop(now){if(!playing)return;seek.value=tick+Math.floor((now-start)*.06);draw();if(+seek.value>=+seek.max)stop();else requestAnimationFrame(loop)}
+play.onclick=()=>{if(playing)return stop();if(+seek.value>=+seek.max)seek.value=0;playing=true;play.textContent='Pause';start=performance.now();tick=+seek.value;requestAnimationFrame(loop)};
+scene.onchange=()=>{stop();seek.value=0;draw()};view.onchange=draw;
+seek.oninput=()=>{stop();draw()};next.onclick=()=>{stop();seek.stepUp();draw()};back.onclick=()=>{stop();seek.stepDown();draw()};draw()
+</script>

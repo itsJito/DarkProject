@@ -118,6 +118,10 @@ public final class Scenarios {
                 return v;
             }
         }
+        // The fountain is a photo spot. Leave the other slots open for
+        // conversations and give the next visitor a turn after each break.
+        if (p.use == DevCity.Use.PLAZA && p.has("view") && free(p,"view") && r.pet==null)
+            return new Visit(p, "TOURIST".equals(r.visitor) || "nosy".equals(r.trait) ? Scene.PHOTO : Scene.TEXT, "view", g.time);
         boolean tourist="TOURIST".equals(r.visitor);
         if(tourist && r.beats%3!=2) {
             boolean map=(r.beats%3)==0;
@@ -133,6 +137,11 @@ public final class Scenarios {
             other.deadline=v.deadline;
             return v;
         }
+        // Give sociable residents a chance to start a conversation before
+        // single-person activities consume all available visitors.
+        if (p.has("chat0") && p.has("chat1") && free(p,"chat0") && free(p,"chat1")
+                && !"quiet".equals(r.trait) && Math.floorMod(n.id+r.beats,3)==0)
+            return new Visit(p,Scene.CHAT,"chat0",g.time);
         if(p.has("sun0") && sunny() && r.beats%3!=2)
             for(int i=0;i<2;i++) if(p.has("sun"+i) && free(p,"sun"+i))
                 return pause(p,"sun"+i,Leisure.SUNBATHE);
@@ -148,11 +157,12 @@ public final class Scenarios {
         boolean photo="TOURIST".equals(r.visitor) || "nosy".equals(r.trait);
         if((photo || "lonely".equals(r.trait) || r.beats%3==1) && p.has("view") && free(p,"view"))
             return new Visit(p,photo?Scene.PHOTO:Scene.TEXT,"view",g.time);
-        if(p.has("chat1") && free(p,"chat0") && free(p,"chat1")) return new Visit(p,Scene.CHAT,"chat0",g.time);
+        if(p.has("chat0") && p.has("chat1") && free(p,"chat0") && free(p,"chat1")) return new Visit(p,Scene.CHAT,"chat0",g.time);
         return null;
     }
 
     boolean play(Npc n,DevCity.Place p) {
+        if (n.watch() && (n.duty != null || n.goal == Brain.Goal.PATROL || n.routine.onShift(g.state.hourOfDay()))) return false;
         Routine r=n.routine;
         Visit v=visits.get(n);
         if(v!=null && (v.place!=p || wet(v.place)!=(v.scene==Scene.SHELTER) || g.time>=v.deadline
@@ -250,7 +260,9 @@ public final class Scenarios {
                 if(v.raised) r.doing="showing a picture to "+v.partner.name;
                 if(!v.spoke && g.time-start>(v.second?3:.4)) {
                     v.spoke=true;
-                    g.ai.say(n,share?"Take a look at this.":v.second?"Just for a minute. Good to see you!":"Taking a break too?");
+                    g.ai.say(n,v.second ? peer.raised || "TOURIST".equals(v.partner.routine.visitor) || "nosy".equals(v.partner.routine.trait)
+                            ? "Where did you take that?" : "Just for a minute. Good to see you!"
+                            : share ? "Take a look at this." : "Taking a break too?");
                 }
             }
             case PHOTO, TEXT -> {

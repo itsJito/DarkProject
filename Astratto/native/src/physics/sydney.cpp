@@ -725,6 +725,7 @@ void SydneyCharacter::assist(float h) {
     const V3 pv = partV_[PELVIS];
     V3 F = (g_.assistAt - P.p) * (M * w0 * w0) - pv * (2 * 1.0f * M * w0);
     F.y += M * r.gravity * std::min(0.5f, g_.assistMax);   // half the weight is expected of the support at most
+    if (state == STAND && steady_ <= 0) F.y = 0;
     const float fmax = M * r.gravity * g_.assistMax, fl = len(F);
     if (fl > fmax && fl > 1e-6f) F = F * (fmax / fl);
     const float mp = r.partMass[PELVIS], mt = r.partMass[TORSO];
@@ -912,12 +913,16 @@ void SydneyCharacter::coordinate(const VoxelWorld* w, float h) {
         case GETUP: getUpGoals(w, h); break;
         case DEAD: limpGoals(h); break;
     }
-    if (steady_ > 0 && (state == STAND || state == STEP)) {
+    // Quiet stance still needs small ankle and hip corrections. Only
+    // apply them with both soles planted and no incoming impulse.
+    const bool quietStance = state == STAND && outcome == RECOVERED && s.feet == 2 &&
+                       activity != A_WALK && s.speed < .38f && s.captureOut < .035f * body->scale;
+    if (quietStance || (steady_ > 0 && (state == STAND || state == STEP))) {
         // just risen: the get-up's support eases off over a moment instead of ending the instant the body is upright -
         // the hips held over the feet and the trunk upright while the legs take the whole weight, through the step or
         // two that catches what momentum the rise left (let go at the top, a body staggered and went straight back down)
         const V3 pp = body->body(PELVIS).p;
-        g_.assist = true; g_.assistMax = 0.5f * smooth(steady_ / 1.2f);
+        g_.assist = true; g_.assistMax = std::max(quietStance ? .14f : 0.f, .5f * smooth(steady_ / 1.2f));
         g_.assistAt = V3(s.supportCentre.x, pp.y, s.supportCentre.z);
         g_.assistQ = heading(-(body->body(L_FOOT).R.col(2) + body->body(R_FOOT).R.col(2)));
     }
@@ -1223,7 +1228,10 @@ void SydneyCharacter::fallGoals(const VoxelWorld* w, float h) {
     if (hlen(dir) < 0.25f) dir = flat(s.up);
     if (hlen(dir) < 1e-3f) dir = flat(s.fwd);
     dir = norm(dir);
-    const float ahead = dot(dir, norm(flat(s.fwd)));
+    // Near horizontal, projected forward reverses at 90 degrees.
+    // Preserve the landing side through contact using the chest orientation.
+    const float ahead = dot(dir, flat(s.fwd)) - s.fwd.y;
+    const float lateral = dot(dir, flat(s.right));
     // how long until it is on the ground (the centre of mass falling to a third of its height)
     const float drop = std::max(0.0f, s.height - s.standHeight * 0.35f), vy = -s.comV.y;
     const float ttc = drop > 0 ? (-vy + std::sqrt(std::max(0.0f, vy * vy + 2 * r.gravity * drop))) / r.gravity : 0;
@@ -1250,17 +1258,31 @@ void SydneyCharacter::fallGoals(const VoxelWorld* w, float h) {
     // yielding; the head turned away from the ground; the knees giving
     const float b = cfg.brace * (alive ? 1.0f : 0.0f);
     if (b > 0.01f && hitDelay_ <= 0) {
-        const V3 land = V3(s.com.x, s.groundY + 0.04f * scale, s.com.z) + dir * (0.55f * scale);
+        const float reach = std::min(.84f, .46f + hlen(s.comV)*ttc*.52f);
+        const V3 land = V3(s.com.x, s.groundY + 0.065f * scale, s.com.z) + dir * (reach * scale);
         const float stiff = smooth(1 - ttc / 0.4f) * b;
         for (int side = 0; side < 2; side++) {
             const float m = MIRROR[side];
             const bool armOk = (side == 0 ? armL : armR) && !toLedge[side];     // (a hand going for an edge keeps going for it)
             if (!armOk) continue;
-            const V3 handAt = land + norm(flat(s.right)) * (m * 0.22f * scale);
-            setReach(side, handAt, 4.5f, 260 * b);
+            // Absorb the landing on the near arm. Let the far elbow fold
+            // across the ribs instead of driving both wrists into the floor.
+            const float weight = 1.0f - .78f*smooth(-m*lateral);
+            V3 handAt = land + flat(s.right) * (m * .255f * scale);
+            // Brace at chest height against a wall in the way of the wrist.
+            const V3 sh = body->jointPoint(ARM[side][0]);
+            if (w) for (int i = 1; i <= 6; ++i) {
+                V3 p = sh + flat(handAt - sh) * (i / 6.f);
+                if (w->solid((int)std::floor(p.x), (int)std::floor(p.y), (int)std::floor(p.z))) {
+                    handAt = sh + flat(handAt - sh) * ((i-1) / 6.f);
+                    break;
+                }
+            }
             const bool touching = r.body(FORE[side]).groundPoints > 0;
-            setJoint(ARM[side][0], ahead > -0.2f ? 1.2f : -0.6f, 0, 0.35f * m, 0.3f * b, 0, touching ? 0.1f : 0.6f * stiff);
-            setJoint(ARM[side][1], 0.35f, 0, 0, 0.35f * b, touching ? 1.0f : 0.0f, touching ? 0.05f : 0.5f * stiff);
+            const bool landed = touching || r.body(TORSO).groundPoints > 0;
+            if (!landed) setReach(side, handAt, 6.0f, 380 * b * weight);
+            setJoint(ARM[side][0], ahead > -0.2f ? 1.2f : -0.6f, 0, 0.35f * m, 0.3f * b * weight, 0, landed ? 0.1f : 0.6f * stiff);
+            setJoint(ARM[side][1], landed ? .95f : .32f + .55f*(1-weight), 0, 0, .35f*b, landed ? 1.0f : 0.0f, landed ? .05f : .5f*stiff);
         }
         activity = A_BRACE;
     } else relaxArms(0.2f * cfg.fallStrength);
@@ -1270,7 +1292,7 @@ void SydneyCharacter::fallGoals(const VoxelWorld* w, float h) {
     for (int f = 0; f < 2; f++) { setJoint(LEG[f][0], 0.55f, 0, 0, k); setJoint(LEG[f][1], -0.9f, 0, 0, k); setJoint(LEG[f][2], 0.1f, 0, 0, k * 0.6f); }
     setJoint(SPINE, ahead > 0 ? -0.25f : -0.15f, 0, 0, k);
     // in the air for a while: arms windmill and legs pedal, driven by the oscillators
-    if (airborne > 0.22f && alive && cfg.style == SydneyConfig::HUMAN) {
+    if (airborne > 0.22f && ttc > .24f && alive && cfg.style == SydneyConfig::HUMAN) {
         flailT_ += h;
         const float o0 = cpg[0].out(), o1 = cpg[1].out();
         for (int side = 0; side < 2; side++) {

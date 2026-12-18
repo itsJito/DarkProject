@@ -223,6 +223,41 @@ final class CityChecksStress {
      * Two thefts at once, a block apart, each reported by the people who saw it. Graded on dispatch: each case gets its
      * own officers (nobody is sent to both), both are worked, and neither is left with nobody on it.
      */
+    static void witnessedKilling() {
+        t.section("Stress: civilian reports a killing and police clear the street");
+        List<Npc> crowd = new ArrayList<>();
+        float[] at = scene(5,crowd);
+        Npc killer = dark.ai.People.make(g,dark.ai.People.Kind.CIVILIAN,at[0],at[1],0);
+        Npc victim = dark.ai.People.make(g,dark.ai.People.Kind.CIVILIAN,at[0]+1,at[1],0);
+        t.frames(6);
+        for (Npc w : crowd) w.yaw=w.wantYaw=(float)Math.atan2(w.x-killer.x,w.z-killer.z);
+        g.combat.bleedOut(victim,killer.id);
+        var e = c.enforcement;
+        var in = e.incidents.values().stream().filter(i->i.truth()==killer.id && i.kind.equals("MURDER")).findFirst().orElse(null);
+        t.need("NPC killing creates a murder incident",!victim.alive && in!=null);
+        if (in==null) return;
+        boolean reported=false, staffed=false, closed=false;
+        for (int second=0;second<240;second++) {
+            t.frames(60);
+            reported |= in.reports.stream().anyMatch(r->r.source.startsWith("witness:"));
+            boolean active=false;
+            for(var pm:e.perimeters) if(pm.incident==in.id && pm.type.equals("SCENE") && pm.active()) {
+                active=true;
+                if (!staffed && !pm.units.isEmpty()) {
+                    staffed=true;
+                    g.reviewCam=new float[]{at[0]+6,DevCity.FLOOR+5,at[1]+7,at[0],DevCity.FLOOR+1,at[1]};
+                    try { t.shot("murder-response"); } finally { g.reviewCam=null; }
+                }
+            }
+            if (second%30==0) System.out.println("  murder "+second+"s "+in.pursuit+" reports "+in.reports.stream().map(r->r.source).toList()+" staffed "+staffed+" tasks "+e.investigationProgress(in));
+            if (staffed && !active && g.npcs.stream().noneMatch(n->n.duty!=null && n.duty.incident==in.id &&
+                    (n.duty.kind==rpg.ai.Duty.Kind.SCENE || n.duty.kind==rpg.ai.Duty.Kind.MOVE_ASIDE))) { closed=true; break; }
+        }
+        t.need("a civilian reports the killing",reported);
+        t.need("officers attend the crime scene",staffed);
+        t.need("police release the scene and bystanders",closed);
+    }
+
     static void twoIncidents() {
         t.section("Stress: two incidents at once");
         List<Npc> crowd = new ArrayList<>();

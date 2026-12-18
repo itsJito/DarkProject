@@ -1950,6 +1950,14 @@ public final class Brain {
 
 
     private void patrol(Npc n) {
+        if (n.seatFurniture != 0) seating.stand(n);
+        n.leisure = Npc.Leisure.NONE;
+        n.leisureBlend = 0;
+        if (n.routine != null) {
+            n.routine.beatSeat = 0;
+            n.routine.beatUntil = -1;
+            n.routine.doing = "walking the beat";
+        }
         float[][] round = Places.patrol(n.homeJurisdiction);
         float[] p = round[n.patrolIndex % round.length];
         // (0.4.6, gamefixes: NPC AI must work 100% - a guard stood "reconsidering a blocked route" to a patrol point no
@@ -1960,7 +1968,19 @@ public final class Brain {
         }
         if (g.time < n.navPauseUntil && n.failStreak > 0 && Math.hypot(n.failX - p[0], n.failZ - p[1]) < 1.5f) { n.patrolIndex++; n.failStreak = 0; n.navPauseUntil = 0; n.legs = null; return; }
         if (goTo(n, p[0], p[1], false, 1.0f)) {
-            if (n.busyUntil < g.time - 3) n.busyUntil = g.time + 2;
+            if (n.busyUntil < g.time - 3) {
+                n.busyUntil = g.time + 2;
+                int check = Math.floorMod(n.id + n.patrolIndex, 3);
+                if (check == 0 && n.speech == null) ai.say(n, "Dispatch, checking in on foot.");
+                else if (check == 1) {
+                    for (Npc other : g.npcs) {
+                        if (other == n || !other.loaded || !other.alive || other.watch() || other.distTo(n)>5 || !ai.canSee(n,other)) continue;
+                        n.wantYaw = (float)Math.atan2(n.x-other.x,n.z-other.z);
+                        if (n.speech == null) ai.say(n, "Everything all right here?");
+                        break;
+                    }
+                } else n.wantYaw = n.yaw + 1.2f;
+            }
             if (g.time > n.busyUntil) { int was = n.patrolIndex % round.length; n.patrolIndex = nextPatrol(n, round); n.busyUntil = g.time - 10; n.lastOutcome = "reached patrol point " + was; }
         }
     }

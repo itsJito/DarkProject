@@ -213,7 +213,7 @@ public final class Sfx {
             one(voice.hurtBank, recording, 0.32f);
 
         }
-        if(game!=null) for(int v=0;v<2;v++) for(int k=0;k<8;k++)
+        if(game!=null) for(int v=0;v<8;v++) for(int k=0;k<8;k++)
             registerShot("speech."+v+"."+k,syllable(v,k));
         // ---- recorded: the interface (the game's own)
         for (String f : new String[]{"AchievementMenuClose", "AchievementMenuOpen", "ContainerOpen", "FishReelIn", "FishingHooked", "LogoutProfileButton",
@@ -383,8 +383,12 @@ public final class Sfx {
     private static float loudest(float[] env, int[] r) { float m = 0; for (int i = r[0]; i < r[1]; i++) m = Math.max(m, env[i]); return m; }
 
     static float[] syllable(int profile,int k) {
-        float[] pcm=new float[RATE*(40+k*3)/1000];
-        double low=0, phase=0, hz=(profile==0?145:212)+k*6;
+        // Each register has neutral, projected, warm and gravelly delivery.
+        int tone=profile/2;
+        int length=switch(tone) { case 1 -> 34; case 2 -> 47; case 3 -> 43; default -> 40; };
+        float[] pcm=new float[RATE*(length+k*3)/1000];
+        double low=0, phase=0, hz=((profile&1)==0?137:207)+k*6;
+        hz*=switch(tone) { case 1 -> .94; case 2 -> 1.06; case 3 -> .86; default -> 1; };
         var noise=new java.util.Random(127+k);
         for(int i=0;i<pcm.length;i++) {
             double u=(double)i/(pcm.length-1);
@@ -392,14 +396,27 @@ public final class Sfx {
             double voiced=Math.sin(phase+.78*Math.sin(phase*2))+.42*Math.sin(phase*(3+k%3))
                     +.23*Math.sin(phase*(6+k%5));
             double burst=(noise.nextDouble()-.5)*Math.exp(-u*25);
-            low+=.32*(voiced+burst-low);
+            if (tone==1) voiced+=.32*Math.sin(phase*5);
+            if (tone==2) voiced=.8*voiced+.24*Math.sin(phase);
+            if (tone==3) voiced+=.24*Math.sin(phase*.5)+.13*(noise.nextDouble()-.5);
+            low+=(tone==1?.46:tone==2?.22:.32)*(voiced+burst-low);
             pcm[i]=(float)(.43*low*Math.min(1,Math.min(u*8,(1-u)*3)));
         }
         return pcm;
     }
 
     public void letter(Actor a,SpeechTrack.Beat beat) {
-        voice("speech."+(a.look.female?1:0)+"."+beat.slice(),a.x,a.y+a.height*.88f,a.z,beat.gain(),beat.pitch());
+        int tone=Math.floorMod(a.id*17+3,4);
+        if(a instanceof rpg.ai.Npc n) {
+            if(n.watch()) tone=1;
+            else if(n.routine!=null) {
+                String post=n.routine.postPlace;
+                if("diner".equals(post) || "restaurant".equals(post) || n.routine.schedule==dark.ai.Routine.Schedule.SHOP) tone=2;
+                else if(n.routine.schedule==dark.ai.Routine.Schedule.CONSTRUCTION) tone=3;
+            }
+        }
+        int profile=tone*2+(a.look.female?1:0);
+        voice("speech."+profile+"."+beat.slice(),a.x,a.y+a.height*.88f,a.z,beat.gain(),beat.pitch());
     }
 
     private void registerShot(String key, float[] samples) {

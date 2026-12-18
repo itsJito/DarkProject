@@ -4,6 +4,21 @@
 
 Developer: Shadow
 
+- Tuned Sydney for asymmetric bracing, forearm yield, wall contact, less flailing near the ground and balance corrections after standing. Cleared stale recovery state on subsequent falls. Extended the native lab with movement impacts, obstacles, slopes and configurable joint response. Added paired frame replays and regression limits for eight scenarios
+- Retimed the first human stride and contact correction. Added startup velocity and frame coverage checks to MotionQa, species-specific gait changes and new plaza, conversation and coastal scenario behavior
+- Updated the ocean surface and swim sampling, wind-driven volumetric mist and smoke, dense fog and hydrant spray
+- Added 18 street fixture models with material-dependent failure, impact deformation, rigid detachment, loss of power and pressurized hydrant lift. Added persistence for damage, pressure, repair supplies and carried kits
+- Assigned Theo Grant to construction at the warehouse with a hard hat, safety stripes, repair supply purchases, travel and city wages. Added city checks for repairs, street damage, air and locker grants
+- Added unlockall weapons and unlockall clothes to the console. Changed corpse searches to separate pocket cash from held item searches. Moved taken outfits directly onto the character with a separate inventory indicator
+- Added crew regrouping on EMS approaches and hover cues to title and pause menus
+- Reserved curb clearance while native block updates are queued. Added Inez Vega to the plaza without changing the 500 NPC population target
+- Added eight synthesized voice profiles combining two registers with neutral, projected, warm and gravelly delivery. Applied role-specific modifiers for officers, service staff and construction with individual pitch variation
+- Added patrol radio check-ins, street scans and pedestrian greetings. Cleared old seating and leisure poses during patrol. Cleared inactive scene markers and interview state when an investigation ends
+- Added a witnessed killing stress scenario using an NPC-attributed fatal bleed, civilian reporting, patrol attendance and scene release checks
+- Verified all eight Sydney lab scenarios. Recovery slide measured 0.117 m versus 0.485 m before tuning. The controller held its stance on recovery. Replay measurements use skeleton landmarks and the running case uses a velocity boost
+- Combined city run rescue47 passed 83 of 85 checks. Both hydrant lifts, worker pay, emergency calls, SWAT, arrest, locker grants, outfit transfer and pocket cash passed. Plaza phone timing and paired EMS arrival failed. The separate scene48 run captured the plaza phone
+- Outstanding work includes the full gamefixes backlog, fist-fight polish, broader regression runs, smoke visibility, gameplay-camera replay review and listening checks
+
 - Recomputed foot contact during acceleration, preserved the swing phase when a shuffle becomes a step and smoothed free NPC wrists. All five player styles and both NPC walks passed the isolated motion check.
 - Added species-specific paw placement for walks and trots, terrier joints, owner-relative tracking, sniffing and grooming. Added every-third-frame pet and walk capture options.
 - Expanded leisure reservations to the court, diner and beach. Added sunbathing, reading, map checks, selfies, water breaks and smoking. Updated phone release and rain interrupts.

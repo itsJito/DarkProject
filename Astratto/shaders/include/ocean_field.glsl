@@ -44,7 +44,9 @@ vec3 surf(vec2 p, float d, float h, float t, out float breaking) {
     breaking = smoothstep(0.55, 1.0, steep) * pow(max(0.0, sin(phase)), 3.0);
     amp *= mix(1.0, 0.35, smoothstep(0.9, 1.3, steep));     // broken: the wave spends itself as foam
     float q = clamp(steep * 0.9, 0.0, 0.9);
-    return vec3(-n * q * amp * cos(phase), amp * sin(phase)).xzy;
+    // Shallow water steepens the face and broadens the trough.
+    float crest = sin(phase) - 0.16*q*cos(2.0*phase);
+    return vec3(-n * q * amp * cos(phase), amp * crest).xzy;
 }
 float cascadeW(int c, float dist) { return 1.0 - smoothstep(uCascadeFar[c] * 0.5, uCascadeFar[c], dist); }
 vec4 wakeAt(vec2 p) {

@@ -70,7 +70,7 @@ public final class Animal extends Actor implements Interactable {
     public double lastMilked = -1e9;
     /** (0.3.5, gamefixes: the textile industry) when a sheep was last shorn (its fleece grows back over a few days). */
     public double lastShorn = -1e9;
-    public double careAgain;
+    public double careAgain, sniffUntil;
     /**
      * (0.5.0, gamefixes: NPC AI must work 100% - four hundred wild animals with no water in reach chose to drink, failed,
      * and chose it again every tick) when it may look for water or food again after a search that found none, and how

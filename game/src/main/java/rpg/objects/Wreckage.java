@@ -35,6 +35,9 @@ public final class Wreckage {
         public float[] hp;
         public int version;
         public boolean wrecked;
+        public StreetDamage street;
+        public float pressure() { return street==null?0:Math.min(1,street.jet/6); }
+        public boolean powerCut() { return wrecked || !gone.isEmpty() || street!=null && street.stress>=.45f; }
         /** The renderer's mesh ids for this state, and the version they were made at. */
         public int[] gpu;
         public int gpuVersion = -1;
@@ -204,6 +207,10 @@ public final class Wreckage {
         Part[] ps = parts(f);
         Props.Layer[] ls = model(f);
         float[] lp = toLocal(f, px, py, pz);
+        if(f.kind.failure!=null && f.kind.failure!=Furniture.Kind.Failure.TIMBER) {
+            streetHit(f,st,part,lp,damage,dx,dy,dz,type,by);
+            return;
+        }
         boolean point = type == ItemDef.DamageType.PIERCE, blunt = type == null || type == ItemDef.DamageType.BLUNT || type == ItemDef.DamageType.NONE;
         float radius = point ? 0.06f : blunt ? 0.16f + damage * 0.015f : 0.1f + damage * 0.01f;
         int lost = 0;
@@ -303,7 +310,7 @@ public final class Wreckage {
         g.game.commands().rigidCreate(body, AstrattoNative.SHAPE_BOX, AstrattoNative.RIGID_DEBRIS | AstrattoNative.RIGID_YIELD,
                 Math.max(0.01f, sx / 2), Math.max(0.01f, sy / 2), Math.max(0.01f, sz / 2), mass, c[0], c[1], c[2], qw, 0, qy, 0,
                 dx * sp + (rnd.nextFloat() - 0.5f), 0.6f + rnd.nextFloat() * 1.2f + Math.max(0, dy) * sp, dz * sp + (rnd.nextFloat() - 0.5f),
-                (rnd.nextFloat() - 0.5f) * 8, (rnd.nextFloat() - 0.5f) * 8, (rnd.nextFloat() - 0.5f) * 8, 0.7f, 0.15f, Breakables.MATERIAL_WOOD, null);
+                (rnd.nextFloat() - 0.5f) * 8, (rnd.nextFloat() - 0.5f) * 8, (rnd.nextFloat() - 0.5f) * 8, 0.7f, 0.15f, l.rough()<=.1f || l.emissive()>0 ? Glass.MATERIAL_GLASS : Breakables.MATERIAL_WOOD, null);
         shards.addLast(new Shard(body, sx, sy, sz, p.r(), p.g(), p.b(), l.rough(), l.metal(), g.time));
         while (shards.size() > MAX_DEBRIS) release(shards.pollFirst());
     }
@@ -330,7 +337,93 @@ public final class Wreckage {
     }
 
     /** Old pieces cleared away. */
-    public void update() {
+    private void streetHit(Furniture f,State st,int index,float[] point,float damage,
+                           float dx,float dy,float dz,ItemDef.DamageType type,Actor by) {
+        if(st.street==null) st.street=new StreetDamage();
+        StreetDamage s=st.street;
+        Part[] parts=parts(f);
+        boolean glazing=index>=0 && index<parts.length && (parts[index].layer()==1 || parts[index].layer()==2);
+        if(glazing && (st.hp[index]-=damage)<=0) {
+            knockOff(f,st,index,parts[index],model(f)[parts[index].layer()],dx,dy,dz,.6f);
+            if(g.sfx!=null) g.sfx.play("glass.light",f.x,f.floor+point[1],f.z,.65f);
+        }
+        boolean failed=(!glazing || damage>35) && s.hit(f.kind,point,dirLocal(f,dx,dy,dz),
+                glazing?damage*.25f:damage,type);
+        st.version++;
+        if(g.sfx!=null && !glazing) g.sfx.play("block",f.x,f.floor+point[1],f.z,.6f);
+        g.noise(by,f.x,f.floor+point[1],f.z,5+damage,.4f);
+        if(!failed) { damaged(f,by); return; }
+        st.wrecked=true;
+        wrecked++;
+        f.place(g,false);
+        if(f.kind==Furniture.Kind.HYDRANT) s.jet=35;
+        g.state.commit("FurnitureWrecked",by==null?0:by.id,f.id,f.jurisdiction(),0,f.kind.title);
+        if(g.game==null) return;
+        // The assembly retains its welded parts and existing dents. Approximate
+        // the collision hull by the main body, excluding the lamp overhang.
+        float mass=StreetDamage.mass(f.kind);
+        float w=.05f,h=.05f,d=.05f;
+        for(Part p:parts) {
+            w=Math.max(w,Math.abs(p.cx())+p.sx()/2);
+            h=Math.max(h,p.cy()+p.sy()/2);
+            d=Math.max(d,Math.abs(p.cz())+p.sz()/2);
+        }
+        if(f.kind.failure==Furniture.Kind.Failure.MAST) { w=.14f; d=.14f; }
+        float speed=Math.min(5,damage*2/mass);
+        float spin=Math.min(5,1+speed*Math.abs(point[1]-h*.5f)*6/(h*h));
+        s.body=g.game.reserve(AstrattoNative.KIND_RIGID);
+        s.centre=h*.5f;
+        s.born=g.time;
+        g.game.commands().rigidCreate(s.body,AstrattoNative.SHAPE_BOX,AstrattoNative.RIGID_DEBRIS,
+                w,s.centre,d,mass,f.x,f.floor+s.centre+.02f,f.z,
+                (float)Math.cos(f.yaw()/2),0,(float)Math.sin(f.yaw()/2),0,
+                dx*speed,Math.max(0,dy)*speed,dz*speed,dz*spin,0,-dx*spin,
+                f.kind==Furniture.Kind.DUMPSTER?.24f:.65f,.08f,AstrattoNative.MATERIAL_OTHER,null);
+    }
+
+    public void impact(float x,float y,float z,float dx,float dy,float dz,float impulse) {
+        for(var object:g.objects.near(x,z,3)) {
+            if(!(object instanceof Furniture f) || f.kind.failure==null || !f.exists()
+                    || x<f.x0-.05f || x>f.x1+1.05f || z<f.z0-.05f || z>f.z1+1.05f
+                    || y<f.floor || y>f.floor+f.h) continue;
+            strike(f,-1,x,y,z,Math.min(300,impulse*.18f),dx,dy,dz,ItemDef.DamageType.BLUNT,null);
+            break;
+        }
+    }
+
+    private void push(Actor a,Furniture f,float dt,float pressure) {
+        if(!a.alive || a.body==0 || a.y<f.floor-.25f || a.y>f.floor+4) return;
+        float x=a.x-f.x,z=a.z-f.z;
+        float spread=.82f+.09f*(a.y-f.floor);
+        float k=1-(x*x+z*z)/(spread*spread);
+        if(k<=0) return;
+        // A broad central column entrains bodies. Outflow pushes them
+        // sideways as they approach the edge or rise into the spray.
+        float j=80*dt*pressure*(float)Math.sqrt(k)*(1-(a.y-f.floor)*.20f);
+        g.game.commands().bodyImpulse(a.body,a.x,a.y,a.z,x*j*34,j*55,z*j*34);
+    }
+
+    private void updateStreet(float dt) {
+        for(var e:states.entrySet()) {
+            StreetDamage s=e.getValue().street;
+            if(s==null) continue;
+            if(s.body!=0 && g.time-s.born>DEBRIS_LIFE) { g.game.commands().release(s.body); s.body=0; }
+            if(s.jet<=0 || !(g.objects.get(e.getKey()) instanceof Furniture f)) continue;
+            s.jet=Math.max(0,s.jet-dt);
+            float pressure=Math.min(1,s.jet/6);
+            if(g.fx!=null && Math.hypot(g.player.x-f.x,g.player.z-f.z)<65)
+                g.fx.hydrant(f.x,f.floor+.1f,f.z,pressure,dt);
+            push(g.player,f,dt,pressure);
+            for(var n:g.npcs) if(n.loaded) push(n,f,dt,pressure);
+        }
+    }
+
+    private void dispose(State s) {
+        if(s.street!=null && s.street.body!=0 && g.game!=null) g.game.commands().release(s.street.body);
+        if(s.gpu!=null) for(int id:s.gpu) if(id!=0) freed.add(id);
+    }
+    public void update(float dt) {
+        updateStreet(dt);
         while (!shards.isEmpty() && g.time - shards.peekFirst().born > DEBRIS_LIFE) release(shards.pollFirst());
         for (var it = shards.iterator(); it.hasNext(); ) { Shard s = it.next(); var r = g.lastRigids.body(s.body); if (r != null && r.y < -4) { release(s); it.remove(); } }
     }
@@ -366,10 +459,11 @@ public final class Wreckage {
         int n = 0;
         for (var e : states.entrySet()) {
             State s = e.getValue();
-            if (s.gone.isEmpty() && !s.wrecked) continue;
+            if (s.street==null && s.gone.isEmpty() && !s.wrecked) continue;
             if (g.objects.get(e.getKey()) instanceof Furniture f) { f.placed = true; f.place(g, true); }
             n++;
         }
+        states.values().forEach(this::dispose);
         states.clear();
         cellsFor = -1;
         while (!shards.isEmpty()) release(shards.pollFirst());
@@ -380,31 +474,47 @@ public final class Wreckage {
     /** One piece mended where it stood (a funded repair): whole again, its cells back. False if it was not damaged. */
     public boolean restore(Furniture f) {
         State s = states.remove(f.id);
-        if (s == null || s.gone.isEmpty() && !s.wrecked) return false;
+        if (s == null || s.street==null && s.gone.isEmpty() && !s.wrecked) return false;
         f.placed = true; f.place(g, true);
         cellsFor = -1;
+        dispose(s);
+        if(s.wrecked) wrecked=Math.max(0,wrecked-1);
         f.drawKey = null;
         return true;
     }
     /** Whether a piece has lost any part (or been wrecked outright). */
-    public boolean damaged(Furniture f) { State s = states.get(f.id); return s != null && (s.wrecked || !s.gone.isEmpty()); }
+    public boolean damaged(Furniture f) { State s = states.get(f.id); return s != null && (s.street!=null || s.wrecked || !s.gone.isEmpty()); }
 
     // ------------------------------------------------------------------ the world remembers
     public Map<String, Object> save() {
         Map<String, Object> m = new HashMap<>();
         for (var e : states.entrySet()) {
             State s = e.getValue();
-            if (s.gone.isEmpty() && !s.wrecked) continue;
+            if (s.street==null && s.gone.isEmpty() && !s.wrecked) continue;
             Map<String, Object> o = new HashMap<>();
             o.put("gone", s.gone.stream().mapToObj(Integer::toString).reduce((a, b) -> a + "," + b).orElse(""));
             o.put("wrecked", s.wrecked);
+            if(s.street!=null) {
+                o.put("stress",s.street.stress);
+                o.put("jet",s.street.jet);
+                List<List<Float>> hits=new ArrayList<>();
+                for(float[] hit:s.street.hits) {
+                    List<Float> values=new ArrayList<>();
+                    for(float v:hit) values.add(v);
+                    hits.add(values);
+                }
+                o.put("dents",hits);
+            }
             m.put(Long.toString(e.getKey()), o);
         }
         return m;
     }
 
     public void load(Map<String, Object> m) {
+        states.values().forEach(this::dispose);
         states.clear();
+        wrecked=0;
+        cellsFor=-1;
         if (m == null) return;
         for (var e : m.entrySet()) {
             long id;
@@ -414,8 +524,18 @@ public final class Wreckage {
             Object gone = o.get("gone");
             if (gone instanceof String str && !str.isEmpty()) for (String k : str.split(",")) { try { int i = Integer.parseInt(k.trim()); s.gone.set(i); s.hp[Math.min(i, s.hp.length - 1)] = 0; } catch (NumberFormatException ignored) { } }
             s.wrecked = Boolean.TRUE.equals(o.get("wrecked"));
-            if (s.wrecked) { f.place(g, false); f.placed = false; }
-            else if (!s.gone.isEmpty()) reshape(f, s);
+            if(f.kind.failure!=null && o.get("dents") instanceof List<?> dents) {
+                s.street=new StreetDamage();
+                if(o.get("stress") instanceof Number v) s.street.stress=v.floatValue();
+                if(o.get("jet") instanceof Number v) s.street.jet=v.floatValue();
+                for(Object row:dents) if(row instanceof List<?> a && a.size()==8) {
+                    float[] hit=new float[8];
+                    for(int i=0;i<8;i++) hit[i]=((Number)a.get(i)).floatValue();
+                    s.street.hits.add(hit);
+                }
+            }
+            if (s.wrecked) { wrecked++; f.place(g, false); f.placed = false; }
+            else if (s.street==null && !s.gone.isEmpty()) reshape(f, s);
             s.version++;
         }
     }

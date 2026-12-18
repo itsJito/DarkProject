@@ -200,6 +200,11 @@ public final class DevCity {
                     if(get(x,FLOOR-1,z+dz)!=SAND || get(x,FLOOR,z+dz)!=AIR) clear=false;
                 if(!clear) continue;
                 Place beach=place("beach","Beach",Use.PARK,3,z-8,7,z+8,0);
+                for(int i=0;i<3;i++) pt(beach,"walk"+i,6.5f,z-6.5f+i*6);
+                // Leave the waterfront clear and shelter the inland end of the walk.
+                fill(3,FLOOR+3,z+6,6,FLOOR+3,z+8,CONCRETE);
+                for(int side:new int[]{3,6}) fill(side,FLOOR,z+8,side,FLOOR+2,z+8,FENCE);
+                for(int i=0;i<3;i++) pt(beach,"shelter"+i,3.5f+i*1.5f,z+6.5f);
                 pt(beach,"map",6.5f,z-1.5f);
                 pt(beach,"selfie",3.5f,z+3.5f);
                 pt(beach,"gather",5.5f,z+.5f);
@@ -280,8 +285,7 @@ public final class DevCity {
             if (onRoad(x, z) || get(x, FLOOR, z) != AIR || get(x, FLOOR - 1, z) != SIDEWALK) return;
             // not in a doorway's apron
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (get(x + dx, FLOOR, z + dz) == AIR && get(x + dx, FLOOR + 2, z + dz) != AIR && get(x + dx, FLOOR + 3, z + dz) != AIR) return;
-            fill(x, FLOOR, z, x, FLOOR + 2, z, FENCE);
-            set(x, FLOOR + 3, z, LAMP);
+            // CityFixtures installs the destructible post after the doors and interiors.
             LAMPS.add(new int[]{x, z});
         }
 
@@ -988,6 +992,10 @@ public final class DevCity {
             for (int i = 0; i < 4; i++) furnish(p, "SHELVES", "Pallet racking", x0 + 6 + i * 5, z0 + 2, x0 + 6 + i * 5, z0 + 8, 2, 1);
             for (int i = 0; i < 3; i++) furnish(p, "CRATE", "Crates", x0 + 6 + i * 6, z1 - 4, x0 + 7 + i * 6, z1 - 3, 1, 0);
             furnish(p, "DESK", "Dispatch desk", x1 - 4, dz, x1 - 4, dz + 2, 1, 3);
+            furnish(p,"WORKBENCH","Public works bench",x0+3,dz+5,x0+5,dz+5,1,0);
+            furnish(p,"TOOL_RACK","Repair tools",x0+4,dz+6,x0+4,dz+6,2,0);
+            furnish(p,"CRATE","Replacement parts",x0+6,dz+5,x0+6,dz+5,1,0);
+            pt(p,"works",x0+4.5f,dz+4.5f);
             pt(p, "dispatcher", x1 - 2.5f, dz + 1.5f);
             pt(p, "desk", x1 - 5.6f, dz + 1.5f);
             pt(p, "door", x0 - 1.5f, dz + 1.5f);

@@ -250,6 +250,7 @@ public final class Props {
             case FOOTAGE_COMPUTER -> Furnishings.footageComputer();
             case ALARM_PANEL -> Furnishings.alarmPanel();
             case CREMATOR -> Furnishings.crematory(w, d);
+            case STREET_LIGHT, LAMP_POST, TRAFFIC_LIGHT, CROSSING_LIGHT, BUS_STOP, HYDRANT, PARKING_METER, STREET_SIGN, NEWS_BOX, PHONE_BOOTH, TRASH_CAN, WHEEL_BIN, DUMPSTER, WOOD_FENCE, GARDEN_FENCE, CHAIN_LINK, METAL_FENCE, ROAD_BARRIER -> StreetModels.make(kind);
         };
     }
 

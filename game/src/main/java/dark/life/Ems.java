@@ -55,6 +55,8 @@ public final class Ems {
         /** When the hands went on the patient (-1: not yet). */
         /** Negative until a kit has been spent. Saved as elapsed hands-on time. */
         public double careSeconds = -1;
+        private long rendezvousPatient;
+        private double rendezvousUntil;
         boolean partnerSpoke;
         long approachPatient;
         double nearbySince;
@@ -367,6 +369,25 @@ public final class Ems {
             } else d.until = g.time + 5;
             follow(p, l, Duty.Kind.TREAT, patient.id, "waiting for the scene to be made safe");
             return;
+        }
+        // Close the gap before the last few metres, but never hold up
+        // hands-on care or wait indefinitely for an obstructed partner.
+        if (p != null && fit(p) && c.careSeconds < 0 && l.distTo(p) > 3.6f
+                && l.distTo(patient) > 3 && l.distTo(patient) < 16 && p.distTo(patient) > l.distTo(patient)+2
+                && (p.duty == null || p.duty.kind == Duty.Kind.TREAT)) {
+            if (c.rendezvousPatient != patient.id) {
+                c.rendezvousPatient = patient.id;
+                c.rendezvousUntil = g.time + 8;
+            }
+            if (g.time < c.rendezvousUntil) {
+                if (l.duty == null || l.duty.target != 0 || l.duty.incident != patient.id) {
+                    l.duty = new Duty(Duty.Kind.TREAT,patient.id,l.x,l.z,l.yaw,true,c.rendezvousUntil,"regrouping");
+                    l.duty.y = l.y;
+                    l.nextThink = 0;
+                }
+                follow(p,l,Duty.Kind.TREAT,patient.id,"closing up");
+                return;
+            }
         }
         // the lead kneels at the side of the chest (their own side of the body), the partner at the head, holding the airway:
         // where the chest and head are comes from the body as it lies

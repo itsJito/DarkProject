@@ -13,7 +13,7 @@ public final class Appearance {
     /** Tops and legs a random look can have: the uniforms and tailoring (police, inmate, tactical, pinstripe) sit after these. */
     public static final int EVERYDAY_TOPS = 20, EVERYDAY_BOTTOMS = 20;
     /** Hat styles (look.hat): 0 none, 1 a cap, 2 the city police peaked cap, 3 a tactical helmet, 4 the town police cap. */
-    public static final int HAT_CAP = 1, HAT_POLICE = 2, HAT_HELMET = 3, HAT_TOWN = 4, HATS = 5;
+    public static final int HAT_CAP = 1, HAT_POLICE = 2, HAT_HELMET = 3, HAT_TOWN = 4, HAT_HARD = 5, HATS = 6;
     /** What is worn over the top (look.outer): 0 nothing, 1 a tailored suit jacket, 2 a ballistic vest (armour). */
     public static final int OUTER_JACKET = 1, OUTER_VEST = 2, OUTERS = 3;
     public static final int SKIN_TONES = 12, HAIRSTYLES = 16, BEARDS = 16, TOPS = 23, BOTTOMS = 22, SHOES = 20, COLORS = 24, HAIR_COLORS = 10, BODY_TYPES = 3, EYE_COLORS = 8;

@@ -52,10 +52,40 @@ public final class Furniture extends WorldObject {
         // and the alarm panel by the door - each a destructible piece, damaged by the same hits as any other
         CCTV_CAMERA("Security camera", Blocks.AIR), FOOTAGE_COMPUTER("Footage computer", Blocks.TABLE), ALARM_PANEL("Alarm panel", Blocks.AIR),
         /** (DarkProject) the hospital's cremation retort: where collected bodies are taken (dark.life.Remains). */
-        CREMATOR("Cremation retort", Blocks.TABLE);
+        CREMATOR("Cremation retort", Blocks.TABLE),
+        STREET_LIGHT("Street light", 5, 1, Failure.MAST),
+        LAMP_POST("Lamp post", 3, 1, Failure.MAST),
+        TRAFFIC_LIGHT("Traffic light", 4, 1, Failure.MAST),
+        CROSSING_LIGHT("Pedestrian signal", 3, 1, Failure.MAST),
+        BUS_STOP("Bus shelter", 3, 3, Failure.FRAME),
+        HYDRANT("Fire hydrant", 1, 1, Failure.FLANGE),
+        PARKING_METER("Parking meter", 2, 1, Failure.MAST),
+        STREET_SIGN("Street sign", 3, 1, Failure.MAST),
+        NEWS_BOX("Newspaper dispenser", 2, 1, Failure.SHELL),
+        PHONE_BOOTH("Phone booth", 3, 1, Failure.FRAME),
+        TRASH_CAN("Trash can", 1, 1, Failure.SHELL),
+        WHEEL_BIN("Wheelie bin", 2, 1, Failure.SHELL),
+        DUMPSTER("Dumpster", 2, 2, Failure.SHELL),
+        WOOD_FENCE("Wooden fence", 2, 3, Failure.TIMBER),
+        GARDEN_FENCE("Garden fence", 1, 3, Failure.TIMBER),
+        CHAIN_LINK("Chain-link fence", 2, 3, Failure.MESH),
+        METAL_FENCE("Metal fence", 2, 3, Failure.RAIL),
+        ROAD_BARRIER("Road barrier", 1, 2, Failure.BARRIER);
+
+        public enum Failure { MAST, FRAME, FLANGE, SHELL, TIMBER, MESH, RAIL, BARRIER }
+        public final Failure failure;
+        public final int height, span;
+
+        Kind(String title, int height, int span, Failure failure) {
+            this.title = title;
+            this.height = height;
+            this.span = span;
+            this.failure = failure;
+            this.block = Blocks.TABLE;
+        }
         public final String title;
         public final int block;
-        Kind(String title, int block) { this.title = title; this.block = block; }
+        Kind(String title, int block) { this.title = title; this.block = block; failure = null; height = span = 0; }
         /** Slept in. */
         public boolean bed() { return this == BED || this == FOURPOSTER; }
         /** Sat on. */
@@ -66,6 +96,8 @@ public final class Furniture extends WorldObject {
          */
         public float[] light() {
             return switch (this) {
+                case STREET_LIGHT -> new float[]{14, 5.9f, 4.9f, 3.6f, 4.32f};
+                case LAMP_POST -> new float[]{9, 4.2f, 2.9f, 1.6f, 2.65f};
                 case CHANDELIER -> new float[]{11, 4.2f, 2.9f, 1.45f, -1.05f};
                 case SCONCE -> new float[]{6.5f, 2.6f, 1.8f, 0.82f, 1.85f};
                 case FIREPLACE -> new float[]{8, 3.2f, 1.6f, 0.55f, 0.5f};

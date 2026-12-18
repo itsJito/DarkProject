@@ -179,6 +179,14 @@ public final class Fx {
     }
 
     /** (0.5.1, Soak) A drop of water running off wet clothes: pale, falling, gone where it lands. */
+    public void hydrant(float x,float y,float z,float pressure,float dt) {
+        for(int i=0;i<(int)(dt*260+rnd.nextFloat());i++) {
+            P p=add(9,x+s()*.07f,y,z+s()*.07f,s()*.84f,(9+rnd.nextFloat()*2)*pressure,s()*.84f,
+                    .016f+rnd.nextFloat()*.018f,.63f,.82f,.93f,.82f,2.1f,11,.26f);
+            p.water=true;
+        }
+    }
+
     public void waterDrop(float x, float y, float z) {
         P p = add(9, x + s() * 0.03f, y, z + s() * 0.03f, s() * 0.04f, -0.3f, s() * 0.04f, 0.008f + rnd.nextFloat() * 0.004f, 0.62f, 0.68f, 0.74f, 1, 2.5f, 11, 0.3f);
         if (p != null) p.water = true;

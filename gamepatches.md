@@ -11,6 +11,17 @@ The beach is getting some use.
 
 - Added leisure activities so residents can now read, drink water, smoke and sunbathe
 - Added tourist activities so visitors can now check a map and take selfies
+- Added Inez Vega, a street photographer at the plaza fountain
+- Added masculine and feminine voices with neutral, projected, warm and gravelly variations
+- Added patrol stops where officers check in with dispatch, scan the street or speak to pedestrians
+- Added Construction Workers who collect supplies, repair damage and earn city wages
+
+### Gameplay
+
+- Added breakable streetlights, lamp posts, traffic and pedestrian signals, bus stops, parking meters, signs, news boxes, phone booths, bins, trash cans, dumpsters and road barriers
+- Added wooden, garden, chain-link and metal fences with different ways to break
+- Added hydrants that spray water and lift people when knocked over
+- Added `unlockall weapons` for the Gunstore Locker and `unlockall clothes` for the wardrobe
 
 ### Items
 
@@ -22,20 +33,35 @@ The beach is getting some use.
 
 ### NPCs
 
+- Changed patrols so officers leave their seats and put away leisure activities
+- Changed EMS crews to regroup on the approach to a patient
 - Changed Police uniforms to show department initials and county colors
 - Changed how dogs and cats place their paws and follow their owners
 
 ### Gameplay
 
+- Changed how metal street fixtures dent and bend at the point of impact
+- Changed curb placement to leave space between fixtures
+- Changed body searches so tapping Interact takes cash and holding it searches items
+- Changed taking clothes to put the outfit on immediately and show a different inventory icon
+- Changed how people brace for impacts and regain their balance
+- Changed mist and smoke to move with the wind
 - Changed the coast so swimmers now rise and fall with the swell
 
 ## Technical Changes
 
 ### NPCs
 
+- Added checks for civilian murder reports, police scene clearance, repairs, loot and hydrant pressure
+- Added repeatable Sydney fall comparisons and motion checks for the first step
 - Added letter-by-letter speech bubbles with synthesized voices and matching mouth movement
 
 ## Fixed Bugs
+
+### Gameplay
+
+- Fixed broken streetlamps continuing to shine
+- Fixed missing hover sounds on title and pause menu options
 
 ### NPCs
 

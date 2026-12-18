@@ -22,6 +22,144 @@ import static dark.CityChecks.t;
 final class CityChecksQa {
     private CityChecksQa() {}
 
+    static void lootQa() {
+        t.section("QA: locker grants and separate loot actions");
+        g.ui.console.run("unlockall weapons",false);
+        var box=c.loadout.gunstoreLocker().contents;
+        t.need("all firearms loaded and each calibre stocked",dark.item.Guns.MODELS.values().stream().allMatch(m ->
+                box.count(m.ammo())>=120 && box.stacks().stream().anyMatch(s->s.def.id.equals(m.id()) && s.charges==m.magazine())
+                || c.loadout.carried().stream().anyMatch(s->s.def.id.equals(m.id()) && c.loadout.owns(c.me,s))));
+        t.need("locker top-up is idempotent",c.loadout.devStock()==0);
+        g.ui.console.run("unlockall clothes",false);
+        t.need("retail and uniform lines unlocked",c.wardrobe.devAll()==0);
+        var p=g.player;
+        var n=dark.ai.People.make(g,dark.ai.People.Kind.CIVILIAN,p.x+1,p.z,0);
+        n.alive=false;
+        var body=new rpg.objects.Corpse(g.state.newEntityId(),n.name,n.id,p.x+1,p.y,p.z,0);
+        var slots=c.wardrobe.people.get(n.id);
+        int count=slots.size(), pack=p.inv.stacks().size();
+        t.need("wearing outfit transfers all slots once without filling pack", count>0 &&
+                !g.interact.request(p,body,"strip").rejected() && slots.isEmpty() && c.wardrobe.wearingTaken()
+                && p.inv.stacks().size()==pack && g.interact.request(p,body,"strip").rejected());
+        String account=dark.econ.Money.pocket(n.id);
+        c.ledger.open(account,"QA pocket",n.id);
+        c.ledger.transfer(c.ledger.external("ext:qa","QA").id,account,17,"QA pocket",c.ledger.newEvent());
+        long money=c.money.pocketOf(n.id);
+        long before=c.money.pocketOf(p.id);
+        g.interact.request(p,body,"open");
+        t.need("item search leaves cash alone",money>0 && c.money.pocketOf(n.id)==money);
+        t.need("cash taken once",!g.interact.request(p,body,"cash").rejected() &&
+                c.money.pocketOf(p.id)==before+money && g.interact.request(p,body,"cash").rejected());
+    }
+
+    static void airQa() {
+        t.section("QA: dawn mist, dense fog and fire");
+        var p=g.player;
+        float x=DevCity.road(4)+3.5f, z=DevCity.road(4)+17.5f, y=DevCity.FLOOR;
+        g.teleport(p,x,y,z+5);
+        double day=Math.floor(g.state.minutes/1440)*1440;
+        try {
+            g.reviewCam=new float[]{x+1,y+1.65f,z+2,x,y+1.8f,z-12};
+            g.state.minutes=day+6.25*60;
+            g.weatherSystem.force("Sunny",x,z,3);
+            t.frames(45);
+            t.shot("air-a-mist");
+            g.weatherSystem.force("Dense Fog",x,z,3);
+            t.frames(60);
+            t.shot("air-b-fog");
+            t.need("volumetric pass enabled",g.cfg.volumetrics);
+            t.need("dense fog active",g.timeSystem.weather.fog>.4f);
+            g.weatherSystem.force("Sunny",x,z,3);
+            g.state.minutes=day+9*60;
+            var fire=g.objects.add(new rpg.objects.Fire(g.state.newEntityId(),x,y,z-4,g.state.minutes+30,0));
+            t.frames(80);
+            t.shot("air-c-fire");
+            t.frames(60);
+            t.shot("air-d-fire");
+            fire.outAt=g.state.minutes;
+            t.frames(3);
+        } finally { g.reviewCam=null; }
+    }
+
+    static void worksQa() {
+        t.section("QA: paid construction work");
+        CityChecks.daytime();
+        var n=CityChecks.npc("theo");
+        var r=n.routine;
+        t.need("worker wears high visibility clothing without armour",n.look.hat==rpg.actor.Appearance.HAT_HARD && n.look.outerColor==12 && c.wardrobe.armour(n)==null);
+        g.teleport(g.player,r.postX+1,r.postY,r.postZ-2);
+        g.teleport(n,r.postX,r.postY,r.postZ);
+        n.nextThink=0;
+        t.frames(60);
+        var f=g.objects.furniture.stream().filter(a->a.kind.failure!=null).min(java.util.Comparator.comparingDouble(
+                a->Math.hypot(a.x-n.x,a.z-n.z))).orElseThrow();
+        long before=c.money.checkingOf(n.id);
+        g.wreckage.strike(f,0,f.x,f.floor+.6f,f.z,25,0,0,1,rpg.item.ItemDef.DamageType.BLUNT,null);
+        boolean seen=false;
+        for(int i=0;i<360 && g.wreckage.damaged(f);i++) {
+            t.frames(10);
+            if(!seen && rpg.render.Rig.repairing(n)) {
+                seen=true;
+                g.reviewCam=new float[]{n.x+2,n.y+1.7f,n.z+3,n.x,n.y+1,n.z};
+                try { t.shot("works-repair"); } finally { g.reviewCam=null; }
+            }
+        }
+        t.need("worker travels from depot and repairs "+f.name+" ("+r.doing+", "+n.goal+", "+Math.hypot(n.x-f.x,n.z-f.z)+"m)",seen && !g.wreckage.damaged(f));
+        t.need("worker paid after completion",c.money.checkingOf(n.id)>before);
+        var supply=c.life.works.save();
+        t.need("one repair kit consumed",Integer.valueOf(2).equals(supply.get(Long.toString(n.id))));
+        t.frames(25);
+        long paid=c.money.checkingOf(n.id);
+        t.frames(60);
+        t.need("no duplicate payment",paid==c.money.checkingOf(n.id));
+    }
+
+    static void streetQa() {
+        t.section("QA: street fixtures");
+        CityChecks.daytime();
+        var kinds=java.util.EnumSet.noneOf(rpg.objects.Furniture.Kind.class);
+        for(var f:g.objects.furniture) if(f.kind.failure!=null) kinds.add(f.kind);
+        for(var k:rpg.objects.Furniture.Kind.values()) if(k.failure!=null)
+            t.need(k.title+" is installed",kinds.contains(k));
+        var p=g.player;
+        for(var k:new rpg.objects.Furniture.Kind[]{rpg.objects.Furniture.Kind.STREET_LIGHT,
+                rpg.objects.Furniture.Kind.DUMPSTER,rpg.objects.Furniture.Kind.HYDRANT}) {
+            var f=g.objects.furniture.stream().filter(a->a.kind==k).min(java.util.Comparator.comparingDouble(
+                    a->Math.hypot(a.x-p.x,a.z-p.z))).orElseThrow();
+            float[] v=f.front();
+            g.teleport(p,f.x+v[0]*6,f.floor,f.z+v[1]*6);
+            t.frames(10);
+            float height=f.h*.5f;
+            g.reviewCam=new float[]{f.x+v[0]*5+v[1]*2,f.floor+height+.6f,f.z+v[1]*5-v[0]*2,f.x,f.floor+height,f.z};
+            try {
+                t.shot("street-"+k+"-whole");
+                g.wreckage.strike(f,0,f.x,f.floor+.8f,f.z,15,-v[0],0,-v[1],rpg.item.ItemDef.DamageType.BLUNT,p);
+                var s=g.wreckage.of(f);
+                t.need(k.title+" deforms without fragmentation",!s.wrecked && s.gone.isEmpty() && s.street!=null);
+                t.frames(4);
+                t.shot("street-"+k+"-bent");
+                g.wreckage.strike(f,0,f.x,f.floor+.8f,f.z,400,-v[0],0,-v[1],rpg.item.ItemDef.DamageType.BLUNT,p);
+                t.need(k.title+" detaches as one body",s.wrecked && s.street.body!=0 && !f.exists());
+                if(k.light()!=null) t.need("broken fixture loses power",s.powerCut());
+                t.frames(30);
+                if(k==rpg.objects.Furniture.Kind.HYDRANT) {
+                    g.teleport(p,f.x,f.floor,f.z);
+                    t.frames(16);
+                    t.need("jet lifts player (height "+(p.y-f.floor)+", offset "+Math.hypot(p.x-f.x,p.z-f.z)+")",s.pressure()>0 && p.y>f.floor+.35f);
+                    g.teleport(p,f.x+v[0]*6,f.floor,f.z+v[1]*6);
+                    var witness=dark.ai.People.make(g,dark.ai.People.Kind.CIVILIAN,f.x,f.z,0);
+                    t.frames(3);
+                    g.teleport(witness,f.x,f.floor,f.z);
+                    t.frames(16);
+                    t.need("jet lifts passer-by (height "+(witness.y-f.floor)+")",witness.y>f.floor+.35f);
+                    g.teleport(witness,f.x+v[0]*4,f.floor,f.z+v[1]*4);
+                }
+                t.shot("street-"+k+"-down");
+                t.need(k.title+" restored",g.wreckage.restore(f) && f.exists() && !g.wreckage.damaged(f));
+            } finally { g.reviewCam=null; }
+        }
+    }
+
     static void walkQa() {
         t.section("QA: locomotion");
         CityChecks.daytime();
@@ -213,7 +351,6 @@ final class CityChecksQa {
         }
         t.need(nodes+" points in "+clusters+" clusters have footing, headroom and shelter roofs "+blocked,
                 blocked.isEmpty() && clusters>=6);
-        Npc theo=(Npc)g.actor(dark.ai.Residents.id("theo"));
         for(String key:new String[]{"omar","grace"}) {
             Npc n=(Npc)g.actor(dark.ai.Residents.id(key));
             var r=n.routine;
@@ -251,10 +388,21 @@ final class CityChecksQa {
                         t.shot("walk-"+key);
                     }
                 }
-                if(theo.phoneUp>.8 && !phone) { phone=true; g.reviewCam=new float[]{theo.x-3,theo.y+1.6f,theo.z-3,theo.x,theo.y+1,theo.z}; t.shot("phone-"+key); }
+                if(!phone) for(Npc other:g.npcs) {
+                    if(other==n || !other.loaded || !other.alive || other.routine==null
+                            || other.distTo(n)>18 || other.phoneUp<=.8f) continue;
+                    phone=true;
+                    g.reviewCam=new float[]{other.x-3,other.y+1.6f,other.z-3,other.x,other.y+1,other.z};
+                    t.shot("phone-"+key);
+                    break;
+                }
             }
             t.need(key+" takes a walk with "+a.species+" ("+r.doing+", "+n.goal+", "+a.goal+", "+a.distTo(n)+", walking "+walk+", travel "+Math.hypot(x-a.x,z-a.z)+")",walk && follow && a.species==r.pet);
-            if(key.equals("omar")) t.need("a second resident raises their phone",phone);
+            if(key.equals("omar")) {
+                Npc observer=CityChecks.npc("inez");
+                t.need("a second resident raises their phone ("+observer.goal+" "+observer.routine.doing+" "+
+                        observer.distTo(n)+" m, "+observer.lastOutcome+", loaded "+observer.loaded+")",phone);
+            }
             boolean cover=false;
             for(int i=0;i<120;i++) {
                 g.timeSystem.weather.rain=.85f;
