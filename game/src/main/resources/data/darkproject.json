@@ -1639,6 +1639,7 @@
     },
     {
       "key": "officer",
+      "generateOfficer": true,
       "name": "Ray Cole",
       "female": false,
       "npc": "GUARD",
@@ -1654,6 +1655,7 @@
     },
     {
       "key": "officer2",
+      "generateOfficer": true,
       "name": "Mia Torres",
       "female": true,
       "npc": "GUARD",
@@ -1669,6 +1671,7 @@
     },
     {
       "key": "townOfficer",
+      "generateOfficer": true,
       "name": "Sam Reyes",
       "female": false,
       "npc": "GUARD",
@@ -1685,6 +1688,7 @@
     },
     {
       "key": "townOfficer2",
+      "generateOfficer": true,
       "name": "Nora Blake",
       "female": true,
       "npc": "GUARD",
@@ -1945,6 +1949,7 @@
     },
     {
       "key": "tactical1",
+      "generateOfficer": true,
       "name": "Marcus Hale",
       "female": false,
       "npc": "GUARD",
@@ -1961,6 +1966,7 @@
     },
     {
       "key": "tactical2",
+      "generateOfficer": true,
       "name": "Dana Brooks",
       "female": true,
       "npc": "GUARD",
@@ -1977,6 +1983,7 @@
     },
     {
       "key": "tactical3",
+      "generateOfficer": true,
       "name": "Victor Lang",
       "female": false,
       "npc": "GUARD",
@@ -1993,6 +2000,7 @@
     },
     {
       "key": "tactical4",
+      "generateOfficer": true,
       "name": "Nina Ortiz",
       "female": true,
       "npc": "GUARD",
@@ -2243,6 +2251,7 @@
     },
     {
       "key": "tactical5",
+      "generateOfficer": true,
       "name": "Owen Pike",
       "female": false,
       "npc": "GUARD",
@@ -2259,6 +2268,7 @@
     },
     {
       "key": "tactical6",
+      "generateOfficer": true,
       "name": "Ray Doyle",
       "female": false,
       "npc": "GUARD",
@@ -2275,6 +2285,7 @@
     },
     {
       "key": "tactical7",
+      "generateOfficer": true,
       "name": "Erin Shaw",
       "female": true,
       "npc": "GUARD",
@@ -2291,6 +2302,7 @@
     },
     {
       "key": "tactical8",
+      "generateOfficer": true,
       "name": "Luis Vega",
       "female": false,
       "npc": "GUARD",
@@ -2307,6 +2319,7 @@
     },
     {
       "key": "tactical9",
+      "generateOfficer": true,
       "name": "Holly Grant",
       "female": true,
       "npc": "GUARD",
@@ -2323,6 +2336,7 @@
     },
     {
       "key": "tactical10",
+      "generateOfficer": true,
       "name": "Sam Reyes",
       "female": false,
       "npc": "GUARD",

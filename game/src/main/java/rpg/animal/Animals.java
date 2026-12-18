@@ -251,7 +251,7 @@ public final class Animals {
     /** Makes the animal's mover and agent (its size and its species' gaits). */
     /** (dark.law.K9) The working dog's policy, and its trot and its flat-out run (m/s). */
     long workingPolicy;
-    public static final float WORKING_TROT = 3.2f, WORKING_RUN = 11.5f;
+    public static final float WORKING_TROT = 1.65f, WORKING_RUN = 11.5f;
     /** A body made again (a dog become a working dog takes its working gait). */
     public void respawnBody(Animal a) { if (a.body != 0) despawnBody(a); spawnBody(a); }
 
@@ -788,8 +788,9 @@ public final class Animals {
         if (a.faceThreat) want = (float) Math.atan2(-(a.threatX - a.x), -(a.threatZ - a.z));
         else if (!Float.isNaN(a.wantYaw)) want = a.wantYaw;
         else if (speed > 0.3f) want = (float) Math.atan2(-a.vx, -a.vz);
-        float rate = a.goal == Goal.FLEE || a.goal == Goal.HUNT || a.goal == Goal.DEFEND ? 7f : 3.2f;
+        float rate = a.working || a.goal == Goal.FLEE || a.goal == Goal.HUNT || a.goal == Goal.DEFEND ? 7f : 3.2f;
         a.turnToward(want, rate, dt);
+        if(a.species==Species.DOG) rpg.render.PawGait.advance(a,speed,dt);
     }
 
     public void afterFrame(Snapshots.Bodies bodies, Snapshots.Agents agents) {

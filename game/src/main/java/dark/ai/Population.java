@@ -96,13 +96,36 @@ public final class Population {
     }
 
     public int vacancies() {
-        int dead=0;
-        for (long id:Residents.IDS.values()) if (g.actor(id) instanceof Npc n && !n.alive) dead++;
-        for (var v:visitors.values()) if (!v.archived && g.actor(v.id) instanceof Npc n && !n.alive) dead++;
-        return dead + city.military.size()-city.military.living() + city.ems.hired()-city.ems.hiredLiving();
+        return Math.max(0,capacity-living());
     }
 
-    /** Seed once on creation or upgrade. Loading a census with casualties never fills vacancies. */
+    /** A final death frees one census slot. Recoverable patients keep theirs.
+     * Keep the original actor, case links, bank accounts and body under their own ID. */
+    private void replaceDeaths() {
+        if(city.recovery.dead.isEmpty()) return;
+        int missing=vacancies();
+        if(missing==0) return;
+        for(long id:city.recovery.dead) {
+            if(replacements.containsKey(id) || !(g.actor(id) instanceof Npc old) || old.alive) continue;
+            if(!visitors.containsKey(id) && !Residents.IDS.containsValue(id) && !city.military.enlisted(id)
+                    && city.ems.staff().stream().noneMatch(n->n.id==id)) continue;
+            long next=g.state.newEntityId();
+            long seed=visitorSeed*31+(++identities)*0x9E3779B9L;
+            double roll=g.roll(seed,5);
+            Category category=roll<.6 ? Category.LOCAL : roll<.9 ? Category.TOURIST : Category.VAGRANT;
+            Zone zone=zones().get(Math.floorMod(seed,zones().size()));
+            Visitor newcomer=register(next,seed,category,zone);
+            // Next eligible arrival in this category, through the ordinary hidden entrances.
+            newcomer.arrived=-1;
+            replacements.put(id,next);
+            g.state.commit("ResidentArrived",next,id,DevCity.CITY,0,newcomer.name+" moved to "+zone.name());
+            if(--missing==0) break;
+        }
+    }
+    private final Map<Long,Long> replacements=new LinkedHashMap<>();
+    public long replacement(long id) { return replacements.getOrDefault(id,0L); }
+
+    /** Seed once on creation or upgrade. */
     public void initialize() {
         List<Zone> places = zones();
         if (places.isEmpty()) throw new IllegalStateException("No pedestrian zones for the census");
@@ -111,10 +134,15 @@ public final class Population {
             long id = CENSUS_BASE + i;
             if (visitors.containsKey(id) || g.actor(id) != null) continue;
             long seed = visitorSeed * 31 + (++identities) * 0x9E3779B9L;
-            boolean female = g.roll(seed, 1) < 0.5;
             Category category = i % 10 < 6 ? Category.LOCAL : i % 10 < 9 ? Category.TOURIST : Category.VAGRANT;
+            register(id,seed,category,places.get(Math.floorMod(i,places.size())));
+            missing--;
+        }
+    }
+
+    private Visitor register(long id,long seed,Category category,Zone zone) {
+            boolean female = g.roll(seed, 1) < 0.5;
             Visitor v = new Visitor(id, seed, category, rpg.ai.Names.drawn(seed, female), female);
-            Zone zone = places.get(Math.floorMod(i, places.size()));
             v.zone = zone.id(); v.x = zone.x(); v.y = zone.y(); v.z = zone.z();
             visitors.put(id, v);
             city.money.openResident(id, v.name);
@@ -126,8 +154,7 @@ public final class Population {
             };
             if (cash > 0) city.ledger.transfer(VISITORS, Money.pocket(id), cash, "starting cash", city.ledger.newEvent());
             bind(v, v.x, v.y, v.z);
-            missing--;
-        }
+            return v;
     }
 
     private final long visitorSeed;
@@ -135,7 +162,8 @@ public final class Population {
 
     public Population(Rpg g, City city) {
         this.g = g; this.city = city;
-        visitorSeed = g.scripted ? Long.getLong("city.visitorSeed", 0x50505L) : 0x50505L;
+        visitorSeed = g.scripted ? Long.getLong("city.visitorSeed", 0x50505L) :
+                g.profile!=null && g.profile.populationSeed!=0 ? g.profile.populationSeed : 0x50505L;
     }
 
     // ------------------------------------------------------------------ the map's zones
@@ -217,6 +245,7 @@ public final class Population {
     public void update(float dt) {
         if (g.time < nextEvaluation) return;
         nextEvaluation = g.time + EVALUATE_EVERY;
+        replaceDeaths();
         evaluate();
     }
 
@@ -278,7 +307,8 @@ public final class Population {
     }
     /** Whether a point is within an open incident's scene. */
     boolean reserved(float x, float z) {
-        for (var in : city.enforcement.incidents.values()) if (in.pursuit != dark.law.Enforcement.Pursuit.RESOLVED && Math.hypot(in.x - x, in.z - z) < SCENE) return true;
+        for(var p:city.enforcement.perimeters) if(p.active() && !p.type.equals("RESIDUAL")
+                && Math.hypot(p.x-x,p.z-z)<Math.max(SCENE,p.r)) return true;
         return false;
     }
     /** Whether the player would see or hear something there: too near, or in front of the camera with a clear line to it. */
@@ -449,7 +479,8 @@ public final class Population {
             if (v.active && g.actor(v.id) instanceof Npc n) { v.x = n.x; v.y = n.y; v.z = n.z; }
             l.add(List.of(v.id, v.seed, v.category.name(), v.name, v.female, v.zone, v.active, v.pinned, v.archived, v.arrived, v.leaveAt, v.x, v.y, v.z));
         }
-        m.put("census", 1);
+        m.put("census", 2);
+        m.put("replacements",replacements.entrySet().stream().map(e->List.of(e.getKey(),e.getValue())).toList());
         m.put("visitors", l);
         m.put("counts", List.of(admitted, departed, promoted, identities));
         return m;
@@ -479,6 +510,11 @@ public final class Population {
 
     @SuppressWarnings("unchecked")
     public void load(Map<String, Object> m) {
+        replacements.clear();
+        if(m.get("replacements") instanceof List<?> rows) for(Object row:rows) {
+            var pair=(List<?>)row;
+            replacements.put(((Number)pair.get(0)).longValue(),((Number)pair.get(1)).longValue());
+        }
         var previous = new java.util.HashSet<>(visitors.keySet());
         visitors.clear();
         for (Object o : (List<Object>) m.getOrDefault("visitors", List.of())) {

@@ -59,7 +59,8 @@ public final class Seating {
      * place along it by who sits). Held the same way as any seat: whatever wants it must ask every moment.
      */
     public boolean sitOn(Npc n, rpg.objects.Furniture f) {
-        if (f == null || !f.exists() || f.sitter != 0 && f.sitter != n.id) return false;
+        if (f == null || !f.exists() || f.sitter != 0 && f.sitter != n.id
+                || g.city!=null && !g.city.life.scenarios.available(f,n)) return false;
         float[] fr = f.front();
         float x = f.x, z = f.z;
         if (f.kind == rpg.objects.Furniture.Kind.BENCH || f.kind == rpg.objects.Furniture.Kind.SOFA) {

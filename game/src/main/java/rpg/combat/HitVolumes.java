@@ -106,8 +106,47 @@ public final class HitVolumes {
         return part;
     }
 
+    // Intersect in dog-local metres. The mover is a navigation footprint, much wider
+    // than the rib cage and too short to cover the muzzle or the hindquarters.
+    static float dogRay(rpg.animal.Animal dog,float ox,float oy,float oz,float dx,float dy,float dz,float limit,float pad) {
+        var f=rpg.render.AnimalModels.of(dog.species,dog.variant);
+        float k=rpg.render.AnimalModels.PX*dog.scale();
+        float s=(float)Math.sin(dog.yaw), c=(float)Math.cos(dog.yaw);
+        float x=c*(ox-dog.x)-s*(oz-dog.z), z=s*(ox-dog.x)+c*(oz-dog.z);
+        float u=c*dx-s*dz, w=s*dx+c*dz;
+        float y=oy-dog.y;
+        float r=f.bw*.5f*k, end=f.bl*.5f*k-r*.65f;
+        boolean posed=dog.dogPose && dog.lieT<.1f;
+        float h=((f.bodyY-1-(posed?dog.dogDrop:0))*(1-dog.lieT)+f.bh*.5f*dog.lieT)*k;
+        float margin=Math.min(pad,.035f);
+        float best=capsule(x,y,z,u,dy,w,0,h,-end,0,h,end,r+margin,limit);
+        float neck=h+f.neck[1]*k, front=f.neck[2]*k;
+        float reach=4*k*(float)Math.cos(dog.headPitch);
+        float hx=-reach*(float)Math.sin(dog.headYaw), hz=front-reach*(float)Math.cos(dog.headYaw);
+        float hy=neck+4*k*(float)Math.sin(dog.headPitch)+k;
+        best=Math.min(best,capsule(x,y,z,u,dy,w,0,neck,front,hx,hy,hz,2.55f*k+margin,limit));
+        if (dog.lieT<.5f) for(int i=0;i<4;i++) {
+            float[] leg=i<2 ? f.legF : f.legB;
+            float side=(i%2==0 ? -1 : 1)*leg[0]*k, at=leg[2]*k, paw=f.legW*k*.5f;
+            if(!posed) {
+                best=Math.min(best,capsule(x,y,z,u,dy,w,side,paw,at,side,h,at,paw+margin,limit));
+                continue;
+            }
+            float top=h+leg[1]*k-at*(float)Math.sin(dog.dogPitch);
+            float upper=dog.dogLegs[2*i]+dog.dogPitch, lower=upper+dog.dogLegs[2*i+1];
+            float kneeY=top-f.kneeAt*k*(float)Math.cos(upper), kneeZ=at-f.kneeAt*k*(float)Math.sin(upper);
+            float ankleY=kneeY-(f.legH-f.kneeAt)*k*(float)Math.cos(lower);
+            float ankleZ=kneeZ-(f.legH-f.kneeAt)*k*(float)Math.sin(lower);
+            best=Math.min(best,capsule(x,y,z,u,dy,w,side,top,at,side,kneeY,kneeZ,paw+margin,limit));
+            best=Math.min(best,capsule(x,y,z,u,dy,w,side,kneeY,kneeZ,side,ankleY,ankleZ,paw+margin,limit));
+        }
+        return best;
+    }
+
     /** Distance along a normalized ray, or infinity. No hit against the old standing capsule while ragdolled. */
     public static float ray(Rpg g, Actor actor, float ox, float oy, float oz, float dx, float dy, float dz, float limit, float pad) {
+        if (actor instanceof rpg.animal.Animal dog && dog.species==rpg.animal.Species.DOG && dog.ragdoll==null)
+            return dogRay(dog,ox,oy,oz,dx,dy,dz,limit,pad);
         float[] pose = pose(g, actor);
         if (pose == null || actor instanceof rpg.animal.Animal) {
             float r = actor.radius + pad, height = actor.height * (actor.sneaking || actor.crouched ? rpg.actor.Body.CROUCH_HEIGHT : 1);

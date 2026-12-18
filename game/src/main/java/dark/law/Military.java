@@ -50,6 +50,7 @@ public final class Military {
 
     public Military(City city) { this.city = city; g = city.g; }
     public int size() { return posts.size(); }
+    public boolean enlisted(long id) { return posts.stream().anyMatch(n->n.id==id); }
     public int living() { return (int)posts.stream().filter(n -> n.alive).count(); }
     public int deployed() { return assignments.size(); }
     public static int limit(int living) { return Math.min(35, Math.max(0, living-15)); }
@@ -352,9 +353,9 @@ public final class Military {
             moving=1-moving; bound.put(key,moving); boundSince.put(key,g.time);
             for (int j=0;j<mates.size();j++) if ((j/2)==moving && mates.get(j).alive && mates.get(j).duty!=null && mates.get(j).duty.kind==Duty.Kind.PURSUE) mates.get(j).duty.arrivedAt=-1;
             Npc lead=mates.isEmpty() ? null : mates.get(Math.min(mates.size()-1,moving*2));
-            if (lead!=null && lead.alive && lead.speech==null) g.ai.say(lead,(lead.id&1)==0 ? "Moving!" : "Bounding!");
+            if (lead!=null && lead.alive && lead.speech==null) g.ai.say(lead,Orders.MOVE.pick(lead,g.time));
             Npc cover=mates.isEmpty() ? null : mates.get(Math.min(mates.size()-1,(1-moving)*2));
-            if (cover!=null && cover.alive && cover.speech==null) g.ai.say(cover,(cover.id&1)==0 ? "Covering!" : "Set!");
+            if (cover!=null && cover.alive && cover.speech==null) g.ai.say(cover,Orders.COVER.pick(cover,g.time));
         }
         float face=(float)Math.atan2(-(in.lastX-n.x),-(in.lastZ-n.z));
         boolean mover=pair==moving;
@@ -395,7 +396,7 @@ public final class Military {
             boolean fresh=g.time-sightedAt.getOrDefault(n.id,-99.0)>2;
             sightedAt.put(n.id,g.time);
             in.lastX=p.x; in.lastZ=p.z; in.lastContact=g.time;
-            if (fresh) { contacts++; if (n.speech==null) g.ai.say(n,(n.id&1)==0 ? "Contact front!" : "Eyes on the suspect!"); }
+            if (fresh) { contacts++; if (n.speech==null) g.ai.say(n,Orders.CONTACT.pick(n,g.time)); }
             boolean threat=city.policeArms.lethal(p) || city.policeArms.firedRecently(p)
                     || n.cs.lastAttacker==p.id && g.time-n.cs.lastHurt<20;
             if (!threat) for (Npc m:posts) if (m!=n && m.alive && m.cs.lastAttacker==p.id && g.time-m.cs.lastHurt<20 && Objects.equals(assignments.get(m.id),incident)) { threat=true; break; }
@@ -411,8 +412,8 @@ public final class Military {
             n.duty=new Duty(Duty.Kind.CORDON,incident,n.x,n.z,face,false,g.time+3,"holding the suspect for the police");
             n.duty.arrivedAt=g.time;
             n.watchTarget=p.id; n.watchUntil=g.time+3;
-            if (g.time-n.lastSaid("Get on the ground!")>8 && g.time-n.lastSaid("Hands! Show me your hands!")>8)
-                g.ai.say(n,(n.id&1)==0 ? "Get on the ground!" : "Hands! Show me your hands!");
+            if (!fresh && n.speech==null && Orders.HALT.ready(n,g.time,8))
+                g.ai.say(n,Orders.HALT.pick(n,g.time));
             if (g.time-custodyCall.getOrDefault(incident,-99.0)>20) {
                 custodyCall.put(incident,g.time);
                 city.enforcement.respond(incident,p.x,p.z,"soldiers holding a suspect");

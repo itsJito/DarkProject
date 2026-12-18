@@ -38,6 +38,8 @@ public final class Standoff {
     private String followJurisdiction;
     private double followUntil, retryAt;
     private Duty accepted;
+    private boolean loweredWeapon;
+    private double nextContactCheck;
     public int handoffs;
     public double startedAt, loweredSince = -1, lastOrder, deadline, phaseAt, endedAt = -1e9, arrestAt = -1;
     public String outcome = "";
@@ -66,8 +68,20 @@ public final class Standoff {
         var p = g.player;
         if (!active()) {
             if (followUp!=0) followCompliance();
-            if (!p.alive || g.law.inCustody(p) || city.policeArms.firedRecently(p) || !aimingAtPolice()) return;
+            if (!p.alive || g.law.inCustody(p) || city.arrests.busy() || city.policeArms.firedRecently(p)) return;
+            boolean aimed=aimingAtPolice();
+            if(!aimed) {
+                if(g.time<nextContactCheck || !gunUp() || aiming() || Math.hypot(p.vx,p.vz)>.5
+                        || !city.enforcement.activelyPursued() || g.notarget()) return;
+                nextContactCheck=g.time+.5;
+                // Only an assigned officer with eyes on the stationary suspect can initiate.
+                boolean seen=false;
+                for(long id:city.enforcement.assigned.keySet()) if(g.actor(id) instanceof Npc n && able(n)
+                        && n.distTo(p)<SIGHT && g.ai.canSee(n,p)) { seen=true; break; }
+                if(!seen) return;
+            }
             begin();
+            loweredWeapon=active() && !aimed;
             return;
         }
         // over: the suspect gone, in custody or dead; a shot fired (a shooting, not a standoff); nobody left to hold them
@@ -81,8 +95,18 @@ public final class Standoff {
         if (state == State.SUBDUED) { if (g.time >= arrestAt) { arrest(); } return; }
         // others who see it join the ring
         for (Npc n : g.npcs) if (able(n) && !officers.contains(n.id) && n.distTo(p) < SIGHT && g.ai.canSee(n, p)) { officers.add(n.id); post(n); }
+        if(loweredWeapon) {
+            if(!city.enforcement.activelyPursued() || g.notarget() || Math.hypot(p.vx,p.vz)>1.5) {
+                end("contact ended"); return;
+            }
+            if(aiming()) {
+                loweredWeapon=false;
+                startedAt=g.time;
+                deadline=officers.size()>=2 ? DEADLINE_MANY : DEADLINE_ONE;
+            }
+        }
         // lowered and kept down: it is over, the arrest goes ahead
-        if (!aiming()) { if (loweredSince < 0) loweredSince = g.time; } else loweredSince = -1;
+        if (!aiming() && (!loweredWeapon || !gunUp())) { if (loweredSince < 0) loweredSince = g.time; } else loweredSince = -1;
         if (loweredSince >= 0 && g.time - loweredSince >= LOWERED_FOR) { comply(); return; }
         double held = g.time - startedAt;
         // the orders, cutting across anything idle
@@ -90,17 +114,19 @@ public final class Standoff {
             Npc lead = lead();
             if (lead != null) {
                 double left = deadline - held;
-                String line = left <= 3.5 ? "Last chance! Drop it or I shoot!" : switch ((int) (held / 3.5) % 3) { case 0 -> "Lower the weapon! Now!"; case 1 -> "Put the gun down! Do it!"; default -> "Don't be stupid. Lower it!"; };
+                String line = !loweredWeapon && left <= 3.5 ? "Last warning! Lower the weapon!" :
+                        Orders.challenge(Command.force(g,lead),lead.id,(int)(held/3.5));
                 say(lead, line);
             }
             lastOrder = g.time;
         }
         for (long id : officers) if (g.actor(id) instanceof Npc n && !subduing(n)) { city.policeArms.ready(n, p); if (n.duty == null || n.duty.kind != Duty.Kind.STANDOFF) post(n); }
         // more than one of them: the ring closes in on a gun that stays up, without killing first
-        if (officers.size() >= 2 && state == State.HOLDING && held >= SUBDUE_AT) tackle();
+        if ((officers.size() >= 2 || loweredWeapon && held>=DEADLINE_ONE)
+                && state == State.HOLDING && held >= SUBDUE_AT) tackle();
         if (state == State.TACKLE) tackleStep();
         if (state == State.BATON && g.time - phaseAt > BATON_FOR) { state = State.HOLDING; repost(); }
-        if (held >= deadline) goLethal("the gun stayed up");
+        if (active() && state!=State.SUBDUED && !loweredWeapon && held >= deadline) goLethal("the gun stayed up");
     }
 
     void begin() {
@@ -166,7 +192,11 @@ public final class Standoff {
         boolean blind = (dx * fx + dz * fz) / d < 0.35f;
         boolean covered = city.armsWatch.aimedAt(n);
         long h = (long) (g.time * 1000) ^ n.id * 0x9E3779B97F4A7C15L; h ^= h >>> 29;
-        if (blind || !covered && Math.floorMod(h, 100) < 50) {
+        if(loweredWeapon && (Math.abs(p.y-n.y)>.8 || g.ai.stealth.exposure(n,p)<.1f)) {
+            if(g.time-phaseAt>8) end("lost contact");
+            return;
+        }
+        if (loweredWeapon || blind || !covered && Math.floorMod(h, 100) < 50) {
             city.loadout.knockedFromHand("an officer took you down");
             g.reactions.knockDown(p, -dx / d, -dz / d, 140, p.x, p.chestY(), p.z);
             say(n, "Down! Get down! Hands behind your back!");
@@ -177,6 +207,7 @@ public final class Standoff {
     /** The tackle failed: the baton, a while, before anything worse. */
     void fail(Npc n) {
         tackleFails++;
+        if(loweredWeapon) { end("approach blocked"); nextContactCheck=g.time+3; return; }
         state = State.BATON; phaseAt = g.time;
         say(n, "Drop it!");
         city.policeArms.ready(n, g.player);
@@ -295,6 +326,7 @@ public final class Standoff {
         if (outcome.isEmpty()) outcome = why;
         for (long id : officers) if (g.actor(id) instanceof Npc n && n.duty != null && n.duty.kind == Duty.Kind.STANDOFF) { n.duty = null; n.nextThink = 0; }
         if (state == State.BATON && g.actor(tackler) instanceof Npc t) g.ai.calm(t);
+        loweredWeapon=false;
         state = State.NONE; tackler = 0; endedAt = g.time; loweredSince = -1;
         g.state.commit("StandoffEnded", g.player.id, 0, DevCity.CITY, 0, why);
     }

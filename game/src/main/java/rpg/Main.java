@@ -198,8 +198,10 @@ public final class Main {
         ui.begin(gfx.cmd); ui.rect(0, 0, win.width, win.height, 0xFF000000);
         loadingTip(ui, win.width, win.height, LOADING_TIPS[(int) (System.nanoTime() / 1000 % LOADING_TIPS.length)]);
         ui.end(); gfx.frame(win.width, win.height); win.swap();
-        Rpg g = game.add(new Rpg(game, profile.name, profile.look, false));
+        // The roster is built during init, before Game.add returns.
+        Rpg g = new Rpg(game, profile.name, profile.look, false);
         g.profile = profile;
+        game.add(g);
         g.player.gaitStyle = rpg.actor.Gait.Style.player(profile.walk);
         Hud hud = new Hud(g, gfx);
         g.ui = hud;
@@ -515,7 +517,7 @@ public final class Main {
     private static boolean shotNext;
 
     /** The game's version (the patch notes' number). */
-    public static final String VERSION = "Alpha 0.0.1.6";
+    public static final String VERSION = "Alpha 0.0.1.7";
     /**
      * (0.4.1, gamefixes: the stutter on loading into the map) everything the first seconds in the world would otherwise do
      * a piece at a time, done before the first frame: the growth about the spawn, the routing graph about it, and the

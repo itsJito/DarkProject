@@ -326,7 +326,7 @@ public final class CityLife {
 
     /** At leisure: a seat on a bench near the spot, a stroll about it, a while standing taking it in, or the next spot. */
     private void leisureBeat(Npc n, Routine r, DevCity.Place place, float[] at) {
-        if (place.has("chat0") && scenarios.play(n,place)) return;
+        if (scenarios.play(n,place)) return;
         if (g.time < r.beatUntil && !Float.isNaN(r.beatX)) { doBeat(n, r); return; }
         if (n.seatFurniture != 0) g.ai.brain().seating.stand(n);
         double roll = g.roll(n.id, r.beats * 19L + 11);

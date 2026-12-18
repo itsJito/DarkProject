@@ -145,6 +145,8 @@ public final class Enforcement {
     /** One investigation task: its officer, its progress. */
     public static final class Task {
         public final String kind; public float progress; public long officer;
+        private float bestDistance=Float.POSITIVE_INFINITY;
+        private double advancedAt;
         Task(String kind) { this.kind = kind; }
         public boolean done() { return progress >= 1; }
     }
@@ -559,7 +561,7 @@ public final class Enforcement {
         for (Obligation o : obligations.values()) if (o.suspect == who && o.kind.equals("CUSTODY") && o.status.equals("OUTSTANDING")) o.status = "SERVING";
         for (Warrant w : warrants.values()) if (w.suspect == who && w.enforceable()) w.status = "IN_CUSTODY";
         for (Incident in : incidents.values()) { Link l = in.links.get(who); if (l != null && !l.cleared && in.pursuit.ordinal() < Pursuit.RESOLVED.ordinal()) { in.pursuit = Pursuit.DORMANT; in.stars = 0; in.retained = 0; in.lastContact = -1; endPerimeters(in, "SEARCH", "ARRESTED"); endPerimeters(in, "CONTAINMENT", "ARRESTED"); } }
-        assigned.clear(); awareness.clear();
+        if (who == city.me) { releasePursuit(); awareness.clear(); }
         if (who == city.me) for (Npc n : g.npcs) {
             if (n.hunt != null && n.hunt.target == who) n.hunt = null;
             if (n.watch() && n.fightTarget == who) { g.ai.calm(n); n.fightTarget = 0; }
@@ -636,8 +638,8 @@ public final class Enforcement {
                 endPerimeters(in, "SEARCH", "DEATH"); endPerimeters(in, "CONTAINMENT", "DEATH");
             }
         }
-        assigned.clear();
         if (who != city.me) return;
+        releasePursuit();
         // cops forget the chase, drop the hunt, stop swinging
         awareness.clear();
         for (Npc n : g.npcs) {
@@ -936,12 +938,40 @@ public final class Enforcement {
     private final int warningLimit = Math.max(2, (int)dark.Data.lng("sceneControl", "warnings", 3));
     private final double warningInterval = Math.max(1, dark.Data.num("sceneControl", "intervalSeconds", 5));
     private final float clearance = (float)dark.Data.num("sceneControl", "clearance", 2.5);
+    private void releaseUnit(long id) {
+        Long incident=assigned.remove(id);
+        if(incident!=null && g.actor(id) instanceof Npc n && n.duty!=null && n.duty.incident==incident
+                && (n.duty.kind==rpg.ai.Duty.Kind.CORDON || n.duty.kind==rpg.ai.Duty.Kind.CLEAR)) {
+            n.duty=null;
+            n.nextThink=0;
+        }
+    }
+
+    private void releasePursuit() {
+        for(long id:new ArrayList<>(assigned.keySet())) releaseUnit(id);
+        sweeps.clear();
+    }
+
     private double nextSceneScan;
 
     /** Active investigators own the boundary. Nothing happens to a passer-by at an empty scene. */
     void controlScenes() {
         if (g.time < nextSceneScan) return;
         nextSceneScan = g.time + 0.4;
+        for (Npc n : g.npcs) {
+            var duty = n.duty;
+            if (duty == null || duty.incident == 0) continue;
+            Incident in = incidents.get(duty.incident);
+            if (in == null) continue;
+            boolean scene = duty.kind == rpg.ai.Duty.Kind.SCENE || duty.kind == rpg.ai.Duty.Kind.MOVE_ASIDE
+                    && !orderedOut.getOrDefault(in.id, java.util.Collections.emptySet()).contains(n.id);
+            if (scene || duty.kind == rpg.ai.Duty.Kind.RESPOND && !in.tasks.isEmpty()) {
+                if (investigating(in) && (!scene || perimeters.stream().anyMatch(pm ->
+                        pm.incident == in.id && pm.active() && pm.type.equals("SCENE")))) continue;
+                n.duty = null;
+                n.nextThink = 0;
+            }
+        }
         Perimeter nearest = null;
         Npc speaker = null;
         double distance = Double.MAX_VALUE;
@@ -1092,7 +1122,8 @@ public final class Enforcement {
             pm.backup=guard.id;
             guard.duty=new rpg.ai.Duty(rpg.ai.Duty.Kind.SCENE,in.id,at[0],at[1],0,true,g.time+1.5,"keeping the scene boundary clear");
             guard.nextThink=0;
-            radio(lead,"I'll take statements. Keep the way clear.");
+            radio(lead,pickLine(lead,"I'll take statements. Keep the way clear.", "Can you keep the crowd back?",
+                    "Give me some room to work here.", "Keep a lane open for medical.", "Watch the perimeter for me."));
             g.state.commit("SceneSupport",lead.id,guard.id,DevCity.CITY,in.id,"perimeter assigned");
         }
         if (guard==null || guard.duty==null) { pm.backup=0; return null; }
@@ -1126,7 +1157,10 @@ public final class Enforcement {
         var duty=lead.duty;
         if (nearest<=2.7 && pm.interviewing!=chosen.id) {
             pm.interviewing=chosen.id;
-            g.ai.reply(lead,"Did you see what happened here?");
+            g.ai.reply(lead,pickLine(lead,"Did you see what happened here?", "Can you tell me what you saw?",
+                    "Where were you standing when it happened?", "Did you get a good look at anybody?",
+                    "Can I get a statement from you?", "Take your time. What happened first?",
+                    "Did you see which way they went?", "Was anyone else here when it happened?"));
             pm.nextStatement=g.time+1.5;
         }
         duty.faceYaw=(float)Math.atan2(lead.x-chosen.x,lead.z-chosen.z);
@@ -1170,7 +1204,8 @@ public final class Enforcement {
                 n.duty = new rpg.ai.Duty(rpg.ai.Duty.Kind.MOVE_ASIDE, pm.incident, at[0], at[1],
                         (float)Math.atan2(at[0]-pm.x, at[1]-pm.z), false, g.time+30, "clearing a police scene");
                 n.nextThink = 0;
-                if (++moved == 1) radio(officer, "Everyone back, please. Keep the scene clear.");
+                if (++moved == 1) radio(officer, pickLine(officer,"Everyone back, please. Keep the scene clear.", "Please move back. Give us some room.",
+                        "Stay outside the perimeter, folks.", "Can you clear the way for us?", "Step back, please. Mind the evidence."));
                 break;
             }
             if (moved >= budget) break;
@@ -1194,6 +1229,7 @@ public final class Enforcement {
                 Npc next=nearestPatrol(in,previous);
                 if (next!=null) {
                     t.officer=next.id;
+                    t.bestDistance=Float.POSITIVE_INFINITY;
                     send(next,in.x,in.z);
                     if (previous!=0) {
                         radio(next,"Taking over the investigation.");
@@ -1204,8 +1240,25 @@ public final class Enforcement {
             }
             Npc o = (Npc) g.actor(t.officer);
             // near the scene, or unloaded (the work then progresses abstractly at half speed, still consuming the officer's time)
-            boolean there = !o.loaded || (float) Math.hypot(o.x - in.x, o.z - in.z) < 7;
-            if (!there) continue;
+            float distance=(float)Math.hypot(o.x-in.x,o.z-in.z);
+            if(o.loaded && distance>=7) {
+                if(distance<t.bestDistance-1) {
+                    t.bestDistance=distance;
+                    t.advancedAt=g.time;
+                } else if(g.time-t.advancedAt>30) {
+                    // A blocked route must not reserve the same officer indefinitely.
+                    release(o);
+                    if(o.duty!=null && o.duty.incident==in.id && (o.duty.kind==rpg.ai.Duty.Kind.SCENE
+                            || o.duty.kind==rpg.ai.Duty.Kind.RESPOND)) o.duty=null;
+                    t.officer=0;
+                    var relief=nearestPatrol(in,o.id);
+                    if(relief!=null) { t.officer=relief.id; send(relief,in.x,in.z); }
+                    t.bestDistance=Float.POSITIVE_INFINITY;
+                    g.state.commit("InvestigationRouteBlocked",o.id,t.officer,DevCity.CITY,in.id,t.kind);
+                }
+                continue;
+            }
+            t.bestDistance=Float.POSITIVE_INFINITY;
             t.progress += dt / (o.loaded ? 12f : 24f);
             if (!t.done()) continue;
             finishTask(in, t);
@@ -1217,7 +1270,7 @@ public final class Enforcement {
     }
     public boolean busy(long officer) { for (Incident in : incidents.values()) if (investigating(in)) for (Task t : in.tasks) if (!t.done() && t.officer == officer) return true; return false; }
     /** An investigation still being worked: discovered, unresolved, and not yet archived (a day old with no progress left to make). */
-    boolean investigating(Incident in) { return in.discovered && in.pursuit != Pursuit.RESOLVED && g.state.minutes - in.minutes < 1440 && in.links.values().stream().noneMatch(l -> l.cleared && in.links.size() == 1); }
+    boolean investigating(Incident in) { return in.discovered && in.tasks.stream().anyMatch(task -> !task.done()) && in.pursuit != Pursuit.RESOLVED && g.state.minutes - in.minutes < 1440 && in.links.values().stream().noneMatch(l -> l.cleared && in.links.size() == 1); }
     void send(Npc n, float x, float z) {
         posts.putIfAbsent(n.id, new float[]{n.postX, n.postZ, n.postY});
         n.postX = x + 1.5f; n.postZ = z + 1.5f; n.postY = DevCity.FLOOR;
@@ -1320,15 +1373,7 @@ public final class Enforcement {
         if (tier >= 5) reserve.addAll(sheriffUnits(top));
         else if (top != null) command.remove(top.id);   // below five stars the county stands down its pursuit role
         List<Long> want = new ArrayList<>(patrol); want.addAll(tactical); want.addAll(reserve);
-        for (Long u : new ArrayList<>(assigned.keySet())) if (!want.contains(u)) {
-            Long released=assigned.remove(u);
-            // released: an assignment the case gave is handed back (an urgent response keeps its own call)
-            if (g.actor(u) instanceof Npc n && n.duty!=null && n.duty.incident==released
-                    && (n.duty.kind==rpg.ai.Duty.Kind.CORDON || n.duty.kind==rpg.ai.Duty.Kind.CLEAR)) {
-                n.duty=null;
-                n.nextThink=0;
-            }
-        }
+        for (Long u : new ArrayList<>(assigned.keySet())) if (!want.contains(u)) releaseUnit(u);
         if (top == null) { sweeps.clear(); return; }
         boolean searching = top.pursuit == Pursuit.SEARCHING;
         // (4.1.8.4.1) a search splits the response: the first units search from the last sighting outward, the rest hold
@@ -1385,6 +1430,7 @@ public final class Enforcement {
             if (posts.containsKey(u)) release(n);
             top.informed.add(u);
             if (n.duty != null && n.duty.kind == rpg.ai.Duty.Kind.RESPOND) n.duty = null;   // the call is now a pursuit
+            if(n.duty!=null && n.duty.kind==rpg.ai.Duty.Kind.STANDOFF) continue;
             if (patrolPair.contains(u)) continue;   // searching the building (sweep, below)
             if (searchers.contains(u)) {
                 if (n.duty != null) n.duty = null;
@@ -1562,7 +1608,18 @@ public final class Enforcement {
             if (all || g.time - sw.started > 40) {
                 sw.stacked = true; sw.stackedAt = g.time;
                 // patrol and SWAT announce themselves (knock and announce); soldiers do not
-                if (force.callOut != null && g.actor(sw.commander) instanceof Npc c) say(sw, c, force.callOut);
+                if (force.callOut != null && g.actor(sw.commander) instanceof Npc c) {
+                    boolean warrant = warrantFor(city.me,in.id)!=null;
+                    String agency = (c.homeJurisdiction == null || c.homeJurisdiction.isBlank()
+                            ? department(in.district) : c.homeJurisdiction) + " Police";
+                    String order = warrant ? pickLine(c, "We have an arrest warrant! Open the door!",
+                            "Open up! We're here to serve an arrest warrant!", "Arrest warrant! Come to the door with empty hands!")
+                            : force == Command.Force.SWAT ? pickLine(c, force.callOut, "SWAT! Come out with your hands up!",
+                                    "Tactical team! Can you hear me? Come to the door!") :
+                                    pickLine(c, "Can anyone hear me? Come to the door!", "Anyone inside? Let me see your hands!",
+                                            "Please step outside with your hands in plain sight.");
+                    say(sw,c,"This is " + agency + "! " + order);
+                }
             }
             return;
         }
@@ -1603,9 +1660,9 @@ public final class Enforcement {
                 if (in.links.containsKey(o.id) || !g.ai.canSee(m, o)) continue;
                 sw.ordered.add(o.id); orderedOut.computeIfAbsent(in.id, k -> new java.util.HashSet<>()).add(o.id);
                 say(sw, m, switch (sw.force) {
-                    case MILITARY -> "Hands! Get down! Move to the door, now!";
-                    case SWAT -> "Police! Show me your hands! Walk to the door - officers outside will take you.";
-                    case PATROL -> "Police! Hands where I can see them. Step outside, please.";
+                    case MILITARY -> pickLine(m,"Keep your hands up! Move to the exit!", "Move to the door! Hands visible!", "One at a time! Out the door!");
+                    case SWAT -> pickLine(m,"SWAT! Hands up! Walk to the door!", "Keep your hands open! Follow my voice outside!", "Walk out slowly! Officers are waiting outside!", "Is anyone hurt? Tell the officers outside!");
+                    case PATROL -> pickLine(m,"Police! Hands where I can see them. Step outside, please.", "Are you hurt? Walk outside if you can.", "Step outside slowly. Keep your hands visible.");
                 });
                 float dx = door[0] - b.cx(), dz = door[1] - b.cz(), dl = Math.max(0.1f, (float) Math.hypot(dx, dz));
                 float ox = door[0] + dx / dl * 6, oz = door[1] + dz / dl * 6;

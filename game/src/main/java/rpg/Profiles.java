@@ -29,6 +29,9 @@ public final class Profiles {
         public String name;
         public Appearance look;
         public long created, lastPlayed;
+        // Zero identifies profiles from before seeded rosters. Their authored cast stays intact.
+        public long populationSeed;
+        public final Map<String,String> officerNames=new HashMap<>();
         public double playSeconds;
         private boolean saved;
         /** The game version its save was last written by (blank: before saves carried one). */
@@ -67,6 +70,9 @@ public final class Profiles {
             p.look = l.length == 0 ? new Appearance() : Appearance.fromArray(l);
             p.created = Json.lng(m, "created", 0); p.lastPlayed = Json.lng(m, "lastPlayed", 0);
             p.playSeconds = Json.num(m, "playSeconds", 0);
+            p.populationSeed=Json.lng(m,"populationSeed",0);
+            if(m.get("officerNames") instanceof Map<?,?> roster)
+                roster.forEach((key,value)->p.officerNames.put(key.toString(),value.toString()));
             p.version = Json.str(m, "version", "");
             p.first = Json.str(m, "first", ""); p.last = Json.str(m, "last", "");
             p.walk = Json.str(m, "walk", "CIVILIAN");
@@ -98,6 +104,7 @@ public final class Profiles {
             if (read(s) != null) continue;
             Profile p = new Profile(s);
             p.name = name; p.look = look.copy(); p.created = p.lastPlayed = System.currentTimeMillis();
+            p.populationSeed=java.util.concurrent.ThreadLocalRandom.current().nextLong(1,1L<<32);
             p.version = Main.VERSION;   // (0.4.2) a new character is of the version that made it
             write(p);
             return p;
@@ -108,6 +115,8 @@ public final class Profiles {
     public static boolean write(Profile p) {
         Map<String, Object> m = new HashMap<>();
         m.put("name", p.name);
+        m.put("populationSeed",p.populationSeed);
+        m.put("officerNames",p.officerNames);
         List<Object> look = new ArrayList<>(); for (int v : p.look.toArray()) look.add(v);
         m.put("look", look);
         m.put("created", p.created); m.put("lastPlayed", p.lastPlayed); m.put("playSeconds", p.playSeconds);

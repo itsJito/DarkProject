@@ -33,6 +33,33 @@ public final class PublicWorks {
         m.forEach((id,count)->{ if(!id.equals("stock")) carried.put(Long.parseLong(id),((Number)count).intValue()); });
     }
 
+    public Result report(Rpg g,rpg.actor.Actor by,Furniture f,long request) {
+        if(!f.exists() || f.kind.failure==null || !g.wreckage.damaged(f)) return Result.no("No damage to report.");
+        var state=g.wreckage.states.get(f.id);
+        if(state.reported) return Result.no("Already reported.");
+        state.reported=true;
+        g.state.commit(request,"DamageReported",by.id,f.id,f.jurisdiction(),0,f.label());
+        if(by==g.player) g.city.say("Public Works logged the damage to the "+f.label()+".");
+        else if(by instanceof Npc n) {
+            n.phoneUp=1;
+            g.ai.say(n,state.powerCut() ? "That "+f.label()+" is out. I'll call it in." :
+                    "Public Works? There's a damaged "+f.label()+" here.");
+        }
+        return Result.ok();
+    }
+
+    /** A passer-by reports only visible damage within interaction range. */
+    void notice(Rpg g,Npc n) {
+        if(g.wreckage.states.isEmpty() || n.duty!=null || n.working!=null || n.speech!=null ||
+                n.seated || n.phoneUp>0 || n.leisure!=Npc.Leisure.NONE || n.fightTarget!=0 || n.cs.busy()) return;
+        for(var entry:g.wreckage.states.entrySet()) {
+            if(entry.getValue().reported || !(g.objects.get(entry.getKey()) instanceof Furniture f)
+                    || !f.exists() || f.kind.failure==null || f.dist(n)>g.cfg.interactRange || !g.wreckage.damaged(f)
+                    || (f.x-n.x)*Math.sin(n.yaw)+(f.z-n.z)*Math.cos(n.yaw)>0) continue;
+            if(f.perform(g,n,"report_damage",g.state.newRequestId()).committed()) return;
+        }
+    }
+
     private boolean clear(Rpg g,Furniture f) {
         for(var a:g.actors()) {
             if(!a.alive || a.y>=f.floor+f.h || a.y+a.height<=f.floor) continue;
@@ -70,6 +97,7 @@ public final class PublicWorks {
                     || f.removed || entry.getValue().pressure()>0 || retry.getOrDefault(f.id,0d)>g.time
                     || f.id!=current && jobs.containsValue(f.id)) continue;
             double distance=Math.hypot(n.x-f.x,n.z-f.z);
+            if(entry.getValue().reported) distance*=.35;
             if(f.id==current) { target=f; break; }
             if(distance<best) { best=distance; target=f; }
         }

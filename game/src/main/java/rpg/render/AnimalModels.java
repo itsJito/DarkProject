@@ -29,7 +29,7 @@ public final class AnimalModels {
          * gaskin) and the lower (cannon, fetlock and hoof), joined at the knee (fore) and the hock (hind), so the joint can
          * fold as the leg swings; how long the upper part is (voxels). Null for the rest.
          */
-        public ItemModels.Model legFrontHi, legFrontLo, legBackHi, legBackLo;
+        public ItemModels.Model legFrontHi, legFrontLo, legBackHi, legBackLo, paw;
         public float kneeAt;
         /** Body size (W across, H tall, L long) and where its centre stands above the ground. */
         public float bw, bh, bl, bodyY;
@@ -188,6 +188,11 @@ public final class AnimalModels {
         if (horseLike(s) || s == Species.DOG || legH >= 5 && !s.equals(Species.RABBIT)) {
             int knee = Math.round(legH * (hunter(s) ? 0.42f : 0.52f));
             f.kneeAt = legH - knee;
+            if(s==Species.DOG) {
+                VoxModel paw=new VoxModel(legW,1,legW+1);
+                paw.box(0,0,0,legW-1,0,legW,lf.get(0,0,0));
+                f.paw=new ItemModels.Model(paw,legW*.5f,0,legW*.5f+1);
+            }
             f.legFrontHi = new ItemModels.Model(slice(lf, knee, legH), legW / 2f, legH - knee, legW / 2f);
             f.legFrontLo = new ItemModels.Model(slice(lf, 0, knee), legW / 2f, knee, legW / 2f);
             f.legBackHi = new ItemModels.Model(slice(lb, knee, legH), legW / 2f, legH - knee, legW / 2f);

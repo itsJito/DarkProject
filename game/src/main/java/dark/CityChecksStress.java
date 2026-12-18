@@ -46,6 +46,8 @@ final class CityChecksStress {
         CityChecks004.fresh(); npcTakedowns();
     }
     static void all() {
+        CityChecks004.fresh(); civilianShot();
+        CityChecks004.fresh(); witnessedKilling();
         CityChecks004.fresh(); fleeingSuspect();
         CityChecks004.fresh(); activeShooter();
         CityChecks004.fresh(); twoIncidents();
@@ -219,10 +221,77 @@ final class CityChecksStress {
         for (Npc n : crowd) if (n.alive) g.ai.discard(n);
     }
 
-    /**
-     * Two thefts at once, a block apart, each reported by the people who saw it. Graded on dispatch: each case gets its
-     * own officers (nobody is sent to both), both are worked, and neither is left with nobody on it.
-     */
+    /** One live round. After that, no forced reports, heat, dispatch or resolution. */
+    static void civilianShot() {
+        t.section("Stress: player shoots a civilian and waits for police");
+        List<Npc> crowd = new ArrayList<>();
+        float[] at = scene(6,crowd);
+        var p = g.player;
+        g.teleport(p,at[0],DevCity.FLOOR,at[1]);
+        t.frames(5);
+        Npc victim = crowd.get(new java.util.Random(Long.getLong("shot.seed",17L)).nextInt(crowd.size()));
+        for (Npc w : crowd) w.yaw=w.wantYaw=(float)Math.atan2(w.x-p.x,w.z-p.z);
+        prep(Prep.ARMED);
+        p.eq.get(rpg.item.ItemDef.Slot.MAIN).charges=1;
+        var cam=g.controller;
+        cam.cx=p.x; cam.cy=p.eyeY(); cam.cz=p.z;
+        cam.fx=victim.x-p.x; cam.fy=victim.y+1.12f-cam.cy; cam.fz=victim.z-p.z;
+        Set<Long> prior=new HashSet<>(c.enforcement.incidents.keySet());
+        int before=c.firearms.hitLog.size();
+        boolean fired=c.firearms.fire(p,0,0);
+        t.need("the round hits the selected civilian",fired && c.firearms.hitLog.size()>before
+                && c.firearms.hitLog.getLast()[1]==victim.id);
+        var e=c.enforcement;
+        Set<Long> cases=new HashSet<>(), responders=new HashSet<>();
+        int peak=0, quiet=0;
+        boolean marked=false;
+        for(int sec=1;sec<=360 && quiet<10;sec++) {
+            for(int frame=0;frame<60;frame++) {
+                t.frames(1);
+                peak=Math.max(peak,e.stars());
+            }
+            for(var in:e.incidents.values()) if(!prior.contains(in.id) && in.truth()==p.id && in.discovered) cases.add(in.id);
+            boolean active=false;
+            for(var pm:e.perimeters) if(cases.contains(pm.incident) && pm.active()
+                    && (pm.type.equals("SCENE") || pm.type.equals("INVESTIGATION"))) {
+                marked=active=true;
+                responders.addAll(pm.units);
+            }
+            for(Npc n:g.npcs) if(n.duty!=null && cases.contains(n.duty.incident)) {
+                if(n.watch()) responders.add(n.id);
+                active=true;
+            }
+            for(var assignment:e.assigned.entrySet()) if(cases.contains(assignment.getValue())) {
+                responders.add(assignment.getKey());
+                active=true;
+            }
+            for(long caseId:cases) {
+                var incident=e.incidents.get(caseId);
+                if(incident!=null && incident.tasks.stream().anyMatch(task->!task.done() && task.officer!=0 && e.busy(task.officer))) active=true;
+            }
+            quiet=marked && !active && peak>0 && e.stars()==0 ? quiet+1 : 0;
+            if(sec==1 || sec%30==0 || quiet==10) System.out.printf("  shot %ds victim=%d cases=%s stars=%d peak=%d responders=%s active=%s%n",sec,victim.id,cases,e.stars(),peak,responders,active);
+            if(sec%30==0) {
+                System.out.println("    standoff="+c.standoff.state+" arrest="+c.arrests.phase+" player alive="+p.alive+" drawn="+(c.loadout.drawn()!=null));
+                for(long id:responders) if(g.actor(id) instanceof Npc n)
+                    System.out.printf("    %s %s %.1fm %s%n",n.name,n.goal,n.distTo(p),n.duty==null?n.lastOutcome:n.duty.why);
+            }
+            if(sec==1 || quiet==10) t.shot("civilian-shot-"+sec);
+        }
+        t.need("witnessed shooting earns wanted stars",peak>0);
+        t.need("police respond to a marked scene",marked && !responders.isEmpty());
+        t.need("heat, duties and scene boundaries stay clear for ten seconds",quiet==10);
+        boolean patrol=false;
+        for(int i=0;i<60 && !patrol;i++) {
+            for(long id:responders) if(g.actor(id) instanceof Npc n && n.watch() && n.alive &&
+                    n.duty==null && n.fightTarget==0 && n.hunt==null && n.goal==rpg.ai.Brain.Goal.PATROL) patrol=true;
+            if(!patrol) t.frames(60);
+        }
+        for(long id:responders) if(g.actor(id) instanceof Npc n)
+            System.out.println("  responder "+n.name+" "+n.goal+" duty="+(n.duty==null?"none":n.duty.why));
+        t.need("a responding officer returns to patrol",patrol);
+    }
+
     static void witnessedKilling() {
         t.section("Stress: civilian reports a killing and police clear the street");
         List<Npc> crowd = new ArrayList<>();
@@ -1079,6 +1148,97 @@ final class CityChecksStress {
         t.need("every responding medic returns to their hospital post, outstanding " + responders, responders.isEmpty());
     }
 
+    static void censusReplacement() {
+        t.section("Population: death, arrival and save continuity");
+        var pop=c.population;
+        t.frames(330);
+        var record=pop.visitors.values().stream().filter(v->v.active && g.actor(v.id) instanceof Npc n
+                && n.loaded && n.alive).findFirst().orElseThrow();
+        var old=(Npc)g.actor(record.id);
+        int count=pop.visitors.size();
+        g.combat.bleedOut(old);
+        t.frames(320);
+        t.need("recoverable casualty keeps a place",c.recovery.isDowned(old) && pop.replacement(old.id)==0);
+        c.recovery.finish(old);
+        t.frames(320);
+        long id=pop.replacement(old.id);
+        var incoming=pop.visitors.get(id);
+        if(!t.need("new person restores census",incoming!=null && id!=old.id && incoming.seed!=record.seed
+                && pop.living()==pop.capacity && pop.visitors.size()==count+1)) return;
+        var file=java.nio.file.Path.of("build","census-qa.json");
+        var saves=new rpg.SaveSystem(g);
+        t.need("save the new census",saves.save(file));
+        for(int i=0;i<2;i++) {
+            t.need("reload census",saves.load(file));
+            t.frames(320);
+            t.need("same arrival, no duplicate or resurrection",pop.replacement(old.id)==id &&
+                    pop.visitors.size()==count+1 && pop.living()==pop.capacity && !g.actor(old.id).alive &&
+                    g.actor(id).alive && incoming.name.equals(g.actor(id).name) && pop.visitors.get(id).seed==incoming.seed);
+        }
+    }
+
+    static void workingStride() {
+        t.section("Working dog: walking, sprinting and directional hit volumes");
+        CityChecks.daytime();
+        float[] at=CityChecks005.clearSpot(DevCity.spawnX,DevCity.spawnZ,4,9);
+        g.teleport(g.player,at[0]-3,DevCity.FLOOR,at[1]);
+        var dog=g.animals.display(rpg.animal.Species.DOG,false,false,2,at[0],at[1]+7,0);
+        dog.working=true;
+        g.animals.respawnBody(dog);
+        try {
+            for(int turn=0;turn<4;turn++) {
+                dog.yaw=turn*(float)Math.PI/2;
+                float x=(float)Math.cos(dog.yaw),z=-(float)Math.sin(dog.yaw);
+                for(float[] sample:new float[][]{{0,.50f,1},{-.54f,.75f,1},{0,.15f,0},{.25f,.16f,1},{0,1.15f,0}}) {
+                    float hit=rpg.combat.HitVolumes.ray(g,dog,dog.x+2*x-z*sample[0],dog.y+sample[1],
+                            dog.z+2*z+x*sample[0],-x,0,-z,4,.08f);
+                    t.need("dog yaw "+turn+" local z,y "+sample[0]+","+sample[1],Float.isFinite(hit)==(sample[2]>0));
+                }
+            }
+            dog.yaw=0;
+            for(boolean run:new boolean[]{false,true}) {
+                float peak=0;
+                for(int frame=1;frame<=60;frame++) {
+                    g.animals.puppetTo(dog,at[0],at[1]-8,run);
+                    t.frames(1);
+                    peak=Math.max(peak,(float)Math.hypot(dog.vx,dog.vz));
+                    if(frame%3==1) {
+                        g.reviewCam=new float[]{dog.x+1.9f,dog.y+.69f,dog.z,dog.x,dog.y+.42f,dog.z};
+                        t.shot(String.format("shepherd-%s-%03d",run?"run":"walk",frame));
+                    }
+                }
+                t.need("working dog "+(run?"run":"walk")+" speed "+peak,run?peak>5:peak>1 && peak<2.5);
+            }
+        } finally { g.reviewCam=null; g.animals.remove(dog); }
+    }
+
+    static void sharedFixtures() {
+        t.section("Shared activities on live fixtures");
+        int sworn=0,men=0;
+        Set<String> names=new HashSet<>();
+        for(String roster:List.of("patrol","tactical")) for(String key:c.enforcement.rosters.get(roster)) {
+            Npc officer=(Npc)g.actor(dark.ai.Residents.id(key));
+            sworn++;
+            if(!officer.look.female) men++;
+            names.add(officer.name);
+        }
+        System.out.println("  roster "+men+"/"+sworn+" male, "+names);
+        t.need("officer names are distinct on the duty roster",names.size()==sworn);
+        var fixtures=g.objects.furniture.stream().filter(f->dark.ai.FixtureActivity.of(f)!=null).toList();
+        t.need("at least two dozen shared objects, found "+fixtures.size(),fixtures.size()>=24);
+        var f=fixtures.stream().filter(o->o.seat() && o.sitter==0 && o.floor==DevCity.FLOOR
+                && c.life.scenarios.available(o,g.player)).findFirst().orElseThrow();
+        var front=f.front();
+        g.teleport(g.player,f.x+front[0]*(f.width()/2+.65f),f.floor,f.z+front[1]*(f.depth()/2+.65f));
+        t.frames(3);
+        Npc n=dark.ai.People.make(g,dark.ai.People.Kind.CIVILIAN,g.player.x,g.player.z,0);
+        t.need("player uses "+f.label(),f.perform(g,g.player,"fixture_break",g.state.newRequestId()).committed());
+        t.need("reserved fixture refuses second user",f.perform(g,n,"fixture_break",g.state.newRequestId()).rejected());
+        g.teleport(g.player,g.player.x+3,g.player.y,g.player.z);
+        t.frames(3);
+        t.need("resident uses same object after player leaves",f.perform(g,n,"fixture_break",g.state.newRequestId()).committed());
+    }
+
     static void canineRecall() {
         t.section("Police dogs: deployment, recall and handoff");
         var dogs = c.k9;
@@ -1096,6 +1256,22 @@ final class CityChecksStress {
         dogs.load(saved);
         t.need("loading clears the temporary team and retains dispatch history",
                 dogs.deployed == sent && dogs.teams.isEmpty() && !g.animals.all().contains(team.dog));
+        var second = dogs.deploy(p, 0, p.x, p.z);
+        if (!t.need("handler can redeploy after recall", second != null)) return;
+        var handler = (rpg.ai.Npc) g.actor(second.handler);
+        var previous = handler.duty;
+        try {
+            handler.duty = null;
+            dogs.update(.016f);
+            var pursuit = handler.duty;
+            g.animals.remove(second.dog);
+            dogs.update(.016f);
+            t.need("losing the dog releases its handler's pursuit immediately",
+                    pursuit != null && handler.duty == null && !dogs.teams.contains(second));
+        } finally {
+            dogs.load(saved);
+            handler.duty = previous;
+        }
     }
 
     /** The takedown trials: each hold, from the angle and in the state that calls for it (surrender, running, crouched, armed, helpers). */

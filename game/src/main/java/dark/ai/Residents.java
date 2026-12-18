@@ -25,6 +25,7 @@ public final class Residents {
 
     public static void roster(Rpg g, AiSystem ai) {
         IDS.clear();
+        int previousNames=g.profile==null ? 0 : g.profile.officerNames.size();
         List<Map<String, Object>> people = Data.list(Data.root(), "residents");
         List<DevCity.Place> homes = DevCity.of(DevCity.Use.HOME);
         int i = 0;
@@ -35,9 +36,24 @@ public final class Residents {
             DevCity.Place place = DevCity.place(post[0]);
             float[] at = place.point(post[1]);
             Npc.Role role = Npc.Role.valueOf(Data.str(p, "npc", "VILLAGER"));
-            Npc n = ai.addPerson(id, Data.str(p, "name", "Resident"), role, Data.str(p, "title", "Resident"), at[0], at[2], 3000 + i * 37L);
-            boolean female = Data.bool(p, "female", false);
-            if (n.look.female != female) { n.look = rpg.actor.Appearance.of(AiSystem.group(role), 3000 + i * 37L, female); n.fitBody(); }
+            boolean generated = Data.bool(p,"generateOfficer",false) && (g.profile==null || g.profile.populationSeed!=0);
+            long seed=generated ? People.identitySeed(g,g.profile==null ? id : key.hashCode()) : 3000+i*37L;
+            boolean female = generated ? g.roll(seed,7)<.10 : Data.bool(p,"female",false);
+            String name = Data.str(p,"name","Resident");
+            if(generated) {
+                name=g.profile==null ? People.officerName(seed,female) :
+                        g.profile.officerNames.computeIfAbsent(key,k->{
+                            long draw=seed;
+                            String candidate;
+                            do { candidate=People.officerName(draw++,female); }
+                            while(g.profile.officerNames.containsValue(candidate));
+                            return candidate;
+                        });
+            }
+            Npc n = ai.addPerson(id,name,role,Data.str(p,"title","Resident"),at[0],at[2],seed);
+            if (n.look.female != female) { n.look = rpg.actor.Appearance.of(AiSystem.group(role), seed, female); n.fitBody(); }
+            if ("MAFIA".equals(Data.str(p,"role","")) && (g.profile==null || g.profile.populationSeed!=0))
+                FamilyStyle.style(n.look,People.identitySeed(g,id));
             Routine r = new Routine(key, Data.str(p, "title", "Resident"), Routine.Schedule.valueOf(Data.str(p, "schedule", "idle").toUpperCase()),
                     post[0], post[1], Data.str(p, "employer", null), Data.str(p, "trait", ""), Data.str(p, "ambition", ""));
             r.postX = at[0]; r.postY = at[1]; r.postZ = at[2];
@@ -70,6 +86,7 @@ public final class Residents {
             }
             i++;
         }
+        if(g.profile!=null && previousNames!=g.profile.officerNames.size()) rpg.Profiles.write(g.profile);
     }
 
     /**

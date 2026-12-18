@@ -95,6 +95,12 @@ final class CityChecksQa {
                 a->Math.hypot(a.x-n.x,a.z-n.z))).orElseThrow();
         long before=c.money.checkingOf(n.id);
         g.wreckage.strike(f,0,f.x,f.floor+.6f,f.z,25,0,0,1,rpg.item.ItemDef.DamageType.BLUNT,null);
+        float[] front=f.front();
+        g.teleport(g.player,f.x+front[0]*(f.width()*.5f+.62f),f.floor,f.z+front[1]*(f.depth()*.5f+.62f));
+        t.need("player can report visible damage once",
+                f.perform(g,g.player,"report_damage",g.state.newRequestId()).committed()
+                && !f.perform(g,g.player,"report_damage",g.state.newRequestId()).committed());
+        g.teleport(g.player,r.postX+1,r.postY,r.postZ-2);
         boolean seen=false;
         for(int i=0;i<360 && g.wreckage.damaged(f);i++) {
             t.frames(10);

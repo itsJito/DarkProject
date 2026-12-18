@@ -150,6 +150,7 @@ public final class Arrests {
             case RESIST -> {
                 Qte.Event e = city.klasp.qte.current;
                 float struggle = e == null ? 0 : Math.min(1, e.rate(g.time) / 7f);
+                if (struggle>0 && Orders.RESIST.ready(n,g.time,4)) g.ai.say(n,Orders.RESIST.pick(n,g.time));
                 hold(p, n, dt, struggle);
                 Qte.Event done = city.klasp.qte.take(QTE_ID);
                 if (done != null) {
@@ -230,7 +231,7 @@ public final class Arrests {
         brokeFree++;
         thrownOff.put(n.id, g.time);
         phase = Phase.BREAK_FREE; phaseAt = g.time;
-        g.ai.say(n, "Suspect's loose! Get after them!");
+        g.ai.say(n, Orders.ESCAPE.pick(n,g.time));
         g.state.commit("ArrestResisted", p.id, n.id, jurisdiction, 0, "broke free (" + Math.round(coefficient * 100) + "%)");
     }
     private void release(Npc n) {
@@ -648,7 +649,7 @@ public final class Arrests {
         g.objects.drop(hand, p.x + fx * 0.6f, p.y + 0.1f, p.z + fz * 0.6f);
         p.sheathed = true; p.sheatheAt = g.time;
         if (g.sfx != null) g.sfx.play("bullet.metal", p.x, p.y + 0.2f, p.z, 0.5f, 0.8f, 12);
-        g.ai.say(n, "Weapon's down!");
+        g.ai.say(n, Orders.DISARMED.pick(n,g.time));
         g.state.commit("ArrestDisarmed", n.id, p.id, jurisdiction, 0, hand.def.name);
     }
     /** After a hold on the ground ends: getting up (the lying eases off, the body facing where it lay). */
@@ -685,7 +686,7 @@ public final class Arrests {
         e.resisting = k != null && (k.step == Apprehension.Step.FLEE || k.step == Apprehension.Step.FIGHT) || s.goal == rpg.ai.Brain.Goal.FLEE || s.fightTarget == by.id;
         e.staging = choose(s, by, !e.resisting, true);
         takedowns.merge(e.staging.kind, 1, Integer::sum);
-        g.ai.say(by, bark(e.staging, !e.resisting));
+        g.ai.say(by, e.resisting && e.staging.kind != Takedown.DISARM ? Orders.RESIST.pick(by,g.time) : bark(e.staging, !e.resisting));
         by.duty = new Duty(Duty.Kind.ESCORT, 0, by.x, by.z, s.yaw, false, g.time + 600, "taking " + s.name + " in");
         by.duty.target = s.id; by.duty.arrivedAt = g.time; by.nextThink = 0;
         s.duty = new Duty(Duty.Kind.ESCORT, 0, s.x, s.z, s.yaw, false, g.time + 600, "being taken in");

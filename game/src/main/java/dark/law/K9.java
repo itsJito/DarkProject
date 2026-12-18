@@ -54,6 +54,7 @@ public final class K9 {
         int trailAt = -1;
         float castX, castZ, castR = 6; int cast;
         double alertedAt = -1, holdSince, nextBite, knockedUntil;
+        Duty handlerDuty;
         Team(Animal dog, long handler, long target, long incident, float x, float z) { this.dog = dog; this.handler = handler; this.target = target; this.incident = incident; castX = x; castZ = z; }
     }
     record Scent(float x, float y, float z, double at, boolean water) {}
@@ -151,7 +152,11 @@ public final class K9 {
             Team t = teams.get(i);
             Actor target = g.actor(t.target);
             Npc handler = g.actor(t.handler) instanceof Npc h ? h : null;
-            if (!t.dog.alive || !g.animals.all().contains(t.dog)) { teams.remove(i); continue; }
+            if (!t.dog.alive || !g.animals.all().contains(t.dog)) {
+                releaseHandler(t);
+                teams.remove(i);
+                continue;
+            }
             if (target == g.player && t.incident != 0 && t.phase != Phase.RECALL) {
                 var incident = city.enforcement.incidents.get(t.incident);
                 var link = incident == null ? null : incident.links.get(city.me);
@@ -166,12 +171,18 @@ public final class K9 {
             if (t.dog.ragdoll != null) continue;
             step(t, target, handler, dt);
             if (handler != null && handler.alive) follow(t, handler);
-            if (t.phase == Phase.RECALL && (handler == null || t.dog.distTo(handler) < 1.6f) && g.time - t.since > 2) { stand(t); if (g.time - t.since > 8) { g.animals.remove(t.dog); teams.remove(i); } }
+            if (t.phase == Phase.RECALL && (handler == null || !handler.alive || t.dog.distTo(handler) < 1.6f) && g.time - t.since > 2) { stand(t); if (g.time - t.since > 8) { g.animals.remove(t.dog); teams.remove(i); } }
         }
     }
 
     void step(Team t, Actor target, Npc handler, float dt) {
         Animal d = t.dog;
+        d.headDown = t.phase == Phase.CAST || t.phase == Phase.TRACK || t.phase == Phase.HOLD;
+        if (t.phase != Phase.RECALL && d.hp < d.maxHp()*WITHDRAW) {
+            injured++;
+            recall(t,"the dog is hurt");
+            d.headDown = false;
+        }
         switch (t.phase) {
             case DEPLOY -> {
                 // Give the handler time to release the dog before it starts tracking.
@@ -219,30 +230,51 @@ public final class K9 {
             case CHASE -> {
                 // in, flat out: faster than anyone can run, and down they go
                 float dist = d.distTo(target);
-                if (dist > 45) { t.castX = target.x; t.castZ = target.z; t.cast = 0; set(t, Phase.CAST); return; }
+                if (!winds(t,target) && g.ai.stealth.exposure(d,1.2f,target)<.5f) {
+                    t.castX=d.x; t.castZ=d.z; t.cast=0;
+                    stand(t);
+                    set(t,Phase.CAST);
+                    return;
+                }
                 go(t, target.x, target.z, true, 0.6f);
-                if (dist < GRIP + 0.3f && Math.abs(target.y - d.y) < 1.2f) takeDown(t, target);
+                if (dist <= GRIP && contact(d,target)) takeDown(t, target);
             }
             case HOLD -> {
                 // the bite held: the suspect pinned where they lie, bitten again now and then while they struggle
+                if (d.distTo(target)>GRIP+.25f || !contact(d,target)) { set(t,Phase.CHASE); return; }
                 pin(t, target, dt);
                 if (g.time >= t.nextBite) { t.nextBite = g.time + 1.6 + g.roll(d.id, (long) (g.time * 1000)); bite(t, target, 0.35f); }
-                if (target.ragdoll == 0 && !target.reacting && d.distTo(target) > 2.2f) set(t, Phase.CHASE);   // they got loose: after them
             }
             case KNOCKED -> {
                 // kicked off: it backs away a step, shakes it off and goes in again (or, badly hurt, goes back to its handler)
-                if (d.hp < d.maxHp() * WITHDRAW) { injured++; recall(t, "the dog is hurt"); return; }
                 if (g.time >= t.knockedUntil) set(t, Phase.CHASE);
                 else g.animals.puppetHold(d);
             }
-            case RECALL -> { if (handler != null) go(t, handler.x, handler.z, false, 1.4f); }
+            case RECALL -> { if (handler != null && handler.alive) go(t, handler.x, handler.z, d.distTo(handler)>6 && d.hp>=d.maxHp()*WITHDRAW, 1.4f); else stand(t); }
         }
     }
 
-    void set(Team t, Phase p) { t.phase = p; t.since = g.time; }
+    private boolean contact(Animal dog, Actor target) {
+        float dx=target.x-dog.x, dz=target.z-dog.z;
+        float dy=target.y+(target.ragdoll==0 ? .55f : .25f)-(dog.y+.55f);
+        float len=(float)Math.sqrt(dx*dx+dy*dy+dz*dz);
+        if (Math.abs(dy)>.75f || len>GRIP+.25f) return false;
+        if (len<.01f) return true;
+        if (dx*Math.sin(dog.yaw)+dz*Math.cos(dog.yaw)>-.25*Math.hypot(dx,dz)) {
+            dog.wantYaw=(float)Math.atan2(-dx,-dz);
+            return false;
+        }
+        return !g.vox.ray(dog.x,dog.y+.55f,dog.z,dx/len,dy/len,dz/len,len,false).hit;
+    }
+
+    void set(Team t, Phase p) {
+        if (p==Phase.ALERT) t.alertedAt=-1;
+        t.phase = p; t.since = g.time;
+    }
     boolean go(Team t, float x, float z, boolean run, float within) {
         Animal d = t.dog;
         if (Math.hypot(d.x - x, d.z - z) <= within) { g.animals.puppetHold(d); return true; }
+        d.wantYaw=Math.hypot(d.vx,d.vz)<.3 ? (float)Math.atan2(d.x-x,d.z-z) : Float.NaN;
         g.animals.puppetTo(d, x, z, run);
         return false;
     }
@@ -323,9 +355,21 @@ public final class K9 {
         }
     }
 
+    private void releaseHandler(Team t) {
+        if (t.handlerDuty != null && g.actor(t.handler) instanceof Npc h && h.duty == t.handlerDuty) {
+            h.duty = null;
+            h.nextThink = 0;
+        }
+        t.handlerDuty = null;
+    }
+
     void recall(Team t, String why) {
         if (t.phase == Phase.RECALL) return;
         set(t, Phase.RECALL);
+        releaseHandler(t);
+        if(g.actor(t.handler) instanceof Npc handler && handler.alive) {
+            g.ai.say(handler,t.dog.hp<t.dog.maxHp()*WITHDRAW ? "My dog's hurt! I'm pulling back!" : "Off! Heel!");
+        }
         g.state.commit("K9Recalled", t.handler, t.target, rpg.world.Places.jurisdiction(t.dog.x, t.dog.z), t.incident, why);
     }
 
@@ -339,6 +383,7 @@ public final class K9 {
         if (t.phase == Phase.RECALL) return;
         if (h.duty == null || h.duty.kind != Duty.Kind.PURSUE || Math.hypot(h.duty.x - x, h.duty.z - z) > 2.5f) {
             h.duty = new Duty(Duty.Kind.PURSUE, t.incident, x, z, 0, true, g.time + 6, t.phase == Phase.HOLD ? "taking the suspect the dog holds" : "running with the K9");
+            t.handlerDuty=h.duty;
             h.duty.within = t.phase == Phase.HOLD ? 1.1f : 3f;
             h.nextThink = 0;
         }
@@ -351,7 +396,10 @@ public final class K9 {
         return m;
     }
     public void load(java.util.Map<String, Object> m) {
-        for (Team t : teams) if (t.dog.alive) g.animals.remove(t.dog);
+        for (Team t : teams) {
+            releaseHandler(t);
+            if (t.dog.alive) g.animals.remove(t.dog);
+        }
         teams.clear(); trails.clear();
         nextLook = nextScent = g.time;
         deployed = ((Number) m.getOrDefault("deployed", 0)).longValue();

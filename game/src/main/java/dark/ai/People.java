@@ -34,6 +34,23 @@ public final class People {
         Kind(String what) { this.what = what; }
     }
 
+    // Common first names in Jacksonville's historical Police Officer roll.
+    private static final String[] FIRST = {"William","Robert","John","James","Michael","David","Donald","Thomas",
+            "Ronald","Kenneth","George","Richard","Charles","Jack","Jerry","Larry","Walter","Stephen","Joseph","Edward"};
+    private static final String[] LAST = {"Smith","Johnson","Brown","Davis","Miller","Wilson","Moore","Taylor",
+            "Jackson","Martin","Lee","Garcia","Clark","Lewis","Walker","Hall","Allen","Young","King","Wright",
+            "Murphy","Kelly","Reyes","Campbell","Anderson","Baker","Harris","Hill","Williams","Jones","Scott","Torres"};
+
+    static long identitySeed(Rpg g,long id) {
+        return g.profile==null ? id : id ^ (g.profile.populationSeed<<20);
+    }
+    static boolean officerFemale(Rpg g,long id) { return g.roll(identitySeed(g,id),7)<.10; }
+
+    static String officerName(long id, boolean female) {
+        var rng = new java.util.SplittableRandom(id);
+        return (female ? rpg.ai.Names.drawn(id,true) : FIRST[rng.nextInt(FIRST.length)]) + " " + LAST[rng.nextInt(LAST.length)];
+    }
+
     /** The names of every kind, lower case. */
     public static List<String> names() {
         List<String> l = new ArrayList<>();
@@ -70,9 +87,14 @@ public final class People {
             case MUGGER -> "Mugger"; case BERSERKER -> "Gunman";
         };
         long nid = g.state.newEntityId();
-        boolean female = g.roll(nid, 7) < 0.4;
-        Npc n = g.ai.addPerson(nid, rpg.ai.Names.drawn(nid, female), role, title, x, z, nid);
-        if (n.look.female != female) n.look = rpg.actor.Appearance.of(rpg.ai.AiSystem.group(role), nid, female);
+        boolean officer = kind == Kind.POLICE || kind == Kind.SWAT;
+        boolean female = officer ? officerFemale(g,nid) : g.roll(nid,7)<.40;
+        long seed = identitySeed(g,nid);
+        String name = kind == Kind.MAFIA ? FamilyStyle.name(seed,female)
+                : officer ? officerName(seed,female) : rpg.ai.Names.drawn(nid, female);
+        Npc n = g.ai.addPerson(nid, name, role, title, x, z, seed);
+        if (n.look.female != female) { n.look = rpg.actor.Appearance.of(rpg.ai.AiSystem.group(role), identitySeed(g,nid), female); n.fitBody(); }
+        if (kind == Kind.MAFIA) FamilyStyle.style(n.look,seed);
         int lv = level > 0 ? Math.min(99, level) : switch (kind) {
             case SWAT -> 45; case SOLDIER -> 38; case POLICE -> 30; case BERSERKER -> 28; case MAFIA -> 22; case MUGGER, HUSTLER -> 15; default -> 1;
         };

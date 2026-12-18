@@ -235,6 +235,14 @@ public final class Furniture extends WorldObject {
     @Override public List<Option> options(Rpg g, Actor a) {
         List<Option> o = new ArrayList<>();
         if (service != null) o.addAll(service.options(g, a, this));
+        if(g.city!=null && kind.failure!=null && g.wreckage!=null && g.wreckage.damaged(this)) {
+            boolean filed=g.wreckage.states.get(id).reported;
+            o.add(Option.when(!filed,"report_damage","Report damage",6,"Already reported",g.cfg.interactRange));
+            return o;
+        }
+        var activity = g.city==null ? null : dark.ai.FixtureActivity.of(this);
+        if (activity!=null) o.add(Option.when(g.city.life.scenarios.available(this,a),
+                "fixture_break",activity.label,1,"In use",g.cfg.interactRange));
         if (kind.bed() || kind == Kind.SLAB) o.add(Option.when(sleepRefusal(g, a) == null, "sleep", "Sleep", 10, sleepRefusal(g, a), g.cfg.interactRange));
         if (kind == Kind.FIREPLACE) o.add(Option.when(a.has(rpg.item.Items.LOGS, 1), "stoke", fuel > 0 ? "Put a log on the fire" : "Lay and light a fire", 9, "You need logs.", g.cfg.interactRange));
         return o;
@@ -256,6 +264,13 @@ public final class Furniture extends WorldObject {
         String why = reach(g, a, g.cfg.interactRange);
         if (why != null) return Result.no(why);
         if (service != null) { Result r = service.perform(g, a, this, action, req); if (r != null) return r; }
+        if(action.equals("report_damage") && g.city!=null)
+            return g.city.life.works.report(g,a,this,req);
+        if (action.equals("fixture_break") && g.city!=null) {
+            if(g.wreckage!=null && g.wreckage.damaged(this)) return Result.no("It needs repair.");
+            var activity=dark.ai.FixtureActivity.of(this);
+            return activity==null ? Result.no("Unavailable.") : activity.use(g,a,this,req);
+        }
         if (action.equals("stoke") && kind == Kind.FIREPLACE) return stoke(g, a, req);
         if (action.equals("sleep") && (kind.bed() || kind == Kind.SLAB)) {
             why = sleepRefusal(g, a);

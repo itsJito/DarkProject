@@ -34,7 +34,7 @@ public final class Wreckage {
         public final BitSet gone = new BitSet();
         public float[] hp;
         public int version;
-        public boolean wrecked;
+        public boolean wrecked, reported;
         public StreetDamage street;
         public float pressure() { return street==null?0:Math.min(1,street.jet/6); }
         public boolean powerCut() { return wrecked || !gone.isEmpty() || street!=null && street.stress>=.45f; }
@@ -494,6 +494,7 @@ public final class Wreckage {
             Map<String, Object> o = new HashMap<>();
             o.put("gone", s.gone.stream().mapToObj(Integer::toString).reduce((a, b) -> a + "," + b).orElse(""));
             o.put("wrecked", s.wrecked);
+            if(s.reported) o.put("reported",true);
             if(s.street!=null) {
                 o.put("stress",s.street.stress);
                 o.put("jet",s.street.jet);
@@ -524,6 +525,7 @@ public final class Wreckage {
             Object gone = o.get("gone");
             if (gone instanceof String str && !str.isEmpty()) for (String k : str.split(",")) { try { int i = Integer.parseInt(k.trim()); s.gone.set(i); s.hp[Math.min(i, s.hp.length - 1)] = 0; } catch (NumberFormatException ignored) { } }
             s.wrecked = Boolean.TRUE.equals(o.get("wrecked"));
+            s.reported = Boolean.TRUE.equals(o.get("reported"));
             if(f.kind.failure!=null && o.get("dents") instanceof List<?> dents) {
                 s.street=new StreetDamage();
                 if(o.get("stress") instanceof Number v) s.street.stress=v.floatValue();

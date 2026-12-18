@@ -365,7 +365,9 @@ public final class Apprehension {
     void contact(Case c, Npc s, Npc o) {
         c.step = Step.CONTACT; c.stepAt = g.time; contacts++;
         // everyone already on the case comes to it
-        say(o, pick(c, "Police! Stay where you are!", "Police! Don't move!", "Hey! Police - hands where I can see them!"));
+        say(o, pick(c, "Freeze!", "Police! Stay where you are!", "Police! Don't move!", "Hands where I can see them!",
+                "Hands above your head!", "Police! Let me see both hands!", "Stop right there!", "Police! Can you hear me?",
+                "Keep those hands in sight!", "Hold it! Don't reach for anything!"));
         g.state.commit("ResidentContact", o.id, s.id, DevCity.CITY, c.incident, "contact");
         note(s.name + ": contact by " + o.name);
         hold(c, s, false);
@@ -409,7 +411,7 @@ public final class Apprehension {
         } else if (r < o[0] + o[1]) {
             c.step = Step.FLEE; c.answer = "ran"; escapes++;
             say(s, pick(c, "No way!", "Not today!", "You'll have to catch me!"));
-            if (lead != null) say(lead, "Suspect running! In pursuit!");
+            if (lead != null) say(lead, pick(c,"Suspect running! In pursuit!", "Stop! Police!", "We've got a runner!", "Dispatch, foot pursuit!", "Stop running!"));
             away(s, c);
         } else {
             c.step = Step.FIGHT; c.answer = "fought"; fights++;
@@ -444,7 +446,7 @@ public final class Apprehension {
         // (briskly from afar - a suspect who has given up is not left standing - and a walk for the last few steps in)
         go(lead, c, side[0], side[1], lead.distTo(s) > 6, "taking a suspect into custody");
         if (lead.distTo(s) < catchReach + 0.4f && g.time - c.stepAt > 1) {
-            say(lead, pick(c, "You're under arrest.", "Turn around. Hands behind your back.", "You're coming with me."));
+            say(lead, pick(c, "You're under arrest.", "Turn around. Hands behind your back.", "You're coming with me.", "Keep your hands still. Do you understand?", "Turn around slowly for me.", "Easy. Can you put your hands behind your back?"));
             arrest(c, s, lead, "surrendered");
         } else if (g.time - c.stepAt > 40) { c.step = Step.FLEE; c.stepAt = g.time; away(s, c); }
     }

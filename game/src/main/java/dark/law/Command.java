@@ -20,7 +20,7 @@ public final class Command {
         /** Patrol: slow and careful; they do not force a locked door, they call for tactical. */
         PATROL(false, false, 5, true, "Nobody in here.", "Police! Anyone inside? Come out with your hands where I can see them!", "Door's locked. We need tactical up here."),
         /** SWAT: a deliberate dynamic entry, the door breached by ram or shotgun, two to a room, one on rear security. */
-        SWAT(true, true, 1.5, true, "Clear!", "Police! Search warrant!", "Breaching!"),
+        SWAT(true, true, 1.5, true, "Clear!", "Tactical team! Open the door and show me your hands!", "Breaching!"),
         /** Military: no warning, an explosive charge on a barred door, fast clearing, security posted when done. */
         MILITARY(true, true, 0, false, "Room clear.", null, "Charge set! Fire in the hole!");
 

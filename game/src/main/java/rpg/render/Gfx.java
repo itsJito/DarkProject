@@ -1730,6 +1730,12 @@ public final class Gfx implements AutoCloseable {
         m.set(body).translate(jx * vs, jy * vs, jz * vs).rotateX(swing).translate(0, -f.kneeAt * vs, 0).rotateX(knee).scale(k, k, k);
         int[] mm = partMesh(injuredPart(drawnAnimal, lo, which));
         put(mm[1], 0, 1, 1, 1, 0, 1, 0.9f, 0);
+        if(f.paw!=null && drawnAnimal.dogPose && drawnAnimal.lieT<.1f && drawnAnimal.alive) {
+            m.set(body).translate(jx*vs,jy*vs,jz*vs).rotateX(swing).translate(0,-f.kneeAt*vs,0)
+                    .rotateX(knee).translate(0,-(f.legH-f.kneeAt)*vs,0)
+                    .rotateX(-swing-knee-drawnAnimal.dogPitch).scale(k,k,k);
+            put(partMesh(f.paw)[1],0,1,1,1,0,1,0.9f,0);
+        }
     }
 
     /**
@@ -1881,15 +1887,15 @@ public final class Gfx implements AutoCloseable {
             cadence = switch (hg) { case 1 -> speed / (legLen * 2.3f); case 2 -> speed / (legLen * 3.1f); default -> Math.min(3.6f, speed / (legLen * (hunter ? 4.4f : 3.6f))); };
         }
         boolean cat = sp == Species.CAT;
-        boolean paws = (cat || sp == Species.DOG) && !dead && hg < 4 && a.grounded
+        boolean paws = (cat && hg < 4 || sp == Species.DOG) && !dead && a.grounded
                 && a.swimMode == 0 && !a.cs.busy() && !a.rearing;
         float trot = Math.clamp((speed / (sp.walk * baby) - 1.05f) / .65f, 0, 1);
-        if (paws) cadence = speed / (legM * PawGait.stride(cat,trot));
+        if (paws && cat) cadence = speed / (legM * PawGait.stride(true,trot));
         // (0.3.6, gamefixes: a horse backing up moonwalked) going backwards the stride runs backwards: each hoof is set
         // down behind and swept forward under the body, the cycle turned round, rather than the forward walk's
         float along = -(a.vx * (float) Math.sin(a.yaw) + a.vz * (float) Math.cos(a.yaw));
         boolean backing = speed > 0.06f && along < -0.5f * speed;
-        if (speed > 0.06f) a.gait += (backing ? -1 : 1) * cadence * (float) Math.PI * 2 * dt;
+        if (speed > 0.06f && sp!=Species.DOG) a.gait += (backing ? -1 : 1) * cadence * (float) Math.PI * 2 * dt;
         a.amp += (wantAmp - a.amp) * Math.min(1, dt * 8);
         float lieWant = dead ? 1 : a.atRest && speed < 0.2f ? 1 : 0;
         a.lieT += (lieWant - a.lieT) * Math.min(1, dt * (dead ? 6 : 2.2f));
@@ -1941,6 +1947,10 @@ public final class Gfx implements AutoCloseable {
             bob = 0;
             reachDrop = 1 + f.legH * (.038f + pawWeight * (.105f +
                     (cat ? .009f : .021f) * (float)Math.cos(2*ph)));
+        }
+        if(paws && !cat && a.dogPose) {
+            reachDrop=1+a.dogDrop;
+            gaitPitch=a.dogPitch;
         }
         float standY = f.bodyY - crouch * 1.2f + bob - reachDrop;
         float lyingY = dead ? f.bw * 0.5f : f.bird ? f.bh * 0.45f : f.bh * 0.5f;
@@ -2083,7 +2093,8 @@ public final class Gfx implements AutoCloseable {
                 float kfl = -flex(ph + off[0] * tau) * lift, kfr = -flex(ph + off[1] * tau) * lift;
                 float kbl = flex(ph + off[2] * tau) * lift * 0.85f, kbr = flex(ph + off[3] * tau) * lift * 0.85f;
                 if (paws) {
-                    for (int leg=0; leg<4; leg++)
+                    if(!cat && a.dogPose) System.arraycopy(a.dogLegs,0,pawAngles,0,8);
+                    else for (int leg=0; leg<4; leg++)
                         PawGait.solve(pawAngles,leg,cat,ph/(2*(float)Math.PI),trot,
                                 f.legH,f.kneeAt,reachDrop-1,pawWeight);
                     fl = pawAngles[0]*(1-fold)+1.45f*fold; kfl=pawAngles[1];
