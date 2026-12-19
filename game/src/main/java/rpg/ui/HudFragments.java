@@ -600,6 +600,54 @@ final class HudFragments {
             }
             return textLines;
         }
+        private void board(Ui2D ui,Dialog d,float x,float y) {
+            var p=d.market;
+            float w=width(), h=height(), rail=Math.min(218,w*.32f);
+            int accent=p.sale()?0xFFFFB466:0xFF79E2BC;
+            int white=0xFFF6F7EF, muted=0xFFA5B5C4;
+            ui.rect(x+5,y+7,w,h,0x55000000);
+            ui.rect(x,y,w,h,0xFA101820);
+            ui.rect(x,y,rail,h,p.sale()?0xFF302422:0xFF12312F);
+            ui.rect(x,y,w,3,accent);
+            ui.text(p.sale()?"02   /   SELL":"01   /   BUY",x+16,y+18,13,accent);
+            fit(ui,d.speaker,x+16,y+44,rail-30,17,white);
+            float size=Math.min(rail-52,h-148);
+            if(p.sample()!=null) hud.itemIcon(ui,p.sample(),x+(rail-size)/2,y+78,size,size,1);
+            else if(p.deadline()>0) {
+                float sx=x+(rail-size)/2;
+                ui.border(sx,y+78,size,size,1,0x88FFB466);
+                ui.centered("+",x+rail/2,y+78+size/2-24,24,accent);
+                ui.centered("EMPTY TRAY",x+rail/2,y+78+size/2+6,11,muted);
+            }
+            else {
+                ui.flush();
+                if(hud.g.actor(d.npc) instanceof Npc n)
+                    hud.gfx.portrait(n,x+(rail-size)/2,y+72,size,size,hud.now,ui.alpha);
+            }
+            fit(ui,p.metric(),x+16,y+h-53,rail-30,12,muted);
+            fit(ui,p.balance(),x+16,y+h-31,rail-30,13,accent);
+            float left=x+rail+18, span=w-rail-36;
+            fit(ui,p.heading(),left,y+16,span-85,24,white);
+            fit(ui,p.detail(),left,y+53,span,14,muted);
+            if(p.deadline()>0) {
+                float remain=Math.max(0,(float)(p.deadline()-hud.g.time));
+                ui.text((int)Math.ceil(remain)+" s",x+w-75,y+19,19,remain<6?0xFFFF7867:accent);
+                ui.rect(left,y+77,span*remain/30,3,accent);
+            } else ui.rect(left,y+77,span,1,0xFF39454E);
+            float step=Math.min(37,(h-113)/d.choices.size());
+            for(int i=0;i<d.choices.size();i++) {
+                float ry=y+87+i*step;
+                boolean hot=live && ui.hover(left,ry,span,step-3);
+                ui.rect(left,ry,span,step-3,hot?accent:i%2==0?0xFF24313C:0xFF1B2731);
+                ui.text(""+(i+1),left+11,ry+(step-18)/2,13,hot?0xFF17212A:accent);
+                fit(ui,d.choices.get(i).label(),left+37,ry+(step-19)/2,span-45,14,hot?0xFF101820:white);
+                if(live && ui.clicked(left,ry,span,step-3)) { hud.choose(i); return; }
+            }
+            ui.text("ESC   /   Leave",left,y+h-21,11,muted);
+        }
+        private void fit(Ui2D ui,String text,float x,float y,float width,float size,int color) {
+            ui.text(text,x,y,Math.min(size,size*width/Math.max(1,ui.width(text,size))),color);
+        }
         private float choiceHeight(int i) { return choiceLines.get(i).size() * CHOICE_LINE + 6; }
         DialogueCard(Hud h) { super("dialogue"); fadeIn = 0.12f; fadeOut = 0.15f; }
         @Override protected boolean active() { return hud.dialog != null && !hud.dialog.pauseMenu && hud.dialog.offer == null; }
@@ -607,6 +655,7 @@ final class HudFragments {
         @Override public float height() {
             Dialog d = hud.dialog;
             if (d == null || hud.ui == null) return 200;
+            if(d.market!=null) return Math.min(hud.h-70,Math.max(260,128+d.choices.size()*37));
             int rows = Math.min(ROWS, lines(d).size());
             float replies = 0;
             for (int i = 0; i < Math.min(8, d.choices.size()); i++) replies += choiceHeight(i);
@@ -615,6 +664,7 @@ final class HudFragments {
         @Override public void draw(Ui2D ui, float x, float y) {
             Dialog d = hud.dialog;
             if (d == null || d.pauseMenu || d.offer != null) return;
+            if(d.market!=null) { board(ui,d,(hud.w-width())/2,(hud.h-height())/2); return; }
             float cw = width(), ch = height();
             ui.rectTex(ui.parchment, x, y, cw, ch, 0, 0, cw / 128, ch / 128, 0xFFFFFFFF);
             ui.border(x, y, cw, ch, 1, 0xFF85714D);

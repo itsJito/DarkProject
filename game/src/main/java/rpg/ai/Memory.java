@@ -44,7 +44,7 @@ public final class Memory {
         String jur=Objects.toString(jurisdiction,"");
         return kind+":"+subject+":"+victim+":"+Double.toHexString(minutes)+":"+jur.length()+":"+jur+":"+detail;
     }
-    public boolean crime() { return switch (kind) { case "BRANDISHING", "OBSTRUCTION", "THEFT", "ASSAULT", "ARMED_ASSAULT", "MURDER", "LOCKPICKING", "VANDALISM", "LIVESTOCK", "TRESPASS", "ARSON", "DISORDERLY", "BRIBERY" -> true; default -> false; }; }
+    public boolean crime() { return switch (kind) { case "DEALING", "POSSESSION", "BRANDISHING", "OBSTRUCTION", "THEFT", "ASSAULT", "ARMED_ASSAULT", "MURDER", "LOCKPICKING", "VANDALISM", "LIVESTOCK", "TRESPASS", "ARSON", "DISORDERLY", "BRIBERY" -> true; default -> false; }; }
 
     /** Stable incident identity; old saves/deeds without event ids keep their original time and details. */
     public boolean sameIncident(Memory other) {

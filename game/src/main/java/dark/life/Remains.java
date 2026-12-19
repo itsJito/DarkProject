@@ -99,6 +99,14 @@ public final class Remains {
         if (c != null && c.decay != stage) { c.decay = stage; g.state.commit("BodyDecayed", 0, b.npc, DevCity.CITY, 0, d.name + " is " + STAGES[stage]); }
         boolean handled = b.phase == Phase.BAGGING || b.phase == Phase.CARRYING || b.phase == Phase.CREMATING;
         if (!handled && g.state.minutes - b.diedAt >= GONE_MINUTES) { remove(d, c); release(b); b.phase = Phase.GONE; decomposed++; g.state.commit("BodyDecomposed", 0, b.npc, DevCity.CITY, 0, d.name + " has decomposed"); return; }
+        if((b.phase==Phase.ASSIGNED || b.phase==Phase.BAGGING || b.phase==Phase.REPORTED) && city.recovery.hot(d)) {
+            if(b.unit!=0) {
+                Npc medic=unit(b);
+                if(medic!=null) g.ai.say(medic,"Shots nearby. Wait for clearance.");
+                unassign(b);
+            }
+            return;
+        }
         switch (b.phase) {
             case LYING -> {
                 if ((tick & 15) != 0) return;
@@ -138,7 +146,8 @@ public final class Remains {
                 if (Double.isNaN(b.sceneArrival)) b.sceneArrival = g.time;
                 if (scene(d) && g.time - b.sceneArrival < SCENE_WAIT) return;
                 b.phase = Phase.BAGGING; b.phaseAt = g.time;
-                g.ai.say(u, "Let's get this one bagged.");
+                g.ai.say(u, stage>0?"No signs of life. Starting recovery.":
+                    city.recovery.dead.contains(d.id)?"Injuries are unsurvivable. Confirming death.":"No pulse. Begin recovery.");
                 u.lookAt = d.id; u.lookUntil = g.time + BAG_SECONDS;
             }
             case BAGGING -> {

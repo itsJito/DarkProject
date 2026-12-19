@@ -118,6 +118,7 @@ public final class Animal extends Actor implements Interactable {
     public final float[] dogLegs=new float[8];
     public float dogDrop, dogPitch;
     public boolean dogPose;
+    public float dogClock;
     public float gait, headPitch, tailWag, lieT, amp, headYaw, flap;
     public double lastSound = -99;
     /** (0.5.1) When a dog last barked at a stranger (AnimalMind.bark), and when it began. */

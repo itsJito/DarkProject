@@ -649,6 +649,187 @@ final class CityChecksV12 {
     }
 
     // ------------------------------------------------------------------ A39 atomic trading
+    static void drugHandling() {
+        t.section("Drug handling and interruption");
+        var player=g.player;
+        quiet(player.x,player.z);
+        float[] spot=CityChecks005.clearSpot(player.x,player.z,3,3);
+        g.teleport(player,spot[0],DevCity.FLOOR,spot[1]);
+        player.yaw=0;
+        g.reviewCam=new float[]{player.x+.95f,player.y+1.65f,player.z-1.1f,player.x,player.y+1.35f,player.z};
+        for(var c:m().commodities.values()) {
+            var lot=dark.econ.Drug.lot(c.def(),3,"mafia");
+            int prior=player.count(c.def());
+            t.need(c.name()+" fits",player.inv.add(lot));
+            g.state.mint(c.def(),3);
+            int slot=-1;
+            for(int i=0;i<player.inv.size();i++) if(lot.sameKind(player.inv.get(i))) { slot=i; break; }
+            if(slot<0) continue;
+            var stack=player.inv.get(slot);
+            var start=g.items.perform(player,player.inv,slot,"use_drug");
+            t.need(c.name()+" begins use",!start.rejected() && player.drugAction!=null);
+            if(player.drugAction==null) continue;
+            player.drugAction.tick(g,player,.21f);
+            player.reacting=true;
+            player.drugAction.tick(g,player,.05f);
+            player.reacting=false;
+            t.need(c.name()+" interrupted intact",player.drugAction==null && player.count(c.def())==prior+3);
+            for(String command:List.of("wrap","wrap","use_drug")) {
+                boolean loose=dark.econ.Drug.loose(stack);
+                g.items.perform(player,player.inv,slot,command);
+                for(int frame=1;frame<=240 && player.drugAction!=null;frame++) {
+                    player.drugAction.tick(g,player,1/60f);
+                    if(command.equals("use_drug") && player.drugAction!=null &&
+                        frame==Math.round(player.drugAction.duration*39)) t.shot("use-"+c.name());
+                    if(command.equals("wrap") && frame==52 && !loose) t.shot("open-"+c.name());
+                }
+                if(command.equals("wrap")) t.need(c.name()+" changed wrap",loose!=dark.econ.Drug.loose(stack));
+            }
+            if(player.smoking!=null) {
+                t.need("rolled prop",player.smoking.rolled);
+                t.need("rolling alone leaves perception clear",player.intoxication==null);
+                dark.life.Smoking.tick(g,player,1.3f,true);
+                player.smoking.discarding=true;
+                dark.life.Smoking.tick(g,player,1,false);
+            }
+            var effect=player.intoxication;
+            t.need(c.name()+" use activates matching profile",effect!=null && effect.drug==dark.econ.Drug.of(c.def()));
+            if(effect!=null) {
+                dark.life.Intoxication.tick(player,2);
+                t.need(c.name()+" first use keeps hands free",effect.excess()==0);
+                dark.life.Intoxication.apply(player,effect.drug);
+                dark.life.Intoxication.tick(player,2);
+                t.need(c.name()+" repeated exposure gesture",effect.excess()>.5f);
+                t.shot("effect-"+c.name());
+                dark.life.Intoxication.tick(player,130);
+                t.need(c.name()+" clears",player.intoxication==null);
+            }
+            t.need(c.name()+" consumed once",player.count(c.def())==prior+2);
+            player.inv.take(slot,2);
+            g.state.burn(c.def(),2);
+        }
+        g.reviewCam=null;
+        CityChecks.restoreWitnesses();
+    }
+
+    static void marketNeighbours() {
+        t.section("Civilian memories, confidants and gossip");
+        var p=g.player;
+        var witness=CityChecks.npc("omar");
+        var listener=CityChecks.npc("grace");
+        float[] spot=CityChecks005.clearSpot(p.x,p.z,4,4);
+        g.teleport(p,spot[0],DevCity.FLOOR,spot[1]);
+        quiet(p.x,p.z,witness.id,listener.id);
+        g.teleport(witness,p.x+2,p.y,p.z);
+        g.teleport(listener,p.x+3,p.y,p.z);
+        t.frames(3);
+        witness.yaw=witness.wantYaw=(float)Math.PI/2;
+        listener.yaw=listener.wantYaw=-(float)Math.PI/2;
+        long id=g.state.newRequestId();
+        g.law.crime(p,"POSSESSION",0,50,null,id);
+        var incident=last();
+        var seen=witness.memories.stream().filter(m->m.eventId==incident.id).findFirst().orElse(null);
+        t.need("resident saw the action",seen!=null && seen.witnessed());
+        t.need("bystander facing away missed it",listener.memories.stream().noneMatch(m->m.eventId==incident.id));
+        if(seen!=null) {
+            boolean told=g.ai.rumors.tell(witness,listener,seen,false);
+            var heard=dark.ai.MarketWitness.recent(g,listener);
+            t.need("a nearby conversation carries a weaker account without creating testimony",
+                told && heard!=null && heard.eventId==seen.eventId && !heard.pendingReport() && heard.confidence<seen.confidence);
+            t.need("no second copy passes to the same listener",!g.ai.rumors.tell(witness,listener,seen,false));
+        }
+        c.relations.nudge(witness.id,c.me,.8f,"test friendship");
+        g.law.crime(p,"POSSESSION",0,50,null,g.state.newRequestId());
+        var privateAccount=dark.ai.MarketWitness.recent(g,witness);
+        t.need("friend remembers but keeps confidence",privateAccount!=null && privateAccount.withheld
+            && !privateAccount.pendingReport() && !g.ai.rumors.tell(witness,listener,privateAccount,false));
+        CityChecks.restoreWitnesses();
+    }
+
+    static void drugPolice() {
+        t.section("Visible possession and police observation");
+        var p=g.player;
+        float[] spot=CityChecks005.clearSpot(p.x,p.z,5,5);
+        g.teleport(p,spot[0],DevCity.FLOOR,spot[1]);
+        p.yaw=0;
+        quiet(p.x,p.z,Residents.id("officer"));
+        var officer=officerInView("officer");
+        for(var c:m().commodities.values()) {
+            int before=e().incidents.size();
+            var lot=dark.econ.Drug.lot(c.def(),3,"mafia");
+            t.need("inventory accepts "+c.name(),p.inv.add(lot));
+            g.state.mint(c.def(),3);
+            int slot=-1;
+            for(int i=0;i<p.inv.size();i++) if(lot.sameKind(p.inv.get(i))) { slot=i; break; }
+            if(slot<0) continue;
+            g.items.perform(p,p.inv,slot,"examine");
+            t.need("inspection private "+c.name(),e().incidents.size()==before);
+            g.items.perform(p,p.inv,slot,"wrap");
+            if(p.drugAction!=null) p.drugAction.tick(g,p,1);
+            var incident=last();
+            t.need("officer observes "+c.name(),e().incidents.size()==before+1 && incident.kind.equals("POSSESSION")
+                && incident.discovered && officer.memories.stream().anyMatch(mm->mm.eventId==incident.id && mm.reported));
+            t.need("aggregate fine "+c.name(),incident!=null && incident.commodityFine==dark.econ.Drug.of(c.def()).fine*2);
+            if(p.drugAction!=null) p.drugAction.tick(g,p,3);
+            p.inv.take(slot,3);
+            g.state.burn(c.def(),3);
+        }
+        CityChecks.restoreWitnesses();
+    }
+
+    static void marketOrders() {
+        t.section("Order lifecycle");
+        atDealer(kip());
+        quiet(g.player.x,g.player.z,Residents.id("contact"));
+        kip().discovered=true;
+        CityChecks.drain(Money.pocket(c.me));
+        CityChecks.fixture(Money.pocket(c.me),500);
+        var board=new MarketBoard(g,c,kip(),c.services);
+        long purchases=m().purchases;
+        board.browse(false);
+        g.ui.choose(0); g.ui.choose(0);
+        t.need("review holds the price without a debit",CityChecks.pocket()==500 && m().purchases==purchases);
+        g.ui.choose(0);
+        t.need("purchase hands the actual lot to the buyer",m().purchases==purchases+1 && g.player.receivedLot!=null);
+        long cash=CityChecks.pocket(),orders=m().orders;
+        int stock=m().carried("package_a");
+        board.browse(true); g.ui.choose(0);
+        double now=g.time;
+        g.time+=31;
+        g.ui.choose(0);
+        g.time=now;
+        t.need("expired tray keeps cash and stock",m().orders==orders && m().carried("package_a")==stock && CityChecks.pocket()==cash);
+        board.browse(true); g.ui.choose(0);
+        for(int i=0;i<5 && g.ui.dialog!=null && g.ui.dialog.market!=null && g.ui.dialog.market.deadline()>0;i++) g.ui.choose(0);
+        t.need("tray holds stock until final confirmation",m().carried("package_a")==stock && CityChecks.pocket()==cash);
+        var dealer=m().npc(kip());
+        float trust=c.relations.of(dealer.id,c.me);
+        g.ui.choose(0);
+        t.need("customer receives the lot and records the order",m().orders==orders+1 && CityChecks.pocket()>cash
+            && dealer.receivedLot!=null && m().carried("package_a")<stock);
+        t.need("order earns trust",c.relations.of(dealer.id,c.me)>trust);
+        CityChecks.close();
+        CityChecks.restoreWitnesses();
+    }
+
+    static void marketViews() {
+        t.section("Market panels");
+        atDealer(kip());
+        kip().discovered=true;
+        c.services.trade(kip());
+        for(int frame=0;frame<12;frame++) t.draw(); t.shot("market-buy");
+        t.need("supplier board opens",g.ui.dialog!=null && g.ui.dialog.market!=null);
+        if(g.ui.dialog==null) return;
+        g.ui.choose(0); for(int frame=0;frame<12;frame++) t.draw(); t.shot("market-packages");
+        CityChecks.close();
+        new MarketBoard(g,c,kip(),c.services).browse(true);
+        for(int frame=0;frame<12;frame++) t.draw(); t.shot("market-orders");
+        if(g.ui.dialog!=null && m().carried("package_a")>0) {
+            g.ui.choose(0); for(int frame=0;frame<12;frame++) t.draw(); t.shot("market-tray");
+        }
+        CityChecks.close();
+    }
+
     static void a39trading() {
         t.section("A39 Atomic trading");
         atDealer(kip());
@@ -661,7 +842,7 @@ final class CityChecksV12 {
         long pk = CityChecks.pocket(), dc = c.ledger.balance(kip().account()); int st = m().stock(kip(), "package_a"), cr = m().carried("package_a");
         var r = m().buy(kip(), q.id, 2, g.state.newRequestId());
         if (!r.ok()) System.out.println("    purchase refused: " + r.message());
-        t.need("a purchase: money and units move together (cash under $1,000)", r.ok() && CityChecks.pocket() == pk - 2 * q.buy && c.ledger.balance(kip().account()) == dc + 2 * q.buy && m().stock(kip(), "package_a") == st - 2 && m().carried("package_a") == cr + 2);
+        t.need("a purchase: money and units move together (cash under $1,000)", r.ok() && CityChecks.pocket() == pk - m().total(q,2,true,0) && c.ledger.balance(kip().account()) == dc + m().total(q,2,true,0) && m().stock(kip(), "package_a") == st - 2 && m().carried("package_a") == cr + 2);
         long req = g.state.newRequestId();
         var ok = m().buy(kip(), q.id, 1, req);
         long pk2 = CityChecks.pocket(); int st2 = m().stock(kip(), "package_a");
@@ -669,10 +850,12 @@ final class CityChecksV12 {
         t.need("a replayed request changes nothing", ok.ok() && !replay.ok() && CityChecks.pocket() == pk2 && m().stock(kip(), "package_a") == st2);
         var zero = m().buy(kip(), q.id, 0, g.state.newRequestId());
         t.need("an invalid quantity is rejected without mutation", !zero.ok() && CityChecks.pocket() == pk2);
-        var over = m().buy(kip(), q.id, m().capacityNow() + 5, g.state.newRequestId());
+        var over = m().buy(kip(), q.id, m().stock(kip(),"package_a")+1, g.state.newRequestId());
         t.need("a quantity over capacity or stock is rejected, the permitted amount shown", !over.ok() && over.permitted() >= 0 && CityChecks.pocket() == pk2);
-        g.advanceTime(m().capacityNow() + 35, "the test lets the quote go stale");
+        double now=g.state.minutes;
+        g.state.minutes=q.expires;
         var stale = m().buy(kip(), q.id, 1, g.state.newRequestId());
+        g.state.minutes=now;
         t.need("a stale quote is refused (a fresh one must be asked for), nothing moves", !stale.ok() && stale.message().contains("expired") && CityChecks.pocket() == pk2 && m().stock(kip(), "package_a") == st2);
         atDealer(kip());
         var q2 = m().quote(kip(), "package_a");
@@ -711,8 +894,11 @@ final class CityChecksV12 {
         t.need("packages stored in the safehouse locker, the cost basis carried with them", r == null && m().stored("package_a") == stored + 2 && m().carried("package_a") == carried - 2 && Math.abs(m().basisStored.get("package_a") - basis) < 1e-6);
         atDealer(kip());
         CityChecks.fixture(Money.pocket(c.me), 400);
-        String up = m().buyUpgrade(kip());
-        t.need("the capacity upgrade is bought once (12 -> 20) and persists", up == null && m().capacityNow() == 20 && m().buyUpgrade(kip()) != null);
+        var grid=new rpg.item.Inventory(2,2);
+        var pills=m().commodities.get("package_b").def();
+        t.need("a bulk package grows to a case and refuses overflow without loss",grid.add(new ItemStack(pills,20))
+            && grid.freeSlots()==2 && grid.add(new ItemStack(pills,20)) && grid.freeSlots()==0
+            && !grid.add(new ItemStack(pills,1)) && grid.count(pills)==40);
         // a second home made safehouse: the stored packages stay where they are
         var other = c.leases.leasedBy(c.me).stream().filter(x -> x.residential && x != c.leases.validSafehouse()).findFirst().orElse(null);
         int inOld = m().stored("package_a");

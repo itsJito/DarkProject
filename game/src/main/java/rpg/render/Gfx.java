@@ -1372,7 +1372,7 @@ public final class Gfx implements AutoCloseable {
         propBase.translate(.32f*fly,.065f+fly*(.9f-4.905f*fly),-.085f*lift-1.8f*fly)
                 .rotateX(-1.44f*lift+fly*12);
         float len=.137f-.095f*s.inhaled/dark.life.Smoking.BURN;
-        detail(0,.008f,0,.019f,.046f,.019f,0xBD783E);
+        detail(0,.008f,0,.019f,.046f,.019f,s.rolled?0xE6D3B0:0xBD783E);
         detail(0,.031f+len*.5f,0,.017f,len,.017f,0xF0EFE4);
         if(t>1.68f) detail(0,.032f+len,0,.019f,.014f,.019f,s.pulling?0xFF5B18:0x995235);
     }
@@ -1905,7 +1905,7 @@ public final class Gfx implements AutoCloseable {
         float yawWant = 0;
         if (a.faceThreat) yawWant = Math.max(-0.9f, Math.min(0.9f, Actor.wrap((float) Math.atan2(-(a.threatX - a.x), -(a.threatZ - a.z)) - a.yaw)));
         else if (!a.headDown && speed < 0.1f) yawWant = 0.35f * (float) Math.sin(time * 0.31 + a.id * 1.7);
-        if (!dead) {
+        if (!dead && sp!=Species.DOG) {
             a.headPitch += (headWant - a.headPitch) * Math.min(1, dt * 5);
             a.headYaw += (yawWant - a.headYaw) * Math.min(1, dt * 4);
         }
@@ -1949,13 +1949,14 @@ public final class Gfx implements AutoCloseable {
                     (cat ? .009f : .021f) * (float)Math.cos(2*ph)));
         }
         if(paws && !cat && a.dogPose) {
+            bob=0;
             reachDrop=1+a.dogDrop;
             gaitPitch=a.dogPitch;
         }
         float standY = f.bodyY - crouch * 1.2f + bob - reachDrop;
         float lyingY = dead ? f.bw * 0.5f : f.bird ? f.bh * 0.45f : f.bh * 0.5f;
         float y = standY + (lyingY - standY) * lie;
-        if (a.goal == rpg.animal.Animal.Goal.GROOM && !dead) { a.headYaw = 0.6f * (float) Math.sin(time * 7); a.headPitch = 0.35f + 0.12f * (float) Math.sin(time * 14); }
+        if (sp!=Species.DOG && a.goal == rpg.animal.Animal.Goal.GROOM && !dead) { a.headYaw = 0.6f * (float) Math.sin(time * 7); a.headPitch = 0.35f + 0.12f * (float) Math.sin(time * 14); }
         float pitch = (f.bird ? 0.05f * (float) Math.sin(ph * 2) * amp : horseLike || quad ? gaitPitch : running ? 0.08f * (float) Math.sin(ph) : 0) - crouch * 0.08f + lunge * 0.12f;
         // (0.4.0) the hunter's strike: down on its haunches through the wind-up, nose low, then up and on through the spring
         if (hunter && !dead) pitch += -0.14f * crouch + (sp == Species.BROWN_BEAR ? 0 : 0.22f * lunge);
@@ -2137,7 +2138,7 @@ public final class Gfx implements AutoCloseable {
             limb(rpg.combat.Gore.Part.LEG_L, f.legBack, vs, -f.legB[0], f.legB[1], f.legB[2], bl, 0, 0);
             limb(rpg.combat.Gore.Part.LEG_R, f.legBack, vs, f.legB[0], f.legB[1], f.legB[2], br, 0, 0);
             }
-            float headP = a.headPitch + (rear > 0 ? -0.4f * rear : 0) - lie * (dead ? 0.1f : 0.25f) + (float) Math.sin(ph * 2) * 0.05f * amp;
+            float headP = sp==Species.DOG && a.dogPose ? a.headPitch : a.headPitch + (rear > 0 ? -0.4f * rear : 0) - lie * (dead ? 0.1f : 0.25f) + (float) Math.sin(ph * 2) * 0.05f * amp;
             // (0.4.0) a hunter at the gallop carries its head low and level; striking, the head goes down and back in the
             // wind-up and drives up and forward into the bite, a hard shake of it as the jaws close (the Dire Wolf's
             // savage); a blow jerks the head away from it
@@ -2371,7 +2372,8 @@ public final class Gfx implements AutoCloseable {
                 if (elapsed >= Actor.Reach.CASH.contact && elapsed < Actor.Reach.CASH.end - 0.052f) {
                     float fold = Math.clamp((float)(elapsed - Actor.Reach.CASH.release) * 5, 0, 1);
                     m.identity().translate(grip[0], grip[1], grip[2]).rotateY(yaw).rotateX(0.12f - 1.13f * fold);
-                    drawLayers("cash:lift", Props::heldCash);
+                    if(a.receivedLot==null) drawLayers("cash:lift", Props::heldCash);
+                    else drawItem(DrugModels.look(a.receivedLot),0);
                 }
             }
             if (holds != null && a.carryBody == 0 && clock - a.throwAt >= 0.45 && !(a instanceof Npc n && n.goal == Brain.Goal.AID && clock < n.lootUntil)) {
@@ -2397,6 +2399,26 @@ public final class Gfx implements AutoCloseable {
                 if (holds.family == Family.TORCH) torchFlame(a, grip, dir);
             }
             if (holds==null && a.smoking!=null) smokingProp(a,k,grip,yaw);
+            if (holds==null && a.drugAction!=null) {
+                var action=a.drugAction;
+                float phase=action.phase();
+                if(phase>.14f && phase<.87f) {
+                    propBase.identity().translate(grip[0],grip[1],grip[2]).rotateY(yaw);
+                    if(k==1 && (!action.use || phase<.43f)) {
+                        m.set(propBase).rotateX(-.4f);
+                        drawItem(DrugModels.look(!action.use && phase>=.72f?action.after:action.before),0);
+                    } else if(k==0 && action.use && phase>.32f && phase<.72f) {
+                        if(action.drug==dark.econ.Drug.WEED && phase>.46f) {
+                            propBase.translate(0,.045f,-.035f).rotateZ(1.52f);
+                            detail(0,0,0,.026f,.14f,.026f,0xEFE2BE);
+                            detail(0,.07f,0,.021f,.012f,.021f,0x61753D);
+                        } else {
+                            m.set(propBase).translate(0,.046f,-.025f).scale(.67f,.67f,.67f);
+                            drawItem(DrugModels.look(action.single),0);
+                        }
+                    }
+                }
+            }
             if (k==0 && holds==null && a instanceof Npc guest && guest.leisureBlend>.35f) {
                 switch(guest.leisure) {
                     case READ, MAP -> paperProp(guest,grip,world(rig.hand[1]),yaw);
@@ -3512,7 +3534,7 @@ public final class Gfx implements AutoCloseable {
             }
         } else if (o instanceof GroundItem gi) {
             // the item's own model on the ground: long things lie down, the rest stand on their base
-            ItemDef d = gi.stack.def;
+            ItemDef d = DrugModels.look(gi.stack);
             ItemModels.Model md = ItemModels.of(d);
             int[] bb = itemBounds(md);
             float v = ItemModels.VOX, cx = (bb[0] + bb[3]) / 2f, cy = (bb[1] + bb[4]) / 2f, cz = (bb[2] + bb[5]) / 2f;

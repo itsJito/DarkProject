@@ -22,6 +22,48 @@ import static dark.CityChecks.t;
 final class CityChecksQa {
     private CityChecksQa() {}
 
+    static void salonViews() {
+        t.section("Salon portraits");
+        var old=g.player.look;
+        try {
+            g.player.look=rpg.actor.Appearance.henric();
+            t.shotUi("salon-18",ui->{
+                for(int i=0;i<32;i++) {
+                    var look=g.player.look;
+                    look.hair=i<16?i:1;
+                    look.beard=i<16?0:i-16;
+                    look.hairColor=look.beardColor=3;
+                    t.gfx.portrait(g.player,200*(i%8),220*(i/8),200,210,0,1);
+                }
+            });
+        } finally {g.player.look=old;}
+    }
+
+    static void custodyLooks() {
+        t.section("Custody clothing");
+        var n=CityChecks.npc("omar");
+        var w=c.wardrobe;
+        var old=w.people.get(n.id).values().stream().map(a->a.sku).sorted().toList();
+        w.bookResident(n);
+        t.need("inmate uniform",n.look.top==21);
+        w.load(w.save());
+        w.releaseResident(n);
+        t.need("civilian clothes after reload",!old.isEmpty() &&
+                old.equals(w.people.get(n.id).values().stream().map(a->a.sku).sorted().toList()));
+        w.takeOutfit(n);
+        w.bookPlayer();
+        w.recall("INMATE");
+        t.need("confiscated clothing stays in evidence",!w.wearingTaken());
+    }
+
+    static void drugGrant() {
+        t.section("Developer drug grants");
+        g.ui.console.run("unlockall drugs",false);
+        g.ui.console.run("unlockall drugs",false);
+        for(var line:c.market.commodities.values())
+            t.need("one package after two grants "+line.name(),g.player.count(line.def())==1);
+    }
+
     static void lootQa() {
         t.section("QA: locker grants and separate loot actions");
         g.ui.console.run("unlockall weapons",false);
@@ -31,6 +73,13 @@ final class CityChecksQa {
                 || c.loadout.carried().stream().anyMatch(s->s.def.id.equals(m.id()) && c.loadout.owns(c.me,s))));
         t.need("locker top-up is idempotent",c.loadout.devStock()==0);
         g.ui.console.run("unlockall clothes",false);
+        var collection=c.wardrobe.shop.values().stream().filter(s->s.sku.startsWith("y2k_")).toList();
+        t.need("all twenty retail cuts have basic prices",collection.size()==20 &&
+                collection.stream().allMatch(s->s.price>=25 && s.price<=65));
+        g.ui.console.run("unlockall clothes",false);
+        for(var line:collection) t.need("one copy after two unlocks "+line.name,
+                c.wardrobe.garments.stream().filter(a->a.sku.equals(line.sku) && a.index==line.index &&
+                        a.color==line.color && a.slot.equals(line.slot)).count()==1);
         t.need("retail and uniform lines unlocked",c.wardrobe.devAll()==0);
         var p=g.player;
         var n=dark.ai.People.make(g,dark.ai.People.Kind.CIVILIAN,p.x+1,p.z,0);

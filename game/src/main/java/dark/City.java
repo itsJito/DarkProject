@@ -282,6 +282,8 @@ public final class City {
         law.update(dt);
         enforcement.update(dt);
         market.update(dt);
+        dark.life.Intoxication.tick(g.player,dt);
+        if(g.player.drugAction!=null) g.player.drugAction.tick(g,g.player,dt);
         profile.update(dt);
         firearms.update(dt);
         loadout.update(dt);

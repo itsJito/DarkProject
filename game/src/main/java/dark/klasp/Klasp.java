@@ -100,6 +100,7 @@ public final class Klasp {
         dark.life.Smoking.tick(g,g.player,dt,interactHeld && !restricted());
         if (!aimHeld) aimRearm = false;
         if (restricted()) { clear(); suspended = true; return; }
+        if(g.player.drugAction!=null) { clear(); suspended=true; return; }
         if (g.player.smoking!=null) {
             clear();
             suspended=true;

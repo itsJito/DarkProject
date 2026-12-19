@@ -42,7 +42,7 @@ public final class Rumors {
     }
 
     /** Whether a memory is news worth telling (a crime, or a good deed). */
-    static boolean news(Memory m) { return m.kind.equals("BLOCKED") && m.navKnown || m.crime() || m.kind.equals("DEED") || m.kind.equals("ARMS") || m.kind.equals("IMPRISONED"); }
+    static boolean news(Memory m) { if(dark.ai.MarketWitness.trade(m.kind) && (m.withheld || m.settled)) return false; return m.kind.equals("BLOCKED") && m.navKnown || m.crime() || m.kind.equals("DEED") || m.kind.equals("ARMS") || m.kind.equals("IMPRISONED"); }
 
     /** The player's name about town: everyone's opinion of them, averaged (-1 .. 1). */
     public float standing() {
@@ -64,6 +64,8 @@ public final class Rumors {
             o += switch (m.kind) {
                 case "MURDER" -> -0.9f * c; case "ASSAULT" -> m.victim == n.id ? -0.7f * c : -0.35f * c; case "THEFT" -> m.victim == n.id ? -0.45f * c : -0.2f * c;
                 case "LIVESTOCK" -> -0.25f * c; case "LOCKPICKING", "VANDALISM" -> -0.15f * c;
+                case "POSSESSION" -> m.settled || m.withheld ? 0 : -.035f*c;
+                case "DEALING" -> m.settled || m.withheld ? 0 : -.09f*c;
                 case "DEED" -> 0.12f * c; case "ARMS" -> -0.08f * c;
                 // (0.2.9) words of one's own, said to them: a kindness a little, a jibe more (it stings longer)
                 case "KIND_WORD" -> 0.05f * c; case "SLIGHT" -> -0.1f * c;
@@ -224,6 +226,8 @@ public final class Rumors {
             case "IMPRISONED" -> hedge + who + " has been locked up" + (m.value > 1 ? " " + m.value + " times" : "") + ".";
             case "MURDER" -> hedge + who + " killed " + victim + "!";
             case "ASSAULT" -> hedge + who + " attacked " + victim + ".";
+            case "DEALING" -> hedge + who + " traded a packet for cash.";
+            case "POSSESSION" -> hedge + who + " was handling something suspicious.";
             case "THEFT" -> hedge + who + " robbed " + victim + ".";
             case "LIVESTOCK" -> hedge + who + " killed one of the farm animals.";
             case "LOCKPICKING" -> hedge + who + " was trying to pick a lock.";

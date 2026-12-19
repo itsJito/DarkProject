@@ -178,15 +178,30 @@ public final class Console {
 
         // ---- the body
         // (DarkProject) the city's own developer commands: the law, custody, money and needs
-        cmd("unlockall", "unlockall weapons | clothes", a -> {
+        cmd("unlockall", "unlockall weapons | clothes | drugs", a -> {
             String kind = a.length == 2 ? norm(a[1]) : "";
             switch (kind) {
                 case "weapons" -> print("Gunstore Locker stocked. " + g.city.loadout.devStock() + " weapon and ammunition lines added.", GOOD);
+                case "drugs" -> {
+                    var missing=new java.util.ArrayList<rpg.item.ItemStack>();
+                    for(var line:g.city.market.commodities.values())
+                        if(g.player.count(line.def())==0) missing.add(dark.econ.Drug.lot(line.def(),1,"crew"));
+                    if(!g.player.canStoreAll(missing)) {
+                        print("Make room for "+missing.size()+" packages. No items added.",WARN);
+                        return;
+                    }
+                    for(var lot:missing) {
+                        if(!g.player.store(lot)) throw new IllegalStateException("Drug grant capacity changed");
+                        g.state.mint(lot.def,1);
+                        g.city.market.basisCarried.remove(lot.def.id);
+                    }
+                    print(missing.size()+" drug packages added to your inventory.",GOOD);
+                }
                 case "clothes" -> print(g.city.wardrobe.devAll() + " garments added to your wardrobe.", GOOD);
-                default -> print("Usage: unlockall weapons | clothes", WARN);
+                default -> print("Usage: unlockall weapons | clothes | drugs", WARN);
             }
         });
-        core.completer("unlockall", t -> List.of("weapons","clothes").stream().filter(s -> s.startsWith(t)).toList());
+        core.completer("unlockall", t -> List.of("weapons","clothes","drugs").stream().filter(s -> s.startsWith(t)).toList());
         cmd("wanted", "wanted <0-6 | +n | -n>: sets the wanted level (0 clears every case against you; the police respond for real).", a -> {
             if (a.length < 2) { print("Usage: wanted 0-6 | +n | -n (now " + g.city.enforcement.hud()[0] + ")", WARN); return; }
             int now = g.city.enforcement.hud()[0];

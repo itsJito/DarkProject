@@ -181,7 +181,7 @@ public class Container extends WorldObject {
             // into the receiving store's stock with the rest of the load
             ItemStack moving = s.copyWhole();
             if (!contents.accepts(moving)) return Result.no("Only an empty bag can go inside another container.");
-            boolean placed = f.length >= 5 && contents.fits(moving.def, Integer.parseInt(f[2]), Integer.parseInt(f[3]), f[4].equals("1"), -1);
+            boolean placed = f.length >= 5 && contents.fits(moving.footprint(), Integer.parseInt(f[2]), Integer.parseInt(f[3]), f[4].equals("1"), -1);
             if (!placed && !contents.canAdd(moving)) return Result.no("It's full.");
             from.take(slot, s.amount);
             if (placed) contents.putAt(moving, Integer.parseInt(f[2]), Integer.parseInt(f[3]), f[4].equals("1")); else contents.add(moving);

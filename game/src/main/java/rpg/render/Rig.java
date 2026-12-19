@@ -816,6 +816,11 @@ public final class Rig {
         float stride = (footFwd[0] - footFwd[1]) / Math.max(1, legLen * 0.6f);   // + right foot ahead
         float gaitTwist = (0.1f + 0.05f * runF) * clamp(stride, -1.2f, 1.2f) * st.amp * styleTwist;
         float lean = (0.03f + 0.05f * runF + 0.07f * sprintF) * st.amp * -st.dz + st.accLean + extraLean + 0.012f * (float) Math.sin(time * 1.7 + a.id) + styleLean;
+        var intox=a.intoxication;
+        if(intox!=null && intox.expressive(a)) {
+            roll+=intox.roll();
+            lean-=intox.nod()*.42f;
+        }
         // (0.2.3, gamefixes: the sheathe 2/10) the body takes part: the shoulders turn toward the sheath and dip to it as
         // the hand goes there, and come back round with the draw
         float shS = (float) ((time - a.sheatheAt) / Actor.SHEATHE_TIME);
@@ -890,6 +895,17 @@ public final class Rig {
         if (who!=null && (who.leisure==rpg.ai.Npc.Leisure.READ || who.leisure==rpg.ai.Npc.Leisure.MAP)) {
             rotX(hm,-.36f*who.leisureBlend);
             rotY(hm,.13f*who.leisureBlend*(float)Math.sin(2*who.leisureTime));
+        }
+        if(who!=null && who.reply!=null && who.fightTarget==0 && !who.reacting && who.duty==null) {
+            float beat=(float)(time-who.replyAt);
+            if(beat>=0 && beat<1.2f) {
+                float pulse=(float)Math.sin(Math.PI*beat/1.2);
+                if(who.reply==rpg.ai.Npc.Reply.SHAKE) rotY(hm,.32f*pulse*(float)Math.sin(beat*13));
+                else rotX(hm,-.19f*pulse*(float)Math.sin(beat*8));
+            }
+        }
+        if(intox!=null && intox.expressive(a)) {
+            rotX(hm,intox.nod()); rotY(hm,intox.turn()); rotZ(hm,intox.roll());
         }
         if (a.smoking!=null && a.smoking.age<2.2f)
             rotX(hm,-.32f*(float)Math.sin(Math.PI*a.smoking.age/2.2));
@@ -1497,6 +1513,58 @@ public final class Rig {
                     case SUNBATHE -> target=lerp(target,torsoPoint(shoulder,side*3,-7,-1),u);
                     default -> {}
                 }
+            }
+            if(who!=null && who.reply!=null && who.duty==null && who.fightTarget==0 && !who.reacting &&
+                    holds==null && grab==0 && who.smoking==null && who.carryBody==0 && who.restraint==0 &&
+                    who.leisureBlend<.2f && who.phoneUp<.1f && !who.cs.busy() && who.rainCover<.1f) {
+                float beat=(float)(time-who.replyAt);
+                if(beat>=0 && beat<1.2f) {
+                    float weight=smooth(clamp01(beat/.31f))*smooth(clamp01((1.2f-beat)/.42f));
+                    float[] replyTarget=switch(who.reply) {
+                        case WAVE -> isMain?torsoPoint(shoulder,2+1.5f*(float)Math.sin(beat*15),4.1f,-4.2f):null;
+                        case STOP -> isMain?torsoPoint(shoulder,.6f,.4f,-7.3f):null;
+                        case SHRUG -> torsoPoint(shoulder,side*3,-1.5f,-4.6f);
+                        default -> null;
+                    };
+                    if(replyTarget!=null) target=lerp(target,replyTarget,weight);
+                }
+            }
+            if(a.intoxication!=null && holds==null && a.smoking==null && a.intoxication.expressive(a)) {
+                var effect=a.intoxication;
+                float beat=(float)Math.sin(effect.age*4);
+                float[] reactionPose=switch(effect.drug) {
+                    case WEED -> torsoPoint(shoulder,side*2,-8,-3);
+                    case PILLS -> torsoPoint(shoulder,side*4,-6+beat,-3);
+                    case ACID -> torsoPoint(shoulder,side*2,beat,-6);
+                    case ECSTASY -> torsoPoint(shoulder,side*3,side*beat*3,-5);
+                    case COCAINE -> torsoPoint(shoulder,-side*2,-4+beat,-4);
+                    case HEROIN -> torsoPoint(shoulder,-side*3,-7,-2);
+                };
+                target=lerp(target,reactionPose,effect.excess());
+            }
+            if(a.drugAction!=null && holds==null) {
+                var act=a.drugAction;
+                float drug_p=act.phase(), drug_reach=smooth(clamp01(drug_p/.23f))*smooth(clamp01((1-drug_p)/.23f));
+                float drug_across=(isMain?-1:1)*(b.shoulderX()-1.1f);
+                float drug_roll=(float)Math.sin(34*drug_p)*smooth(clamp01((drug_p-.18f)/.16f));
+                float[] drug_palm=torsoPoint(shoulder,drug_across,-3.6f,-5.8f);
+                float[] drug_motion=torsoPoint(shoulder,drug_across+.55f*drug_roll,-2.4f+.35f*drug_roll,-5.9f);
+                if(!act.use) {
+                    float spread=smooth(clamp01((drug_p-.34f)/.36f));
+                    if(dark.econ.Drug.loose(act.before)) spread=1-spread;
+                    drug_motion=torsoPoint(shoulder,drug_across+2.4f*spread,-2.7f+.7f*spread,-5.8f+drug_roll*.32f);
+                } else if(act.drug!=dark.econ.Drug.WEED) {
+                    float drug_lift=smooth(clamp01((drug_p-.32f)/.31f));
+                    float[] drug_contact=switch(act.drug) {
+                        case PILLS -> torsoPoint(shoulder,drug_across,3.65f,-4.35f);
+                        case ACID -> torsoPoint(shoulder,drug_across-.6f,3.3f,-4.7f);
+                        case ECSTASY -> torsoPoint(shoulder,drug_across+.35f,3.5f,-4.2f);
+                        case COCAINE -> torsoPoint(shoulder,drug_across,4.25f,-4.8f);
+                        default -> torsoPoint(shoulder,drug_across-1.3f,-2.1f,-4);
+                    };
+                    drug_motion=lerp(drug_motion,drug_contact,drug_lift);
+                }
+                target=lerp(target,isMain?drug_motion:drug_palm,drug_reach);
             }
             if(a.smoking!=null && holds==null) {
                 var smoke=a.smoking;

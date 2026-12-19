@@ -39,9 +39,22 @@ public final class ItemStack {
     }
     public ItemStack(ItemDef def, int amount, long owner, boolean stolen, long origin) { this(def, amount); this.owner = owner; this.stolen = stolen; this.origin = origin; }
 
+    private static ItemDef shape(int height) {
+        ItemDef result=new ItemDef("parcel_shape_"+height,"Parcel");
+        result.gw=2; result.gh=height;
+        return result;
+    }
+    private static final ItemDef BULK=shape(1), CASE=shape(2);
+    /** Dimensions only. Identity and transfers always use def. */
+    public ItemDef footprint() {
+        var drug=dark.econ.Drug.of(def);
+        if(drug==null) return def;
+        return switch(drug.tier(amount)) { case 3 -> BULK; case 4 -> CASE; default -> def; };
+    }
+
     /** Whether two stacks may merge: one definition, no bags; clean ones of one owner, stolen ones of anyone. */
     public boolean sameKind(ItemStack o) {
-        return o != null && o.def == def && inner == null && o.inner == null && o.stolen == stolen && (stolen || o.owner == owner);
+        return o != null && o.def == def && (dark.econ.Drug.of(def)==null || origin==o.origin && java.util.Objects.equals(mods, o.mods)) && inner == null && o.inner == null && o.stolen == stolen && (stolen || o.owner == owner);
     }
 
     /** Takes another stack of the same kind into this one (amount and, when stolen, its victims). */

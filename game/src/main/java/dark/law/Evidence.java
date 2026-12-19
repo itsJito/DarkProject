@@ -26,19 +26,39 @@ public final class Evidence {
     public static int seize(Rpg g, City city, Container held) {
         if (held == null) return 0;
         Container ev = locker(g);
-        int n = 0;
-        for (int i = 0; i < held.contents.size(); i++) {
-            ItemStack s = held.contents.get(i);
-            if (s == null) continue;
-            boolean contraband = s.def == CityItems.HOT_GOODS || s.stolen || city.market.commodity(s.def);
-            boolean unownedGun = CityItems.firearm(s.def) && !city.loadout.owns(city.me, s);
-            if (!contraband && !unownedGun) continue;
-            held.contents.set(i, null);
-            city.market.seized(s.def, s.amount);
-            if (!ev.contents.add(s)) g.state.burn(s.def, s.amount);
-            g.state.commit("EvidenceSeized", 0, city.me, DevCity.CITY, 0, s.amount + " " + s.def.name + (contraband ? " (contraband)" : " (not the arrested person's)"));
-            n++;
+        var amounts=new java.util.LinkedHashMap<rpg.item.ItemDef,Integer>();
+        var packages=new java.util.LinkedHashMap<rpg.item.ItemDef,Integer>();
+        int count=collect(g,city,held.owner,held.contents,ev,amounts,packages);
+        amounts.forEach((def,n)->{
+            var drug=dark.econ.Drug.of(def);
+            if(held.owner==city.me) city.market.seized(def,n);
+            g.state.commit("ContrabandRecorded",0,held.owner,DevCity.CITY,ev.id,
+                "Booking search / suspected "+drug.formal+" / "+drug.measure(n)+" / "+packages.get(def)+" packages / tier "+drug.tier(n));
+        });
+        return count;
+    }
+
+    private static int collect(Rpg g,City city,long owner,rpg.item.Inventory grid,Container ev,
+            java.util.Map<rpg.item.ItemDef,Integer> amounts,java.util.Map<rpg.item.ItemDef,Integer> packages) {
+        int count=0;
+        for(int i=0;i<grid.size();i++) {
+            ItemStack s=grid.get(i);
+            if(s==null) continue;
+            if(s.inner!=null) count+=collect(g,city,owner,s.inner,ev,amounts,packages);
+            boolean drug=city.market.commodity(s.def);
+            boolean contraband=s.def==CityItems.HOT_GOODS || s.stolen || drug;
+            if(!contraband && !(owner==city.me && CityItems.firearm(s.def) && !city.loadout.owns(city.me,s))) continue;
+            if(!ev.contents.canAdd(s)) ev.contents.growRows(ev.contents.h+4);
+            if(!ev.contents.add(s)) continue;
+            grid.set(i,null);
+            if(drug) {
+                amounts.merge(s.def,s.amount,Integer::sum);
+                packages.merge(s.def,1,Integer::sum);
+            }
+            g.state.commit("EvidenceSeized",0,owner,DevCity.CITY,ev.id,s.amount+" "+s.def.name+
+                (contraband?" (contraband)":" (not the arrested person's)"));
+            count++;
         }
-        return n;
+        return count;
     }
 }

@@ -105,6 +105,7 @@ public final class Law {
         for (Npc npc : g.npcs) if (npc.arrestedUntil >= 0 && (!npc.alive || g.state.minutes >= npc.arrestedUntil)) {
             String jurisdiction = npc.arrestJurisdiction.isEmpty() ? Places.jurisdiction(npc.x, npc.z) : npc.arrestJurisdiction;
             npc.arrestedUntil = -1; npc.arrestJurisdiction = "";
+            g.city.wardrobe.releaseResident(npc);
             returnPossessions(npc);
             var cell = rpg.world.Jails.forJurisdiction(jurisdiction);
             if (npc.alive && cell != null) {
@@ -429,8 +430,11 @@ public final class Law {
         // (DarkProject) every offence is an incident on record (private truth); nobody knows of it until it is reported
         var in = g.city.enforcement.incident(incident, kind, culprit, where != null ? where.x : culprit.x, where != null ? where.z : culprit.z);
         // the person it was done to (a recovered round, a call record and blood are read against them)
+        if(in!=null && (kind.equals("DEALING") || kind.equals("POSSESSION"))) in.commodityFine=value;
         if (in != null && in.victim == 0 && g.actor(victim) instanceof rpg.ai.Npc) in.victim = victim;
         List<Npc> seen = g.ai.witnesses(culprit);
+        if(kind.equals("DEALING")) seen.removeIf(w->w.id==victim);
+        if(kind.equals("POSSESSION")) seen.removeIf(w -> w.distTo(culprit)>8);
         Actor affected=g.actor(victim);
         // (the one it was done to, with the culprit in sight, knows it was done: a gun pointed at them is no glimpse)
         seen.removeIf(w -> w != affected && (g.ai.stealth.exposure(w,culprit)<=0 || (where!=null
@@ -464,8 +468,8 @@ public final class Law {
                 case MERCHANT,CRAFTSMAN,WORKER -> "That took work to make! You'll pay for the damage.";
                 case THIEF,MUGGER,THUG -> "Keep that noise away from me.";
                 default -> "Leave that alone! Someone call " + force + ".";
-            } : kind.equals("THEFT") ? "Thief!" : kind.equals("MURDER") ? "Murder!" : kind.equals("DEALING") ? "Hey - I saw that!" : "Police!";
-            w.wantYaw=(float)Math.atan2(-(culprit.x-w.x),-(culprit.z-w.z)); if (!repeat || w.speech == null) g.ai.say(w,protest);
+            } : kind.equals("THEFT") ? "Thief!" : kind.equals("MURDER") ? "Murder!" : dark.ai.MarketWitness.trade(kind) ? dark.ai.MarketWitness.react(g,w,account) : "Police!";
+            w.wantYaw=(float)Math.atan2(-(culprit.x-w.x),-(culprit.z-w.z)); if (protest!=null && (!repeat || w.speech == null)) g.ai.say(w,protest);
             // (0.3.0) a start at it, then fear - or, for the police and the hard, anger
             rpg.render.Faces.startle(g, w, w.combatant() ? rpg.render.Faces.Mood.ANGRY : kind.equals("MURDER") || kind.equals("ASSAULT") ? rpg.render.Faces.Mood.AFRAID : rpg.render.Faces.Mood.DISGUSTED, 4);
             w.nextThink = 0;
@@ -667,6 +671,12 @@ public final class Law {
         }
         if (!(m.eventId==0?reportedLegacy.add(m.legacyIncidentKey()):reportedCrimes.add(m.eventId))) {
             m.reported = true;
+            if(m.kind.equals("DEALING") || m.kind.equals("POSSESSION")) {
+                var incident=g.city.enforcement.incidents.get(m.eventId);
+                if(incident!=null && incident.pursuit!=dark.law.Enforcement.Pursuit.RESOLVED)
+                    g.city.enforcement.reportWith(m.eventId,(witness==lawman?"officer:":"witness:")+witness.id,
+                        m.subject,dark.law.Enforcement.describe(m),Math.max(.3f,m.confidence),witness==lawman?1:.8f);
+            }
             g.state.commit("TestimonyAdded", witness.id, m.subject, m.jurisdiction, m.eventId, m.kind + " already reported; " + witness.name + " confirms it");
             return Result.ok("already reported");
         }
@@ -689,7 +699,12 @@ public final class Law {
                 g.nameOf(m.subject), crimeWord(m.kind), g.nameOf(m.subject), after);
         reportsLog.add(line);
         String spokenName = g.city.reportName(witness, m.subject);
-        g.ai.say(witness, "I saw " + (spokenName == null ? "someone" : spokenName) + " - " + m.kind.toLowerCase() + "!");
+        if(m.kind.equals("DEALING") || m.kind.equals("POSSESSION")) {
+            String who=spokenName==null?"someone":spokenName;
+            g.ai.say(witness,m.kind.equals("DEALING")?
+                (own?"I saw that exchange. Stay where you are.":"I saw "+who+" trade a packet for cash."):
+                (own?"Keep your hands where I can see them.":"I saw "+who+" handling something suspicious."));
+        } else g.ai.say(witness, "I saw " + (spokenName == null ? "someone" : spokenName) + " - " + m.kind.toLowerCase() + "!");
         // everyone in the jurisdiction's force now knows to look
         for (Npc n : g.npcs) if ((n.role == Npc.Role.GUARD) && n.homeJurisdiction.equals(jur)) n.nextThink = 0;
         return Result.ok();
@@ -801,6 +816,7 @@ public final class Law {
             g.ai.say(guard, "...Now that you mention it. " + other.name + " fits the description as well as you do. Better, even.");
             g.ai.say(other, "What? I never - this is madness!");
             other.arrestedUntil = g.state.minutes + 240;
+            g.city.wardrobe.bookResident(other);
             other.goal = rpg.ai.Brain.Goal.HELD;
             g.state.commit("WrongfulArrest", guard.id, other.id, guard.homeJurisdiction, 0, other.name + " held on the account of " + account.kind.toLowerCase());
             for (Npc w : g.npcs) if (w != other && w.alive && w.loaded && w.distTo(other) < 14)
@@ -930,7 +946,7 @@ public final class Law {
         if (!escrow.contents.canAddAll(originals)) throw new IllegalStateException("prison escrow capacity");
         for (var slot : rpg.item.ItemDef.Slot.values()) {
             var item = a.eq.get(slot); if (item == null) continue;
-            int[] place=escrow.contents.findSpace(item.def,-1);
+            int[] place=escrow.contents.findSpace(item.footprint(),-1);
             if(place==null || !escrow.contents.putAt(item,place[0],place[1],place[2]!=0))throw new IllegalStateException("prison gear layout");
             a.eq.set(slot, null);
             escrow.custodySlots.put(slot.name(), place[1]*escrow.contents.w+place[0]);
@@ -976,6 +992,8 @@ public final class Law {
             g.city.law.booked(by, b, incident.id(), escrow);
         } else if (a instanceof Npc n) {
             n.arrestedUntil = g.state.minutes + duration;
+            g.city.wardrobe.bookResident(n);
+            dark.law.Evidence.seize(g,g.city,escrow);
             n.arrestJurisdiction = jur;
             n.goal = rpg.ai.Brain.Goal.HELD;
             n.fightTarget = 0;

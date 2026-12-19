@@ -1,3 +1,128 @@
+# Alpha 0.0.1.8 - A Lot to Unpack (in development)
+
+Developer: Shadow
+
+The alley contact has a longer price list.
+
+## New Features
+
+### Items
+- Added a supplier list where players can now negotiate before committing cash
+- Added a timed order tray where players can now adjust quantities before confirming a sale
+- Added Weed, Pills, Acid, Ecstasy, Cocaine and Heroin to the dealer network
+- Added loose and sealed models that now change with quantity and quality
+
+### Clothing
+- Added Candy Velour Zip Hoodie for $60
+- Added Mixtape Ringer Tee for $28
+- Added Varsity Tipped Polo for $38
+- Added Overtime 07 Jersey for $45
+- Added Static Stripe Henley for $36
+- Added Backstage Layered Tee for $34
+- Added Sunburst Baby Tee for $25
+- Added Boardwalk Plaid Shirt for $42
+- Added Candy Velour Track Pants for $48
+- Added Afterparty Bootcut Jeans for $54
+- Added Freight Cargo Shorts for $39
+- Added Halfpipe Baggy Jeans for $52
+- Added Feedback Skinny Jeans for $46
+- Added Tour Distressed Jeans for $55
+- Added Seaside Cuffed Capris for $35
+- Added Lodge Fleece Boots for $65
+- Added Court Two-Tone High-Tops for $58
+- Added Checker Slip-Ons for $34
+- Added Kickflip Skate Shoes for $49
+- Added Replay Canvas Sneakers for $38
+
+## Changes
+
+### Gameplay
+- Changed package storage so bulk lots now use two cells and large cases use four
+- Removed the separate carry limit and hidden lining offer now that inventory space determines capacity
+- Changed dealer purchases so players now need Pocket Cash even for large orders
+- Changed daily prices so quotes now expire at midnight
+- Changed handling so players can now unpack, reseal or use items from inventory
+- Added rolling so players can now use the smoking controls after the roll
+- Added six different screen effects and stronger gestures after repeated use
+- Changed rolled Weed so the effect starts when the player inhales
+- Added folded seams, new seals and highlights to drug models
+- Refined hairlines, scalp shading, beard tips and moustaches
+
+### NPCs
+- Changed working dogs so their nose follows the trail even off camera
+- Added distracted replies and distinct movements for intoxicated residents
+- Added waves, nods, shrugs and warnings when residents answer the player
+- Added greetings that now reflect nearby pets, activities, weather and recent apologies
+- Changed residents so they now distinguish what they heard from what they saw
+- Changed medics so they now pause body collection when shots break out nearby
+- Fixed an on-duty reply interrupting a medic greeting and improved ambulance crew regrouping
+- Added dealer reactions to nearby Police and sold-out stock
+- Changed completed customer orders so players can now earn trust once per customer per day
+- Changed handovers so the buyer now takes the package while the seller takes cash
+
+## Technical Changes
+- Added `unlockall drugs` to give one sealed package of each missing drug when there is room
+- Included all 20 new garments in `unlockall clothes`
+
+### Items
+- Changed stacks so different grades and open packages now stay separate
+
+## Fixed Bugs
+
+### NPCs
+- AE-18005 - Fixed a bug where jailed residents kept their street outfits on
+- AE-18006 - Fixed a bug where stolen clothing returned to the player after booking
+- AE-18004 - Fixed a bug where ambient chatter could drown out a direct reply
+- AE-18002 - Fixed a crash when a dealer preview finished loading
+- AE-18003 - Fixed a bug where a full evidence locker could destroy seized property
+- AE-18001 - Fixed a bug where witnesses remembered a deal but could not report it through their usual routine
+
+# Alpha 0.0.1.7 - Off the Leash
+
+Developer: Shadow
+
+The night shift has a few new faces.
+
+## New Features
+
+### Gameplay
+
+- Added shared activities at 26 types of objects where players and residents can now rest, read, check directions, tell the time or look around
+- Added damage reports so players and residents can now flag damaged street fixtures for priority repairs
+- Added new arrivals who now fill population vacancies after permanent deaths
+
+### NPCs
+
+- Added Italian and Sicilian names for newly generated Family associates
+- Added a selection of hairstyles, hair colours and complexions for the Family
+- Added Family dialogue that now changes with drawn weapons, witnessed crimes, insults and repeated greetings
+- Added Police, SWAT and Military lines that now change with the situation
+- Added department introductions so officers now identify their department during building callouts
+
+## Changes
+
+### NPCs
+
+- Changed how Police dogs move so their paws now follow different rhythms when walking, trotting and running
+- Changed Police dogs so they now turn faster and lower their heads while tracking
+- Changed officers so they can now approach and disarm a stationary wanted suspect who keeps a gun lowered
+- Changed the mix of new patrol and tactical officers so each now has a 90% chance of being male
+
+## Technical Changes
+
+### Gameplay
+
+- Changed new profiles to now keep their own roster of patrol and tactical officers across saves
+
+## Fixed Bugs
+
+### NPCs
+
+- AE-00926 - Fixed bug where officers could keep a scene assignment after finishing their investigation
+- AE-00927 - Fixed bug where Police dogs could bite through a closed barrier
+- AE-00928 - Fixed bug where a shot between a dog's legs could hit its body
+- AE-00929 - Fixed bug where SWAT could announce a warrant without having one
+- AE-00930 - Fixed bug where a handler could keep pursuing a dog that had died or disappeared
 
 # Alpha 0.0.1.6 - Shore Leave
 

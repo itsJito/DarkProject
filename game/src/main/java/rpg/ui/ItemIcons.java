@@ -27,13 +27,13 @@ public final class ItemIcons implements AutoCloseable {
     private final java.util.concurrent.ExecutorService worker = java.util.concurrent.Executors.newSingleThreadExecutor(task -> {
         Thread thread = new Thread(task, "item-icons"); thread.setDaemon(true); thread.setPriority(Thread.MIN_PRIORITY); return thread;
     });
-    private final Map<String, java.util.concurrent.Future<int[]>> pending = new java.util.LinkedHashMap<>();
+    private final Map<ItemDef, java.util.concurrent.Future<int[]>> pending = new java.util.LinkedHashMap<>();
 
     ItemIcons(NativeRenderer r) { this.r = r; }
 
     Icon of(ItemDef d) {
         Icon ready = icons.get(d.id);
-        if (ready == null) pending.computeIfAbsent(d.id, k -> worker.submit(() -> raster(d, CELL)));
+        if (ready == null) pending.computeIfAbsent(d, k -> worker.submit(() -> raster(d, CELL)));
         return ready;
     }
 
@@ -44,8 +44,8 @@ public final class ItemIcons implements AutoCloseable {
             var entry = iterator.next();
             if (!entry.getValue().isDone()) continue;
             try {
-                ItemDef def = rpg.item.Items.get(entry.getKey());
-                icons.put(entry.getKey(), upload(def, entry.getValue().get()));
+                ItemDef def = entry.getKey();
+                icons.put(def.id, upload(def, entry.getValue().get()));
             } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             catch (java.util.concurrent.ExecutionException e) { throw new IllegalStateException("Cannot render item icon " + entry.getKey(), e.getCause()); }
             iterator.remove();

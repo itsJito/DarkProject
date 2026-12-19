@@ -1248,6 +1248,10 @@ final class CityChecksStress {
         if (!t.need("a free handler can deploy a working dog", team != null)) return;
         t.frames(5);
         t.need("the working dog has a live mover and agent", team.dog.loaded && team.dog.body != 0 && team.dog.agent != 0);
+        var dog=team.dog;
+        t.need("deployed K9 runs the shared paw solver",dog.dogClock>0 && dog.dogDrop>0 && dog.working);
+        t.need("deployed K9 uses the rib cage volume",Float.isFinite(rpg.combat.HitVolumes.ray(g,dog,
+                dog.x,dog.y+2,dog.z,0,-1,0,3,0)));
         var saved = dogs.save();
         p.restraint = 1;
         try { t.frames(2); } finally { p.restraint = 0; }

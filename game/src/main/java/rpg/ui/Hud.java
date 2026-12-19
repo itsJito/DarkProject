@@ -364,8 +364,16 @@ public final class Hud {
         if (dialog != null && dialog.npc != 0) {
             var a = g.actor(dialog.npc);
             if (a == null || !a.alive || a.distTo(g.player) > 6) dismissDialog();
+            else if(dialog.market!=null) {
+                if(!dialog.stands(g) || g.player.reacting || g.player.restraint!=0 || a.reacting || a.restraint!=0) dismissDialog();
+                else if(dialog.market.deadline()>0 && g.time>=dialog.market.deadline()) {
+                    dismissDialog();
+                    g.city.notices.critical("Order expired. No goods moved.");
+                }
+            }
         }
         if (win == Win.CONTAINER && (container == null || container.removed || container.dist(g.player) > 4)) { win = Win.NONE; if (scene == Scene.INVENTORY) go(Scene.WORLD); }
+        if(scene==Scene.WORLD && g.player!=null && g.player.intoxication!=null) g.player.intoxication.draw(ui,w,h);
         icons.pump();
         events.poll();
         addons.frame();
@@ -569,7 +577,7 @@ public final class Hud {
         ItemDef d = s.def;
         ui.rect(x, y, iw, ih, Style.fade(s.stolen ? 0x40D06A5E : 0x18FFFFFF, dim));
         if (s.stolen) ui.border(x, y, iw, ih, 1, Style.fade(Style.BAD, dim));
-        ItemIcons.Icon ic = icons.of(d);
+        ItemIcons.Icon ic = icons.of(rpg.render.DrugModels.look(s));
         if (ic == null) { ui.flatCentered(d.name.substring(0, 1), x + iw / 2, y + ih / 2 - 7, 14, Style.fade(Style.DIM, dim)); return; }
         float aw = turned ? ic.h() : ic.w(), ah = turned ? ic.w() : ic.h();
         float sc = Math.min((iw - 2) / aw, (ih - 2) / ah), dw = aw * sc, dh = ah * sc;

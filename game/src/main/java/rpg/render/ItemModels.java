@@ -46,6 +46,7 @@ public final class ItemModels {
      * from their 1/32 m designs, doubled and bevelled, with any dark metal brought up to the reflectance metal has.
      */
     private static Model fine(ItemDef d) {
+        Model drug = DrugModels.model(d); if (drug != null) return drug;
         if (custom != null) { Model own = custom.apply(d); if (own != null) return own; }
         // wooden gear keeps the wood designs (planked shield, a wooden blade)
         Tier t = d.tier == Tier.WOODEN ? null : d.tier;

@@ -76,7 +76,7 @@ public final class Inventory {
     }
 
     private void mark(int e, int v) {
-        ItemDef d = stacks[e].def;
+        ItemDef d = stacks[e].footprint();
         int ww = fw(d, turned[e]), hh = fh(d, turned[e]);
         for (int j = py[e]; j < py[e] + hh; j++) for (int i = px[e]; i < px[e] + ww; i++) cell[j * w + i] = v;
     }
@@ -85,7 +85,7 @@ public final class Inventory {
 
     private boolean placeNew(ItemStack s, int x, int y, boolean turn) {
         int e = freeEntry();
-        if (e < 0 || !fits(s.def, x, y, turn, -1)) return false;
+        if (e < 0 || !fits(s.footprint(), x, y, turn, -1)) return false;
         stacks[e] = s; px[e] = x; py[e] = y; turned[e] = turn;
         mark(e, e);
         return true;
@@ -109,14 +109,14 @@ public final class Inventory {
             mark(i, -1);
             stacks[i] = null;
             if (s == null) return true;
-            if (fits(s.def, px[i], py[i], turned[i], -1)) { stacks[i] = s; mark(i, i); return true; }
-            int[] sp = findSpace(s.def, -1);
+            if (fits(s.footprint(), px[i], py[i], turned[i], -1)) { stacks[i] = s; mark(i, i); return true; }
+            int[] sp = findSpace(s.footprint(), -1);
             if (sp == null) { stacks[i] = old; mark(i, i); return false; }
             stacks[i] = s; px[i] = sp[0]; py[i] = sp[1]; turned[i] = sp[2] == 1; mark(i, i);
             return true;
         }
         if (s == null) return true;
-        int[] sp = findSpace(s.def, -1);
+        int[] sp = findSpace(s.footprint(), -1);
         if (sp == null) return false;
         stacks[i] = s; px[i] = sp[0]; py[i] = sp[1]; turned[i] = sp[2] == 1; mark(i, i);
         return true;
@@ -125,7 +125,7 @@ public final class Inventory {
     /** Moves an entry to (x, y), turned or not; false (and nothing moved) when it does not fit there. */
     public boolean move(int i, int x, int y, boolean turn) {
         ItemStack s = get(i);
-        if (s == null || !fits(s.def, x, y, turn, i)) return false;
+        if (s == null || !fits(s.footprint(), x, y, turn, i)) return false;
         mark(i, -1);
         px[i] = x; py[i] = y; turned[i] = turn;
         mark(i, i);
@@ -135,9 +135,21 @@ public final class Inventory {
     /** Puts a stack at a place (merging into a stack of the same kind there); false when it does not fit. */
     public boolean putAt(ItemStack s, int x, int y, boolean turn) {
         if (!accepts(s)) return false;
+        var drug=dark.econ.Drug.of(s.def);
+        if(drug!=null && s.amount>drug.maxUnits()) return false;
         int there = at(x, y);
-        if (there >= 0 && s.def.stackable && stacks[there].sameKind(s)) { if ((long) stacks[there].amount + s.amount > STACK_CAP) return false; stacks[there].absorb(s); return true; }
+        if (there >= 0 && s.def.stackable && stacks[there].sameKind(s)) {
+            if(dark.econ.Drug.of(s.def)!=null) return mergeLot(there,s);
+            if ((long) stacks[there].amount + s.amount > STACK_CAP) return false; stacks[there].absorb(s); return true; }
         return placeNew(s.copyWhole(), x, y, turn);
+    }
+
+    private boolean mergeLot(int slot,ItemStack incoming) {
+        ItemStack existing=stacks[slot];
+        if((long)existing.amount+incoming.amount>dark.econ.Drug.of(existing.def).maxUnits()) return false;
+        ItemStack combined=existing.copyWhole();
+        combined.absorb(incoming);
+        return set(slot,combined);
     }
 
     /** Free cells (room: an item needs its footprint of them, in the right shape). */
@@ -151,11 +163,12 @@ public final class Inventory {
     /** Whether all of the stack fits (into a matching stack, or into free space shaped for it; one place a unit when it does not stack). */
     public boolean canAdd(ItemStack s) {
         if (!accepts(s)) return false;
+        if(dark.econ.Drug.of(s.def)!=null) return copy().add(s);
         if (s.def.stackable) {
             for (ItemStack t : stacks) if (t != null && t.sameKind(s)) return (long) t.amount + s.amount <= STACK_CAP;
-            return findSpace(s.def, -1) != null;
+            return findSpace(s.footprint(), -1) != null;
         }
-        if (s.amount == 1) return findSpace(s.def, -1) != null;
+        if (s.amount == 1) return findSpace(s.footprint(), -1) != null;
         return copy().add(s);
     }
 
@@ -167,21 +180,45 @@ public final class Inventory {
     }
 
     /** Adds all of it or nothing; true when added. The stack is copied in (a bag's contents go with it). */
+    private boolean addLot(ItemStack s,int limit) {
+        if(s.amount>(long)size()*limit) return false;
+        Inventory probe=copy();
+        ItemStack tail=s.copyWhole();
+        int remaining=s.amount;
+        for(int i=0;i<size() && remaining>0;i++) {
+            ItemStack t=probe.get(i);
+            if(t==null || !t.sameKind(s)) continue;
+            int n=Math.min(remaining,limit-t.amount);
+            if(n>0 && probe.mergeLot(i,tail.copy(n))) { remaining-=n; tail.amount=remaining; }
+        }
+        while(remaining>0) {
+            ItemStack part=tail.copy(Math.min(limit,remaining));
+            int[] pos=probe.findSpace(part.footprint(),-1);
+            if(pos==null || !probe.placeNew(part,pos[0],pos[1],pos[2]==1)) return false;
+            remaining-=part.amount; tail.amount=remaining;
+        }
+        for(int i=0;i<size();i++) if(stacks[i]==null || stacks[i].amount!=probe.stacks[i].amount) stacks[i]=probe.stacks[i];
+        px=probe.px; py=probe.py; turned=probe.turned; cell=probe.cell;
+        return true;
+    }
+
     public boolean add(ItemStack s) {
         if (!accepts(s)) return false;
+        var drug=dark.econ.Drug.of(s.def);
+        if(drug!=null) return addLot(s,drug.maxUnits());
         if (s.def.stackable) {
             for (ItemStack t : stacks) if (t != null && t.sameKind(s)) { if ((long) t.amount + s.amount > STACK_CAP) return false; t.absorb(s); return true; }
-            int[] sp = findSpace(s.def, -1);
+            int[] sp = findSpace(s.footprint(), -1);
             return sp != null && placeNew(s.copyWhole(), sp[0], sp[1], sp[2] == 1);
         }
         // one place a unit: all of them or none
-        if (s.amount == 1) { int[] sp = findSpace(s.def, -1); return sp != null && placeNew(s.copyWhole(), sp[0], sp[1], sp[2] == 1); }
+        if (s.amount == 1) { int[] sp = findSpace(s.footprint(), -1); return sp != null && placeNew(s.copyWhole(), sp[0], sp[1], sp[2] == 1); }
         if (s.amount > 1) {
             Inventory probe = copy();
-            for (int k = 0; k < s.amount; k++) { int[] sp = probe.findSpace(s.def, -1); if (sp == null || !probe.placeNew(s.copy(1), sp[0], sp[1], sp[2] == 1)) return false; }
+            for (int k = 0; k < s.amount; k++) { int[] sp = probe.findSpace(s.footprint(), -1); if (sp == null || !probe.placeNew(s.copy(1), sp[0], sp[1], sp[2] == 1)) return false; }
         }
         for (int k = 0; k < s.amount; k++) {
-            int[] sp = findSpace(s.def, -1);
+            int[] sp = findSpace(s.footprint(), -1);
             placeNew(k == 0 && s.amount == 1 ? s.copyWhole() : s.copy(1), sp[0], sp[1], sp[2] == 1);
         }
         return true;
@@ -201,8 +238,7 @@ public final class Inventory {
             if (t == null || t.def != d) continue;
             int take = Math.min(left, t.amount);
             merge(out, t.copy(take));
-            t.amount -= take;
-            if (t.amount == 0) set(i, null);
+            reduce(i,take);
             left -= take;
         }
         return out;
@@ -214,9 +250,16 @@ public final class Inventory {
         if (t == null || n <= 0) return null;
         n = Math.min(n, t.amount);
         ItemStack out = n == t.amount ? t.copyWhole() : t.copy(n);
-        t.amount -= n;
-        if (t.amount == 0) set(i, null);
+        reduce(i,n);
         return out;
+    }
+
+    private void reduce(int i,int amount) {
+        ItemStack s=stacks[i];
+        mark(i,-1);
+        s.amount-=amount;
+        if(s.amount==0) stacks[i]=null;
+        else mark(i,i);
     }
 
     public void swap(int a, int b) {
@@ -226,9 +269,9 @@ public final class Inventory {
         boolean at = turned[a], bt = turned[b];
         mark(a, -1); mark(b, -1);
         stacks[a] = sb; stacks[b] = sa;
-        if (fits(sb.def, ax, ay, at, -1)) { px[a] = ax; py[a] = ay; turned[a] = at; mark(a, a); }
+        if (fits(sb.footprint(), ax, ay, at, -1)) { px[a] = ax; py[a] = ay; turned[a] = at; mark(a, a); }
         else { stacks[a] = sa; stacks[b] = sb; mark(a, a); mark(b, b); return; }
-        if (fits(sa.def, bx, by, bt, -1)) { px[b] = bx; py[b] = by; turned[b] = bt; mark(b, b); }
+        if (fits(sa.footprint(), bx, by, bt, -1)) { px[b] = bx; py[b] = by; turned[b] = bt; mark(b, b); }
         else { mark(a, -1); stacks[a] = sa; stacks[b] = sb; px[a] = ax; py[a] = ay; turned[a] = at; px[b] = bx; py[b] = by; turned[b] = bt; mark(a, a); mark(b, b); }
     }
 
@@ -244,7 +287,7 @@ public final class Inventory {
             ItemDef.Category.CONSUMABLE, ItemDef.Category.CONTAINER, ItemDef.Category.MISC, ItemDef.Category.CURRENCY};
     private static int shelf(ItemDef d) { return java.util.Arrays.asList(SHELF).indexOf(d.category()); }
     public static final java.util.Comparator<ItemStack> TIDY = java.util.Comparator.<ItemStack>comparingInt(s -> shelf(s.def))
-            .thenComparing(s -> -s.def.gw * s.def.gh).thenComparing(s -> s.def.name);
+            .thenComparing(s -> -s.footprint().gw * s.footprint().gh).thenComparing(s -> s.def.name);
 
     /**
      * The interface's Auto-Sort: like stacks merged, then everything laid again from the top left in {@link #TIDY}
@@ -255,19 +298,19 @@ public final class Inventory {
         List<ItemStack> l = new ArrayList<>();
         outer:
         for (ItemStack s : stacks()) {
-            for (int i = 0; i < l.size(); i++) if (s.def.stackable && l.get(i).sameKind(s)) { ItemStack m = l.get(i).copyWhole(); m.absorb(s.copyWhole()); l.set(i, m); continue outer; }
+            for (int i = 0; i < l.size(); i++) if (s.def.stackable && dark.econ.Drug.of(s.def)==null && l.get(i).sameKind(s)) { ItemStack m = l.get(i).copyWhole(); m.absorb(s.copyWhole()); l.set(i, m); continue outer; }
             l.add(s);
         }
         l.sort(TIDY);
         if (pack(l)) return true;
-        l.sort((a, b) -> Integer.compare(b.def.gw * b.def.gh, a.def.gw * a.def.gh));
+        l.sort((a, b) -> Integer.compare(b.footprint().gw * b.footprint().gh, a.footprint().gw * a.footprint().gh));
         return pack(l);
     }
 
     private boolean pack(List<ItemStack> l) {
         Inventory probe = new Inventory(w, h);
         probe.container = container;
-        for (ItemStack s : l) { int[] sp = probe.findSpace(s.def, -1); if (sp == null || !probe.placeNew(s, sp[0], sp[1], sp[2] == 1)) return false; }
+        for (ItemStack s : l) { int[] sp = probe.findSpace(s.footprint(), -1); if (sp == null || !probe.placeNew(s, sp[0], sp[1], sp[2] == 1)) return false; }
         clear();
         System.arraycopy(probe.stacks, 0, stacks, 0, stacks.length);
         System.arraycopy(probe.px, 0, px, 0, px.length); System.arraycopy(probe.py, 0, py, 0, py.length);
@@ -284,7 +327,7 @@ public final class Inventory {
     }
 
     private static void merge(List<ItemStack> out, ItemStack s) {
-        for (ItemStack o : out) if (o.sameKind(s)) { o.absorb(s); return; }
+        for (ItemStack o : out) if (o.sameKind(s) && dark.econ.Drug.of(s.def)==null) { o.absorb(s); return; }
         out.add(s);
     }
 }

@@ -759,6 +759,8 @@ final class CityChecks004 {
         String knownBefore = c.reportName(grace, c.me);
         k.press(dark.klasp.Klasp.Slot.POSITIVE); t.frames(2);
         boolean accepted = k.social.last.endsWith("-> engaged");
+        t.need("the direct response takes priority over ambient chatter",k.social.of(grace).lastLine.equals(grace.speech));
+        t.frames(24); t.shot("city-18-greeting");
         String expectedName = accepted ? g.player.name : knownBefore;
         t.need("only an accepted introduction supplies a new nickname", java.util.Objects.equals(expectedName, c.reportName(grace, c.me)));
         k.social.load(k.social.save());
@@ -783,7 +785,7 @@ final class CityChecks004 {
         var neg = k.bound(dark.klasp.Klasp.Slot.NEGATIVE);
         t.need("K06 after antagonizing, the negative action is Provoke ("+k.social.last+", "+grace.goal+" "+(grace.duty==null?"":grace.duty.kind+" '"+grace.duty.why+"'")+", locked "+(k.locked==null?"none":k.locked.name)+", neg "+(neg==null?"none":neg.id())+", "+grace.distTo(g.player)+" m)",
                 k.locked==grace && neg != null && neg.id().equals("provoke"));
-        k.press(dark.klasp.Klasp.Slot.NEGATIVE); t.frames(90);
+        k.press(dark.klasp.Klasp.Slot.NEGATIVE); t.frames(27); t.shot("city-18-provoked"); t.frames(63);
         t.need("K06 a provoked resident is annoyed with the player; Defuse is offered", k.social.heated(grace) && k.bound(dark.klasp.Klasp.Slot.POSITIVE) != null && k.bound(dark.klasp.Klasp.Slot.POSITIVE).id().equals("defuse"));
         t.need("K06 one provocation is no automatic fight", grace.fightTarget != g.player.id);
         k.press(dark.klasp.Klasp.Slot.POSITIVE); t.frames(4);

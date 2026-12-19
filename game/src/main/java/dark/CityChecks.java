@@ -31,6 +31,7 @@ final class CityChecks {
 
     static void all(CityAcceptance at) {
         t = at; g = at.g; c = at.c;
+        CityChecksEvents.bind();
         c.events.enabled = false;   // random events only where a section starts one (dark.events)
         // the checks' own money (declared, outside the city's economy: never drains an in-world account)
         c.ledger.external(FUNDS, "Acceptance check funds");

@@ -1,5 +1,57 @@
 # DarkProject Changelog
 
+## Alpha 0.0.1.8 - A Lot to Unpack (in development)
+
+Developer: Shadow
+
+- Expanded the market catalog to six commodities. Kept package_a through package_c for existing saves. Added stack metadata for three cosmetic grades and loose or sealed presentation
+- Added quantity-based voxel variants for inventory and ground items. Added staged player handling, single-unit consumption and a transition from rolling to the existing smoke controls
+- Added possession observation and restored pending reports for witnessed deals. Added incident tracking for drug charges
+- Added daily quote expiry, bounded bargaining, cash-only settlement and stock previews that preserve stack metadata. Added preflight checks to locker transfers
+- Passed the initial DrugTest, LedgerOverflowTest, RigTest, PawGaitTest and SprintStopTest run. DrugTest exercises 12,000 mixed inventory cycles, 144 distinct voxel outputs, stack serialization and report eligibility
+- Added supplier and customer panels with lot previews, numbered choices, proposal budget, order countdown and explicit confirmation. Added marketViews to the city acceptance harness
+- Integrated tier footprints into grid placement, expansion, rotation, removal and sorting. Added capacity overflow and partial removal regression coverage. Fixed a runtime icon upload lookup found by the first live market run
+- Added nested bag discovery at booking, aggregate seizure measurements and case fine persistence. Evidence storage now expands before seizure instead of destroying overflow
+- Passed 85/85 live city checks in market18b after correcting the icon uploader. Captured the supplier list, packages, order board, order tray and six handling poses. Added a direct police observation scenario for the following run
+- Removed the independent 12/20 unit cap and the lining offer. Purchases and locker transfers now depend on available shared grid space. Kept the legacy upgrade flag readable
+- Passed the 109-check market18c run, including direct officer observation and private inspection for each commodity. Changed repeated drug testimony to feed additional evidence sources into the existing incident without charging twice
+- Connected confirmed exchanges to cash reach poses and the actual transferred lot. Added order completion history and once-per-customer daily trust. Dealer participants no longer receive blanket witness immunity for unrelated incidents
+- Passed 115/115 live checks in market18d including held stock, timeout, confirmed handover and order trust. The subsequent EMS check passed its treatment checks before lifeSweep hit an unbound event harness. Bound event fixtures at entry for isolated runs
+- Integrated civilian eyewitness temperament, trusted confidants, interruption of activities, gossip and remembered KLASP reactions. Added context-sensitive greetings, short hand and head gestures, apology memory and per-encounter provocation counts
+- Made body retrieval yield to nearby gunfire. Added crew staging and recovery remarks
+- The first social18 pass exposed an on-shift reply overriding a calm medic and a separated crew during approach. Gave direct replies priority over ambient speech and added non-repeating line selection, facial responses and closer crew regrouping. Passed the packaged resident18b run (32/32 with zero stuck residents among 121) and ems18b (19/19)
+- Changed package quote calculations to round once at the final price. Added full precision to saved quotes and retained old integer quote support
+- Passed 120/120 live checks in market18e including the bystander facing away, second-hand knowledge, duplicate rumour and trusted witness checks
+- Linked NPC custody to issued clothing and drug seizure. Added saved personal clothing records and intake seizure of worn stolen outfits
+- Registered eight tops, seven bottoms and five pairs of shoes in finite retail stock at $25 to $65 each. Appended construction IDs after legacy and uniform entries and kept seeded appearance rolls stable. Dev grant and visual checks pending
+- Passed the packaged repeat18 market run (120/120). Added garment-specific textile, seam, pocket and shoe details and a repeated unlockall clothes check for the twenty lines
+- Passed clothes18a and style18a (37/37 each), covering repeated grants, booking, police dog deployment, direction-sensitive hits, walk and run. Moved dog gaze and sniffing to simulation and aligned ray tests with torso pitch
+- Added six transient intoxication profiles, idle civilian use of personally carried loose goods, contextual replies and stronger gestures after repeated use. Final offline jar build and five targeted test classes passed. Passed 183/183 packaged checks in final18 before the console addition
+- Added unlockall drugs with completion, capacity preflight, inventory accounting and a repeated grant scenario
+- Refined the shared hair cap, scalp gradient, jaw contour, moustache crest and painted stubble. Added a reusable salon portrait sheet
+- Added parcel seams, bottle markings, paper stamps, case bands and distinct loose powder surfaces. Added checks for effect activation, repeat exposure, expiry and the first inhale
+- Release gates still open include complete acceptance, save migration, autonomous NPC use, full-cadence pose review, garment fitting and remaining gamefixes.md work. No installation performed
+
+## Alpha 0.0.1.7 - Off the Leash (in development)
+
+Developer: Shadow
+
+- Cleared the K9 team's own pursuit duty on dog death, removal and team reload while preserving replacement duties
+- Prioritized Mafia warnings when a member remembers the player's crime and the player is wanted. These warnings no longer grant greeting reputation
+- Added seeded Italian and Sicilian names for generated Mafia associates, curated appearance choices and 61 situational Family lines for social interactions. Kept story names and existing recruits intact
+- Added a profile population seed before city construction, retained officer names by roster key and preserved the authored identities for older profiles. Applied a 90% male probability to generated patrol and tactical officers
+- Added permanent death processing to the DevMap census. Replacements draw from locals (60%), tourists (30%) and vagrants (10%) and receive independent IDs, funds and appearances. They enter through normal pedestrian arrivals. Replacement links persist across reloads and recoverable casualties retain their places
+- Added shared activity selection and reservations across 26 fixture kinds. NPCs score available objects by distance, temperament, visitor status and fatigue. Added player use, navigation checks and interruption handling
+- Added local alerts at news boxes and notice boards, outfit summaries at mirrors and directions to nearby gathering places
+- Added shared street damage reports, saved report status and duplicate rejection. Public Works weighs reported fixtures at 35% of their distance when choosing repairs
+- Added context-specific Police, SWAT and Military dialogue. Linked announcements to the commander's department and the current incident's enforceable warrant
+- Changed investigation completion, assignment cleanup and route failure handling. Added a nonlethal approach for stationary wanted suspects who keep a gun lowered
+- Changed canine gait timing to follow simulation ticks. Added articulated paw models, speed-dependent footfalls, faster turning and directional body, head and limb hit volumes. Added bite contact checks, scent reacquisition and injury withdrawal
+- Added live checks for a civilian shot by the player, the police response through return to patrol, replacement identity persistence, object contention and working dog locomotion and hit testing
+- Added the profile persistence regression and recorded the remaining verification scope in docs/alpha-0.0.1.7-qa.md
+- Extended the live K9 check to cover redeployment after recall and immediate pursuit cleanup after dog removal. The final source passed 10/10 city checks in this run and 23 targeted unit tests across seven suites
+- Verified startup, gameplay and saving in a separate playtest package before the final K9 and Mafia greeting fixes. The full packaged regression suite remains pending
+
 ## Alpha 0.0.1.6 - Shore Leave (in development)
 
 Developer: Shadow

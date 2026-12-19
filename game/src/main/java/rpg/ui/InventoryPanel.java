@@ -32,8 +32,8 @@ final class InventoryPanel extends Fragment {
         final ItemStack stack;
         boolean turned;
         Drag(Source source, Inventory grid, int slot, ItemStack stack, boolean turned) { this.source = source; this.grid = grid; this.slot = slot; this.stack = stack; this.turned = turned; }
-        int fw() { return Inventory.fw(stack.def, turned); }
-        int fh() { return Inventory.fh(stack.def, turned); }
+        int fw() { return Inventory.fw(stack.footprint(), turned); }
+        int fh() { return Inventory.fh(stack.footprint(), turned); }
     }
     record Zone(float x, float y, float w, float h, Consumer<Drag> accept) {}
 
@@ -159,7 +159,7 @@ final class InventoryPanel extends Fragment {
             ItemStack s = inv.get(i);
             if (s == null) continue;
             boolean turned = inv.turned(i);
-            float ix = x + inv.x(i) * cs, iy = y + inv.y(i) * cs, iw = Inventory.fw(s.def, turned) * cs, ih = Inventory.fh(s.def, turned) * cs;
+            float ix = x + inv.x(i) * cs, iy = y + inv.y(i) * cs, iw = Inventory.fw(s.footprint(), turned) * cs, ih = Inventory.fh(s.footprint(), turned) * cs;
             boolean held = drag != null && drag.grid == inv && drag.slot == i;
             float dim = held ? 0.25f : any && !matches(s) ? 0.22f : 1f;
             ui.rect(ix + 2, iy + 2, iw - 4, ih - 4, Style.fade(plate(s.def), dim));
@@ -174,7 +174,7 @@ final class InventoryPanel extends Fragment {
                 hovered = s;
                 // (0.4.6, gamefixes: items could not be turned) R over an item - pointed at, or pressed and not yet dragged
                 // - turns it where it lies, if there is room for it turned there (or at another corner of its own space)
-                if (hud.rotate && s.def.gw != s.def.gh) { if (turnInPlace(inv, i)) hud.sound("UIbutton2", 0.25f); else hud.g.chat.warn("There is no room to turn the " + s.def.name.toLowerCase() + " there."); hud.rotate = false; }
+                if (hud.rotate && s.footprint().gw != s.footprint().gh) { if (turnInPlace(inv, i)) hud.sound("UIbutton2", 0.25f); else hud.g.chat.warn("There is no room to turn the " + s.def.name.toLowerCase() + " there."); hud.rotate = false; }
                 ui.border(ix, iy, iw, ih, 1, Style.EDGE_HI);
                 hud.tooltip(hud.describe(s) + hint(src));
                 if (ui.click && !ui.consumed) { ui.consumed = true; pressSource = src; pressGrid = inv; pressSlot = i; pressX = ui.mx; pressY = ui.my; }
@@ -221,7 +221,7 @@ final class InventoryPanel extends Fragment {
         int there = to.at(Math.max(0, cx), Math.max(0, cy));
         if (there >= 0 && there != (to == d.grid ? d.slot : -2) && d.stack.def.stackable && to.get(there).sameKind(d.stack)) return true;
         if (to != d.grid && !to.accepts(d.stack)) return false;
-        return to.fits(d.stack.def, cx, cy, d.turned, to == d.grid ? d.slot : -1);
+        return to.fits(d.stack.footprint(), cx, cy, d.turned, to == d.grid ? d.slot : -1);
     }
 
     // ------------------------------------------------------------------ clicks and menus
@@ -287,7 +287,7 @@ final class InventoryPanel extends Fragment {
         }
         // rearranging within what is carried (or within the open container)
         if (!landing(d, to, c[0], c[1])) { hud.sound("UIbutton2", 0.25f); return; }
-        if (to == d.grid && to.fits(d.stack.def, c[0], c[1], d.turned, d.slot)) { to.move(d.slot, c[0], c[1], d.turned); hud.sound("inventory_moveitem", 0.4f); return; }
+        if (to == d.grid && to.fits(d.stack.footprint(), c[0], c[1], d.turned, d.slot)) { to.move(d.slot, c[0], c[1], d.turned); hud.sound("inventory_moveitem", 0.4f); return; }
         ItemStack taken = d.grid.take(d.slot, d.stack.amount);
         if (taken == null) return;
         if (!to.putAt(taken, Math.max(0, c[0]), Math.max(0, c[1]), d.turned) && !d.grid.add(taken)) g.objects.drop(taken, g.player.x, g.player.y + 0.05f, g.player.z);
@@ -310,13 +310,13 @@ final class InventoryPanel extends Fragment {
         ItemStack s = inv.get(i);
         if (s == null) return false;
         boolean t = !inv.turned(i);
-        int x0 = inv.x(i), y0 = inv.y(i), w = Inventory.fw(s.def, !t), h = Inventory.fh(s.def, !t), nw = Inventory.fw(s.def, t), nh = Inventory.fh(s.def, t);
+        int x0 = inv.x(i), y0 = inv.y(i), w = Inventory.fw(s.footprint(), !t), h = Inventory.fh(s.footprint(), !t), nw = Inventory.fw(s.footprint(), t), nh = Inventory.fh(s.footprint(), t);
         java.util.List<int[]> tries = new java.util.ArrayList<>();
         for (int dy = 0; dy <= Math.max(0, h - nh) + Math.max(0, nh - 1); dy++) for (int dx = 0; dx <= Math.max(0, w - nw) + Math.max(0, nw - 1); dx++) {
             tries.add(new int[]{x0 + dx, y0 + dy}); tries.add(new int[]{x0 - dx, y0 - dy});
         }
         tries.sort(java.util.Comparator.comparingInt(c -> Math.abs(c[0] - x0) + Math.abs(c[1] - y0)));
-        for (int[] c : tries) if (c[0] >= 0 && c[1] >= 0 && inv.fits(s.def, c[0], c[1], t, i) && inv.move(i, c[0], c[1], t)) return true;
+        for (int[] c : tries) if (c[0] >= 0 && c[1] >= 0 && inv.fits(s.footprint(), c[0], c[1], t, i) && inv.move(i, c[0], c[1], t)) return true;
         return false;
     }
 

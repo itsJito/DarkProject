@@ -55,6 +55,7 @@ public final class Ems {
         /** When the hands went on the patient (-1: not yet). */
         /** Negative until a kit has been spent. Saved as elapsed hands-on time. */
         public double careSeconds = -1;
+        private long stagedFor;
         private long rendezvousPatient;
         private double rendezvousUntil;
         boolean partnerSpoke;
@@ -359,6 +360,10 @@ public final class Ems {
         if (c.careSeconds < 0 && (clinic == null || clinic.stock("trauma_kit") < 1)) { c.patient = 0; return; }
         if (!l.loaded) g.ai.reload(l);
         if (city.recovery.hot(patient)) {
+            if(c.stagedFor!=patient.id) {
+                c.stagedFor=patient.id;
+                g.ai.say(l,"Shots near the patient. Hold back.");
+            }
             // (EMS staging) shots fired near the patient lately: the crew holds back on their own side until it is safe
             float dx = l.x - patient.x, dz = l.z - patient.z, dl = (float) Math.max(0.1, Math.hypot(dx, dz));
             float sx = patient.x + dx / dl * Recovery.STAGE, sz = patient.z + dz / dl * Recovery.STAGE;
@@ -370,17 +375,19 @@ public final class Ems {
             follow(p, l, Duty.Kind.TREAT, patient.id, "waiting for the scene to be made safe");
             return;
         }
+        if(c.stagedFor==patient.id) g.ai.say(l,"It's quiet. Let's get to the patient.");
+        c.stagedFor=0;
         // Close the gap before the last few metres, but never hold up
         // hands-on care or wait indefinitely for an obstructed partner.
-        if (p != null && fit(p) && c.careSeconds < 0 && l.distTo(p) > 3.6f
-                && l.distTo(patient) > 3 && l.distTo(patient) < 16 && p.distTo(patient) > l.distTo(patient)+2
+        if (p != null && fit(p) && c.careSeconds < 0 && l.distTo(p) > 2.8f
+                && l.distTo(patient) > 3.5f && l.distTo(patient) < 18 && p.distTo(patient) > l.distTo(patient)+1.4f
                 && (p.duty == null || p.duty.kind == Duty.Kind.TREAT)) {
             if (c.rendezvousPatient != patient.id) {
                 c.rendezvousPatient = patient.id;
                 c.rendezvousUntil = g.time + 8;
             }
             if (g.time < c.rendezvousUntil) {
-                if (l.duty == null || l.duty.target != 0 || l.duty.incident != patient.id) {
+                if (l.duty == null || l.duty.target != 0 || l.duty.incident != patient.id || !"regrouping".equals(l.duty.why)) {
                     l.duty = new Duty(Duty.Kind.TREAT,patient.id,l.x,l.z,l.yaw,true,c.rendezvousUntil,"regrouping");
                     l.duty.y = l.y;
                     l.nextThink = 0;
@@ -457,6 +464,11 @@ public final class Ems {
         } else d.until = g.time + 5;
         // the partner to the head, kneeling beyond it facing down the body
         if (p != null && fit(p) && (p.duty == null || p.duty.kind == Duty.Kind.TREAT || p.duty.kind == Duty.Kind.RECOVER_BODY)) {
+            // Match the lead's approach until the pair can fan out around the body.
+            if(!there && l.distTo(patient)>4 && p.distTo(l)>2.4f) {
+                follow(p,l,Duty.Kind.TREAT,patient.id,"closing up");
+                return;
+            }
             float fx = hx + ax * 0.5f, fz = hz + az * 0.5f;
             if (!g.vox.navigation.validPoint(fx, patient.y, fz, q -> true)) { follow(p, l, Duty.Kind.TREAT, patient.id, "attending a patient"); return; }
             Duty pd = p.duty;
@@ -475,7 +487,7 @@ public final class Ems {
         // During transport the partner follows the carrier, not the distant drop-off point.
         boolean transport = kind == Duty.Kind.RECOVER_BODY && city.remains.bodies.get(incident) instanceof Remains.Body body
                 && body.phase == Remains.Phase.CARRYING;
-        boolean enRoute = !transport && l.duty != null && !l.duty.arrived();
+        boolean enRoute = !"closing up".equals(why) && !transport && l.duty != null && !l.duty.arrived();
         float tx = enRoute ? l.duty.x : l.x, tz = enRoute ? l.duty.z : l.z;
         float yaw = l.yaw, rx = (float) Math.cos(yaw), rz = (float) -Math.sin(yaw);
         float fx = tx + rx * 1.1f, fz = tz + rz * 1.1f;

@@ -109,6 +109,7 @@ public final class Enforcement {
         /** Whether a confirmed contact happened before the current search (pre-contact investigation vs lost contact). */
         public boolean hadContact;
         public long victim;
+        public long commodityFine;
         /** Officers who have been told of the case (dispatch communication; nobody else recognises from it). */
         public final Set<Long> informed = new LinkedHashSet<>();
         /** Observed companions at the incident (association, not evidence of the offence). */
@@ -464,7 +465,8 @@ public final class Enforcement {
         for (Obligation o : obligations.values()) if (o.incident == in.id && o.suspect == l.suspect) return;   // already assessed
         CityLaw.Offence off = city.law.offence(in.kind);
         List<Long> made = new ArrayList<>();
-        if (off.fine() > 0) made.add(obligation(in.id, l.suspect, "FINE", off.fine()));
+        long fine=in.commodityFine>0?in.commodityFine:off.fine();
+        if (fine > 0) made.add(obligation(in.id, l.suspect, "FINE", fine));
         if (off.custody() > 0) made.add(obligation(in.id, l.suspect, "CUSTODY", off.custody()));
         if (off.custody() > 0) {
             Warrant w = new Warrant(seq++, l.suspect, in.severity, department(in.district), g.state.minutes);
@@ -476,8 +478,8 @@ public final class Enforcement {
             log("warrant " + w.id + " issued for " + legal(l.suspect) + ": " + off.label());
             if (l.suspect == city.me) { city.notices.critical("A warrant has been issued for your arrest (" + off.label() + ")."); city.wantedCue(); }
         } else {
-            g.state.commit("CitationIssued", 0, l.suspect, DevCity.CITY, in.id, off.label() + " $" + off.fine());
-            log("citation for " + legal(l.suspect) + ": " + off.label() + ", $" + off.fine());
+            g.state.commit("CitationIssued", 0, l.suspect, DevCity.CITY, in.id, off.label() + " $" + fine);
+            log("citation for " + legal(l.suspect) + ": " + off.label() + ", $" + fine);
         }
     }
     long obligation(long incident, long suspect, String kind, long amount) { Obligation o = new Obligation(seq++, incident, suspect, kind, amount); obligations.put(o.id, o); return o.id; }
@@ -2116,7 +2118,7 @@ public final class Enforcement {
             List<Object> links = new ArrayList<>();
             for (Link l : in.links.values()) links.add(List.of(l.suspect, new LinkedHashMap<>(l.sources), l.stage.name(), l.cleared, l.attire == null ? "" : l.attire, new LinkedHashMap<>(l.desc)));
             Map<String, Object> ex = new LinkedHashMap<>();
-            ex.put("tier", in.tier); ex.put("peak", in.peak); ex.put("retained", in.retained); ex.put("heatUntil", in.heatUntil); ex.put("contact", in.hadContact); ex.put("victim", in.victim);
+            ex.put("tier", in.tier); ex.put("peak", in.peak); ex.put("retained", in.retained); ex.put("heatUntil", in.heatUntil); ex.put("contact", in.hadContact); ex.put("victim", in.victim); ex.put("commodityFine",in.commodityFine);
             ex.put("informed", new ArrayList<>(in.informed)); ex.put("associates", new ArrayList<>(in.associates));
             List<Object> ts = new ArrayList<>(); for (Task t : in.tasks) ts.add(List.of(t.kind, (double) t.progress, t.officer)); ex.put("tasks", ts);
             List<Object> fs = new ArrayList<>(); for (String[] f : in.footage) fs.add(List.of(f)); ex.put("footage", fs);
@@ -2172,7 +2174,7 @@ public final class Enforcement {
             in.pursuit = Pursuit.valueOf((String) l.get(11)); in.stars = (int) n(l.get(12)); in.lastX = (float) d(l.get(13)); in.lastZ = (float) d(l.get(14)); in.newsDone = (Boolean) l.get(15);
             if (l.size() > 16) {
                 Map<String, Object> ex = (Map<String, Object>) l.get(16);
-                in.tier = (int) Data.lng(ex, "tier", 1); in.peak = (int) Data.lng(ex, "peak", 0); in.retained = (int) Data.lng(ex, "retained", 0); in.heatUntil = Data.num(ex, "heatUntil", -1); in.hadContact = Data.bool(ex, "contact", false); in.victim = Data.lng(ex, "victim", 0);
+                in.tier = (int) Data.lng(ex, "tier", 1); in.peak = (int) Data.lng(ex, "peak", 0); in.retained = (int) Data.lng(ex, "retained", 0); in.heatUntil = Data.num(ex, "heatUntil", -1); in.hadContact = Data.bool(ex, "contact", false); in.victim = Data.lng(ex, "victim", 0); in.commodityFine=Data.lng(ex,"commodityFine",0);
                 for (Object x : (List<Object>) ex.getOrDefault("informed", List.of())) in.informed.add(n(x));
                 for (Object x : (List<Object>) ex.getOrDefault("associates", List.of())) in.associates.add(n(x));
                 for (Object x : (List<Object>) ex.getOrDefault("tasks", List.of())) { List<Object> t = (List<Object>) x; Task tk = new Task((String) t.get(0)); tk.progress = (float) d(t.get(1)); tk.officer = n(t.get(2)); in.tasks.add(tk); }

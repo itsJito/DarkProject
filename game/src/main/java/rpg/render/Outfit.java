@@ -44,6 +44,14 @@ public final class Outfit {
             new Top(SLEEVE_SHORT, NECK_COLLAR, HEM_WAIST, false, LAYER_NONE, T_POLICE, 0f, true),      // 20: police duty shirt (badge, patches, duty belt)
             new Top(SLEEVE_SHORT, NECK_V, HEM_WAIST, false, LAYER_NONE, T_INMATE, 0.05f, false),       // 21: inmate jumpsuit top (stencilled back)
             new Top(SLEEVE_LONG, NECK_HIGH, HEM_WAIST, false, LAYER_NONE, T_TACTICAL, 0f, true),       // 22: tactical shirt (shoulder patches, elbow pads)
+            new Top(SLEEVE_LONG, NECK_CREW, HEM_WAIST, false, LAYER_NONE, T_HOOD, 0.15f, false), // 23 Candy Velour Zip Hoodie
+            new Top(SLEEVE_SHORT, NECK_CREW, HEM_WAIST, false, LAYER_NONE, T_TEE, 0.0f, true), // 24 Mixtape Ringer Tee
+            new Top(SLEEVE_SHORT, NECK_COLLAR, HEM_WAIST, false, LAYER_NONE, T_POLO, 0.05f, false), // 25 Varsity Tipped Polo
+            new Top(SLEEVE_ELBOW, NECK_V, HEM_HIP, false, LAYER_NONE, T_NONE, 0.27f, false), // 26 Overtime 07 Jersey
+            new Top(SLEEVE_LONG, NECK_CREW, HEM_WAIST, false, LAYER_NONE, T_BUTTONS, 0.0f, true), // 27 Static Stripe Henley
+            new Top(SLEEVE_LONG, NECK_CREW, HEM_WAIST, false, LAYER_NONE, T_NONE, 0.1f, false), // 28 Backstage Layered Tee
+            new Top(SLEEVE_SHORT, NECK_SCOOP, HEM_WAIST, false, LAYER_NONE, T_TEE, 0.0f, true), // 29 Sunburst Baby Tee
+            new Top(SLEEVE_ELBOW, NECK_COLLAR, HEM_HIP, false, LAYER_NONE, T_BUTTONS, 0.12f, false), // 30 Boardwalk Plaid Shirt
     };
 
     // legs ------------------------------------------------------------------------------------------------------------
@@ -77,6 +85,13 @@ public final class Outfit {
             new Legs(L_LEGGINGS, D_REINFORCED, 0f),     // Fitted reinforced-look leggings
             new Legs(L_TROUSERS, D_PINSTRIPE, 0f),      // 20: pinstripe suit trousers (pressed crease)
             new Legs(L_TROUSERS, D_CARGO, 0.08f),       // 21: tactical cargo trousers (thigh pockets, knee pads)
+            new Legs(L_TROUSERS, D_DRAWSTRING, 0.16f), // 22 Candy Velour Track Pants
+            new Legs(L_TROUSERS, D_SEAMS, 0.15f), // 23 Afterparty Bootcut Jeans
+            new Legs(L_SHORTS, D_CARGO, 0.22f), // 24 Freight Cargo Shorts
+            new Legs(L_TROUSERS, D_NONE, 0.36f), // 25 Halfpipe Baggy Jeans
+            new Legs(L_TROUSERS, D_SEAMS, 0.0f), // 26 Feedback Skinny Jeans
+            new Legs(L_TROUSERS, D_NONE, 0.08f), // 27 Tour Distressed Jeans
+            new Legs(L_CROPPED, D_CUFF_ROLL, 0.06f), // 28 Seaside Cuffed Capris
     };
 
     /** Whether the legs garment hangs as a skirt or robe from the hips (a piece of its own), and how long (model pixels). */
@@ -114,6 +129,11 @@ public final class Outfit {
             new Shoes(5, S_SANDAL_ANKLE),  // Ankle-tie sandals
             new Shoes(6, S_SANDAL_WRAP),   // Open-toe wrap sandals
             new Shoes(12, S_SANDAL_LACED), // High-laced open sandals
+            new Shoes(10, S_CUFF), // 20 Lodge Fleece Boots
+            new Shoes(7, S_LACES), // 21 Court Two-Tone High-Tops
+            new Shoes(4, S_SLIP_ON), // 22 Checker Slip-Ons
+            new Shoes(5, S_LACES), // 23 Kickflip Skate Shoes
+            new Shoes(4, S_LACES), // 24 Replay Canvas Sneakers
     };
 
     public static Top top(int i) { return TOPS[Math.floorMod(i, TOPS.length)]; }

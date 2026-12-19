@@ -11,12 +11,12 @@ import java.util.Random;
  */
 public final class Appearance {
     /** Tops and legs a random look can have: the uniforms and tailoring (police, inmate, tactical, pinstripe) sit after these. */
-    public static final int EVERYDAY_TOPS = 20, EVERYDAY_BOTTOMS = 20;
+    public static final int EVERYDAY_TOPS = 20, EVERYDAY_BOTTOMS = 20, EVERYDAY_SHOES = 20;
     /** Hat styles (look.hat): 0 none, 1 a cap, 2 the city police peaked cap, 3 a tactical helmet, 4 the town police cap. */
     public static final int HAT_CAP = 1, HAT_POLICE = 2, HAT_HELMET = 3, HAT_TOWN = 4, HAT_HARD = 5, HATS = 6;
     /** What is worn over the top (look.outer): 0 nothing, 1 a tailored suit jacket, 2 a ballistic vest (armour). */
     public static final int OUTER_JACKET = 1, OUTER_VEST = 2, OUTERS = 3;
-    public static final int SKIN_TONES = 12, HAIRSTYLES = 16, BEARDS = 16, TOPS = 23, BOTTOMS = 22, SHOES = 20, COLORS = 24, HAIR_COLORS = 10, BODY_TYPES = 3, EYE_COLORS = 8;
+    public static final int SKIN_TONES = 12, HAIRSTYLES = 16, BEARDS = 16, TOPS = 31, BOTTOMS = 29, SHOES = 25, COLORS = 24, HAIR_COLORS = 10, BODY_TYPES = 3, EYE_COLORS = 8;
     /** The body silhouettes (visual only): Masculine, Heavy, Skinny. */
     public static final int MASCULINE = 0, HEAVY = 1, SKINNY = 2;
 
@@ -128,7 +128,7 @@ public final class Appearance {
         a.hairColor = r.nextInt(HAIR_COLORS);
         a.beard = a.female || r.nextInt(3) == 0 ? 0 : r.nextInt(BEARDS); a.beardColor = a.hairColor;
         a.top = r.nextInt(EVERYDAY_TOPS); a.topColor = r.nextInt(COLORS);
-        a.bottom = r.nextInt(EVERYDAY_BOTTOMS); a.bottomColor = r.nextInt(COLORS); a.shoes = r.nextInt(SHOES); a.shoesColor = r.nextInt(COLORS);
+        a.bottom = r.nextInt(EVERYDAY_BOTTOMS); a.bottomColor = r.nextInt(COLORS); a.shoes = r.nextInt(EVERYDAY_SHOES); a.shoesColor = r.nextInt(COLORS);
         a.eyeColor = r.nextInt(EYE_COLORS);
         return a;
     }

@@ -119,10 +119,11 @@ public final class CityLaw {
         if (m.subject == 0) return;
         Case c = openCase(m.subject);
         Offence o = offence(m.kind);
+        boolean drug=m.kind.equals("DEALING") || m.kind.equals("POSSESSION");
         c.charges.add(o.label);
         c.witnesses.add(witness.id);
         c.grounds = witness == lawman ? "observed by " + lawman.name : "reported by " + witness.name + " to " + lawman.name;
-        c.fine += o.fine; c.custody = Math.min(sentenceCap, c.custody + o.custody);
+        c.fine += drug ? Math.max(0,m.value) : o.fine; c.custody = Math.min(sentenceCap, c.custody + o.custody);
         g.state.commit("CaseOpened", lawman.id, m.subject, DevCity.CITY, event, "case " + c.id + ": " + o.label + " (" + c.grounds + ")");
         if (m.subject == city.me) {
             record.add(g.state.clockText() + " case " + c.id + ": " + o.label + " - " + c.grounds);
@@ -245,7 +246,7 @@ public final class CityLaw {
         g.law.holdPlayer(DevCity.CITY);
         Custody.placeInCell(g, this, cell);
         block.refresh();
-        city.wardrobe.issue("INMATE");   // the facility's uniform, worn; the resident's own clothes held in personal custody
+        city.wardrobe.bookPlayer();   // the facility's uniform, worn; the resident's own clothes held in personal custody
         city.roles.suspend(city.me, true, "in custody");
         city.tasks.abandon();
         city.enforcement.booked(city.me);

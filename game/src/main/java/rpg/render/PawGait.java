@@ -12,6 +12,21 @@ public final class PawGait {
         float cadence=speed/(f.legH*AnimalModels.PX*scale*stride(false,trot,gallop));
         if(speed>.06f) dog.gait=(dog.gait+(along<-.5f*speed?-1:1)*cadence*dt*6.2831853f)%6.2831853f;
         float weight=Math.min(1,speed/(scale*1.2f));
+        // Head tracking is part of the simulated pose, including a handler-controlled dog.
+        dog.dogClock+=dt;
+        float look=dog.dogClock+dog.id%97;
+        float pitch=dog.headDown ? -.8f+.055f*(float)Math.sin(look*12)
+                : dog.faceThreat ? .18f : .05f*(float)Math.sin(look*.7f);
+        float yaw=dog.headDown ? .16f*(float)Math.sin(look*4)
+                : speed<.1f ? .35f*(float)Math.sin(look*.31f) : 0;
+        if(dog.faceThreat && !dog.headDown)
+            yaw=Math.clamp(rpg.actor.Actor.wrap((float)Math.atan2(dog.x-dog.threatX,dog.z-dog.threatZ)-dog.yaw),-.9f,.9f);
+        if(dog.goal==rpg.animal.Animal.Goal.GROOM) {
+            yaw=.6f*(float)Math.sin(look*7);
+            pitch=.35f+.12f*(float)Math.sin(look*14);
+        }
+        dog.headPitch+=(pitch-dog.headPitch)*Math.min(1,dt*5);
+        dog.headYaw+=(yaw-dog.headYaw)*Math.min(1,dt*4);
         dog.dogPose=dog.grounded && dog.swimMode==0 && !dog.cs.busy() && !dog.rearing;
         dog.dogPitch=.065f*gallop*(float)Math.sin(dog.gait+.5f);
         dog.dogDrop=f.legH*(.025f+weight*(.11f+.022f*(float)Math.cos(2*dog.gait)));

@@ -228,13 +228,60 @@ public final class Wardrobe {
         return true;
     }
 
+    private final Map<Long,Map<String,String>> heldLooks=new LinkedHashMap<>();
+    private final Map<String,Long> beforeBooking=new LinkedHashMap<>();
+
+    private static Map<String,String> lines(Map<String,Garment> on) {
+        Map<String,String> saved=new LinkedHashMap<>();
+        on.forEach((slot,gm)->saved.put(slot,gm.armour() && gm.condition<100?gm.sku+"@"+gm.condition:gm.sku));
+        return saved;
+    }
+
+    public void bookResident(rpg.ai.Npc n) {
+        if(heldLooks.containsKey(n.id)) return;
+        heldLooks.put(n.id,lines(people.getOrDefault(n.id,Map.of())));
+        Map<String,String> uniform=new LinkedHashMap<>();
+        for(Stock stock:issuedDefs.values()) if(stock.sku.startsWith("inmate_")) uniform.put(stock.slot,stock.sku);
+        dress(n,uniform);
+    }
+
+    public void releaseResident(rpg.ai.Npc n) {
+        var old=heldLooks.remove(n.id);
+        if(old!=null) dress(n,old);
+    }
+
+    /** Remove only articles physically worn at intake. Stored outfits remain at home. */
+    public void bookPlayer() {
+        for(Garment gm:new ArrayList<>(garments)) {
+            if(!gm.worn || gm.provenance.equals("issued:INMATE")) continue;
+            if(gm.provenance.startsWith("taken:") || gm.provenance.equals("stolen")) {
+                var locker=dark.law.Evidence.locker(g).contents;
+                var item=carried(gm);
+                item.stolen=true;
+                if(gm.provenance.startsWith("taken:")) item.owner=Long.parseLong(gm.provenance.substring(6));
+                if(!locker.canAdd(item)) locker.growRows(locker.h+4);
+                if(locker.add(item)) lose(gm.id,"confiscated at intake");
+                else g.state.burn(item.def,item.amount);
+            } else {
+                beforeBooking.put(gm.slot,gm.id);
+                gm.worn=false;
+            }
+        }
+        issue("INMATE");
+        apply();
+    }
+
     // ------------------------------------------------------------------ role uniforms (issued, returned)
     /** Issues a role's uniform: real garments, owned by the organisation, put on at once (what was worn goes to the collection). */
     public int issue(String role) {
         int n = 0;
         for (Stock s : issuedDefs.values()) {
             if (!s.sku.startsWith(role.toLowerCase() + "_")) continue;
-            boolean have = false; for (Garment gm : garments) if (gm.sku.equals(s.sku)) have = true;
+            boolean have = false;
+            for(Garment gm:garments) if(gm.sku.equals(s.sku) && gm.provenance.equals("issued:"+role)) {
+                if(role.equals("INMATE") && !gm.worn) wear(gm);
+                have=true;
+            }
             if (have) continue;
             Garment before = worn(s.slot);
             if (before != null) underUniform.put(s.slot, before.id);
@@ -249,8 +296,9 @@ public final class Wardrobe {
         int n = 0;
         for (Garment gm : new ArrayList<>(garments)) if (("issued:" + role).equals(gm.provenance)) { garments.remove(gm); n++; }
         // what was worn before the uniform goes back on, if it is still owned (else the slot stays empty)
-        for (var e : underUniform.entrySet()) { Garment gm = byId(e.getValue()); if (gm != null && worn(e.getKey()) == null) gm.worn = true; }
-        underUniform.clear();
+        var previous=role.equals("INMATE") && !beforeBooking.isEmpty()?beforeBooking:underUniform;
+        for (var e : previous.entrySet()) { Garment gm = byId(e.getValue()); if (gm != null && worn(e.getKey()) == null) gm.worn = true; }
+        previous.clear();
         if (n > 0) { apply(); g.state.commit("UniformReturned", city.me, 0, dark.world.DevCity.CITY, 0, role); }
         return n;
     }
@@ -371,7 +419,11 @@ public final class Wardrobe {
         m.put("supply", salonSupply);
         m.put("next", nextId);
         Map<String, Object> ppl = new LinkedHashMap<>();
-        people.forEach((id, on) -> { Map<String, Object> w = new LinkedHashMap<>(); on.forEach((slot, gm) -> w.put(slot, gm.armour() && gm.condition < 100 ? gm.sku + "@" + Math.round(gm.condition) : gm.sku)); ppl.put(String.valueOf(id), w); });
+        people.forEach((id,on)->ppl.put(String.valueOf(id),lines(on)));
+        Map<String,Object> held=new LinkedHashMap<>();
+        heldLooks.forEach((id,on)->held.put(String.valueOf(id),new LinkedHashMap<>(on)));
+        m.put("heldLooks",held);
+        m.put("beforeBooking",new LinkedHashMap<>(beforeBooking));
         m.put("people", ppl);
         m.put("underUniform", new LinkedHashMap<>(underUniform));
         return m;
@@ -399,6 +451,14 @@ public final class Wardrobe {
         apply();
         underUniform.clear();
         ((Map<String, Object>) m.getOrDefault("underUniform", Map.of())).forEach((k, v) -> underUniform.put(k, ((Number) v).longValue()));
+        heldLooks.clear();
+        beforeBooking.clear();
+        ((Map<String,Object>)m.getOrDefault("beforeBooking",Map.of())).forEach((slot,id)->beforeBooking.put(slot,((Number)id).longValue()));
+        ((Map<String,Object>)m.getOrDefault("heldLooks",Map.of())).forEach((id,value)->{
+            Map<String,String> saved=new LinkedHashMap<>();
+            ((Map<String,Object>)value).forEach((slot,sku)->saved.put(slot,String.valueOf(sku)));
+            heldLooks.put(Long.parseLong(id),saved);
+        });
         // the residents' equipment as saved (a confiscated or returned garment stays off them)
         ((Map<String, Object>) m.getOrDefault("people", Map.of())).forEach((k, v) -> {
             if (!(g.actor(Long.parseLong(k)) instanceof rpg.ai.Npc n)) return;

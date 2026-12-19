@@ -28,9 +28,13 @@ public final class HairMeshes {
             float k = shade * (0.88f + h * 0.022f);
             // Only extend free tips. Shortening a shared edge opens holes at the jaw.
             float ragged = bottom < JAW ? -(h % 3) * 0.17f * U : 0;
-            box(b, sx0, bottom + ragged, z0, sx1, top, z1, k);
+            // Curve the chin towards the cheeks and break up the flat front plane.
+            float edge=Math.abs((sx0+sx1)*.5f);
+            if(bottom<JAW && w>.32f) ragged+=Math.min((JAW-bottom)*.5f,edge*edge*.36f);
+            float relief=(h%4)*.004f;
+            box(b, sx0, bottom + ragged, Math.min(z0,z1)-relief, sx1, top, Math.max(z0,z1), k);
             // a lighter tip on the outermost face of every other strand
-            if (h % 2 == 0 && top - bottom > 1.5f * U) box(b, sx0, bottom + ragged, Math.min(z0, z1) - 0.004f, sx1, bottom + ragged + U, Math.min(z0, z1), Math.min(1.06f, k * 1.12f));
+            if (h % 2 == 0 && top - bottom > 1.5f * U) box(b, sx0, bottom + ragged, Math.min(z0, z1) - relief - 0.004f, sx1, bottom + ragged + U, Math.min(z0, z1), Math.min(1.06f, k * 1.12f));
         }
     }
 
@@ -48,7 +52,8 @@ public final class HairMeshes {
         for (int i = 0; i < 8; i++) {
             float x = -0.5f + i * 2 * U;
             float arch = Math.abs(i - 3.5f) / 3.5f;
-            float root = TOP - (2.35f - arch * arch) * U;
+            float root = TOP - (2.35f - arch * arch + .16f*(i%3)) * U;
+            box(b,x,TOP+t-.004f,-.43f,x+1.8f*U,TOP+t+.006f*(1+i%3),.39f,shade*(.96f+.04f*(i%3)));
             box(b, x, root, -0.5f - t - (i % 3) * 0.006f, x + 2 * U, TOP + t * 0.75f, -0.49f,
                     shade * (1.06f - 0.14f * arch));
         }
@@ -421,6 +426,9 @@ public final class HairMeshes {
         // Lip row 13 starts at -5U. Keep the centre clear even during speech.
         float low = -4.85f * U, high = low + Math.min(thick, 1.35f * U);
         float wing = half - U;
+        // A split crest above the centre of the lip.
+        for(int side:new int[]{-1,1})
+            box(b,side*.025f,high-.02f,-.585f,side*half*.63f,high+.016f,-.50f,shade*1.05f);
         strands(b, -wing, low, -0.5f - 1.25f * U, wing, high, -0.49f, shade);
         for (int side : new int[]{-1, 1})
             strands(b, side * wing, low - 0.3f * U, -0.5f - U, side * half, high - 0.35f * U, -0.49f, shade * 0.94f);

@@ -118,6 +118,16 @@ public final class HitVolumes {
         float r=f.bw*.5f*k, end=f.bl*.5f*k-r*.65f;
         boolean posed=dog.dogPose && dog.lieT<.1f;
         float h=((f.bodyY-1-(posed?dog.dogDrop:0))*(1-dog.lieT)+f.bh*.5f*dog.lieT)*k;
+        // Undo the shared gallop rotation about the rib cage for the whole ray.
+        // The limb solver already supplies angles relative to that frame.
+        if(posed) {
+            float cp=(float)Math.cos(dog.dogPitch), sp=(float)Math.sin(dog.dogPitch);
+            float ry=y-h, vy=dy;
+            y=h+cp*ry+sp*z;
+            z=cp*z-sp*ry;
+            dy=cp*vy+sp*w;
+            w=cp*w-sp*vy;
+        }
         float margin=Math.min(pad,.035f);
         float best=capsule(x,y,z,u,dy,w,0,h,-end,0,h,end,r+margin,limit);
         float neck=h+f.neck[1]*k, front=f.neck[2]*k;
@@ -132,8 +142,8 @@ public final class HitVolumes {
                 best=Math.min(best,capsule(x,y,z,u,dy,w,side,paw,at,side,h,at,paw+margin,limit));
                 continue;
             }
-            float top=h+leg[1]*k-at*(float)Math.sin(dog.dogPitch);
-            float upper=dog.dogLegs[2*i]+dog.dogPitch, lower=upper+dog.dogLegs[2*i+1];
+            float top=h+leg[1]*k;
+            float upper=dog.dogLegs[2*i], lower=upper+dog.dogLegs[2*i+1];
             float kneeY=top-f.kneeAt*k*(float)Math.cos(upper), kneeZ=at-f.kneeAt*k*(float)Math.sin(upper);
             float ankleY=kneeY-(f.legH-f.kneeAt)*k*(float)Math.cos(lower);
             float ankleZ=kneeZ-(f.legH-f.kneeAt)*k*(float)Math.sin(lower);

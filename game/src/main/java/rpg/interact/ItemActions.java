@@ -64,6 +64,13 @@ public final class ItemActions {
             if (offHandable(d)) o.add(Option.when(why == null, "offhand", "Wield in off hand", 7, why, 0));
         }
         o.add(Option.on("drop", "Drop", 2, 0));
+        if (dark.econ.Drug.of(d)!=null) o.add(Option.on("use_drug",switch(dark.econ.Drug.of(d)) {
+            case WEED -> "Roll and smoke";
+            case PILLS, ECSTASY -> "Take one";
+            case ACID -> "Take tab";
+            default -> "Use";
+        },7,0));
+        if (dark.econ.Drug.of(d)!=null) o.add(Option.on("wrap",dark.econ.Drug.loose(s)?"Package":"Unpack",6,0));
         o.add(Option.on("examine", "Examine", 1, 0));
         return o;
     }
@@ -177,7 +184,8 @@ public final class ItemActions {
                 g.state.commit(req, "ItemDropped", a.id, 0, Places.jurisdiction(a.x, a.z), 0, moving.toString());
                 yield Result.ok();
             }
-            case "examine" -> { if (a == g.player) g.chat.say(d.examine + (s.stolen ? " (Stolen from " + g.victims(s) + ".)" : s.owner != 0 && s.owner != a.id ? " (Belongs to " + g.nameOf(s.owner) + ".)" : "")); yield Result.ok(); }
+            case "wrap", "use_drug" -> dark.life.DrugAction.start(g,a,grid,slot,action.equals("use_drug"));
+            case "examine" -> { if (a == g.player) g.chat.say((dark.econ.Drug.of(d)==null?d.examine:d.name+" / "+dark.econ.Drug.of(d).describe(s)) + (s.stolen ? " (Stolen from " + g.victims(s) + ".)" : s.owner != 0 && s.owner != a.id ? " (Belongs to " + g.nameOf(s.owner) + ".)" : "")); yield Result.ok(); }
             default -> Result.no("You can't do that.");
         };
         if (r.rejected() && a == g.player && r.reason() != null) g.chat.warn(r.reason());

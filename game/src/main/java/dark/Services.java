@@ -488,72 +488,28 @@ public final class Services {
     /** The safehouse locker's package shelf: store or take packages, the locker's capacity shown; then the rest. */
     void packageLocker(Leases.Unit u) {
         var mk = city.market;
-        Dialog d = new Dialog(u.name + " storage locker", "Packages stored: " + mk.stored() + " / " + mk.storageCapacity + ". Carried: " + mk.carried() + " / " + mk.capacityNow() + ".");
+        Dialog d = new Dialog(u.name + " storage locker", "Packages stored: " + mk.stored() + ". Free inventory cells: " + mk.freeCells() + ".");
         for (var c : mk.commodities.values()) {
             int have = mk.carried(c.id()), in = mk.stored(c.id());
             if (have > 0) d.choice("Store " + have + " " + c.name(), () -> { result(mk.store(c.id(), have, true), "Stored."); packageLocker(u); });
-            if (in > 0) d.choice("Take " + Math.min(in, mk.capacityNow() - mk.carried()) + " " + c.name() + " (" + in + " here)", () -> { result(mk.store(c.id(), Math.min(in, mk.capacityNow() - mk.carried()), false), "Taken."); packageLocker(u); });
+            if (in > 0) d.choice("Take " + in + " " + c.name() + " (" + in + " here)", () -> { result(mk.store(c.id(), in, false), "Taken."); packageLocker(u); });
         }
         d.choice("Guns and other belongings", () -> gunLocker(u.locker, u.name + " storage locker"));
         d.closeChoice("Close", () -> {});
         open(d);
     }
 
-    // ------------------------------------------------------------------ the market: one vendor panel
-    /** A dealer's panel: each commodity's price to buy and to sell, their stock, what you carry and can carry, your cash. */
-    void trade(dark.econ.Market.Dealer dl) {
-        var mk = city.market;
-        String u = mk.unavailable(dl);
-        if (u != null) { city.notices.critical(u); return; }
-        Dialog d = new Dialog(dl.name, "Carried " + mk.carried() + " / " + mk.capacityNow() + " packages. Cash $" + city.money.pocketOf(city.me) + ", Checking $" + city.money.checkingOf(city.me) + ". Prices hold for a little while.");
-        for (String cid : dl.catalog) {
-            var c = mk.commodities.get(cid);
-            var q = mk.quote(dl, cid);
-            int stock = mk.stock(dl, cid), have = mk.carried(cid), room = mk.capacityNow() - mk.carried();
-            d.choice(c.name() + ": buy $" + q.buy + " / sell $" + q.sell + "  (they have " + stock + ", you have " + have + ")", () -> quantity(dl, q, true));
-            if (have > 0) d.choice("  Sell " + c.name() + "...", () -> quantity(dl, q, false));
-            if (room <= 0 && stock > 0) continue;
-        }
-        if (dl.key.equals("contact") && !mk.upgraded) d.choice("A jacket with a hidden lining? ($" + mk.upgradePrice + ", carry " + mk.upgradedCapacity + ")", () -> { result(mk.buyUpgrade(dl), "Bought. You can carry " + mk.upgradedCapacity + " packages now."); trade(dl); });
-        d.closeChoice("That's all.", () -> {});
-        open(d);
+    void trade(dark.econ.Market.Dealer dealer) {
+        new MarketBoard(g,city,dealer,this).browse(false);
     }
-    void quantity(dark.econ.Market.Dealer dl, dark.econ.Market.Quote q, boolean buying) {
-        var mk = city.market;
-        var c = mk.commodities.get(q.commodity);
-        int max = buying ? Math.min(mk.stock(dl, c.id()), mk.capacityNow() - mk.carried()) : mk.carried(c.id());
-        Dialog d = new Dialog(dl.name, (buying ? "Buy " : "Sell ") + c.name() + " at $" + (buying ? q.buy : q.sell) + " each. Up to " + Math.max(0, max) + ".");
-        for (int n : new int[]{1, 3, 5, max}) {
-            if (n <= 0 || n > max) continue;
-            final int qty = n;
-            long total = (buying ? q.buy : q.sell) * qty;
-            String acct = buying ? (city.money.routeFor(total) == Money.Route.POCKET ? "cash" : "Checking") : "cash";
-            d.choice((buying ? "Buy " : "Sell ") + qty + " for $" + total + " (" + acct + ")", () -> confirm(dl, q, qty, buying));
-        }
-        d.choice("Back", () -> trade(dl));
-        open(d);
-    }
-    /** The preview: total and account; confirm commits the snapshot quote (a stale one is refused and the panel refreshed). */
-    void confirm(dark.econ.Market.Dealer dl, dark.econ.Market.Quote q, int qty, boolean buying) {
-        var c = city.market.commodities.get(q.commodity);
-        long total = (buying ? q.buy : q.sell) * qty;
-        Dialog d = new Dialog(dl.name, (buying ? "Buy " : "Sell ") + qty + " " + c.name() + " for $" + total + "?");
-        long req = g.state.newRequestId();
-        d.choice("Confirm", () -> {
-            var t = buying ? city.market.buy(dl, q.id, qty, req) : city.market.sell(dl, q.id, qty, req);
-            if (t.ok()) city.say(t.message()); else { city.notices.critical(t.message()); }
-            trade(dl);
-        });
-        d.choice("Cancel", () -> trade(dl));
-        open(d);
-    }
+
     /** The phone's market view: reference values, the quotes you've seen (with times), contacts, events, results. */
     void marketView() {
         var mk = city.market;
         StringBuilder b = new StringBuilder();
         for (var c : mk.commodities.values()) b.append(c.name()).append(" ref. $").append(c.reference()).append("   ");
-        b.append("\nCarried ").append(mk.carried()).append("/").append(mk.capacityNow()).append(", stored ").append(mk.stored()).append("/").append(mk.storageCapacity);
-        b.append("\nBought ").append(mk.unitsBought).append(" ($").append(mk.expenditure).append("), sold ").append(mk.unitsSold).append(" ($").append(mk.revenue).append("), profit $").append(mk.realizedProfit).append(", lost ").append(mk.unitsLost);
+        b.append("\nCarried ").append(mk.carried()).append(", stored ").append(mk.stored());
+        b.append("\nOrders completed ").append(mk.orders).append("   Bought ").append(mk.unitsBought).append(" ($").append(mk.expenditure).append("), sold ").append(mk.unitsSold).append(" ($").append(mk.revenue).append("), profit $").append(mk.realizedProfit).append(", lost ").append(mk.unitsLost);
         Dialog d = new Dialog("Market", b.toString());
         for (var dl : mk.dealers.values()) if (dl.discovered) d.choice("Contact: " + dl.name + " - " + dark.law.Enforcement.districtName(dl.district) + " (" + Math.round(dl.knownX) + ", " + Math.round(dl.knownZ) + ")", this::marketView);
         for (var q : mk.knownQuotes()) { var dl = mk.dealers.get(q.dealer); if (dl != null && dl.discovered) d.choice(String.format("%s @ %s: buy $%d / sell $%d (day %d)", mk.commodities.get(q.commodity).name(), dl.name, q.buy, q.sell, q.index + 1), this::marketView); }

@@ -58,6 +58,23 @@ public final class Scenarios {
         return true;
     }
 
+    /** Leave a fixture, photo or conversation free for others while attending to an incident. */
+    public void interrupt(Npc n) {
+        Visit v=visits.remove(n);
+        if(v==null) return;
+        if(n.routine!=null) n.routine.beatUntil=g.time+4;
+        if(n.seatFurniture!=0) g.ai.brain().seating.stand(n);
+        if(n.smoking!=null) n.smoking.discarding=true;
+        if(v.partner!=null) {
+            Visit peer=visits.get(v.partner);
+            if(peer!=null && peer.partner==n) {
+                peer.partner=null;
+                peer.raised=false;
+                peer.deadline=g.time+1.5;
+            }
+        }
+    }
+
     public void beginBreak(Furniture f) {
         playerFixture=f;
         playerUntil=g.time+6;
@@ -110,8 +127,11 @@ public final class Scenarios {
             Visit v=visits.get(n);
             if(inspect && v==null && n.loaded && n.alive && n.goal==Brain.Goal.CITY && n.routine!=null)
                 life.works.notice(g,n);
+            dark.life.Intoxication.tick(n,dt);
+            if(inspect && v==null) dark.life.DrugAction.idle(g,n);
+            if(n.drugAction!=null) n.drugAction.tick(g,n,dt);
             if(n.smoking!=null) {
-                if(v==null || v.activity!=Leisure.SMOKE) n.smoking.discarding=true;
+                if(!n.smoking.rolled && (v==null || v.activity!=Leisure.SMOKE)) n.smoking.discarding=true;
                 dark.life.Smoking.tick(g,n,dt,n.smoking.age%3.6f<1.8f);
             }
             if(n.phoneUp>0 && v==null) n.phoneUp=Math.max(0,n.phoneUp-dt*4);
@@ -345,6 +365,13 @@ public final class Scenarios {
                 if(v.raised) r.doing="showing a picture to "+v.partner.name;
                 if(!v.spoke && g.time-start>(v.second?3:.4)) {
                     v.spoke=true;
+                    var news=dark.ai.MarketWitness.recent(g,n);
+                    if(news!=null && !news.withheld && !news.reported && !v.second
+                            && g.ai.rumors.tell(n,v.partner,news,false)) {
+                        v.raised=false;
+                        peer.spoke=true;
+                        break;
+                    }
                     g.ai.say(n,v.second ? peer.raised || "TOURIST".equals(v.partner.routine.visitor) || "nosy".equals(v.partner.routine.trait)
                             ? "Where did you take that?" : "Just for a minute. Good to see you!"
                             : share ? "Take a look at this." : "Taking a break too?");

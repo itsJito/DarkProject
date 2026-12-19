@@ -16,13 +16,21 @@ public final class Smoking {
     public float age, inhaled, throwTime, lift;
     public boolean discarding, pulling;
     private int paid;
+    public boolean rolled;
+    private boolean noticed;
+    private float nextScan;
+    static void roll(Actor a,ItemDef pack,boolean noticed) {
+        Smoking s=new Smoking(pack,0);
+        s.rolled=true; s.noticed=noticed; s.age=1.15f;
+        a.smoking=s;
+    }
     private float nextWisp,exhale;
     private Smoking(ItemDef pack,int left) { this.pack=pack; this.left=left; }
 
     public static Result start(Rpg g,Actor a,Inventory grid,int slot) {
         var s=grid.get(slot);
         if(s==null || !CityItems.PACKS.contains(s.def) || s.charges<=0) return Result.no("No cigarettes left.");
-        if(g.city==null || !a.alive || a.smoking!=null || a.restraint!=0 || a.reacting || a.swimMode!=0
+        if(g.city==null || !a.alive || a.smoking!=null || a.drugAction!=null || a.restraint!=0 || a.reacting || a.swimMode!=0
                 || a.carryBody!=0 || a.cs.busy() || g.law.inCustody(a) || a.working!=null
                 || a==g.player && g.city.loadout.drawn()!=null)
             return Result.no("Free your hands first.");
@@ -52,6 +60,10 @@ public final class Smoking {
             return;
         }
         s.age+=dt;
+        if(s.rolled && !s.noticed && s.age>=s.nextScan) {
+            s.nextScan=s.age+.35f;
+            s.noticed=DrugAction.observe(g,a,dark.econ.Drug.WEED,1);
+        }
         float active=Math.min(dt,Math.max(0,s.age-LIGHT));
         if(s.pulling && !held) s.exhale=.7f;
         s.pulling=held && active>0;
@@ -67,6 +79,7 @@ public final class Smoking {
         s.exhale=Math.max(0,s.exhale-dt);
         s.lift=Math.clamp(s.lift+(s.pulling?4:-3)*dt,0,1);
         if(s.pulling) {
+            if(s.rolled && s.inhaled==0 && active>0) Intoxication.apply(a,dark.econ.Drug.WEED);
             s.inhaled=Math.min(BURN,s.inhaled+active);
             while(s.paid+1<=s.inhaled+.00001f && a.alive) {
                 s.paid++;

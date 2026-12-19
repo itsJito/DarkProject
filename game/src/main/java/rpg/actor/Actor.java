@@ -225,6 +225,8 @@ public class Actor {
             this.end = end;
         }
     }
+    /** Temporary presentation of the lot received during a cash handover. */
+    public transient rpg.item.ItemStack receivedLot;
     public double grabAt = -99;
     public float grabX, grabY, grabZ;
     /** Live leaf transform for a moving door handle. Visual only. */
@@ -276,6 +278,7 @@ public class Actor {
     public void reach(double now, Reach kind, float x, float y, float z) {
         grabMissPx = 0;
         handlePose = null;
+        receivedLot=null;
         reachKind = kind;
         grabAt = now;
         grabX = x;
@@ -292,6 +295,8 @@ public class Actor {
     public double traverseAgain = -99;
     public float reachX, reachY, reachZ;
     /** A phone held up in the right hand (0 down, 1 up) and its body colour: the device in use, seen in the world. */
+    public transient dark.life.DrugAction drugAction;
+    public transient dark.life.Intoxication intoxication;
     public transient dark.life.Smoking smoking;
     public transient float phoneUp; public transient int phoneShell = 0x202020;
     /** A firearm reload under way for the rig: when it began, how long it runs (0: none) and a shell's beat for shell-by-shell loading. */

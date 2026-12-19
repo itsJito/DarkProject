@@ -64,6 +64,9 @@ public class Npc extends Actor implements Interactable {
     public Role role;
     /** (DarkProject) A DevCity resident's day (dark.ai.CityLife): their post, home, schedule and the errand under way; null elsewhere. */
     public transient dark.ai.Routine routine;
+    public enum Reply { WAVE, NOD, SHRUG, STOP, SHAKE }
+    public transient Reply reply;
+    public transient double replyAt=-10;
     public enum Leisure { NONE, READ, MAP, SELFIE, DRINK, SMOKE, SUNBATHE }
     public transient Leisure leisure = Leisure.NONE;
     public transient float leisureBlend, leisureTime;

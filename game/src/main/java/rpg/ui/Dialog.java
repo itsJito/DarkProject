@@ -14,6 +14,7 @@ public final class Dialog {
     public rpg.ai.Npc.EmploymentState employment;
     /** The game menu uses the pause presentation while retaining ordinary numbered-choice handling. */
     public boolean pauseMenu;
+    public dark.MarketBoard.Panel market;
     /** Spoken in a standoff (the police halting someone wanted): the speaker is squared up to the player, not free to chat, and the replies still stand. */
     public boolean standoff;
     /** (0.4.9) An encounter's own words: once answered, the speaker's everyday talk is not opened after it. */

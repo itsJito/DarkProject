@@ -616,7 +616,7 @@ public final class Skin {
             for (int f : new int[]{RIGHT, LEFT}) for (int i = 0; i < 16; i++) {
                 boolean front = f == RIGHT ? i >= 12 : i <= 3;
                 int r = front ? Math.min(rows, 6) : Math.min(rows, 7) + (i % 3 == 0 ? 1 : 0);
-                for (int j = 0; j < r; j++) set(Part.HEAD, f, i, j, grain(scalp, Part.HEAD, f, i, j, 0.08f));
+                for (int j = 0; j < r; j++) set(Part.HEAD, f, i, j, grain(mix(scalp,skin,shaved?.68f*j/r:.16f*j/r), Part.HEAD, f, i, j, 0.08f));
             }
             // A continuous hairline sweeping into the temples. Keep the centre clear under a part.
             for (int i = 0; i < 16; i++) {
@@ -687,7 +687,9 @@ public final class Skin {
             int bc = mix(skin, 0xFF000000 | Appearance.hairColor(look.beardColor), st);
             for (int i = 1; i < 15; i++) for (int j = 11; j < 16; j++) {
                 if (j < 13 && i > 4 && i < 11) continue;              // the lips and the nose's foot stay clear
-                if (((i * 13 + j * 7 + look.beard) % 5) == 0) set(Part.HEAD, FRONT, i, j, shade(bc, 0.92f)); else set(Part.HEAD, FRONT, i, j, bc);
+                float density=Math.min(1,.53f+.16f*(j-11));
+                int root=mix(skin,bc,density);
+                set(Part.HEAD,FRONT,i,j,grain(root,Part.HEAD,FRONT,i,j,.09f));
             }
             rect(Part.HEAD, FRONT, 5, 12, 11, 13, mix(skin, 0xFF000000 | Appearance.hairColor(look.beardColor), st * 0.9f));
             for (int f : new int[]{RIGHT, LEFT}) for (int i = 0; i < 16; i++) for (int j = 12; j < 16; j++) if (f == RIGHT ? i >= 9 : i <= 6) set(Part.HEAD, f, i, j, bc);
@@ -863,6 +865,53 @@ public final class Skin {
         }
         // the hood's fall down the back
         if (t.detail() == Outfit.T_HOOD) { rect(p, BACK, 1, 0, w - 1, 6, shade(top, 0.82f)); rect(p, BACK, 2, 6, w - 2, 7, shade(top, 0.7f)); }
+        // Retail cuts. Paint before copying the cloth to the loose outer shell.
+        int ivory = 0xFFF6F0DB, ink = 0xFF232337;
+        switch (look.top) {
+            case 23 -> {
+                rect(p, FRONT, cx-1, 2, cx+1, h, shade(top,.63f));
+                rect(p, FRONT, cx, 3, cx+1, h, ivory);
+                rect(p, FRONT, cx-1, 6, cx+1, 8, 0xFFEED180);
+                for (int j=0; j<4; j++) for (int sign : new int[]{-1,1})
+                    set(p, FRONT, cx+sign*(4+j), 16+j, shade(top,.7f));
+            }
+            case 24 -> {
+                sides(p,21,23,ink,0);
+                rect(p,FRONT,2,7,w-2,11,0xFFBB383C);
+                rect(p,FRONT,4,11,w-4,13,ink);
+            }
+            case 25 -> {
+                rect(p,FRONT,w-5,7,w-2,9,ivory);
+                rect(p,FRONT,w-4,9,w-3,10,0xFFFDB942);
+                sides(p,22,23,ivory,0);
+            }
+            case 26 -> {
+                for (int face : new int[]{FRONT,BACK}) {
+                    rect(p,face,cx-5,7,cx-1,16,ivory);
+                    rect(p,face,cx-4,8,cx-2,15,top);
+                    rect(p,face,cx,7,cx+5,9,ivory);
+                    for(int j=0;j<7;j++) rect(p,face,cx+3-j/2,9+j,cx+5-j/2,10+j,ivory);
+                }
+                sides(p,20,21,ivory,0);
+            }
+            case 27 -> {
+                for(int j=6;j<21;j+=4) sides(p,j,j+1,0xFF999BA5,0);
+                rect(p,FRONT,cx-1,3,cx+1,11,ink);
+                for(int j=4;j<11;j+=3) set(p,FRONT,cx,j,ivory);
+            }
+            case 28 -> {
+                sides(p,21,24,ivory,.02f);
+                for(int j=0;j<6;j++) rect(p,FRONT,3+j,8+j,7+j,9+j,0xFFFFA23D);
+            }
+            case 29 -> {
+                sides(p,19,h,skin,.025f);
+                sides(p,18,19,shade(top,.72f),0);
+                for(int j=-3;j<=3;j++) for(int i=-3;i<=3;i++)
+                    if(i*i+j*j<=5 || i==0 || j==0 || Math.abs(i)==Math.abs(j))
+                        set(p,FRONT,cx+i,11+j,i*i+j*j<=5 ? 0xFFFFB232 : ivory);
+            }
+            case 30 -> plaid(p, h, top);
+        }
         // loose garments stand off the body: their cloth is the outer layer too (armor is painted over it)
         if (t.loose() > 0 && t.layer() != Outfit.LAYER_UNDERSHIRT) {
             Part o = Part.JACKET;
@@ -870,6 +919,13 @@ public final class Skin {
             if (t.neck() != Outfit.NECK_ONE_SHOULDER) cap(o, TOP, top, 0.04f);
             rect(o, TOP, cx - 3, faceH(o, TOP) / 2 - 2, cx + 3, faceH(o, TOP), 0);
             rect(o, FRONT, cx - 3, 0, cx + 3, 4, 0);
+        }
+    }
+
+    private void plaid(Part p,int rows,int color) {
+        for(int f=RIGHT;f<=BACK;f++) for(int x=0;x<faceW(p,f);x++) for(int y=2;y<rows;y++) {
+            if(x%6==1 || y%6==1) set(p,f,x,y,shade(color,.52f));
+            if(x%6==4 || y%6==4) set(p,f,x,y,mix(color,0xFFFDF6DC,.48f));
         }
     }
 
@@ -906,6 +962,14 @@ public final class Skin {
             rect(p, f, 1, 2, fw - 1, 6, 0xFF2E3138); rect(p, f, 1, 2, fw - 1, 3, 0xFF9AA0AA); rect(p, f, 2, 4, fw - 2, 5, 0xFFC8CCD4);
             sides(p, 11, 14, shade(sleeveCol, 0.62f), 0.03f); sides(p, 11, 12, shade(sleeveCol, 0.8f), 0.02f);
             sides(p, 19, 20, shade(sleeveCol, 0.7f), 0.02f);
+        }
+        switch(look.top) {
+            case 23 -> rect(p,right?RIGHT:LEFT,3,0,4,end,0xFFF6F0DB);
+            case 24,25 -> sides(p,end-2,end,look.top==24?0xFF232337:0xFFF6F0DB,0);
+            case 26 -> { sides(p,8,10,0xFFF6F0DB,0); sides(p,11,12,0xFFF6F0DB,0); }
+            case 27 -> { for(int j=6;j<end;j+=4) sides(p,j,j+1,0xFF999BA5,0); }
+            case 28 -> sides(p,8,end,0xFFF6F0DB,.04f);
+            case 30 -> plaid(p,end,top);
         }
         // the hand: the last pixels, knuckles and a thumb toward the front
         cap(p, BOTTOM, shade(skin, 0.88f), 0.02f);
@@ -976,6 +1040,29 @@ public final class Skin {
         if (l.kind() == Outfit.L_BREECHES) { sides(p, 12, 14, shade(cloth, 0.75f), 0.03f); }
         if (l.kind() == Outfit.L_SHORTS) sides(p, 12, 13, shade(cloth, 0.8f), 0.02f);
         if (l.kind() == Outfit.L_DIVIDED) darken(p, right ? LEFT : RIGHT, 0, 0, 99, 24, 0.85f);
+        int outside=right?RIGHT:LEFT;
+        switch(look.bottom) {
+            case 22 -> rect(p,outside,3,0,5,24,0xFFF7EEDD);
+            case 23,25,26,27 -> {
+                int stitch=look.bottom==26?0xFF555660:0xFFC49562;
+                rect(p,outside,3,0,4,24,stitch);
+                rect(p,BACK,1,2,legsW-1,7,shade(cloth,.78f));
+                rect(p,BACK,1,3,legsW-1,4,stitch);
+                if(look.bottom==23) for(int y=12;y<23;y++)
+                    rect(p,outside,4,y,5+(y-12)/4,y+1,shade(cloth,1.32f));
+                if(look.bottom==25) sides(p,17,19,shade(cloth,.72f),.05f);
+                if(look.bottom==27) for(int j=right?6:10;j<16;j+=4) {
+                    rect(p,FRONT,1,j,legsW-2,j+2,mix(cloth,0xFFF5E5D2,.65f));
+                    rect(p,FRONT,2,j,legsW-1,j+1,shade(cloth,.56f));
+                }
+            }
+            case 24 -> {
+                rect(p,outside,0,5,7,11,shade(cloth,.75f));
+                rect(p,outside,0,5,7,7,shade(cloth,1.22f));
+                set(p,outside,3,6,0xFF53422A);
+            }
+            case 28 -> sides(p,16,19,shade(cloth,.75f),.02f);
+        }
         // loose legs stand off the body
         if (l.loose() > 0 && clothEnd > 0 && Outfit.skirtLength(l) == 0) {
             Part o = right ? Part.R_PANTS : Part.L_PANTS;
@@ -990,6 +1077,16 @@ public final class Skin {
         if (sh.sandal()) {
             // a sole, the foot bare, straps of the style
             sides(p, 23, 24, shade(shoe, 0.6f), 0.03f);
+            switch(look.shoes) {
+                case 20 -> sides(p,top,top+3,0xFFF1DFC1,.1f);
+                case 21 -> { sides(p,top,top+2,0xFFBA323E,.02f); rect(p,outside,1,20,7,22,0xFF333C61); }
+                case 22 -> {
+                    for(int f=RIGHT;f<=BACK;f++) for(int i=0;i<faceW(p,f);i++)
+                        for(int j=top;j<23;j++) if((i+j)%2==0) set(p,f,i,j,0xFFF7F3DB);
+                }
+                case 23 -> { sides(p,22,24,0xFFDBB681,.02f); rect(p,outside,1,20,6,22,0xFF222430); }
+                case 24 -> { sides(p,23,24,0xFFF4EBDD,.01f); rect(p,FRONT,0,22,legsW,23,0xFFF4EBDD); }
+            }
             cap(p, BOTTOM, shade(shoe, 0.5f), 0.04f);
             switch (sh.style()) {
                 case Outfit.S_SANDAL_STRAP -> rect(p, FRONT, 0, 21, legsW, 22, shoe);
@@ -1021,6 +1118,16 @@ public final class Skin {
                 sides(p, 23, 24, 0xFFD9D6CE, 0.02f);
                 rect(p, BACK, 1, 20, legsW - 1, 22, shade(shoe, 0.68f));
                 rect(p, FRONT, 1, 22, legsW - 1, 23, 0xFFE8E4D7);
+            }
+            switch(look.shoes) {
+                case 20 -> sides(p,top,top+3,0xFFF1DFC1,.1f);
+                case 21 -> { sides(p,top,top+2,0xFFBA323E,.02f); rect(p,outside,1,20,7,22,0xFF333C61); }
+                case 22 -> {
+                    for(int f=RIGHT;f<=BACK;f++) for(int i=0;i<faceW(p,f);i++)
+                        for(int j=top;j<23;j++) if((i+j)%2==0) set(p,f,i,j,0xFFF7F3DB);
+                }
+                case 23 -> { sides(p,22,24,0xFFDBB681,.02f); rect(p,outside,1,20,6,22,0xFF222430); }
+                case 24 -> { sides(p,23,24,0xFFF4EBDD,.01f); rect(p,FRONT,0,22,legsW,23,0xFFF4EBDD); }
             }
             cap(p, BOTTOM, shade(shoe, 0.45f), 0.04f);
         }

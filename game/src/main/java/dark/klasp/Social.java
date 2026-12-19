@@ -29,6 +29,8 @@ public final class Social {
         public boolean introduced;
         public double complimentedAt = -1e9, greetedAt = -1e9, antagonizedAt = -1e9, provokedAt = -1e9, defusedAt = -1e9, lastAt = -1e9;
         public int greets, antagonizes, provokes, spoken;
+        public String lastLine="";
+        public int recentProvokes;
         /** Their mood toward the player from these exchanges alone: +1 warm .. -1 furious; it settles back over minutes. */
         public float mood;
     }
@@ -248,6 +250,21 @@ public final class Social {
             outcome(n, "greet", "declined (police attention)");
             return;
         }
+        if(n.intoxication!=null && n.intoxication.strength>.2f) {
+            say(n,n.intoxication.reply());
+            outcome(n,"greet","distracted");
+            return;
+        }
+        var marketMemory=dark.ai.MarketWitness.recent(g,n);
+        if(marketMemory!=null && city.market.dealerFor(n)==null && !family(n)) {
+            boolean deal=marketMemory.kind.equals("DEALING");
+            if(!marketMemory.witnessed()) say(n,deal?"People are talking about a deal. Is that true?":"I heard you might be in trouble. You okay?");
+            else if(marketMemory.withheld) say(n,deal?"I kept quiet about that exchange. Don't put me in that spot again.":"I haven't told anyone. I'm worried about you.");
+            else if(marketMemory.reported) say(n,"I already told them what I saw.");
+            else say(n,deal?"I saw the money change hands.":"I saw what you were holding.");
+            outcome(n,"greet","discussed recent sighting");
+            return;
+        }
         if (regard <= -0.35f || h.mood < -0.4f || knowsCrime(n) && t != Temper.WARM) {
             say(n, family(n) ? FamilyLine.COLD.get(n,h) : pick(n, "We've got nothing to say to each other.", "Keep walking.", "Don't.", "I know who you are."));
             outcome(n, "greet", "declined (cold)"); return;
@@ -258,7 +275,7 @@ public final class Social {
             outcome(n, "greet", "repeated"); return;
         }
         String line = switch (t) {
-            case WARM -> pick(n, "Hey! Good to see you.", "Hi there! How's it going?", "Oh, hello!", "Hey, you. Nice day for it.");
+            case WARM -> pick(n, "Hey! Good to see you.", "Hi there! How's it going?", "Oh, hello!", "Hey, you. How's your day?");
             case HOTHEADED -> pick(n, "Yeah?", "What.", "Hey.", "Mm. Hi.");
             case CALM -> pick(n, "Hello.", daypart() + ".", "Good to see you.", "Hi. All well?");
             case TIMID -> pick(n, "Oh - h-hi.", "...Hello.", "Um, hi.", "Hey.");
@@ -266,6 +283,8 @@ public final class Social {
             case RESERVED -> pick(n, "Hi.", "Hello.", "Hey.", "Hm? Oh, hi.");
         };
         if (family(n)) line = FamilyLine.HELLO.get(n,h);
+        else if(!police(n)) line=hello(n,h,line);
+        gesture(n,t==Temper.WARM || regard>=.45f ? Npc.Reply.WAVE : Npc.Reply.NOD);
         say(n, line);
         float d = t == Temper.WARM ? 0.04f : t == Temper.HOTHEADED || t == Temper.TIMID ? 0.015f : 0.025f;
         if (h.greets <= 2) city.relations.nudge(n.id, city.me, d, "a greeting");
@@ -275,11 +294,59 @@ public final class Social {
         outcome(n, "greet", "engaged");
     }
 
+    private String hello(Npc n,History h,String fallback) {
+        if(h.defusedAt>g.time-180 && h.defusedAt>h.antagonizedAt)
+            return pick(n,"Fresh start? I can do that.","Look at us, being civil.","We're good. Let's keep it that way.");
+        if(n.grief>.2f) return pick(n,"Thanks for checking in. Tough day.","Sorry. My mind's somewhere else.");
+        if(n.smoking!=null) return pick(n,"Hey. Last one, I swear.","Just getting some fresh air. Sort of.");
+        if(n.leisure==Npc.Leisure.MAP) return pick(n,"You local? I've walked past this corner twice.","Please tell me I'm holding this the right way up.");
+        if(n.leisure==Npc.Leisure.READ) return pick(n,"Hi. Hang on, I lost my place.","Oh, hey. Good bit coming up.");
+        if(n.leisure==Npc.Leisure.SELFIE) return pick(n,"Hey! You're in the shot now.","Smile. We get one take.");
+        if(n.routine!=null && n.routine.pet!=null) for(var pet:g.animals.all()) if(pet.owner==n.id && pet.alive && pet.distTo(n)<4)
+            return pick(n,"We're out for a walk. I'm mostly along for the ride.","Hey. Somebody here smells a snack.");
+        var dealer=city.market.dealerFor(n);
+        if(dealer!=null && dealer.discovered) {
+            for(var event:city.market.events) if(event.dealer.equals(dealer.key) && event.active(g.state.minutes) && event.notified) {
+                String name=city.market.commodities.get(event.commodity).name();
+                if(event.type.equals("DEMAND")) return "Looking for "+name+" today. I'm paying extra.";
+                if(city.market.stock(dealer,event.commodity)>0) return "You're in luck. Got more "+name+" in.";
+            }
+            return pick(n,"Back for business or just saying hello?","Hey. Take a look if you've got time.");
+        }
+        if(city.relations.partner(n.id)) return pick(n,"There you are. I was looking for you.","Hey, you. Staying out of trouble?");
+        if(city.relations.of(n.id,city.me)>=.45f) return pick(n,"There's my favorite troublemaker.","Hey! You still owe me that story.","I was hoping I'd run into you.");
+        if(n.rainCover>.2f) return pick(n,"Lovely weather for a swim.","Got room under an umbrella?","I picked a great day to walk.");
+        if(n.fatigue>.7f) return pick(n,"Hey. If you see an empty bench, it's mine.","I'm running on fumes today.");
+        if(n.routine!=null && "TOURIST".equals(n.routine.visitor)) return pick(n,"Hi! Any idea where to eat?","Do I look as lost as I feel?");
+        if(n.routine!=null && n.routine.onShift(g.state.hourOfDay()))
+            return pick(n,"Hey. I'm still on the clock.","Hi. You caught me between jobs.",daypart()+". What can I do for you?");
+        return fallback;
+    }
+
+    private void gesture(Npc n,Npc.Reply reply) {
+        if(n.fightTarget!=0 || n.reacting || n.duty!=null || n.carryBody!=0 || n.restraint!=0) return;
+        n.reply=reply;
+        n.replyAt=g.time;
+        var expression=switch(reply) {
+            case WAVE -> rpg.render.Faces.Mood.HAPPY;
+            case NOD -> rpg.render.Faces.Mood.WARM;
+            case SHAKE -> rpg.render.Faces.Mood.DISGUSTED;
+            case STOP -> rpg.render.Faces.Mood.ANGRY;
+            case SHRUG -> rpg.render.Faces.Mood.SURPRISED;
+        };
+        rpg.render.Faces.react(g,n,expression,1.45);
+    }
+
     private void antagonize(Npc n, History h, boolean provoke) {
         Temper t = temper(n);
         float regard = city.relations.of(n.id, city.me);
         if (!busy(n) && t!=Temper.TIMID) face(n);
-        if (provoke) { h.provokes++; h.provokedAt = g.time; } else { h.antagonizes++; h.antagonizedAt = g.time; }
+        if (provoke) {
+            h.recentProvokes=g.time-h.provokedAt<HEATED?h.recentProvokes+1:1;
+            h.provokes++; h.provokedAt=g.time;
+        } else {
+            h.recentProvokes=0; h.antagonizes++; h.antagonizedAt=g.time;
+        }
         h.mood = Math.max(-1, h.mood - (provoke ? 0.35f : 0.2f));
         city.relations.nudge(n.id, city.me, provoke ? -0.12f : -0.06f, provoke ? "provoked" : "antagonized");
         if (police(n)) {
@@ -292,6 +359,30 @@ public final class Social {
             }
             return;
         }
+        if(city.ems.out(n)) {
+            say(n,pick(n,"I need space to work.","Talk later. Someone needs help."));
+            outcome(n,provoke?"provoke":"antagonize","kept working");
+            return;
+        }
+        gesture(n,provoke?Npc.Reply.STOP:t==Temper.WARM?Npc.Reply.SHRUG:Npc.Reply.SHAKE);
+        if(provoke) city.life.scenarios.interrupt(n);
+        if(!family(n) && t!=Temper.TIMID && h.recentProvokes<2) {
+            String answer=null;
+            if(g.time-h.defusedAt<120) answer=pick(n,"So much for that apology.","We're doing this again? Already?");
+            else if(regard>=.45f || city.relations.partner(n.id))
+                answer=pick(n,"I thought we were friends.","That one actually hurt.","You know me better than that.");
+            else if(g.time-h.greetedAt<30 && !provoke)
+                answer=pick(n,"You were nicer five seconds ago.","That was a short friendship.","So much for hello.");
+            else if(t!=Temper.CALM && n.routine!=null && n.routine.onShift(g.state.hourOfDay()) && !provoke)
+                answer=pick(n,"I don't get paid enough for this.","Take a number. Complaints start tomorrow.");
+            else if(t==Temper.WARM && provoke)
+                answer=pick(n,"Is this your whole act?","Save some charm for the rest of town.","You practice that in a mirror?");
+            if(answer!=null) {
+                say(n,answer);
+                outcome(n,provoke?"provoke":"antagonize","insulted");
+                return;
+            }
+        }
         switch (t) {
             case TIMID -> {
                 say(n, pick(n, "I-I don't want any trouble!", "Leave me alone!", "Please, just go away."));
@@ -301,18 +392,18 @@ public final class Social {
                 else outcome(n, "antagonize", "left");
             }
             case CALM -> {
-                if (!provoke || h.provokes < 2) { say(n, family(n) ? FamilyLine.CALM.get(n,h) : pick(n, "Let's not do this.", "I'm not going to rise to that.", "Have a good day.", "Okay. I'll be going.")); outcome(n, provoke ? "provoke" : "antagonize", "defused"); }
+                if (!provoke || h.recentProvokes < 2) { say(n, family(n) ? FamilyLine.CALM.get(n,h) : pick(n, "Let's not do this.", "I'm not going to rise to that.", "Have a good day.", "Okay. I'll be going.")); outcome(n, provoke ? "provoke" : "antagonize", "defused"); }
                 else { say(n, pick(n, "That's it - I'm calling someone.", "Enough. The police can deal with you.")); g.law.crime(g.player, "DISORDERLY", n.id, 0, null, g.state.newRequestId()); outcome(n, "provoke", "reported"); }
             }
             case HOTHEADED -> {
-                if (provoke && (regard < 0 || h.provokes >= 2)) {
+                if (provoke && (regard < 0 || h.recentProvokes >= 2)) {
                     say(n, family(n) ? FamilyLine.FIGHT.get(n,h) : pick(n, "You want to go? Let's go!", "That's it!", "You asked for this!"));
                     g.ai.provoked(n, g.player);
                     outcome(n, "provoke", "escalated (fight)");
                 } else { say(n, family(n) ? FamilyLine.WARN.get(n,h) : pick(n, "Say that again. I dare you.", "You looking for trouble?", "Watch it.", "What did you just say?")); outcome(n, provoke ? "provoke" : "antagonize", "insulted"); }
             }
             default -> {
-                if (provoke && h.provokes >= 2 && regard < -0.2f) {
+                if (provoke && h.recentProvokes >= 2 && regard < -0.2f) {
                     say(n, pick(n, "I've had enough of you.", "Back off. Now.")); g.ai.scare(n, g.player); outcome(n, "provoke", "left");
                 } else { say(n, pick(n, "Excuse me?", "Wow. Okay.", "What's your problem?", "Rude.")); outcome(n, provoke ? "provoke" : "antagonize", "insulted"); }
             }
@@ -353,12 +444,15 @@ public final class Social {
     }
 
     private void defuse(Npc n, History h) {
-        h.defusedAt = g.time;
+
         if (!busy(n)) face(n);
         Temper t = temper(n);
         boolean fighting = n.fightTarget == g.player.id;
         boolean takes = !fighting || n.cs.lastHurt < g.time - 6 && (t == Temper.CALM || t == Temper.WARM || h.mood > -0.8f);
         if (!takes) { say(n, pick(n, "Too late for sorry!", "Save it!")); outcome(n, "defuse", "refused"); return; }
+        h.defusedAt=g.time;
+        h.recentProvokes=0;
+        gesture(n,Npc.Reply.NOD);
         if (fighting) { n.fightTarget = 0; n.cs.cancel(); g.ai.calm(n); }
         h.mood = Math.min(0.2f, h.mood + 0.45f);
         h.antagonizedAt = h.provokedAt = -1e9;
@@ -388,7 +482,16 @@ public final class Social {
     }
 
     // ------------------------------------------------------------------ helpers
-    private void say(Npc n, String line) { g.ai.say(n, line); of(n).spoken++; }
+    private void say(Npc n,String line) {
+        History h=of(n);
+        if(g.time-n.lastSaid(line)<12 && !family(n) && !police(n) && !busy(n)) {
+            line=h.mood<-.1f ? pick(n,"I meant what I said.","You heard me.","I'm done talking.")
+                : pick(n,"Still here?","Yeah, I'm listening.","Something else?");
+        }
+        g.ai.reply(n,line);
+        h.spoken++;
+        h.lastLine=line;
+    }
     /** Give routine activities a short conversational pause. Danger and urgent duties still take priority. */
     private void face(Npc n) { n.lookAt = g.player.id; n.lookUntil = g.time + 3; }
     private boolean knowsCrime(Npc n) { for (var m : n.memories) if (m.subject == city.me && m.crime() && m.confidence >= 0.45f) return true; return false; }
@@ -398,7 +501,11 @@ public final class Social {
     private String pick(Npc n, String... lines) {
         History h = of(n);
         int i = (int) Math.floorMod(n.id * 31 + h.spoken * 7 + (long) (g.time * 3), lines.length);
-        return lines[i];
+        for(int k=0;k<lines.length;k++) {
+            String line=lines[(i+k)%lines.length];
+            if(!line.equals(h.lastLine) && g.time-n.lastSaid(line)>=12) return line;
+        }
+        return lines[i].equals(h.lastLine)?lines[(i+1)%lines.length]:lines[i];
     }
     private void outcome(Npc n, String intent, String result) {
         last = n.name + " " + intent + " -> " + result;
@@ -413,7 +520,8 @@ public final class Social {
         Map<String, Object> m = new LinkedHashMap<>();
         for (var e : history.entrySet()) {
             History h = e.getValue();
-            m.put(String.valueOf(e.getKey()), List.of(h.greets, h.antagonizes, h.provokes, (double) h.mood, h.greetedAt - g.time, h.antagonizedAt - g.time, h.provokedAt - g.time, h.introduced));
+            m.put(String.valueOf(e.getKey()), List.of(h.greets, h.antagonizes, h.provokes, (double) h.mood, h.greetedAt - g.time, h.antagonizedAt - g.time, h.provokedAt - g.time, h.introduced,
+                    h.spoken,h.lastLine,h.lastAt-g.time,h.defusedAt-g.time,h.complimentedAt-g.time,h.recentProvokes));
         }
         return m;
     }
@@ -429,6 +537,13 @@ public final class Social {
             // Old records count attempted greetings, including declined ones.
             h.introduced = l.size() > 7 && Boolean.TRUE.equals(l.get(7));
             h.greetedAt = g.time + ((Number) l.get(4)).doubleValue(); h.antagonizedAt = g.time + ((Number) l.get(5)).doubleValue(); h.provokedAt = g.time + ((Number) l.get(6)).doubleValue();
+            if(l.size()>=14) {
+                h.spoken=((Number)l.get(8)).intValue(); h.lastLine=String.valueOf(l.get(9));
+                h.lastAt=g.time+((Number)l.get(10)).doubleValue();
+                h.defusedAt=g.time+((Number)l.get(11)).doubleValue();
+                h.complimentedAt=g.time+((Number)l.get(12)).doubleValue();
+                h.recentProvokes=((Number)l.get(13)).intValue();
+            }
             try { history.put(Long.parseLong(e.getKey()), h); } catch (NumberFormatException ignored) { }
         }
     }
