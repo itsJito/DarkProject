@@ -3,6 +3,7 @@ package dark.ai;
 import dark.City;
 import dark.econ.Money;
 import dark.econ.Stores;
+import dark.econ.Trade;
 import dark.item.CityItems;
 import dark.world.DevCity;
 import java.util.List;
@@ -42,13 +43,15 @@ public final class CityLife {
     public void score(Npc n, List<Brain.Score> s, rpg.actor.Actor threat) {
         Routine r = n.routine;
         double hour = g.state.hourOfDay();
+        r.walk = Math.hypot(n.homeX - r.postX, n.homeZ - r.postZ) * ROUND / g.cfg.npcWalk * g.minuteRate() / 60;
+        n.pace = pace(n, r, hour);
         // tiredness shows in the walk (past half-worn, a heavier carriage)
         n.weary += (Math.max(0, Math.min(1, (n.fatigue - 0.5f) * 2)) - n.weary) * 0.2f;
         if (threat != null) { r.eatingUntil = -1; return; }
         if (g.time < r.eatingUntil) { s.add(new Brain.Score(Brain.Goal.CITY, 0.75f, "eating")); return; }
         // a visitor keeps no hours and no home: out and about where they came for, a meal when hungry
         if (r.visitor != null && r.schedule == Routine.Schedule.IDLE) {
-            if (n.hunger > 0.55f && affordableMeal(n) != null) s.add(new Brain.Score(Brain.Goal.CITY, 0.35f + n.hunger * 0.5f, "hungry: a meal at the " + affordableMeal(n).name));
+            if (n.hunger > 0.55f && nextMeal(n) != null) s.add(new Brain.Score(Brain.Goal.CITY, 0.35f + n.hunger * 0.5f, "hungry: " + mealWords(n)));
             s.add(new Brain.Score(Brain.Goal.CITY, 0.3f, "visiting the " + DevCity.place(r.postPlace).name));
             if (n.social > 0.6f && g.ai.partnerFor(n) != null) s.add(new Brain.Score(Brain.Goal.SOCIALIZE, 0.25f + n.social * 0.4f, "company: " + g.ai.partnerFor(n).name));
             return;
@@ -59,7 +62,7 @@ public final class CityLife {
         // someone keeping an eye on a suspect (an officer mid-warning) puts the meal off until the watch is over
         boolean watching = n.watchTarget != 0 && g.time < n.watchUntil;
         if (snackReady(n)) s.add(new Brain.Score(Brain.Goal.CITY,0.87f,"taking a snack break"));
-        if (n.hunger > 0.55f && !watching && affordableMeal(n) != null) s.add(new Brain.Score(Brain.Goal.CITY, 0.35f + n.hunger * 0.5f, String.format("hungry (%.0f%%): a meal at the %s", n.hunger * 100, affordableMeal(n).name)));
+        if (city.trade.peckish(n) && !watching && nextMeal(n) != null) s.add(new Brain.Score(Brain.Goal.CITY, 0.35f + n.hunger * 0.5f, String.format("hungry (%.0f%%): %s", n.hunger * 100, mealWords(n))));
         if (shift && r.schedule == Routine.Schedule.PATROL && city.law.patrolAllowed(n)) s.add(new Brain.Score(Brain.Goal.PATROL, 0.55f, "on patrol (" + r.title + ")"));
         else if (shift) s.add(new Brain.Score(Brain.Goal.CITY, 0.52f, "at work: " + r.title.toLowerCase() + " at the " + DevCity.place(r.postPlace).name));
         else s.add(new Brain.Score(Brain.Goal.CITY, 0.3f, "free time: " + leisureName(n)));
@@ -70,10 +73,25 @@ public final class CityLife {
         if (n.social > 0.6f && !shift && g.ai.partnerFor(n) != null) s.add(new Brain.Score(Brain.Goal.SOCIALIZE, 0.25f + n.social * 0.4f, "company: " + g.ai.partnerFor(n).name));
     }
 
+    /** Streets don't go as the crow flies. */
+    private static final double ROUND = 1.3;
+    /** For the checks: everybody at this (NaN: their own). */
+    static float allAt = Float.NaN;
+    /** Ours, not the design's: how brisk each one is, slower tired or strolling, quicker late. */
+    private float pace(Npc n, Routine r, double hour) {
+        if (!Float.isNaN(allAt)) return allAt;
+        float own = .92f + .16f * (float) (Math.floorMod(n.id * 0x9E3779B97F4A7C15L >>> 21, 1000L) / 999.0);
+        own *= switch (rpg.actor.Gait.Variant.of(n.id)) { case BRISK -> 1.05f; case HEAVY -> .94f; case LOOSE -> .97f; default -> 1; };
+        own *= 1 - .12f * n.weary;
+        boolean work = r.onShift(hour), late = work && r.schedule != Routine.Schedule.IDLE && r.workedMinutes < 5 && hour > r.hours()[0] && hour < r.hours()[0] + 4 && Math.hypot(n.x - r.postX, n.z - r.postZ) > 14;
+        return Math.clamp(late ? own * 1.2f : work ? own : own * .9f, .75f, 1.3f);
+    }
+
     /** The routine's own errands, done: the walk to work and the post kept, a meal bought and eaten, an evening out. */
     public void act(Npc n, float dt) {
         Routine r = n.routine;
         if (r == null) { g.ai.desire(n, AiSystem.A_IDLE); return; }
+        if (city.raids.keptBack(n)) return;   // there's a raid on. Work can wait
         if (onlookers.hold(n)) return;
         double hour = g.state.hourOfDay();
         if (snackReady(n)) {
@@ -85,17 +103,9 @@ public final class CityLife {
         }
         if (g.time < r.eatingUntil) { chew(n, r); return; }
         if (petty(n, hour)) { pocket(n, r); return; }
-        Stores.Store meal = n.hunger > 0.55f ? affordableMeal(n) : null;
-        if (meal != null) { eat(n, r, meal); return; }
-        // at work with nothing to buy in reach: they eat what they brought, at their post, not half a town away
-        if (n.hunger > 0.55f && r.working(hour)) {
-            city.households.groceries(n); n.hunger = Math.max(0, n.hunger - 0.45f);
-            r.beatX = Float.NaN;
-            var seat = g.ai.brain().seatNear(n, n.x, n.y, n.z, 8, true);   // a sandwich at the desk still deserves a chair
-            r.beatSeat = seat == null ? 0 : seat.id;
-            r.eatingUntil = g.time + 9 + (seat == null ? 0 : Math.hypot(seat.x - n.x, seat.z - n.z) / 1.2);
-            g.state.commit("NpcStaffMeal", n.id, 0, DevCity.CITY, 0, n.name + " ate a staff meal at the " + DevCity.place(r.postPlace).name);
-        }
+        String at = city.trade.peckish(n) ? nextMeal(n) : null;
+        if (at != null && !at.equals(Trade.HOME)) { eat(n, r, city.stores.get(at)); return; }
+        if (at != null && eatIn(n, r, hour)) return;
         r.mealStore = null;
         if (r.visitor != null && r.schedule == Routine.Schedule.IDLE) { visit(n, r); return; }
         // out on a Union stoppage: no work, no shift's pay; they picket outside the door instead
@@ -104,7 +114,39 @@ public final class CityLife {
             if (r.schedule==Routine.Schedule.CONSTRUCTION && works.act(g,n,this)) return;
             work(n, r, dt); return;
         }
+        if (errand(n, r)) return;
+        // done in town? back through the gate. they don't get the run of the parks
+        if (r.key.startsWith("military:")) { r.activity = Routine.Activity.LEISURE; r.doing = travel(n, n.postX, n.postY, n.postZ, 1.5f) ? "off duty" : "back to base"; n.lastOutcome = r.doing; return; }
         leisure(n, r);
+    }
+    /** Something out of the cupboard: at home, or at work out of the box they brought. True while they're off home for it. */
+    private boolean eatIn(Npc n, Routine r, double hour) {
+        r.activity = Routine.Activity.EAT;
+        if (r.visitor == null && !r.working(hour) && n.failStreak < 2 && Float.isFinite(n.homeX)) {
+            if (n.seatFurniture != 0 && Math.hypot(n.x - n.homeX, n.z - n.homeZ) > 8) g.ai.brain().seating.stand(n);
+            if (!travel(n, n.homeX, n.homeY, n.homeZ, 3f)) { r.doing = "going home to eat"; n.lastOutcome = r.doing; return true; }
+        }
+        r.mealAsk = 0; if (!city.trade.eatIn(n)) return false;
+        r.beatX = Float.NaN;
+        var seat = g.ai.brain().seatNear(n, n.x, n.y, n.z, 8, true);   // a sandwich at the desk still deserves a chair
+        r.beatSeat = seat == null ? 0 : seat.id;
+        r.eatingUntil = g.time + 9 + (seat == null ? 0 : Math.hypot(seat.x - n.x, seat.z - n.z) / 1.2);
+        g.state.commit("NpcAteIn", n.id, 0, DevCity.CITY, 0, n.name + " ate " + (r.working(hour) ? "what they brought" : "at home"));
+        return true;
+    }
+    /** Off to buy what they're after today, and what they do about it if there's none. */
+    private boolean errand(Npc n, Routine r) {
+        var e = city.trade.errand(n); if (e == null) return false;
+        float[] till = Trade.till(e.shop); if (Double.isNaN(e.since)) e.since = g.time;
+        if (till == null || g.time - e.since > 420) { city.trade.drop(n, e); return false; }
+        if (n.seatFurniture != 0) g.ai.brain().seating.stand(n);
+        r.activity = Routine.Activity.LEISURE; r.beat = ""; r.beatUntil = -1; r.doing = switch (e.want) { case GROCERIES -> "getting the shopping in"; case DINNER -> "off out for dinner"; default -> "round the shops"; };
+        if (!travel(n, till[0], till[1], till[2], 1.2f)) { n.lastOutcome = r.doing; return true; }
+        var no = city.trade.buy(n, e); g.ai.desire(n, AiSystem.A_HOLD); n.nextThink = 0;
+        n.lastOutcome = no == null ? "bought something" : "came away with nothing";
+        String say = no == null ? g.ai.fresh(n, "Thanks.", "Cheers.", "That's me done.") : switch (no) { case NOBODY -> g.ai.fresh(n, "Hello? Anyone?", "Who's serving?"); case SOLD_OUT -> g.ai.fresh(n, "None left? Great.", "Sold out. Typical."); case SHUT -> g.ai.fresh(n, "Shut. Course it is."); case BROKE -> g.ai.fresh(n, "How much?", "Not at that price."); };
+        if (say != null) g.ai.say(n, say);
+        return true;
     }
 
     private void picket(Npc n, Routine r) {
@@ -150,9 +192,9 @@ public final class CityLife {
         var store = city.stores.get(r.employer);
         if (store == null) return;
         r.paidDay = day; r.workedMinutes = 0;
-        long wage = city.roles.unionGross(n.id, 140);   // the Union's 5% on an active member's shift, funded by the employer
+        long base = dark.econ.Stores.shift(store.id), wage = city.roles.unionGross(n.id, base);   // the Union's 5% on an active member's shift, funded by the employer
         // a legitimate wage: the employer funds the gross, 6% is withheld for the treasury
-        var out = city.money.wage(store.account, n.id, 140, wage, Money.Route.CHECKING, "shift wages from " + store.name, city.ledger.newEvent());
+        var out = city.money.wage(store.account, n.id, base, wage, Money.Route.CHECKING, "shift wages from " + store.name, city.ledger.newEvent());
         if (out.unpaid() == 0) wagesPaid += wage;
         else { wagesOwed += out.unpaid(); g.state.commit("WagesUnpaid", n.id, 0, DevCity.CITY, 0, store.name + " owes " + n.name + " $" + out.unpaid()); }
     }
@@ -192,35 +234,33 @@ public final class CityLife {
     public void lunch(Npc n, Stores.Store s) { if (n.routine != null) eat(n, n.routine, s); }
     private void eat(Npc n, Routine r, Stores.Store s) {
         r.activity = Routine.Activity.EAT;
-        var place = DevCity.place(s.id.equals("diner") ? "diner" : s.id.equals("storefront") ? "commercial" : "store");
-        float[] at = place.point(place.has("customer") ? "customer" : s.id.equals("storefront") ? "manage" : "counter");
-        if (r.mealStore == null) { r.mealStore = s.id; r.mealSku = mealSku(s, n); r.mealShelf = 0; r.mealShelfTill = 0; }
+        float[] at = Trade.till(s.id);
+        if (r.mealStore == null) { r.mealStore = s.id; r.mealSku = city.trade.dish(s, n, city.trade.purse(n)); r.mealShelf = 0; r.mealShelfTill = 0; }
         if (browsing(n, r, s)) return;
         if (!travel(n, at[0], at[1], at[2], 1.2f)) {
             r.doing = "going for food"; n.lastOutcome = "on the way to the " + s.name.toLowerCase() + " for food";
             float left = (float) Math.hypot(n.x - at[0], n.z - at[2]);
-            if (Double.isNaN(r.mealTravelSince)) { r.mealTravelSince = g.time; r.mealNearest = left; }
-            // a metre closer starts the clock again. it used to count the whole walk, so anyone more than eight seconds
-            // from a sandwich set off, gave up and trudged back
-            else if (left < r.mealNearest - 1) { r.mealTravelSince = g.time; r.mealNearest = left; }
-            if (g.time - r.mealTravelSince >= 8) {
+            boolean off = Double.isNaN(r.mealTravelSince);
+            if (off) { r.mealOut = g.time; r.mealNearest = left; }
+            // Howard: a couple of metres walked starts the clock again, whichever way they went. It used to want them closer as the
+            // crow flies, so anybody who had to go round a building for lunch turned back halfway. Four times the walk is lost, though
+            if (off || Math.hypot(n.x - r.mealX, n.z - r.mealZ) > 2) { r.mealTravelSince = g.time; r.mealX = n.x; r.mealZ = n.z; }
+            if (g.time - r.mealTravelSince >= 8 || g.time - r.mealOut > 30 + r.mealNearest * 4) {
                 r.mealStore = null;
                 r.mealSku = null;
                 r.mealTravelSince = Double.NaN;
                 r.activity = Routine.Activity.WORK;
-                r.doing = "made do and returned to the day";
-                n.hunger = Math.min(n.hunger, 0.45f);
+                r.doing = "couldn't get to the counter";
+                city.trade.gaveUp(n, s.id, left); r.mealAsk = 0;
                 n.nextThink = g.time + 0.25;
             }
             return;
         }
         r.mealTravelSince = Double.NaN;
         String sku = r.mealSku;
-        String why = sku == null ? "nothing to eat on sale" : city.stores.npcBuy(s, n.id, sku, 1);
+        var no = city.trade.eatOut(n, s.id, sku); String why = no == null ? null : no.name(); r.mealAsk = 0;
         if (why == null) {
             mealsBought++;
-            float food = CityItems.NUTRITION.getOrDefault(sku, 0.3f);
-            n.hunger = Math.max(0, n.hunger - Math.max(0.45f, food * 1.5f));
             String thanks = g.ai.fresh(n, "Thanks.", "Thank you.", "Keep the change.", "Smells good.");
             if (thanks != null) g.ai.say(n, thanks);
             // somewhere to sit, if there's a seat going
@@ -238,7 +278,6 @@ public final class CityLife {
             g.state.commit("NpcMeal", n.id, 0, DevCity.CITY, 0, n.name + " bought " + sku + " at " + s.name);
         } else {
             mealsRefused++;
-            city.households.groceries(n); n.hunger = Math.max(0, n.hunger - 0.2f);   // they make do with what is at home
             g.state.commit("NpcMealRefused", n.id, 0, DevCity.CITY, 0, n.name + " could not buy food at " + s.name + ": " + why);
         }
         r.mealStore = null;
@@ -246,17 +285,63 @@ public final class CityLife {
     }
 
     /** Getting it down them: at a table if they found one, stood there otherwise, a bite at a time. */
+    /**
+     * Howard: six hours on a batch and nobody stops for a sandwich? They do now: what they brought, stood at their post, one
+     * at a time so somebody's always watching. Not with police at the door or anybody running.
+     */
+    public boolean onBreak(Npc n) {
+        Routine r = n.routine; var op = city.compounds.of(n.id);
+        // only the crew's own graft. Stood with a gun in your face isn't lunch
+        if (r == null || op == null || !op.graft(n)) return false;
+        if (snacking.contains(n.id)) { if (g.time >= r.eatingUntil) return false; r.beatSeat = 0; r.beatX = Float.NaN; chew(n, r); return true; }
+        if (n.hunger < .7f || g.time < r.breakAsk || kickingOff(n, op, 60)) return false;
+        r.breakAsk = g.time + 4 + n.id % 3;
+        for (long o : op.staff) if (snacking.contains(o)) return false;
+        if (city.trade.larder(n) <= 0 && !city.grub.has(n) || !city.trade.eatIn(n)) return false;
+        r.eatingUntil = g.time + 14; snacking.add(n.id); g.state.commit("NpcAteIn", n.id, 0, DevCity.CITY, 0, n.name + " ate on the job");
+        return true;
+    }
+    /** Everybody halfway through a sandwich at work. */
+    private final java.util.Set<Long> snacking = new java.util.LinkedHashSet<>();
+    /**
+     * Police through the door, a shot, somebody hurt, a mate with their hands up. The van parked outside doesn't count: a crew
+     * that all stops chewing at once has just told the whole street there's a raid.
+     */
+    private boolean kickingOff(Npc n, dark.role.Compounds.Operation op, double calm) {
+        if (!op.quiet(n) || n.fightTarget != 0 || n.hunt != null || g.time - n.cs.lastHurt < calm || g.law.inCustody(n)) return true;
+        if (city.raids.now != null && city.raids.now.phase != dark.law.Raids.Phase.STACK && city.raids.inside(n.x, n.z)) return true;
+        if (g.time - onlookers.shotAt < Math.min(calm, 30) && Math.hypot(onlookers.shotX - n.x, onlookers.shotZ - n.z) < 60) return true;
+        for (long id : op.staff) if (g.actor(id) instanceof Npc o && (o.handsUpUntil > g.time || city.apprehension.surrendered(id))) return true;
+        return sceneNearby(n, n.x, n.z);
+    }
+    /** Every frame, before the raids get their turn: whoever's got better things to do than chew lets go of it. */
+    public void breaks() {
+        for (long id : new java.util.ArrayList<>(snacking)) {
+            if (!(g.actor(id) instanceof Npc n) || n.routine == null || !n.loaded || g.time >= n.routine.eatingUntil) { snacking.remove(id); continue; }
+            var op = city.compounds.of(id); if (!n.alive || op == null || !op.graft(n) || kickingOff(n, op, 2)) dropFood(n);
+        }
+    }
+    /** The knock. Hands empty before anybody's told what to do with them. */
+    public void knocked() { for (long id : new java.util.ArrayList<>(snacking)) if (g.actor(id) instanceof Npc n && city.raids.inside(n.x, n.z)) dropFood(n); }
+    private void dropFood(Npc n) {
+        snacking.remove(n.id); n.routine.eatingUntil = -1; n.nextThink = 0;
+        if (n.working == null || !n.working.action.equals("eat")) return;
+        g.interact.cancel(n, "dropped it"); var food = dark.item.CityItems.SANDWICH;
+        g.state.mint(food, 1); g.objects.dropFrom(n, new rpg.item.ItemStack(food, 1), .3f);
+    }
     private void chew(Npc n, Routine r) {
         r.activity = Routine.Activity.EAT;
         r.doing = "eating"; n.lastOutcome = "eating";
-        if (r.beatSeat != 0 && g.objects.get(r.beatSeat) instanceof rpg.objects.Furniture seat && (seat.sitter == 0 || seat.sitter == n.id)) {
+        if (r.beatSeat != 0 && g.objects.get(r.beatSeat) instanceof rpg.objects.Furniture seat && (seat.sitter == 0 || seat.sitter == n.id) && !g.ai.brain().seating.refused(n, seat)) {
             if (!g.ai.brain().seating.sitOn(n, seat)) return;   // on the way to it
+            if (!n.settled()) { r.eatingUntil = Math.max(r.eatingUntil, g.time + 8); return; }
         } else if (!Float.isNaN(r.beatX) && !travel(n, r.beatX, n.y, r.beatZ, 0.9f)) return;
         else { g.ai.desire(n, AiSystem.A_HOLD); faceRoom(n); }
         if (Math.hypot(n.vx, n.vz) < 0.2f && g.interact.of(n) == null)
             g.interact.begin(new rpg.interact.Work(n, rpg.interact.ItemActions.selfTarget(n), "eat", "Eating", 1.4f, false, g.time, rpg.interact.Result::ok));
     }
 
+    private static boolean there(Npc n, DevCity.Place p, float[] at) { double d = Math.hypot(n.x - at[0], n.z - at[2]); return d <= 10 || d < 25 && p.inside(n.x, n.z); }
     /** A visitor's time in town: to the zone they came for, then its benches and strolls. */
     private void visit(Npc n, Routine r) {
         r.activity = Routine.Activity.LEISURE;
@@ -267,17 +352,20 @@ public final class CityLife {
         float[] at = {r.postX, r.postY, r.postZ};
         // (gamefixes: no ghost town) a visitor does not spend the whole visit on one spot: after a while at a stop
         // (seeded, a minute or two) they move on to another, and the walk there is the street traffic between places
-        boolean arrived = Math.hypot(n.x - at[0], n.z - at[2]) <= 10;
+        // the end stool's more than ten metres from the middle of the diner. They're in it, that'll do
+        boolean arrived = there(n, place, at);
         if (arrived && r.zoneSince <= 0) r.zoneSince = g.time;
         if (arrived && !scenarios.grouped(n) && g.time - r.zoneSince > 60 + 90 * g.roll(n.id, (long) r.zoneSince) && city.population.moveOn(n)) {
             place = DevCity.place(r.postPlace);
             at = new float[]{r.postX, r.postY, r.postZ};
             r.doing = "heading to the " + place.name.toLowerCase();
         }
-        if (Math.hypot(n.x - at[0], n.z - at[2]) > 10) {
+        if (!there(n, place, at)) {
             if (n.seatFurniture != 0) g.ai.brain().seating.stand(n);
             r.beat = ""; r.beatUntil = -1;
             float jx = (float) (Math.floorMod(n.id * 13, 5) - 2), jz = (float) (Math.floorMod(n.id * 7, 5) - 2);
+            // to the shop, not into its doorway: a bit further along
+            for (int k = 1; k < 5 && g.objects.byDoor(at[0] + jx, at[1], at[2] + jz, DOOR_CLEAR); k++) { if ((n.id & 1) == 0) jx += n.id % 3 == 0 ? 1.2f : -1.2f; else jz += n.id % 3 == 0 ? 1.2f : -1.2f; }
             if (!travel(n, at[0] + jx, at[1], at[2] + jz, 1.5f)) { r.doing = "on the way"; n.lastOutcome = "heading to the " + place.name; return; }
         }
         leisureBeat(n, r, place, at);
@@ -485,7 +573,19 @@ public final class CityLife {
         r.doing = "moving on";
     }
 
+    /** How far off a door nobody stops (m). Going through's fine, and so is anybody whose job's the door. */
+    private static final float DOOR_CLEAR = 2.2f;
+    /** Two people stood about near each other: half turned to each other, not lined up like a police parade. */
+    private void halfTurned(Npc n) {
+        Npc by = null; double near = 2.8;
+        for (Npc o : g.npcs) { if (o == n || !o.alive || !o.loaded || Math.abs(o.y - n.y) > 1.5f || Math.hypot(o.vx, o.vz) > .3) continue; double d = Math.hypot(o.x - n.x, o.z - n.z); if (d < near) { near = d; by = o; } }
+        if (by == null) { faceRoom(n); return; }
+        float at = (float) Math.atan2(-(by.x - n.x), -(by.z - n.z)), a = at + .75f, b = at - .75f;
+        n.wantYaw = open(n, a) >= open(n, b) ? a : b;
+    }
     private boolean strollOpen(Npc n, float x, float z) {
+        // Howard: a doorway's for going through, not for standing about in
+        if (g.objects.byDoor(x, n.y, z, DOOR_CLEAR)) return false;
         if (Math.hypot(x - n.x, z - n.z) < 2 || !rpg.ai.ZonePolicy.routineAllowed(n, x, z)) return false;
         int y = (int) Math.floor(n.y + 0.05f);
         for (int corner = 0; corner < 4; corner++) {
@@ -515,14 +615,14 @@ public final class CityLife {
             if (g.ai.brain().seating.sitOn(n, seat)) return;
             r.doing = "finding a seat";
             // some other arse got there first, or there's no reaching it: do something else, don't stand over them
-            if (seat.sitter != 0 && seat.sitter != n.id || g.time - r.beatSince > BEAT_GIVE_UP) r.beatUntil = g.time;
+            if (seat.sitter != 0 && seat.sitter != n.id || g.ai.brain().seating.refused(n, seat) || g.time - r.beatSince > BEAT_GIVE_UP) r.beatUntil = g.time;
             return;
         }
         if (travel(n, r.beatX, n.y, r.beatZ, 0.9f)) {
             g.ai.desire(n, AiSystem.A_IDLE);
             // a stroll is over when you get there. have a look round, then do something else
             if (r.beat.startsWith("taking ")) r.beatUntil = Math.min(r.beatUntil, g.time + 4 + 6 * g.roll(n.id, r.beats * 53L));
-            if (!r.beat.startsWith("stocking") && !r.beat.startsWith("working")) faceRoom(n);
+            if (r.beat.startsWith("taking ")) halfTurned(n); else if (!r.beat.startsWith("stocking") && !r.beat.startsWith("working")) faceRoom(n);
         } else if (g.time - r.beatSince > BEAT_GIVE_UP) r.beatUntil = g.time;   // no way there: the next beat
     }
     /** Nobody stands with their nose against a wall: turn to the most open side. */
@@ -553,54 +653,32 @@ public final class CityLife {
                 && g.time-n.routine.lastSnack>45 && n.inv.has(dark.item.CityItems.DONUT,1);
     }
 
-    /** The same shop, for somebody whose walk there nobody watched: his own if it feeds him, else whichever is open. */
-    Stores.Store shopFor(Npc n) {
-        long cash = city.money.pocketOf(n.id); Routine r = n.routine; double h = g.state.hourOfDay();
-        Stores.Store best = null; double bd = 1e9;
-        for (String id : new String[]{"diner", "store", "storefront"}) {
-            Stores.Store s = city.stores.get(id); String sku = s == null ? null : mealSku(s, n);
-            if (sku == null || city.money.tax.total(city.stores.quote(s, n.id, s.line(sku), 1)) > cash) continue;
-            boolean own = r != null && id.equals(r.employer), open = false;
-            for (long who : city.staffOf(s)) if (g.actor(who) instanceof Npc k && k.alive && k.routine != null && k.routine.onShift(h) && !g.law.inCustody(k)) { open = true; break; }
-            if (!open) continue;
-            var p = DevCity.place(id.equals("storefront") ? "commercial" : id); double d = own ? 0 : r == null ? 1 : Math.hypot(p.cx() - r.postX, p.cz() - r.postZ);
-            if (!own && r != null && r.working(h) && d > WORK_LUNCH) continue;
-            if (d < bd) { bd = d; best = s; }
+    /** The nearest place that's open and they can afford, their own counter if they work at one. Whether there's any left, they find out there. */
+    public Stores.Store shopFor(Npc n) {
+        Routine r = n.routine; double h = g.state.hourOfDay(); boolean work = r != null && r.working(h);
+        if (work && r.employer != null && FOOD.contains(r.employer)) { var own = city.stores.get(r.employer); return own != null && city.trade.open(own.id) && city.trade.affords(own, n) && !city.trade.sulking(n, own.id) ? own : null; }
+        // from their post, not from where they've got to: measured on the move it changed its mind halfway there
+        boolean post = work || r != null && r.visitor != null && city.trade.away;
+        float x = post ? r.postX : city.trade.away ? n.homeX : n.x, z = post ? r.postZ : city.trade.away ? n.homeZ : n.z;
+        Stores.Store best = null; double near = 1e9;
+        for (String id : FOOD) {
+            var s = city.stores.get(id); float[] at = s == null ? null : Trade.till(id);
+            if (at == null || !city.trade.open(id) || city.trade.sulking(n, id) || !city.trade.affords(s, n)) continue;
+            double d = Math.hypot(at[0] - x, at[2] - z) * (id.equals("storefront") ? .6 : 1);
+            if (work && d > WORK_LUNCH || d >= near) continue;
+            near = d; best = s;
         }
         return best;
     }
-
-    Stores.Store affordableMeal(Npc n) {
-        long cash = city.money.pocketOf(n.id);
-        // (gamefixes: the diner's cook walked to the General Store for lunch mid-shift, leaving the diner unserved) on shift
-        // at a shop that sells food, the meal is bought at their own counter, so the shop is never left without its staff
-        Routine r = n.routine;
-        if (r != null && r.onShift(g.state.hourOfDay())) {
-            Stores.Store own = city.stores.get(r.postPlace);
-            // (the price at the till, sales tax included - what npcBuy will actually charge)
-            if (own != null) { String sku = mealSku(own, n); return sku != null && city.money.tax.total(city.stores.quote(own,n.id,own.line(sku),1)) <= cash ? own : null; }
-        }
-        Stores.Store best = null; float bestD = Float.MAX_VALUE;
-        for (String id : new String[]{"diner", "store", "storefront"}) {
-            Stores.Store s = city.stores.get(id);
-            if (s == null || !city.staffed(s)) continue;
-            String sku = mealSku(s, n);
-            if (sku == null || city.money.tax.total(city.stores.quote(s,n.id,s.line(sku),1)) > cash) continue;
-            var p = DevCity.place(id.equals("storefront") ? "commercial" : id);
-            float d = (float) Math.hypot(p.cx() - n.x, p.cz() - n.z) * (id.equals("storefront") ? 0.6f : 1);
-            // from their post, not from where they've got to: measured on the move it changed its mind halfway there
-            if (r != null && r.working(g.state.hourOfDay()) && Math.hypot(p.cx() - r.postX, p.cz() - r.postZ) > WORK_LUNCH) continue;
-            if (d < bestD) { bestD = d; best = s; }
-        }
-        return best;
+    private static final java.util.List<String> FOOD = java.util.List.of("diner", "restaurant", "store", "storefront");
+    /** Whether anything's to be had, asked every couple of seconds and not every frame. */
+    private String nextMeal(Npc n) {
+        Routine r = n.routine; if (g.time < r.mealAsk) return r.mealAt;
+        r.mealAsk = g.time + 2; return r.mealAt = city.trade.meal(n);
     }
+    private String mealWords(Npc n) { String at = nextMeal(n); return Trade.HOME.equals(at) ? "something out of the cupboard" : "a meal at the " + city.stores.get(at).name; }
     /** How far anyone walks for lunch in working hours (m). Further than that they bring their own. */
     static final float WORK_LUNCH = 110;
-    static String mealSku(Stores.Store s, Npc n) {
-        for (String sku : new String[]{"meal", "burger", "sandwich", "chips", "donut"}) { var l = s.line(sku); if (l != null && l.qty > 0) return sku; }
-        return null;
-    }
-
     /**
      * The independent contact's habit: once a day, mid-afternoon, he pockets something off the store's shelves - a real
      * loss of the store's stock, and an offence anyone in the shop may see and report (the police's NPC work).

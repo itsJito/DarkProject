@@ -469,7 +469,7 @@ public final class Law {
                 case MERCHANT,TRADESPERSON,WORKER -> "That took work to make! You'll pay for the damage.";
                 case THIEF,MUGGER,THUG -> "Keep that noise away from me.";
                 default -> "Leave that alone! Someone call " + force + ".";
-            } : g.city != null && g.city.roles.crew(w.id) != null ? w.fightTarget != 0 || rpg.ai.Squads.busy(g, w) ? null : new String[]{"I didn't see nothing.", "Not our problem. Walk."}[(int) Math.floorMod(w.id, 2L)]   // that lot shouting for the police would be a first
+            } : g.city != null && g.city.roles.crew(w.id) != null ? w.fightTarget != 0 || rpg.ai.Squads.busy(g, w) || g.city.firearms.shotsNear(w.x, w.z, 45, 12) > 0 || g.city.apprehension.surrendered(w.id) ? null : new String[]{"I didn't see nothing.", "Not our problem. Walk."}[(int) Math.floorMod(w.id, 2L)]   // that lot shouting for the police would be a first
             : kind.equals("THEFT") ? "Thief!" : kind.equals("MURDER") ? "Murder!" : dark.ai.MarketWitness.trade(kind) ? dark.ai.MarketWitness.react(g,w,account) : "Police!";
             w.wantYaw=(float)Math.atan2(-(culprit.x-w.x),-(culprit.z-w.z)); if (protest!=null && (!repeat || w.speech == null)) g.ai.say(w,protest);
             // (0.3.0) a start at it, then fear - or, for the police and the hard, anger
@@ -553,6 +553,7 @@ public final class Law {
         if (v instanceof Npc officer && (officer.role == Npc.Role.GUARD || officer.role == Npc.Role.OFFICER) && bounty(a.id, officer.homeJurisdiction) > 0) return false;
         // (DarkProject) in the city: an officer's force against a suspect being pursued, or against one who shot at or
         // pointed a gun at the police, is the law's own and no offence
+        if (a instanceof Npc cop && cop.watch() && v instanceof Npc held && g.city != null && g.city.raids.restraining(cop, held)) return true;
         if (a instanceof Npc cop && cop.watch() && (cop.provokedBy(v.id, g.time) || v == g.player && g.city.enforcement.hud()[0] > 0)) return true;
         // whoever's shooting it out with the police is fair game to all of them, not just the one they shot at first
         if (a instanceof Npc cop && cop.watch() && v instanceof Npc s && g.city.apprehension.resisting(s.id) && (g.city.policeArms.lethal(s) || g.city.policeArms.firedRecently(s))) return true;

@@ -12,6 +12,7 @@ import dark.world.CityFixtures;
 import dark.world.DevCity;
 import rpg.actor.Actor;
 import rpg.ai.Npc;
+import rpg.interact.Option;
 import rpg.item.*;
 import rpg.objects.*;
 
@@ -31,7 +32,8 @@ final class CityChecksSmart {
     private static void film(Furniture f, float side, float back, float up, String shot) {
         float[] o = f.front(); float rx = -o[1], rz = o[0], d = deep(f) / 2 + back;
         // not stood on top of the wardrobe
-        for (float q : new float[]{side, -side, side * .4f, -side * .4f, 0}) for (float b : new float[]{d, d * .75f, d * .5f}) {
+        // from their right: that's the arm that does the work. From the left all you get is the spare one hanging there
+        for (float q : new float[]{-side, side, -side * .4f, side * .4f, 0}) for (float b : new float[]{d, d * .75f, d * .5f}) {
             int cx = (int) Math.floor(f.x + o[0] * b + rx * q), cz = (int) Math.floor(f.z + o[1] * b + rz * q); boolean clear = true;
             for (int i = -1; i <= 1; i++) for (int k = -1; k <= 1; k++) { var in = g.objects.furnitureAt(cx + i, (int) f.floor, cz + k); clear &= in == null || in == f || in.h < 1.3f; }
             if (clear && !g.vox.solid(cx, (int) f.floor + 1, cz) && !g.vox.solid(cx, (int) f.floor + 2, cz)) { shoot(f, o, f.x + o[0] * b + rx * q, f.floor + up, f.z + o[1] * b + rz * q, shot); return; }
@@ -68,7 +70,7 @@ final class CityChecksSmart {
             Furniture sink = inside("unit_a", rpg.render.InteriorModel.SINK);
             if (sink != null) { stand(sink, .32f); t.need("hands under the tap", use(sink, "smart")); t.frames(50); t.need("and washing", g.player.use == Actor.Use.WASH && g.player.using(g.time) > .9f); film(sink, 1.2f, .9f, 1.75f, "smart-sink"); t.frames(200); t.need("done washing", g.player.using(g.time) == 0); }
             Furniture bells = at("unit_a/Dumbbells");
-            if (bells != null) { stand(bells, .5f); t.need("a dumbbell off the rack", use(bells, "smart")); t.frames(75); for (int i = 0; i < 4; i++) { t.frames(24); film(bells, 1.7f, 1.6f, 1.4f, "smart-curl-" + i); } g.player.letGo(g.time); t.frames(30); }
+            if (bells != null) { stand(bells, .5f); t.need("a dumbbell off the rack", use(bells, "smart")); t.frames(75); t.need("and he's still curling it a second later, not stood there like a lemon", g.player.use == Actor.Use.CURL && g.player.using(g.time) > .9f); for (int i = 0; i < 4; i++) { t.frames(24); film(bells, 1.7f, 1.6f, 1.4f, "smart-curl-" + i); } g.player.letGo(g.time); t.frames(30); }
             Furniture juke = at("diner/Jukebox");
             t.need("the diner has a jukebox", juke != null);
             if (juke != null) { stand(juke, .4f); juke.show(0); film(juke, 1.4f, 1.9f, 1.5f, "smart-jukebox-off"); use(juke, "smart"); t.frames(30); film(juke, 1.2f, 1.3f, 1.6f, "smart-jukebox-hand"); t.frames(60); t.need("it lights up", juke.state == 1); film(juke, 1.4f, 1.9f, 1.5f, "smart-jukebox-on"); juke.show(0); }
@@ -93,11 +95,240 @@ final class CityChecksSmart {
         t.need(name + ": hands off and doors to", g.player.using(g.time) == 0 && f.swing(g.time) < .02f);
     }
 
-    /** What they do with the money and the goods. */
+    // ------------------------------------------------------------------ who gets it
+    private static float[] front(Furniture f, float gap) { float[] o = f.front(); float d = deep(f) / 2 + gap; return new float[]{f.x + o[0] * d, f.floor, f.z + o[1] * d}; }
+    private static int stocked(dark.econ.Stores.Store s) { return s.lines.values().stream().mapToInt(l -> l.qty).sum(); }
+    /** Somebody in town for the day, stood near it, hungry, with this much on them. */
+    private static Npc rival(java.util.Set<Npc> used, Furniture f, DevCity.Place p, float out, float side) {
+        for (Npc n : g.npcs) {
+            if (used.contains(n) || !n.alive || n.dummy || n.routine == null || n.routine.visitor == null || n.routine.schedule != dark.ai.Routine.Schedule.IDLE || n.routine.pet != null || n.duty != null || n.ragdoll != 0 || g.law.inCustody(n) || c.events.of(n) != null) continue;
+            used.add(n); if (!n.loaded) g.ai.reload(n);
+            c.life.scenarios.interrupt(n);
+            float[] o = f.front(), at = front(f, out); float x = at[0] - o[1] * side, z = at[2] + o[0] * side;
+            var r = n.routine; r.postPlace = p.id; r.postX = x; r.postY = f.floor; r.postZ = z; r.beatUntil = -1; r.eatingUntil = -1; r.zoneSince = g.time;
+            g.teleport(n, x, f.floor, z); n.fearOf = 0; n.fightTarget = 0; n.hunger = .5f; n.fatigue = 0; n.goal = rpg.ai.Brain.Goal.CITY; n.nextThink = 0;
+            CityChecks.drain(Money.pocket(n.id)); fixture(Money.pocket(n.id), 40);
+            return n;
+        }
+        return null;
+    }
+    /** How far the hand you can SEE is from what it's meant to be on (m). Not drawn lately: miles off. */
+    private static double off(rpg.actor.Actor a) { return g.time - a.handAt > .1 ? 99 : Math.sqrt(Math.pow(a.hand[0] - a.useX, 2) + Math.pow(a.hand[1] - a.useY, 2) + Math.pow(a.hand[2] - a.useZ, 2)); }
+    /** What the drawn hand gets up to over some frames: nearest to the thing, lowest and highest off the floor. */
+    private static double[] watch(rpg.actor.Actor a, int frames) {
+        double[] w = {99, 99, -99};
+        for (int i = 0; i < frames; i++) { t.frames(1); w[0] = Math.min(w[0], off(a)); if (g.time - a.handAt < .1) { w[1] = Math.min(w[1], a.hand[1] - a.y); w[2] = Math.max(w[2], a.hand[1] - a.y); } }
+        return w;
+    }
+    private static final double TOUCH = .2, REP = .35, LOW = .65;
+    private static String cm(double[] w) { return String.format(java.util.Locale.ROOT, "%.2f m off it, hand %.2f to %.2f m up", w[0], w[1], w[2]); }
+    /** A camera that stays put, on the side of the arm that's working. */
+    private static void rollOn(Furniture f, String name) {
+        t.cut(); float[] o = f.front(); float back = deep(f) / 2 + 1.5f, side = -1.9f;
+        g.reviewCam = new float[]{f.x + o[0] * back - o[1] * side, f.floor + 1.75f, f.z + o[1] * back + o[0] * side, f.x + o[0] * (deep(f) / 2 + .3f), f.floor + .95f, f.z + o[1] * (deep(f) / 2 + .3f)};
+        t.frames(3); t.reel.roll(name);
+    }
+    /** The two machines everybody ends up at, start to finish and stopped halfway, on film. Judged on the arm that got drawn. */
+    static void smartArms() {
+        t.section("Smart objects: arms you can see");
+        ready(); CityChecksEvents.hour(13); c.enforcement.devWanted(0); t.frames(60);
+        var u = c.leases.units.get("unit_a"); long tenant = u.tenant; u.tenant = c.me; var life = c.life.scenarios; var used = new java.util.HashSet<Npc>();
+        var stock = c.stores.get("vend_hospital"); var p = DevCity.place("hospital"); Furniture f = at("hospital/Vending machine"), bells = at("unit_a/Dumbbells"), gym = at("clubhouse/Dumbbells");
+        t.need("a machine and two racks", f != null && bells != null && gym != null); if (f == null || bells == null || gym == null) return;
+        try {
+            // him at the machine
+            stand(f, .42f); fixture(Money.pocket(c.me), 50); rollOn(f, "machine-him"); int had = stocked(stock);
+            t.need("money in", use(f, "smart")); double[] w = watch(g.player, 40); t.need("his hand's on the buttons: " + cm(w), w[0] < TOUCH);
+            for (int i = 0; i < 120 && g.ui.screen == null; i++) t.frames(1);
+            if (g.ui.screen instanceof dark.ui.VendingScreen v) { int k = 0; for (var l : stock.lines.values()) { if (l.qty > 0) break; k++; } String no = v.buy(k); t.need("bought one (" + no + ")", no == null && stocked(stock) == had - 1); } else t.need("the machine's front comes up", false);
+            t.frames(20); g.ui.closeAll(); t.reel.mark("reaches in"); w = watch(g.player, 50); t.need("he bends and takes it out of the tray: " + cm(w), w[1] < LOW); t.frames(30); t.cut();
+            // a resident, the whole way through on their own
+            stand(f, 5); Npc n = rival(used, f, p, 2.4f, .6f); t.need("somebody hungry", n != null); if (n == null) return;
+            rollOn(f, "machine-her"); had = stocked(stock); long cash = c.money.pocketOf(n.id); float hungry = n.hunger;
+            t.need("gets there", life.send(n, p, f) && arrive(n, f)); w = watch(n, 120); t.need("her hand's on the buttons: " + cm(w), w[0] < TOUCH);
+            int paid = 0; while (stocked(stock) == had && paid++ < 120) { t.frames(1); } w = watch(n, 80); t.reel.mark("took it");
+            t.need("bends and takes it: " + cm(w), w[1] < LOW); t.need("one sold, one paid for, less hungry (" + had + " to " + stocked(stock) + ", $" + cash + " to $" + c.money.pocketOf(n.id) + ", " + hungry + " to " + n.hunger + ")", stocked(stock) == had - 1 && c.money.pocketOf(n.id) < cash && n.hunger < hungry);
+            t.frames(90); t.cut(); life.interrupt(n);
+            // clipped round the ear with the money in her hand
+            n = rival(used, f, p, 1.2f, 0); t.need("another", n != null); if (n == null) return; rollOn(f, "machine-hit"); had = stocked(stock); cash = c.money.pocketOf(n.id);
+            t.need("gets there too", life.send(n, p, f) && arrive(n, f)); for (int i = 0; i < 120 && n.using(g.time) < .9f; i++) t.frames(1); t.need("reaching", n.using(g.time) >= .9f);
+            n.cs.lastHurt = g.time; t.reel.mark("hit"); w = watch(n, 90); t.need("her hand comes off it", n.using(g.time) == 0); t.need("nothing sold, nothing paid", stocked(stock) == had && c.money.pocketOf(n.id) == cash); t.cut();
+            // the weights, him then somebody else
+            stand(bells, .5f); rollOn(bells, "weights-him"); t.need("one off the rack", use(bells, "smart")); w = watch(g.player, 40); t.need("his hand goes to the rack: " + cm(w), w[0] < TOUCH);
+            t.frames(20); w = watch(g.player, 130); t.need("and it goes up and down: " + cm(w), g.player.use == Actor.Use.CURL && w[2] - w[1] > REP);
+            g.player.cs.lastHurt = g.time; t.reel.mark("hit"); t.frames(40); t.need("hit: he drops it", g.player.using(g.time) == 0 && !c.smart.holds(bells)); g.player.cs.lastHurt = -99; t.cut();
+            stand(gym, 4); n = rival(used, gym, DevCity.place("clubhouse"), 1.4f, .4f); t.need("somebody for the weights", n != null); if (n == null) return; n.hunger = 0; n.stamina = n.maxStamina();
+            float[] s = front(gym, .5f); g.teleport(n, s[0], s[1], s[2]); n.yaw = n.wantYaw = gym.yaw() + (float) Math.PI; g.ui.console.core.set("ai_disabled", "1"); rollOn(gym, "weights-her");
+            c.smart.pump(n, gym); w = watch(n, 40); t.need("her hand goes to the rack: " + cm(w), w[0] < TOUCH); t.frames(25); w = watch(n, 130); t.need("up and down: " + cm(w), n.use == Actor.Use.CURL && w[2] - w[1] > REP);
+            for (int i = 0; i < 700 && n.use == Actor.Use.CURL; i++) t.frames(1); t.reel.mark("back"); w = watch(n, 50); t.need("and it goes back where it came from: " + cm(w), n.use == Actor.Use.SHELF && w[0] < TOUCH); t.frames(60); t.cut();
+        } finally { t.cut(); u.tenant = tenant; g.ui.console.core.set("ai_disabled", "0"); g.player.cs.lastHurt = -99; c.smart.instant = true; g.reviewCam = null; g.ui.closeAll(); }
+    }
+
+    private static boolean arrive(Npc n, Furniture f) { for (int i = 0; i < 600; i++) { if (c.life.scenarios.user(f, true) == n) return true; if (c.life.scenarios.user(f, false) != n) return false; t.frames(1); } return false; }
+    private static Option prompt(Furniture f, String id) { for (Option o : f.options(g, g.player)) if (o.id().equals(id)) return o; return null; }
+
+    /** One of them turns in and gets up again, on film. Nobody blinks from the rug to the pillow. */
+    static void smartBeds() {
+        t.section("Smart objects: bed and up again");
+        ready(); c.enforcement.devWanted(0);
+        Npc who = null; Furniture bed = null; double down = -1;
+        for (Npc n : g.npcs) {
+            if (!n.alive || n.dummy || n.routine == null || n.routine.visitor != null || n.duty != null || !Float.isFinite(n.homeY)) continue;
+            Furniture f = g.objects.homeBed(n); if (f == null) continue;
+            double at = -1; for (double h = 18; h < 30; h += .25) if (!n.routine.bedtime((h - .25) % 24) && n.routine.bedtime(h % 24)) { at = h % 24; break; }
+            if (at >= 0) { who = n; bed = f; down = at; break; }
+        }
+        t.need("somebody with a bed and a bedtime", who != null); if (who == null) return;
+        System.out.printf(java.util.Locale.ROOT, "    (smart) %s, bed at %s %.1f %.1f, turns in at %.2f%n", who.name, who.routine.home, bed.x, bed.z, down);
+        CityChecksEvents.hour((down + 23.95) % 24);
+        t.at(who.homeX, who.homeY, who.homeZ, 0);
+        if (!who.loaded) g.ai.reload(who);
+        // three steps short of it, wherever there's floor
+        float[] from = null; for (int i = 0; i < 16 && from == null; i++) { double a = i * Math.PI / 8; float x = who.homeX + (float) Math.cos(a) * 3, z = who.homeZ + (float) Math.sin(a) * 3; if (g.vox.navigation.validPoint(x, bed.floor, z, d -> false) && g.vox.clear(who.homeX, bed.floor + 1.4f, who.homeZ, x, bed.floor + 1.4f, z)) from = new float[]{x, z}; }
+        t.need("room to walk to it", from != null); if (from == null) return;
+        g.teleport(who, from[0], bed.floor, from[1]); who.hunger = 0; who.fatigue = .6f; who.nextThink = 0;
+        try {
+            t.need("a camera on it", CityChecksReel.film("bed", astratto.cam.AstrattoCam.Size.FULL, astratto.cam.AstrattoCam.Angle.ANY, java.util.List.of(who), java.util.List.of()));
+            CityChecksEvents.hour((down + .02) % 24); who.nextThink = 0;
+            int n = 0; while (!who.asleep() && n++ < 900) t.frames(1);
+            t.need("in bed (" + n + " frames)", who.asleep()); if (!who.asleep()) return;
+            t.reel.mark("asleep"); System.out.printf(java.util.Locale.ROOT, "    (smart) lay down from %.2f m off the middle of the bed%n", Math.hypot(who.x - bed.x, who.z - bed.z));
+            float tired = who.fatigue; t.frames(150); t.need("resting (" + tired + " to " + who.fatigue + ")", who.fatigue < tired);
+            var sleep = prompt(bed, "sleep"); System.out.println("    (smart) player at the bed with somebody in it: " + sleep);
+            t.need("the player can't get in with them", sleep == null || !sleep.enabled());
+            double up = down; do up += .25; while (who.routine.bedtime(up % 24) && up < down + 16);
+            CityChecksEvents.hour((up + .02) % 24); who.nextThink = 0; t.reel.mark("morning");
+            n = 0; while (who.asleep() && n++ < 600) t.frames(1);
+            t.need("up in the morning (" + n + " frames)", !who.asleep()); t.reel.mark("up"); t.frames(180);
+        } finally { t.cut(); c.smart.instant = true; g.reviewCam = null; }
+    }
+
+    /** One machine, two hungry people and the player. One of them gets it, and it's nobody's again the moment they can't finish. */
+    static void smartRivals() {
+        t.section("Smart objects: who gets it");
+        ready(); CityChecksEvents.hour(13); c.enforcement.devWanted(0);
+        var p = DevCity.place("hospital"); Furniture f = at("hospital/Vending machine"); var stock = c.stores.get("vend_hospital"); var life = c.life.scenarios; var used = new java.util.HashSet<Npc>();
+        t.need("a machine with something in it", f != null && stocked(stock) > 8); if (f == null) return;
+        stand(f, .42f);
+        try {
+            // all three in the same second: the two residents aren't there yet, he is
+            Npc a = rival(used, f, p, 2.6f, .9f), b = rival(used, f, p, 2.6f, -.9f);
+            t.need("two hungry visitors for it", a != null && b != null); if (a == null || b == null) return;
+            int had = stocked(stock); long ca = c.money.pocketOf(a.id), cb = c.money.pocketOf(b.id);
+            boolean first = life.send(a, p, f), second = life.send(b, p, f), me = use(f, "smart");
+            t.need("same second: one resident gets the claim, the other doesn't (" + first + ", " + second + ")", first && !second);
+            t.need("the player's stood at it, so it's his", me && c.smart.holds(f));
+            t.frames(3); t.need("whoever was walking over hasn't got it", life.user(f, true) == null);
+            t.need("and nobody else can start while his hands are on it", !life.send(b, p, f));
+            int n = 0; while (g.ui.screen == null && n++ < 160) t.frames(1);
+            t.need("his screen comes up", g.ui.screen instanceof dark.ui.VendingScreen); g.ui.closeAll(); t.frames(60);
+            t.need("nobody bought anything by magic", stocked(stock) == had && c.money.pocketOf(a.id) == ca && c.money.pocketOf(b.id) == cb);
+            t.need("closed again, his hands are off it", !c.smart.holds(f));
+
+            // he walks off, the one who waited gets her turn
+            life.interrupt(a); used.clear(); stand(f, .42f); a = rival(used, f, p, 2.6f, .9f); had = stocked(stock); if (a == null) { t.need("one to lose it", false); return; }
+            t.need("a camera on the one who loses it", CityChecksReel.film("loses", astratto.cam.AstrattoCam.Size.WIDE, astratto.cam.AstrattoCam.Angle.ANY, java.util.List.of(a), java.util.List.of(g.player)));
+            t.need("she's off to it and he gets there first", life.send(a, p, f) && use(f, "smart")); t.reel.mark("beaten");
+            n = 0; while (!life.waiting(a) && n++ < 60) t.frames(1); t.need("she sees that and waits", life.waiting(a)); String said = a.speech; t.frames(200);
+            float gap = (float) Math.hypot(a.x - g.player.x, a.z - g.player.z), pace = (float) Math.hypot(a.vx, a.vz);
+            System.out.printf(java.util.Locale.ROOT, "    (smart) waiting %.2f m off him, moving %.2f, \"%s\", %s%n", gap, pace, said, a.routine.doing);
+            t.need("stood still, out of his way", life.waiting(a) && gap > .9f && pace < .15f);
+            g.ui.closeAll(); t.frames(20); t.reel.mark("he's done"); float[] away = front(f, 4); g.teleport(g.player, away[0], f.floor, away[2]);
+            n = 0; while (stocked(stock) == had && n++ < 600) t.frames(1); t.reel.mark("her turn"); t.frames(40);
+            t.need("then she has hers (" + n + " frames)", stocked(stock) < had); t.cut();
+
+            // and he won't budge
+            life.interrupt(a); used.clear(); stand(f, .42f); a = rival(used, f, p, 2.6f, .9f); if (a == null) { t.need("one to give up", false); return; }
+            t.need("a camera on the one who gives up", CityChecksReel.film("gives-up", astratto.cam.AstrattoCam.Size.WIDE, astratto.cam.AstrattoCam.Angle.ANY, java.util.List.of(a), java.util.List.of(g.player)));
+            t.need("beaten to it again", life.send(a, p, f) && use(f, "smart")); n = 0; while (!life.waiting(a) && n++ < 60) t.frames(1);
+            n = 0; while (life.waiting(a) && n++ < 1500) t.frames(1); t.reel.mark("had enough"); System.out.println("    (smart) gave up after " + n + " frames: \"" + a.speech + "\"");
+            t.need("she's had enough before the day's out", n > 300 && n < 1300 && !life.waiting(a));
+            boolean back = false; for (int i = 0; i < 300; i++) { t.frames(1); back |= life.user(f, false) == a; }
+            t.need("and doesn't come straight back for another go", !back); t.need("and finds something else to do (" + a.routine.doing + ")", !a.routine.doing.isEmpty() && !a.routine.doing.startsWith("waiting for the")); t.cut(); g.ui.closeAll(); t.frames(30);
+
+            // a resident's there first
+            stand(f, 2.2f);
+            a = rival(used, f, p, 1.2f, 0); t.need("another one", a != null); if (a == null) return;
+            t.need("she's sent and gets there", life.send(a, p, f) && arrive(a, f)); had = stocked(stock); long cash = c.money.pocketOf(a.id);
+            Option o = prompt(f, "smart"); System.out.println("    (smart) prompt with somebody on it: " + o);
+            t.need("the player's told it's in use", o != null && !o.enabled() && "In use".equals(o.reason()));
+            t.need("and can't barge in", !use(f, "smart") && g.ui.screen == null);
+            n = 0; while (stocked(stock) == had && n++ < 240) t.frames(1); t.frames(20);
+            t.need("one sale, one snack, her money (" + had + " to " + stocked(stock) + ")", stocked(stock) == had - 1 && c.money.pocketOf(a.id) < cash);
+
+            // everything that can go wrong with whoever's on it
+            for (String what : new String[]{"dies", "is arrested", "runs from a gun"}) {
+                life.interrupt(a); a = rival(used, f, p, 1.2f, 0); t.need("one who " + what, a != null); if (a == null) return;
+                boolean on = life.send(a, p, f) && arrive(a, f); t.need("on it before she " + what, on); if (!on) continue;
+                had = stocked(stock); cash = c.money.pocketOf(a.id);
+                switch (what) {
+                    case "dies" -> a.hp = 0;
+                    case "is arrested" -> g.law.arrest(a, DevCity.CITY, null);
+                    default -> { a.fearOf = a.id; a.fearX = f.x; a.fearZ = f.z; a.fearSeenAt = g.time; a.hideSet = false; a.nextThink = 0; }
+                }
+                if (what.equals("dies")) a.alive = false;
+                n = 0; while (life.user(f, false) == a && n++ < 60) t.frames(1);
+                t.need("she " + what + ": free again in " + n + " frames", n < 60);
+                t.need("she " + what + ": nothing sold, nothing taken off her for it", stocked(stock) == had && (what.equals("is arrested") || c.money.pocketOf(a.id) == cash));
+                t.need("she " + what + ": the player can have it", prompt(f, "smart") != null && prompt(f, "smart").enabled());
+            }
+
+            // his turn to be interrupted
+            stand(f, .42f); t.need("hands on it", use(f, "smart")); t.frames(10); g.player.cs.lastHurt = g.time; t.frames(60);
+            t.need("hit halfway there: no screen, hands off, free", g.ui.screen == null && g.player.using(g.time) == 0 && !c.smart.holds(f));
+            g.player.cs.lastHurt = -99;
+
+            // shut while he's reaching for the glass
+            CityChecks.atWork("jeweler"); Furniture box = at("jeweler/Jewelry case"); stand(box, .42f);
+            boolean open = c.staffed(c.stores.get("jeweler")); t.need("the jeweler's open", open);
+            if (open) {
+                t.need("asks to see the rings", use(box, "smart")); t.frames(6);
+                var staff = new java.util.ArrayList<Npc>(); var shop = DevCity.place("jeweler"); for (Npc q : g.npcs) if (q.alive && c.staffOf(c.stores.get("jeweler")).contains(q.id)) staff.add(q);
+                float[] door = shop.point("door"); for (Npc q : staff) g.teleport(q, door[0], door[1], door[2]);
+                boolean gone = !c.staffed(c.stores.get("jeweler")); t.need("then everybody serving walks out (" + staff.size() + ")", gone && !staff.isEmpty()); t.frames(60);
+                t.need("no shopping in an empty shop", g.ui.screen == null && !c.smart.holds(box));
+            }
+
+            // saved with somebody's hand out and the money not paid, and loaded again
+            stand(f, 2.2f); a = rival(used, f, p, 1.2f, 0); t.need("one for the save", a != null && life.send(a, p, f) && arrive(a, f)); if (a == null) return;
+            had = stocked(stock); cash = c.money.pocketOf(a.id); long id = a.id; var file = java.nio.file.Path.of("build", "smart-rivals.json");
+            t.need("saved and loaded mid-reach", new rpg.SaveSystem(g).save(file) && new rpg.SaveSystem(g).load(file)); t.frames(3);
+            f = at("hospital/Vending machine"); stock = c.stores.get("vend_hospital");
+            t.need("same stock, same money (" + had + ", " + stocked(stock) + "; $" + cash + ", $" + c.money.pocketOf(id) + ")", stocked(stock) == had && c.money.pocketOf(id) == cash);
+            t.need("nobody's ghost has it", life.user(f, false) == null || life.user(f, false).alive); t.need("the player's hands are his own", g.player.using(g.time) == 0 && !c.smart.holds(f));
+        } finally { g.player.cs.lastHurt = -99; c.smart.instant = true; g.reviewCam = null; g.ui.closeAll(); }
+    }
+
+    /** Turns are for people who mean to pay. */
+    static void smartRobbed() {
+        t.section("Smart objects: robbed with somebody stood there");
+        ready(); CityChecksEvents.hour(13); c.enforcement.devWanted(0); c.smart.instant = false;
+        var life = c.life.scenarios; var store = c.stores.get("store"); Furniture till = at("store/Store counter"), box = at("jeweler/Jewelry case");
+        var clerk = g.actor(store.clerk); t.need("a clerk, a till and a case", till != null && box != null && clerk != null && clerk.alive); if (till == null || box == null || clerk == null) return;
+        long who = till.sitter, him = box.sitter; float[] post = DevCity.place("store").point("counter");
+        try {
+            CityChecks.fixture(store.account, 1700); store.drawerOpen = false; g.teleport(clerk, post[0], post[1], post[2]);
+            // nobody ever claims a till or a case on their own, so claim it for them: worst case there is
+            till.sitter = clerk.id; t.need("the clerk's got the till", !life.available(till, g.player));
+            CityChecks.faceRegister(till); long cash = pocket();
+            var o = prompt(till, "openTill"); t.need("the till can still be opened (" + o + ")", o != null && o.enabled());
+            t.need("drawer out with the clerk there", use(till, "openTill")); t.frames(45);
+            o = prompt(till, "grabCash"); t.need("and the cash is there for the taking (" + o + ")", o != null && o.enabled() && use(till, "grabCash")); t.frames(45);
+            t.need("in his pocket ($" + cash + " to $" + pocket() + ")", pocket() > cash);
+            Npc n = rival(new java.util.HashSet<>(), box, DevCity.place("jeweler"), .8f, 1.1f); t.need("somebody at the case", n != null); if (n == null) return;
+            box.sitter = n.id; stand(box, .5f); t.need("the case is hers", !life.available(box, g.player));
+            var s = c.stores.get("jeweler"); int had = stocked(s); float[] f = box.front();
+            for (int i = 0; i < 10; i++) g.wreckage.strike(box, i, box.x + f[0] * .25f + (i % 5 - 2) * .4f * Math.abs(f[1]), box.floor + 1.02f, box.z + f[1] * .25f + (i % 5 - 2) * .4f * Math.abs(f[0]), 30, -f[0], -.4f, -f[1], ItemDef.DamageType.BLUNT, g.player);
+            t.frames(20); o = prompt(box, "grab"); t.need("smashed, and there's no queue for it (" + o + ")", g.wreckage.damaged(box) && o != null && o.enabled());
+            t.need("a hand in the case with her stood there", use(box, "grab")); t.need("one piece gone", stocked(s) == had - 1);
+        } finally { till.sitter = who; box.sitter = him; store.drawerOpen = false; g.wreckage.restore(box); c.enforcement.devWanted(0); c.smart.instant = true; g.reviewCam = null; }
+    }
+
     /** The town gets to use them too, out of its own pocket. */
     static void smartTown() {
         t.section("Smart objects: residents help themselves");
         g.state.minutes = Math.floor(g.state.minutes / 1440) * 1440 + 13 * 60;
+        t.frames(60);   // the clock's just jumped an hour. Whoever buys on the hour does it now, not in the middle of counting
         Object[][] jobs = {{"hospital/Vending machine", dark.ai.FixtureActivity.SNACK}, {"diner/Jukebox", dark.ai.FixtureActivity.MUSIC}, {"clubhouse/Dumbbells", dark.ai.FixtureActivity.LIFT}, {"plaza/ATM", dark.ai.FixtureActivity.CASH}};
         for (Object[] job : jobs) {
             Furniture f = at((String) job[0]); var use = (dark.ai.FixtureActivity) job[1]; String name = use.name().toLowerCase(java.util.Locale.ROOT);
@@ -114,9 +345,9 @@ final class CityChecksSmart {
             t.need("and gets it (" + name + ")", did);
             g.ui.console.core.set("ai_disabled", "1");   // stood still for the camera, as a visit would have them
             for (int i = 0; i < 24; i++) { n.x = f.x - s * reach; n.z = f.z - k * reach; n.vx = n.vz = 0; n.yaw = n.wantYaw = f.yaw() + (float) Math.PI; t.frames(1); }
-            t.need("hands on it (" + name + ")", n.use != null && n.using(g.time) > .5f); film(f, 1.5f, 1.7f, 1.5f, "smart-town-" + name); g.ui.console.core.set("ai_disabled", "0");
+            t.need("hands on it (" + name + ", " + String.format(java.util.Locale.ROOT, "%.2f", off(n)) + " m off)", n.use != null && n.using(g.time) > .5f && off(n) < TOUCH); if (use == dark.ai.FixtureActivity.SNACK) for (int i = 0; i < 130; i++) { n.x = f.x - s * reach; n.z = f.z - k * reach; n.vx = n.vz = 0; t.frames(1); } film(f, 1.5f, 1.7f, 1.5f, "smart-town-" + name); g.ui.console.core.set("ai_disabled", "0");
             switch (use) {
-                case SNACK -> t.need("paid for, one fewer in the machine, less hungry", c.money.pocketOf(n.id) < cash && stock.lines.values().stream().mapToInt(l -> l.qty).sum() == had - 1 && n.hunger < hungry);
+                case SNACK -> t.need("paid for, one fewer in the machine, less hungry ($" + cash + " to $" + c.money.pocketOf(n.id) + ", bank $" + bank + " to $" + c.money.checkingOf(n.id) + ", " + had + " to " + stocked(stock) + ", hunger " + hungry + " to " + n.hunger + ")", c.money.pocketOf(n.id) < cash && stock.lines.values().stream().mapToInt(l -> l.qty).sum() == had - 1 && n.hunger < hungry);
                 case MUSIC -> t.need("the music's on, and nobody picks another over it", f.state == 1 && dark.ai.FixtureActivity.of(g, n, f) == null);
                 case LIFT -> t.need("it takes it out of them", n.stamina < n.maxStamina());
                 case CASH -> t.need("out of the bank, into the pocket, to the dollar", c.money.pocketOf(n.id) - cash == bank - c.money.checkingOf(n.id) && c.money.pocketOf(n.id) > cash);

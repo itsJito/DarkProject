@@ -229,8 +229,6 @@ public final class Hud {
     public void received(rpg.item.ItemDef item) { inventory.received(item); events.emit("inventory", "received " + item.id); }
 
     /** Opens the lock's window on an attempt. */
-    /** The lock window's centre on screen (the pick's angle is read round it). */
-    public float[] lockCentre() { return LockpickWindow.centre(w, h); }
     public void openLockpick(rpg.interact.Lockpicking.Attempt t) { picking = t; menu = null; pickMsg = null; pickOpenT = pickWarm = pickPulse = pickTurn = pickShake = 0; sound("UIbutton2", 0.4f); }
     String pickMsg; float pickMsgT, pickShake, pickOpenT, pickWarm, pickPulse, pickTurn;
     public boolean captures() { return picking != null || transition >= 0 || settings.open || g.death.active || console.isOpen() || scene != Scene.WORLD || win != Win.NONE || dialog != null || menu != null || inventory.dragging(); }
@@ -334,24 +332,6 @@ public final class Hud {
         return g.city.focus.scale();
     }
 
-    /** Uses an item of a kind the player carries by its first action (eat, wield, light...): the action bar's and the wheel's way. */
-    void useItem(rpg.item.ItemDef def) {
-        for (var worn : g.player.eq.stacks()) if (worn.def == def) {
-            if (g.player.sheathed) g.combat.sheathe(g.player, false);
-            return;
-        }
-        for (rpg.item.Inventory grid : g.player.grids()) {
-            int slot = grid.first(def);
-            if (slot < 0) continue;
-            for (rpg.interact.Option op : g.items.options(g.player, grid, slot)) {
-                if (op.id().equals("drop") || op.id().equals("examine")) continue;
-                if (op.enabled()) g.items.perform(g.player, grid, slot, op.id()); else g.chat.warn(op.reason());
-                return;
-            }
-            return;
-        }
-        g.chat.warn("No " + def.name.toLowerCase());
-    }
 
     /** Input the window hands over each frame. */
     public void input(String typed, boolean backspace, boolean rotate) { this.typed = typed == null ? "" : typed; this.backspace = backspace; this.rotate = rotate; }
@@ -555,12 +535,6 @@ public final class Hud {
     public float[] spot(String name) { return named.get(name); }
 
     // ------------------------------------------------------------------ shared by the fragments
-    /** Whether the mouse is over where a fragment was last drawn. */
-    boolean hovering(Fragment f) {
-        if (ui == null || f.last == null) return false;
-        float[] c = f.corner(f.last, w, h);
-        return ui.hover(c[0], c[1], f.width(), f.height());
-    }
 
     public void tooltip(String t) { tip = t; }
 
@@ -627,11 +601,6 @@ public final class Hud {
         else if (d.stackable || s.amount > 1) ui.shadow(amount(s.amount), x + 3, y + 1, 11, Style.fade(s.amount >= 100000 ? Style.TEXT : 0xFFFFE070, dim));
     }
 
-    static String abbreviation(String name) {
-        StringBuilder b = new StringBuilder();
-        for (String p : name.split(" ")) if (!p.isEmpty() && b.length() < 3) b.append(Character.toUpperCase(p.charAt(0)));
-        return b.toString();
-    }
 
     static String amount(int n) { return n >= 10_000_000 ? n / 1_000_000 + "M" : n >= 100_000 ? n / 1000 + "K" : String.valueOf(n); }
 

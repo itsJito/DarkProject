@@ -647,6 +647,7 @@ public final class Security {
     final class Device implements Furniture.Service {
         final Building b; final String kind;
         Device(Building b, String kind) { this.b = b; this.kind = kind; }
+        @Override public boolean alone(Furniture f, String action) { return true; }
         @Override public List<Option> options(Rpg g, Actor a, Furniture f) {
             boolean broken = g.wreckage != null && g.wreckage.damaged(f);
             return switch (kind) {

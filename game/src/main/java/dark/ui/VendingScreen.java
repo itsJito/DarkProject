@@ -34,7 +34,7 @@ public final class VendingScreen implements Screen {
         Stores.Line l = lines().get(i);
         focus = i; typed = "";
         String why = g.city.services.buy(store(), l.sku, 1);
-        if (why == null) { falling = l; fall = 0; message = "THANK YOU"; if (g.sfx != null) g.sfx.play("metal.light", machine.x, machine.floor + .4f, machine.z, .6f); }
+        if (why == null) { g.city.smart.fell(machine); falling = l; fall = 0; message = "THANK YOU"; if (g.sfx != null) g.sfx.play("metal.light", machine.x, machine.floor + .4f, machine.z, .6f); }
         else message = l.qty <= 0 ? "SOLD OUT" : why.startsWith("Not enough") ? "NOT ENOUGH " + g.city.money.payLabel().toUpperCase() : why.toUpperCase();
         if (g.ui != null) g.ui.deviceSound(why == null ? "UI_select" : "UI_windowclose", .5f);
         return why;

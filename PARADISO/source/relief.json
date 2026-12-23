@@ -5,6 +5,7 @@
   "summit_relief_m": 43.0,
   "foothill_relief_m": 14.5,
   "lowland_relief_m": 4.5,
+  "city_shoulder_grade": 0.085,
   "summit_gully_depth_m": 27.0,
   "ridge_erosion_m": 6.0,
   "beach_slope": 0.094,

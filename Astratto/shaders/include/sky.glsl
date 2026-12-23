@@ -1,4 +1,6 @@
+#include "include/climate_map.glsl"
 uniform vec3 uSkyZenith, uSkyHorizon, uSunDir, uSunCol, uMoonDir;
+uniform float uRainbow;
 uniform float uDay, uRain, uTime, uLightning;
 // 2.15: the caller's cloud colours (linear), weighted in by uSkyLook
 uniform vec3 uCloudLit, uCloudDark;
@@ -39,6 +41,16 @@ vec3 skyColor(vec3 d) {
     col += uSunCol * lowSun * (1.0 - uRain) * (smoothstep(0.99972, 0.99991, sd) * 24.0 + pow(sd, 38.0) * 0.65);
     float md = max(dot(d, uMoonDir), 0.0);
     col += vec3(0.8, 0.85, 0.95) * pow(md, 1500.0) * 1.2 * (1.0 - uDay);
+    if (uVolumeOn!=0) {
+        // The volume pass integrates the actual clouds from the camera to the nearest surface.
+        if (d.y>0. && uDay<.35) col+=vec3(step(.9975,h21(floor(d.xz/(d.y+.3)*300.))))*(.35-uDay)*.9;
+        if (uRainbow>0. && d.y>0.) {
+            float radius=dot(d,-uSunDir);
+            vec3 bands=(vec3(.741,.750,.759)-radius)*124.;
+            col+=exp(-bands*bands)*uRainbow*.15*smoothstep(.01,.13,d.y);
+        }
+        return col;
+    }
     if (d.y > 0.0) {
         // (2.14, gamefixes: every weather polished) the cloud deck: a warped, many-layered field drifting on the wind,
         // thickening with the overcast; lit from the sun's side and shadowed on the far side of each billow (the field

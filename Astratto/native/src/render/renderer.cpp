@@ -167,6 +167,9 @@ Renderer::~Renderer() {
     for (auto& kv : layerMeshes_) freeLayer(kv.second);
     for (auto& kv : surfaces_) freeLayer(kv.second.gpu);
     surfaceG_.destroy(g_); surfaceS_.destroy(g_); surfaceWater_.destroy(g_);
+    climateFog_.destroy(g_); cloudNoiseCs_.destroy(g_); cloudShadowCs_.destroy(g_);
+    for (GLuint t : {climateMap_, climateTerrain_, climateRoof_, cloudNoise_, cloudShadow_})
+        if (t) g_.DeleteTextures(1, &t);
     if (decalVbo_) g_.DeleteBuffers(1, &decalVbo_);
     if (decalVao_) g_.DeleteVertexArrays(1, &decalVao_);
     Program* all[] = {&gWorld_, &gModel_, &sWorld_, &sModel_, &lighting_, &cull_, &gtao_, &aoBlur_, &ssr_, &vol_, &fogApply_, &fWorld_, &fModel_,
@@ -1020,6 +1023,7 @@ void Renderer::environment() {
 }
 
 void Renderer::skyUniforms(Program& s) {
+    climateUniforms(s);
     if (s.loc("uCoastalField") >= 0) {
         s.i1("uCoastalField", fields_.shore != 0 ? 1 : 0);
         if (fields_.shore != 0) {
@@ -1065,6 +1069,7 @@ void Renderer::bankUniforms(Program& s) {
 // ------------------------------------------------------------------ the frame
 bool Renderer::parse(const uint8_t* cmds, uint32_t bytes) {
     fields_ = {};
+    climate_ = {};
     solidSurfaces_.clear();
     waterSurfaces_.clear();
     lights_.clear(); lightCount_ = 0; lightsSubmitted_ = 0; lightsVisible_ = 0; bodyCount_ = 0; models_.clear(); particles_.clear(); emitters_.clear(); precipLayers_.clear(); quads_.clear(); portraits_.clear();
@@ -1229,6 +1234,10 @@ bool Renderer::parse(const uint8_t* cmds, uint32_t bytes) {
                 astratto_rcmd_grading c;
                 if (!readRecord(r, head.bytes, c)) { error_ = "short grading record"; return false; }
                 grading_.death = c.death; grading_.hurt = c.hurt; grading_.infection = c.infection; grading_.flash = c.flash; grading_.bile = c.bile;
+                break;
+            }
+            case ASTRATTO_RCMD_CLIMATE: {
+                if (!readClimate(r, head.bytes)) return false;
                 break;
             }
             case ASTRATTO_RCMD_SURFACES: {
@@ -1408,6 +1417,7 @@ int32_t Renderer::frame(Engine* engine, astratto_render_io& io) {
         frustum_.update(pvJ_);
         // (stamp i + 1 closes part i of ASTRATTO_GPU_*, in the order they run)
         stamp(ASTRATTO_GPU_UPLOADS + 1);
+        if (climate_.width && q_.volumetrics) climateShadows();
         shadowPass(w);
         stamp(ASTRATTO_GPU_SHADOWS + 1);
         gbufferPass(w);
@@ -1963,7 +1973,9 @@ void Renderer::fogPass() {
     cloudX_ += foliage_.wind_x * cloudDt * 0.08f;
     cloudZ_ += foliage_.wind_z * cloudDt * 0.08f;
     const float density = env_.fogDensity * 0.62f;
-    if (q_.volumetrics) {
+    if (q_.volumetrics && climate_.width) {
+        drawClimate();
+    } else if (q_.volumetrics) {
         g_.BindFramebuffer(FRAMEBUFFER, fogFbo_);
         g_.Viewport(0, 0, fogW_, fogH_);
         vol_.use();
@@ -2010,7 +2022,7 @@ void Renderer::fogPass() {
     fogApply_.f3("uAmbient", ambient_[0], ambient_[1], ambient_[2]);
     fogApply_.f1("uDensity", density);
     fogApply_.f1("uHeightBase", groundY_);
-    fogApply_.f1("uMaxDist", 140.0f);
+    fogApply_.f1("uMaxDist", climate_.width ? cam_.farP : 140.0f);
     fogApply_.f1("uNear", cam_.nearP);
     fogApply_.f1("uFar", cam_.farP);
     skyUniforms(fogApply_);
@@ -2270,7 +2282,8 @@ void Renderer::precipPass() {
     precip_.f2("uWind", precipWind_[0], precipWind_[1]);
     precip_.f2("uWorld", static_cast<float>(sizeX_), static_cast<float>(sizeZ_));
     precip_.f1("uTime", precipTime_);
-    precip_.tex("uRoof", 0, TEXTURE_2D, roofTex_);
+    precip_.tex("uRoof", 0, TEXTURE_2D, climate_.roof_size ? climateRoof_ : roofTex_);
+    precip_.f3("uRoofField", climate_.roof[0], climate_.roof[1], climate_.roof[2]);
     precip_.tex("uDepth", 1, TEXTURE_2D, gDepth_);
     precip_.f2("uScreen", static_cast<float>(ow_), static_cast<float>(oh_));
     precip_.f1("uNear", cam_.nearP);

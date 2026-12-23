@@ -1,0 +1,180 @@
+{
+  "version": "3.1",
+  "routes": 131,
+  "by_region": {
+    "PC": 35,
+    "VT": 29,
+    "RS": 33,
+    "SU": 25,
+    "national": 9
+  },
+  "connected_to_R1": 131,
+  "highway_length_m": 8898.9334,
+  "total_centerline_m": 78861.057,
+  "largest_length_residual_m": 0.020674,
+  "crossings": [
+    {
+      "id": "BR-01",
+      "route": "R1",
+      "water": "Emerald River",
+      "east": 1345.397,
+      "north": -656.393,
+      "structure": "bridge reservation",
+      "offset": 3.2e-05
+    },
+    {
+      "id": "BR-02",
+      "route": "R1",
+      "water": "Lutetia River",
+      "east": 642.123,
+      "north": 1121.575,
+      "structure": "bridge reservation",
+      "offset": 0.000392
+    },
+    {
+      "id": "BR-03",
+      "route": "R1",
+      "water": "Avista Creek",
+      "east": -1298.067,
+      "north": 75.12,
+      "structure": "culvert reservation",
+      "offset": 0.000175
+    },
+    {
+      "id": "BR-04",
+      "route": "PC-Cross 1",
+      "water": "Palm Canal",
+      "east": -550.0,
+      "north": -1334.173,
+      "structure": "bridge reservation",
+      "offset": 0.0
+    },
+    {
+      "id": "BR-05",
+      "route": "PC-Cross 2",
+      "water": "Palm Canal",
+      "east": -412.5,
+      "north": -1336.324,
+      "structure": "bridge reservation",
+      "offset": 0.0
+    },
+    {
+      "id": "BR-06",
+      "route": "PC-Cross 3",
+      "water": "Palm Canal",
+      "east": -275.0,
+      "north": -1338.476,
+      "structure": "bridge reservation",
+      "offset": 0.0
+    },
+    {
+      "id": "BR-07",
+      "route": "PC-Cross 4",
+      "water": "Palm Canal",
+      "east": -137.5,
+      "north": -1340.627,
+      "structure": "bridge reservation",
+      "offset": 0.0
+    },
+    {
+      "id": "BR-08",
+      "route": "PC-Cross 5",
+      "water": "Palm Canal",
+      "east": 0.0,
+      "north": -1338.133,
+      "structure": "bridge reservation",
+      "offset": 0.0
+    },
+    {
+      "id": "BR-09",
+      "route": "PC-Cross 6",
+      "water": "Palm Canal",
+      "east": 150.0,
+      "north": -1329.333,
+      "structure": "bridge reservation",
+      "offset": 0.0
+    },
+    {
+      "id": "BR-10",
+      "route": "PC-Cross 7",
+      "water": "Palm Canal",
+      "east": 312.5,
+      "north": -1319.8,
+      "structure": "bridge reservation",
+      "offset": 0.0
+    },
+    {
+      "id": "BR-11",
+      "route": "PC-Cross 8",
+      "water": "Palm Canal",
+      "east": 462.5,
+      "north": -1336.696,
+      "structure": "bridge reservation",
+      "offset": 0.0
+    },
+    {
+      "id": "BR-12",
+      "route": "PC-Cross 9",
+      "water": "Palm Canal",
+      "east": 575.0,
+      "north": -1349.368,
+      "structure": "bridge reservation",
+      "offset": 0.0
+    },
+    {
+      "id": "BR-13",
+      "route": "PC-Paradiso Avenue",
+      "water": "Palm Canal",
+      "east": 0.0,
+      "north": -1338.133,
+      "structure": "bridge reservation",
+      "offset": 0.0
+    },
+    {
+      "id": "BR-14",
+      "route": "PC-Harbor Road",
+      "water": "Palm Canal",
+      "east": 575.0,
+      "north": -1349.368,
+      "structure": "bridge reservation",
+      "offset": 0.0
+    },
+    {
+      "id": "BR-15",
+      "route": "Lake circuit",
+      "water": "Crown River",
+      "east": -217.498,
+      "north": -90.635,
+      "structure": "bridge reservation",
+      "offset": 0.000287
+    },
+    {
+      "id": "BR-16",
+      "route": "Lake circuit",
+      "water": "Cascade River",
+      "east": 249.306,
+      "north": -100.889,
+      "structure": "bridge reservation",
+      "offset": 0.000157
+    },
+    {
+      "id": "BR-17",
+      "route": "Lake circuit",
+      "water": "Emerald River",
+      "east": 549.909,
+      "north": -426.372,
+      "structure": "bridge reservation",
+      "offset": 0.000165
+    },
+    {
+      "id": "BR-18",
+      "route": "TR-RS-01",
+      "water": "Cascade River",
+      "east": 250.415,
+      "north": -98.015,
+      "structure": "bridge reservation",
+      "offset": 3.9e-05
+    }
+  ],
+  "scope": "Centerline intersections and reserved crossings only. No physical walkability claim."
+}

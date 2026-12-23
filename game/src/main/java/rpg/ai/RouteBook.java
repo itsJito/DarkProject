@@ -30,6 +30,8 @@ public final class RouteBook {
             var r=new Route();r.blockedX=m.navX;r.blockedY=m.navY;r.blockedZ=m.navZ;r.x=m.navX;r.y=m.navY;r.z=m.navZ;r.sx=n.x;r.sy=n.y;r.sz=n.z;r.failures=1;r.avoidUntil=now+10*m.confidence;r.lastUsed=now;routes.add(r);if(routes.size()>32)routes.remove(0);
         }
     }
+    /** Howard: on this trip they'd no time for the pavement. Got there, fine, but it's no way to learn the walk home. */
+    public boolean rushed;
     private Route travelling;private double began;private int[] planned;
     public void seed(Npc n){if(landmarks.isEmpty()){landmarks.add(new Landmark("home",n.homeX,n.homeZ));landmarks.add(new Landmark("work",n.postX,n.postZ));}}
     private Route find(float sx,float sz,float x,float z){for(var route:routes)if(Math.hypot(route.sx-sx,route.sz-sz)<5 && Math.hypot(route.x-x,route.z-z)<1)return route;return null;}
@@ -53,7 +55,8 @@ public final class RouteBook {
     public void cancel(){travelling=null;}
     public void success(Voxels vox,double now,float x,float y,float z){
         if(travelling==null)return;
-        if(Math.hypot(travelling.x-x,travelling.z-z)>.5 || Math.abs(y-travelling.y)>1.2){cancel();return;}var route=travelling;route.confidence=Math.min(1,route.confidence+.4f);route.cost=(float)Math.max(.01,now-began);route.lastUsed=now;route.failures=0;route.avoidUntil=0;
+        if(Math.hypot(travelling.x-x,travelling.z-z)>.5 || Math.abs(y-travelling.y)>1.2){cancel();return;}var route=travelling;
+        if(rushed){route.failures=0;route.avoidUntil=0;cancel();return;}route.confidence=Math.min(1,route.confidence+.4f);route.cost=(float)Math.max(.01,now-began);route.lastUsed=now;route.failures=0;route.avoidUntil=0;
         route.points=new float[planned.length][];route.versions.clear();float px=route.sx,pz=route.sz;
         for(int i=0;i<planned.length;i++){route.points[i]=Waypoints.point(planned[i]).clone();stamp(route,vox,px,pz,route.points[i][0],route.points[i][1]);px=route.points[i][0];pz=route.points[i][1];}
         stamp(route,vox,px,pz,route.x,route.z);travelling=null;

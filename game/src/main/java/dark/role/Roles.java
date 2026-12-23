@@ -834,6 +834,7 @@ public final class Roles {
             }
             ((Map<String, Object>) d.getOrDefault("approval", Map.of())).forEach((k, v) -> { Role ar = Role.parse(k); if (ar != null) x.approval.put(ar, ((Number) v).intValue()); });
         }
+        var known = new java.util.HashSet<>(members.keySet());
         orgs.clear();
         for (Object o : (List<Object>) m.getOrDefault("orgs", List.of())) {
             Map<String, Object> d = (Map<String, Object>) o;
@@ -863,6 +864,9 @@ public final class Roles {
         retired.remove(city.me);
         if (!founded.isEmpty()) seatFixture(founded::contains, id -> id != city.me);
         if (!retired.isEmpty()) seatFixture(r -> true, retired::contains);
+        // Howard: and whoever's moved in since that save was made starts out as what they are, not as nobody
+        for (Map<String, Object> o : Data.list(Data.root(), "orgs")) if (orgs.get(Data.str(o, "id", "?")) instanceof Org org) for (Object x : Data.raw(o, "members")) { Long id = Residents.IDS.get(String.valueOf(x)); if (id != null && !known.contains(id)) org.members.add(id); }
+        seatFixture(r -> true, id -> !known.contains(id));
         unionChangedAt.clear(); ((Map<String, Object>) m.getOrDefault("unionChangedAt", Map.of())).forEach((k, v) -> unionChangedAt.put(Long.parseLong(k), ((Number) v).doubleValue()));
         stoppage = null;
         if (m.get("stoppage") instanceof List<?> sl && sl.size() == 4) {

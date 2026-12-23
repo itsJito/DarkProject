@@ -209,7 +209,7 @@ public final class ItemActions {
             // (DarkProject) in DevCity what is eaten feeds the hunger meter (dark.life.Needs)
             if (a instanceof rpg.ai.Npc n && food == dark.item.CityItems.DONUT) {
                 n.hunger = Math.max(0,n.hunger-dark.item.CityItems.NUTRITION.get(food.id));
-                if (n.routine != null) n.routine.lastSnack = g.time;
+                if (n.routine != null) { n.routine.lastSnack = g.time; g.city.trade.snack(n); }
             }
             if (a == g.player) { g.city.needs.ate(food); if (g.sfx != null) g.sfx.ui("eat", 0.6f); return Result.ok(); }
             return Result.ok();

@@ -92,6 +92,9 @@ public final class Residents {
                     post[0], post[1], Data.str(p, "employer", null), Data.str(p, "trait", ""), Data.str(p, "ambition", ""));
             r.postX = at[0]; r.postY = at[1]; r.postZ = at[2];
             r.alone = SOLO.contains(post[1]);
+            // Howard: the food shops turn round the clock between them. One cook doing ten hours and nobody for breakfast isn't a diner
+            List<Object> rota = Data.raw(p, "rota");
+            if (!rota.isEmpty()) { r.rota = rota.stream().mapToDouble(o -> ((Number) o).doubleValue()).toArray(); r.slot = (int) Data.lng(p, "slot", 0); }
             if (post[1].equals("duty")) r.watch = 1 + (duty++ & 1);   // two watches, so there's somebody in all day and nobody does twelve hours
             if (p.containsKey("pet")) r.pet = rpg.animal.Species.valueOf(Data.str(p,"pet",""));
             n.postX = at[0]; n.postZ = at[2]; n.postY = at[1];

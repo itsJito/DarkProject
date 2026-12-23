@@ -94,7 +94,7 @@ public final class ClothesScreen extends ShopFrame {
         return tmax >= tmin ? tmin : 99;
     }
 
-    static String slotTitle(String s) { return switch (s) { case "top" -> "Tops"; case "outer" -> "Jackets & vests"; case "legs" -> "Trousers"; case "shoes" -> "Shoes"; case "hat" -> "Headwear"; case "mask" -> "Masks"; case "eyes" -> "Eyewear"; default -> "Jewellery"; }; }
+    static String slotTitle(String s) { return switch (s) { case "top" -> "Tops"; case "outer" -> "Jackets & vests"; case "legs" -> "Trousers"; case "shoes" -> "Shoes"; case "hat" -> "Headwear"; case "mask" -> "Masks"; case "eyes" -> "Eyewear"; case "socks" -> "Socks"; case "watch" -> "Watches"; default -> "Jewellery"; }; }
 
     @Override protected List<Row> rows() {
         var w = city.wardrobe;
@@ -173,8 +173,8 @@ public final class ClothesScreen extends ShopFrame {
 
     @Override protected boolean rowIcon(Ui2D ui, Row r, float x, float y, float size, boolean on) {
         int color;
-        if (r.key().startsWith("buy:")) color = city.wardrobe.shop.get(r.key().substring(4)).color;
-        else if (r.key().startsWith("wear:")) color = city.wardrobe.byId(Long.parseLong(r.key().substring(5))).color;
+        if (r.key().startsWith("buy:")) { var s = city.wardrobe.shop.get(r.key().substring(4)); color = Wardrobe.rgb(s.sku, s.color); }
+        else if (r.key().startsWith("wear:")) { var gm = city.wardrobe.byId(Long.parseLong(r.key().substring(5))); color = Wardrobe.rgb(gm.sku, gm.color); }
         else return false;
         swatch(ui, x + 4, y + 4, color);
         return true;
@@ -182,7 +182,7 @@ public final class ClothesScreen extends ShopFrame {
 
     private void swatch(Ui2D ui, float x, float y, int color) {
         ui.rect(x, y, 24, 24, 0xFF8996A0);
-        ui.rect(x + 1, y + 1, 22, 22, 0xFF000000 | rpg.actor.Appearance.color(color));
+        ui.rect(x + 1, y + 1, 22, 22, 0xFF000000 | color);
     }
 
     @Override protected void emptyPreview(Ui2D ui, float x, float y, float w, float h) {
@@ -201,7 +201,7 @@ public final class ClothesScreen extends ShopFrame {
         for (String slot : Wardrobe.SLOTS) {
             var gm = look.get(slot);
             if (gm == null || y + 34 > end) continue;
-            swatch(ui, x, y, gm.color);
+            swatch(ui, x, y, Wardrobe.rgb(gm.sku, gm.color));
             float size = Math.min(15, 15 * (width - 36) / Math.max(1, ui.width(ui.menu, gm.name, 15)));
             ui.text(ui.menu, gm.name, x + 36, y + 4, size, Style.TEXT);
             y += 36;
@@ -261,7 +261,7 @@ public final class ClothesScreen extends ShopFrame {
                 a.add(new Action("Buy", () -> wd.buy(k[1], false), r.enabled()));
                 a.add(new Action("Buy and wear", () -> changing() != null ? changing() : wd.buy(k[1], true), r.enabled()));
             }
-            case "wear" -> a.add(new Action("Wear", () -> { String why = changing(); if (why != null) return why; wd.wear(wd.byId(Long.parseLong(k[1]))); return null; }, true));
+            case "wear" -> a.add(new Action("Wear", () -> { String why = changing(); if (why != null) return why; var gm = wd.byId(Long.parseLong(k[1])); if (wd.clash(gm.sku, gm.slot) instanceof String no) return no; wd.wear(gm); return null; }, true));
             case "off" -> a.add(new Action("Take off", () -> { String why = changing(); if (why != null) return why; return wd.remove(k[1]) ? null : "Nothing on there."; }, wd.worn(k[1]) != null));
             case "outfit" -> {
                 int i = Integer.parseInt(k[1]); var o = wd.outfits.get(i);

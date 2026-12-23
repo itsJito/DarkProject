@@ -1,5 +1,6 @@
 #include "include/head.glsl"
 #include "include/sky.glsl"
+#include "include/climate_water.glsl"
 #include "include/bank.glsl"
 #include "include/ocean_field.glsl"
 // 2.16: the ocean's surface: slopes from the cascades (and the wakes), Fresnel between what lies under it - the seabed
@@ -75,7 +76,7 @@ void main() {
     R = normalize(R);
     float fres = 0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
     // ---- what it reflects
-    vec3 refl = skyColor(R);
+    vec3 refl = reflectedWeather(vWorld,R,skyColor(R),uPV,uSceneDepth);
     vec2 screen = gl_FragCoord.xy / uScreen;
     if (uHasReflection != 0) {
         vec4 pr = texture(uReflection, clamp(screen + N.xz * vec2(0.04, 0.06), vec2(0.002), vec2(0.998)));
@@ -120,13 +121,14 @@ void main() {
             body = mix(body, vec3(.31,.009,.012) * (light * .65 + .12), 1.0-exp(-3.2*dye));
         }
     }
-    vec3 col = mix(body, refl, fres);
+    float sunTrans=uVolumeOn!=0 ? skyTransmission(vWorld,uSunDir) : 1.;
+    vec3 col = mix(body*mix(.84,1.,sunTrans), refl, fres);
     // the sun's road: a sharp glint, softer farther off
     float rough = mix(0.04, 0.18, smoothstep(50.0, 1500.0, dist));
     vec3 H = normalize(V + uSunDir);
     float ndh = max(dot(N, H), 0.0), a2 = rough * rough * rough * rough;
     float D = a2 / (3.14159 * pow(ndh * ndh * (a2 - 1.0) + 1.0, 2.0));
-    col += uSunCol * D * fres * 0.25 * step(-0.02, uSunDir.y) * (1.0 - uRain * 0.85);
+    col += uSunCol * D * fres * 0.25 * step(-0.02, uSunDir.y) * (1.0 - uRain * 0.85)*sunTrans;
     // ---- foam: folds, breaking surf, wakes; broken up by a noise so it reads as lace, not paint
     float lace = texture(uWaterNoise, vWorld.xz * 0.11 + vec2(uTime * 0.01)).r * 0.6 + texture(uWaterNoise, vWorld.xz * 0.37 - vec2(uTime * 0.02)).g * 0.4;
     float shoreWash = (1.0 - smoothstep(0.0, 1.2, abs(vShore))) * (0.28 + 0.22 * sin(uTime * 1.5 + lace * 5.0));
@@ -154,5 +156,5 @@ void main() {
     // the water fades in over the last of the beach (no hard line on the sand)
     float a = smoothstep(0.0, 0.25, vDepth + 0.08) * mix(0.32 + 0.65 * f, 1.0, smoothstep(-1.5, 0.4, vShore));
     if (uCoastalField != 0) a = smoothstep(-1.45,.12,coast);
-    oColor = vec4(col, a);
+    oColor = vec4(weatherOverWater(col,screen), a);
 }

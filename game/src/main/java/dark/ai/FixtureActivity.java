@@ -74,12 +74,13 @@ public enum FixtureActivity {
         switch(this) {
             case SNACK -> {
                 String sku=snack(g,n,f);
-                String why=sku==null?"nothing left":g.city.stores.npcBuy(g.city.stores.get("vend_"+place(f)),n.id,sku,1);
-                if(why!=null) { g.ai.say(n,g.ai.fresh(n,"Sold out. Of course.","It's never got the one I want.")); return Result.no(why); }
-                g.city.smart.hands(n,f);
+                Runnable swear=()->g.ai.say(n,g.ai.fresh(n,"Sold out. Of course.","It's never got the one I want."));
+                if(sku==null) { swear.run(); return Result.no("nothing left"); }
+                g.city.smart.vend(n,f,()->{ boolean paid=g.city.trade.sell(n,"vend_"+place(f),sku,1)==null; if(!paid) swear.run(); return paid; },()->{
                 n.hunger=Math.max(0,n.hunger-Math.max(.2f,dark.item.CityItems.NUTRITION.getOrDefault(sku,.2f)));
                 if(n.routine!=null) { n.routine.beatSeat=0; n.routine.beatX=Float.NaN; n.routine.eatingUntil=g.time+13; }
                 g.state.commit("NpcSnack",n.id,f.id,f.jurisdiction(),0,n.name+" bought "+sku+" from the machine");
+                });
             }
             case MUSIC -> {
                 g.city.smart.hands(n,f); f.show(1);
@@ -91,7 +92,7 @@ public enum FixtureActivity {
                     break;
                 }
             }
-            case LIFT -> { n.wantYaw=n.yaw; g.city.smart.lift(n); g.city.life.drives.enjoyed(n); }
+            case LIFT -> { n.wantYaw=n.yaw; g.city.smart.pump(n,f); g.city.life.drives.enjoyed(n); }
             case CASH -> {
                 long want=Math.min(100,g.city.money.checkingOf(n.id)/20*20);
                 if(want<20 || !g.city.money.withdraw(n.id,want).ok()) { g.ai.say(n,"Declined? Come on.");return Result.no("declined"); }

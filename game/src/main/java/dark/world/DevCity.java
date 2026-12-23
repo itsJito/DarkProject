@@ -996,6 +996,8 @@ public final class DevCity {
             furnish(p, "COUNTER", "Bar", x1 - 3, z0 + 2, x1 - 3, z0 + 6, 1, 3);
             furnish(p, "WINE_RACK", "Wine rack", x1 - 1, z0 + 2, x1 - 1, z0 + 4, 2, 3);
             pt(p, "host", x1 - 2.0f, dz + 3.5f);
+            pt(p, "counter", x1 - 1.5f, z0 + 5.8f);
+            pt(p, "customer", x1 - 4.2f, z0 + 5.5f);
             pt(p, "door", x1 + 1.5f, dz + 1f);
             pt(p, "dining", x1 - 10f, dz + 1f);
             // the back office: the sponsor's desk and the safe

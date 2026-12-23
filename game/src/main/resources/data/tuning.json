@@ -285,7 +285,7 @@
   "corridorMargin": 64,
   "corridorMinMargin": 20,
   "corridorZones": 1200,
-  "routeBudget": 60
+  "routeBudget": 500
  },
  "offstage": {
   "reload": 125,

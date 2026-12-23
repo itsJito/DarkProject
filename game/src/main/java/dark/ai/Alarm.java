@@ -166,7 +166,9 @@ public final class Alarm {
 
     /** One of a crew: seen it, not said it, not stopping. */
     private void keepWalking(Npc n, Scene s) {
-        say(n, s.bodies() > 0 ? "There's a body here. We were never here." : pick(n, "Not our problem. Walk.", "I didn't see nothing."));
+        // nobody plays it cool with his hands up, or while it's still going off
+        if (!city.apprehension.surrendered(n.id) && n.fightTarget == 0 && city.firearms.shotsNear(n.x, n.z, 45, 12) == 0)
+            say(n, s.bodies() > 0 ? "There's a body here. We were never here." : pick(n, "Not our problem. Walk.", "I didn't see nothing."));
         n.remember(new Memory(s.bodies() > 0 ? "FOUND_BODY" : "SAW_BLOOD", 0, s.anchor(), DevCity.CITY, g.state.minutes, 2, "saw", 0, 0, s.bodies() > 0 ? "found a body" : "saw a lot of blood"), 24);
     }
 

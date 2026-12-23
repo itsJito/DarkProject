@@ -234,6 +234,7 @@ void main() {
         if (sh > 0.0) col += shade(albedo, f0, rough, metal, N, V, uSunDir, uSunCol) * sh;
     }
 
+    if (uVolumeOn!=0 && flag!=1) col*=mix(.52,1.,skyTransmission(P,uSunDir));
     // ---- indirect diffuse from the irradiance probes
     float conf;
     vec3 irr = probeIrradiance(P, N, conf);

@@ -111,6 +111,11 @@ public final class CityFixtures {
         System.out.printf("[Load] DevCity fixtures: %d doors, %d pieces of furniture%n", DOORS.size(), FURNITURE.size());
     }
 
+    /** Howard: when they'll serve you. Saves rattling the handle at breakfast. */
+    private static String opening(DevCity.Place p) {
+        if (!java.util.Set.of("store", "diner", "restaurant", "clothing", "gunstore", "jeweler").contains(p.id)) return null;
+        double[] h = dark.econ.Trade.hours(p.id); return String.format("OPEN %d:%02d-%d:%02d", (int) h[0], Math.round(h[0] % 1 * 60), (int) h[1], Math.round(h[1] % 1 * 60));
+    }
     private static Door.Fascia frontage(DevCity.Place p, Door door) {
         int color = p == DevCity.placeOrNull("bank") ? 0x1F4B3A : switch (p.use) {
             case STORE, SHOP -> 0x175852;
@@ -131,7 +136,7 @@ public final class CityFixtures {
             clearance = Math.min(door.x - p.x0, p.x1 + 1 - door.x);
         } else return null;
         float width = Math.min(2 * clearance - 0.3f, Math.clamp(p.name.length() * 0.53f, 4, 10));
-        return width < 3 ? null : new Door.Fascia(p.name, yaw, width, color);
+        return width < 3 ? null : new Door.Fascia(p.name, yaw, width, color, opening(p));
     }
 
     /** A unit's own key (one per unit, registered as an item so it can be carried, stored and taken back). */

@@ -26,6 +26,8 @@ public final class Whereabouts {
         if (r.visitor != null && r.schedule == Routine.Schedule.IDLE) return new float[]{r.postX, r.postY, r.postZ};
         if (r.bedtime(hour)) return at(n.homeX, n.homeY, n.homeZ);
         if (r.onShift(hour)) return new float[]{r.postX, r.postY, r.postZ};
+        // nobody's down the park at half six in the morning. they're at home, looking for their other shoe
+        if (hour < 11) return at(n.homeX, n.homeY, n.homeZ);
         return city.life.evening(n);
     }
     private static float[] at(float x, float y, float z) { return new float[]{x, Float.isNaN(y) ? rpg.world.Ground.at(x, z) : y, z}; }
@@ -40,7 +42,7 @@ public final class Whereabouts {
     }
 
     private float[] clear(float[] want) {
-        for (int ring = 0; ring <= 8; ring++) {
+        for (int ring = 0; ring <= 10; ring++) {
             int around = ring == 0 ? 1 : 6 + ring * 2;
             for (int k = 0; k < around; k++) {
                 double angle = k * Math.PI * 2 / around + ring;
@@ -54,7 +56,7 @@ public final class Whereabouts {
         return want;
     }
     private boolean crowded(float x, float y, float z) {
-        for (float[] t : taken) if (Math.abs(t[1] - y) < 1.5f && Math.hypot(t[0] - x, t[2] - z) < 0.75) return true;
+        for (float[] t : taken) if (Math.abs(t[1] - y) < 1.5f && Math.hypot(t[0] - x, t[2] - z) < 1.3) return true;
         return false;
     }
 }

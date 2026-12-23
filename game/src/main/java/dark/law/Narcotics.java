@@ -91,7 +91,7 @@ public final class Narcotics {
     /** Somebody outside shouted. Whoever's in there heard it. */
     public void warned(String site) {
         File f = files.get(site); if (f == null || f.warned) return;
-        f.warned = true; if (f.raid != null && f.raid.phase != Raids.Phase.DONE) { f.raid.note("they were warned"); f.raid.nerve.hear(); }
+        f.warned = true; if (f.raid != null && f.raid.phase != Raids.Phase.DONE) { f.raid.made = true; f.raid.note("they were warned"); f.raid.nerve.hear(); }
     }
 
     // ------------------------------------------------------------------ who's on it
@@ -203,13 +203,14 @@ public final class Narcotics {
         Npc lead = Command.lead(g, f.team, s.cx(), s.cz());
         if (lead != null) g.ai.say(lead, "Two doors, eight or so inside, guns likely. Nice and tidy. Go.".replace("eight or so", number(city.compounds.present(s.op).size())));
         f.raid = city.compounds.warrant(s, swat, blue); f.raid.event = f.event;
-        if (f.warned) { f.raid.note("they were warned"); f.raid.nerve.hear(); }
+        if (f.warned) { f.raid.made = true; f.raid.note("they were warned"); f.raid.nerve.hear(); }
         for (long in : f.bought) for (long who : f.subjects) { var k = city.enforcement.incidents.get(in); if (k != null && k.truth() == who) city.enforcement.reportWith(in, "officer:" + f.lead, who, Map.of(), .95f, 1); }
         stage(f, Stage.SERVED, there + " of " + all + " in place, " + f.raid.suspects.size() + " inside");
     }
     private static String number(int n) { return n < 4 ? "a few" : n < 7 ? "half a dozen" : n < 11 ? "eight or so" : "a dozen"; }
     private void served(File f, Compounds.Site s) {
-        // the one on the corner's coming too
+        // the one on the corner's coming too, his name's on the warrant. Nobody in sight of him? somebody walks round there from the start
+        if (f.raid != null) { f.raid.corner = null; if (f.raid.phase != Raids.Phase.STACK) for (long id : f.subjects) if (g.actor(id) instanceof Npc x && fit(x) && !city.apprehension.cases.containsKey(id) && !f.raid.holds(x.x, x.z)) f.raid.corner = new float[]{f.x, f.z}; }
         if (f.raid == null || f.raid.phase != Raids.Phase.STACK)   // shouting at him in the street tells the whole house
         for (long id : f.subjects) if (f.raid != null && g.actor(id) instanceof Npc x && fit(x) && !city.apprehension.cases.containsKey(id) && !f.raid.holds(x.x, x.z))
             for (long o : f.patrol) if (g.actor(o) instanceof Npc n && fit(n) && n.distTo(x) < 30 && g.ai.canSee(n, x)) { city.apprehension.warrant(x, n); note(f, n.name + " goes for " + x.name); break; }

@@ -48,7 +48,11 @@ public final class Population {
         public String zone;
         int housingSlot=-1;
         public boolean active, pinned, archived;
+        /** Lives here for real, on the street or not: a job, a wage, rent and a cupboard. */
+        public boolean settled;
         public double arrived, leaveAt;
+        /** Came in for something at a shop the player's stood by: not to be sent home before then. */
+        double here;
         public float x, y, z;
         Visitor(long id, long seed, Category category, String name, boolean female) { this.id = id; this.seed = seed; this.category = category; this.name = name; this.female = female; }
     }
@@ -140,8 +144,26 @@ public final class Population {
             register(id,seed,category,places.get(Math.floorMod(i,places.size())));
             missing--;
         }
+        settle(true);
     }
 
+    static final int SETTLED = (int) dark.Data.lng("population", "settled", 0);
+    /**
+     * Howard: locals who stop being scenery. They used to have dinner nowhere and wages from nobody whenever they weren't in
+     * the street. What they had in the bank already counts as brought with them, once.
+     */
+    private void settle(boolean bind) {
+        int k = 0; for (Visitor v : visitors.values()) if (v.settled && !v.archived) k++;
+        for (Visitor v : visitors.values()) {
+            if (k >= SETTLED || Residents.jobs.isEmpty()) return;
+            if (v.settled || v.archived || v.category != Category.LOCAL || !city.ledger.has(Money.checking(v.id))) continue;
+            v.settled = true; k++;
+            city.ledger.transfer(dark.econ.Wallets.HOUSEHOLDS, Money.checking(v.id), 350, "their own savings, brought into the city", city.ledger.newEvent());
+            if (bind) bind(v, v.x, v.y, v.z);
+        }
+    }
+    /** Everybody who's settled and still about. */
+    public List<Npc> settled() { List<Npc> l = new ArrayList<>(); for (Visitor v : visitors.values()) if (v.settled && !v.archived && g.actor(v.id) instanceof Npc n && n.alive && n.routine != null) l.add(n); return l; }
     private Visitor register(long id,long seed,Category category,Zone zone) {
             boolean female = g.roll(seed, 1) < 0.5;
             Visitor v = new Visitor(id, seed, category, rpg.ai.Names.drawn(seed, female), female);
@@ -295,7 +317,7 @@ public final class Population {
             // Keep their record forever. Their physical presence is only required while a scene is live.
             if (v.pinned && !required && !seen(n.x,n.y,n.z)) v.pinned=false;
         }
-        int target = lastTarget = target();
+        int target = lastTarget = Math.max(0, target() - city.trade.passes());   // a soldier in town is somebody on the street too
         int[] mix = mix(target);
         Map<String, Integer> alloc = allocation(roamers(mix));
         lastAllocation.clear(); lastAllocation.putAll(alloc);
@@ -309,7 +331,7 @@ public final class Population {
         double now = g.state.minutes;
         for (Visitor v : present) {
             if (moves >= PER_EVALUATION) break;
-            boolean due = over > 0 || now >= v.leaveAt || have[v.category.ordinal()] > mix[v.category.ordinal()];
+            boolean due = now >= v.here && (over > 0 || now >= v.leaveAt || have[v.category.ordinal()] > mix[v.category.ordinal()]);
             if (!due || !(g.actor(v.id) instanceof Npc n)) continue;
             if (seen(n.x, n.y, n.z)) { defer("departure in view"); continue; }
             leave(v, n);
@@ -414,11 +436,38 @@ public final class Population {
             if (v == null || candidate.arrived < v.arrived) v = candidate;
         }
         if (v == null) return null;
+        boolean today = Math.floor(v.arrived / 1440) == Math.floor(g.state.minutes / 1440);
         v.zone = zone.id(); v.active = true; v.arrived = g.state.minutes;
         v.leaveAt = v.arrived + STAY_MIN + (STAY_MAX - STAY_MIN) * g.roll(v.seed, 2);
         bind(v, at[0], at[1], at[2]);
+        if (!today && !v.settled) spending(v);
         admitted++;
         return v;
+    }
+    /** Nobody comes to town with empty pockets, bar the vagrants. Once a day, up to what they'd usually carry. */
+    private void spending(Visitor v) {
+        long short_ = city.wallets.usual((Npc) g.actor(v.id)) - city.money.pocketOf(v.id); if (short_ <= 0) return;
+        city.ledger.external(VISITORS, "Residents' starting funds");
+        city.ledger.transfer(VISITORS, Money.pocket(v.id), short_, v.category == Category.LOCAL ? "paid at a job out of town" : "a visitor's own cash", city.ledger.newEvent());
+    }
+    /**
+     * Howard: a settled local who's off the street wants something from a shop the player can see into. They turn up in
+     * person, by the same back ways as everybody else, and walk in. False if they can't: no room, or nowhere to come from.
+     */
+    boolean callIn(Npc n, float[] till) {
+        Visitor v = visitors.get(n.id); if (v == null || !v.settled || v.active || v.pinned || n.loaded || !n.alive || g.law.inCustody(n)) return false;
+        int out = 0; for (Visitor o : visitors.values()) if (o.active) out++;
+        if (out >= CEILING) return false;
+        Zone near = null; for (Zone z : zones()) if (near == null || Math.hypot(z.x() - till[0], z.z() - till[2]) < Math.hypot(near.x() - till[0], near.z() - till[2])) near = z;
+        float[] at = near == null ? null : anchorFor(near); if (at == null) return false;
+        v.zone = near.id(); v.active = true; v.arrived = g.state.minutes; v.here = v.arrived + 90; v.leaveAt = v.arrived + STAY_MIN + (STAY_MAX - STAY_MIN) * g.roll(v.seed, 2);
+        bind(v, at[0], at[1], at[2]); admitted++; calledIn++;
+        return true;
+    }
+    public int calledIn;
+    /** Time's being skipped: everybody whose stay is up goes, and the next lot come in. Same rules, no waiting about. */
+    void turnOver() {
+        for (int k = 0; k < 40; k++) { int was = admitted + departed; evaluate(); if (admitted + departed == was) return; }
     }
     Npc bind(Visitor v, float x, float y, float z) {
         Npc.Role role = v.category == Category.VAGRANT ? Npc.Role.VAGRANT : Npc.Role.CITIZEN;
@@ -446,7 +495,7 @@ public final class Population {
                     traits[Math.floorMod(v.seed,traits.length)],"");
             Residents.house(n,r,v.housingSlot);
         } else r = new Routine("visitor:" + v.id, title, Routine.Schedule.IDLE, v.zone, zone == null ? "door" : DevCity.place(v.zone).has("gather") ? "gather" : "door", null, traits[(int) Math.floorMod(v.seed, traits.length)], "");
-        r.visitor = v.category.name();
+        r.visitor = v.settled ? null : v.category.name(); if (v.settled) r.alone = false;
         if(local) {
             float[] post=DevCity.place(r.postPlace).point(r.postPoint);
             r.postX=post[0]; r.postY=post[1]; r.postZ=post[2];
@@ -465,7 +514,7 @@ public final class Population {
             dress(n, v);
         }
         if (v.active && !n.loaded && n.alive) g.ai.spawnBody(n);
-        if (!v.active) n.routine = null;
+        if (!v.active && !v.settled) n.routine = null;
         return n;
     }
     private void dress(Npc n, Visitor v) {
@@ -518,7 +567,7 @@ public final class Population {
     void leave(Visitor v, Npc n) {
         v.x = n.x; v.y = n.y; v.z = n.z;
         g.ai.unload(n);
-        n.offstage = true; n.routine = null;
+        n.offstage = true; if (!v.settled) n.routine = null;
         v.active = false; departed++;
     }
 
@@ -531,7 +580,7 @@ public final class Population {
             if (!(g.actor(v.id) instanceof Npc n)) continue;
             v.pinned = v.active && (!n.alive || city.hold(n) != null);
             if (!v.active || v.pinned) continue;
-            g.ai.unload(n); n.offstage = true; n.routine = null; v.active = false;
+            g.ai.unload(n); n.offstage = true; if (!v.settled) n.routine = null; v.active = false;
         }
         int target = lastTarget = target();
         int[] mix = mix(target);
@@ -566,6 +615,65 @@ public final class Population {
     }
 
     // ------------------------------------------------------------------ persistence
+    /** Who left to make room, and who didn't get taken on because nobody could (for the checks). */
+    public final List<Long> movedAway = new ArrayList<>(); public final List<String> notTakenOn = new ArrayList<>();
+    /** The books everybody's in. Being in one of these says nothing about anybody. */
+    private static final java.util.Set<String> BOOKS = java.util.Set.of("population", "ledger", "money", "trade", "households", "wallets", "wardrobe", "people", "state", "objects", "npcs");
+    private static void mentioned(Object o, java.util.Set<Long> out) {
+        // everybody's got a card with the roles, and most of them are blank
+        if (o instanceof Map<?, ?> m) { if (m.containsKey("who") && m.get("records") instanceof List<?> r && r.isEmpty() && m.get("approval") instanceof Map<?, ?> a && a.isEmpty()) return; for (var e : m.entrySet()) if (!BOOKS.contains(String.valueOf(e.getKey()))) { mentioned(e.getKey(), out); mentioned(e.getValue(), out); } }
+        else if (o instanceof java.util.Collection<?> c) { for (Object x : c) mentioned(x, out); }
+        else if (o instanceof Number n) out.add(n.longValue());
+        else if (o instanceof String s) { var f = DIGITS.matcher(s); while (f.find()) out.add(Long.parseLong(f.group())); }
+    }
+    private static final java.util.regex.Pattern DIGITS = java.util.regex.Pattern.compile("\\d{5,18}");
+    /** Nobody the player's ever had to do with, and nobody anybody's written down for any other reason. */
+    boolean stranger(Npc n, java.util.Set<Long> said) {
+        if (!n.alive || n.loaded || n.knowsPlayer || n.talkedDay >= 0 || said.contains(n.id) || involved(n) || g.rememberedNames.containsKey(n.id)) return false;
+        if (city.relations.dealtWith(n.id, city.me) || city.relations.of(n.id, city.me) != 0 || city.relations.of(city.me, n.id) != 0) return false;
+        for (var m : n.memories) if (m.subject == city.me || m.victim == city.me) return false;
+        for (var c : city.money.claims) if (c.resident == n.id) return false;
+        String theirs = "res:" + n.id + ":", ours = "res:" + city.me + ":";
+        for (var e : city.ledger.log()) if (e.from().startsWith(theirs) && e.to().startsWith(ours) || e.from().startsWith(ours) && e.to().startsWith(theirs)) return false;
+        return true;
+    }
+    /**
+     * Howard: an old save's full up, and since then the shops have taken people on. For each of them a tourist nobody knows goes
+     * home, then somebody who sleeps rough moves on. Never anybody who lives here. Not your mate, not anybody who owes you, not anybody in a file. No strangers left, no new clerk: that's fairer.
+     */
+    public void makeRoom(Map<String, Object> root) {
+        movedAway.clear(); notTakenOn.clear();
+        int over = Residents.IDS.size() + city.military.size() + city.ems.hired() + (int) visitors.values().stream().filter(v -> !v.archived).count() - replacements.size() - capacity;
+        if (over <= 0) return;
+        var said = new java.util.HashSet<Long>(); mentioned(root, said);
+        // anything that ever happened between them and the player, too
+        if (root.get("state") instanceof Map<?, ?> st && st.get("log") instanceof List<?> log) for (Object o : log) if (o instanceof Map<?, ?> e && e.get("actor") instanceof Number a && e.get("subject") instanceof Number b)
+            if (a.longValue() == city.me) said.add(b.longValue()); else if (b.longValue() == city.me) said.add(a.longValue());
+        for (Category from : new Category[]{Category.TOURIST, Category.VAGRANT}) for (Visitor v : new ArrayList<>(visitors.values()).reversed()) {
+            if (over <= 0) break;
+            if (v.archived || v.active || v.pinned || v.category != from || replacements.containsKey(v.id) || replacements.containsValue(v.id) || !(g.actor(v.id) instanceof Npc n) || !stranger(n, said)) continue;
+            v.archived = true; movedAway.add(v.id); over--; gone(n);
+        }
+        for (String key : new ArrayList<>(Residents.IDS.keySet()).reversed()) {
+            if (over-- <= 0) break;
+            notTakenOn.add(key); if (!(g.actor(Residents.IDS.remove(key)) instanceof Npc n)) continue;
+            if (n.loaded) g.ai.unload(n); n.offstage = true; waiting.put(n.id, n.routine); n.routine = null;
+        }
+    }
+    /** The whole roster, and the ones a full town had no room for: they get another go at the next load. */
+    private Map<String, Long> everybody; private final Map<Long, Routine> waiting = new LinkedHashMap<>();
+    private void rollCall() {
+        if (everybody == null) everybody = new LinkedHashMap<>(Residents.IDS);
+        else { Residents.IDS.clear(); Residents.IDS.putAll(everybody); }
+        waiting.forEach((id, r) -> { if (g.actor(id) instanceof Npc n) { n.routine = r; n.offstage = false; } }); waiting.clear();
+    }
+    /** Off the island, savings and all. */
+    private void gone(Npc n) {
+        city.ledger.external(VISITORS, "Residents' starting funds");
+        for (String a : new String[]{Money.pocket(n.id), Money.checking(n.id)}) if (city.ledger.has(a) && city.ledger.balance(a) > 0) city.ledger.transfer(a, VISITORS, city.ledger.balance(a), "moved away", city.ledger.newEvent());
+        city.wardrobe.people.remove(n.id); g.ai.discard(n);
+    }
+
     public Map<String, Object> save() {
         Map<String, Object> m = new LinkedHashMap<>();
         List<Object> l = new ArrayList<>();
@@ -573,7 +681,7 @@ public final class Population {
             if (v.active && g.actor(v.id) instanceof Npc n) { v.x = n.x; v.y = n.y; v.z = n.z; }
             // only somebody held there is still on the street after a load: who else is out is the hour's business
             boolean stays = v.active && g.actor(v.id) instanceof Npc n && (!n.alive || city.hold(n) != null);
-            l.add(List.of(v.id, v.seed, v.category.name(), v.name, v.female, v.zone, stays, stays, v.archived, v.arrived, v.leaveAt, v.x, v.y, v.z, v.housingSlot));
+            l.add(List.of(v.id, v.seed, v.category.name(), v.name, v.female, v.zone, stays, stays, v.archived, v.arrived, v.leaveAt, v.x, v.y, v.z, v.housingSlot, v.settled));
         }
         m.put("census", 2);
         m.put("replacements",replacements.entrySet().stream().map(e->List.of(e.getKey(),e.getValue())).toList());
@@ -586,12 +694,14 @@ public final class Population {
         v.zone = String.valueOf(e.get(5)); v.active = Boolean.TRUE.equals(e.get(6)); v.pinned = Boolean.TRUE.equals(e.get(7)); v.archived = Boolean.TRUE.equals(e.get(8));
         v.arrived = ((Number) e.get(9)).doubleValue(); v.leaveAt = ((Number) e.get(10)).doubleValue();
         if(e.size()>14) v.housingSlot=((Number)e.get(14)).intValue();
+        v.settled = e.size() > 15 && Boolean.TRUE.equals(e.get(15));
         v.x = ((Number) e.get(11)).floatValue(); v.y = ((Number) e.get(12)).floatValue(); v.z = ((Number) e.get(13)).floatValue();
         return v;
     }
 
     /** Older saves allocated pedestrian IDs dynamically. Create their shells before actor and wardrobe restoration. */
     public void prepareLoad(Map<String,Object> section) {
+        rollCall();
         if (!(section.get("visitors") instanceof List<?> records)) return;
         for (Object row : records) {
             Visitor v=readVisitor((List<?>)row);
@@ -618,6 +728,11 @@ public final class Population {
             List<Object> e = (List<Object>) o;
             Visitor v = readVisitor(e);
             visitors.put(v.id, v);
+            // a bed that's gone to somebody taken on since that save was made. they get another
+            if (v.housingSlot >= 0 && v.housingSlot < Residents.IDS.size()) v.housingSlot = -1;
+        }
+        settle(false);
+        for (Visitor v : visitors.values()) {
             if (!v.archived) {
                 previous.remove(v.id);
                 if (!v.active && g.actor(v.id) instanceof Npc n && n.loaded) g.ai.unload(n);

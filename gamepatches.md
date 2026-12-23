@@ -2,6 +2,42 @@
 
 Developer: Hoodie
 
+## Team News
+- Jim Greene, Adam White and Alex Brown have joined Astratto North
+- Jim Greene is working on smart objects
+- Adam White is working on ragdolls
+- Alex Brown is working on daily life and the economy
+- Astratto South is Shadow (Mark Leonard), Aaron Rogers, Leslie Mills and Andrew Horton
+
+## Clothing
+- The clothing store now sells 176 garments instead of 54 (Leslie Mills, Hoodie)
+- Added dresses, skirts, blazers, biker and denim jackets, sandals, heels, sun hats, bucket hats, visors and a hockey mask (Leslie Mills, Hoodie)
+- Added patterns such as camo, leopard, tiger, gingham and hula (Leslie Mills, Hoodie)
+- You can now wear socks, earrings, bracelets, body chains and watches (Leslie Mills, Hoodie)
+- Dresses can't be worn over trousers. The store tells you what to take off first (Hoodie)
+
+## Smart Objects
+- Food from a vending machine now drops, and you bend down, take it and eat it (Jim Greene)
+- Machines show "In use" while a resident is using them. You can still rob them (Jim Greene)
+- You let go of what you're using when you get hit (Jim Greene)
+- AE-01098: Fixed your arm dropping at once when lifting weights (Jim Greene)
+
+## Weather
+- Added new clouds, fog and rain to DevCity (Andrew Horton, Hoodie)
+
+## PARADISO
+- Rebuilt the island's terrain, coast and city areas (Aaron Rogers)
+- Added regional weather with clouds, fog, rain, storms and rainbows (Andrew Horton)
+- PARADISO is still in development and can't be reached in the main game (Shadow)
+
+## Behind the Scenes
+- Measured how people fall when they're shot, to make it look more human in a later update (Adam White)
+- Simulated three months of town life to find out who goes hungry and where the money goes (Alex Brown)
+
+# Alpha 0.0.2.2
+
+Developer: Hoodie
+
 Somebody's selling on the corner, and somebody else is watching them do it.
 
 ## Team News
@@ -26,6 +62,42 @@ Somebody's selling on the corner, and somebody else is watching them do it.
 - Sleeping and serving time now play out hour by hour for the whole town, so people work, eat, sleep and get paid while you're gone
 - Residents now buy the food they eat at home from the General Store
 - Gangs now pay for their own supplies
+- A full day now lasts 96 real minutes instead of 30, and every hour is the same length
+- The restaurant now serves eight dishes and can run out
+- Shops now order food every night and get it delivered the next day
+- The diner now opens at 7 AM and the restaurant in the late morning, and the diner, restaurant and General Store are staffed into the evening
+- The diner, restaurant and General Store now show their opening hours above the door
+- Fifty more residents now pay for their own food
+- Residents now shop for groceries on their way home from work
+- Added eight new residents who work the new shifts
+- Sandwiches and coffee now cost $5 everywhere
+
+### NPCs
+- NPCs now keep to the sidewalk instead of walking down the middle of the road
+- NPCs shot in the leg can now give up, drop their gun and be cuffed while they're on the ground
+- SWAT now lines up on both sides of the door, and one of them steps out and hammers on it before a raid
+- SWAT now storms the room with gun lights on and spreads into the corners
+- SWAT now keeps moving into the room while shooting instead of stopping in the doorway
+- Officers can now grab an armed suspect who's within reach, make them drop the gun and take them down
+- Officers now hold their fire when another Officer is behind the target
+- Officers now call it out when another Officer is hit, and one of them goes over and stays
+- Officers now collect guns from the floor after a raid and bag them as evidence
+- Arrested NPCs now wait on their knees for another Officer if theirs gets called away
+- Officers now search arrested suspects and lead them out one at a time once the building is clear
+- Officers now give a suspect with a lowered gun time to drop it before shooting
+- Officers now treat a suspect's gunshot wound before searching them
+- NPCs on long shifts now eat at their post, and drop their food when the police knock
+- NPCs no longer stop and stand in shop doorways
+- Residents, soldiers and ambulance crew who are out of sight now keep eating, sleeping and working
+- NPCs now heal while you sleep
+- Gang members now check their guns, move around and warn each other while the police are at the door
+- NPCs who decide to fight the police now shoot back
+- NPCs now walk up to a seat, turn around and sit down properly
+- NPCs no longer slow down at every corner
+
+## Performance
+- Much smoother frame rate, most of all in gunfights
+- Removed most of the short freezes that happened while NPCs planned long walks or spoke for the first time
 
 ## Technical Changes
 
@@ -36,6 +108,19 @@ Somebody's selling on the corner, and somebody else is watching them do it.
 
 ### NPCs
 - AE-01084 - Fixed bug where a crime phoned in by a resident was ignored if the Officer who picked up worked in the other district
+- AE-01085 - Fixed bug where NPCs held on the ground by an injury stopped reacting to everything around them
+- AE-01086 - Fixed bug where SWAT stood inside the wall while waiting at a door
+- AE-01087 - Fixed bug where NPCs who got stuck jumped to a new spot right in front of you
+- AE-01088 - Fixed bug where NPCs on a stool stood up and sat down again over and over
+- AE-01089 - Fixed bug where NPCs held food against their cheek instead of their mouth
+- AE-01090 - Fixed bug where a door SWAT had just opened swung shut in front of them
+- AE-01091 - Fixed bug where the back door of the gang clubhouse was blocked by two chairs
+- AE-01092 - Fixed bug where an Officer was charged with assault for taking down a suspect during a raid
+- AE-01093 - Fixed bug where gang members commented on blood as if they were passing by while in a gunfight or after giving up
+- AE-01094 - Fixed bug where residents added in an update had no wallet, bank account or job in older saves
+- AE-01095 - Fixed bug where an arrested NPC vanished and appeared in a cell when the Officer holding them was called away
+- AE-01096 - Fixed bug where an Officer outside a raid was charged with assault for stopping a suspect who was running away
+- AE-01097 - Fixed bug where Officers shot a suspect with a lowered gun a moment after shouting at them
 
 # Alpha 0.0.2.1 - A Shore Thing
 

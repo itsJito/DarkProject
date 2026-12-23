@@ -54,6 +54,8 @@ public final class Fx {
     private int splats;
     /** Blood's colour in flight and once it lies: a deep red, darker when it has dried. */
     static final float BR = 0.32f, BG = 0.012f, BB = 0.016f;
+    /** Jon: blood falls as fast as the man it came out of. At half that it hung in the air next to him like red confetti. */
+    static final float FALL = 22;
 
     public void update(float dt) {
         java.util.List<P> landed = null;
@@ -201,8 +203,8 @@ public final class Fx {
 
     /** A fine mist of blood hanging a moment in the air where a heavy blow landed (soft, occluding, quickly gone). */
     public void bloodMist(float x, float y, float z, float dx, float dz, float amount) {
-        int n = Math.min(14,Math.round(amount*14));
-        for (int i = 0; i < n; i++) add(8, x + s() * 0.1f, y + s() * 0.1f, z + s() * 0.1f, dx * 1.2f + s() * 0.9f, 0.4f + rnd.nextFloat() * 0.8f, dz * 1.2f + s() * 0.9f, 0.03f + rnd.nextFloat() * 0.02f, BR * 1.1f, BG, BB, 0.55f, 0.35f + rnd.nextFloat() * 0.25f, 3, 0.8f);
+        int n = Math.min(9,Math.round(amount*9));   // a breath of it, not balloons
+        for (int i = 0; i < n; i++) add(8, x + s() * 0.1f, y + s() * 0.1f, z + s() * 0.1f, dx * 2.2f + s() * 0.5f, 0.1f + rnd.nextFloat() * 0.4f, dz * 2.2f + s() * 0.5f, 0.012f + rnd.nextFloat() * 0.01f, BR * .8f, BG, BB, 0.32f, 0.12f + rnd.nextFloat() * 0.12f, 9, 2.5f);
     }
 
     /** One frame of an artery letting go: fine drops close enough together that they draw as a thread, not a string of beads. */
@@ -216,7 +218,7 @@ public final class Fx {
 
     /** One drop falling from a wound: a drop of blood, lengthening as it falls, splatting where it lands. */
     public void drip(float x, float y, float z) {
-        liquid(x + s() * 0.05f, y, z + s() * 0.05f, s() * 0.06f, -0.4f, s() * 0.06f, 0.011f + rnd.nextFloat() * 0.006f, 2.5f);
+        liquid(x + s() * 0.012f, y, z + s() * 0.012f, s() * 0.04f, -0.4f, s() * 0.04f, 0.006f + rnd.nextFloat() * 0.004f, 2.5f);
     }
 
     /** A drop of water running off wet clothes: pale, falling, gone where it lands. */
@@ -236,7 +238,7 @@ public final class Fx {
     /** A drop of liquid in flight (blood's colour), its velocity carried to the renderer so it is drawn along it. */
     private P liquid(float x, float y, float z, float vx, float vy, float vz, float size, float life) {
         float shade = 0.85f + rnd.nextFloat() * 0.3f;
-        return add(9, x, y, z, vx, vy, vz, size, BR * shade, BG * shade, BB * shade, 1, life, 11, 0.3f);
+        return add(9, x, y, z, vx, vy, vz, size, BR * shade, BG * shade, BB * shade, 1, life, FALL, 0.3f);
     }
 
     /** A drop landed: a splat on the ground, bigger for a bigger or faster drop, a few specks thrown round it. */

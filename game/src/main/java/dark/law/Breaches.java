@@ -34,11 +34,14 @@ public final class Breaches {
 
     public static final class Breach {
         final Map<Long, Double> due = new HashMap<>();
+        final Map<Long, float[]> last = new HashMap<>();
+        final Map<Long, double[]> closing = new HashMap<>();
         public final Door door;
         /** Along the wall, and out of it toward the side the stack is on. */
         final float ax, az, ox, oz;
         public final Set<Long> team = new LinkedHashSet<>(), stacked = new LinkedHashSet<>();
         public long breacher, knocker;
+        float kx, kz, tx, tz;
         public final double started;
         public double calledAt = -1, goAt = -1, openedAt = -1;
         public boolean open, tacticalCalled;
@@ -94,6 +97,8 @@ public final class Breaches {
             b = start(d, n);
         }
         if (b.open) return false;
+        // he's knocking. He's nowhere else to be till he's finished
+        if (b.knocker == n.id) { b.closing.remove(n.id); n.hasGoalPos = false; n.sneaking = false; g.ai.desire(n, AiSystem.A_HOLD); n.lastOutcome = "knocking on the " + d.name; return true; }
         b.team.add(n.id);
         if (b.actAt < 0 || n.id != b.breacher) carry(b, n);
         // he's down, or gone off somewhere: somebody else's turn
@@ -115,7 +120,8 @@ public final class Breaches {
                 g.ai.combatGoal(n, spot[0], spot[1]);
                 return true;
             }
-            if (b.actAt < 0 && short1 > 0.22 && g.time - b.calledAt < 3.5) { g.ai.combatGoal(n, spot[0], spot[1]); n.lastOutcome = "going up to the " + d.name; return true; }
+            // the last step's part of the swing. The route won't put him on it, so he stood there three seconds trying
+            if (b.actAt < 0 && short1 > STEP_IN && g.time - b.calledAt < 3.5) { g.ai.combatGoal(n, spot[0], spot[1]); n.lastOutcome = "going up to the " + d.name; return true; }
             if (b.actAt < 0) act(b, n);
             g.ai.desire(n, AiSystem.A_HOLD);
             n.lastOutcome = "breaching the " + d.name;
@@ -126,17 +132,38 @@ public final class Breaches {
             if (Math.hypot(n.x - s[0], n.z - s[1]) > .4) { g.ai.combatGoal(n, s[0], s[1]); n.lastOutcome = "getting clear of the charge"; } else { g.ai.desire(n, AiSystem.A_HOLD); n.lastOutcome = "clear of the charge"; }
             return true;
         }
-        double since = g.time - b.due.computeIfAbsent(n.id, k -> g.time);
+        // counted from when he got here, not from when he was told: across town isn't "something's in my way"
+        if (n.distTo(d.x, d.z) > 3.2) b.due.remove(n.id);
+        double since = n.distTo(d.x, d.z) > 3.2 ? 0 : g.time - b.due.computeIfAbsent(n.id, k -> g.time);
         // some bastard put a planter where he's meant to stand: near enough
-        boolean nearEnough = since > SQUEEZE && n.distTo(d.x, d.z) < 3.2 && Math.hypot(n.vx, n.vz) < .3;
-        if (Math.hypot(n.x - spot[0], n.z - spot[1]) > 0.7 && !nearEnough) {
+        boolean nearEnough = since > SQUEEZE && n.distTo(d.x, d.z) < 3.2 && Math.hypot(n.vx, n.vz) < .3 && !(city.raids.waiting(n) && inTheWay(b, n));
+        // on a warrant he's beside the door or he isn't there yet. A foot out is a foot into the doorway
+        if (Math.hypot(n.x - spot[0], n.z - spot[1]) > (city.raids.line(n) != null ? .15 : .7) && !nearEnough) {
+            // the route calls half a metre short "there". Half a metre short is in the doorway, so the last step's done by hand
+            if (city.raids.waiting(n) && Math.hypot(n.x - spot[0], n.z - spot[1]) < 1.4) {
+                double off = Math.hypot(n.x - spot[0], n.z - spot[1]); double[] was = b.closing.computeIfAbsent(n.id, k -> new double[]{off, g.time});
+                if (off < was[0] - .05) { was[0] = off; was[1] = g.time; }
+                // can't get there: he says so and takes the next one along, he doesn't stand there till somebody notices
+                if (g.time - was[1] > 1.2 && b.places != null) {
+                    int next = 0; for (int k : b.place.values()) next = Math.max(next, k + 1);
+                    if (next < b.places.size()) {
+                        Npc by = null; for (long id : b.team) if (id != n.id && g.actor(id) instanceof Npc m && Math.hypot(m.x - spot[0], m.z - spot[1]) < .7) by = m;
+                        city.raids.said(String.format("%s can't get to his place, %.2f off, %s: next one along", n.name, off, by == null ? "nobody in it" : by.name + " in the way"));
+                        b.place.put(n.id, next); b.closing.remove(n.id); return true;
+                    }
+                }
+                b.last.put(n.id, spot); n.hasGoalPos = false; g.ai.desire(n, AiSystem.A_HOLD); n.wantYaw = (float) Math.atan2(-(d.x - n.x), -(d.z - n.z));
+                n.lastOutcome = "last step to the wall by the " + d.name; return true;
+            }
             // by the route, not the crow: the engine's own way there goes through whatever door happens to be open
-            if (city.raids.line(n) != null) g.ai.brain().travel(n, spot[0], d.floor, spot[1], true, .3f); else g.ai.combatGoal(n, spot[0], spot[1]);
+            if (city.raids.line(n) != null) g.ai.brain().travel(n, spot[0], d.floor, spot[1], true, .2f); else g.ai.combatGoal(n, spot[0], spot[1]);
+            if (city.raids.waiting(n) && n.distTo(d.x, d.z) < 6) n.sneaking = true;   // low for the last of it. From any further off it takes them all day
             n.lastOutcome = "stacking up on the " + d.name;
             return true;
         }
         g.ai.desire(n, AiSystem.A_HOLD);
         n.wantYaw = (float) Math.atan2(-(d.x - n.x), -(d.z - n.z));
+        b.closing.remove(n.id);
         if (b.stacked.add(n.id)) {
             stacks++;
             // on a warrant nobody opens their mouth on the wall. That's the whole point of the wall
@@ -150,6 +177,8 @@ public final class Breaches {
             n.lastOutcome = "holding the locked " + d.name + " for tactical";
             return true;
         }
+        // not locked: no ram, somebody just opens it when the other door goes
+        if (!d.locked && city.raids.line(n) != null && !city.raids.waiting(n)) { n.lastOutcome = "hand on the " + d.name + ", waiting for the other door"; return true; }
         // a warrant: nobody touches the door till it's been knocked on and they've been told
         if (city.raids.waiting(n)) { n.lastOutcome = "stacked on the " + d.name + ", waiting for the word"; return true; }
         if (b.calledAt < 0) {
@@ -251,7 +280,8 @@ public final class Breaches {
     private static float[] plan(Breach b, int k) {
         float half = Math.max(1, b.door.cells.length) * 0.5f;
         int side = k % 2 == 0 ? 1 : -1, rank = k / 2;
-        float along = side * (half + 0.75f + rank * 0.75f), out = 0.55f + rank * 0.35f;
+        // half the wall, half a man, and a bit. Any closer and his place is in the brickwork and he goes up it like a lift
+        float along = side * (half + 0.75f + rank * 0.8f), out = 0.88f + rank * 0.12f;
         return new float[]{b.door.x + b.ax * along + b.ox * out, b.door.z + b.az * along + b.oz * out};
     }
     /** One place on the wall, and what's wrong with it (null: nothing). */
@@ -278,18 +308,24 @@ public final class Breaches {
 
     /** The breacher: whoever has a shotgun, else the first of a breaching force on the stack. */
     private long breacher(Breach b) {
-        long any = 0;
+        // Todd: whoever's nearest the wood. The ram was on the back of the last man in the line and he couldn't get past his own mates
+        Npc any = null, gun = null;
         for (long id : b.stacked) if (g.actor(id) instanceof Npc m && m.alive) {
             Command.Force f = Command.force(g, m);
             if (f == null || !f.breaches) continue;
-            if (carriesShotgun(m)) return id;
-            if (any == 0 || g.time < m.ramUntil) any = id;
+            double q = m.distTo(b.door.x, b.door.z);
+            if (carriesShotgun(m) && (gun == null || q < gun.distTo(b.door.x, b.door.z))) gun = m;
+            if (any == null || q < any.distTo(b.door.x, b.door.z)) any = m;
         }
-        return any;
+        if (any == null) return 0;
+        if (gun != null && gun.distTo(b.door.x, b.door.z) < any.distTo(b.door.x, b.door.z) + .5) return gun.id;
+        // passed up the line to him
+        if (gun == null) { for (long id : b.team) if (g.actor(id) instanceof Npc m && m != any) m.ramUntil = -99; any.ramUntil = g.time + 90; }
+        return any.id;
     }
 
     /** How long whoever breached keeps out of the doorway after (s), and how far off the door he plants himself (m). */
-    static final double CLEAR_DOOR = 1.1;
+    static final double CLEAR_DOOR = .7;
     static final float RAM_FROM = .74f, GUN_FROM = 1.15f, SET_FROM = .62f;
     /** Lit and walking away from it (s). */
     static final double FUSE = 2.1;
@@ -317,7 +353,12 @@ public final class Breaches {
         float off = b.how.equals("ram") ? RAM_FROM : b.how.equals("shotgun") ? GUN_FROM : SET_FROM;
         return new float[]{b.door.x + b.ox * off, b.door.z + b.oz * off};
     }
+    /** Just put it in, still getting out of everybody's way. */
+    public boolean stepping(Npc n) { for (Breach o : byDoor.values()) if (o.open && o.breacher == n.id && g.time - o.openedAt < CLEAR_DOOR) return true; return false; }
     private float[] aside(Breach b) {
+        // straight back off it. Sideways was into whoever was stacked there, and then nobody got in
+        float bx = b.door.x + b.ox * 1.9f, bz = b.door.z + b.oz * 1.9f;
+        if (g.vox.navigation.validPoint(bx, b.door.floor, bz, q -> false)) return new float[]{bx, bz};
         float along = Math.max(1, b.door.cells.length) * .5f + .7f;
         return new float[]{b.door.x + b.ax * along + b.ox * 1.35f, b.door.z + b.az * along + b.oz * 1.35f};
     }
@@ -339,37 +380,104 @@ public final class Breaches {
         n.hasGoalPos = false;
     }
 
+    private double wordAt = -1;
+    /** How long an unlocked door waits on a locked one (s). Past that they're on their own. */
+    static final double WORD = 4;
+    /** Somebody on the same job is still winding up on another door. */
+    private boolean later(Breach b, java.util.Collection<Long> team) {
+        if (wordAt >= 0 && g.time - wordAt > WORD) return false;
+        for (Breach o : byDoor.values()) if (o != b && !o.open && o.door.locked && !o.door.removed && !o.stacked.isEmpty() && o.team.stream().anyMatch(team::contains) && (o.actAt < 0 || o.goAt - g.time > .12)) return true;
+        return false;
+    }
     /** The word's given: anything that isn't locked gets opened like a door, not kicked in. */
     void tryHandles(java.util.Collection<Long> team) {
         for (Breach b : byDoor.values()) {
             if (b.open || b.door.locked || b.door.removed || b.team.stream().noneMatch(team::contains)) continue;
+            // Todd: two doors, one bang. The handle waits for the ram, stood open or not
+            if (later(b, team)) { if (wordAt < 0) wordAt = g.time; continue; }
             Npc by = null; for (long id : b.stacked) if (g.actor(id) instanceof Npc m && m.alive && (by == null || m.distTo(b.door.x, b.door.z) < by.distTo(b.door.x, b.door.z))) by = m;
             if (by == null) continue;
-            b.door.setOpen(g, true, by, g.state.newRequestId()); b.open = true; b.openedAt = g.time; b.how = "handle";
+            // already stood open: leave it. Opening an open door swings it shut in their faces and out the other side
+            if (!b.door.open) b.door.setOpen(g, true, by, g.state.newRequestId());
+            b.open = true; b.openedAt = g.time; b.how = "handle"; wordAt = -1; city.raids.doorWent(b.door);
             by.speechUntil = g.time - 1; say(b, by, "It's open. Go, go!");
             for (long id : b.team) { checkedAt.remove(id); if (g.actor(id) instanceof Npc m) m.nextThink = 0; }
             city.apprehension.breached(b.door.x, b.door.z);
         }
     }
 
-    /** Whoever's nearest the frame bangs on it. */
-    void knock(Breach b) {
+    /** Front of the line at this door: the one with a hand on his shoulder, or whoever's nearest the frame. */
+    public Npc first(Breach b) {
         Npc who = null; double best = 9;
-        for (long id : b.stacked) if (g.actor(id) instanceof Npc m && m.alive) { double r = Math.hypot(m.x - b.door.x, m.z - b.door.z); if (r < best) { best = r; who = m; } }
+        for (long id : b.stacked) if (g.actor(id) instanceof Npc m && m.alive) {
+            double r = Math.hypot(m.x - b.door.x, m.z - b.door.z);
+            for (long o : b.stacked) if (g.actor(o) instanceof Npc q && ahead(q) == m) r -= 2;
+            if (r < best) { best = r; who = m; }
+        }
+        return who;
+    }
+    /** Where his knuckles land. */
+    public float[] fist(Breach b, Npc who) {
+        float along = side(b, who) * (Math.max(1, b.door.cells.length) * .5f - .62f);
+        return new float[]{b.door.x + b.ax * along + b.ox * .08f, b.door.floor + 1.5f, b.door.z + b.az * along + b.oz * .08f};
+    }
+    /** Half a step in, or he's punching air: the door's set back in the wall. */
+    public float[] reach(Breach b, Npc who) {
+        float along = side(b, who) * (Math.max(1, b.door.cells.length) * .5f - .42f);
+        return new float[]{b.door.x + b.ax * along + b.ox * .74f, b.door.z + b.az * along + b.oz * .74f};
+    }
+    private static float side(Breach b, Npc n) { return (n.x - b.door.x) * b.ax + (n.z - b.door.z) * b.az >= 0 ? 1 : -1; }
+    void knock(Breach b) {
+        Npc who = first(b);
         if (who == null) { if (g.sfx != null) g.sfx.play("heavyhit", b.door.x, b.door.floor + 1, b.door.z, .5f); return; }
-        float side = (who.x - b.door.x) * b.ax + (who.z - b.door.z) * b.az >= 0 ? 1 : -1, along = side * (Math.max(1, b.door.cells.length) * .5f - .12f);
-        who.enter(g.time, Actor.Entry.KNOCK, b.door.x + b.ax * along + b.ox * .06f, b.door.floor + 1.3f, b.door.z + b.az * along + b.oz * .06f);
-        b.raps = 0; b.knocker = who.id;
+        float[] f = fist(b, who), to = reach(b, who);
+        // Todd: door on his right and he's knocking left-handed across himself, where nobody can see it. Gun on its sling, right fist.
+        // His mate's covering the door, that's what the mate's for
+        if (side(b, who) * (b.ax * b.oz - b.az * b.ox) < 0 && !who.sheathed && who.sheathable()) { who.sheathed = true; who.sheatheAt = g.time; who.cs.aim = 0; who.cs.draw = 0; }
+        who.enter(g.time, Actor.Entry.KNOCK, f[0], f[1], f[2]);
+        b.raps = 0; b.knocker = who.id; b.kx = who.x; b.kz = who.z; b.tx = to[0]; b.tz = to[1];
+    }
+    /** How far he is from his exact place on the wall, or -1 if he hasn't got one. */
+    public double off(Npc n) {
+        for (Breach b : byDoor.values()) if (!b.open && b.team.contains(n.id)) { float[] p = spot(b, n); return Math.hypot(n.x - p[0], n.z - p[1]); }
+        return -1;
+    }
+    /** Stood in front of the opening, not beside it. */
+    public boolean inTheDoor(Npc n) {
+        for (Breach b : byDoor.values()) if (!b.open && n.id != b.knocker && n.distTo(b.door.x, b.door.z) < 3 && Math.abs((n.x - b.door.x) * b.ax + (n.z - b.door.z) * b.az) < Math.max(1, b.door.cells.length) * .5f) return true;
+        return false;
+    }
+    /** One pace onto the exact spot. False once he's on it, or he's got something else on. */
+    private boolean toTheWall(Breach b, Npc n, float[] to, float dt) {
+        float dx = to[0] - n.x, dz = to[1] - n.z, d = (float) Math.hypot(dx, dz);
+        if (d < .06f || d > 1.6f || n.body == 0 || !n.alive || n.reacting || b.open || b.knocker == n.id || !city.raids.waiting(n)) return false;
+        float step = Math.min(d, 1.1f * dt), x = n.x + dx / d * step, z = n.z + dz / d * step;
+        // not through his mate
+        for (Npc m : g.npcs) if (m != n && m.alive && m.loaded && m.distTo(n) < 1.2 && Math.hypot(m.x - x, m.z - z) < .5 && Math.hypot(m.x - x, m.z - z) < m.distTo(n)) return true;
+        g.game.commands().moverPlace(n.body, x, b.door.floor, z, dx / d * 1.1f, 0, dz / d * 1.1f);
+        n.vx = dx / d * 1.1f; n.vz = dz / d * 1.1f;
+        return true;
+    }
+    /** In while the arm goes up, back to the wall when he's done. */
+    private void lean(Breach b, Npc k, float t, float dt) {
+        float dx = b.tx - b.kx, dz = b.tz - b.kz; if (k.body == 0 || Math.hypot(dx, dz) > 1.8) return;
+        float out = Actor.Entry.KNOCK.contact + RAPS * RAP, u = t < out ? Math.min(1, t / STEP) : Math.max(0, 1 - (t - out) / STEP), s = u * u * (3 - 2 * u);
+        float v = u <= 0 || u >= 1 ? 0 : 6 * u * (1 - u) / (t < out ? STEP : -STEP);
+        g.game.commands().moverPlace(k.body, b.kx + dx * s, b.door.floor, b.kz + dz * s, dx * v, 0, dz * v);
+        k.vx = dx * v; k.vz = dz * v;   // the engine says he's stood still. His legs go by this
+        k.wantYaw = (float) Math.atan2(-(k.entryX - k.x), -(k.entryZ - k.z)); k.sneaking = false;
     }
 
     /** Every frame: fists, rams, shells and fuses land when they land, not when somebody next has a think. */
     public void update(float dt) {
         for (Breach b : byDoor.values()) {
             Door d = b.door;
+            b.last.entrySet().removeIf(e -> !(g.actor(e.getKey()) instanceof Npc n) || !toTheWall(b, n, e.getValue(), dt));
             if (b.knocker != 0 && g.actor(b.knocker) instanceof Npc k) {
                 float t = k.entry == Actor.Entry.KNOCK ? k.entryT(g.time) : -1;
-                if (t < 0) b.knocker = 0;
-                else if (b.raps < RAPS && t >= Actor.Entry.KNOCK.contact + b.raps * RAP) { b.raps++; if (g.sfx != null) g.sfx.play("heavyhit", k.entryX, k.entryY, k.entryZ, .5f); }
+                if (t < 0 || b.open || k.reacting || !k.alive) { b.knocker = 0; if (k.entry == Actor.Entry.KNOCK) k.entry = null; }
+                else if (b.raps < RAPS && t >= Actor.Entry.KNOCK.contact + b.raps * RAP) { b.raps++; if (g.sfx != null) g.sfx.play("heavyhit", k.entryX, k.entryY, k.entryZ, .5f); d.rapAt = g.time; }
+                if (b.knocker != 0) lean(b, k, t, dt);
             }
             if (b.open || b.calledAt < 0) continue;
             Npc br = g.actor(b.breacher) instanceof Npc m && m.alive && !m.reacting && !city.recovery.isDowned(m) ? m : null;
@@ -403,12 +511,14 @@ public final class Breaches {
         float t = (float) (g.time - b.actAt), over = .45f + .45f * Math.min(1, d);
         if (n.body == 0 || d < .03f || d > STEP_IN + .4f || t > over + dt) return;
         float u = Math.min(1, t / over), s = u * u * (3 - 2 * u), v = 6 * u * (1 - u) / over;   // off gently, down gently
-        g.game.commands().moverPlace(n.body, b.fromX + dx * s, b.fromY, b.fromZ + dz * s, dx * v, 0, dz * v);
+        g.game.commands().moverPlace(n.body, b.fromX + dx * s, b.fromY + (b.door.floor - b.fromY) * s, b.fromZ + dz * s, dx * v, 0, dz * v);
     }
+    /** Foot first, then the arm: a step, not a dart (s). */
+    static final float STEP = 1.05f;
     static final int RAPS = 4;
-    public static final float RAP = .24f;
+    public static final float RAP = .34f;
     private Npc anyone(Breach b) { for (long id : b.team) if (g.actor(id) instanceof Npc m && m.alive) return m; return null; }
-    private Npc ahead(Npc n) {
+    Npc ahead(Npc n) {
         for (Breach b : byDoor.values()) {
             if (b.open || !b.stacked.contains(n.id) || n.id == b.breacher && b.calledAt >= 0) continue;
             long[] in = b.team.stream().mapToLong(Long::longValue).toArray();
@@ -420,7 +530,7 @@ public final class Breaches {
     private void force(Breach b, Npc by) {
         Door d = b.door;
         d.burst(g, by, g.state.newRequestId());
-        b.open = true; b.openedAt = g.time; breaches++;
+        b.open = true; b.openedAt = g.time; breaches++; city.raids.doorWent(d);
         float hx = d.x + b.ox * .08f, hz = d.z + b.oz * .08f;
         if (by != null && b.how.equals("shotgun")) { city.firearms.breachShot(by, hx, d.floor + 1.02f, hz); by.pitch = 0; }
         else if (g.sfx != null) g.sfx.play(b.how.equals("charge") ? "explosion" : "heavyhit", d.x, d.floor + 1, d.z, 1f);

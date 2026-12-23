@@ -68,7 +68,7 @@ public final class Rig {
         final float[] swing = new float[2], swingTime = new float[2];
         int corrective = -1;
         // the hips' height (a spring), their side shift, the lean
-        float hipH = -1, hipV, sway, accLean, roll, lastVx, lastVz, lastX, lastZ;
+        double posedAt = -99; float hipH = -1, hipV, sway, accLean, roll, lastVx, lastVz, lastX, lastZ;
         /** How fast the body is turning about its feet (rad/s, smoothed), from the yaw a frame ago. */
         float lastYaw, turnRate, turnSign = 1;
         /** How far into the side-on archer's stance the body has turned (0..1). */
@@ -272,7 +272,9 @@ public final class Rig {
         float legLen = L_LEG1 + L_LEG2;
 
         // ---- a fresh figure, or one moved further than it could walk (a teleport): feet planted where they stand
-        if (!st.init || Math.hypot(a.x - st.lastX, a.z - st.lastZ) > 2.5f) {
+        // not looked at for a bit: a foot left where they were half a street ago has them walking on their knees
+        boolean unseen = time - st.posedAt > .12 && Math.hypot(a.x - st.lastX, a.z - st.lastZ) > .1f; st.posedAt = time;
+        if (!st.init || unseen || Math.hypot(a.x - st.lastX, a.z - st.lastZ) > 2.5f) {
             for (int k = 0; k < 2; k++) {
                 float[] w = toWorld(a, (k == 0 ? 1 : -1) * hipX, 0, 0);
                 st.foot[k][0] = w[0]; st.foot[k][1] = a.y; st.foot[k][2] = w[2];
@@ -282,6 +284,13 @@ public final class Rig {
             st.lastVx = vx; st.lastVz = vz;
             st.svx = rvx; st.svz = rvz; vx = rvx; vz = rvz;
             st.lastYaw = yaw; st.turnRate = 0;
+            // caught mid-walk: one foot ahead, one behind, already going
+            float going = (float) Math.hypot(rvx, rvz);
+            if (going > .5f && grounded && !still) {
+                float half = Gait.stance(going, a.sneaking) / Gait.cadence(Math.max(going, .8f), a.sneaking) * .3f;
+                for (int k = 0; k < 2; k++) { st.foot[k][0] += rvx * half * (k == 0 ? 1 : -1); st.foot[k][2] += rvz * half * (k == 0 ? 1 : -1); }
+                st.phase = Gait.stance(going, a.sneaking) * .2f; st.spd = going; st.amp = Math.min(1, going / 1.2f); st.walking = true;
+            }
             st.freeWrist[0] = st.freeWrist[1] = st.wristLead[0] = st.wristLead[1] = null;
             st.init = true;
         }
@@ -670,12 +679,18 @@ public final class Rig {
         {
             // (dark.life.Ems) treating someone on the ground: down on one knee over them, leaning in, the weight going into the
             // hands in a steady press (the compressions), the head down over the work
-            boolean tendNow = a.tending != 0 && Math.hypot(vx, vz) < 0.2f && grounded;
+            boolean tendNow = a.tending != 0 && (a.tendStyle == Actor.TEND_DRAG || Math.hypot(vx, vz) < 0.2f) && grounded;
             st.tend += ((tendNow ? 1 : 0) - st.tend) * (1 - (float) Math.exp(-4f * dt));
             if (st.tend > 0.001f && a.tendStyle == Actor.TEND_FINE) {
                 // fine work at a fixture (a lock, a panel's wiring): down on a knee, upright, the head in close and still
                 crouch += st.tend * 6.2f;
                 extraLean += st.tend * 0.14f;
+            } else if (st.tend > 0.001f && a.tendStyle == Actor.TEND_DRAG) {
+                // bent over with two fistfuls of his vest, arse going backwards
+                crouch += st.tend * 3.4f; extraLean += st.tend * .62f;
+            } else if (st.tend > 0.001f && a.tendStyle == Actor.TEND_SIT) {
+                // one knee down beside him, head low, nothing left to press on
+                crouch += st.tend * 6.4f; extraLean += st.tend * (.24f + .015f * (float) Math.sin(time * 1.5));
             } else if (st.tend > 0.001f) {
                 float press = (float) Math.max(0, Math.sin(time * 2 * Math.PI * 1.8));
                 crouch += st.tend * (6.8f + 0.5f * press);
@@ -718,7 +733,7 @@ public final class Rig {
             extraTwist += w * (0.22f * rlift - 0.12f * rstrike);
         }
         // ---- somebody else's door: a fist on it, the ram, a shell in the lock, a charge pressed on
-        float et = a.entryT(time), entry = et < 0 ? 0 : smooth(clamp01(et / (a.entry == Actor.Entry.RAM ? .36f : .22f))) * smooth(clamp01((a.entry.end - et) / .4f));
+        float et = a.entryT(time), entry = et < 0 ? 0 : smooth(clamp01(a.entry == Actor.Entry.KNOCK ? (et - .65f) / .45f : et / (a.entry == Actor.Entry.RAM ? .36f : .22f))) * smooth(clamp01((a.entry.end - et) / .4f));
         float swingR = et >= 0 && a.entry == Actor.Entry.RAM ? ramSwing(et) : 0;
         if (entry > 0) switch (a.entry) {
             // side on to it, left shoulder to the door, and the whole back goes in behind the swing
@@ -818,7 +833,7 @@ public final class Rig {
         roll += 0.06f * hurtHead * (float) Math.sin(time * 1.3 + a.id) + 0.05f * (hurtLegR - hurtLegL);
         // (0.3.1) hunched into the rain; shrunk down from a blow passing close
         extraLean += 0.1f * a.rainCover + 0.16f * a.cower + 0.05f * a.grief;
-        crouch += 1.4f * a.cower;
+        crouch += 1.4f * a.cower + 6.1f * a.ducked; extraLean += .62f * a.ducked;   // knees, forehead nearly on the boards
         // (0.3.2, gamefixes: polish the charge) carried low through the knees, a body driving under a door's height
         crouch += 1.3f * st.charge;
         // (dark.melee) the fighting stance and the technique under way: the body's part
@@ -1122,6 +1137,8 @@ public final class Rig {
             float heldLook = clamp(look, -0.45f, 0.45f) * 0.6f + 0.38f * a.struggle * (float) Math.sin(time * 2.3 + a.id % 7);
             look += (heldLook - look) * clamp01(a.restraintBlend);
         }
+        float peek = a.glanceFor > 0 ? ease((float) (time - a.glanceAt), a.glanceFor) : 0;
+        if (peek > 0) look += (clamp(wrap((float) Math.atan2(-(a.glanceX - a.x), -(a.glanceZ - a.z)) - yaw), -1.35f, 1.35f) - look) * peek;
         st.headYaw += (look - st.headYaw) * Math.min(1, dt * 10);
         float[] hm = seg[CharModel.Seg.HEAD.ordinal()];
         System.arraycopy(tm, 0, hm, 0, 16);
@@ -1146,6 +1163,8 @@ public final class Rig {
             rotX(hm,-.36f*who.leisureBlend);
             rotY(hm,.13f*who.leisureBlend*(float)Math.sin(2*who.leisureTime));
         }
+        float nod = (float) (time - a.nodAt);
+        if (nod >= 0 && nod < .6f) rotX(hm, -.34f * (float) Math.sin(Math.PI * nod / .6));
         if(who!=null && who.reply!=null && who.fightTarget==0 && !who.reacting && who.duty==null) {
             float beat=(float)(time-who.replyAt);
             if(company>0 && who.reply==rpg.ai.Npc.Reply.LAUGH) rotX(hm,company*(.36f+.1f*(float)Math.sin(beat*15)));
@@ -1198,12 +1217,13 @@ public final class Rig {
         // a look down at where it's going
         if (fumble > 0) { rotY(hm, (digLong || drawFrom(a.gaitStyle) == HIP ? -.34f : .06f) * fumble); rotX(hm, -.26f * fumble); }
         float[] e = point(hm, 0, b.eyeY() - b.neckY(), -b.head[2] / 2f + 0.5f);
+        mouthAt = point(hm, 0, b.eyeY() - b.neckY() - 2.2f, -b.head[2] / 2f - 0.2f);
         eye[0] = e[0]; eye[1] = e[1]; eye[2] = e[2];
         // ---- the legs (knees forward of the line from hip to foot)
         float hipTwist = -0.6f * gaitTwist + sideTurn * 0.75f;
         // on the knees (a held suspect made to kneel, an officer across a back, someone praying): the feet go back behind
         // under the shins and the knees come down to the ground (the officer's off knee stays up, a foot planted)
-        boolean kneelWant = a.restraint != 0 && a.restraintBlend > 0.5f && (a.restraint != Actor.HOLDING && a.restraintStyle == Actor.R_KNEEL || a.restraint == Actor.HOLDING && a.restraintStyle == Actor.R_PRONE) || st.pray > 0.6f || st.tend > 0.6f || st.gunKneel > .35f;
+        boolean kneelWant = a.restraint != 0 && a.restraintBlend > 0.5f && (a.restraint != Actor.HOLDING && a.restraintStyle == Actor.R_KNEEL || a.restraint == Actor.HOLDING && a.restraintStyle == Actor.R_PRONE) || a.ducked > .5f || st.pray > 0.6f || st.tend > 0.6f || st.gunKneel > .35f;
         float kneelBlend = 1 - (float) Math.exp(-9 * dt);
         for (int k = 0; k < 2; k++) {
             int side = k == 0 ? 1 : -1;
@@ -1226,6 +1246,8 @@ public final class Rig {
             // reverses knee velocity in one sample as a planted leg unlocks.
             float softness = walking ? .42f * (1-runF) + 1.05f * runF : 0;
             float limit = legLen - .02f;
+            if (k == 0) a.footSlip = 0;
+            if (st.stance[k] && dd > limit) a.footSlip = Math.max(a.footSlip, (dd - limit) * Body.PX);
             if (dd > limit - softness) {
                 float reach = softness==0 ? limit : limit - softness *
                         (float)Math.exp(-(dd-limit+softness)/softness);
@@ -1731,9 +1753,9 @@ public final class Rig {
                 // the food (the cup, the bottle) brought up to the mouth, a bite, back down a little to chew, and again
                 var w = a.working;
                 float eatK = smooth(clamp01(w.t / 0.3f)) * smooth(clamp01((w.duration - w.t) / 0.3f)), toMouth = eating(a);
-                float[] mouth = torsoPoint(shoulder, -side * 1.6f, 3.2f, -2.8f), low = torsoPoint(shoulder, -side * 1.0f, -2.0f, -4.4f);
+                boolean sips = w.action.equals("drink"); float[] tilt = sips ? torsoDir(-side * 0.25f, 0.25f, 0.95f) : torsoDir(-side * 0.6f, 0.9f, -0.2f), mouth = add(mouthAt, sips ? tilt : torsoDir(-side, 0.6f, 1.2f), sips ? -BOTTLE : -1.2f), low = torsoPoint(shoulder, -side * 1.0f, -2.0f, -4.4f);
                 target = lerp(rest, lerp(low, mouth, toMouth), eatK);
-                dir = norm(lerp(dir, torsoDir(-side * 0.6f, 0.9f, -0.2f), eatK));
+                dir = norm(lerp(dir, lerp(torsoDir(-side * 0.6f, 0.9f, -0.2f), tilt, toMouth), eatK));
             } else if (handWork(a) != null) {
                 // (0.4.7) the hands at the work: on the udder, the fleece, the carcass, the furrow, the bough, the grave,
                 // the kindling, the purse - each stroke in its rhythm, hand after hand or the two together
@@ -1882,10 +1904,10 @@ public final class Rig {
                 }
                 // (0.3.2, gamefixes: human contextual animation) at a diner's table: the cup or the fork lifted to the mouth
                 // every few seconds, set down again between
-                if (a instanceof rpg.ai.Npc diner && st.seat > 0.3f && dining(diner) && k == 0) {
+                if (a instanceof rpg.ai.Npc diner && diner.settled() && dining(diner) && eating(a) < 0 && k == 0) {
                     float ph = (float) ((time * 0.23 + diner.id * 0.17) % 1.0), sip = ph < 0.3f ? (float) Math.sin(Math.PI * ph / 0.3f) : 0;
-                    float[] mouth = torsoPoint(shoulder, -side * 1.6f, 4.2f, -3.2f);
-                    target = lerp(target, mouth, sip * st.seat); dir = norm(lerp(dir, new float[]{0, 1, -0.2f}, sip));
+                    float[] tip = torsoDir(-side * 0.25f, 0.25f, 0.95f);   // neck of it in the mouth, hand out in front
+                    target = lerp(target, add(mouthAt, tip, -BOTTLE), sip * st.seat); dir = norm(lerp(dir, tip, sip));
                 }
                 // (0.3.2) talking: the hands move with the words - an open hand turning out at the chest for ordinary talk
                 // (the hands taking turns), a pointing arm for a shout, a hand by the mouth for a whisper; eased in as the line
@@ -1998,9 +2020,15 @@ public final class Rig {
             }
             if (fumble > 0 && !isMain && !digLong && main == null && holds == null && !attacking) target = lerp(target, freeHand(a.gaitStyle, shoulder), fumble);
             if (a.brace > .001f && !isMain && !attacking) {
-                target = lerp(target, within(shoulder, toFigure(a, a.braceX, a.braceY, a.braceZ), .97f), smooth(a.brace));
+                // two squeezes: ready. It goes up the line like that
+                float sq = (float) (time - a.squeezeAt), pat = sq < 0 || sq > .8f ? 0 : .1f * Math.abs((float) Math.sin(sq * Math.PI / .4));
+                target = lerp(target, within(shoulder, toFigure(a, a.braceX, a.braceY + pat, a.braceZ), .97f), smooth(a.brace));
                 dir = norm(lerp(dir, new float[]{0, 0, -1}, smooth(a.brace)));
             }
+            float halt = isMain || attacking ? 0 : ease((float) (time - a.fistAt), 1.5f);
+            if (halt > 0) { target = lerp(target, torsoPoint(shoulder, side * 2.2f, 4.2f, -2.4f), halt); dir = norm(lerp(dir, new float[]{0, 1, 0}, halt)); }
+            float palm = isMain || attacking ? 0 : ease((float) (time - a.palmAt), 1.8f);
+            if (palm > 0) { target = lerp(target, torsoPoint(shoulder, side * .8f, 1.6f, -8.2f), palm); dir = norm(lerp(dir, new float[]{0, 1, 0}, palm)); }
             if (entry > 0) {
                 float[] door = toFigure(a, a.entryX, a.entryY, a.entryZ);
                 switch (a.entry) {
@@ -2016,7 +2044,8 @@ public final class Rig {
                         if (holds == null && k == grabHandFor(main)) {
                             float r = (et - Actor.Entry.KNOCK.contact) / dark.law.Breaches.RAP, near = Math.abs(r - Math.round(clamp(r, 0, 3)));
                             float back = r < -.5f || r > 3.5f ? 1 : smooth(clamp01(near * 2));
-                            target = lerp(target, add(within(shoulder, door, .96f), new float[]{0, 0, 1}, 2.3f * back), entry);
+                            // up over the helmet and down on it. A tap doesn't wake anybody, and nobody across the road sees one
+                            target = lerp(target, lerp(within(shoulder, door, .97f), torsoPoint(shoulder, side * 1.6f, 8.4f, -1.6f), back), entry);
                             dir = norm(lerp(dir, new float[]{0, 1, -.2f}, entry));
                         }
                     }
@@ -2124,8 +2153,9 @@ public final class Rig {
                 float[] lock = toFigure(a, a.tendX + (float) Math.cos(a.yaw) * lateral, a.tendY + rake + (k == 0 ? 0.015f : -0.025f), a.tendZ - (float) Math.sin(a.yaw) * lateral);
                 target = lerp(target, lock, st.tend); dir = norm(lerp(dir, new float[]{0, -0.2f, -1}, st.tend));
             } else if (st.tend > 0.001f && a.restraint == 0) {
-                float press = (float) Math.max(0, Math.sin(time * 2 * Math.PI * 1.8));
-                float lateral = side * 0.05f;
+                boolean noPress = a.tendStyle >= Actor.TEND_DRAG;
+                float press = noPress ? 0 : (float) Math.max(0, Math.sin(time * 2 * Math.PI * 1.8));
+                float lateral = side * (noPress ? .14f : 0.05f);
                 float[] chest = toFigure(a, a.tendX + (float) Math.cos(a.yaw) * lateral, a.tendY - 0.05f * press + (k == 0 ? 0.03f : 0), a.tendZ - (float) Math.sin(a.yaw) * lateral);
                 target = lerp(target, chest, st.tend); dir = norm(lerp(dir, new float[]{0, -1, -0.3f}, st.tend));
             }
@@ -2351,6 +2381,8 @@ public final class Rig {
     }
 
     /** Whether someone sits at a table where food is served (a diner, a restaurant): they eat and drink while they sit. */
+    /** Hand to the top of a bottle (figure pixels). */
+    private static final float BOTTLE = 5.2f;
     static boolean dining(rpg.ai.Npc n) {
         var pl = dark.world.DevCity.placeAt(n.x, n.z);
         return pl != null && (pl.use == dark.world.DevCity.Use.DINER || pl.use == dark.world.DevCity.Use.RESTAURANT);
@@ -2363,6 +2395,8 @@ public final class Rig {
         float ph = w.t / 0.7f % 1;   // a bite each 0.7 s: up, a moment there, down to chew
         return ph < 0.35f ? smoothS(ph / 0.35f) : ph < 0.55f ? 1 : 1 - smoothS((ph - 0.55f) / 0.45f) * 0.7f;
     }
+    /** Where the mouth is this frame. Howard: they were all pouring it in their ears. */
+    private float[] mouthAt = new float[3];
     private static float smoothS(float x) { return x * x * (3 - 2 * x); }
 
 

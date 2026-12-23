@@ -20,7 +20,7 @@ public final class Flies {
     public float swarm(double diedAt) {
         if (diedAt == -1 || g.timeSystem == null || g.timeSystem.weather == null) return 0;
         var w = g.timeSystem.weather;
-        return swarm((g.time - diedAt) * g.cfg.minutesPerSecond, g.weatherSystem == null ? 14 : g.weatherSystem.temperature(),
+        return swarm((g.time - diedAt) * g.minuteRate(), g.weatherSystem == null ? 14 : g.weatherSystem.temperature(),
                 Math.max(w.rain, Math.max(w.snow, w.hail) * 6), rpg.ai.Stealth.daylight(g.state.hourOfDay()));
     }
     /** The same from the minutes lain, the air's temperature (C), what is falling (0..1) and the daylight (0..1). */

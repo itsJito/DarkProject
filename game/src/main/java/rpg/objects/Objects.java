@@ -127,6 +127,11 @@ public final class Objects {
         return o;
     }
     /** Every door, for the frame's physics read-back and the NPCs' door manners. */
+    /** Is this in front of a door, or in one? Prisoners, strollers, anybody told to stand about: not there. */
+    public boolean byDoor(float x, float y, float z, float within) {
+        for (Door d : doors) if (!d.removed && Math.hypot(d.x - x, d.z - z) < within && Math.abs(d.y - y) < 1.5) return true;
+        return false;
+    }
     public List<Door> doors() { return java.util.Collections.unmodifiableList(doors); }
 
     /**

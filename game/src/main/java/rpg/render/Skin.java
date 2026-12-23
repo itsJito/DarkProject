@@ -1,5 +1,6 @@
 package rpg.render;
 
+import rpg.actor.Apparel;
 import rpg.actor.Appearance;
 import rpg.actor.Body;
 import rpg.item.ItemDef;
@@ -232,6 +233,7 @@ public final class Skin {
         s.leg(look, Part.L_LEG, false);
         s.underwear(look);
         s.extras(look);
+        s.trinkets(look);
         s.outer(look);
         if (armor != null) s.armor(armor);
         s.light(look);
@@ -246,7 +248,9 @@ public final class Skin {
      */
     private void extras(Appearance look) {
         if (look.glasses > 0) {
-            int lens = 0xFF15171C, rim = 0xFF2A2C32;
+            var pair = look.apparel.at(Apparel.Position.EYES);
+            int lens = pair == null ? 0xFF15171C : pair.graphic() == Apparel.Graphic.CLEAR ? 0xFFC9D2D6 : mix(0xFF15171C, 0xFF000000 | pair.accent(), .25f), rim = pair == null ? 0xFF2A2C32 : 0xFF000000 | pair.rgb();
+            if (pair != null) { rect(Part.HEAD, FRONT, 1, 6, 15, 7, rim); if (pair.cut() == Apparel.Cut.CAT_EYE) { set(Part.HEAD, FRONT, 1, 5, rim); set(Part.HEAD, FRONT, 14, 5, rim); } }
             rect(Part.HEAD, FRONT, 2, 7, 7, 10, lens); rect(Part.HEAD, FRONT, 9, 7, 14, 10, lens);
             rect(Part.HEAD, FRONT, 7, 7, 9, 8, rim);
             set(Part.HEAD, FRONT, 3, 7, 0xFF4A5060); set(Part.HEAD, FRONT, 10, 7, 0xFF4A5060);
@@ -261,14 +265,25 @@ public final class Skin {
             rect(Part.HEAD, FRONT, 1, 6, 15, 7, shade(wool, 0.7f)); rect(Part.HEAD, FRONT, 1, 10, 15, 11, shade(wool, 0.7f));   // the slit's hemmed edges
         } else if (look.mask == Appearance.MASK_BANDANA) {
             // a bandana tied over the nose: the lower face in printed cotton, folded to a point under the chin
-            int cloth = 0xFF000000 | Appearance.color(look.maskColor), print = shade(cloth, 1.35f), fold = shade(cloth, 0.75f);
+            var face = look.apparel.at(Apparel.Position.MASK);
+            int cloth = 0xFF000000 | look.maskRgb(), print = shade(cloth, 1.35f), fold = shade(cloth, 0.75f);
             for (int i = 0; i < 16; i++) for (int j = 10; j < 16; j++) set(Part.HEAD, FRONT, i, j, (i * 3 + j * 5) % 7 == 0 ? print : cloth);
             for (int i = 0; i < 16; i++) set(Part.HEAD, FRONT, i, 10, fold);
             for (int f : new int[]{RIGHT, LEFT}) for (int i = 0; i < 16; i++) for (int j = 11; j < 16; j++) if (f == RIGHT ? i >= 6 : i <= 9) set(Part.HEAD, f, i, j, cloth);
             for (int i = 6; i < 10; i++) set(Part.HEAD, BACK, i, 11, fold);   // the knot at the back
+            if (face != null && face.graphic() == Apparel.Graphic.SKULL) for (int i = 3; i < 13; i++) for (int j = 12; j < 15; j++) set(Part.HEAD, FRONT, i, j, i % 2 == 0 || j == 13 ? 0xFFF2EEE2 : 0xFF17181B);
+            if (face != null && face.cut() == Apparel.Cut.GOALIE) {
+                // old hockey mask: yellowed plastic, holes, a crack somebody's lived with
+                int shell = 0xFFE3DCC4;
+                for (int i = 1; i < 15; i++) for (int j = 2; j < 16; j++) set(Part.HEAD, FRONT, i, j, (j == 5 || j >= 11) && i % 3 == 1 ? 0xFF2A2724 : grain(shell, Part.HEAD, FRONT, i, j, .03f));
+                rect(Part.HEAD, FRONT, 3, 7, 6, 10, 0xFF17181B); rect(Part.HEAD, FRONT, 10, 7, 13, 10, 0xFF17181B);
+                for (int j = 2; j < 7; j++) set(Part.HEAD, FRONT, 9 + (j & 1), j, 0xFF6E6552);
+                for (int f : new int[]{RIGHT, LEFT}) rect(Part.HEAD, f, 0, 7, 16, 8, 0xFF3A2A20);
+            }
         }
         if (look.neck > 0) {
-            int gold = 0xFFD8B040, deep = 0xFF9A7420;
+            var chain = look.apparel.at(Apparel.Position.NECK);
+            int gold = chain == null ? 0xFFD8B040 : 0xFF000000 | chain.rgb(), deep = chain == null ? 0xFF9A7420 : shade(gold, .66f);
             int w = faceW(Part.TORSO, FRONT), cx = w / 2;
             for (int i = 0; i < w; i++) { int dy = Math.abs(i - cx) < 3 ? 2 - Math.abs(i - cx) / 2 : 0; if (Math.abs(i - cx) <= w / 3) set(Part.TORSO, FRONT, i, dy, (i & 1) == 0 ? gold : deep); }
             set(Part.TORSO, FRONT, cx, 3, gold);
@@ -324,12 +339,19 @@ public final class Skin {
             int cx = r[2] / 2;
             set(Part.HAT, FRONT, cx - 1, 0, gold); set(Part.HAT, FRONT, cx, 0, gold); set(Part.HAT, FRONT, cx - 1, 1, gold); set(Part.HAT, FRONT, cx, 1, gold);
         } else if (look.hat > 0) {
-            int cap = 0xFF000000 | Appearance.color(23), brim = shade(cap, 0.75f);
+            var worn = look.apparel.at(Apparel.Position.HAT);
+            int cap = worn == null ? 0xFF000000 | Appearance.color(23) : 0xFF000000 | worn.rgb(), brim = worn == null ? shade(cap, 0.75f) : 0xFF000000 | worn.trim();
             int[] top = face(Part.HAT, TOP);
             for (int i = 0; i < top[2]; i++) for (int j = 0; j < top[3]; j++) set(Part.HAT, TOP, i, j, ((i + j) % 5 == 0) ? shade(cap, 1.15f) : cap);
             for (int f : new int[]{FRONT, RIGHT, LEFT, BACK}) { int[] r = face(Part.HAT, f); for (int i = 0; i < r[2]; i++) for (int j = 0; j < 2; j++) set(Part.HAT, f, i, j, f == FRONT && j == 1 ? brim : cap); }
             int[] r = face(Part.HAT, FRONT);
             for (int i = 2; i < r[2] - 2; i++) set(Part.HAT, FRONT, i, 2, brim);
+            if (worn != null) {
+                weave(Part.HAT, 0, 2, worn, 0);
+                if (worn.cut() == Apparel.Cut.VISOR) rect(Part.HAT, TOP, 0, 0, top[2], top[3], 0);
+                else if (worn.cut() == Apparel.Cut.CAP && worn.graphic() != Apparel.Graphic.NONE) rect(Part.HAT, FRONT, r[2] / 2 - 2, 0, r[2] / 2 + 2, 1, 0xFF000000 | worn.accent());
+                if (worn.cut() == Apparel.Cut.SCARF) for (int f : new int[]{RIGHT, LEFT, BACK}) { rect(Part.HAT, f, 0, 0, faceW(Part.HAT, f), 5, cap); weave(Part.HAT, 0, 5, worn, 0); }
+            }
         }
         if (look.tattoos != 0) {
             int skin = 0xFF000000 | look.skinRgb();
@@ -342,9 +364,13 @@ public final class Skin {
         }
     }
     /** Block letters three pixels wide, five high (the vest's lettering). */
-    private static final java.util.Map<Character, int[]> GLYPHS = java.util.Map.of(
+    private static final java.util.Map<Character, int[]> GLYPHS = new java.util.HashMap<>(java.util.Map.of(
             'S', new int[]{7, 4, 7, 1, 7}, 'W', new int[]{5, 5, 7, 7, 5}, 'A', new int[]{2, 5, 7, 5, 5}, 'T', new int[]{7, 2, 2, 2, 2},
-            'P', new int[]{6, 5, 6, 4, 4}, 'D', new int[]{6, 5, 5, 5, 6}, 'R', new int[]{6, 5, 6, 5, 5}, 'V', new int[]{5, 5, 5, 5, 2}, 'C', new int[]{7, 4, 4, 4, 7}, 'E', new int[]{7, 4, 6, 4, 7});
+            'P', new int[]{6, 5, 6, 4, 4}, 'D', new int[]{6, 5, 5, 5, 6}, 'R', new int[]{6, 5, 6, 5, 5}, 'V', new int[]{5, 5, 5, 5, 2}, 'C', new int[]{7, 4, 4, 4, 7}, 'E', new int[]{7, 4, 6, 4, 7}));
+    static {
+        GLYPHS.putAll(java.util.Map.of('I', new int[]{7, 2, 2, 2, 7}, 'Y', new int[]{5, 5, 2, 2, 2}, 'F', new int[]{7, 4, 6, 4, 4}, 'L', new int[]{4, 4, 4, 4, 7}, 'X', new int[]{5, 5, 2, 5, 5},
+                'Z', new int[]{7, 1, 2, 4, 7}, 'G', new int[]{7, 4, 5, 5, 7}, 'K', new int[]{5, 5, 6, 5, 5}, 'M', new int[]{5, 7, 7, 5, 5}, 'N', new int[]{7, 5, 5, 5, 5}));
+    }
     /** A word in block letters, centred on the face at row y (letters that do not fit are left off). */
     private void letters(Part p, int f, String word, int y, int rgb) {
         int w = faceW(p, f), n = Math.min(word.length(), (w + 1) / 4), x0 = (w - (n * 4 - 1)) / 2;
@@ -366,6 +392,8 @@ public final class Skin {
         int c = look.outer == Appearance.OUTER_JACKET ? suiting(look.outerColor) : garment(look.outerColor);
         int w = faceW(p, FRONT), h = faceH(p, FRONT), cx = w / 2, tw = faceW(p, TOP), th = faceH(p, TOP);
         clear(p);
+        var layer = look.apparel.at(Apparel.Position.LAYER);
+        if (layer != null) { jacket(layer); return; }
         if (look.outer == Appearance.OUTER_JACKET) {
             int stripe = mix(c, 0xFFC9C9C1, 0.21f), lapel = shade(c, 0.76f);
             for (int f = RIGHT; f <= BACK; f++) { int fw = faceW(p, f); for (int j = 0; j < h; j++) for (int i = 0; i < fw; i++) set(p, f, i, j, i % 3 == 1 ? mix(grain(c, p, f, i, j, 0.04f), stripe, 0.7f) : grain(c, p, f, i, j, 0.04f)); }
@@ -477,7 +505,7 @@ public final class Skin {
         }
         if ((look.bare & Appearance.BARE_LEGS) != 0) {
             for (Part leg : new Part[]{Part.R_LEG, Part.L_LEG}) {
-                int keepFrom = (look.bare & Appearance.BARE_FEET) != 0 ? 24 : 24 - Outfit.shoes(look.shoes).rows();
+                int keepFrom = (look.bare & Appearance.BARE_FEET) != 0 ? 24 : 24 - Outfit.shoes(look).rows();
                 sides(leg, 0, keepFrom, skin, 0.025f);
                 cap(leg, TOP, cloth, 0.03f);
                 sides(leg, 0, 4, cloth, 0.03f); sides(leg, 3, 4, seam, 0.02f);
@@ -489,7 +517,7 @@ public final class Skin {
         }
         if ((look.bare & Appearance.BARE_FEET) != 0) {
             for (Part leg : new Part[]{Part.R_LEG, Part.L_LEG}) {
-                int from = (look.bare & Appearance.BARE_LEGS) != 0 ? 4 : 24 - Outfit.shoes(look.shoes).rows();
+                int from = (look.bare & Appearance.BARE_LEGS) != 0 ? 4 : 24 - Outfit.shoes(look).rows();
                 sides(leg, Math.max(from, 18), 24, skin, 0.025f);
                 cap(leg, BOTTOM, shade(skin, 0.85f), 0.02f);
                 darken(leg, FRONT, 0, 23, 99, 24, 0.9f);
@@ -706,10 +734,10 @@ public final class Skin {
 
     // ------------------------------------------------------------------ clothes (catalogs, see Outfit)
     private void torso(Appearance look) {
-        Outfit.Top t = Outfit.top(look.top);
-        Outfit.Legs l = Outfit.legs(look.bottom);
+        Outfit.Top t = Outfit.top(look);
+        Outfit.Legs l = Outfit.legs(look);
         Part p = Part.TORSO;
-        int skin = 0xFF000000 | look.skinRgb(), top = garment(look.topColor), under = companion(top, 1.55f);
+        int skin = 0xFF000000 | look.skinRgb(), top = 0xFF000000 | look.topRgb(), under = companion(top, 1.55f);
         int w = faceW(p, FRONT), cx = w / 2, h = faceH(p, FRONT);
         // the undershirt, where something is worn over it, is a pale companion of the garment
         all(p, t.layer() == Outfit.LAYER_NONE ? top : under, 0.05f);
@@ -850,14 +878,14 @@ public final class Skin {
             default -> { }
         }
         // what holds it at the waist
-        boolean skirt = Outfit.skirtLength(l) > 0;
+        boolean skirt = Outfit.skirtLength(look) > 0;
         if (t.detail() == Outfit.T_TEE || t.detail() == Outfit.T_POLO || t.detail() == Outfit.T_HOOD
                 || t.detail() == Outfit.T_LEATHER || (look.bare & Appearance.BARE_LEGS) != 0) {
             int band = t.detail() == Outfit.T_HOOD || t.detail() == Outfit.T_LEATHER ? 3 : 1;
             sides(p, h - band, h, shade(top, band == 1 ? 0.89f : 0.73f), 0.025f);
         } else if (t.belt()) { sides(p, 19, 21, 0xFF4A3420, 0.06f); rect(p, FRONT, cx - 1, 19, cx + 1, 21, 0xFFC8A040); }
         else if (t.hem() == Outfit.HEM_WAIST) {
-            int legsCol = garment(look.bottomColor);
+            int legsCol = 0xFF000000 | look.bottomRgb();
             if (l.kind() == Outfit.L_TROUSERS || l.kind() == Outfit.L_SHORTS || l.kind() == Outfit.L_CROPPED || l.kind() == Outfit.L_BREECHES || l.kind() == Outfit.L_DIVIDED) {
                 sides(p, 22, 24, 0xFF4A3420, 0.06f); rect(p, FRONT, cx - 1, 22, cx + 1, 24, 0xFFC8A040);
                 if (l.detail() == Outfit.D_DRAWSTRING) { sides(p, 21, 24, shade(legsCol, 0.9f), 0.05f); set(p, FRONT, cx - 1, 23, 0xFFEDE6D2); set(p, FRONT, cx, 23, 0xFFEDE6D2); set(p, FRONT, cx - 1, 24 - 0, 0xFFEDE6D2); }
@@ -919,6 +947,13 @@ public final class Skin {
                 rect(p, FRONT, cx+3, 17, cx+6, 18, skin); set(p, FRONT, cx+4, 18, skin); set(p, FRONT, cx+2, 17, shade(top,.6f));
             }
         }
+        var cut = look.apparel.at(Apparel.Position.BASE);
+        if (cut != null) {
+            weave(p, 1, h, cut, skin);
+            if (cut.cut() == Apparel.Cut.CROP_TANK || cut.cut() == Apparel.Cut.BUSTIER) { sides(p, 17, h, skin, .025f); sides(p, 16, 17, shade(top, .72f), 0); }
+            if (cut.cut() == Apparel.Cut.STRAPLESS || cut.cut() == Apparel.Cut.BUSTIER) { sides(p, 0, 4, skin, .025f); cap(p, TOP, skin, .025f); sides(p, 4, 5, shade(top, .8f), 0); }
+            badge(p, cut, top);
+        }
         // loose garments stand off the body: their cloth is the outer layer too (armor is painted over it)
         if (t.loose() > 0 && t.layer() != Outfit.LAYER_UNDERSHIRT) {
             Part o = Part.JACKET;
@@ -926,6 +961,120 @@ public final class Skin {
             if (t.neck() != Outfit.NECK_ONE_SHOULDER) cap(o, TOP, top, 0.04f);
             rect(o, TOP, cx - 3, faceH(o, TOP) / 2 - 2, cx + 3, faceH(o, TOP), 0);
             rect(o, FRONT, cx - 3, 0, cx + 3, 4, 0);
+        }
+    }
+
+    /** What's printed, woven or spilt on it, over the plain cloth. Every pixel lands the same place every time. */
+    private void weave(Part p, int from, int to, Apparel.Style s, int skin) {
+        int a = 0xFF000000 | s.trim(), b = 0xFF000000 | s.accent();
+        float rough = s.material().grain();
+        for (int f = RIGHT; f <= BACK; f++) for (int i = 0; i < faceW(p, f); i++) for (int j = from; j < to; j++) {
+            int was = get(p, f, i, j);
+            if (was == skin || was >>> 24 == 0) continue;
+            int x = i + f * 5, r = Math.floorMod(x * 73 + j * 151 + x * j * 7, 101), c = was;
+            switch (s.graphic()) {
+                case HULA -> { int k = Math.floorMod(x * 3 + j * 5, 17); c = k < 3 ? a : k == 7 ? b : was; }
+                case TIGER -> { if (Math.floorMod(j * 2 + (int) (2.4 * Math.sin(x * .9)), 7) < 2) c = a; }
+                case SNAKE, CROC -> c = (x + j) % 4 == 0 || Math.floorMod(x - j, 4) == 0 ? shade(was, .7f) : r < 22 ? mix(was, a, .5f) : was;
+                case LEOPARD -> c = r < 16 ? a : r < 27 ? b : was;
+                case CAMO -> { int k = Math.floorMod((x / 2) * 5 + (j / 2) * 3 + (x / 3) * (j / 3), 7); c = k < 2 ? a : k == 3 ? b : was; }
+                case GINGHAM, CHECK, PLAID -> c = (x / 2 % 2 == 0) == (j / 2 % 2 == 0) ? mix(was, a, .55f) : was;
+                case PAISLEY, JACQUARD -> { int k = Math.floorMod(x * 2 + j * 3, 11); c = k == 0 ? a : k == 4 ? mix(was, a, .5f) : was; }
+                case PATCHWORK -> c = shade(was, .78f + .11f * Math.floorMod(x / 3 * 7 + j / 4 * 5, 5));
+                case GLITTER, DIAMANTE, CRYSTAL -> { if (r < (s.graphic() == Apparel.Graphic.CRYSTAL ? 5 : 13)) c = mix(was, 0xFFFFFFFF, .7f); }
+                case LACE -> { if (x % 3 == 0 && j % 2 == 0) c = mix(was, skin, .7f); }
+                case TRICOLOR -> { int k = j % 9; c = k == 3 ? a : k == 5 ? b : was; }
+                case RIB, TERRY, WOVEN -> { if (x % 2 == 0) c = shade(was, .9f); }
+                case WASHED -> c = mix(was, 0xFFECE7DC, Math.max(0, .3f - .02f * Math.abs(j - (from + to) / 2f)));
+                case PAINT, PAINT_RIP -> { if (r < 7) c = a; else if (r > 95) c = b; }
+                case SCUFF -> { if (r < 11) c = mix(was, 0xFFB9AE9C, .4f); }
+                default -> { }
+            }
+            // the cloth itself: denim and wool aren't flat
+            if (rough > .05f) c = shade(c, 1 + rough * ((r % 9) / 4f - 1));
+            set(p, f, i, j, c);
+        }
+        switch (s.graphic()) {
+            case STAIN -> { blot(p, FRONT, 5, from + 9, 2, shade(0xFF000000 | s.rgb(), .7f)); blot(p, FRONT, 2, from + 13, 1, b); }
+            case RIP, PAINT_RIP, TORN -> { for (int j : new int[]{from + 9, from + 14}) if (j < to) { rect(p, FRONT, 2, j, 5, j + 1, skin); rect(p, FRONT, 2, j - 1, 5, j, 0xFFE8E4DA); } }
+            case CROSS -> { for (int k = 0; k < 3; k++) { set(p, FRONT, 1 + k, from + 5 + k, a); set(p, FRONT, 3 - k, from + 5 + k, a); } }
+            case STRIPE, COURT, XYZ, SWAGGYS -> { if (p == Part.R_LEG || p == Part.L_LEG) rect(p, p == Part.R_LEG ? RIGHT : LEFT, 3, from, 5, to, a); }
+            case CREASE -> { int m = faceW(p, FRONT) / 2; rect(p, FRONT, m, from + 1, m + 1, to, shade(0xFF000000 | s.rgb(), 1.2f)); }
+            case FRAY -> sides(p, to - 1, to, mix(0xFF000000 | s.rgb(), 0xFFF2EFE6, .5f), .1f);
+            case ZIP -> { int m = faceW(p, FRONT) / 2; rect(p, FRONT, m, from + 6, m + 1, from + 13, 0xFFC9CCD2); }
+            default -> { }
+        }
+    }
+
+    /** The bit on the chest. Short words get spelled out, the rest is a picture you can make out across the street. */
+    private void badge(Part p, Apparel.Style s, int cloth) {
+        int a = 0xFF000000 | s.trim(), b = 0xFF000000 | s.accent(), w = faceW(p, FRONT), cx = w / 2;
+        String word = switch (s.graphic()) { case CITY -> "CITY"; case FLYY -> "FLYY"; case XYZ -> "XYZ"; case SWAGGYS -> "SWAG"; case CLOKKED -> "CLKD"; case RADIO -> "FM"; case WRESTLING -> "MAIN"; default -> ""; };
+        if (!word.isEmpty()) { letters(p, FRONT, word, 7, a); rect(p, FRONT, 2, 13, w - 2, 14, b); return; }
+        switch (s.graphic()) {
+            case ORANGE, BEACH, SOUVENIR, SUN -> {
+                for (int j = -3; j <= 3; j++) for (int i = -3; i <= 3; i++) if (i * i + j * j <= 10) set(p, FRONT, cx + i, 9 + j, s.graphic() == Apparel.Graphic.ORANGE ? 0xFFF08A24 : j > 1 ? a : b);
+                rect(p, FRONT, cx - 4, 13, cx + 4, 14, a);
+            }
+            case HAZARD -> { for (int j = 7; j < 11; j++) for (int i = 2; i < w - 2; i++) set(p, FRONT, i, j, (i + j) / 2 % 2 == 0 ? 0xFF17181B : 0xFFF5D13B); }
+            default -> { }
+        }
+    }
+
+    /** Socks, a watch, whatever's on the wrists, ears and round the body. A sleeve or a boot hides them, same as yours. */
+    private void trinkets(Appearance look) {
+        var f = look.apparel;
+        if (f == Apparel.Fit.EMPTY) return;
+        var socks = f.at(Apparel.Position.SOCKS);
+        if (socks != null) {
+            int kind = Outfit.legs(look).kind(), leg = (look.bare & Appearance.BARE_LEGS) != 0 || kind == Outfit.L_MINI ? 5 : kind == Outfit.L_SHORTS ? 13 : 24;
+            int low = 24 - ((look.bare & Appearance.BARE_FEET) != 0 ? 0 : Outfit.shoes(look).rows());
+            for (Part p : new Part[]{Part.R_LEG, Part.L_LEG}) if (low > Math.max(leg, 17)) { sides(p, Math.max(leg, 17), low, 0xFF000000 | socks.rgb(), .06f); sides(p, Math.max(leg, 17), Math.max(leg, 17) + 1, shade(0xFF000000 | socks.rgb(), .86f), 0); }
+        }
+        boolean sleeves = (look.bare & Appearance.BARE_TOP) == 0 && Outfit.top(look).sleeve() == Outfit.SLEEVE_LONG || look.outer == Appearance.OUTER_JACKET;
+        var wrist = f.at(Apparel.Position.WRIST); var watch = f.at(Apparel.Position.WATCH);
+        if (wrist != null && !sleeves) for (int s = RIGHT; s <= BACK; s++) for (int i = 0; i < faceW(Part.R_ARM, s); i++) set(Part.R_ARM, s, i, 18, 0xFF000000 | ((i & 1) == 0 ? wrist.rgb() : wrist.trim()));
+        if (watch != null && !sleeves) {
+            int strap = 0xFF000000 | watch.rgb(), m = faceW(Part.L_ARM, LEFT) / 2;
+            sides(Part.L_ARM, 18, 19, strap, 0);
+            rect(Part.L_ARM, LEFT, m - 1, 17, m + 1, 20, strap); rect(Part.L_ARM, LEFT, m - 1, 18, m + 1, 19, watch.cut() == Apparel.Cut.DIGITAL ? 0xFFB7C4A8 : 0xFFF4F1E6);
+        }
+        var ears = f.at(Apparel.Position.EARS);
+        if (ears != null && look.mask != Appearance.MASK_BALACLAVA) for (int s : new int[]{RIGHT, LEFT}) { int m = faceW(Part.HEAD, s) / 2; set(Part.HEAD, s, m, 11, 0xFFFFFFFF); set(Part.HEAD, s, m, 12, 0xFF000000 | ears.rgb()); }
+        var torso = f.at(Apparel.Position.TORSO);
+        if (torso != null) {
+            int w = faceW(Part.TORSO, FRONT), cx = w / 2, gold = 0xFF000000 | torso.rgb();
+            for (int side : new int[]{FRONT, BACK}) for (int j = 0; j < 20; j++) { int off = Math.round((w / 2f - 1) * Math.abs(j - 10) / 10f); set(Part.TORSO, side, cx + off, j, gold); set(Part.TORSO, side, cx - 1 - off, j, (j & 1) == 0 ? gold : shade(gold, .7f)); }
+        }
+    }
+
+    /** Denim, biker leather, a proper blazer. None of them are pinstriped. */
+    private void jacket(Apparel.Style s) {
+        Part p = Part.JACKET;
+        int c = 0xFF000000 | s.rgb(), dark = shade(c, .72f), light = mix(c, 0xFFF0EBDD, .22f), metal = 0xFFC9CCD2, w = faceW(p, FRONT), h = faceH(p, FRONT), cx = w / 2, th = faceH(p, TOP);
+        boolean blazer = s.cut() == Apparel.Cut.BLAZER, biker = s.cut() == Apparel.Cut.BIKER;
+        int end = blazer ? h : h - 2;
+        for (int f = RIGHT; f <= BACK; f++) for (int j = 0; j < end; j++) for (int i = 0; i < faceW(p, f); i++) set(p, f, i, j, grain(c, p, f, i, j, .05f));
+        cap(p, TOP, c, .04f);
+        rect(p, TOP, cx - 2, th / 2 - 1, cx + 2, th, 0);
+        weave(p, 0, end, s, 0);
+        for (int j = 0; j < end; j++) {
+            int half = blazer ? (j < 13 ? Math.max(0, 4 - j / 3) : j > 18 ? (j - 18) / 2 : 0) : Math.max(1, 3 - j / 3);
+            if (half > 0) { rect(p, FRONT, cx - half, j, cx + half, j + 1, 0); set(p, FRONT, cx - half - 1, j, biker ? metal : dark); set(p, FRONT, cx + half, j, biker ? metal : dark); }
+        }
+        if (blazer) { set(p, FRONT, cx, 14, 0xFF15161A); rect(p, FRONT, 1, 17, 5, 18, dark); rect(p, FRONT, w - 5, 17, w - 1, 18, dark); }
+        else {
+            for (int f = RIGHT; f <= BACK; f++) rect(p, f, 0, end - 2, faceW(p, f), end - 1, dark);
+            rect(p, FRONT, 1, 7, 4, 8, biker ? metal : light); rect(p, FRONT, w - 4, 7, w - 1, 8, biker ? metal : light);
+            rect(p, BACK, 1, 5, w - 1, 6, biker ? dark : light);
+        }
+        for (Part sl : new Part[]{Part.R_SLEEVE, Part.L_SLEEVE}) {
+            Part under = sl == Part.R_SLEEVE ? Part.R_ARM : Part.L_ARM;
+            sides(under, 0, 19, c, .018f); cap(under, TOP, c, .018f);
+            clear(sl);
+            for (int f = RIGHT; f <= BACK; f++) for (int j = 0; j < 19; j++) for (int i = 0; i < faceW(sl, f); i++) set(sl, f, i, j, grain(c, sl, f, i, j, .05f));
+            weave(sl, 0, 19, s, 0);
+            cap(sl, TOP, c, .04f); sides(sl, 17, 19, dark, .02f);
         }
     }
 
@@ -945,8 +1094,8 @@ public final class Skin {
     }
 
     private void arm(Appearance look, Part p, boolean right) {
-        Outfit.Top t = Outfit.top(look.top);
-        int skin = 0xFF000000 | look.skinRgb(), top = garment(look.topColor), under = companion(top, 1.55f);
+        Outfit.Top t = Outfit.top(look);
+        int skin = 0xFF000000 | look.skinRgb(), top = 0xFF000000 | look.topRgb(), under = companion(top, 1.55f);
         all(p, skin, 0.025f);
         // the sleeve: over an undershirt the undershirt's; else the garment's
         int sleeveCol = t.layer() == Outfit.LAYER_UNDERSHIRT || t.layer() == Outfit.LAYER_OPEN_FRONT ? under : t.layer() == Outfit.LAYER_OVER_TUNIC ? companion(top, 0.7f) : top;
@@ -986,6 +1135,9 @@ public final class Skin {
             case 28 -> sides(p,8,end,0xFFF6F0DB,.04f);
             case 30 -> plaid(p,end,top);
         }
+        var cut = look.apparel.at(Apparel.Position.BASE);
+        if (cut != null && end > 0) weave(p, 0, end, cut, skin);
+        if (cut != null && (cut.cut() == Apparel.Cut.STRAPLESS || cut.cut() == Apparel.Cut.BUSTIER)) { cap(p, TOP, skin, .025f); sides(p, 0, 2, skin, .025f); }
         // the hand: the last pixels, knuckles and a thumb toward the front
         cap(p, BOTTOM, shade(skin, 0.88f), 0.02f);
         darken(p, FRONT, 0, 22, 99, 23, 0.86f);
@@ -999,16 +1151,17 @@ public final class Skin {
     }
 
     private void leg(Appearance look, Part p, boolean right) {
-        Outfit.Legs l = Outfit.legs(look.bottom);
-        Outfit.Shoes sh = Outfit.shoes(look.shoes);
-        int skin = 0xFF000000 | look.skinRgb(), shoe = garment(look.shoesColor);
-        int cloth = look.bottom == 20 ? suiting(look.bottomColor) : garment(look.bottomColor);
+        Outfit.Legs l = Outfit.legs(look);
+        Outfit.Shoes sh = Outfit.shoes(look);
+        int skin = 0xFF000000 | look.skinRgb(), shoe = 0xFF000000 | look.shoesRgb();
+        int cloth = look.bottom == 20 ? suiting(look.bottomColor) : 0xFF000000 | look.bottomRgb();
         int legsW = faceW(p, FRONT), cxw = legsW / 2;
         // under a skirt or robe the legs wear plain dark hose (or trousers under a split front or overskirt)
         int clothEnd = switch (l.kind()) {
             case Outfit.L_TROUSERS, Outfit.L_DIVIDED, Outfit.L_LEGGINGS -> 24;
             case Outfit.L_SHORTS -> 13;
             case Outfit.L_CROPPED -> 19;
+            case Outfit.L_MINI -> 5;
             case Outfit.L_BREECHES -> 14;
             default -> 0;
         };
@@ -1082,8 +1235,17 @@ public final class Skin {
                 blot(p,FRONT,right?2:5,6,2,mix(cloth,0xFF6B5638,.5f));
             }
         }
+        var cut = look.apparel.at(Apparel.Position.LEGS);
+        if (cut != null) {
+            weave(p, 0, clothEnd, cut, skin);
+            switch (cut.cut()) {
+                case CARGO_SHORTS, CARGOS, HIGH_CARGOS -> { int f = right ? RIGHT : LEFT, fw = faceW(p, f); rect(p, f, 1, 7, fw - 1, 12, shade(cloth, .84f)); rect(p, f, 1, 7, fw - 1, 8, shade(cloth, .66f)); }
+                case FLARES -> sides(p, 21, 24, shade(cloth, 1.1f), .03f);
+                default -> { }
+            }
+        }
         // loose legs stand off the body
-        if (l.loose() > 0 && clothEnd > 0 && Outfit.skirtLength(l) == 0) {
+        if (l.loose() > 0 && clothEnd > 0 && Outfit.skirtLength(look) == 0) {
             Part o = right ? Part.R_PANTS : Part.L_PANTS;
             // down to where the shoe begins: over low shoes, tucked into tall boots (never hiding them)
             int rows = Math.min(l.kind() == Outfit.L_DIVIDED ? 22 : clothEnd, 24 - (sh.sandal() ? 1 : sh.rows()));

@@ -56,7 +56,7 @@ public final class Outfit {
     };
 
     // legs ------------------------------------------------------------------------------------------------------------
-    public static final int L_TROUSERS = 0, L_SHORTS = 1, L_CROPPED = 2, L_BREECHES = 3, L_LONG_SKIRT = 4, L_OVERSKIRT = 5, L_DIVIDED = 6, L_PLEATED = 7, L_ROBE = 8, L_LEGGINGS = 9;
+    public static final int L_TROUSERS = 0, L_SHORTS = 1, L_CROPPED = 2, L_BREECHES = 3, L_LONG_SKIRT = 4, L_OVERSKIRT = 5, L_DIVIDED = 6, L_PLEATED = 7, L_ROBE = 8, L_LEGGINGS = 9, L_MINI = 10;
     public static final int D_NONE = 0, D_CUFF_ROLL = 1, D_SPLIT_HEM = 2, D_DRAWSTRING = 3, D_WRAPS = 4, D_STRAPS = 5, D_PANELS = 6, D_REINFORCED = 7, D_PLEATS = 8,
             D_LAYERED = 9, D_SPLIT_FRONT = 10, D_WRAPPED = 11, D_SEAMS = 12, D_PINSTRIPE = 13, D_CARGO = 14;
 
@@ -138,6 +138,76 @@ public final class Outfit {
             new Shoes(4, S_LACES), // 24 Replay Canvas Sneakers
             new Shoes(4, S_LACES), // 25 Worn Classic Runners
     };
+
+    private static final Top TANK = new Top(SLEEVE_NONE, NECK_SCOOP, HEM_WAIST, false, LAYER_NONE, T_NONE, 0f, true);
+    private static final Legs SKIRT = new Legs(L_MINI, D_NONE, 0f), SHORT = new Legs(L_SHORTS, D_NONE, .1f);
+
+    /** What they've really got on: a catalog cut, or one of the creator's. */
+    public static Top top(rpg.actor.Appearance a) {
+        var s = a.apparel.at(rpg.actor.Apparel.Position.BASE);
+        if (s == null) return top(a.top);
+        return switch (s.cut()) {
+            case CREW, RINGER -> new Top(SLEEVE_SHORT, NECK_CREW, HEM_WAIST, false, LAYER_NONE, T_TEE, .08f, false);
+            case SLIM_TEE, CROP_TEE -> new Top(SLEEVE_SHORT, NECK_CREW, HEM_WAIST, false, LAYER_NONE, T_TEE, 0f, true);
+            case BOXY_TEE -> new Top(SLEEVE_ELBOW, NECK_CREW, HEM_WAIST, false, LAYER_NONE, T_TEE, .27f, false);
+            case TANK, CROP_TANK, BUSTIER, SLIP, CRYSTAL_DRESS, STRAPLESS -> TANK;
+            case JERSEY -> new Top(SLEEVE_NONE, NECK_V, HEM_HIP, false, LAYER_NONE, T_NONE, .15f, false);
+            case CAMP -> new Top(SLEEVE_SHORT, NECK_COLLAR, HEM_WAIST, false, LAYER_NONE, T_BUTTONS, .12f, false);
+            case BLOUSE -> new Top(SLEEVE_LONG, NECK_COLLAR, HEM_WAIST, false, LAYER_NONE, T_BUTTONS, .08f, false);
+            case SWEATSHIRT -> new Top(SLEEVE_LONG, NECK_CREW, HEM_WAIST, false, LAYER_NONE, T_NONE, .2f, false);
+            case HOODIE -> TOPS[16];
+            case POLO -> TOPS[1];
+            case KNIT_DRESS -> new Top(SLEEVE_LONG, NECK_CREW, HEM_WAIST, false, LAYER_NONE, T_NONE, 0f, true);
+            default -> top(a.top);
+        };
+    }
+    public static Legs legs(rpg.actor.Appearance a) {
+        var s = a.apparel.at(rpg.actor.Apparel.Position.LEGS);
+        if (s == null) return legs(a.bottom);
+        return switch (s.cut()) {
+            case UTILITY_SKIRT, MINI_SKIRT, PENCIL_SKIRT, MAXI_SKIRT -> SKIRT;
+            case CUTOFFS, RUN_SHORTS, TRACK_SHORTS, CHINO_SHORTS -> SHORT;
+            case CARGO_SHORTS, COURT_SHORTS -> new Legs(L_SHORTS, D_NONE, .22f);
+            case JOGGERS -> new Legs(L_TROUSERS, D_DRAWSTRING, .15f);
+            case SLIM_JEANS -> new Legs(L_TROUSERS, D_SEAMS, 0f);
+            case JEANS, HIGH_JEANS, TROUSERS -> new Legs(L_TROUSERS, D_SEAMS, .1f);
+            case CHINOS -> new Legs(L_TROUSERS, D_NONE, .05f);
+            case FLARES, RELAXED, CARGOS, HIGH_CARGOS -> new Legs(L_TROUSERS, D_NONE, .2f);
+            case WIDE_LEG -> new Legs(L_TROUSERS, D_NONE, .36f);
+            default -> legs(a.bottom);
+        };
+    }
+    public static Shoes shoes(rpg.actor.Appearance a) {
+        var s = a.apparel.at(rpg.actor.Apparel.Position.SHOES);
+        if (s == null) return shoes(a.shoes);
+        return switch (s.cut()) {
+            case RUNNER, CANVAS_LOW, SNEAKER, RISE_LOW -> new Shoes(4, S_LACES);
+            case CANVAS_MID -> new Shoes(6, S_LACES);
+            case CANVAS_HIGH, ROOK_HIGH -> new Shoes(7, S_LACES);
+            case WORK_BOOT, LOGGER -> new Shoes(8, S_LACES);
+            case PLATFORM -> new Shoes(10, S_ROUNDED);
+            case SANDAL, DOUBLE_STRAP -> new Shoes(1, S_SANDAL_CROSS);
+            case SLIDE -> new Shoes(1, S_SANDAL_STRAP);
+            case SLIP_ON -> new Shoes(4, S_SLIP_ON);
+            case HORSEBIT -> new Shoes(3, S_BUCKLE);
+            case CHELSEA -> new Shoes(8, S_PULL_ON);
+            case BROGUE, STILETTO, PUMP -> new Shoes(3, S_POINTED);
+            case KNEE_BOOT -> new Shoes(13, S_FITTED);
+            default -> shoes(a.shoes);
+        };
+    }
+    /** How long whatever hangs from the hips is, a dress included. Its colour's in {@link #skirtRgb}. */
+    public static float skirtLength(rpg.actor.Appearance a) {
+        var dress = a.apparel.at(rpg.actor.Apparel.Position.BASE);
+        if (dress != null && dress.dress()) return dress.skirtLength();
+        if ((a.bare & rpg.actor.Appearance.BARE_LEGS) != 0) return 0;
+        var s = a.apparel.at(rpg.actor.Apparel.Position.LEGS);
+        return s != null ? s.skirtLength() : skirtLength(legs(a.bottom));
+    }
+    public static int skirtRgb(rpg.actor.Appearance a) {
+        var dress = a.apparel.at(rpg.actor.Apparel.Position.BASE);
+        return dress != null && dress.dress() ? dress.rgb() : a.bottomRgb();
+    }
 
     public static Top top(int i) { return TOPS[Math.floorMod(i, TOPS.length)]; }
     public static Legs legs(int i) { return LEGS[Math.floorMod(i, LEGS.length)]; }

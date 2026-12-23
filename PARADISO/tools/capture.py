@@ -3,9 +3,11 @@ import argparse
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
 import psutil
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -15,6 +17,42 @@ SOURCES = GAME/"src/main/java"
 ENGINE = ROOT/"Astratto/java/src/main/java/astratto"
 LOCK = BUILD/"snap/lock"
 
+def queued(name):
+    """Use the project's own process queue. MSYS and Windows PIDs differ."""
+    ticket=os.getenv("PARADISO_QUEUE")
+    if ticket and (LOCK/"pid").read_text().strip()==ticket:
+        return
+    shell=shutil.which("bash")
+    if os.name=="nt":
+        git=shutil.which("git")
+        if git:
+            candidate=Path(git).resolve().parents[1]/"bin/bash.exe"
+            if candidate.exists():
+                shell=str(candidate)
+    if not shell:
+        sys.exit("Install Git Bash to join the project game queue")
+    tool=Path(__file__).resolve()
+    print(f"Joining game queue for {name}",flush=True)
+    sys.exit(subprocess.call([shell,str(tool.with_name("queue.sh")),name,sys.executable,str(tool),*sys.argv[1:]],cwd=GAME))
+
+
+@contextmanager
+def compile_lock():
+    lock=LOCK.with_name("compile.lock")
+    until=time.monotonic()+180
+    while True:
+        try:
+            lock.mkdir()
+            break
+        except FileExistsError:
+            if time.monotonic()>until:
+                sys.exit("Compile busy for three minutes")
+            time.sleep(1)
+    try:
+        yield
+    finally:
+        lock.rmdir()
+
 
 def main():
     cli=argparse.ArgumentParser(description=__doc__)
@@ -23,14 +61,29 @@ def main():
     cli.add_argument("--width",type=int,default=1600)
     cli.add_argument("--height",type=int,default=900)
     cli.add_argument("--frames",type=int,default=24)
+    cli.add_argument("--animate",action="store_true",help="run the weather clock and film every third frame with EXSTRESS")
+    cli.add_argument("--profile",action="store_true",help="record after timing, avoiding readbacks during measurement")
+    cli.add_argument("--hour",type=float,help="lock every requested view to the same decimal hour")
+    cli.add_argument("--weather",default="auto")
+    cli.add_argument("--day",type=int,default=0)
+    cli.add_argument("--quality",choices=("low","medium","high","ultra"),default="high")
+    cli.add_argument("--native",action="store_true",help="use the isolated PARADISO engine build")
     cli.add_argument("--compile",action="store_true",help="use a local javac overlay for iterating on the map")
     cli.add_argument("--packaged",action="store_true",help="use the game and engine jars without development overrides")
     args=cli.parse_args()
-    if not re.fullmatch(r"[A-Za-z0-9_-]+",args.name) or args.frames<1 or args.packaged and args.compile:
+    if not re.fullmatch(r"[A-Za-z0-9_-]+",args.name) or args.frames<1 or args.packaged and (args.compile or args.native) or args.width<256 or args.height<144:
         cli.error("invalid capture name, frame count or build selection")
+    if args.hour is not None and not 0<=args.hour<24:
+        cli.error("--hour must be in [0,24)")
+    queued(args.name)
     java,_,cp=(BUILD/"city-launch.txt").read_text().splitlines()
     env=os.environ.copy()
     env.update(ASTRATTO_JAVA_FALLBACK="0",ASTRATTO_NOVSYNC="1")
+    if args.native:
+        library=ROOT/"Astratto/native/bin/windows-x64-paradiso/astratto.dll"
+        if not library.is_file():
+            sys.exit("Run PARADISO/tools/native.bat first")
+        env["ASTRATTO_NATIVE"]=str(library)
     if args.packaged:
         jars=cp.split(os.pathsep)
         cp=os.pathsep.join([str(BUILD/"libs/darkproject.jar")]+jars[2:])
@@ -40,30 +93,36 @@ def main():
         overlay=BUILD/"paradiso-classes"
         if args.compile:
             overlay.mkdir(exist_ok=True)
-            files=[*sorted((ENGINE/"terrain").glob("*.java")),*sorted((SOURCES/"dark/paradiso").glob("*.java")),
+            files=[*sorted((ENGINE/"cam").glob("*.java")),*sorted((ENGINE/"exstress").glob("*.java")),
+                   *sorted((ENGINE/"terrain").glob("*.java")),*sorted((SOURCES/"dark/paradiso").glob("*.java")),
+                   ENGINE/"bridge/RenderCommands.java",ENGINE/"bridge/AstrattoNative.java",ENGINE/"render/Shaders.java",
                    SOURCES/"rpg/Main.java",SOURCES/"rpg/world/WorldMap.java"]
             compiler=Path(java).with_name("javac.exe" if os.name=="nt" else "javac")
-            subprocess.run([str(compiler),"-J-XX:ActiveProcessorCount=3","-encoding","UTF-8","-d",str(overlay),
-                            "-classpath",cp,*[str(f) for f in files]],cwd=GAME,check=True)
+            with compile_lock():
+                subprocess.run([str(compiler),"-J-XX:ActiveProcessorCount=3","-encoding","UTF-8","-d",str(overlay),
+                                "-classpath",os.pathsep.join([str(BUILD/"tmp/jc"),cp]),*[str(f) for f in files]],cwd=GAME,check=True)
         cp=os.pathsep.join([str(overlay),str(GAME/"src/main/resources"),cp])
     dest=ROOT/"PARADISO/Renders"/args.name
     if dest.exists() and any(dest.glob("*.png")):
         cli.error("this pass already has captures, choose a new name")
-    LOCK.parent.mkdir(parents=True,exist_ok=True)
-    LOCK.mkdir()
-    pid=LOCK/"pid"
-    pid.write_text(str(os.getpid()))
-    try:
+    def run():
         for p in psutil.process_iter(["name","cmdline"]):
             if (p.info["name"] or "").lower() in ("java","java.exe","javaw.exe") and "rpg.Main" in (p.info["cmdline"] or []):
                 sys.exit("DarkProject is already running")
         ram=psutil.virtual_memory().available
+        until=time.monotonic()+30
+        while ram<5*1024**3 and time.monotonic()<until:
+            time.sleep(1)
+            ram=psutil.virtual_memory().available
         if ram<5*1024**3:
             sys.exit("host check: less than 5 GiB available")
         print(f"PARADISO {args.name}, {ram/(1024**3):.2f} GiB free",flush=True)
         cmd=[java,"--enable-native-access=ALL-UNNAMED","-XX:ActiveProcessorCount=3","-Xms192m","-Xmx1400m",
              "-XX:ErrorFile=build/paradiso-err-%p.log",f"-Ddark.width={args.width}",f"-Ddark.height={args.height}",
-             f"-Dparadiso.frames={args.frames}","-cp",cp,"rpg.Main","--paradiso","--hidden","--capture",args.name]
+             f"-Dparadiso.frames={args.frames}", f"-Dparadiso.weather={args.weather}", f"-Dparadiso.day={args.day}",
+             f"-Dparadiso.quality={args.quality}",f"-Dparadiso.animate={str(args.animate).lower()}",
+             f"-Dparadiso.profile={str(args.profile).lower()}","-cp",cp,"rpg.Main","--paradiso","--hidden","--capture",args.name]
+        if args.hour is not None: cmd.insert(1,f"-Dparadiso.hour={args.hour}")
         if args.views: cmd+=["--views",args.views]
         options={"creationflags":subprocess.BELOW_NORMAL_PRIORITY_CLASS} if os.name=="nt" else {}
         start=time.monotonic()
@@ -89,9 +148,15 @@ def main():
                 proc.wait()
         print(f"process peak RSS {peak/1048576:.2f} MiB, total elapsed {time.monotonic()-start:.3f}s",flush=True)
         if status: sys.exit(status)
-    finally:
-        pid.unlink()
-        LOCK.rmdir()
+        reel=BUILD/"reels"/f"PD-{args.name}.reel"
+        if not reel.exists() or not reel.stat().st_size:
+            sys.exit(f"EXSTRESS film missing for {args.name}. Use --compile after a source change.")
+        with (dest/"EXSTRESS.txt").open("w",encoding="utf-8") as report:
+            subprocess.run([java,"-Xmx320m","-XX:ActiveProcessorCount=1","-XX:+UseSerialGC",
+                            "-Dfile.encoding=UTF-8","-cp",cp,"astratto.exstress.Review",str(reel)],
+                           cwd=GAME,check=True,stdout=report)
+        print(f"Film {reel}. Review {dest/'EXSTRESS.txt'}")
+    run()
 
 
 if __name__=="__main__":

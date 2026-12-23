@@ -13,7 +13,9 @@ import rpg.Rpg;
  */
 public final class Seating {
     /** How long sitting down (or getting up) takes, s; how far from the seat's middle its approach is, m. */
-    public static final float EASE = rpg.Tuning.f("seating.ease", 0.55f), APPROACH = rpg.Tuning.f("seating.approach", 1.0f);
+    public static final float EASE = rpg.Tuning.f("seating.ease", 0.9f), APPROACH = rpg.Tuning.f("seating.approach", 1.0f);
+    /** Howard: the last steps to the seat (m/s), turning his back to it (s), and how near he has to have got on his own feet (m). */
+    static final float STEP = rpg.Tuning.f("seating.step", 1.2f), TURN = rpg.Tuning.f("seating.turn", 0.7f), NEAR = rpg.Tuning.f("seating.near", 0.75f);
 
     private final Rpg g;
     private final Brain brain;
@@ -44,26 +46,33 @@ public final class Seating {
         float sx = x - fr[0] * pulled, sz = z - fr[1] * pulled;
         if (n.seated && n.seatFurniture == f.id) {
             // in: once down, the chair goes back in toward the table with them in it
-            if (chair && g.time - n.seatSince > PULL_TIME + EASE * (Float.isFinite(n.seatViaX) ? 1.7f : 1)) { f.pullTarget = TUCKED; moving.add(f); }
+            if (chair && g.time - n.seatSince > PULL_TIME + settle(n)) { f.pullTarget = TUCKED; moving.add(f); }
             n.seatX = sx; n.seatZ = sz; n.seatHeld = g.time; n.seatYaw = f.yaw(); n.wantYaw = f.yaw();
             return true;
         }
         if (n.seated) stand(n);
-        if (n.riseSince >= 0) return false;
+        if (n.riseSince >= 0 || refused(n, f)) return false;
         // (0.4.9, gamefixes: people did not pull chairs out and sit on them properly - it glitched, and in some houses
         // looked awful) a chair is come at from its side where there is room, else from behind it a step further back,
         // so the chair drawn out does not come into them; from behind, the sitter steps round the drawn-out chair into
         // the gap between it and the next one and sits from there - never through its back
         float[] in = chair ? chairApproach(f, x, z) : approach(x, f.floor, z, f.yaw());
+        if (in != null && f.kind != rpg.objects.Furniture.Kind.STOOL && !chair && (in[0] - x) * fr[0] + (in[1] - z) * fr[1] < -0.5f) in = null;
         if (in == null) { n.lastOutcome = "no way in to the " + f.kind.title.toLowerCase(); return false; }
         if (!brain.goTo(n, in[0], f.floor, in[1], false, 0.4f)) return false;
+        // 'as close as I can get' isn't sat down. Nor is having been sent home
+        if (Math.hypot(n.x - in[0], n.z - in[1]) > NEAR) { n.seatNo = f.id; n.seatNoUntil = g.time + 60; n.lastOutcome = "can't get to the " + f.kind.title.toLowerCase(); return false; }
         // there: the chair drawn out first (turned to it, hands on its back), then down
         if (chair && f.pull < 0.9f) { f.pullTarget = 1; f.sitter = n.id; moving.add(f); g.ai.desire(n, AiSystem.A_HOLD); n.wantYaw = (float) Math.atan2(-(x - n.x), -(z - n.z)); return false; }
+        if (trace && Math.hypot(n.x - in[0], n.z - in[1]) > 0.6) System.out.printf("    (seat) %s let sit %.1f m short: %s, home spot %.1f m off, sent off patch %b, goal %s, \"%s\"%n", n.name, Math.hypot(n.x - in[0], n.z - in[1]), n.role, Math.hypot(n.x - n.spawnX, n.z - n.spawnZ), n.offPatch == g.time, n.goal, n.lastOutcome);
         n.seated = true; n.seatFurniture = f.id; f.sitter = n.id;
         n.seatX = sx; n.seatY = f.floor; n.seatZ = sz; n.standX = n.x; n.standZ = n.z;
-        n.seatViaX = n.seatViaZ = Float.NaN;
-        if (chair && in.length > 2) { n.seatViaX = sx + in[2]; n.seatViaZ = sz + in[3]; }
-        n.seatYaw = f.yaw(); n.wantYaw = f.yaw(); n.seatHeld = n.seatSince = g.time;
+        // the spot he sits down from: right in front of it, or beside a chair that's up against its table
+        float ux = in.length > 2 ? in[2] : in[0] - x, uz = in.length > 2 ? in[3] : in[1] - z, ul = Math.max(0.01f, (float) Math.hypot(ux, uz)); ux /= ul; uz /= ul;
+        if (!chair && ux * fr[0] + uz * fr[1] > 0.5f) { ux = fr[0]; uz = fr[1]; }
+        float off = chair ? 0.55f : Math.clamp((Math.abs(ux) * f.width() + Math.abs(uz) * f.depth()) / 2 + 0.1f, 0.4f, 0.65f);
+        n.seatFrontX = sx + ux * off; n.seatFrontZ = sz + uz * off;
+        n.seatYaw = f.yaw(); n.turnFrom = n.yaw; n.seatHeld = n.seatSince = g.time;
         g.ai.desire(n, AiSystem.A_IDLE);
         return true;
     }
@@ -85,75 +94,92 @@ public final class Seating {
         }
     }
 
-    /** Up from the seat and back out to where they came in from (nothing when they are not sitting). */
-    public void stand(Npc n) {
-        if (!n.seated) return;
-        n.seated = false;
+    /** Howard: off it the hard way. He's falling already, so no getting up nicely, and the seat's anybody's. */
+    void drop(Npc n) {
+        if (n.riseSince >= 0) { n.riseSince = -1; n.seatFrontX = n.seatFrontZ = Float.NaN; }
+        if (!n.seated && n.seatFurniture == 0) return;
+        n.seated = n.seatDown = false; n.seatX = n.seatFrontX = n.seatFrontZ = Float.NaN; release(n);
+    }
+    private void release(Npc n) {
         // a chair goes out again as they rise, and back in under the table once they are clear of it
         if (n.seatFurniture != 0 && g.objects.get(n.seatFurniture) instanceof rpg.objects.Furniture f) {
             if (f.kind == rpg.objects.Furniture.Kind.CHAIR) { f.pullTarget = 1; moving.add(f); } else f.sitter = 0;
         }
         n.seatFurniture = 0;
+    }
+    /** Says who sat from where, and who got them up again. For the seat check. */
+    public static boolean trace;
+    /** Up from the seat and back out to where they came in from (nothing when they are not sitting). */
+    public void stand(Npc n) {
+        if (!n.seated) return;
+        if (trace && g.time - n.seatSince < 3) System.out.printf("    (seat) %s up again after %.2f s, last asked %.2f s ago, goal %s, \"%s\", by %s%n", n.name, g.time - n.seatSince, g.time - n.seatHeld, n.goal, n.lastOutcome,
+                StackWalker.getInstance().walk(w -> w.skip(1).limit(4).map(e -> e.getMethodName() + ":" + e.getLineNumber()).toList()));
+        n.seated = false; release(n);
         if (!Float.isFinite(n.seatX)) return;
         // up and out the way they came in, eased (round the chair's side first when they came from behind it) -
         // the body no longer jumped from the seat to where it had stood
+        double t = g.time - n.seatSince; n.riseDown = t >= steps(n) / STEP + TURN; n.riseLeft = (float) Math.min(steps(n), t * STEP);
         n.riseFromX = n.x; n.riseFromZ = n.z; n.riseY = n.seatY; n.riseSince = g.time;
         n.seatX = Float.NaN;
         if (!n.alive || n.reacting || n.cs.staggered > 0) finishRise(n);
     }
     /** The rise done: on their feet where they came in from, out of the seat's pose. */
     private void finishRise(Npc n) {
-        boolean stale = g.time - n.riseSince > EASE * 3 || Math.hypot(n.x - n.standX, n.z - n.standZ) > 3;
+        boolean stale = !n.alive || n.reacting || Math.hypot(n.x - n.standX, n.z - n.standZ) > 1.2;
         n.riseSince = -1;
-        n.seatViaX = n.seatViaZ = Float.NaN;
+        n.seatFrontX = n.seatFrontZ = Float.NaN;
         // a rise left over (the body was off-stage, or moved on since) is not finished by a jump back to where it began
         if (!stale) g.teleport(n, n.standX, n.riseY, n.standZ);
         // out of the pose the seat held them in (a stance-only input leaves a body posed - frozen where it stood)
         if (n.body != 0) g.game.commands().moverInput(n.body, 0, 0, 0, 0, AiSystem.NPC_ACCEL, 0);
     }
-    /** A point along the way between the seat and where they stand: through the step beside the chair when there is one. */
-    private float[] along(Npc n, float fromX, float fromZ, float toX, float toZ, float k) {
-        if (!Float.isFinite(n.seatViaX)) return new float[]{fromX + (toX - fromX) * k, fromZ + (toZ - fromZ) * k};
-        if (k < 0.5f) { float t = k * 2; return new float[]{fromX + (n.seatViaX - fromX) * t, fromZ + (n.seatViaZ - fromZ) * t}; }
-        float t = (k - 0.5f) * 2;
-        return new float[]{n.seatViaX + (toX - n.seatViaX) * t, n.seatViaZ + (toZ - n.seatViaZ) * t};
+    /** Couldn't get to that one, so he's not trying it again for a bit. */
+    public boolean refused(Npc n, rpg.objects.Furniture f) { return n.seatNo == f.id && g.time < n.seatNoUntil; }
+    /** How far it is on foot from where he came in to the spot he sits down from. */
+    private static float steps(Npc n) { return Float.isFinite(n.seatFrontX) ? (float) Math.hypot(n.seatFrontX - n.standX, n.seatFrontZ - n.standZ) : 0; }
+    /** From standing there to sat down, all of it (s). */
+    static float settle(Npc n) { return steps(n) / STEP + TURN + EASE; }
+    /** On foot between the two, this far along, facing the way he's going. */
+    private void walk(Npc n, float along, float y, boolean out) {
+        float len = steps(n), k = len < 0.01f ? 1 : Math.clamp(along / len, 0, 1), dx = len < 0.01f ? 0 : (n.seatFrontX - n.standX) / len, dz = len < 0.01f ? 0 : (n.seatFrontZ - n.standZ) / len, s = out ? -STEP : STEP;
+        put(n, n.standX + (n.seatFrontX - n.standX) * k, y, n.standZ + (n.seatFrontZ - n.standZ) * k, dx * s, dz * s);
+        if (len > 0.15f) n.turnFrom = n.wantYaw = (float) Math.atan2(-dx * s, -dz * s);
     }
+    private void put(Npc n, float x, float y, float z, float vx, float vz) {
+        n.x = x; n.y = y; n.z = z; n.vx = vx; n.vz = vz;
+        if (n.body == 0) return;
+        g.game.commands().moverPlace(n.body, x, y, z, vx, 0, vz);
+        g.game.commands().moverInput(n.body, 0, 0, 0, 0, AiSystem.NPC_ACCEL, MOVER_POSED);
+    }
+    /** Round on his feet, not on a turntable. */
+    private static void turning(Npc n, float from, float to, double k) { n.wantYaw = from + rpg.actor.Actor.wrap(to - from) * ease(k); }
+    private static float ease(double k) { float c = (float) Math.clamp(k, 0, 1); return c * c * (3 - 2 * c); }
 
     /**
      * Each frame after a person's behaviour has run: a seat nobody asked for this frame is got up from; one still wanted
-     * holds its sitter in it, eased from where they stood down into it.
+     * has its sitter walk the last steps, turn his back to it and sit. Getting up is that backwards.
      */
     void hold(Npc n) {
         if (n.riseSince >= 0) {
             n.seatDown = false;
-            if (g.time - n.riseSince > EASE * 3) { finishRise(n); return; }
             if (n.seated || !n.alive || n.reacting || n.cs.staggered > 0) { finishRise(n); return; }
-            float span = EASE * (Float.isFinite(n.seatViaX) ? 1.7f : 1);
-            float k = (float) Math.min(1, (g.time - n.riseSince) / span);
-            if (k >= 1) { finishRise(n); return; }
-            k = k * k * (3 - 2 * k);
-            float[] at = along(n, n.standX, n.standZ, n.riseFromX, n.riseFromZ, 1 - k);
-            n.x = at[0]; n.y = n.riseY; n.z = at[1]; n.vx = n.vz = 0;
-            if (n.body != 0) {
-                g.game.commands().moverPlace(n.body, at[0], n.riseY, at[1], 0, 0, 0);
-                g.game.commands().moverInput(n.body, 0, 0, 0, 0, AiSystem.NPC_ACCEL, MOVER_POSED);
-            }
-            return;
+            double t = g.time - n.riseSince;
+            if (n.riseDown && t < EASE) { float k = ease(t / EASE); put(n, n.riseFromX + (n.seatFrontX - n.riseFromX) * k, n.riseY, n.riseFromZ + (n.seatFrontZ - n.riseFromZ) * k, 0, 0); return; }
+            // up, round to the way he's going, then off
+            float turn = n.riseDown && steps(n) > 0.15f ? TURN : 0;
+            if (n.riseDown && t < EASE + turn) { turning(n, n.seatYaw, (float) Math.atan2(n.seatFrontX - n.standX, n.seatFrontZ - n.standZ) , (t - EASE) / turn); put(n, n.seatFrontX, n.riseY, n.seatFrontZ, 0, 0); return; }
+            float left = (n.riseDown ? steps(n) : n.riseLeft) - (float) (t - (n.riseDown ? EASE + turn : 0)) * STEP;
+            if (left <= 0) { finishRise(n); return; }
+            walk(n, left, n.riseY, true); return;
         }
         if (!n.seated || !Float.isFinite(n.seatX)) return;
         if (n.seatHeld < g.time - HELD_SLACK || n.reacting || !n.alive || n.cs.staggered > 0) { stand(n); return; }
-        float span = EASE * (Float.isFinite(n.seatViaX) ? 1.7f : 1);
-        float k = (float) Math.min(1, (g.time - n.seatSince) / span);
-        // down into the seat only once round the chair's side (the legs bend as the body turns into it)
-        n.seatDown = !Float.isFinite(n.seatViaX) || k > 0.45f;
-        k = k * k * (3 - 2 * k);
-        float[] at = along(n, n.standX, n.standZ, n.seatX, n.seatZ, k);
-        float x = at[0], z = at[1];
-        n.x = x; n.y = n.seatY; n.z = z; n.vx = n.vz = 0;
-        if (n.body != 0) {
-            g.game.commands().moverPlace(n.body, x, n.seatY, z, 0, 0, 0);
-            g.game.commands().moverInput(n.body, 0, 0, 0, 0, AiSystem.NPC_ACCEL, MOVER_POSED);
-        }
+        double t = g.time - n.seatSince, w = steps(n) / STEP;
+        n.seatDown = t >= w + TURN;
+        if (t < w) { walk(n, (float) t * STEP, n.seatY, false); return; }
+        turning(n, n.turnFrom, n.seatYaw, (t - w) / TURN);
+        float k = ease((t - w - TURN) / EASE);
+        put(n, n.seatFrontX + (n.seatX - n.seatFrontX) * k, n.seatY, n.seatFrontZ + (n.seatZ - n.seatFrontZ) * k, 0, 0);
     }
 
     /**
@@ -186,6 +212,8 @@ public final class Seating {
         return null;
     }
 
+    /** Where to come at a seat from, whatever sort it is. */
+    public float[] beside(rpg.objects.Furniture f) { return f.kind == rpg.objects.Furniture.Kind.CHAIR ? chairApproach(f, f.x, f.z) : approach(f.x, f.floor, f.z, f.yaw()); }
     /** The open side of a seat to sit down from: in front, then either side, then behind; null when it is boxed in. */
     public float[] approach(float x, float floorY, float z, float yaw) {
         float fx = (float) -Math.sin(yaw), fz = (float) -Math.cos(yaw);

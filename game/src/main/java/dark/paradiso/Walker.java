@@ -8,7 +8,20 @@ import static org.lwjgl.glfw.GLFW.*;
 /** Player contact in the island's metric coordinate frame. Fly mode is a survey tool. */
 final class Walker implements GameModule {
     static final float EYE = 1.65f, HEIGHT = rpg.actor.Body.MALE.height;
-    private final Island island;
+    final Island island;
+    final IslandWeather weather;
+    private static final String[] CONDITIONS={"auto","clear","partly-cloudy","overcast","showers","heavy-rain","storm","fog"};
+    private static final boolean ANIMATE=Boolean.getBoolean("paradiso.animate");
+    private static final String HOUR=System.getProperty("paradiso.hour");
+    boolean readout,paused;
+    float statusTime;
+    String status="";
+    int quality=switch (System.getProperty("paradiso.quality","high")) {
+        case "low" -> 0;
+        case "medium" -> 1;
+        case "ultra" -> 3;
+        default -> 2;
+    };
     private final Input input;
     float x,y,z,yaw,pitch,hour=9.4f,fov=62, rise;
     boolean fly, fixed, reset=true, swimming;
@@ -17,39 +30,85 @@ final class Walker implements GameModule {
     Survey survey;
     rpg.ui.Ui2D ui;
 
-    Walker(Island island,Input input) { this.island=island; this.input=input; }
+    Walker(Island island,Input input) {
+        this.island=island;
+        this.input=input;
+        weather=new IslandWeather(island);
+    }
 
     void place(Paradiso.View view) {
         x=view.east(); z=-view.north(); fly=view.air();
         y=fly ? view.height() : island.ground.height(x,z)+view.height();
-        hour=view.hour(); fov=view.fov(); yaw=view.yaw(); pitch=view.pitch();
-        rise=0; clock=21; reset=true;
+        if (fixed || clock==0) {
+            weather.seek(fixed && HOUR!=null ? Float.parseFloat(HOUR) : view.hour());
+            clock=21;
+        }
+        hour=weather.hour(); fov=view.fov(); yaw=view.yaw(); pitch=view.pitch();
+        rise=0; reset=true; swimming=false;
+        if (!fly) waterContact();
+        overlay=switch(view.name()) { case "atlas" -> 1; case "slopes" -> 2; default -> 0; };
+    }
+
+    void tell(String message) { status=message; statusTime=3; }
+
+    private void waterContact() {
+        float surface=island.water(x,z);
+        if (Float.isFinite(surface) && surface-island.ground.height(x,z)>1.34f) {
+            y=Math.max(y,surface+.35f);
+            swimming=true;
+        }
+    }
+
+    void elapse(float dt) {
+        clock+=dt;
+        weather.advance(dt*15.);
+        hour=weather.hour();
     }
 
     @Override public void update(GameContext ctx,float dt) {
-        if (fixed) return;
-        clock+=dt;
+        if (fixed) {
+            if (ANIMATE) elapse(dt);
+            return;
+        }
+        statusTime=Math.max(0,statusTime-dt);
+        if (input.keyPressed(GLFW_KEY_H)) readout=!readout;
+        if (input.keyPressed(GLFW_KEY_P)) { paused=!paused; tell(paused ? "Clock paused" : "Clock running"); }
+        if (input.keyPressed(GLFW_KEY_M)) { overlay=(overlay+1)%3; reset=true; }
+        if (input.keyPressed(GLFW_KEY_F6) || input.keyPressed(GLFW_KEY_F7)) {
+            int next=(java.util.List.of(CONDITIONS).indexOf(weather.override())+1)%CONDITIONS.length;
+            weather.override(input.keyPressed(GLFW_KEY_F7) ? "auto" : CONDITIONS[next]);
+            tell("Weather   /   "+weather.override().replace('-',' '));
+            reset=true;
+        }
+        if (overlay==1) return;
+        if (!paused) elapse(dt);
+        int scrub=(input.keyDown(GLFW_KEY_RIGHT_BRACKET)?1:0)-(input.keyDown(GLFW_KEY_LEFT_BRACKET)?1:0);
+        if (scrub!=0) { weather.scrub(scrub*dt*.8); hour=weather.hour(); }
         yaw += (float)input.dx*.113f;
         pitch = Math.clamp(pitch-(float)input.dy*.113f,-89.5f,89.5f);
         fov = Math.clamp(fov-(float)input.scroll*3,29,90);
         if (input.keyPressed(GLFW_KEY_F)) {
+            if (fly && !island.terrain.contains(x,z)) {
+                tell("Return above the island to land");
+                return;
+            }
             fly=!fly;
-            if (!fly) y=island.ground.height(x,z)+EYE;
+            swimming=false;
+            if (!fly) { y=island.ground.height(x,z)+EYE; waterContact(); }
             rise=0; reset=true;
         }
-        if (input.keyPressed(GLFW_KEY_M)) { overlay=(overlay+1)%3; reset=true; }
-        if (overlay==1) return;
-        if (input.keyDown(GLFW_KEY_RIGHT_BRACKET)) hour=(hour+dt*.8f)%24;
-        if (input.keyDown(GLFW_KEY_LEFT_BRACKET)) hour=(hour+24-dt*.8f)%24;
         float forward=axis("forward","back"),right=axis("right","left");
         float len=Math.max(1,(float)Math.hypot(forward,right));
         float speed=fly ? (input.down("sprint") ? 205 : 41) : swimming ? 2.0f : input.down("sprint") ? 5.4f : 2.05f;
         float a=(float)Math.toRadians(yaw), sn=(float)Math.sin(a), cs=(float)Math.cos(a);
         float sx=(forward*sn+right*cs)*speed/len, sz=(-forward*cs+right*sn)*speed/len;
         if (fly) {
-            x=Math.clamp(x+sx*dt,island.terrain.x0+2,island.terrain.x0+island.terrain.width-2);
-            z=Math.clamp(z+sz*dt,island.terrain.z0+2,island.terrain.z0+island.terrain.depth-2);
-            y=Math.clamp(y+axis("jump","crouch")*speed*dt,island.ground.height(x,z)+.42f,5500);
+            x=Math.clamp(x+sx*dt,-5000,5000);
+            z=Math.clamp(z+sz*dt,-5000,5000);
+            float floor=island.ground.height(x,z), water=island.water(x,z);
+            if (!Float.isFinite(floor)) floor=Island.SEA;
+            if (Float.isFinite(water)) floor=Math.max(floor,water);
+            y=Math.clamp(y+axis("jump","crouch")*speed*dt,floor+.42f,5500);
         } else move(sx,sz,input.pressed("jump"),dt);
     }
 

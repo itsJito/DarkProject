@@ -135,6 +135,7 @@ public final class Firearms {
         if (a == g.player && loadingShells == gun) { loadingShells = null; }        // firing interrupts loading shells
         else if (g.time < reloadUntil && reloadingBy == a) return false;
         if (a.cs.reload > 0) return false;
+        if (a instanceof rpg.ai.Npc && city.melee.grapple.of(a) != null) return false;   // somebody's got hold of that arm
         if (a instanceof rpg.ai.Npc && !a.inHand(g.time)) return false;   // halfway into the holster doesn't count
         if (gun.charges <= 0) {
             // an empty gun clicks (once per pull), then reloads if there is anything to load
@@ -144,7 +145,7 @@ public final class Firearms {
         }
         // hands up, or running with nothing in them: the shot he'd made his mind up to doesn't get taken
         if (a instanceof rpg.ai.Npc badge && badge.watch() && g.actor(badge.fightTarget) instanceof rpg.ai.Npc done && done.alive
-                && !city.policeArms.lethal(badge, done) && !city.policeArms.deadlyAssault(badge, done)) { heldFire++; return false; }
+                && !city.policeArms.mayFire(badge, done) && !city.policeArms.deadlyAssault(badge, done)) { heldFire++; return false; }
         // last look before the trigger: whoever wandered in since the decision to shoot is still a person
         if (a instanceof rpg.ai.Npc cop && (cop.watch() || cop.soldier) && g.actor(cop.fightTarget) instanceof Actor mark && mark.alive && unsafeLine(a, mark, yaw) != null) { heldFire++; return false; }
         // he dropped, or got away, with the trigger half pulled: the round still goes somewhere

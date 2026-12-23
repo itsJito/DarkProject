@@ -254,12 +254,17 @@ public final class Furniture extends WorldObject {
         Result perform(Rpg g, Actor a, Furniture f, String action, long req);
         /** Null to let the furniture decide who may sleep in it; otherwise the refusal ("" for allowed). */
         default String sleepRefusal(Rpg g, Actor a, Furniture f) { return null; }
+        /** One at a time? A cash machine, yes. Nobody queues up politely to rob a till though. */
+        default boolean alone(Furniture f, String action) { return false; }
     }
     public transient Service service;
 
     @Override public List<Option> options(Rpg g, Actor a) {
         List<Option> o = new ArrayList<>();
-        if (service != null) o.addAll(service.options(g, a, this));
+        if (service != null) {
+            boolean taken = g.city != null && a == g.player && !g.city.life.scenarios.available(this, a);
+            for (Option x : service.options(g, a, this)) o.add(taken && x.enabled() && service.alone(this, x.id()) ? Option.off(x.id(), x.label(), x.priority(), "In use", x.range()) : x);
+        }
         if(g.city!=null && kind.failure!=null && g.wreckage!=null && g.wreckage.damaged(this)) {
             boolean filed=g.wreckage.states.get(id).reported;
             o.add(Option.when(!filed,"report_damage","Report",6,"Already reported",g.cfg.interactRange));
@@ -288,7 +293,11 @@ public final class Furniture extends WorldObject {
     @Override public Result perform(Rpg g, Actor a, String action, long req) {
         String why = reach(g, a, g.cfg.interactRange);
         if (why != null) return Result.no(why);
-        if (service != null) { Result r = service.perform(g, a, this, action, req); if (r != null) return r; }
+        if (service != null) {
+            // the prompt was drawn a moment ago, somebody may have got here since
+            if (g.city != null && a == g.player && service.alone(this, action) && !g.city.life.scenarios.available(this, a)) return Result.no("In use");
+            Result r = service.perform(g, a, this, action, req); if (r != null) return r;
+        }
         if(action.equals("report_damage") && g.city!=null)
             return g.city.life.works.report(g,a,this,req);
         if (action.equals("fixture_break") && g.city!=null) {

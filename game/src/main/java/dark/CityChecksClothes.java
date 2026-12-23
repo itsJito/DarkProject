@@ -10,6 +10,20 @@ import java.util.Map;
 final class CityChecksClothes {
     private CityChecksClothes() {}
 
+    /** Andrew's sky over our town. CITY_ONLY=cityClouds */
+    static void cityClouds() {
+        t.section("Weather: clouds, fog and rain over the town");
+        CityChecksEvents.bind(); CityChecksEvents.hour(11);
+        var was = g.player; float x = was.x, z = was.z;
+        for (String kind : new String[]{"Sunny", "Clouds", "Rain", "Dense Fog"}) {
+            boolean ok = true; float cloud = g.timeSystem.weather.overcast, fog = g.timeSystem.weather.fog;
+            try { g.weatherSystem.force(kind, x, z, 600); } catch (RuntimeException e) { ok = false; System.out.println("    no weather called " + kind + ": " + e.getMessage()); }
+            g.controller.camPitch = .5f; g.controller.camYaw = 2.2f; t.frames(90); t.shot("sky-" + kind.replace(" ", ""));
+            ok &= kind.equals("Sunny") || Math.abs(g.timeSystem.weather.overcast - cloud) + Math.abs(g.timeSystem.weather.fog - fog) > .05f;
+            t.need(kind + " is up", ok);
+        }
+    }
+
     static void clothingEconomy() {
         t.section("Clothing: catalog, prices, tills and vans");
         Wardrobe w = c.wardrobe;
@@ -22,7 +36,7 @@ final class CityChecksClothes {
         t.need("176 garments, own id, own name, priced inside their tier (" + bad + ")", w.catalog.size() == 176 && bad.isEmpty());
         var ids = new HashSet<Integer>(); boolean match = true;
         for (var s : w.shop.values()) match &= ids.add(s.line.id()) && s.price == s.line.price() && s.name.equals(s.line.name()) && s.qty >= 0 && s.qty <= 5;
-        t.need("the " + w.shop.size() + " on sale are all in it, once each, at sticker", match && w.shop.size() == 54);
+        t.need("the " + w.shop.size() + " on sale are all in it, once each, at sticker", match && w.shop.size() == 176);
         for (var e : Map.of("tee_white", 18L, "shorts_navy", 17L, "suit_vest", 495L, "pinstripe_jacket_navy", 420L, "loafers_black", 99L, "gold_chain", 225L, "bandana", 10L, "shades", 29L).entrySet())
             t.need(w.shop.get(e.getKey()).name + " $" + w.shop.get(e.getKey()).price, w.shop.get(e.getKey()).price == e.getValue());
         // off the boat with a hundred and nothing on
@@ -66,6 +80,24 @@ final class CityChecksClothes {
         CityChecks004.standIn("clothing", "counter"); use("clothing/Shop counter"); t.frames(20);
         if (g.ui.screen instanceof dark.ui.ClothesScreen cs) { cs.selected = "buy:suit_vest"; t.frames(10); t.shot("clothes-shop"); }
         close();
+        // the whole rail on a body, one after another
+        String[][] fits = {{"hula_camp", "camo_cargo", "strap_sandals", "straw_sunhat", "retro_round", "woven_cord"}, {"flyy_court", "court_shorts", "flyy_rook_gold", "swaggys_cap", "hurai", "cotton_socks"},
+                {"satin_blouse", "tiger_split", "gold_heel", "leopard_scarf", "cat_eye", "diamond_earrings"}, {"ruby_crystal", "court_heel", "sovereign_chain", "gold_charm"}, {"rust_slim", "painter_jeans", "worn_boots_brown", "biker_distressed", "hockey_mask"},
+                {"silk_cuban", "relaxed_walnut", "horsebit_brown", "walnut_blazer", "navigators", "gold_analog"}, {"stripe_crop", "cargo_mini", "platform_boots", "neon_cap", "body_chain"}, {"clokked_hoodie", "swaggys_track", "forest_runners", "gingham_bucket", "nore_skull"}};
+        for (int k = 0; k < fits.length; k++) {
+            for (String slot : Wardrobe.SLOTS) w.remove(slot);
+            boolean on = true;
+            for (String sku : fits[k]) { var s = w.shop.get(sku); var gm = w.add(s.sku, s.name, s.slot, s.index, s.color, "check"); w.wear(gm); on &= gm.worn && g.player.look.apparel.has(rpg.actor.Apparel.named(sku).position()); }
+            t.need("outfit " + (k + 1) + " is on, every piece of it", on);
+            use("clothing/Shop counter"); t.frames(45);
+            if (g.ui.screen instanceof dark.ui.ClothesScreen) t.shot("clothes-fit-" + (k + 1));
+            close();
+        }
+        for (String slot : Wardrobe.SLOTS) w.remove(slot);
+        var slip = w.shop.get("ruby_slip"); var jeans = w.shop.get("painter_jeans");
+        w.wear(w.add(slip.sku, slip.name, slip.slot, slip.index, slip.color, "check")); w.wear(w.add(jeans.sku, jeans.name, jeans.slot, jeans.index, jeans.color, "check"));
+        t.need("no jeans over a dress, and it says why (" + w.clash("painter_jeans", "legs") + ")", w.worn("legs") == null && w.clash("painter_jeans", "legs") != null);
+        w.remove("top");
         for (String sku : new String[]{"worn_tee_white", "worn_track_shorts", "worn_runners"}) { var s = w.shop.get(sku); w.wear(w.add(s.sku, s.name, s.slot, s.index, s.color, "check")); }
         use("clothing/Shop counter"); t.frames(20);
         if (g.ui.screen instanceof dark.ui.ClothesScreen cs) { cs.selected = "buy:worn_runners"; t.frames(10); t.shot("clothes-starter"); }

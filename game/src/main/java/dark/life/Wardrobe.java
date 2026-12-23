@@ -20,7 +20,7 @@ import rpg.actor.Appearance;
  */
 public final class Wardrobe {
     /** The equipment slots a figure is dressed by; "outer" is worn over the top (a jacket, or a ballistic vest). */
-    public static final String[] SLOTS = {"top", "outer", "legs", "shoes", "hat", "mask", "eyes", "neck"};
+    public static final String[] SLOTS = {"top", "outer", "legs", "shoes", "hat", "mask", "eyes", "neck", "socks", "ears", "wrist", "torso", "watch"};
     public static final String[] TATTOO_IDS = {"rose", "anchor", "dragon", "tribal"};
 
     /** One owned garment: what it is, where it is now, how it was come by. */
@@ -156,11 +156,20 @@ public final class Wardrobe {
             st.line = l; st.qty = Math.min((int) Data.lng(d, "qty", 5), most(st));
             shop.put(st.sku, st);
         }
+        // the rest of the catalog. Leslie drew up all of it, the shop only ever had a third of it on the rails
+        for (var a : rpg.actor.Apparel.all()) {
+            if (a.issued() || shop.containsKey(a.sku())) continue;
+            Line l = catalog.get(a.id());
+            if (l == null) throw new IllegalStateException(a.code() + " isn't in the clothing catalog");
+            Stock st = new Stock(a.sku(), l.name, a.slot(), a.index(), a.color(), l.price, 0);
+            st.line = l; st.qty = most(st);
+            shop.put(st.sku, st);
+        }
         salonSupply = (int) Data.lng(Data.obj("salon"), "supply", 12);
         for (Map<String, Object> d : Data.list(Data.root(), "issuedGarments"))
             issuedDefs.put(Data.str(d, "sku", "?"), new Stock(Data.str(d, "sku", "?"), Data.str(d, "name", "?"), Data.str(d, "slot", "top"), (int) Data.lng(d, "index", 0), (int) Data.lng(d, "color", 0), 0, 0));
         // worth what it sells for, so the pawn shop isn't giving a tenner for a waistcoat
-        for (Stock st : shop.values()) dark.item.CityItems.garment(st.sku, st.name, Appearance.color(st.color)).value = (int) st.price;
+        for (Stock st : shop.values()) dark.item.CityItems.garment(st.sku, st.name, rgb(st.sku, st.color)).value = (int) st.price;
         for (Stock st : issuedDefs.values()) dark.item.CityItems.garment(st.sku, st.name, Appearance.color(st.color));
         rpg.objects.Corpse.clothes = new rpg.objects.Corpse.Clothes() {
             @Override public List<String> worn(Rpg gg, rpg.ai.Npc n) { Map<String, Garment> on = people.get(n.id); return on == null ? List.of() : new ArrayList<>(on.keySet()); }
@@ -243,9 +252,27 @@ public final class Wardrobe {
     }
     public boolean owns(String sku) { for (Garment gm : garments) if (gm.sku.equals(sku)) return true; return false; }
 
+    private static java.util.Set<String> old;
+    /** The catalog's drawing of it. The first fifty-odd and the uniforms were painted by hand long before, and stay that way. */
+    private static rpg.actor.Apparel.Style style(String sku) {
+        if (old == null) { var o = new java.util.HashSet<String>(); for (String group : List.of("garments", "issuedGarments")) for (Map<String, Object> d : Data.list(Data.root(), group)) o.add(Data.str(d, "sku", "")); old = o; }
+        return old.contains(sku) ? null : rpg.actor.Apparel.named(sku);
+    }
+    public static int rgb(String sku, int color) { var s = style(sku); return s == null ? Appearance.color(color) : s.rgb(); }
+    /** Why it won't go on over what's already on. Null: it will. */
+    public String clash(String sku, String slot) {
+        var s = style(sku);
+        boolean dress = s != null && s.dress(), goalie = s != null && s.cut() == rpg.actor.Apparel.Cut.GOALIE;
+        if (dress && worn("legs") != null) return "Take off the trousers first";
+        if (slot.equals("legs") && worn("top") != null && style(worn("top").sku) instanceof rpg.actor.Apparel.Style on && on.dress()) return "Take off the dress first";
+        if (goalie && (worn("hat") != null || worn("eyes") != null)) return "Take off the hat and glasses first";
+        if ((slot.equals("hat") || slot.equals("eyes")) && worn("mask") != null && style(worn("mask").sku) instanceof rpg.actor.Apparel.Style on && on.cut() == rpg.actor.Apparel.Cut.GOALIE) return "Take off the mask first";
+        return null;
+    }
+
     /** Puts a garment on (the one in its slot comes off into the collection) and applies the look. */
     public void wear(Garment gm) {
-        if (gm == null) return;
+        if (gm == null || clash(gm.sku, gm.slot) != null) return;
         Garment was = worn(gm.slot);
         if (was != null) was.worn = false;
         gm.worn = true;
@@ -280,6 +307,15 @@ public final class Wardrobe {
         a.hat = on.get("hat") == null ? 0 : Math.max(Appearance.HAT_CAP, on.get("hat").index); a.glasses = on.get("eyes") != null ? 1 : 0; a.neck = on.get("neck") != null ? 1 : 0;
         Garment m = on.get("mask");
         if (m != null) { a.mask = Math.max(Appearance.MASK_BALACLAVA, m.index); a.maskColor = m.color; } else a.mask = 0;
+        List<rpg.actor.Apparel.Style> fit = new ArrayList<>();
+        boolean dress = t != null && style(t.sku) instanceof rpg.actor.Apparel.Style d && d.dress(), goalie = m != null && style(m.sku) instanceof rpg.actor.Apparel.Style k && k.cut() == rpg.actor.Apparel.Cut.GOALIE;
+        if (dress) { a.bottom = 0; a.bare |= Appearance.BARE_LEGS; }
+        if (goalie) a.hat = a.glasses = 0;
+        for (Garment gm : on.values()) {
+            var st = style(gm.sku);
+            if (st != null && !(dress && gm.slot.equals("legs")) && !(goalie && (gm.slot.equals("hat") || gm.slot.equals("eyes")))) fit.add(st);
+        }
+        a.apparel = rpg.actor.Apparel.Fit.of(fit);
         a.clamp();
     }
 
@@ -434,6 +470,7 @@ public final class Wardrobe {
         if (s == null) return "Not sold here";
         if (s.qty <= 0) return s.name + " is sold out.";
         if (!clothingStaffed()) return "Nobody serving";
+        if (andWear && clash(sku, s.slot) instanceof String why) return why;
         var out = city.money.retail(city.me, salonAccount, s.price, s.name, city.ledger.newEvent());
         if (!out.ok()) return out.message();
         s.qty--;

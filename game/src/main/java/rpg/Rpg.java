@@ -307,7 +307,7 @@ public final class Rpg implements GameModule {
         var calendar = state.cal();
         if (calendar.mode() == astratto.time.Calendar.Mode.DISTANCE) {
             if (Float.isFinite(travelX)) calendar.travelled(Math.hypot(player.x - travelX, player.z - travelZ));
-        } else calendar.tick(dt * cfg.minutesPerSecond);
+        } else calendar.tick(dt * cfg.minutesPerSecond * even(calendar));
         travelX = player.x; travelZ = player.z;
         state.minutes = calendar.totalMinutes();
         if (weatherSystem == null) weatherSystem = new rpg.world.WeatherSystem(this);
@@ -423,12 +423,6 @@ public final class Rpg implements GameModule {
 
     // ------------------------------------------------------------------ the score
 
-    /** Someone (a person or an animal) fighting the player within a distance. */
-    private boolean combatNear(float within) {
-        for (Npc n : npcs) if (n.alive && n.loaded && n.goal == rpg.ai.Brain.Goal.FIGHT && n.fightTarget == player.id && n.distTo(player) < within) return true;
-        if (animals != null) for (rpg.animal.Animal a : animals.all()) if (a.alive && a.loaded && (a.goal == rpg.animal.Animal.Goal.DEFEND || a.goal == rpg.animal.Animal.Goal.HUNT) && (a.other == player.id || a.threat == player.id) && a.distTo(player) < within) return true;
-        return false;
-    }
 
     // ------------------------------------------------------------------ queries
     /**
@@ -479,14 +473,6 @@ public final class Rpg implements GameModule {
         if(id==0 || name==null || name.isBlank())return;
         rememberedNames.put(id,name);
         while(rememberedNames.size()>2048)rememberedNames.remove(rememberedNames.keySet().iterator().next());
-    }
-    /** (0.4.7) "Mara's" for whoever holds an id now (their first name), else the fallback's: labels follow the live person. */
-    public String possessive(long id, String fallback) {
-        Actor actor = actor(id);
-        String n = actor == null || actor.name == null || actor.name.isBlank() ? fallback : actor.name;
-        String[] w = n.split(" ");
-        n = w.length > 1 && java.util.Set.of("Sir", "Lady", "Father", "Mother", "Brother", "Sister", "King", "Queen", "Duke", "Duchess", "Baron", "Baroness", "Lord", "Dame").contains(w[0]) ? n : w[0];
-        return n + (n.endsWith("s") ? "'" : "'s");
     }
     public String nameOf(long id) {
         if(id==0)return "nobody";
@@ -652,7 +638,9 @@ public final class Rpg implements GameModule {
 
     private float travelX = Float.NaN, travelZ;
     /** Game minutes passing per real second now (the Weekly System's rate at this hour, times the configured speed). */
-    public double minuteRate() { return state.cal().minutesPerSecond() * cfg.minutesPerSecond; }
+    public double minuteRate() { return state.cal().minutesPerSecond() * cfg.minutesPerSecond * even(state.cal()); }
+    /** Irons out the calendar's slow noons, if we want them ironed. */
+    private double even(astratto.time.Calendar c) { return cfg.steadyClock ? astratto.time.Calendar.msPerMinute(c.hourOfDay()) / astratto.time.Calendar.BASE_MS_PER_MINUTE : 1; }
 
     /** Skips game time (waiting, sentences, the debug clock): the catch-up coordinator. */
     public void advanceTime(double minutes, String why) {

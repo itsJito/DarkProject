@@ -2,6 +2,7 @@
   "build": "0.0.2.1",
   "author": "Shadow",
   "map": "PARADISO",
+  "version": "3.1",
   "revision": "7af3b9e1e5a1a9be3a89971a5987872ff8969600",
   "vector_m2": 10000000.000000002,
   "inherited_1m_mask_m2": 10000042,
@@ -18,7 +19,117 @@
     "RS": "Octavia",
     "SU": "Suerte"
   },
+  "city_polygons": {
+    "PC": {
+      "area_m2": 1097233.957800536,
+      "bounds_EN": [
+        -877.5251679313133,
+        -1674.5358976101104,
+        900.0,
+        -970.0
+      ],
+      "population": 170
+    },
+    "VT": {
+      "area_m2": 806120.0,
+      "bounds_EN": [
+        1030.0,
+        -560.0,
+        1780.0,
+        700.0
+      ],
+      "population": 140
+    },
+    "RS": {
+      "area_m2": 569178.75,
+      "bounds_EN": [
+        -1000.0,
+        930.0,
+        100.0,
+        1655.0
+      ],
+      "population": 105
+    },
+    "SU": {
+      "area_m2": 373400.0,
+      "bounds_EN": [
+        -1770.0,
+        -660.0,
+        -1200.0,
+        0.0
+      ],
+      "population": 85
+    }
+  },
+  "total_city_m2": 2845932.707800536,
+  "city_coverage_pct": 28.459327078005355,
   "district_count": 16,
+  "districts": {
+    "PC-D1": {
+      "measured_m2": 286469.49280487804,
+      "gdd_m2": 286469
+    },
+    "PC-D2": {
+      "measured_m2": 278704.05172413785,
+      "gdd_m2": 278704
+    },
+    "PC-D3": {
+      "measured_m2": 377237.87464046024,
+      "gdd_m2": 377238
+    },
+    "PC-D4": {
+      "measured_m2": 154822.5386310597,
+      "gdd_m2": 154822
+    },
+    "VT-D1": {
+      "measured_m2": 375000.0,
+      "gdd_m2": 375000
+    },
+    "VT-D2": {
+      "measured_m2": 68020.0,
+      "gdd_m2": 68020
+    },
+    "VT-D3": {
+      "measured_m2": 74480.0,
+      "gdd_m2": 74480
+    },
+    "VT-D4": {
+      "measured_m2": 288620.0,
+      "gdd_m2": 288620
+    },
+    "RS-D1": {
+      "measured_m2": 111043.26462987855,
+      "gdd_m2": 111043
+    },
+    "RS-D2": {
+      "measured_m2": 289645.82492236025,
+      "gdd_m2": 289646
+    },
+    "RS-D3": {
+      "measured_m2": 82905.9104477612,
+      "gdd_m2": 82906
+    },
+    "RS-D4": {
+      "measured_m2": 85583.75000000001,
+      "gdd_m2": 85584
+    },
+    "SU-D1": {
+      "measured_m2": 145140.0,
+      "gdd_m2": 145140
+    },
+    "SU-D2": {
+      "measured_m2": 62000.0,
+      "gdd_m2": 62000
+    },
+    "SU-D3": {
+      "measured_m2": 23760.0,
+      "gdd_m2": 23760
+    },
+    "SU-D4": {
+      "measured_m2": 142500.0,
+      "gdd_m2": 142500
+    }
+  },
   "county_overlap_m2": 0.0,
   "county_difference_m2": 5.820766091346741e-11,
   "peak_ENH_m": [
@@ -30,6 +141,7 @@
   "lake_perimeter_m": 2822.971707089852,
   "lake_H_m": 65,
   "max_printed_axis_difference_m": 0.0004938499150739517,
+  "max_district_axis_difference_m": 0.05000000000006821,
   "waterways": {
     "Crown River": {
       "stations": 4,

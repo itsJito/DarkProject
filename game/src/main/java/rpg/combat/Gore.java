@@ -63,6 +63,8 @@ public final class Gore {
         double nextDrip;
         /** An opened artery: it spurts in time with the heart until then (a severed limb, a deep cut to the neck). */
         public double spurtUntil = -1;
+        /** When they last took a round in the leg. */
+        public double legAt = -99;
         double nextSpurt;
         /** The beat going out of it now: until when, how hard, and which way. */
         double jetUntil = -1; float jet, jetX, jetZ;
@@ -269,7 +271,8 @@ public final class Gore {
         private float priorRadius;
         public float radius(double now) {
             float target=.48f*(float)Math.sqrt(Math.max(0,size));
-            float spread=(float)(1-Math.exp(-Math.max(0,now-wetAt)*2.6));
+            // a drop goes splat, a litre takes its time. real seconds: thick, slow and coming for your shoes
+            float spread=(float)(1-Math.exp(-Math.max(0,now-wetAt)*2.6/(1+9*Math.max(0,size))));
             return priorRadius+(target-priorRadius)*spread;
         }
         void feed(float amount,double now) {
@@ -328,7 +331,14 @@ public final class Gore {
     /** How far past the tearing threshold a blast or charge must go before the part is destroyed, not detached. */
     public static final float OBLITERATE_HEAD = 0.3f, OBLITERATE_LIMB = 0.5f;
 
-    public Gore(Rpg g) { this.g = g; }
+    public Gore(Rpg g) { this.g = g; flow = new BloodFlow(g); }
+    /** Where the blood on the floors actually is. */
+    public final BloodFlow flow;
+    /** Some of a pool going over an edge. */
+    void over(float x, float y, float z, float size, long source, long culprit) {
+        if (g.fx != null) g.fx.drip(x, y, z);
+        deposit(x, y, z, size, source, culprit, true);
+    }
     /** The tear of the blow being resolved (set by the combat system around onHit): shotguns close up and blasts tear parts off. */
     public float tear;
 
@@ -406,6 +416,7 @@ public final class Gore {
         w.hurt[part.ordinal()] += share;
         w.last = part;
         if (a != null) w.by = a.id;
+        if ((part == Part.LEG_R || part == Part.LEG_L) && type == DamageType.PIERCE && share >= .25f && !animal) w.legAt = g.time;
         float bleedy = switch (type) { case SLASH -> 1.2f; case PIERCE -> 1.0f; case BLUNT -> 0.25f; default -> 0f; };
         if (bleedy <= 0) return;
         // the hole's the size of the bullet, not of whatever health they had left for it to take
@@ -677,7 +688,7 @@ public final class Gore {
         float y = top + 1;
         if(size<=0) return;
         if(inFlight && height>y+.04f && falling.size()<384) {
-            double flight=(Math.sqrt(.16+19.62*(height-y))-.4)/9.81;
+            double flight=(Math.sqrt(.16+44*(height-y))-.4)/22;   // lands when the drop you saw lands
             falling.add(new Fall(g.time+flight,x,y,z,size,source,culprit));
             return;
         }
@@ -689,6 +700,8 @@ public final class Gore {
             double distance=Math.hypot(e.x-x,e.z-z);
             if(distance<range && distance<.19+e.radius(g.time)) { nearest=e; range=distance; }
         }
+        // one drop's a splat, it takes a few in the same place to make a puddle
+        if(nearest!=null || size>=.12f) flow.pour(x,y,z,size,source,culprit);
         if(nearest!=null) { nearest.feed(size,g.time); return; }
         stain(x,y,z,0,1,0,Math.min(.42f,size));
         evidence(Kind.BLOOD, x, y, z, size, source, culprit);
@@ -891,6 +904,9 @@ public final class Gore {
         v.cs.blocking = false;
     }
 
+    /** Jon: a round through the leg and you're staying down there a while. Nobody shot in the thigh is up and strolling in five seconds. */
+    public boolean legShot(Npc n) { Wounds w = wounds.get(n.id); return w != null && g.time - w.legAt < 18 + Math.floorMod(n.id, 14L); }
+
     /** Whether a body can walk (a leg lost: it cannot; one badly hurt: it limps). Movement speed share. */
     public float legs(Actor a) {
         Wounds w = wounds.get(a.id);
@@ -973,6 +989,7 @@ public final class Gore {
             falling.remove(i);
             deposit(drop.x,drop.y,drop.z,drop.volume,drop.source,drop.culprit);
         }
+        flow.update(dt);
         water.advance(dt,g.fluids == null ? null : g.fluids.field);
         slipCheck();
         // fresh blood on bodies runs down them for a few seconds before it dries
@@ -1055,6 +1072,7 @@ public final class Gore {
             if (e.kind != Kind.BLOOD || g.vox.skyLight((int) Math.floor(e.x), (int) Math.floor(e.y + 0.5f), (int) Math.floor(e.z)) <= 0.7f) continue;
             float was = e.size;
             e.size -= 2 * rain * POOL_WASH;
+            flow.thin(e.x, e.y, e.z, e.radius(g.time), Math.max(0, e.size / was));
             if (e.size < WASHED_OUT && was >= WASHED_OUT || e.size <= 0.01f) it.remove();
         }
         // bodies are evidence while they lie there; evidence goes when what it was is gone (a day for blood)
@@ -1390,6 +1408,7 @@ public final class Gore {
             // more of one incident - another stain, a
             // part, the body itself - only freshens the search already under way, and a scene already searched is not
             // searched again for a while: the officer goes back to work
+            if (g.city != null && g.city.raids.ours(e.source)) return;   // that's one of their own, not "one on the floor"
             if (n.hunt != null && n.hunt.target == 0 && n.hunt.source == e.source) { n.hunt.clue(e.x, e.z, 0, 0, Math.max(n.hunt.clueAt, e.at)); return; }
             Double searched = scenesSearched.get(n.id * 31 + e.source);
             if (searched != null && g.time - searched < SCENE_SEARCHED) return;
@@ -1413,7 +1432,7 @@ public final class Gore {
             float grave = severity(e);
             // "every unit" means several dead, not one bad scene
             boolean mass = bodiesNear(e) >= dark.life.Ems.MASS, called = mass && massCalled(e);
-            g.ai.say(n, raiding(n) ? onRaid(n, e) : called ? ANOTHER[(int) Math.floorMod(n.id * 7 + e.source, (long) ANOTHER.length)] : mass ? "Multiple casualties! I need every unit here, now!" : e.kind == Kind.BODY ? "Someone's been killed here!" : e.kind == Kind.LIMB ? "Jesus... what happened here?" : "Blood. Fresh.");
+            if (!raiding(n) || e.kind == Kind.BODY || g.city.raids.once(e.kind.name())) g.ai.say(n, raiding(n) ? onRaid(n, e) : called ? ANOTHER[(int) Math.floorMod(n.id * 7 + e.source, (long) ANOTHER.length)] : mass ? "Multiple casualties! I need every unit here, now!" : e.kind == Kind.BODY ? "Someone's been killed here!" : e.kind == Kind.LIMB ? "Jesus... what happened here?" : "Blood. Fresh.");
             g.state.commit("SceneSeverity", n.id, e.source, jur, 0, String.format("%.2f", grave));
             // a body brings the rest of the force; a grave scene brings it from further off
             float call = called ? 0 : mass ? 90 : grave >= 0.45f ? 60 : 40;
@@ -1502,6 +1521,7 @@ public final class Gore {
 
     public void clear() {
         water.load(List.of());
+        flow.clear();
         for (Limb l : limbs) g.game.commands().release(l.body);
         for (Chunk k : chunks) g.game.commands().release(k.body);
         chunks.clear();

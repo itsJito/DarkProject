@@ -360,6 +360,7 @@ public final class SaveSystem {
         g.invariants.load(Json.obj(root, "invariants"));
         if (root.get("city") instanceof Map) g.city.load(Json.obj(root, "city"));
         g.city.life.onlookers.forget(); g.city.life.motives.forget(); g.city.life.drives.forget(); g.city.life.space.forget(); g.city.life.wary.forget();
+        if (root.get("city") instanceof Map) g.city.population.makeRoom(root);
         g.city.repopulate();
         g.ai.syncAbstractClock();
         g.mapDirty = true;

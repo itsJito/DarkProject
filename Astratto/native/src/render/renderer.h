@@ -89,6 +89,17 @@ private:
     };
     std::unordered_map<uint32_t, Surface> surfaces_;
     astratto_rcmd_surfaces fields_{};
+    // Regional atmosphere is transient. Only the noise and uploaded field textures survive a frame.
+    astratto_rcmd_climate climate_{};
+    Program climateFog_, cloudNoiseCs_, cloudShadowCs_;
+    gl::GLuint climateMap_ = 0, climateTerrain_ = 0, climateRoof_ = 0, cloudNoise_ = 0, cloudShadow_ = 0;
+    uint32_t climateWidth_ = 0, climateDepth_ = 0, roofSpan_ = 0;
+    std::vector<uint8_t> climatePixels_, climateRoofPixels_;
+    bool readClimate(const uint8_t* data, uint32_t bytes);
+    bool climatePrograms();
+    void climateUniforms(Program& p);
+    void climateShadows();
+    void drawClimate();
     std::vector<const Surface*> solidSurfaces_, waterSurfaces_;
     Program surfaceG_, surfaceS_, surfaceWater_;
     bool surfacePrograms();

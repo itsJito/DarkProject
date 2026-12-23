@@ -75,13 +75,13 @@ final class CityChecks004 {
         var officer=npc("officer");
         t.need("both counters offer a two-dollar donut",shop.line("donut").price==2 && diner.line("donut").price==2);
         t.need("discount applies to diner coffee and meals only for officers",
-                c.stores.quote(diner,officer.id,diner.line("coffee"),1)==3 &&
+                c.stores.quote(diner,officer.id,diner.line("coffee"),1)==4 &&
                 c.stores.quote(diner,officer.id,diner.line("burger"),1)==10 &&
-                c.stores.quote(diner,c.me,diner.line("coffee"),1)==4 &&
-                c.stores.quote(shop,officer.id,shop.line("coffee"),1)==4);
+                c.stores.quote(diner,c.me,diner.line("coffee"),1)==5 &&
+                c.stores.quote(shop,officer.id,shop.line("coffee"),1)==5);
         long cash=c.money.pocketOf(officer.id), sales=diner.revenue;
         t.need("officer pricing reaches the ledger and receipts",c.stores.npcBuy(diner,officer.id,"coffee",1)==null
-                && c.money.pocketOf(officer.id)==cash-3 && diner.revenue==sales+3 && c.ledger.reconcile()==null);
+                && c.money.pocketOf(officer.id)==cash-4 && diner.revenue==sales+4 && c.ledger.reconcile()==null);
         officer.hunger=0.7f; officer.hp=officer.maxHp()-2;
         officer.nextThink=0;
         t.run(3);

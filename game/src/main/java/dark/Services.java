@@ -37,41 +37,49 @@ public final class Services {
     public Services(Rpg g, City city) { this.g = g; this.city = city; }
 
     // ------------------------------------------------------------------ binding
-    record Svc(String label, java.util.function.Supplier<String> refusal, Runnable open) implements Furniture.Service {
+    record Svc(String label, java.util.function.Supplier<String> refusal, Runnable open, boolean solo) implements Furniture.Service {
+        @Override public boolean alone(Furniture f, String action) { return solo; }
         @Override public List<Option> options(Rpg g, Actor a, Furniture f) {
             if (a != g.player) return List.of();
-            String why = refusal == null ? null : refusal.get();
+            String why = why(g, f);
             return List.of(Option.when(why == null, "svc", label, 12, why, g.cfg.interactRange + 0.4f));
         }
         @Override public Result perform(Rpg g, Actor a, Furniture f, String action, long req) {
             if (!action.equals("svc")) return null;
-            String why = refusal == null ? null : refusal.get();
+            String why = why(g, f);
             if (why != null) return Result.no(why);
-            g.city.smart.work(f, open);
+            // asked again once the hands get there: the clerk can walk out, or the lot can get shot to bits, in between
+            g.city.smart.work(f, () -> { String no = why(g, f); if (no != null) g.city.notices.refuse(no); else open.run(); });
             return Result.ok();
         }
+        private String why(Rpg g, Furniture f) { return g.city.smart.wrecked(f) ? "Broken" : refusal == null ? null : refusal.get(); }
     }
     void bind(String key, String label, java.util.function.Supplier<String> refusal, Runnable open) {
         Furniture f = CityFixtures.FURNITURE.get(key);
-        if (f != null) f.service = new Svc(label, refusal, open);
+        if (f != null) f.service = new Svc(label, refusal, open, false);
+    }
+    /** Room for one: machines, lockers, a chair. Counters aren't, you talk over those. */
+    private void solo(String key, String label, java.util.function.Supplier<String> refusal, Runnable open) {
+        Furniture f = CityFixtures.FURNITURE.get(key);
+        if (f != null) f.service = new Svc(label, refusal, open, true);
     }
 
     public void bind() {
-        bind("plaza/ATM", "Bank", null, this::atm);
-        bind("store/ATM", "Bank", null, this::atm);
+        solo("plaza/ATM", "Bank", null, this::atm);
+        solo("store/ATM", "Bank", null, this::atm);
         bind("bank/Bank counter", "Bank", this::noTeller, this::bank);
         bind("plaza/Notice board", "Read", null, this::noticeBoard);
         bind("store/Store counter", "Shop", () -> staffedOr("store"), () -> shop("store"));
         bind("diner/Diner counter", "Order", () -> staffedOr("diner"), () -> shop("diner"));
         // the shelves can be pocketed from, the till emptied: real store losses, seen or not (A04, A12)
-        for (var e : CityFixtures.FURNITURE.entrySet()) if (e.getKey().startsWith("store/Store shelves")) e.getValue().service = new Svc("Steal", () -> city.stores.get("store").stock("sandwich") + city.stores.get("store").stock("soda") > 0 ? null : "The shelf is bare.", () -> shoplift("store"));
+        for (var e : CityFixtures.FURNITURE.entrySet()) if (e.getKey().startsWith("store/Store shelves")) e.getValue().service = new Svc("Steal", () -> city.stores.get("store").stock("sandwich") + city.stores.get("store").stock("soda") > 0 ? null : "The shelf is bare.", () -> shoplift("store"), false);
         Furniture till = CityFixtures.FURNITURE.get("store/Store counter");
         if (till != null) till.service = new Register(till.service, "store");
         bind("gunstore/Gun counter", "Shop", () -> staffedOr("gunstore"), this::gunCounter);
-        bind("gunstore/Gunstore lockers", "Open", null, () -> gunLocker(city.loadout.gunstoreLocker(), "Gunstore Locker"));
+        solo("gunstore/Gunstore lockers", "Open", null, () -> gunLocker(city.loadout.gunstoreLocker(), "Gunstore Locker"));
         bind("clothing/Shop counter", "Shop", () -> city.wardrobe.clothingStaffed() ? null : "Nobody serving", () -> clothes(false));
-        bind("clothing/Fitting room mirror", "Try on", null, () -> wardrobeMenu(true));
-        bind("clothing/Salon chair", "Haircut", () -> city.wardrobe.clothingStaffed() ? null : "The stylist isn't in.", this::salon);
+        solo("clothing/Fitting room mirror", "Try on", null, () -> wardrobeMenu(true));
+        solo("clothing/Salon chair", "Haircut", () -> city.wardrobe.clothingStaffed() ? null : "The stylist isn't in.", this::salon);
         bind("clothing/Tattoo counter", "Tattoos", () -> city.wardrobe.clothingStaffed() ? null : "The artist isn't in.", this::tattoos);
         bind("hospital/Medical supply cabinet", "Check", null, () -> say("Medical supplies", "Trauma kits in stock: " + city.stores.get("clinic").stock("trauma_kit") + ". Only medical responders on a call take them."));
         bind("police/Front desk", "Talk", null, () -> frontDesk(DevCity.CITY, "officer"));
@@ -89,9 +97,9 @@ public final class Services {
         bind("union/Reception desk", "Talk", () -> city.roles.has(city.me, Roles.Role.UNION) ? null : "Members' business. Ask the steward about joining.", this::unionDesk);
         bind("union/Notice board", "Read", null, this::unionBoard);
         for (Leases.Unit u : city.leases.units.values()) {
-            if (u.wardrobe != null) u.wardrobe.service = new Svc("Change", () -> access(u), () -> homeMenu(u));
+            if (u.wardrobe != null) u.wardrobe.service = new Svc("Change", () -> access(u), () -> homeMenu(u), true);
             Furniture locker = CityFixtures.FURNITURE.get(u.id + "/Storage locker");
-            if (locker != null) locker.service = new Svc("Open", () -> access(u), () -> unitLocker(u));
+            if (locker != null) locker.service = new Svc("Open", () -> access(u), () -> unitLocker(u), true);
             if (u.bed != null) u.bed.service = new BedSvc(u);
         }
         doorAccess();
@@ -101,6 +109,7 @@ public final class Services {
         final Furniture.Service shop;
         final String id;
         Register(Furniture.Service shop, String id) { this.shop = shop; this.id = id; }
+        @Override public boolean alone(Furniture f, String action) { return shop.alone(f, action); }
 
         boolean focused(Furniture f) {
             float w = f.facing % 2 == 0 ? f.width() : f.depth();
@@ -696,7 +705,7 @@ public final class Services {
     }
     void orderMenu(Stores.Store s) {
         Dialog d = new Dialog("Order stock", "Cost from the warehouse; delivery in about an hour and a half of game time. Business account $" + city.ledger.balance(s.account) + ".");
-        for (var l : s.lines.values()) d.choice("Order 6 " + l.name() + " ($" + l.cost * 6 + ")", () -> { String why = city.stores.order(s, l.sku, 6, g.state.minutes); result(why, "Ordered. It will be delivered to the storefront."); orderMenu(s); });
+        for (var l : s.lines.values()) d.choice("Order 6 " + l.name() + " ($" + dark.econ.Stores.cost(l, 6) + ")", () -> { String why = city.stores.order(s, l.sku, 6, g.state.minutes); result(why, "Ordered. It will be delivered to the storefront."); orderMenu(s); });
         d.choice("Back", this::storefront);
         open(d);
     }
@@ -974,8 +983,8 @@ public final class Services {
         city.contracts.talk(d, n);
         // what they sell
         switch (r == null ? "" : r.key) {
-            case "manager", "employee" -> { d.choice("Buy", () -> shop("store")); d.choice("Phones", this::electronics); d.choice("Sell", this::pawnCounter); if (!city.pawn.shelf.isEmpty()) d.choice("Used goods", this::usedShelf); }
-            case "cook" -> d.choice("Order food", () -> shop("diner"));
+            case "manager", "employee", "employee2", "employee3" -> { d.choice("Buy", () -> shop("store")); d.choice("Phones", this::electronics); d.choice("Sell", this::pawnCounter); if (!city.pawn.shelf.isEmpty()) d.choice("Used goods", this::usedShelf); }
+            case "cook", "cook2", "cook3", "cook4" -> d.choice("Order food", () -> shop("diner"));
             case "gunClerk" -> d.choice("Guns", this::gunCounter);
             case "jeweler" -> d.choice("Jewelry", this::jewelry);
             case "stylist" -> { d.choice("Clothes", () -> clothes(false)); d.choice("Haircut", this::salon); d.choice("Tattoos", this::tattoos); }

@@ -128,7 +128,6 @@ public final class Enforcement {
         /** What the rest of them looked like at the time: skin, build, hair, shoes. A haircut afterwards doesn't rewrite history. */
         final Map<Long, Map<String, String>> seen = new LinkedHashMap<>();
         Incident(long id, double minutes, int district, String kind, int severity, long truth, float x, float z) { this.id = id; this.minutes = minutes; this.district = district; this.kind = kind; this.severity = severity; this.truth = truth; this.x = x; this.z = z; }
-        public long truthForDebug() { return truth; }
     }
     public static final class Obligation {
         public final long id, incident, suspect; public final String kind; public final long amount; public long paid; public String status = "OUTSTANDING";

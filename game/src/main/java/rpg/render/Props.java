@@ -401,6 +401,10 @@ public final class Props {
         lettering.rgb(0, -0.603f, -0.55f, width - 0.38f, 0.026f, 0.075f, 0xFFE6BC);
         raisedText(lettering, sign.name().toUpperCase(java.util.Locale.ROOT), 0, 0, -0.19f, width - 0.78f,
                 0.036f, 0.075f, 0xFFF3D9);
+        if (sign.hours() != null) {
+            frame.rgb(0, -0.79f, -0.62f, 2.3f, 0.32f, 0.05f, 0x252F31);
+            raisedText(lettering, sign.hours(), 0, -0.79f, -0.655f, 2.1f, 0.015f, 0.02f, 0xFFF3D9);
+        }
         return new Layer[]{new Layer(frame, 0.65f, 0.12f, 0), new Layer(lettering, 0.46f, 0, 0.34f)};
     }
 

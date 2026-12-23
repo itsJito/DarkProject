@@ -25,7 +25,8 @@ public final class Scenarios {
         final DevCity.Place place;
         final Scene scene;
         String slot;
-        double deadline, arrived=-1, last;
+        double deadline, arrived=-1, last, waiting=-1;
+        float[] aside;
         Npc partner;
         Exchange exchange;
         Huddle huddle;
@@ -285,8 +286,11 @@ public final class Scenarios {
     private float startX,startZ;
 
     public boolean available(Furniture f,Actor user) {
-        if (f.sitter!=0 && f.sitter!=user.id || f==playerFixture) return false;
-        for(var entry:visits.entrySet()) if(entry.getValue().fixture==f && entry.getKey()!=user) return false;
+        if (f.sitter!=0 && f.sitter!=user.id || user instanceof Npc n && g.ai.brain().seating.refused(n,f)) return false;
+        boolean player=user==g.player;
+        if(!player && (f==playerFixture || g.city.smart.holds(f))) return false;
+        // Jim: hands on it beats having your eye on it. Somebody still walking over loses it to the player, and only to him
+        for(var entry:visits.entrySet()) if(entry.getValue().fixture==f && entry.getKey()!=user && (!player || entry.getValue().arrived>=0)) return false;
         return true;
     }
 
@@ -317,7 +321,7 @@ public final class Scenarios {
         playerFixture=null;
         nextInspection=0;
         for(Npc n:visits.keySet()) { n.phoneUp=0; n.leisure=Leisure.NONE; n.leisureBlend=0; }
-        visits.clear();
+        visits.clear(); sick.clear();
         asked.clear();
         nextHuddle.clear();
     }
@@ -345,11 +349,13 @@ public final class Scenarios {
             Npc n=e.getKey();
             Visit v=e.getValue();
             if(!n.alive || !n.loaded || n.routine==null || n.goal!=Brain.Goal.CITY || g.time-v.last>1.5
+                    || n.ragdoll!=0 || n.restraint!=0 || g.law.inCustody(n)
                     || wet(v.place)!=(v.scene==Scene.SHELTER) || n.fightTarget!=0
-                    || v.fixture!=null && (!v.use.still(v.fixture) || g.wreckage.damaged(v.fixture) || !available(v.fixture,n) || n.duty!=null)
+                    || v.fixture!=null && (!v.use.still(v.fixture) || g.wreckage.damaged(v.fixture) || !available(v.fixture,n) && !beaten(v) || n.duty!=null)
                     || v.activity==Leisure.SUNBATHE && !sunny()) {
                 // Departing visitors may already have lost their routine.
                 if(n.routine!=null) n.routine.beatUntil=-1;
+                if(v.fixture!=null) n.letGo(g.time);   // cuffed with his arm still in the vending machine, brilliant
                 it.remove();
                 v=null;
             }
@@ -393,11 +399,63 @@ public final class Scenarios {
         return v;
     }
 
-    private Visit fixture(Npc n,DevCity.Place p) {
+    /** The player got there first. Only things you use in turn: a seat's just taken. */
+    private boolean beaten(Visit v) { return v.fixture!=null && v.fixture.service!=null && g.city.smart.holds(v.fixture); }
+    public boolean waiting(Npc n) { Visit v=visits.get(n); return v!=null && v.waiting>=0; }
+    /** Whoever got sick of waiting, for what, and till when they've had enough of it. */
+    private record Sick(Furniture f,double until) {}
+    private final Map<Npc,Sick> sick=new LinkedHashMap<>();
+    /** Out of the way, eyes on it, and only so much patience. */
+    private boolean queue(Npc n,Visit v) {
+        Routine r=n.routine; Furniture f=v.fixture;
+        if(v.waiting<0) {
+            v.waiting=g.time; v.arrived=-1; v.spoke=false; v.aside=aside(n,f); n.letGo(g.time);
+            if(n.distTo(g.player)<6) g.ai.say(n,g.ai.fresh(n,"I'll wait.","After you, then.","You gonna be long?"));
+        }
+        if(g.time-v.waiting>11+8*g.roll(n.id,r.beats*37L)) {
+            sick.values().removeIf(s->g.time>=s.until);
+            sick.put(n,new Sick(f,g.time+150)); visits.remove(n); r.beat=r.doing=""; r.beatUntil=-1; r.beatX=Float.NaN;
+            if(n.distTo(g.player)<8) g.ai.say(n,g.ai.fresh(n,"Forget it.","I haven't got all day.","Keep it. I'm gone."));
+            return false;
+        }
+        v.deadline=g.time+14;
+        r.beatX=v.aside[0]; r.beatZ=v.aside[2]; r.doing=r.beat="waiting for the "+f.label();
+        if(!life.travel(n,v.aside[0],v.aside[1],v.aside[2],.4f)) return true;
+        g.ai.desire(n,AiSystem.A_HOLD);
+        n.wantYaw=(float)Math.atan2(n.x-f.x,n.z-f.z);
+        return true;
+    }
+    /** Off to one side and a step back, whichever's nearer. Where they are now if there's no room. */
+    private float[] aside(Npc n,Furniture f) {
+        float[] o=f.front(), best={n.x,n.y,n.z}; double least=Double.MAX_VALUE;
+        float out=Math.min(f.width(),f.depth())*.5f+1.9f;
+        for(float side:new float[]{1.1f,-1.1f,2,-2}) {
+            float x=f.x+o[0]*out-o[1]*side, z=f.z+o[1]*out+o[0]*side;
+            if(!g.vox.navigation.validPoint(x,f.floor,z,door->false) || Math.hypot(x-g.player.x,z-g.player.z)<1.2
+                    || g.npcs.stream().anyMatch(q->q!=n && q.alive && q.loaded && Math.hypot(q.x-x,q.z-z)<.8)) continue;
+            double d=Math.hypot(n.x-x,n.z-z); if(d<least) { least=d; best=new float[]{x,f.floor,z}; }
+        }
+        return best;
+    }
+    private Visit fixture(Npc n,DevCity.Place p) { return fixture(n,p,null); }
+    /** Off you go to that one, if you want it and nobody's got it. Same rules as if they'd thought of it themselves. */
+    public boolean send(Npc n,DevCity.Place p,Furniture f) {
+        Visit v=n.routine==null ? null : fixture(n,p,f);
+        if(v==null) return false;
+        take(n,v);
+        return true;
+    }
+    /** Who's got it, and whether they're there yet. Null: nobody. */
+    public Npc user(Furniture f,boolean arrived) {
+        for(var e:visits.entrySet()) if(e.getValue().fixture==f && (!arrived || e.getValue().arrived>=0)) return e.getKey();
+        return null;
+    }
+    private Visit fixture(Npc n,DevCity.Place p,Furniture only) {
         Visit best=null;
         double score=Double.MAX_VALUE;
         for(Furniture f:g.objects.furniture) {
-            if(Math.abs(f.x-n.x)>9 || Math.abs(f.z-n.z)>9) continue;
+            if(only!=null && f!=only || Math.abs(f.x-n.x)>9 || Math.abs(f.z-n.z)>9) continue;
+            Sick s=sick.get(n); if(s!=null && s.f==f && g.time<s.until) continue;
             var use=FixtureActivity.of(g,n,f);
             if(use==null || g.wreckage.damaged(f) || !p.inside(f.x,f.z) || Math.abs(f.floor-n.y)>1 || !available(f,n)) continue;
             double distance=Math.hypot(n.x-f.x,n.z-f.z);
@@ -523,10 +581,12 @@ public final class Scenarios {
             take(n,v);
         }
         v.last=g.time;
-        if(v.fixture!=null && (!v.use.still(v.fixture) || g.wreckage.damaged(v.fixture) || !available(v.fixture,n))) {
+        if(v.fixture!=null && (!v.use.still(v.fixture) || g.wreckage.damaged(v.fixture) || !available(v.fixture,n) && !beaten(v))) {
             visits.remove(n);
             return false;
         }
+        if(beaten(v)) return queue(n,v);
+        if(v.waiting>=0) { v.waiting=-1; v.aside=null; v.deadline=g.time+14; }   // about time
         float[] at=v.approach!=null ? v.approach : p.point(v.slot);
         r.beatX=at[0]; r.beatZ=at[2];
         r.doing=r.beat=switch(v.scene) {
@@ -548,7 +608,7 @@ public final class Scenarios {
             case GROUP -> v.huddle.line<0 ? "joining the others" : "talking with the others";
         };
         if(v.fixture!=null && v.fixture.seat()) {
-            if(!g.ai.brain().seating.sitOn(n,v.fixture)) return true;
+            if(!g.ai.brain().seating.sitOn(n,v.fixture)) return !g.ai.brain().seating.refused(n,v.fixture);
         } else if(!life.travel(n,at[0],at[1],at[2],reach(n,v))) { v.arrived=-1; v.raised=false; return true; }
         g.ai.desire(n,AiSystem.A_HOLD);
         if(v.arrived<0) v.arrived=g.time;

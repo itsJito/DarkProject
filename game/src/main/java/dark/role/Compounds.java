@@ -120,6 +120,10 @@ public final class Compounds {
         public Raids.Raid raid;
         Operation(long id, Site site, Role operator, Activity primary, List<Activity> secondary, double now) { this.id = id; this.site = site; this.operator = operator; this.primary = primary; this.secondary = secondary; opened = now; }
         void note(double now, String s) { history.add(String.format("%.1f %s", now, s)); }
+        /** At the place's own work, and nothing else. */
+        public boolean graft(Npc n) { return n.duty != null && n.duty.incident == id && (n.duty.why.equals(primary.work) || n.duty.why.equals("working the station")); }
+        /** Nothing kicking off, as far as they know or we do. */
+        public boolean quiet(Npc n) { return mood == Mood.ROUTINE && knows(n.id) == Mood.ROUTINE && hit == null; }
         public Mood knows(long who) { return knows.getOrDefault(who, Mood.ROUTINE); }
     }
 
@@ -238,6 +242,8 @@ public final class Compounds {
             if (!subtypes.containsKey(p.subtype)) bad.add(p.id + " is no kind of building");
             if (!bands.containsKey(p.size)) bad.add(p.id + " is no size");
             if (openings(p).size() < 2) bad.add(p.id + " only has one way in");
+            // two chairs behind the clubhouse's back door kept a whole SWAT team outside
+            for (char k : new char[]{'D', 'd'}) for (int[][] r : runs(p, k)) for (int[] c : r) for (int[] o : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) { char at = p.at(c[0] + o[0], c[1] + o[1]); if (Character.isUpperCase(at) && "DLP".indexOf(at) < 0) bad.add(p.id + " has a " + at + " in a doorway at " + (c[0] + o[0]) + "," + (c[1] + o[1])); }
         }
         return bad;
     }
@@ -459,6 +465,8 @@ public final class Compounds {
         int turn = (int) (g.time / 22), k = 0;
         for (Npc n : present(op)) {
             if (op.job != null && op.job.worker == n.id) continue;
+            if (city.grub.running(n.id)) { k++; continue; }   // out getting the dinner in
+            if (n.routine != null && g.time < n.routine.eatingUntil) { k++; continue; }   // Howard: let them finish the sandwich
             // clocked off: whatever he's doing, he can stop. home, or wherever it is they go
             if (n.routine != null && !n.routine.onShift(g.state.hourOfDay())) { if (n.duty != null && mine(n)) { n.duty = null; n.nextThink = 0; } continue; }
             if (n.fightTarget != 0 || n.fearOf != 0 || n.reacting || op.knows(n.id) != Mood.ROUTINE || n.duty != null && !mine(n)) { k++; continue; }

@@ -44,7 +44,7 @@ void main() {
         }
         col = bankApply(col, P, uCam);
     }
-    if (uCoastalField != 0 && zc < 1.0) {
+    if (uCoastalField != 0 && uVolumeOn == 0 && zc < 1.0) {
         // Exponential height haze with a cooler mountain fill. Keep the
         // overhead survey clear by integrating over horizontal distance.
         float horizontal = length(ray.xz);

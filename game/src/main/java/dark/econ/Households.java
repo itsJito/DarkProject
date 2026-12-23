@@ -9,8 +9,8 @@ import rpg.Rpg;
 import rpg.ai.Npc;
 
 /**
- * Everybody else's money. They do their hours, somebody real pays them for it, the landlord takes his cut every week
- * and they blow what's left on dinner and trousers. It all goes from one account to another, so when a till runs dry
+ * Everybody else's money. They do their hours, somebody real pays them for it, the landlord takes his cut every week.
+ * What's left goes over a counter (Trade). It all goes from one account to another, so when a till runs dry
  * somebody goes without.
  */
 public final class Households {
@@ -34,25 +34,21 @@ public final class Households {
     public Households(Rpg g, City city) {
         this.g = g; this.city = city;
         city.ledger.external(OWNERS, "Overheads and owners' share");
+        for (String[] a : FIRMS) { city.ledger.open(a[0], a[1], 0); }
         for (var a : dark.Data.list(dark.Data.root(), "accounts")) floats.put(dark.Data.str(a, "id", ""), dark.Data.lng(a, "start", 0));
     }
 
+    /** Who the rest of the town works for. */
+    private static final String[][] FIRMS = {{"biz:shops", "High street shops"}, {"biz:offices", "Offices"}};
+    private static String firm(Npc n) { return !n.routine.key.startsWith("visitor:") ? null : n.routine.schedule == Routine.Schedule.SHOP ? FIRMS[0][0] : FIRMS[1][0]; }
+    /** Everybody with rent to pay. */
+    private List<Long> tenants() { List<Long> l = new ArrayList<>(Residents.IDS.values()); for (Npc n : city.population.settled()) l.add(n.id); return l; }
     private boolean about(Npc n) { return n.alive && !n.dummy && n.routine != null && !g.law.inCustody(n) && !city.recovery.isDowned(n) && city.ledger.has(Money.checking(n.id)); }
 
     /** Everybody who lives here for keeps: the town, the ambulance crews and the garrison. */
     private List<Npc> people() { List<Npc> l = new ArrayList<>(); for (Npc n : g.npcs) if (about(n) && n.routine.visitor == null) l.add(n); return l; }
     private static boolean soldier(Npc n) { return n.routine.key.startsWith("military:"); }
     private static boolean crew(Roles.Role r) { return r.gang() || r == Roles.Role.YAKUZA; }
-
-    /** Dinner in still has to come from the shop. The army feeds its own. */
-    public void groceries(Npc n) {
-        if (n.id == city.me || n.routine == null || n.routine.visitor != null || soldier(n) || !city.ledger.has(Money.checking(n.id))) return;
-        var s = city.stores.get("store"); Stores.Line food = null;
-        if (s != null) for (var l : s.lines.values()) if (dark.item.CityItems.NUTRITION.getOrDefault(l.sku, 0f) >= .25f && (food == null || l.price < food.price)) food = l;
-        if (food == null || !city.money.retail(n.id, s.account, food.price, "groceries", city.ledger.newEvent()).ok()) { wentWithout++; return; }
-        s.depositCash(food.price); s.sales++; s.revenue += food.price; groceries += food.price;
-        if (city.ledger.transfer(s.account, s.supplier, food.cost, "groceries: wholesale", city.ledger.newEvent())) city.ledger.transfer(s.supplier, "ext:imports", Math.round(food.cost * Stores.IMPORT_SHARE), "outside supplier: groceries", city.ledger.newEvent());
-    }
 
     /** Who turned up this hour. Tills with no trade of their own get the passing kind. */
     public void hourly() {
@@ -62,7 +58,7 @@ public final class Households {
             hours.merge(n.id, 1, Integer::sum); outside(n);
             // there's a machine in the corridor and it's a long bloody shift
             String vend = "vend_" + n.routine.postPlace; var m = city.stores.get(vend);
-            if (m != null && g.roll(n.id + city.elapsed.salt, (long) (g.state.minutes / 60) + 77) < .12) for (var l : m.lines.values()) if (l.qty > 0) { city.stores.npcBuy(m, n.id, l.sku, 1); break; }
+            if (m != null && g.roll(n.id + city.elapsed.salt, (long) (g.state.minutes / 60) + 77) < .12) for (var l : m.lines.values()) if (l.qty > 0) { city.trade.sell(n, vend, l.sku, 1); break; }
         }
     }
     /** Work done for somebody off the island, by the hour somebody was actually there to do it. */
@@ -76,7 +72,14 @@ public final class Households {
     private long commitment(String budget, int day) {
         long t = 0;
         for (Npc n : g.npcs) if (n.alive && !n.dummy && n.routine != null && n.routine.visitor == null && city.ledger.has(Money.checking(n.id)) && (day < 0 || !n.routine.rests(day))) { Pay p = pay(n); if (p != null && p.from.equals(budget)) t += city.roles.unionGross(n.id, p.gross); }
-        return t;
+        return budget.equals(Tax.CIVIC) ? t + 3L * city.military.living() * ration() : t;
+    }
+    /** What a plain dinner costs before anybody makes a penny on it. */
+    private long ration() { var s = city.stores.get("store"); long c = 0; if (s != null) for (var l : s.lines.values()) if (dark.item.CityItems.NUTRITION.getOrDefault(l.sku, 0f) >= .25f && (c == 0 || Stores.cost(l, 1) < c)) c = Stores.cost(l, 1); return c; }
+    /** Howard: the army marches on its stomach, and now it pays for it. Shipped in, so that money's gone. */
+    private void rations() {
+        long due = city.trade.rations * ration();
+        if (due > 0 && city.ledger.transfer(Tax.CIVIC, "ext:imports", due, "the army's food", city.ledger.newEvent())) city.trade.rations = 0;
     }
     /** Once ever: three days of the lot put by, and the first day's money. */
     private void fund() {
@@ -89,7 +92,7 @@ public final class Households {
 
     /** What a day of whatever it is they do is worth. Shop staff on a rota get theirs at the end of the shift. */
     public Pay pay(Npc n) {
-        Routine r = n.routine;
+        Routine r = n.routine; String firm = firm(n); if (firm != null) return new Pay(firm, firm.equals(FIRMS[0][0]) ? Stores.shift("") : dark.Data.lng("population", "officeShift", 165), true, "a day's work");
         if (r.employer != null && city.stores.get(r.employer) != null) return null;
         if (r.employer != null && city.ledger.has("biz:" + r.employer)) return new Pay("biz:" + r.employer, 165, true, "shift wages");   // the salon isn't on the shop list, and nobody noticed they never got paid
         Roles.Role role = city.roles.role(n.id); var m = city.roles.record(n.id, role); int rank = m == null ? 0 : m.rank;
@@ -105,7 +108,7 @@ public final class Households {
         if (t.contains("construction")) return new Pay(Tax.CIVIC, 225, true, "public works");
         if (crew(role)) return new Pay("org:" + role.name().toLowerCase(Locale.ROOT), 60 + 20L * rank, false, "his cut");
         if (role == Roles.Role.MAFIA) {
-            boolean club = CLUB.contains(r.postPlace);
+            boolean club = CLUB.contains(r.postPlace) || !t.contains("waiter");   // the restaurant's their front. It pays its waiters, they pay their own
             long w = t.contains("bartender") ? 155 : t.contains("driver") ? 175 : t.contains("dealer") ? 200 : t.contains("doorman") ? 190 : t.contains("waiter") || t.contains("ma") && rank == 1 ? 150 : 165;
             return new Pay(club ? "org:mafia" : "biz:restaurant", w, true, club ? "club wages" : "restaurant wages");
         }
@@ -127,12 +130,14 @@ public final class Households {
         }
         for (Npc n : on) {
             Pay p = pay(n);
+            // a finished shift's a finished job for somebody off the island, and that pays a bit over the wage
+            if (firm(n) != null) city.ledger.transfer("ext:contracts", firm(n), city.roles.unionGross(n.id, p.gross) + 10, "work for firms off the island", city.ledger.newEvent());
             if (p.taxed) wages += city.money.wage(p.from, n.id, p.gross, city.roles.unionGross(n.id, p.gross), Money.Route.CHECKING, p.what, city.ledger.newEvent()).settled();
             else if (city.money.pay(p.from, n.id, p.gross, Money.Route.CHECKING, p.what, city.ledger.newEvent(), true).ok()) wages += p.gross;
         }
-        hours.clear();
+        hours.clear(); rations();
         appropriate((int) (g.state.minutes / 1440));
-        rent(); spend(); overheads();
+        rent(); overheads();
     }
 
     /** What the crews and the club bring in from people this town never meets. Nobody out there working, nothing in the pot. */
@@ -151,55 +156,21 @@ public final class Households {
         Pay p = pay(n);
         return n.routine.home.startsWith("home_") && (p == null || p.gross >= 150) ? 300 : 180;
     }
+    /** A couple of days' food ($). */
+    private static final long DINNERS = 40;
     /** Rent's weekly, each on their own day. Behind on it, they get chased every night until it's square. */
     private void rent() {
         double now = g.state.minutes;
-        for (long id : Residents.IDS.values()) {
+        for (long id : tenants()) {
             if (!(g.actor(id) instanceof Npc n) || !n.alive || n.routine == null || n.routine.home == null || !city.ledger.has(Money.checking(id)) || "landlord".equals(n.routine.key)) continue;
             Rent r = rents.get(id);
             if (r == null) { r = new Rent(); r.due = now + (1 + Math.floorMod(id, 7)) * 1440; rents.put(id, r); continue; }
             while (now >= r.due) { r.owed += rentOf(n); r.due += WEEK; }
-            long give = Math.min(r.owed, city.money.checkingOf(id));
+            // behind on the rent or not, nobody hands over their last dinner. The landlord took Tasha's, and she didn't eat for two days
+            long give = Math.min(r.owed, Math.max(0, city.money.checkingOf(id) - DINNERS));
             if (give > 0 && city.ledger.transfer(Money.checking(id), "biz:landlord", give, "rent", city.ledger.newEvent())) { r.owed -= give; r.paid += give; rentPaid += give; }
             if (r.owed > 0) r.missed++;
         }
-    }
-
-    /** Money burning a hole. What they keep back is the rent and a week's dinners. */
-    private void spend() {
-        int day = (int) (g.state.minutes / 1440); long salt = city.elapsed.salt;
-        for (Npc n : people()) {
-            long id = n.id; Rent r = rents.get(id);
-            long spare = city.money.checkingOf(id) - 400 - (r == null ? 0 : r.owed), budget = Math.min(400, Math.round(spare * .4));
-            for (int k = 0; k < 3 && budget >= 15; k++) {
-                double roll = g.roll(id + salt, day * 16L + k); long was = city.money.checkingOf(id);
-                if (roll < .45) dinner(id, Math.min(budget, 18 + Math.round(g.roll(id + salt, day * 16L + k + 5) * 60)));
-                else if (roll < .85) clothes(id, budget, day);
-                else counter(id, roll < .95 ? "jeweler" : "gunstore", budget);
-                long gone = was - city.money.checkingOf(id); budget -= gone; spent += gone;
-            }
-        }
-    }
-    private void dinner(long id, long bill) {
-        // 3% on top, so leave room for it
-        long plate = bill * 100 / 103;
-        if (!city.money.retail(id, "biz:restaurant", plate, "dinner out", city.ledger.newEvent()).ok()) return;
-        long cost = Math.round(plate * .35);
-        if (city.ledger.transfer("biz:restaurant", "biz:supplier", cost, "kitchen supplies", city.ledger.newEvent())) city.ledger.transfer("biz:supplier", "ext:imports", Math.round(cost * Stores.IMPORT_SHARE), "outside supplier: kitchen supplies", city.ledger.newEvent());
-    }
-    private void clothes(long id, long budget, int day) {
-        dark.life.Wardrobe.Stock pick = null; double best = 2;
-        for (var s : city.wardrobe.shop.values()) { if (s.qty <= 0 || city.money.tax.total(s.price) > budget) continue; double x = g.roll(id + s.index * 31L, day); x /= Math.sqrt(s.price); if (x < best) { best = x; pick = s; } }
-        if (pick != null && city.money.retail(id, city.wardrobe.salonAccount, pick.price, pick.name, city.ledger.newEvent()).ok()) pick.qty--;
-    }
-    private void counter(long id, String shop, long budget) {
-        var s = city.stores.get(shop); Stores.Line pick = null;
-        if (s == null || shop.equals("gunstore") && city.roles.role(id) == Roles.Role.CIVILIAN) return;
-        for (var l : s.lines.values()) if (l.qty > 1 && city.money.tax.total(l.price) <= budget && (pick == null || l.price > pick.price)) pick = l;
-        if (pick == null) return;
-        // counters take notes
-        long total = city.money.tax.total(city.stores.quote(s, id, pick, 1));
-        if (total <= budget && city.ledger.transfer(Money.checking(id), Money.pocket(id), total, "cash from the bank", city.ledger.newEvent())) city.stores.npcBuy(s, id, pick.sku, 1);
     }
 
     /** Once a week the owners take what the business doesn't need, and the landlord pays for the lights. */
@@ -214,18 +185,17 @@ public final class Households {
             if (over > 0 && city.ledger.transfer(b, "ext:imports", over, "equipment and upkeep", city.ledger.newEvent())) overheads += over;
         }
         Set<String> homes = new HashSet<>();
-        for (long id : Residents.IDS.values()) if (g.actor(id) instanceof Npc n && n.alive && n.routine != null && n.routine.home != null) homes.add(n.routine.home);
+        for (long id : tenants()) if (g.actor(id) instanceof Npc n && n.alive && n.routine != null && n.routine.home != null) homes.add(n.routine.home);
         long power = 0, city$ = 0;
         for (String h : homes) { boolean big = h.startsWith("home_"); power += big ? 30 : 17; city$ += big ? 15 : 9; }
         bill("biz:utility", power, "power and water"); bill(Tax.TREASURY, city$, "waste and property service");
-        // three days' wages stay in the till before anybody takes a penny out
-        Map<String, Long> payroll = new HashMap<>();
-        for (Npc n : people()) { Pay p = pay(n); if (p != null) payroll.merge(p.from, 3 * city.roles.unionGross(n.id, p.gross), Long::sum); else if (n.routine.employer != null && city.stores.get(n.routine.employer) != null) payroll.merge(city.stores.get(n.routine.employer).account, 3 * city.roles.unionGross(n.id, 140), Long::sum); }
+        for (String[] f : FIRMS) { long over = city.ledger.balance(f[0]); if (over > 0 && city.ledger.transfer(f[0], OWNERS, over, "overheads and owners' share", city.ledger.newEvent())) overheads += over; }
+        Map<String, Long> payroll = payroll();
         for (var e : floats.entrySet()) {
             String k = e.getKey();
             if (!k.startsWith("biz:") || k.equals("biz:storefront") || !city.ledger.has(k)) continue;
             boolean mine = false; for (var s : city.stores.stores.values()) if (s.account.equals(k) && s.manager == city.me) mine = true;
-            long spare = city.ledger.balance(k) - Math.max(1000, e.getValue()) - payroll.getOrDefault(k, 0L) - owedBy(k);
+            long spare = city.ledger.balance(k) - Math.max(1000, e.getValue()) - payroll.getOrDefault(k, 0L) - owedBy(k) - city.stores.shelfMoney(k);
             if (!mine && spare > 0 && city.ledger.transfer(k, OWNERS, spare, "overheads and owners' share", city.ledger.newEvent())) overheads += spare;
         }
     }
@@ -238,6 +208,25 @@ public final class Households {
             long spare = city.ledger.balance(pot) - Math.max(1000, floats.getOrDefault(pot, 0L)), each = in.isEmpty() ? 0 : spare / in.size();
             if (each > 0) for (Npc n : in) city.money.pay(pot, n.id, each, Money.Route.CHECKING, "the week's split", city.ledger.newEvent(), true);
         }
+    }
+    /** Three days' wages stay in the till before anybody takes a penny out. */
+    private Map<String, Long> payroll() {
+        Map<String, Long> payroll = new HashMap<>();
+        for (Npc n : people()) { Pay p = pay(n); if (p != null) payroll.merge(p.from, 3 * city.roles.unionGross(n.id, p.gross), Long::sum); else if (n.routine.employer != null && city.stores.get(n.routine.employer) != null) payroll.merge(city.stores.get(n.routine.employer).account, 3 * city.roles.unionGross(n.id, Stores.shift(n.routine.employer)), Long::sum); }
+        return payroll;
+    }
+    /** What a till can't touch: those wages, and any it's behind on. */
+    long kept(String till) { return payroll().getOrDefault(till, 0L) / 3 + owedBy(till); }
+    private static final String RESTAURANT = "biz:restaurant", CLUB_POT = "org:mafia";
+    public long familyPut;
+    /**
+     * Howard: the Family's restaurant doesn't make a penny, so the club carries it: tomorrow's wages and the next lot of
+     * food, not a dollar more, and only while the club's got it.
+     */
+    void familyMoney() {
+        if (!city.ledger.has(RESTAURANT) || !city.ledger.has(CLUB_POT)) return;
+        long wages = kept(RESTAURANT), want = wages + city.stores.shelfMoney(RESTAURANT) - city.ledger.balance(RESTAURANT), put = Math.min(want, city.ledger.balance(CLUB_POT));
+        if (put > 0 && city.ledger.transfer(CLUB_POT, RESTAURANT, put, "the Family's money for its restaurant", city.ledger.newEvent())) { familyPut += put; if (city.trade.diary != null) System.out.printf("    (shop) day %d: the Family puts $%d in the restaurant, $%d left in the pot%n", (int) (g.state.minutes / 1440), put, city.ledger.balance(CLUB_POT)); }
     }
     private long owedBy(String till) { long t = 0; for (var c : city.money.claims) if (till.equals(c.source)) t += c.amount; return t; }
     private void bill(String to, long amount, String why) {

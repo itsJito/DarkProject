@@ -390,13 +390,6 @@ public final class Brain {
         }
     }
 
-    private String workText(Npc n) {
-        if (n.profession != null) return n.profession.title + " duties";
-        return switch (n.role) {
-            case MERCHANT -> "mind the shop"; case OFFICER -> "keep the precinct"; case MEDIC -> "tend the sick and the wounded";
-            default -> "keep to their post";
-        };
-    }
 
     public static boolean canReport(Rpg game, Npc n, Memory m) {
         // An eyewitness can describe what they saw, never a rumour or a fight of their own.
@@ -525,7 +518,7 @@ public final class Brain {
                 if (n.distTo(p) > 5 && !g.law.onRoof(p)) goTo(n, p.x, p.y, p.z, false, 4.5f); else ai.desire(n, AiSystem.A_HOLD);
                 if (n.speech == null && g.time - n.lastDialogAt > 8) {
                     boolean arms = g.time - n.armsAt < 45;
-                    g.ai.say(n, g.law.onRoof(p) ? "Get down from that roof, now." : p.bloodied >= 0.25f && !ai.bloodExplained(n, p) ? "Is that blood? Are you hurt? What happened?"
+                    g.ai.say(n, g.law.onRoof(p) ? "Get down from that roof, now." : p.bloodied >= 0.25f && !ai.bloodExplained(n, p) && !(g.city != null && g.city.raids.armed(n)) ? "Is that blood? Are you hurt? What happened?"
                             : arms ? "Easy now. Keep it holstered." : "I've heard about you. Don't try anything.");
                     n.lastDialogAt = g.time;
                 }
@@ -668,6 +661,38 @@ public final class Brain {
     }
     /** A walk (or a run) to a point, for systems outside the brain (the city's routines): true once within reach. */
     public boolean travel(Npc n, float x, float y, float z, boolean run, float within) { return goTo(n, x, y, z, run, within); }
+    /**
+     * Howard: near a waypoint isn't past it. Told about the next one from the wrong side of a lamp post, they'd overshoot,
+     * then turn round and go back the other side of it. Near will do once there's a straight way on, or somebody's stood on it.
+     */
+    private boolean passed(Npc n, float[] p) {
+        if (n.legAt + 1 >= n.legs.length || n.held > 0.4f || Math.hypot(n.x - p[0], n.z - p[1]) < 0.6) return true;
+        float[] q = Waypoints.point(n.legs[n.legAt + 1]); if (q.length < 3 || p.length < 3 || Math.abs(q[2] - n.y) > 0.65f) return true;
+        return straight(n, q);
+    }
+    /** The route goes in steps like a staircase. Nobody walks like that: if the one after next is straight ahead, that's where he's going. */
+    private boolean further(Npc n) {
+        if (n.legAt + 1 >= n.legs.length || n.onLadder) return false;
+        float[] p = Waypoints.point(n.legs[n.legAt]), q = Waypoints.point(n.legs[n.legAt + 1]);
+        if (q.length < 3 || p.length < 3 || Math.abs(q[2] - n.y) > 0.1f || Math.abs(p[2] - n.y) > 0.1f || Math.hypot(q[0] - n.x, q[1] - n.z) > 14 || !straight(n, q)) return false;
+        // no cutting the corner over the road to save two steps
+        if (!n.routeBook.rushed) for (int i = 0, m = (int) Math.ceil(Math.hypot(q[0] - n.x, q[1] - n.z) * 2); i <= m; i++) if (g.vox.navigation.roadAt((int) Math.floor(n.x + (q[0] - n.x) * i / m), Math.round(q[2]), (int) Math.floor(n.z + (q[1] - n.z) * i / m))) return false;
+        return true;
+    }
+    /** What looking for a straight way costs, for the checks. */
+    public static long lookNs, looks;
+    private boolean straight(Npc n, float[] q) {
+        double dx = q[0] - n.x, dz = q[1] - n.z, l = Math.hypot(dx, dz); if (l < 0.1) return true;
+        long at = System.nanoTime(); try {
+        float ox = (float) (-dz / l) * 0.32f, oz = (float) (dx / l) * 0.32f; var nav = g.vox.navigation;
+        return nav.validLeg(n.x + ox, q[2], n.z + oz, q[0] + ox, q[2], q[1] + oz, d -> true) && nav.validLeg(n.x - ox, q[2], n.z - oz, q[0] - ox, q[2], q[1] - oz, d -> true);
+        } finally { lookNs += System.nanoTime() - at; looks++; }
+    }
+    /** No time for the pavement: running for it, after somebody, or on a call. */
+    private static boolean urgent(Npc n) {
+        if (n.fightTarget != 0 || n.hunt != null || n.goal == Goal.FIGHT || n.goal == Goal.FLEE || n.goal == Goal.HIDE || n.goal == Goal.FOLLOW || n.goal == Goal.AID) return true;
+        return n.duty != null && switch (n.duty.kind) { case RESPOND, PURSUE, APPREHEND, TREAT, CORDON, STANDOFF -> true; default -> n.duty.run; };
+    }
     boolean goTo(Npc n, float x, float targetY, float z, boolean run, float within) {
         // (0.3.9, gamefixes: people ride, and fight from the saddle) in the saddle every errand is ridden: the mount is
         // reined toward the place (Riding.npcControls) and the rider is there when the mount is
@@ -686,6 +711,7 @@ public final class Brain {
         if (Math.hypot(n.nearTX - x, n.nearTZ - z) < 0.6f && Math.hypot(n.x - n.nearPX, n.z - n.nearPZ) < 0.6f && (!Float.isFinite(targetY) || Math.abs(n.y - targetY) < 1.2f)) {
             ai.desire(n, AiSystem.A_HOLD); n.legs = null; n.hasGoalPos = false; return true;
         }
+        if (g.time < n.backTill) { if (steppingBack(n)) return false; n.backTill = 0; n.legs = null; n.hasGoalPos = false; }
         final float askedX = x, askedZ = z;
         final boolean floorGiven = Float.isFinite(targetY);
         // (0.5.2) a place found out of reach before is sought at the open ground found beside it
@@ -775,10 +801,12 @@ public final class Brain {
             java.util.function.Predicate<rpg.objects.Door> permission=d->(!d.locked||d.keeps(n.id)||d.key!=null&&n.has(d.key,1)) && (g.city==null || !g.city.raids.shut(n,d));
             // (0.4.6) stalled twice on this place: the way worked out cell by cell, in short legs, not handed over whole
             boolean fine = n.stuckGoalCount >= 2 && Math.hypot(n.stuckGoalX - x, n.stuckGoalZ - z) < 1.0f;
+            boolean rush=run || urgent(n);n.routeBook.rushed=rush;
             n.legs=fine?null:n.routeBook.recall(n,x,surface,z,g.vox,g.time,permission);
+            double[] wait=n.legs==null && g.city!=null && g.city.raids.on(n)?routeWait.computeIfAbsent(n.id,k->new double[]{g.time,0,0}):null;
             if(n.legs==null){
                 // (0.4.0) the tick's search time spent: stand a moment, plan next tick
-                if(!g.vox.navigation.mayRoute(g.state.tick)){ai.desire(n,AiSystem.A_HOLD);return false;}
+                if(!g.vox.navigation.mayRoute(g.state.tick) && !(wait!=null && firstUp(n))){if(wait!=null)wait[1]++;ai.desire(n,AiSystem.A_HOLD);return false;}
                 // (0.5.0, gamefixes: a guard stood the morning out on the lip of a terrace) a body held up on the edge
                 // of a step - its own cell open air, the block beside it under its heel - had no cell to plan from, and every
                 // way failed: the way is planned from the floor beside it that it stands on
@@ -791,7 +819,11 @@ public final class Brain {
                         float d=(float)Math.hypot(cx-n.x,cz-n.z);if(d<bd){bd=d;sx=cx;sy=cy;sz=cz;}
                     }
                 }
-                n.legs=g.vox.navigation.route(sx,sy,sz,x,surface,z,permission,canUseLadders(n),n.id,n.routeBook,g.time,fine);
+                g.vox.navigation.road=rush?1:RuntimeNavigation.ROAD;
+                // Hoodie: a long way's worked out over a few frames, unless he's in a hurry: then we all wait for him
+                if(n.plan==null || !n.plan.fits(sx,sy,sz,x,surface,z,fine))n.plan=g.vox.navigation.plan(sx,sy,sz,x,surface,z,permission,canUseLadders(n),n.id,n.routeBook,g.time,fine);
+                if(!n.plan.run(rush?Integer.MAX_VALUE:PLAN_SLICE)){g.vox.navigation.road=1;spentBy(n);if(wait!=null)wait[2]++;ai.desire(n,AiSystem.A_HOLD);return false;}
+                n.legs=n.plan.legs;n.plan=null;
                 // (0.5.0, gamefixes: a blacksmith stood all morning on his way to the bank) no floor given, and no way
                 // to the one found: the column's other floors are tried - the bank's hall under its roof, sunk into the slope,
                 // where the roof had been sought - before the errand is called blocked
@@ -821,9 +853,11 @@ public final class Brain {
                         if(way!=null){n.legs=way;x=askedX;z=askedZ;surface=floor;n.besideY=floor;}
                     }
                 }
-                g.vox.navigation.spent(g.state.tick);
+                g.vox.navigation.road=1;
+                spentBy(n);
                 if(n.legs!=null)n.failStreak=0;
             }
+            if(wait!=null){routeWait.remove(n.id);if(g.time-wait[0]>.5)System.out.printf("    (route) %s asked %.1f s ago, %s: no budget %.0f times, half done %.0f times; biggest search lately: %s%n",n.name,g.time-wait[0],n.legs==null?"no way":"got it",wait[1],wait[2],hog);}
             // (0.4.2, gamefixes: the stutter - a goal no route reaches was searched for again every two seconds, a fifth
             // of a second each time) the same goal failing again waits longer each time: 2, 4, 8 ... 64 seconds
             if(n.legs==null){boolean same=Math.hypot(n.failX-x,n.failZ-z)<1.5f;n.failStreak=same?Math.min(5,n.failStreak+1):0;n.failX=x;n.failZ=z;
@@ -855,7 +889,8 @@ public final class Brain {
         float tx = x, tz = z, routeY=surface;
         while (n.legAt < n.legs.length) {
             float[] p = Waypoints.point(n.legs[n.legAt]);
-            if (Math.hypot(n.x - p[0], n.z - p[1]) < 1.8 && (p.length<3 || Math.abs(n.y-p[2])<.65)) { n.legAt++; continue; }
+            if (Math.hypot(n.x - p[0], n.z - p[1]) < 1.8 && (p.length<3 || Math.abs(n.y-p[2])<.65) && passed(n, p)) { n.legAt++; n.aimAt = 0; continue; }
+            if (g.time >= n.aimAt) { n.aimAt = g.time + .25; if (further(n)) { n.legAt++; n.aimAt = 0; continue; } }
             tx = p[0]; tz = p[1];routeY=p.length>2?p[2]:surface;
             // (0.4.7, gamefixes: hostiles could not climb to high ground) a run of rungs straight up or down a ladder is one
             // leg: the body's own steering climbs it; a rung in mid-air as a goal is no place to stand
@@ -896,8 +931,8 @@ public final class Brain {
         // taken at once, not after the long wait for a new way
         else if (g.time - n.stallSince > NUDGE_AFTER && g.time > n.nudgeAt && Float.isFinite(ty) && stepToward(n, tx, ty, tz) != null) {
             float[] st = stepToward(n, tx, ty, tz);
-            n.nudgeAt = g.time + NUDGE_REST; n.nudges++; n.stallSince = g.time;
-            g.teleport(n, st[0], st[1], st[2]);
+            n.nudgeAt = g.time + NUDGE_REST; n.stallSince = g.time;
+            nudge(n, st[0], st[1], st[2], "next step");
             return false;
         }
         // (0.3.3) at arm's length of a spot that cannot quite be reached (a grave plot, a counter, a spot in furniture) two
@@ -915,8 +950,8 @@ public final class Brain {
             // storey down - and free: the body takes the step there (as a person would hop down or scramble up), once in a while
             if (g.time > n.nudgeAt && Float.isFinite(ty) && Math.hypot(tx - n.x, tz - n.z) < NUDGE_REACH && Math.abs(ty - n.y) <= 3.5f
                     && g.vox.navigation.validPoint(tx, ty, tz, d -> !d.locked || d.keeps(n.id)) && !crowded(n, tx, ty, tz)) {
-                n.nudgeAt = g.time + NUDGE_REST; n.nudges++;
-                g.teleport(n, tx, ty, tz);
+                n.nudgeAt = g.time + NUDGE_REST;
+                nudge(n, tx, ty, tz, "next waypoint");
                 n.lastOutcome = "on the way"; return false;
             }
             // (0.4.6) the same near place stalled on again and again (a way the body's own steering will not take): out of
@@ -924,10 +959,10 @@ public final class Brain {
             if (Math.hypot(n.stuckGoalX - x, n.stuckGoalZ - z) < 1.0f) n.stuckGoalCount++; else { n.stuckGoalX = x; n.stuckGoalZ = z; n.stuckGoalCount = 1; }
             // (0.4.8, gamefixes: NPCs still could not complete their daily tasks) however far off, a way stalled on five times over
             // (a ledge it dropped from, a cut it cannot climb out of) is given up for the place itself, unseen
-            if ((n.stuckGoalCount >= 3 && left < 14 || n.stuckGoalCount >= rpg.Tuning.i("ai.stuckFarTries", 5)) && Float.isFinite(surface) && !seenByPlayer(n) && !crowded(n, x, surface, z)
+            if ((n.stuckGoalCount >= 3 && left < 14 || n.stuckGoalCount >= rpg.Tuning.i("ai.stuckFarTries", 5)) && Float.isFinite(surface) && !inView(n, x, surface, z) && !crowded(n, x, surface, z)
                     && g.vox.navigation.validPoint(x, surface, z, d -> !d.locked || d.keeps(n.id))) {
-                n.stuckGoalCount = 0; n.nudges++;
-                g.teleport(n, x, surface, z);
+                n.stuckGoalCount = 0;
+                nudge(n, x, surface, z, "given up on the way");
                 n.lastOutcome = "on the way"; return false;
             }
             n.legs = null; n.hasGoalPos = false; n.lastOutcome = "no headway; finding another way"; n.stalls++;
@@ -940,12 +975,66 @@ public final class Brain {
     /** (0.4.7) How near a door (m) a stalled body counts as in its doorway (a level step through is taken). */
     static final float DOORWAY_REACH = rpg.Tuning.f("ai.doorwayReach", 1.6f);
     static final double NUDGE_REST = rpg.Tuning.f("ai.nudgeRest", 3f), NUDGE_AFTER = rpg.Tuning.f("ai.nudgeAfter", 0.8f);
+    /** Where people get moved on in one go, and where they'd have been if nobody was looking: the same place twice is the map's fault. */
+    public static final java.util.Map<String, int[]> NUDGED = new java.util.TreeMap<>();
+    /**
+     * Howard: the only way anybody gets put anywhere while they're up and about. Nobody watching, he's just there. Anybody
+     * watching, he steps back and has another go at it like a person. True if he was moved.
+     */
+    boolean nudge(Npc n, float x, float y, float z, String why) {
+        boolean seen = inView(n, x, y, z);
+        NUDGED.computeIfAbsent(String.format("%s near %d,%d", why, Math.round(n.x / 2) * 2, Math.round(n.z / 2) * 2), k -> new int[2])[seen ? 1 : 0]++;
+        if (seen) { stepBack(n, x, z); return false; }
+        n.nudges++; g.teleport(n, x, y, z); return true;
+    }
+    /** Either end of it: gone from where you're looking is as bad as popping up there. */
+    public boolean inView(Npc n, float x, float y, float z) { return seenByPlayer(n) || spotSeen(x, y + 0.3f, z) || spotSeen(x, y + 1.6f, z) || filmed(n.x, n.y + 1.2f, n.z) || filmed(x, y + 1.2f, z); }
+    /** Hoodie: a film camera's somebody watching too. {eye, what it's pointed at}; there's none in a normal game. */
+    private boolean filmed(float x, float y, float z) {
+        float[] c = g.reviewCam; if (c == null) return false;
+        float dx = x - c[0], dy = y - c[1], dz = z - c[2], lx = c[3] - c[0], ly = c[4] - c[1], lz = c[5] - c[2], d = (float) Math.sqrt(dx * dx + dy * dy + dz * dz), l = (float) Math.sqrt(lx * lx + ly * ly + lz * lz);
+        return d < SEEN_TO && (d < 1 || (dx * lx + dy * ly + dz * lz) / (d * Math.max(1e-3f, l)) > .55f) && g.vox.sight(c[0], c[1], c[2], x, y, z);
+    }
+    private boolean spotSeen(float x, float y, float z) {
+        var p = g.player; if (p == null || !p.alive) return false;
+        float dx = x - p.x, dz = z - p.z, d = (float) Math.hypot(dx, dz), fx = (float) -Math.sin(g.controller.camYaw), fz = (float) -Math.cos(g.controller.camYaw);
+        return d <= SEEN_TO && (d <= 3 || (dx * fx + dz * fz) / d >= 0.2f) && g.vox.sight(p.x, p.eyeY(), p.z, x, y, z);
+    }
+    /** Cells of a long walk worked out in one frame. */
+    /** Todd: six of them stood four seconds outside the station with an order and no route. Who asked when, and what for they waited. */
+    private final java.util.Map<Long,double[]> routeWait=new java.util.HashMap<>();
+    /** One of them a tick, whatever the rest of town wants. They're about to put a door in, somebody else can wait for his sandwich. */
+    private long raidTick=-1;
+    private boolean firstUp(Npc n){if(raidTick==g.state.tick)return false;raidTick=g.state.tick;return true;}
+    private String hog="nobody";private long hogCost;private double hogAt=-99;
+    private void spentBy(Npc n){
+        long c=g.vox.navigation.spent(g.state.tick);if(g.time-hogAt>5)hogCost=0;
+        if(c>hogCost){hogCost=c;hogAt=g.time;hog=n.name+", "+c+" at "+String.format("%.1f",g.time)+", "+(n.duty!=null?n.duty.why:n.goal)+", from "+(int)n.x+","+(int)n.z+(n.legs==null?", no way there":"");}
+    }
+    private static final int PLAN_SLICE=rpg.Tuning.i("nav.planSlice",400);
+    /** How far off somebody jumping a yard still catches the eye (m). */
+    static final float SEEN_TO = rpg.Tuning.f("ai.seenTo", 120f);
+    /** Back and to one side, the other side next time, wherever there's floor and nobody stood on it. */
+    private void stepBack(Npc n, float tx, float tz) {
+        double way = Math.atan2(n.x - tx, n.z - tz); int side = n.backs++ % 2 == 0 ? 1 : -1;
+        for (double turn : new double[]{.5, 0, 1.1, -.5, -1.1, 1.57, -1.57}) for (float far : new float[]{1.3f, .8f}) {
+            float x = n.x + (float) Math.sin(way + turn * side) * far, z = n.z + (float) Math.cos(way + turn * side) * far, y = g.vox.navigation.standY(x, n.y, z);
+            if (!Float.isFinite(y) || Math.abs(y - n.y) > 0.6f || !g.vox.navigation.validPoint(x, y, z, d -> !d.locked || d.keeps(n.id)) || crowded(n, x, y, z) || !g.vox.sight(n.x, n.y + 0.9f, n.z, x, y + 0.9f, z)) continue;
+            n.backX = x; n.backY = y; n.backZ = z; n.backTill = g.time + 1.6; n.legs = null; n.hasGoalPos = false; return;
+        }
+        n.legs = null; n.hasGoalPos = false;   // boxed in. a new way from here, then
+    }
+    private boolean steppingBack(Npc n) {
+        if (Math.hypot(n.x - n.backX, n.z - n.backZ) < 0.3f) return false;
+        if (!n.hasGoalPos || n.gx != n.backX || n.gz != n.backZ) { n.gx = n.backX; n.gz = n.backZ; n.goalY = n.backY; n.hasGoalPos = true; g.game.commands().agentGoal(n.agent, n.backX, n.backY, n.backZ); }
+        n.stallSince = g.time; ai.desire(n, AiSystem.A_GOTO); return true;
+    }
     /** (0.4.6) Whether the player could see a person now (near, in front, a clear line). */
     boolean seenByPlayer(Npc n) {
         var p = g.player;
         if (p == null || !p.alive) return false;
         float dx = n.x - p.x, dz = n.z - p.z, d = (float) Math.hypot(dx, dz);
-        if (d > 60) return false;
+        if (d > SEEN_TO) return false;
         float fx = (float) -Math.sin(g.controller.camYaw), fz = (float) -Math.cos(g.controller.camYaw);
         if (d > 3 && (dx * fx + dz * fz) / d < 0.2f) return false;
         return g.vox.sight(p.x, p.eyeY(), p.z, n.x, n.eyeY(), n.z);
@@ -1033,10 +1122,6 @@ public final class Brain {
         String o = n.lastOutcome;
         return o != null && (o.startsWith("on the way") || o.contains("blocked") || o.contains("no traversable") || o.startsWith("paused"));
     }
-    /** On shift (the plan says work) and further than FAR_SHIFT from the spot. */
-    private static boolean farOnShift(Npc n, Schedule.Activity plan, float[] at) {
-        return plan == Schedule.Activity.WORK && at != null && Math.hypot(n.x - at[0], n.z - at[1]) > FAR_SHIFT;
-    }
 
     /**
      * (0.3.2) The plan's activity as a score: work (left to the duty scores), a meal (the diner when it serves, else food in
@@ -1100,7 +1185,7 @@ public final class Brain {
     public rpg.objects.Furniture seatNear(Npc n, float x, float y, float z, float reach, boolean chairsFirst) {
         rpg.objects.Furniture best = null; float bd = Float.MAX_VALUE;
         for (var o : g.objects.near(x, z, reach)) {
-            if (!(o instanceof rpg.objects.Furniture f) || !f.seat() || !f.exists() || f.sitter != 0 && f.sitter != n.id || Math.abs(f.floor - y) > 1.2f) continue;
+            if (!(o instanceof rpg.objects.Furniture f) || !f.seat() || !f.exists() || f.sitter != 0 && f.sitter != n.id || seating.refused(n, f) || Math.abs(f.floor - y) > 1.2f) continue;
             float d = (float) Math.hypot(f.x - x, f.z - z);
             if (d > reach) continue;
             if (chairsFirst && f.kind == rpg.objects.Furniture.Kind.CHAIR) d -= 3;
@@ -1140,15 +1225,6 @@ public final class Brain {
                 n.takeItems(st.def, 1); g.state.burn(st.def, 1); n.hunger = 0; g.state.commit("NpcAte", n.id, 0, Places.jurisdiction(n.x, n.z), 0, st.def.name + " at home"); return;
             }
         }
-    }
-
-
-    /** (0.3.0, the Weekly System) Whether it is the week's rest for this person: Sunday from noon, ordinary trades only. */
-    boolean restDay(Npc n) {
-        return switch (n.role) {
-            case GUARD, OFFICER, MEDIC, VAGRANT, THIEF, MUGGER, THUG -> false;
-            default -> g.state.cal().window(1, 12, 20);
-        };
     }
 
     /** (0.3.0) Seconds without coming closer before an errand's walk is taken as arrived (near) or re-planned (far). */
@@ -1681,6 +1757,8 @@ public final class Brain {
     private void duty(Npc n) {
         Duty d = n.duty;
         if (d == null) { ai.desire(n, AiSystem.A_IDLE); return; }
+        if (g.city != null && g.city.raids.hauling(n) instanceof float[] back) { n.legs = null; ai.combatGoal(n, back[0], back[1]); n.wantYaw = back[2]; n.lastOutcome = "dragging one of ours clear"; return; }
+        if (g.city != null && g.city.raids.goingIn(n) instanceof float[] in) { n.legs = null; ai.combatGoal(n, in[0], in[1]); n.wantYaw = (float) Math.atan2(-(in[0] - n.x), -(in[1] - n.z)); n.lastOutcome = "going in"; return; }
         // the suspect went to ground behind a locked door: the stack comes before walking circles round the block
         if (d.kind == Duty.Kind.APPREHEND && g.city != null) {
             float[] last = g.city.apprehension.lastPlace(n);
@@ -1713,6 +1791,7 @@ public final class Brain {
             return;
         }
         ai.desire(n, AiSystem.A_HOLD);
+        if (d.kind == Duty.Kind.EVENT && g.city != null && g.city.life.onBreak(n)) return;
         double held = g.time - d.arrivedAt;
         switch (d.kind) {
             case RESPOND -> {
@@ -1775,7 +1854,8 @@ public final class Brain {
     boolean stalled(Npc n, float x, float z) {
         float d = (float) Math.hypot(x - n.x, z - n.z);
         int key = Math.round(x * 2) * 7919 + Math.round(z * 2);
-        if (n.searchKey != key) { n.searchKey = key; n.searchBest = d; n.searchAt = g.time; return false; }
+        // a lot further off than he'd got: that's a new trip to the same place, not the old one still going nowhere
+        if (n.searchKey != key || d > n.searchBest + 6) { n.searchKey = key; n.searchBest = d; n.searchAt = g.time; return false; }
         if (d < n.searchBest - 0.5f) { n.searchBest = d; n.searchAt = g.time; return false; }
         return n.stuck && g.time - n.searchAt > 1 || g.time - n.searchAt > 3.0;
     }
@@ -2247,6 +2327,16 @@ public final class Brain {
         if (n.hostileToPlayer && d > 8 && Math.hypot(n.x - n.spawnX, n.z - n.spawnZ) > 26 && !(n.cs.lastAttacker == t.id && g.time - n.cs.lastHurt < 12)) { n.fightTarget = 0; n.goal = Goal.RETURN; n.lastOutcome = "gave up the chase (leash)"; ai.giveUp(n, t.id); return; }
         // out of sight for a heartbeat: it heads for where it last saw them, not for where they really are
         boolean visible = ai.canSee(n, t);
+        // through the door first, shooting as he goes (dark.law.Raids)
+        float[] in = g.city == null ? null : g.city.raids.goingIn(n);
+        if (in != null) {
+            block(n, false); n.legs = null;
+            if (g.city.policeArms.lethal(t)) g.city.policeArms.ready(n, t);
+            ai.combatGoal(n, in[0], in[1]);
+            if (visible) { n.wantYaw = (float) Math.atan2(-(t.x - n.x), -(t.z - n.z)); n.pitch = (float) Math.atan2(t.chestY() - n.chestY(), Math.max(0.3f, d)); onTheMove(n, t, t.chestY()); }
+            else n.wantYaw = (float) Math.atan2(-(in[0] - n.x), -(in[1] - n.z));
+            n.lastOutcome = "going in, gun on them"; return;
+        }
         if (!visible) {
             if (tactics.lost(n, t, null)) return;
             if (n.tactic != null && tactics.move(n, t, false)) return;
@@ -2363,10 +2453,12 @@ public final class Brain {
         float[] flank;
         if (archer) {
             n.pitch=(float)Math.atan2(targetY-n.eyeY(),Math.max(0.3f,d));
+            // Todd: in somebody's front room with a gun on him there's no tidying up the angle. If nobody's stood right in front of it, he fires
+            boolean pushing = d < 6 && g.city != null && g.city.raids.pushing(n) && t.cs.aim > .35f && !g.city.raids.mateInLine(n, t);
             Actor between = d < 5 ? null : g.combat.inLineOfFire(n, t);
             // (DarkProject) a trained shooter checks the whole danger zone, the backstop included, at any range
             boolean disciplined = (n.watch() || n.soldier) && dark.item.CityItems.firearm(main);
-            if (between == null && disciplined) between = g.city.firearms.unsafeShot(n, t);
+            if (between == null && disciplined && !pushing) between = g.city.firearms.unsafeShot(n, t);
             // (dark.law.Military) soldiers shoot from their own spot on the line. no barging about looking for an angle
             float[] line = n.soldier && disciplined ? g.city.military.station(n, t) : null;
             float offLine = line == null ? 0 : (float) Math.hypot(line[0] - n.x, line[1] - n.z);
@@ -2380,7 +2472,7 @@ public final class Brain {
                 ai.desire(n, AiSystem.A_HOLD);
                 n.wantYaw = (float) Math.atan2(-(t.x - n.x), -(t.z - n.z));
             }
-            else if (d < 5 && !backsOut(n, t, 9)) { choice = "back off to shooting range"; backOff(n, t, 9); }
+            else if (d < 5 && !(g.city != null && (g.city.raids.pushing(n) || g.city.raids.standing(n))) && !backsOut(n, t, 9)) { choice = "back off to shooting range"; backOff(n, t, 9); }
             else if (between != null && !ai.hostile(n, between) && n.asideSince >= 0 && g.time - n.asideSince > 8) {
                 // (0.3.3, gamefixes: everyone performing their duties) no clear line to be had: a hunter spent a whole
                 // afternoon stepping round a wolf lying behind its packmate. A mark that is not coming for them is let be;
@@ -2410,7 +2502,7 @@ public final class Brain {
                 float side = (between.x - n.x) * lx + (between.z - n.z) * lz > 0 ? -1 : 1;
                 goTo(n, n.x + lx / ll * side * 2.5f, n.z + lz / ll * side * 2.5f, false, 0.4f);
             }
-            else if (n.shotsHere >= 2 && n.cs.draw <= 0 && Math.hypot(n.x - n.shotFromX, n.z - n.shotFromZ) < 2.5f) {
+            else if (!pushing && n.shotsHere >= 2 && n.cs.draw <= 0 && Math.hypot(n.x - n.shotFromX, n.z - n.shotFromZ) < 2.5f) {
                 // two loosed from here: a fresh angle before the next (a mark that has dodged twice from one spot will
                 // again) - round the mark at the range one has, to the side one is already moving
                 choice = "move for a fresh angle";
@@ -2573,16 +2665,6 @@ public final class Brain {
         return Math.abs(Actor.wrap(to - body.yaw)) < half;
     }
 
-    /** A bow or crossbow this NPC carries with ammunition for it (worn or in the pack), or null. */
-    private ItemDef rangedCarried(Npc n) {
-        ItemStack ammo = n.eq.get(ItemDef.Slot.AMMO);
-        for (var grid : n.grids()) for (ItemStack s : grid.stacks()) {
-            if (s.def.family != ItemDef.Family.BOW && s.def.family != ItemDef.Family.CROSSBOW) continue;
-            ItemDef.Family wants = s.def.family == ItemDef.Family.BOW ? ItemDef.Family.ARROW : ItemDef.Family.BOLT;
-            if (ammo != null && ammo.def.family == wants && rpg.item.Equipment.refusal(s.def, n.skills) == null) return s.def;
-        }
-        return null;
-    }
 
     /** Backing away from the bloke in the front door, straight out of the back one. */
     private boolean backsOut(Npc n, Actor t, float range) {

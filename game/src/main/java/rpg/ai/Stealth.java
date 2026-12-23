@@ -105,7 +105,7 @@ public final class Stealth {
     public boolean beamOn(Actor a) {
         if (a == null || !a.alive || a.sheathed) return false;
         rpg.item.ItemStack s = a.eq.get(rpg.item.ItemDef.Slot.MAIN);
-        return s != null && dark.item.Guns.hasLight(s) && daylight(g.state.hourOfDay()) < BEAM_DARK;
+        return s != null && dark.item.Guns.hasLight(s) && (daylight(g.state.hourOfDay()) < BEAM_DARK || g.city != null && g.city.raids.entryLamp(a));
     }
     /** The light at which a weapon light is worth switching on (the renderer draws the beam below it too). */
     public static final float BEAM_DARK = 0.38f;
@@ -115,7 +115,7 @@ public final class Stealth {
         if (beamsAt != g.time) {
             beamsAt = g.time;
             beams.clear();
-            if (daylight(g.state.hourOfDay()) < BEAM_DARK) for (Actor b : g.actors()) if (beamOn(b)) beams.add(b);
+            if (daylight(g.state.hourOfDay()) < BEAM_DARK || g.city != null && g.city.raids.lampsOn()) for (Actor b : g.actors()) if (beamOn(b)) beams.add(b);
         }
         return beams;
     }

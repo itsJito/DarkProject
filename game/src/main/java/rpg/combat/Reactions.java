@@ -144,7 +144,9 @@ public final class Reactions {
         if (points == null) return RD_NECK;
         int best = RD_NECK;
         float bd = Float.MAX_VALUE;
-        for (int i = 0; i < RD_PARTICLES; i++) {
+        int[] limb = HitVolumes.joints(HitVolumes.part(g, n, px, py, pz));
+        for (int k = 0; k < (limb == null ? RD_PARTICLES : limb.length); k++) {
+            int i = limb == null ? k : limb[k];
             float dx = points[i * 3] - px, dy = points[i * 3 + 1] - py, dz = points[i * 3 + 2] - pz, d = dx * dx + dy * dy + dz * dz;
             if (d < bd) { bd = d; best = i; }
         }
@@ -225,8 +227,11 @@ public final class Reactions {
             boolean rolling = n.burnSince>=0 && g.time-n.burnSince>=3 && (g.chemistry.state(n.id)&CHEM_BURNING)!=0;
             // on one leg you don't get up, however long you lie there
             boolean legless = g.gore != null && (g.gore.lost(n, Gore.Part.LEG_R) || g.gore.lost(n, Gore.Part.LEG_L));
-            boolean shocked = legless || g.time < n.shockUntil || g.time < n.unconsciousUntil;   // shocked, or knocked out: held down
-            if (legless) g.game.commands().ragdollControl(n.ragdoll, CONTROL_STAY_DOWN, 1);
+            boolean shocked = legless || n instanceof Npc shot && g.gore != null && g.gore.legShot(shot) || g.time < n.shockUntil || g.time < n.unconsciousUntil;   // shocked, or knocked out: held down
+            if (legless || n instanceof Npc hit && g.gore != null && g.gore.legShot(hit)) {
+                g.game.commands().ragdollControl(n.ragdoll, CONTROL_STAY_DOWN, 1);
+                if (!legless) g.game.commands().ragdollControl(n.ragdoll, CONTROL_COLLAPSE, 1);     // Jon: the leg's done, halfway up again or not. Lying or falling already, Sydney ignores it
+            }
             else if (!rolling && !shocked) g.game.commands().ragdollControl(n.ragdoll, CONTROL_STAY_DOWN, 0);
             if (!rolling && !shocked && (back || tooLong || rd.outcome == OUTCOME_STUCK)) {
                 // handed back to the figure, standing where the feet are, facing the way the trunk faces - but never

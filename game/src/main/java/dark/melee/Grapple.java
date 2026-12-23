@@ -42,6 +42,9 @@ public final class Grapple {
         /** The holder's action under way: none, a strike or the finish; its time; which hand or knee. */
         public String act; public float actT; int side;
         boolean landed;
+        /** Police work: once the hand's empty they get put down, not hit. */
+        public boolean gentle;
+        boolean soft() { return gentle && (held.main() == null || held.main().natural); }
         float finishX, finishZ, turn;
         /** The takedown chosen by the direction: a slam or a drive forward, a trip back, a hip throw to a side. */
         public String kind = "";
@@ -72,7 +75,11 @@ public final class Grapple {
 
     /** Takes hold: the front clinch face to face, the rear clinch from behind (more than 100 degrees round). */
     public Grip take(Actor a, Actor t) {
-        if (t == null || !ok(a, t) || !m.handles(a)) return null;
+        return m.handles(a) ? seize(a, t) : null;
+    }
+    /** Todd: hands on, whatever's slung on his back. For a copper who's already put his gun away to do it. */
+    public Grip seize(Actor a, Actor t) {
+        if (t == null || !ok(a, t)) return null;
         boolean rear = Melee.behind(t, a);
         Grip x = new Grip(a, t, rear, g.time);
         grips.add(x);
@@ -109,6 +116,8 @@ public final class Grapple {
             x.turn = Math.signum(across);
         }
     }
+    /** Just lets go. They've packed it in, there's nobody to throw. */
+    public void release(Actor a) { Grip x = of(a); if (x != null && x.holder == a) end(x); }
     /** Lets go with a shove (the holder's dodge). */
     public void shove(Actor a) {
         Grip x = of(a);
@@ -212,7 +221,7 @@ public final class Grapple {
             // a resident holding someone: strikes in the hold, then the finish
             if (a instanceof Npc n && a != g.player && x.act == null && g.time >= x.nextNpcMove) {
                 double held = g.time - x.since;
-                boolean finish = held > 0.7 + 0.8 * g.roll(n.id, (long) (x.since * 1000)) || a.stamina < 15;
+                boolean finish = x.soft() || held > 0.7 + 0.8 * g.roll(n.id, (long) (x.since * 1000)) || a.stamina < 15;
                 act(n, finish, 0, 0);
                 x.nextNpcMove = g.time + 0.45 + 0.3 * g.roll(n.id + 7, (long) (g.time * 1000));
             }
@@ -255,6 +264,7 @@ public final class Grapple {
         boolean finish = x.act.equals("finish");
         float len = finish ? FINISH : STRIKE * (1.2f - 0.3f * m.profile(a).grappling);
         float s = x.actT / len;
+        if (!finish && !x.landed && s >= 0.45f && x.soft()) x.landed = true;   // the gun's gone since he started it: he pulls it
         if (!finish && !x.landed && s >= 0.45f) {
             x.landed = true; knees++;
             int str = a.skills.level(Skill.STRENGTH);
@@ -277,7 +287,7 @@ public final class Grapple {
             // the body goes where the throw sends it; the fall itself hurts (a slam far more)
             float hy = x.kind.equals("trip") ? 0.35f : slam ? 0.9f : 1.1f;   // a trip takes the legs, a throw the trunk
             g.reactions.knockDown(t, x.finishX, x.finishZ, slam ? 210f : x.kind.equals("drive") ? 185f : x.kind.equals("trip") ? 140f : 165f, t.x - x.finishX * 0.1f, t.y + hy, t.z - x.finishZ * 0.1f);
-            g.combat.resolve(a, t, Math.max(1, pot), 0, rpg.item.ItemDef.DamageType.BLUNT, null, t.x, t.y + 0.4f, t.z, slam ? "slam" : "throw", x.rear);
+            if (!x.soft()) g.combat.resolve(a, t, Math.max(1, pot), 0, rpg.item.ItemDef.DamageType.BLUNT, null, t.x, t.y + 0.4f, t.z, slam ? "slam" : "throw", x.rear);
             Melee.Fighter fa = m.of(a);
             if (fa != null) { fa.engagedUntil = g.time + Melee.ENGAGED; fa.comboUntil = g.time + Melee.COMBO * 2; }
             g.state.commit("Takedown", a.id, t.id, rpg.world.Places.jurisdiction(t.x, t.z), 0, a.name + ": " + x.kind + " on " + t.name);

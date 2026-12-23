@@ -38,7 +38,14 @@ public class Npc extends Actor implements Interactable {
      */
     public float seatX = Float.NaN, seatY, seatZ, standX, standZ;
     /** (0.4.9) The point beside a chair a sitter steps round to (from behind it, between the chairs either side), or NaN; and a rise under way. */
-    public float seatViaX = Float.NaN, seatViaZ = Float.NaN, riseFromX, riseFromZ, riseY;
+    public float seatFrontX = Float.NaN, seatFrontZ = Float.NaN, riseFromX, riseFromZ, riseY, riseLeft;
+    /** Got as far as sitting before he got up. / A seat he couldn't get to, and until when he leaves it alone. */
+    public boolean riseDown;
+    /** Which way he was walking when he started turning his back to it. */
+    float turnFrom;
+    /** Sat, and had a second to get comfortable. Nobody drinks on the way down. */
+    public boolean settled() { return seated && seatDown && seatHeld - seatSince > rpg.ai.Seating.settle(this) + 0.6f; }
+    public long seatNo; public double seatNoUntil;
     public double riseSince = -1;
     /** (0.4.9) Until when a stroll that found no way through is not tried again. */
     /** (0.4.9) Down in the seat (the legs bent): not while stepping round a chair to it, nor while getting up. */
@@ -92,6 +99,9 @@ public class Npc extends Actor implements Interactable {
     public transient float leisureBlend, leisureTime;
     /** How quick they're going, against their usual (1). */
     public transient float pace = 1;
+    /** What the engine says they're doing, what they really covered, and how long they've been trying and getting nowhere (s). */
+    public transient float told, real, held;
+    public transient double roundAt, waitUntil;
     /** (0.2.2) Its pack is full: off to sell what it carries, or to bank it, before the work can go on. */
     public boolean unloading;
     /** (0.5.0) A companion: when it will follow the leader's lead in drawing or sheathing (-1: in step with them). */
@@ -286,11 +296,15 @@ public class Npc extends Actor implements Interactable {
     public float pauseYaw; public double pauseYawAt = -9;
     /** (0.4.6) When a stalled body may next take the step to its waypoint (Brain.goTo), and how often it has. */
     public double nudgeAt; public int nudges;
+    /** A step back from whatever he's caught on: where to, until when, and which side he tried last. */
+    float backX, backY, backZ; public double backTill; public int backs;
     /** (0.4.6) The place stalled on lately and how many times in a row (Brain.goTo). */
     public float stuckGoalX = Float.NaN, stuckGoalZ = Float.NaN; public int stuckGoalCount;
     public float nearTX = Float.NaN, nearTZ = Float.NaN, nearPX = Float.NaN, nearPZ = Float.NaN;
     /** A long trip's waypoints (indices into the map's travel graph), the next one, and the trip's end. */
     public final RouteBook routeBook=new RouteBook();
+    /** A long way he's still working out. Null: he isn't. */
+    RuntimeNavigation.Plan plan;
     public double navPauseUntil;
     public float goalY;
     public int[] legs;
@@ -302,6 +316,8 @@ public class Npc extends Actor implements Interactable {
     public int routeCells;
     public boolean stuck;
     /** (0.3.5) The walk being watched for a stall: its goal (keyed), the nearest it has come, and when it last gained ground. */
+    /** When to look again for a waypoint further on that there's a straight way to. */
+    double aimAt;
     public int searchKey = Integer.MIN_VALUE;
     public float searchBest;
     public double searchAt, barkAt = -99;
@@ -371,6 +387,16 @@ public class Npc extends Actor implements Interactable {
      * (0.3.1, gamefixes: four kinds of overhead dialogue) how the line is said, which sets its balloon: said to someone
      * (SAY), called out (SHOUT), said low (WHISPER), or thought aloud to no one (THINK).
      */
+    /** Shot in the leg and awake: what he'd like to do about it (dark.ai.FloorMind). A wish, not an act, and stale after a second. */
+    public enum FloorWant { NONE, CRAWL, SURRENDER, CALL, SHOOT }
+    public FloorWant floorWant = FloorWant.NONE;
+    public double floorWantAt = -9;
+    /** CRAWL: which way, flat. SHOOT: what at, in the world. */
+    public float floorX, floorY, floorZ;
+    /** The body's answer: the gun arm's free and on the target. Nobody fires from the floor without it. */
+    public boolean floorAimed;
+    /** Wounded on the ground and awake. */
+    public boolean floored(double now) { return alive && reacting && wentDown && floorWant != FloorWant.NONE && now - floorWantAt < 1; }
     public enum Voice { SAY, SHOUT, WHISPER, THINK }
     public Voice voice = Voice.SAY;
     private final java.util.LinkedHashMap<String,Double> spoken = new java.util.LinkedHashMap<>();
@@ -438,7 +464,7 @@ public class Npc extends Actor implements Interactable {
         investigation = null; playerSighting = tip = null; hunt = null; duty = null; speech = null; tactic = null;
         lostGun = null; lostGunAt = -99;
         cs.lastAttacker = 0; orderTarget = 0; order = Companions.Order.FOLLOW;
-        seated = seatDown = kneeling = indoors = false; seatX = seatViaX = seatViaZ = Float.NaN; seatFurniture = 0; riseSince = -1;
+        seated = seatDown = kneeling = indoors = false; seatX = seatFrontX = seatFrontZ = Float.NaN; seatFurniture = 0; riseSince = -1;
         restraint = 0; proneTilt = 0; drawnFor = 0; leisure = Leisure.NONE; reply = null;
         hunger = (float) ((id * 37 % 100) / 100.0 * 0.4); fatigue = 0; social = (float) ((id * 53 % 100) / 100.0 * 0.5);
         resetMotion();

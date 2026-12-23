@@ -107,7 +107,7 @@ public final class PoliceArms {
     }
 
     private void collectWeapon(Npc n) {
-        if(n.fightTarget!=0 || n.reacting || n.carryBody!=0 || n.cs.staggered>0 || n.duty!=null &&
+        if(n.fightTarget!=0 || n.reacting || n.restraint!=0 || n.carryBody!=0 || n.cs.staggered>0 || n.duty!=null &&
                 n.duty.kind!=rpg.ai.Duty.Kind.SCENE) return;
         for(var object:g.objects.near(n.x,n.z,1.65f)) {
             if(!(object instanceof rpg.objects.GroundItem item) || !item.exists() ||
@@ -129,7 +129,7 @@ public final class PoliceArms {
         }
         // nothing at their feet: a loose gun they can see from where they stand gets walked over to and bagged, crime or
         // no crime. a cop strolling past a pistol on the pavement was a fucking joke
-        if(n.duty!=null || n.goal==rpg.ai.Brain.Goal.FIGHT || n.hunt!=null || g.law.inCustody(n)) return;
+        if(n.duty!=null || n.goal==rpg.ai.Brain.Goal.FIGHT || n.hunt!=null || g.law.inCustody(n) || city.raids.oneDown(n)) return;
         for(var object:g.objects.near(n.x,n.z,SPOT_GUN)) {
             if(!(object instanceof rpg.objects.GroundItem item) || !item.exists() || !CityItems.firearm(item.stack.def)
                     || Math.abs(item.y-n.y)>2.5f || Math.hypot(item.x-n.x,item.z-n.z)>SPOT_GUN) continue;
@@ -277,6 +277,8 @@ public final class PoliceArms {
     public boolean harmless(Actor t) {
         if (!(t instanceof rpg.ai.Npc n)) return false;
         if (n.restraint != 0) return true;
+        // Todd: on his arse with a bad leg. Gun on him and shout, till he actually gets his own up at somebody
+        if (n.floored(g.time) && !(n.floorWant == rpg.ai.Npc.FloorWant.SHOOT && n.floorAimed)) return true;
         double quit = city.apprehension.quitAt(n.id);
         if (quit >= 0) return !(armed(n) && upAgain(n, quit));
         // legging it with nothing in his hands is a chase. Go by his feet, not by what his head's calling it
@@ -315,6 +317,27 @@ public final class PoliceArms {
     }
     /** Whether someone poses a lethal threat an officer may answer with a firearm. */
     public boolean lethal(Actor t) { return lethal(null, t); }
+    /**
+     * Todd: whether he pulls the trigger, which isn't what he's holding. Shouted at, hasn't fired, gun pointing at the floor: thinking, running,
+     * whatever, that's a shout and a chase, not two in the back. The second it comes up he's fair game. This was in lethal() for a day and the
+     * whole team put their guns away for a stick in front of a woman with a pistol
+     */
+    public boolean mayFire(Npc by, Actor t) {
+        if (!lethal(by, t)) return false;
+        if (!(t instanceof Npc n) || city.apprehension.cases.get(n.id) == null && !city.raids.wanted(n)) return true;   // no case yet isn't open season. Simone had hers pointed at the floor
+        // it's left his hand, or he's on his way down: whoever's still squeezing stops
+        if (!armed(n) || n.gunDrop > 0 || letting.containsKey(n.id)) return false;
+        if (city.melee.grapple.of(n) != null) return false;   // somebody's got her
+        // half a second after her own shot, gun still up. Two seconds later behind a box with it down isn't "just fired"
+        return g.time - n.gunShotAt < .5 && n.cs.aim > .35f && !n.reacting || onSomebody(n);
+    }
+    /** Up, and there's a person on the end of it. Halfway up and pointing at the wall isn't that. */
+    private boolean onSomebody(Npc n) {
+        if (n.cs.aim < .5f) return false;
+        for (Npc o : g.npcs) if (o != n && o.alive && o.loaded && o.distTo(n) < 20 && !rpg.ai.Squads.crew(n, o)
+                && Math.abs(Math.IEEEremainder(n.yaw - Math.atan2(-(o.x - n.x), -(o.z - n.z)), Math.PI * 2)) < .35) return true;
+        var p = g.player; return p.alive && p.distTo(n) < 20 && Math.abs(Math.IEEEremainder(n.yaw - Math.atan2(-(p.x - n.x), -(p.z - n.z)), Math.PI * 2)) < .35;
+    }
     /** As far as this officer knows. */
     public boolean lethal(Npc by, Actor t) {
         if (t == null || !t.alive || harmless(t)) return false;

@@ -10,7 +10,7 @@ import dark.world.DevCity;
 import java.util.*;
 import rpg.ai.Npc;
 
-/** Does anybody in this town have a life. CITY_ONLY=cityMonth,liveMorning,liveNine,liveLunch,liveEvening,liveNight,liveWatch,liveWalk,liveTurf,sameDay */
+/** Does anybody in this town have a life. CITY_ONLY=cityMonth,liveMorning,liveNine,liveLunch,liveEvening,liveNight,clockRate,liveWatch,liveWalk,liveRound,roadRoutes,rushForgets,liveRoad,seatStarts,seatFreed,sitFilm,noJumps,shopDay,whoLives,oldTown,tightSpot,liveTurf,sameDay */
 final class CityChecksMonth {
     private CityChecksMonth() {}
     private static final int DAYS = Integer.parseInt(System.getenv().getOrDefault("MONTH_DAYS", "30"));
@@ -95,7 +95,8 @@ final class CityChecksMonth {
         t.need("shops keep something on the shelves " + dry, dry.values().stream().noneMatch(v -> v > days / 3));
         List<String> flat = new ArrayList<>(); for (String k : new String[]{"biz:store", "biz:diner", "biz:restaurant", "biz:clothing", "biz:supplier", "biz:landlord", Tax.POLICE, Tax.CIVIC}) if (c.ledger.balance(k) < 200) flat.add(k + " " + c.ledger.balance(k)); t.need("no business or service goes under " + flat, flat.isEmpty());
         var hh = c.households; int behind = 0, tenants = 0; long arrears = 0; for (var r : hh.rents.values()) { tenants++; arrears += r.owed; if (r.owed > 300) behind++; }
-        System.out.printf("    (month) groceries $%d (%d went without), wages $%d, rent $%d, spent out $%d, crews and club took $%d, overheads $%d, arrears $%d%n", hh.groceries, hh.wentWithout, hh.wages, hh.rentPaid, hh.spent, hh.takings, hh.overheads, arrears);
+        System.out.printf("    (month) groceries $%d (%d went without), wages $%d, rent $%d, spent out $%d, overheads $%d, arrears $%d%n", hh.groceries, hh.wentWithout, hh.wages, hh.rentPaid, hh.spent, hh.overheads, arrears);
+        System.out.printf("    (month) OUTSIDE MONEY, nobody here paid it: crews and club $%d%n", hh.takings);
         t.need("rent gets paid (" + tenants + " tenants, " + behind + " more than a week behind)", tenants > 60 && (days < 8 || hh.rentPaid > 0) && behind <= tenants / 20);
         List<String> dead0 = new ArrayList<>(); for (String k : TILLS) if (c.ledger.has(k) && !Set.of("civ:errands", "biz:fence", "org:union").contains(k) && moved.getOrDefault(k, 0) < Math.max(1, days / 7)) dead0.add(k); t.need("money moves through every till " + first(dead0), dead0.isEmpty());
         System.out.println("    (month) nobody but the player uses: errands, fence; union pot only moves in a dispute"); t.need("sales tax gets collected", c.money.tax.salesCollected > 0);
@@ -271,27 +272,513 @@ final class CityChecksMonth {
         for (Npc o : g.npcs) if (o != n && o.alive && o.loaded) { double a = ((o.x - x) * dx + (o.z - z) * dz) / l, b = Math.abs((o.x - x) * dz - (o.z - z) * dx) / l; if (a > 0 && a < l && b < .7) return true; }
         return false;
     }
+    /** Twenty real seconds is five minutes, whatever the hour. */
+    static void clockRate() {
+        t.section("Howard's clock: an hour is four minutes of play");
+        for (double h : new double[]{12, 0.1, 6}) {
+            g.advanceTime(((h - g.state.hourOfDay()) % 24 + 24) % 24 * 60, "a wait"); t.frames(1); double m = g.state.minutes, s = g.time, r = g.minuteRate(); long at = System.nanoTime(); t.frames(240); double got = (g.state.minutes - m) / (g.time - s); System.out.printf("    (clock) %.0f ms a frame%n", (System.nanoTime() - at) / 240e6);
+            t.need(String.format("at %04.1f a second is a quarter of a minute (%.4f, says %.4f)", h, got, r), Math.abs(got - .25) < .002 && Math.abs(r - .25) < .002);
+        }
+    }
+    private static float worst;
     /** Side on, along with them, every third frame, with how fast they were really going on each one. */
     private static int strip(String what, Npc n, int shots) {
         double yx = Math.cos(n.yaw), yz = -Math.sin(n.yaw); int side = masked(n, n.x + (float) yx * 4.2f, n.z + (float) yz * 4.2f) || !g.vox.sight(n.x + (float) yx * 4.2f, n.y + 1.5f, n.z + (float) yz * 4.2f, n.x, n.y + 1, n.z) ? -1 : 1, mid = 0;
-        float dx = (float) yx * 4.2f * side, dz = (float) yz * 4.2f * side; StringBuilder b = new StringBuilder(); double was = Math.hypot(n.vx, n.vz), at = g.time;
+        float dx = (float) yx * 4.2f * side, dz = (float) yz * 4.2f * side; t.drawAll = true; if (!what.equals("stop") && !what.equals("start")) t.frames(20); worst = 0; StringBuilder b = new StringBuilder(); double was = Math.hypot(n.vx, n.vz), at = g.time;
         for (int k = 0; k < shots; k++) {
             g.reviewCam = new float[]{n.x + dx, n.y + 1.65f, n.z + dz, n.x, n.y + 1, n.z}; t.shot(String.format("walk-%s-%02d", what, k)); t.frames(3);
-            double v = Math.hypot(n.vx, n.vz); b.append(String.format(" %.2f(%+.0f)", v, (v - was) / Math.max(1e-3, g.time - at))); was = v; at = g.time; if (v > 1) mid++;
+            double v = Math.hypot(n.vx, n.vz); b.append(String.format(" %.2f(%+.0f)slip%.0fcm", v, (v - was) / Math.max(1e-3, g.time - at), n.footSlip * 100)); worst = Math.max(worst, n.footSlip); was = v; at = g.time; if (v > 1) mid++;
         }
+        t.drawAll = false;
         System.out.printf("    (walk) %s: %s, %s, speed(change/s)%s%n", what, n.name, n.routine.doing, b); return mid;
     }
-    /** One commuter, side on: the old pace, their own pace, pulling up, setting off. */
+    /** The same trips to work with and without a thought for traffic: how far, how much of it in the road, and what the thinking costs. */
+    static void roadRoutes() {
+        t.section("Howard's roads: planned with and without the pavement"); var nav = g.vox.navigation; var who = locals().stream().filter(o -> o.routine.home != null && Math.hypot(o.homeX - o.routine.postX, o.homeZ - o.routine.postZ) > 25).limit(60).toList();
+        double[] ms = new double[2], len = new double[2], tar = new double[2], cells = new double[2]; double worst = 0; int same = 0; List<Integer> jay = new ArrayList<>(); double[] first = new double[who.size()];
+        for (int pass = 0; pass < 6; pass++) for (int m = 0; m < 2; m++) for (int k = 0; k < who.size(); k++) {
+            Npc o = who.get(k); Routine r = o.routine; nav.road = m == 0 ? 1 : rpg.ai.RuntimeNavigation.ROAD; long ex = nav.expansions, at = System.nanoTime();
+            float hy = nav.standY(o.homeX, o.homeY, o.homeZ), py = nav.standY(r.postX, r.postY, r.postZ); int[] way = nav.route(o.homeX, hy, o.homeZ, r.postX, py, r.postZ, d -> true, false, o.id, null, g.time);
+            double took = (System.nanoTime() - at) / 1e6; nav.road = 1; if (pass < 3 || way == null) continue;
+            ms[m] += took / 3; cells[m] += (nav.expansions - ex) / 3.0; if (pass > 3) continue; if (m == 0) same++;
+            float x = o.homeX, z = o.homeZ, y = hy; double d = 0; boolean in = false; for (int h : way) { float[] q = rpg.ai.RuntimeNavigation.point(h); int s = Math.max(1, (int) (Math.hypot(q[0] - x, q[1] - z) * 2)); for (int i = 0; i < s; i++) { float px = x + (q[0] - x) * i / s, pz = z + (q[1] - z) * i / s; boolean r1 = nav.roadAt((int) Math.floor(px), Math.round(q[2]), (int) Math.floor(pz)); if (r1) tar[m] += Math.hypot(q[0] - x, q[1] - z) / s; if (r1 && !in && m == 1) jay.add(crossing(px, q[2], pz)); in = r1; } d += Math.hypot(q[0] - x, q[1] - z); x = q[0]; z = q[1]; }
+            len[m] += d; if (m == 0) first[k] = d; else worst = Math.max(worst, d - first[k]);
+        }
+        System.out.printf("    (road) %d trips, each: %.0f m / %.0f m long, %.0f m / %.0f m of it in the road, worst detour %.0f m, %.2f ms / %.2f ms, %.0f / %.0f cells%n", same, len[0] / same, len[1] / same, tar[0] / same, tar[1] / same, worst, ms[0] / same, ms[1] / same, cells[0] / same, cells[1] / same);
+        System.out.printf("    (road) stepped into the road off a crosswalk %d times; %d with one within 5 m, %d within 10 m; metres to it: %s%n", jay.size(), jay.stream().filter(v -> v <= 5).count(), jay.stream().filter(v -> v <= 10).count(), jay.stream().sorted().toList());
+        t.need("they keep out of the road", tar[1] < tar[0] * .5); t.need("nobody goes miles round for it", worst < 40);
+    }
+    /** Run somewhere, walk back: only the walk's worth remembering. */
+    static void rushForgets() {
+        t.section("Howard's roads: a route learned at a run isn't learned"); g.ui.console.core.set("ai_ignore_player", "1"); var nav = g.vox.navigation; Npc n = null; float[] to = null;
+        for (Npc o : locals()) { if (!o.alive || o.offstage || o.duty != null || o.goal != rpg.ai.Brain.Goal.CITY && o.goal != rpg.ai.Brain.Goal.IDLE || Math.abs(o.y - rpg.world.Places.FLOOR) > .5f) continue;
+            for (int[] c : nav.reach(o.x, o.y, o.z, 4000)) if (Math.hypot(c[0] - o.x, c[2] - o.z) > 26 && Math.abs(c[1] - o.y) < .5f && !nav.roadAt(c[0], c[1], c[2])) { to = new float[]{c[0] + .5f, c[2] + .5f}; break; } if (to != null) { n = o; break; } }
+        t.need("somebody free to send", n != null); if (n == null) return; float[] from = {n.x, n.z}; n.routeBook.routes.clear();
+        for (boolean run : new boolean[]{true, false}) {
+            float[] at = run ? to : from; n.duty = new rpg.ai.Duty(rpg.ai.Duty.Kind.EVENT, 0, at[0], at[1], Float.NaN, run, g.time + 90, "sent"); n.duty.y = n.y; int f = 0; for (; f < 2400 && Math.hypot(n.x - at[0], n.z - at[1]) > 1.6; f += 10) t.frames(10); t.frames(30);
+            int kept = 0; for (var r : n.routeBook.routes) if (r.points.length > 0 && Math.hypot(r.x - at[0], r.z - at[1]) < 1) kept++;
+            System.out.printf("    (road) %s %s in %.0f s, %.1f m off, routes kept %d%n", n.name, run ? "ran" : "walked back", f / 60.0, Math.hypot(n.x - at[0], n.z - at[1]), kept);
+            t.need(run ? "got there running" : "got back walking", Math.hypot(n.x - at[0], n.z - at[1]) < 2); t.need(run ? "nothing learned at a run" : "the walk's remembered", run ? kept == 0 : kept == 1); n.duty = null;
+        }
+    }
+    /** One keeping to the pavement, one getting across. */
+    /**
+     * What the shops sell between two hours, SHOP_WATCH=1 with everybody on their own legs, otherwise skipped. Same town, same
+     * seed, same morning, so the two books can be laid side by side. SHOP_DAYS for a longer skip.
+     */
+    static void shopDay() {
+        boolean watch = "1".equals(System.getenv("SHOP_WATCH")); double from = Double.parseDouble(System.getenv().getOrDefault("SHOP_FROM", "7")), to = Double.parseDouble(System.getenv().getOrDefault("SHOP_TO", "31")); int days = Integer.parseInt(System.getenv().getOrDefault("SHOP_DAYS", "1"));
+        t.section("Howard's shops, " + (watch ? "WATCHED LIVE" : "FAST SIMULATION") + String.format(" %.1f to %.1f, %d day(s)", from, to, days)); CityChecksEvents.bind(); g.ui.console.core.set("ai_ignore_player", "1");
+        c.elapsed.salt = Long.parseLong(System.getenv().getOrDefault("MONTH_SEED", "0")) * 7919; double by = ((from - g.state.hourOfDay()) % 24 + 24) % 24 * 60; g.advanceTime(by < 60 ? by + 1440 : by, "a night of it"); t.frames(5);
+        var tr = c.trade; tr.books.clear(); tr.next.clear(); c.elapsed.lives.clear(); long held = c.ledger.internalTotal(); Map<String, long[]> door = new TreeMap<>(); for (var a : c.ledger.accounts()) if (a.external) door.put(a.id, new long[]{c.ledger.externalOut(a.id), c.ledger.externalIn(a.id)});
+        Purses purses = days < 7 ? null : new Purses(); Folk folk = days < 7 || watch ? null : new Folk((int) (g.state.minutes / 1440)); tr.diary = new ArrayList<>(); Map<Long, String> then = new LinkedHashMap<>(); Map<Long, Float> began = new HashMap<>(); for (Npc n : g.npcs) if (n.alive && !n.dummy && n.routine != null) began.put(n.id, n.hunger); double look = 0;
+        Map<Long, Float> was = new HashMap<>(); Map<String, Integer> bites = new TreeMap<>(); System.out.println("    (shop) shelves to start: " + shelves()); double end = g.state.minutes + (to - from) * 60 + (days - 1) * 1440; long wall = System.nanoTime(); int frames = 0, hungry = 0, looked = 0;
+        Map<String, Double> dry = new HashMap<>(); Set<String> broke = new TreeSet<>(); double[] worst = new double[3];
+        tr.sales.clear(); Map<Long, Double> about = new HashMap<>(); double clock = g.state.minutes;
+        for (double next = 0; g.state.minutes < end - .01; ) {
+            double gone = (g.state.minutes - clock) / 60; clock = g.state.minutes; for (Npc n : g.npcs) if (n.alive && n.routine != null && n.routine.visitor != null && !n.offstage) about.merge(n.id, gone, Double::sum);
+            if (watch) {
+                for (Npc n : g.npcs) if (n.alive && !n.dummy) was.put(n.id, n.hunger); Map<String, Integer> told = new HashMap<>(tr.next); int rung = 0; for (var b : tr.books.values()) rung += b.sold;
+                t.game.tick(1 / 30f); if (++frames % 1800 == 0) t.frames(1);
+                // whoever's less hungry than a frame ago ate something. where they got it's another matter
+                int now = 0; for (var b : tr.books.values()) now += b.sold; boolean counted = now != rung || !told.equals(tr.next);
+                for (Npc n : g.npcs) { Float h = was.get(n.id); if (h != null && h - n.hunger > .03f) bites.merge((counted ? "in the book: " : "NOT IN THE BOOK: ") + (n.routine == null ? "no routine" : n.routine.visitor != null ? "visitor" : c.military.enlisted(n.id) ? "soldier" : "resident") + ", " + n.goal + (n.lastOutcome == null ? "" : ", " + n.lastOutcome.replaceAll("[0-9.]+", "#")), 1, Integer::sum); }
+            } else g.advanceTime(Math.min(60, end - g.state.minutes), "a day of it");
+            if (watch && g.state.minutes >= look) { look = g.state.minutes + 10; for (Npc n : g.npcs) if (n.alive && !n.dummy && n.routine != null && n.hunger > .55f) then.merge(n.id, String.format(" [%s %.2f %s %s]", clock(), n.hunger, n.goal, n.lastOutcome), String::concat); }
+            if (days >= 7 && !watch && g.state.hourOfDay() < .99) for (Npc n : locals()) if (n.alive && !c.military.enlisted(n.id)) { nights.merge(n.id, 1, Integer::sum); if (tr.larder(n) == 0) bareNights.merge(n.id, 1, Integer::sum); }
+            if (purses != null) purses.read(); if (folk != null) folk.hour();
+            for (var s : c.stores.stores.values()) if (!c.stores.empty(s)) dry.remove(s.id); else { double since = dry.computeIfAbsent(s.id, k -> g.state.minutes); if (g.state.minutes - since > 1440 && broke.add(s.id)) System.out.printf("    (shop) %s: not a dinner on the shelf or the van since day %d%n", s.id, (int) (since / 1440)); }
+            { int none = 0, all = 0; for (Npc n : locals()) if (n.alive && !c.military.enlisted(n.id)) { all++; if (tr.larder(n) == 0) none++; } boolean nowt = true; for (var s : c.stores.stores.values()) if (s.id.equals("store")) for (var l : s.lines.values()) if (l.qty > 0 && dark.item.CityItems.NUTRITION.getOrDefault(l.sku, 0f) >= .25f) nowt = false; int w = nowt ? 0 : 2; if (none > worst[w] * all) worst[w] = none / (double) all; if (none == all && worst[1] == 0) { worst[1] = g.state.minutes / 1440; System.out.printf("    (shop) every cupboard in town bare, day %d%n", (int) worst[1]); } }
+            if (g.state.minutes >= next) { next = g.state.minutes + 60; for (Npc n : locals()) if (n.alive) { looked++; if (n.hunger > .9f) hungry++; } }
+        }
+        System.out.printf("    (shop) shelves at the end: %s%n    (shop) ran to %.2f, %.0f s, %.1f ms a frame%n", shelves(), g.state.hourOfDay(), (System.nanoTime() - wall) / 1e9, (System.nanoTime() - wall) / 1e6 / Math.max(1, frames));
+        if (days == 1) {
+            double hrs = 0; for (double h : about.values()) hrs += h; int fed = 0; for (var b : tr.diary) if (about.containsKey(b.who()) && b.fed()) fed++;
+            System.out.printf("    (visitors) %d of them, %.0f hours in town between them, %d meals, %.3f a head an hour%n", about.size(), hrs, fed, fed / Math.max(1, hrs));
+            for (var x : tr.sales) System.out.printf("    (sale) %02.0f:%02.0f|%d|%s|%s|%s|%d%n", Math.floor(x.minute() / 60 % 24), Math.floor(x.minute() % 60), x.who(), about.containsKey(x.who()) ? "visitor" : c.military.enlisted(x.who()) ? "soldier" : "resident", x.shop(), x.sku(), x.qty());
+        }
+        if (!nights.isEmpty()) {
+            int[] band = new int[5]; Map<String, int[]> trade = new TreeMap<>(); StringBuilder worstOf = new StringBuilder();
+            for (var e : nights.entrySet()) { double q = bareNights.getOrDefault(e.getKey(), 0) / (double) e.getValue(); band[(int) Math.min(4, q * 5)]++; if (g.actor(e.getKey()) instanceof Npc n && n.routine != null) { var v = trade.computeIfAbsent(n.routine.schedule + (c.population.settled().contains(n) ? " settled" : ""), k -> new int[2]); v[0]++; v[1] += bareNights.getOrDefault(n.id, 0); if (q >= .8) worstOf.append(n.name).append(" (").append(n.routine.title).append("), "); } }
+            System.out.printf("    (bare) at midnight: %d people never or hardly (under a fifth of nights), %d up to two fifths, %d three, %d four, %d nearly every night: %s%n", band[0], band[1], band[2], band[3], band[4], worstOf);
+            for (var e : trade.entrySet()) System.out.printf("    (bare) %s: %d people, %.1f bare nights each of %d%n", e.getKey(), e.getValue()[0], e.getValue()[1] / (double) e.getValue()[0], days);
+            nights.clear(); bareNights.clear();
+        }
+        System.out.printf("    (dinner) crews sent out %d times, back %d, never came back %d, club skint %d; pots at the start %s%n", c.grub.sent, c.grub.home, c.grub.lost, c.grub.skint, c.grub.opened);
+        for (var s : c.compounds.sites) if (s.op != null && s.op.operator != null) System.out.printf("    (dinner) %s: shelf %d for %d people, pot $%d, trips and cost %s%n", s.op.operator, c.grub.left(s.op), s.op.staff.size(), c.ledger.balance("org:" + s.op.operator.name().toLowerCase()), java.util.Arrays.toString(c.grub.spent.get("org:" + s.op.operator.name().toLowerCase())));
+        int sold = 0; for (var e : tr.books.entrySet()) { var b = e.getValue(); sold += b.sold; StringBuilder s = new StringBuilder(); for (var w : dark.econ.Trade.No.values()) { int all = 0; for (int x : b.no[w.ordinal()]) all += x; if (all > 0) s.append(String.format("; %s %d tries by %d people %s", w, all, b.turned.get(w.ordinal()).size(), byHour(b.no[w.ordinal()]))); } System.out.printf("    (shop) %s sold %d for $%d to %d people %s%s%n", e.getKey(), b.sold, b.money, b.buyers.size(), byHour(b.hours), s); }
+        if (days == 1 && to - from < 10) for (Npc n : g.npcs) if (n.alive && !n.dummy && n.routine != null) { StringBuilder s = new StringBuilder(); for (var b : tr.diary) if (b.who() == n.id) s.append(String.format(" %02.0f:%02.0f %s", Math.floor(b.minute() / 60 % 24), Math.floor(b.minute() % 60), b.what())); System.out.printf("    (eat) %d|%s|%s|%.2f|%.2f|%s|%s%n", n.id, n.name, n.routine.visitor != null ? "visitor" : c.military.enlisted(n.id) ? "soldier" : "resident", began.getOrDefault(n.id, -1f), n.hunger, s, then.getOrDefault(n.id, "")); }
+        if (purses != null) purses.print(); if (folk != null) folk.print();
+        // whoever went without three days running: once is a long shift, three's a way to die
+        if (days >= 3) { Map<Long, BitSet> ate = new HashMap<>(); int d0 = (int) ((end - (to - from) * 60 - (days - 1) * 1440) / 1440) + 1, d1 = (int) (end / 1440); for (var b : tr.diary) if (b.fed()) ate.computeIfAbsent(b.who(), k -> new BitSet()).set((int) (b.minute() / 1440)); List<String> gaunt = new ArrayList<>();
+            for (Npc n : g.npcs) if (n.alive && !n.dummy && n.routine != null && n.routine.visitor == null) { var s = ate.getOrDefault(n.id, new BitSet()); int run = 0, most = 0; for (int d = d0; d < d1; d++) { run = s.get(d) ? 0 : run + 1; most = Math.max(most, run); } if (most >= 3) gaunt.add(n.name + " " + most + " days"); }
+            System.out.println("    (shop) didn't eat three days running: " + gaunt.size() + " " + gaunt); }
+        if (days >= 3) { int[] ate = new int[4]; StringBuilder who = new StringBuilder(); for (Npc n : locals()) if (n.alive && !c.military.enlisted(n.id) && tr.larder(n) == 0) { int out = 0, in = 0; for (var b : tr.diary) if (b.who() == n.id && b.fed() && b.minute() > end - 1440) if (b.what().equals("home")) in++; else out++; ate[Math.min(3, in + out)]++; who.append(String.format(" %s (%s, off %s) %d out %d in %.2f;", n.name, n.routine.title, n.routine.schedule, out, in, n.hunger)); }
+            for (Npc n : locals()) if (n.alive && !c.military.enlisted(n.id) && n.hunger > .9f) { StringBuilder s = new StringBuilder(); for (var b : tr.diary) if (b.who() == n.id && b.minute() > end - 2880) s.append(String.format(" %s%s;", String.format("%d %02d:%02d", (int) (b.minute() / 1440), (int) (b.minute() / 60) % 24, (int) b.minute() % 60), " " + b.what() + (b.fed() ? "" : " (nothing)"))); System.out.printf("    (shop) starving now: %s, %s, in on the job %.1f to %.1f, cupboard %d:%s%n", n.name, n.routine.title, n.routine.hours()[0], n.routine.hours()[1], tr.larder(n), s); }
+            System.out.printf("    (shop) bare cupboards, meals in the last day: none %d, one %d, two %d, three or more %d:%s%n", ate[0], ate[1], ate[2], ate[3], who); }
+        System.out.println("    (shop) came in person because the player was looking: " + c.population.calledIn);
+        System.out.println("    (shop) off the map, frames over a millisecond: " + c.elapsed.slow);
+        int sent = 0, unfed = 0; for (int d = (int) (tr.diary.isEmpty() ? 0 : tr.diary.get(0).minute() / 1440); d <= end / 1440; d++) { Map<Long, Double> no = new HashMap<>(); Set<Long> ok = new HashSet<>(); for (var b : tr.diary) if ((int) (b.minute() / 1440) == d && b.minute() % 1440 >= 1080) { if (!b.fed()) no.putIfAbsent(b.who(), b.minute()); else if (no.containsKey(b.who())) ok.add(b.who()); } sent += no.size(); unfed += no.size() - ok.size(); }
+        System.out.printf("    (shop) turned away after 18:00: %d people-evenings, %d of them never got fed that night%n", sent, unfed); tr.diary = null;
+        for (var e : bites.entrySet()) System.out.println("    (shop) ate, " + e.getKey() + ": " + e.getValue());
+        for (String k : new String[]{"store", "diner", "restaurant"}) { var s = c.stores.get(k); long van = 0, bill = 0; for (var o : c.stores.orders) if (o.store().equals(k)) { van += o.qty(); bill += o.cost(); } System.out.printf("    (shop) %s till: $%d, on the van %d for $%d, supplies so far $%d, takings $%d%n", k, c.ledger.balance(s.account), van, bill, s.importsCost, s.revenue); }
+        if (watch) System.out.printf("    (shop) off the map: %d steps lived, the slowest frame of it %.3f ms%n", c.elapsed.unseenSteps, c.elapsed.unseenWorst);
+        System.out.println("    (shop) what they did about a no: " + tr.next); int full = 0, bare = 0, all = 0; for (Npc n : locals()) if (n.alive && !c.military.enlisted(n.id)) { all++; int k = tr.larder(n); full += k; if (k == 0) bare++; }
+        System.out.printf("    (shop) cupboards: %d portions between %d people, %d bare; starving hours %d of %d%n", full, all, bare, hungry, looked);
+        Map<String, Integer> peckish = new TreeMap<>(); int idle = 0; for (Npc n : g.npcs) if (n.alive && !n.dummy) { if (n.routine == null) { idle++; continue; } if (n.hunger > .55f) peckish.merge((n.routine.visitor != null ? "visitor " : c.military.enlisted(n.id) ? "soldier " : "resident ") + n.goal + ": " + n.lastOutcome, 1, Integer::sum); }
+        int[] hist = new int[11]; for (Npc n : g.npcs) if (n.alive && !n.dummy && n.routine != null) hist[(int) (n.hunger * 10)]++; System.out.println("    (shop) hunger in tenths: " + Arrays.toString(hist) + ", nobody home upstairs (no routine): " + idle);
+        peckish.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(18).forEach(e -> System.out.println("    (shop)   hungry now: " + e.getValue() + " " + e.getKey()));
+        int towns = 0, guests = 0, soldiers = 0; for (Npc n : g.npcs) if (n.alive && !n.dummy) { if (n.routine == null) continue; if (n.routine.visitor != null) guests++; else if (c.military.enlisted(n.id)) soldiers++; else towns++; } System.out.printf("    (shop) people: %d who live here, %d visitors, %d soldiers%n", towns, guests, soldiers);
+        Map<String, Long> why = new TreeMap<>(); for (var e : c.ledger.log()) if (e.minute() > end - (to - from) * 60 - (days - 1) * 1440 && (door.containsKey(e.from()) || door.containsKey(e.to()))) why.merge((door.containsKey(e.from()) ? "in " + e.from() : "out " + e.to()) + " " + e.reason().replaceAll("\\d+ ", ""), e.amount(), Long::sum); why.entrySet().stream().sorted((a, b) -> Long.compare(b.getValue(), a.getValue())).limit(16).forEach(e -> System.out.println("    (shop)   $" + e.getValue() + " " + e.getKey()));
+        long in = 0, out = 0; for (var a : c.ledger.accounts()) if (a.external) { long[] had = door.getOrDefault(a.id, new long[2]); long i = c.ledger.externalOut(a.id) - had[0], o = c.ledger.externalIn(a.id) - had[1]; in += i; out += o; if (i != 0 || o != 0) System.out.printf("    (shop) door %s (%s): in $%d, out $%d%n", a.id, a.label, i, o); }
+        long now = c.ledger.internalTotal(); System.out.printf("    (shop) money in town $%d, came in $%d, went out $%d, now $%d%n", held, in, out, now);
+        System.out.printf("    (shop) settled locals %d; most cupboards bare at once with food on sale %.0f%%, with none %.0f%%%n", c.population.settled().size(), worst[2] * 100, worst[0] * 100);
+        t.need("no food shop out of food for over a day " + broke, broke.isEmpty()); t.need(String.format("never over half the cupboards bare with nothing on sale (%.0f%%)", worst[0] * 100), worst[0] <= .5);
+        t.need("every dollar came or went by a door with a name", held + in - out == now && c.ledger.reconcile() == null); t.need("the shops sold something", sold > 0);
+    }
+    /** What came in and went out of everybody's pockets, by the head. Reads the book as it goes: it forgets the oldest pages. */
+    private static final class Purses {
+        final Map<Long, long[]> of = new HashMap<>(); final Map<String, Map<String, Long>> tills = new TreeMap<>(); dark.econ.Ledger.Entry read = c.ledger.log().isEmpty() ? null : c.ledger.log().getLast(); final double from = g.state.minutes;
+        void read() {
+            var log = c.ledger.log(); int at = log.size(); while (at > 0 && log.get(at - 1) != read) at--; if (at == 0 && read != null) System.out.println("    (week) lost my place in the book");
+            for (int i = at; i < log.size(); i++) { var e = log.get(i); long a = who(e.from()), b = who(e.to()); String y = e.reason();
+                for (String shop : new String[]{"biz:store", "biz:diner", "biz:restaurant"}) { boolean in = e.to().equals(shop), out = e.from().equals(shop); if (in == out) continue; String why = in ? (a != 0 ? "sales" : "other in") : y.contains("wage") || y.contains("work") ? "wages" : y.contains("tax withheld") ? "wages" : y.contains("import order") ? "stock" : y.contains("owners") ? "owners" : y; tills.computeIfAbsent(shop, k -> new TreeMap<>()).merge(why, in ? e.amount() : -e.amount(), Long::sum); }
+                if (a == b) continue;
+                if (b != 0) of.computeIfAbsent(b, k -> new long[6])[a != 0 || y.contains("own cash") || y.contains("own savings") || y.contains("starting") ? 5 : 0] += e.amount();
+                if (a != 0) of.computeIfAbsent(a, k -> new long[6])[e.to().equals("biz:landlord") ? 1 : Set.of("biz:store", "biz:diner", "biz:restaurant", "biz:vending").contains(e.to()) ? 2 : e.to().equals(dark.econ.Tax.TREASURY) ? 4 : 3] += e.amount(); }
+            read = log.isEmpty() ? null : log.getLast();
+        }
+        static long who(String account) { if (!account.startsWith("res:")) return 0; return Long.parseLong(account.substring(4, account.indexOf(':', 4))); }
+        static String kind(Npc n) {
+            if (n.routine == null || n.routine.visitor != null) return "visitors"; if (c.military.enlisted(n.id)) return "army"; if (n.routine.key.startsWith("ems:")) return "medical";
+            var r = c.roles.role(n.id); return switch (r) { case LAW_ENFORCEMENT -> "police"; case MEDICAL_RESPONDER -> "medical"; case MAFIA -> "family"; case DEMONIOS, KINFOLK, YAKUZA, INDEPENDENT_CRIMINAL -> "crews"; default -> n.routine.schedule == dark.ai.Routine.Schedule.IDLE ? "no job" : "working civilians"; };
+        }
+        void print() {
+            read(); double weeks = (g.state.minutes - from) / 10080; Map<String, List<Long>> left = new TreeMap<>(); Map<String, long[]> sum = new TreeMap<>(); Map<String, Integer> heads = new TreeMap<>();
+            for (Npc n : g.npcs) if (n.alive && !n.dummy && n.routine != null) { var p = of.getOrDefault(n.id, new long[6]); String k = kind(n); heads.merge(k, 1, Integer::sum); var s = sum.computeIfAbsent(k, x -> new long[6]); for (int i = 0; i < 6; i++) s[i] += p[i]; left.computeIfAbsent(k, x -> new ArrayList<>()).add(Math.round((p[0] - p[1] - p[2] - p[3] - p[4]) / weeks)); if (k.equals("working civilians")) System.out.printf("    (week) %s, %s: earned %.0f, rent %.0f, food %.0f, other %.0f, left %.0f a week%n", n.name, n.routine.title, p[0] / weeks, p[1] / weeks, p[2] / weeks, (p[3] + p[4]) / weeks, (p[0] - p[1] - p[2] - p[3] - p[4]) / weeks); }
+            for (var e : sum.entrySet()) { var s = e.getValue(); int h = heads.get(e.getKey()); double d = h * weeks; var l = left.get(e.getKey()); Collections.sort(l); System.out.printf("    (week) %s, %d people, a head a week: earned $%.0f, rent $%.0f, food $%.0f, other $%.0f, sales tax $%.0f, left $%.0f (the middle one $%d); the lot of them over %.1f weeks: $%d%n", e.getKey(), h, s[0] / d, s[1] / d, s[2] / d, s[3] / d, s[4] / d, (s[0] - s[1] - s[2] - s[3] - s[4]) / d, l.get(l.size() / 2), weeks, s[0] - s[1] - s[2] - s[3] - s[4]); }
+            for (var e : tills.entrySet()) { StringBuilder s = new StringBuilder(); long net = 0; for (var x : e.getValue().entrySet()) { net += x.getValue(); s.append(String.format(" %s %.0f,", x.getKey(), x.getValue() / weeks)); } System.out.printf("    (week) %s a week:%s all told %.0f%n", e.getKey(), s, net / weeks); }
+            Map<String, Long> pots = new TreeMap<>(); for (var a : c.ledger.accounts()) if (!a.external) pots.merge(a.id.startsWith("res:") ? "in people's pockets and banks" : a.id, c.ledger.balance(a.id), Long::sum); System.out.println("    (week) where the town's money is: " + pots);
+        }
+    }
+    /**
+     * Alex: the averages said the town was fine. Averages don't go to bed hungry. This keeps an hour by hour record of everybody,
+     * so the worst off get read out by name. FOLLOW="Dee Brooks|kind:army" tells one person's month day by day.
+     */
+    private static final class Folk {
+        static final class One { int hours, starved, run, longest, nights, skint; long rentMost; int work, sleep, meals, home; String day = ""; float peak; }
+        final Map<Long, One> of = new TreeMap<>(); final Map<Long, List<String>> days = new LinkedHashMap<>(); final Map<Long, TreeMap<String, Long>> cash = new HashMap<>(); final int from; int today, bites;
+        dark.econ.Ledger.Entry read = c.ledger.log().isEmpty() ? null : c.ledger.log().getLast();
+        Folk(int day) {
+            from = today = day; String who = System.getenv().getOrDefault("FOLLOW", "");
+            for (String w : who.isEmpty() ? new String[0] : who.split("\\|")) { Npc hit = null; for (Npc n : folk()) if (hit == null && (w.startsWith("kind:") ? Purses.kind(n).equals(w.substring(5)) : (n.name + ", " + n.routine.title).contains(w))) hit = n; t.need("somebody to follow for " + w, hit != null); if (hit != null) { days.put(hit.id, new ArrayList<>()); cash.put(hit.id, new TreeMap<>()); } }
+        }
+        static List<Npc> folk() { List<Npc> l = new ArrayList<>(); for (Npc n : g.npcs) if (n.alive && !n.dummy && n.routine != null && n.routine.visitor == null) l.add(n); return l; }
+        void hour() {
+            for (Npc n : folk()) { One o = of.computeIfAbsent(n.id, k -> new One()); o.hours++; o.peak = Math.max(o.peak, n.hunger); if (n.hunger > .9f) { o.starved++; o.longest = Math.max(o.longest, ++o.run); } else o.run = 0; }
+            var log = c.ledger.log(); int at = log.size(); while (at > 0 && log.get(at - 1) != read) at--; for (int i = at; i < log.size(); i++) { var e = log.get(i); long a = Purses.who(e.from()), b = Purses.who(e.to()); if (a == b) continue; if (cash.containsKey(a)) cash.get(a).merge("-" + e.reason(), e.amount(), Long::sum); if (cash.containsKey(b)) cash.get(b).merge("+" + e.reason(), e.amount(), Long::sum); } read = log.isEmpty() ? null : log.getLast();
+            int d = (int) (g.state.minutes / 1440); if (d == today) return;
+            for (Npc n : folk()) { One o = of.get(n.id); o.nights++; if (worth(n) < 5) o.skint++; var r = c.households.rents.get(n.id); if (r != null) o.rentMost = Math.max(o.rentMost, r.owed);
+                if (days.containsKey(n.id)) { var l = c.elapsed.lives.getOrDefault(n.id, new Elapsed.Life()); StringBuilder ate = new StringBuilder(); for (int i = bites; i < c.trade.diary.size(); i++) { var b = c.trade.diary.get(i); if (b.who() == n.id) ate.append(String.format(" %02d:%02d %s%s", (int) (b.minute() / 60) % 24, (int) b.minute() % 60, b.what(), b.fed() ? "" : " (nothing)")); }
+                    days.get(n.id).add(String.format("day %d%s: worked %.1f h, slept %.1f h, hungriest %.2f, ate%s, cupboard %d, money %s, worth $%d", today, n.routine.rests(today) ? " (off)" : "", (l.work - o.work) / 60.0, (l.sleep - o.sleep) / 60.0, o.peak, ate.isEmpty() ? " nothing" : ate, c.trade.larder(n), cash.get(n.id), worth(n))); o.work = l.work; o.sleep = l.sleep; cash.get(n.id).clear(); } o.peak = n.hunger; }
+            today = d; bites = c.trade.diary.size();
+        }
+        void print() {
+            Map<String, int[]> kind = new TreeMap<>(); List<Npc> all = folk(); all.removeIf(n -> !of.containsKey(n.id)); int span = Math.max(1, today - from); t.need("somebody's life got written down", all.size() > 100);
+            for (Npc n : all) { One o = of.get(n.id); var k = kind.computeIfAbsent(Purses.kind(n), x -> new int[3]); k[0]++; k[1] += o.hours; k[2] += o.starved; }
+            for (var e : kind.entrySet()) System.out.printf("    (folk) %s: %d people, %.2f%% of their hours starving%n", e.getKey(), e.getValue()[0], 100.0 * e.getValue()[2] / Math.max(1, e.getValue()[1]));
+            all.stream().sorted(Comparator.comparingInt(n -> -of.get(n.id).starved)).limit(12).forEach(n -> { One o = of.get(n.id); System.out.printf("    (folk) hungriest: %s, %s, %d h in all, %d h at a stretch, worth $%d%n", n.name, n.routine.title, o.starved, o.longest, worth(n)); });
+            List<String> sleep = new ArrayList<>(), work = new ArrayList<>(), broke = new ArrayList<>(), rent = new ArrayList<>(); double slept = 0; int jobs = 0, went = 0, down = 0, owes = 0;
+            for (Npc n : all) { var l = c.elapsed.lives.get(n.id); One o = of.get(n.id); if (l == null) { work.add(n.name + " did nothing at all"); continue; } double s = l.sleep / 60.0 / span; slept += s; if (s < 5.5) sleep.add(String.format("%s (%s) %.1f h", n.name, n.routine.title, s));
+                if (n.routine.schedule != Routine.Schedule.IDLE) { int due = due(n.routine, from + 1, span - 1), did = 0; for (int d = from + 1; d < today; d++) if (l.worked.get(d)) did++; jobs++; down += due; went += Math.min(due, did); if (did < due * .9) work.add(n.name + " (" + n.routine.title + ") " + did + " of " + due); }
+                if (o.skint > 0) broke.add(n.name + " (" + n.routine.title + ") " + o.skint + " nights"); if (o.rentMost > 0) { owes++; if (o.rentMost > 300) rent.add(n.name + " (" + n.routine.title + ") $" + o.rentMost); } }
+            System.out.printf("    (folk) sleep: %.1f h a night on average; under 5.5 h: %s%n", slept / all.size(), sleep); System.out.printf("    (folk) work: %d people, %d of %d shifts worked; under nine in ten: %s%n", jobs, went, down, work);
+            System.out.println("    (folk) under $5 at midnight: " + broke); long late = 0; for (var r : c.households.rents.values()) late += r.owed;
+            System.out.printf("    (folk) rent: %d pay it, $%d paid so far, $%d behind tonight, %d were ever late, over a week late: %s; wages still owed $%d%n", c.households.rents.size(), c.households.rentPaid, late, owes, rent, owed());
+            Map<String, Long> bank = new TreeMap<>(); for (Npc n : all) bank.merge(Purses.kind(n), worth(n), Long::sum); System.out.println("    (folk) who's holding the money: " + bank);
+            for (var e : days.entrySet()) if (g.actor(e.getKey()) instanceof Npc n) { System.out.printf("    (life) %s, %s, home %s, trait %s%n", n.name, n.routine.title, n.routine.home, n.routine.trait); for (String s : e.getValue()) System.out.println("    (life)   " + s); }
+        }
+    }
+    /** How many people that picture's really got in it. A nice blue sky isn't one. */
+    private static int inShot(float[] v) {
+        double dx = v[3] - v[0], dy = v[4] - v[1], dz = v[5] - v[2], l = Math.sqrt(dx * dx + dy * dy + dz * dz); int k = 0;
+        for (Npc o : g.npcs) { if (!o.alive || !o.loaded) continue; double x = o.x - v[0], y = o.y + 1.2 - v[1], z = o.z - v[2], d = Math.sqrt(x * x + y * y + z * z); if (d < 12 && (x * dx + y * dy + z * dz) / (d * l) > .85 && g.vox.sight(v[0], v[1], v[2], o.x, o.y + 1.2f, o.z) && Math.hypot(g.player.x - v[0], g.player.z - v[2]) < 20) k++; }
+        return k;
+    }
+    /** Somewhere in the same room with a clear look at them, from the front if there is one. The player goes there too: the town's only drawn round him. */
+    private static float[] lens(Npc n) {
+        for (float far : new float[]{2.6f, 2, 3.4f}) for (int q = 0; q < 16; q++) {
+            double a = n.yaw + (q % 2 == 0 ? 1 : -1) * (q + 1) / 2 * Math.PI / 8; float x = n.x - (float) Math.sin(a) * far, z = n.z - (float) Math.cos(a) * far, y = n.y + 1.6f;
+            if (g.vox.solid((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)) || g.vox.solid((int) Math.floor(x), (int) Math.floor(n.y + .2f), (int) Math.floor(z)) || !g.vox.sight(x, y, z, n.x, n.y + 1.2f, n.z)) continue;
+            boolean junk = false; for (var f : g.objects.furniture) if (!f.removed && Math.abs(f.y - n.y) < 1.5) for (float u = .1f; u < .95f; u += .1f) if (Math.abs(f.x - (x + (n.x - x) * u)) < f.width() / 2 + .1f && Math.abs(f.z - (z + (n.z - z) * u)) < f.depth() / 2 + .1f) junk = true;
+            if (junk) continue;
+            if (Math.hypot(g.player.x - x, g.player.z - z) > 1.5) g.teleport(g.player, x, n.y, z);
+            return new float[]{x, y, z, n.x, n.y + 1.1f, n.z};
+        }
+        return null;
+    }
+    /** Pictures of the board over the shop doors, and of somebody having a sandwich on the job. */
+    static void shopFronts() {
+        t.section("Howard's shop fronts"); g.advanceTime(Math.floorMod((int) (13 * 60 - g.state.minutes % 1440), 1440), "to lunch"); t.frames(30);
+        for (String id : new String[]{"restaurant", "store", "diner"}) {
+            var d = dark.world.CityFixtures.DOORS.entrySet().stream().filter(e -> e.getKey().startsWith(id + "/") && e.getValue().fascia != null).map(Map.Entry::getValue).findFirst().orElse(null); if (d == null) { t.need("a sign on the " + id, false); continue; }
+            float s = (float) Math.sin(d.fascia.yaw()), k = (float) Math.cos(d.fascia.yaw()); System.out.printf("    (front) %s: %s%n", id, d.fascia.hours());
+            g.teleport(g.player, d.x - s * 9, d.floor, d.z - k * 9); t.frames(40);
+            g.reviewCam = new float[]{d.x - s * 7 - k * 1.5f, d.floor + 1.7f, d.z - k * 7 + s * 1.5f, d.x, d.floor + d.height + .9f, d.z}; t.shot("front-" + id); g.reviewCam = null;
+            for (int j = 0; j < 4; j++) { for (Npc o : g.npcs) if (o.alive && o.loaded && Math.hypot(o.x - d.x, o.z - d.z) < 4) System.out.printf("    (door) %s %s: %s, %s at %.1f,%.1f from it, facing %.0f, %s, %s, post %s:%s%n", clock(), id, o.name, o.routine == null ? "-" : o.routine.title, o.x - d.x, o.z - d.z, Math.toDegrees(o.yaw), o.goal, o.lastOutcome, o.routine == null ? "" : o.routine.postPlace, o.routine == null ? "" : o.routine.postPoint); t.frames(150); }
+            int blocked = 0; for (int j = 0; j < 40; j++) { t.frames(30); for (Npc o : g.npcs) if (o.alive && o.loaded && Math.hypot(o.vx, o.vz) < .1 && Math.hypot(o.x - d.x, o.z - d.z) < 1.6) { blocked++; System.out.printf("    (blocked) %s %s: %s, %s, %s%n", clock(), id, o.name, o.goal, o.lastOutcome); } }
+            t.need("nobody stands about in the " + id + "'s doorway (" + blocked + " in 40 looks)", blocked <= 2);
+            g.reviewCam = new float[]{d.x - s * 7 - k * 1.5f, d.floor + 1.7f, d.z - k * 7 + s * 1.5f, d.x, d.floor + 1.2f, d.z}; t.shot("door-" + id); g.reviewCam = null;
+            t.need(id + " says when it's open", d.fascia.hours() != null);
+        }
+        Npc n = null; for (int m = 0; m < 480 && n == null; m++) { g.advanceTime(1, "waiting for a job"); t.frames(40); for (Npc o : locals()) if (o.alive && o.loaded && o.duty != null && c.compounds.of(o.id) != null && c.compounds.of(o.id).graft(o) && !o.duty.why.equals("working the station") && o.duty.arrived() && lens(o) != null) { n = o; break; } }
+        t.need("somebody's on a job", n != null); if (n == null) return;
+        for (int k = 0; k < 4 && c.trade.larder(n) == 0; k++) c.trade.stock(n, 2);
+        n.hunger = .75f; System.out.printf("    (front) %s, %s, %s%n", n.name, n.routine.title, n.duty.why); boolean ate = false; int seen = 0;
+        var core = g.ui.console.core; core.run("immortal", true); core.run("invisible", true); lens(n);
+        for (int k = 0; k < 14; k++) { t.frames(30); float[] v = lens(n); if (v == null) continue; g.reviewCam = v; ate |= n.working != null && n.working.action.equals("eat"); if (k % 2 == 1) { t.shot("break-" + k); if (inShot(v) > 0) seen++; } }
+        t.need("the camera could see them (" + seen + ")", seen >= 5);
+        g.reviewCam = null; System.out.printf("    (front) ate %s, hunger %.2f, duty %s, goal %s%n", ate, n.hunger, n.duty == null ? "none" : n.duty.why, n.goal); t.need("had a sandwich where they stood", ate && n.hunger < .5f && n.duty != null);
+        // and again, with a shot going off halfway through
+        c.trade.stock(n, 2); boolean mid = false;
+        for (int k = 0; k < 60 && !mid; k++) { if (n.hunger < .7f) n.hunger = .75f; t.frames(30); mid = n.working != null && n.working.action.equals("eat"); if (k % 5 == 0) lens(n); }
+        t.need("eating again", mid); if (!mid) { core.run("invisible", true); core.run("immortal", true); return; } t.frames(60);
+        Set<Long> had = new HashSet<>(); for (var o : new ArrayList<>(g.objects.all())) had.add(o.id); float yaw = n.yaw, px = n.x, py = n.y, pz = n.z; c.life.onlookers.shot(px, pz);
+        float[] v = lens(n); t.need("and a camera on it", v != null); if (v != null) { v[4] = py + .7f; g.reviewCam = v; }
+        int there = 0; for (int k = 0; k < 10; k++) { if (v != null && inShot(v) > 0) there++; t.shot("drop-" + k); t.frames(k < 7 ? 3 : 12); } t.need("somebody's in the picture (" + there + " of 10)", there >= 8);
+        g.reviewCam = null; rpg.objects.GroundItem fell = null; for (var o : new ArrayList<>(g.objects.all())) if (!had.contains(o.id) && o instanceof rpg.objects.GroundItem it && it.stack.def == dark.item.CityItems.SANDWICH) fell = it;
+        t.need("a shot: it's on the floor, hands empty", fell != null && (n.working == null || !n.working.action.equals("eat"))); if (fell != null) System.out.printf("    (front) the sandwich is %.2f m off the floor, %.2f m from their feet%n", fell.y - py, Math.hypot(fell.x - px, fell.z - pz));
+        core.run("invisible", true); core.run("immortal", true);
+    }
+    /** One of the crew goes out for food: followed the whole way, there and back. FOOD_FOR=yakuza,demonios,kinfolk */
+    static void crewFood() {
+        var core = g.ui.console.core; String want = System.getenv().getOrDefault("FOOD_FOR", "kinfolk");
+        g.advanceTime(Math.floorMod((int) (14 * 60 - g.state.minutes % 1440), 1440), "to the afternoon"); core.run("immortal", true); core.run("invisible", true); int went = 0;
+        // Hoodie: the clubs open a moment after the town does. Looking before that finds nobody, and used to pass
+        for (int k = 0; k < 1200 && c.compounds.sites.stream().noneMatch(s -> s.op != null && s.op.operator != null && want.contains(s.op.operator.name().toLowerCase())); k++) t.frames(1);
+        for (var s : c.compounds.sites) {
+            if (s.op == null || s.op.operator == null || !want.contains(s.op.operator.name().toLowerCase())) continue;
+            went++; t.section("Howard's crew dinner: " + s.op.operator); String pot = "org:" + s.op.operator.name().toLowerCase();
+            for (var q : s.stores) for (var d : List.of(dark.item.CityItems.SANDWICH)) if (q.contents.count(d) > 0) { int k = q.contents.count(d); q.contents.remove(d, k); g.state.burn(d, k); }
+            g.teleport(g.player, s.cx(), s.floor, s.cz()); long had = c.ledger.balance(pot); int home = c.grub.home; Npc n = null; int in = 0;
+            for (int k = 0; k < 1200 && n == null; k++) { t.frames(5); for (long id : s.op.staff) if (c.grub.running(id) && g.actor(id) instanceof Npc r) n = r; }
+            for (long id : s.op.staff) if (g.actor(id) instanceof Npc o && o.alive && s.holds(o.x, o.z)) in++;
+            t.need("somebody goes out for food, and " + (in - 1) + " mind the place", n != null && in >= 2); if (n == null) continue;
+            System.out.printf("    (dinner) %s (%s) sets off at %s with $%d of the club's%n", n.name, n.routine.title, clock(), had - c.ledger.balance(pot));
+            int shots = 0; float far = 0, slow = 0; float lx = n.x, lz = n.z; boolean carried = false; double t0 = g.time;
+            while (c.grub.running(n.id) && g.time - t0 < 520) {
+                t.frames(30); if (Math.hypot(n.x - lx, n.z - lz) < .25) slow++; far += (float) Math.hypot(n.x - lx, n.z - lz); lx = n.x; lz = n.z;
+                if (Math.hypot(n.x - g.player.x, n.z - g.player.z) > 14) g.teleport(g.player, n.x, n.y, n.z);
+                int got = n.inv.count(dark.item.CityItems.SANDWICH); if (got > 0 && !carried) { carried = true; System.out.printf("    (dinner) bought %d at %s, %.0f s in%n", got, clock(), g.time - t0); }
+                if (((int) (g.time - t0)) / 12 > shots) { shots++; float[] v = lens(n); if (v != null) { g.reviewCam = v; t.shot(String.format("dinner-%s-%02d%s", s.op.operator.name().toLowerCase(), shots, carried ? "-carrying" : "")); g.reviewCam = null; } }
+            }
+            System.out.printf("    (dinner) %s: %.0f s, %.0f m, stood still %.0f s; shelf %d; %s; pot $%d to $%d%n", n.name, g.time - t0, far, slow, c.grub.left(s.op), c.grub.told, had, c.ledger.balance(pot));
+            Npc mate = null; int shelf = c.grub.left(s.op); for (long id : s.op.staff) if (id != n.id && g.actor(id) instanceof Npc o && o.alive && s.holds(o.x, o.z) && s.op.graft(o) && lens(o) != null) mate = o;
+            if (mate != null) {
+                mate.hunger = .75f; boolean ate = false; double t1 = g.time;
+                while (!ate && g.time - t1 < 90) { t.frames(10); ate = c.grub.left(s.op) < shelf; }
+                if (ate) for (int j = 0; j < 4; j++) { t.frames(40); float[] v = lens(mate); if (v != null) { g.reviewCam = v; t.shot("mate-" + s.op.operator.name().toLowerCase() + "-" + j); g.reviewCam = null; } }
+                System.out.printf("    (dinner) %s ate from the crate: %s, shelf %d to %d%n", mate.name, ate, shelf, c.grub.left(s.op)); t.need("somebody else eats from it", ate);
+            } else t.need("somebody else about to eat from it", false);
+            t.need("bought it and carried it", carried); t.need("back, and it's in the crate", c.grub.home > home && c.grub.left(s.op) >= 2); t.need("the club paid", c.ledger.balance(pot) < had); t.need("the books balance", c.ledger.reconcile() == null);
+        }
+        t.need("there's a club to follow (" + want + ")", went > 0);
+        core.run("invisible", true); core.run("immortal", true);
+    }
+    /** Saves from before the shops took people on: who had to move away for them, and had the player ever heard of them? */
+    @SuppressWarnings("unchecked") static void oldTown() {
+        for (String f : System.getenv().getOrDefault("OLD_SAVES", "build/rebuild.json").split(",")) {
+            t.section("Howard's old town: " + f); var file = java.nio.file.Path.of(f); Map<String, Object> root; String raw;
+            try { raw = java.nio.file.Files.readString(file); root = (Map<String, Object>) astratto.util.Json.parse(raw); } catch (Exception e) { t.need("it reads: " + e, false); continue; }
+            t.need("it loads", new rpg.SaveSystem(g).load(file)); var P = c.population;
+            System.out.printf("    (old) %d residents by name, %d living, %d free, moved away %d, not taken on %s%n", dark.ai.Residents.IDS.size(), P.living(), P.vacancies(), P.movedAway.size(), P.notTakenOn);
+            t.need("five hundred, no more", P.living() + P.vacancies() == P.capacity && P.living() <= P.capacity);
+            var city = (Map<String, Object>) root.get("city"); int named = 0;
+            for (long id : P.movedAway) { var v = P.visitors.get(id); StringBuilder in = new StringBuilder(); for (var e : city.entrySet()) if (astratto.util.Json.write(e.getValue()).contains("" + id)) in.append(' ').append(e.getKey()); for (var e : root.entrySet()) if (!e.getKey().equals("city") && astratto.util.Json.write(e.getValue()).contains("" + id)) in.append(" /").append(e.getKey());
+                boolean fine = !g.rememberedNames.containsKey(id) && !c.relations.dealtWith(id, c.me); for (String s : new String[]{"relations", "phone", "contracts", "tasks", "law", "enforcement", "leads", "forensics", "recovery", "remains", "social", "profile", "leases"}) if (in.toString().contains(" " + s + " ") || in.toString().endsWith(" " + s)) fine = false; for (var e : c.ledger.log()) { String both = e.from() + "|" + e.to(); if (both.contains("res:" + id + ":") && both.contains("res:" + c.me + ":")) fine = false; } var card = c.roles.member(id); if (!card.records.isEmpty() || !card.approval.isEmpty()) fine = false; for (Object o : (List<Object>) ((Map<String, Object>) root.get("state")).getOrDefault("log", List.of())) { var e = (Map<String, Object>) o; long a = ((Number) e.get("actor")).longValue(), b = ((Number) e.get("subject")).longValue(); if (a == id && b == c.me || a == c.me && b == id) fine = false; } if (!fine) named++;
+                System.out.printf("    (old) %s (%s) moved away; the save mentions them in:%s; id %d%n", v.name, v.category, in, id); }
+            t.need("nobody who left was anybody to the player", named == 0); t.need("nobody who left lived here", P.movedAway.stream().noneMatch(id -> P.visitors.get(id).category == dark.ai.Population.Category.LOCAL)); t.need("everybody who works here still does", P.notTakenOn.isEmpty() && dark.ai.Residents.IDS.size() == 88);
+            Map<String, Long> bed = new HashMap<>(); int shared = 0, poor = 0; for (var e : dark.ai.Residents.IDS.entrySet()) if (g.actor(e.getValue()) instanceof Npc n && n.routine != null) { if (n.routine.home != null && bed.put(n.routine.home + n.routine.bedName, n.id) != null) shared++; if (!c.ledger.has(dark.econ.Money.pocket(n.id))) poor++; }
+            for (var v : P.visitors.values()) if (!v.archived && g.actor(v.id) instanceof Npc n && n.routine != null && n.routine.home != null && bed.put(n.routine.home + n.routine.bedName, n.id) != null) shared++;
+            int odd = 0; for (var p : dark.Data.list(dark.Data.root(), "residents")) { Long id = dark.ai.Residents.IDS.get(dark.Data.str(p, "key", "")); var r = dark.role.Roles.Role.parse(dark.Data.str(p, "role", "CIVILIAN")); if (id != null && r != null && r != dark.role.Roles.Role.CIVILIAN && c.roles.record(id, r) == null) { odd++; System.out.println("    (old) " + p.get("name") + " isn't " + r + " any more"); } }
+            t.need("everybody still is what they are (" + odd + " aren't)", odd == 0);
+            t.need("a bed each (" + shared + " shared)", shared == 0); t.need("and somewhere to keep their money (" + poor + " without)", poor == 0); t.need("the money still adds up", c.ledger.reconcile() == null);
+            Set<Long> before = new TreeSet<>(); for (Npc n : g.npcs) before.add(n.id); long money = c.ledger.internalTotal(); var again = java.nio.file.Path.of("build", "old-town-again.json");
+            t.need("saved and loaded again", new rpg.SaveSystem(g).save(again) && new rpg.SaveSystem(g).load(again)); Set<Long> after = new TreeSet<>(); for (Npc n : g.npcs) after.add(n.id);
+            t.need("same people, same money, nobody else leaves (" + before.size() + ", " + after.size() + ")", before.equals(after) && money == c.ledger.internalTotal() && P.movedAway.isEmpty()); t.frames(60);
+        }
+        if (!"1".equals(System.getenv("OLD_KNOWN"))) return;
+        t.section("Howard's old town: the player knows every last one of them");
+        try { var root = (Map<String, Object>) astratto.util.Json.parse(java.nio.file.Files.readString(java.nio.file.Path.of(System.getenv("OLD_SAVES").split(",")[0]))); List<Object> all = new ArrayList<>(c.population.visitors.keySet()); for (Object row : (List<Object>) ((Map<String, Object>) ((Map<String, Object>) root.get("city")).get("population")).get("visitors")) all.add(((List<Object>) row).get(0)); root.put("probe", all);
+            var file = java.nio.file.Path.of("build", "old-town-known.json"); java.nio.file.Files.writeString(file, astratto.util.Json.write(root)); t.need("it loads", new rpg.SaveSystem(g).load(file)); } catch (Exception e) { t.need("it reads: " + e, false); }
+        System.out.println("    (old) moved away " + c.population.movedAway.size() + ", not taken on " + c.population.notTakenOn); t.need("then nobody leaves and nobody's taken on", c.population.movedAway.isEmpty() && c.population.notTakenOn.size() == 8 && dark.ai.Residents.IDS.size() == 80 && c.population.living() <= c.population.capacity && dark.ai.Residents.IDS.containsKey("teller"));
+        t.need("and an ordinary save after that has all of them back", new rpg.SaveSystem(g).load(java.nio.file.Path.of(System.getenv("OLD_SAVES").split(",")[0])) && dark.ai.Residents.IDS.size() == 88 && c.population.notTakenOn.isEmpty() && g.actor(dark.ai.Residents.id("cook4")) instanceof Npc k && k.routine != null);
+    }
+    private static final Map<Long, Integer> nights = new HashMap<>(), bareNights = new HashMap<>();
+    private static Set<Long> lastOut = new HashSet<>();
+    /** The whole census: who there is, what they're down as, where, and whether anybody's living their day for them. */
+    static void whoLives() {
+        t.section("Howard's census"); Map<String, int[]> kind = new TreeMap<>(), where = new TreeMap<>(), work = new TreeMap<>(); int all = 0, housed = 0, bedless = 0; long cash = 0;
+        for (double h : new double[]{8, 13, 19}) { CityChecksEvents.hour(h); t.frames(30); Map<String, Integer> out = new TreeMap<>(); for (var v : c.population.visitors.values()) if (!v.archived && v.active) out.merge(v.category.name(), 1, Integer::sum); Set<Long> here = new HashSet<>(); for (var v : c.population.visitors.values()) if (!v.archived && v.active) here.add(v.id); int same = 0; for (long id : here) if (lastOut.contains(id)) same++; System.out.printf("    (who) at %.0f:00 out and about: %s, wanted %d, %d of them were out last time too%n", h, out, c.population.lastTarget, same); lastOut = here; }
+        for (var v : c.population.visitors.values()) {
+            if (v.archived || !(g.actor(v.id) instanceof Npc n) || !n.alive) continue; all++; int on = v.active ? 0 : 1; cash += worth(n);
+            kind.computeIfAbsent(v.category.name(), k -> new int[2])[on]++; var p = DevCity.placeOrNull(v.zone); where.computeIfAbsent(v.category + " " + (p == null ? v.zone : p.use.name().toLowerCase()), k -> new int[2])[on]++;
+            if (v.category == dark.ai.Population.Category.LOCAL) { if (n.routine == null) bedless++; else { if (n.routine.home != null) housed++; var j = DevCity.placeOrNull(n.routine.postPlace); work.computeIfAbsent(n.routine.title + " at a " + (j == null ? "?" : j.use.name().toLowerCase()), k -> new int[2])[on]++; } }
+        }
+        System.out.printf("    (who) named residents %d, soldiers %d, ambulance %d, the rest %d; everybody %d%n", dark.ai.Residents.IDS.size(), c.military.size(), c.ems.hired(), all, c.population.living());
+        for (var e : kind.entrySet()) System.out.printf("    (who) %s: %d out now, %d not%n", e.getKey(), e.getValue()[0], e.getValue()[1]); for (var e : where.entrySet()) System.out.printf("    (who)   %s: %d out, %d not%n", e.getKey(), e.getValue()[0], e.getValue()[1]);
+        for (var e : work.entrySet()) System.out.printf("    (who)   works as %s: %d%n", e.getKey(), e.getValue()[0]); System.out.printf("    (who) locals out with a home %d, locals in with no routine %d; they hold $%d between them%n", housed, bedless, cash);
+        t.need("everybody's counted", all > 100);
+    }
+    private static String clock() { double h = g.state.hourOfDay(); return String.format("%02d:%02d", (int) h, (int) (h % 1 * 60)); }
+    private static String byHour(int[] h) { StringBuilder s = new StringBuilder("["); for (int i = 0; i < 24; i++) if (h[i] > 0) s.append(s.length() > 1 ? " " : "").append(i).append("h:").append(h[i]); return s.append("]").toString(); }
+    private static String shelves() { StringBuilder s = new StringBuilder(); for (String k : new String[]{"store", "diner", "restaurant"}) { var st = c.stores.get(k); s.append(k).append(" ["); for (var l : st.lines.values()) if (dark.item.CityItems.NUTRITION.containsKey(l.sku)) s.append(l.sku).append(' ').append(l.qty).append("  "); s.append("] "); } return s.toString(); }
+    /** Stood in doorways and on corners watching the lot of them, every frame. Doesn't ask the nudge whether it nudged. */
+    static void noJumps() {
+        t.section("Howard's jumps: WATCHED LIVE"); CityChecksEvents.bind(); g.ui.console.core.set("ai_ignore_player", "1"); rpg.ai.Brain.NUDGED.clear();
+        double by = ((7.2 - g.state.hourOfDay()) % 24 + 24) % 24 * 60; g.advanceTime(by < 60 ? by + 1440 : by, "a night of it"); t.frames(60);
+        Map<Long, float[]> last = new HashMap<>(); List<String> seen = new ArrayList<>(); int unseen = 0, watched = 0, frames = 0; long wall = System.nanoTime();
+        for (String at : new String[]{"diner", "store", "plaza", "restaurant", "police"}) {
+            var p = DevCity.placeOrNull(at); if (p == null) continue; float[] d = p.has("door") ? p.point("door") : new float[]{p.cx(), g.player.y, p.cz()};
+            t.at(d[0], d[1], d[2], 0); t.frames(20); last.clear(); Set<Long> who = new HashSet<>();
+            for (int f = 0; f < 720 && (System.nanoTime() - wall) / 1e9 < 85; f++) {
+                g.controller.camYaw = (float) (f / 720.0 * Math.PI * 2); t.frames(1); frames++;
+                for (Npc n : g.npcs) {
+                    if (!n.alive || !n.loaded || n.offstage || n.dummy || n.riding != 0 || n.carriedBy != 0 || n.ragdoll != 0 || n.reacting) { last.remove(n.id); continue; }
+                    float[] l = last.put(n.id, new float[]{n.x, n.y, n.z}); if (l == null) continue; boolean now = eyes(n.x, n.y, n.z); if (now) who.add(n.id);
+                    if (Math.hypot(n.x - l[0], n.z - l[2]) < .35 && Math.abs(n.y - l[1]) < .9) continue;
+                    if (now || eyes(l[0], l[1], l[2])) seen.add(String.format("%s %.2f m at %.0f,%.0f near the %s, %.0f m off, %s", n.name, Math.hypot(n.x - l[0], n.z - l[2]), l[0], l[2], at, Math.hypot(n.x - g.player.x, n.z - g.player.z), n.lastOutcome)); else unseen++;
+                }
+            }
+            watched += who.size();
+        }
+        for (String s : seen) System.out.println("    (jump) in sight: " + s);
+        rpg.ai.Brain.NUDGED.entrySet().stream().sorted((a, b) -> b.getValue()[0] + b.getValue()[1] - a.getValue()[0] - a.getValue()[1]).limit(25).forEach(e -> System.out.printf("    (jump) %s: moved unseen %d, stepped back instead %d%n", e.getKey(), e.getValue()[0], e.getValue()[1]));
+        System.out.printf("    (jump) %d frames, %d people in view, %d jumps in sight, %d out of it, %.0f ms a frame%n", frames, watched, seen.size(), unseen, (System.nanoTime() - wall) / 1e6 / Math.max(1, frames));
+        t.need("there were people to watch (" + watched + ")", watched > 20 && frames > 2400); t.need("nobody jumps where you can see it (" + seen.size() + ")", seen.isEmpty());
+    }
+    private static boolean eyes(float x, float y, float z) {
+        var p = g.player; double dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d > 100 || d > 3 && (-Math.sin(g.controller.camYaw) * dx - Math.cos(g.controller.camYaw) * dz) / d < .35) return false;
+        return g.vox.sight(p.x, p.eyeY(), p.z, x, y + 1.5f, z) || g.vox.sight(p.x, p.eyeY(), p.z, x, y + .8f, z);
+    }
+    static void liveRoad() {
+        t.section("Howard's roads: WATCHED LIVE"); CityChecksEvents.bind(); g.ui.console.core.set("ai_ignore_player", "1");
+        double by = ((6.9 - g.state.hourOfDay()) % 24 + 24) % 24 * 60; g.advanceTime(by < 60 ? by + 1440 : by, "a night of it"); Set<Long> no = new HashSet<>(); long wall = System.nanoTime(); t.frames(120); System.out.printf("    (road) %.0f ms a frame%n", (System.nanoTime() - wall) / 120e6);
+        for (String what : new String[]{"along the street", "over the road"}) {
+            Npc n = null; for (int k = 0; k < 30 && n == null; k++) { t.frames(20); for (Npc o : locals()) if (!no.contains(o.id) && o.alive && !o.offstage && o.goal == rpg.ai.Brain.Goal.CITY && o.real > 1 && (what.startsWith("over") ? ahead(o) : paved(o))) { n = o; break; } }
+            t.need("somebody was going " + what, n != null); if (n == null) continue; no.add(n.id); int on = 0, walk = 0, roof = 0, nudged = n.nudges; CityChecksReel.film(what, astratto.cam.AstrattoCam.Size.FULL, astratto.cam.AstrattoCam.Angle.THREE_QUARTER, List.of(n), List.of());
+            for (int f = 0; f < 660; f += 10) { t.frames(10); if (g.vox.navigation.roadAt((int) Math.floor(n.x), Math.round(n.y), (int) Math.floor(n.z))) on++; if (under(n) == rpg.world.Blocks.SIDEWALK) walk++; if (roofed(n)) roof++;
+                if (n.nudges != nudged) { t.reel.mark("nudged"); System.out.printf("    (road) %s was nudged on at %.1f s%n", n.name, f / 60.0); nudged = n.nudges; } }
+            t.cut(); System.out.printf("    (road) %s: %s, %.1f s of 11 in the road, %.1f on the pavement, %.1f under a roof%n", what, n.name, on / 6.0, walk / 6.0, roof / 6.0); t.need("out of doors the whole way", roof == 0); if (what.startsWith("along")) t.need("on the pavement, not in a bedroom", walk > 50);
+        }
+        g.reviewCam = null;
+    }
+    private static int under(Npc n) { return g.vox.block((int) Math.floor(n.x), Math.round(n.y) - 1, (int) Math.floor(n.z)); }
+    private static boolean roofed(Npc n) { for (int y = Math.round(n.y) + 2; y < g.vox.sizeY(); y++) if (g.vox.solid((int) Math.floor(n.x), y, (int) Math.floor(n.z))) return true; return false; }
+    /** Out on the pavement with forty metres of street to go. */
+    private static boolean paved(Npc n) {
+        if (n.legs == null || under(n) != rpg.world.Blocks.SIDEWALK || roofed(n)) return false; float x = n.x, z = n.z; int all = 0, on = 0;
+        for (int k = Math.max(0, n.legAt); k < n.legs.length && all < 40; k++) { float[] q = rpg.ai.RuntimeNavigation.point(n.legs[k]); double d = Math.hypot(q[0] - x, q[1] - z); int s = Math.max(1, (int) d); for (int i = 0; i < s && all < 40; i++) { all++; int b = g.vox.block((int) Math.floor(x + (q[0] - x) * i / s), Math.round(q[2]) - 1, (int) Math.floor(z + (q[1] - z) * i / s)); if (b == rpg.world.Blocks.SIDEWALK || b == rpg.world.Blocks.CROSSWALK) on++; } x = q[0]; z = q[1]; }
+        return all >= 40 && on >= 36;
+    }
+    /** From where somebody steps into the road, how far to a crosswalk (99: none about). */
+    private static int crossing(float x, float y, float z) { int by = Math.round(y) - 1; for (int d = 0; d < 30; d++) for (int i = -d; i <= d; i++) for (int[] c : new int[][]{{i, d}, {i, -d}, {d, i}, {-d, i}}) if (g.vox.block((int) Math.floor(x) + c[0], by, (int) Math.floor(z) + c[1]) == rpg.world.Blocks.CROSSWALK) return d; return 99; }
+    /** A road to cross in the next dozen metres of their way. */
+    private static boolean ahead(Npc n) {
+        if (n.legs == null) return false; float x = n.x, z = n.z; double gone = 0;
+        for (int h : n.legs) { float[] q = rpg.ai.RuntimeNavigation.point(h); double d = Math.hypot(q[0] - x, q[1] - z); if (d > 12) continue; int s = Math.max(1, (int) d); for (int i = 0; i < s; i++) { int bx = (int) Math.floor(x + (q[0] - x) * i / s), bz = (int) Math.floor(z + (q[1] - z) * i / s), by = Math.round(q[2]); if (g.vox.navigation.roadAt(bx, by, bz) || g.vox.block(bx, by - 1, bz) == rpg.world.Blocks.CROSSWALK) return true; } gone += d; if (gone > 12) return false; x = q[0]; z = q[1]; }
+        return false;
+    }
+    /** Todd's raid: Joseph loses ten seconds by one waypoint. Is it the wall, the man stood there, or me? */
+    static void tightSpot() {
+        t.section("Howard's tight spot: the wall or the man"); g.ui.console.core.set("ai_ignore_player", "1"); double by = ((15 - g.state.hourOfDay()) % 24 + 24) % 24 * 60; g.advanceTime(by, "a wait");
+        Npc n = null, man = null; for (Npc o : g.npcs) { if (o.name.equals("Joseph Brown")) n = o; if (o.name.equals("Michael Harris")) man = o; } t.need("Joseph and Michael are about", n != null && man != null); if (n == null || man == null) return;
+        System.out.println("    (tight) ground from 250,384: # solid at the feet, o at the head only, r road, . pavement and the rest");
+        for (int z = 384; z < 403; z++) { StringBuilder b = new StringBuilder("      " + z + " "); for (int x = 250; x < 270; x++) b.append(g.vox.solid(x, 4, z) ? '#' : g.vox.solid(x, 5, z) ? 'o' : g.vox.navigation.roadAt(x, 4, z) ? 'r' : '.'); System.out.println(b); }
+        for (var o : g.objects.all()) if (Math.hypot(o.x - 258, o.z - 392) < 11) System.out.printf("      %s %s at %.2f,%.2f%n", o.getClass().getSimpleName(), o instanceof rpg.objects.Furniture q ? q.kind.title : "", o.x, o.z);
+        double[] took = new double[3];
+        for (int run = 0; run < 3; run++) {
+            g.teleport(n, 252.5f, 4, 386.5f); g.teleport(man, run == 0 ? 300 : 258.1f, 4, run == 0 ? 440 : 391.7f); n.legs = null; n.hasGoalPos = false; n.routeBook.routes.clear(); n.held = 0; n.goalRest.clear(); n.roundAt = run == 2 ? 1e9 : 0;
+            n.duty = new rpg.ai.Duty(rpg.ai.Duty.Kind.EVENT, 0, 285.4f, 421.8f, Float.NaN, true, g.time + 60, "sent"); n.duty.y = 4; n.nextThink = 0; double from = g.time, slow = 0, far = 0; int f = 0; rpg.ai.Brain.lookNs = rpg.ai.Brain.looks = 0; String way = ""; StringBuilder b = new StringBuilder();
+            for (; f < 1500 && Math.hypot(n.x - 285.4, n.z - 421.8) > 1.6; f++) {
+                if (run > 0) g.teleport(man, 258.1f, 4, 391.7f); float wx = n.x, wz = n.z; t.frames(1); far += Math.hypot(n.x - wx, n.z - wz); if (n.real < 1) slow += 1 / 60.0;
+                if (f > 40 && f < 900 && f % 9 == 0 && n.real < 2.5) System.out.printf("      %.1f s %.2f,%.2f going %.1f wants %.1f held %.1f heading for %.1f,%.1f leg %d stuck %b stalls %d nudges %d \"%s\"%n", f / 60.0, n.x, n.z, n.real, n.told, n.held, n.gx, n.gz, n.legAt, n.stuck, n.stalls, n.nudges, n.lastOutcome);
+                if (f == 40 && n.legs != null) { StringBuilder w = new StringBuilder(); for (int h : n.legs) { float[] q = rpg.ai.RuntimeNavigation.point(h); w.append(String.format(" %.1f,%.1f", q[0], q[1])); } way = w.toString(); }
+                if (f % 60 == 0 && f < 900) b.append(String.format(" %.1f,%.1f(%.1f)", n.x, n.z, n.real));
+            }
+            took[run] = g.time - from; System.out.printf("    (tight) covered %.1f m, %.2f m/s; the whole town's looking ahead costs %.3f ms a frame, %.1f looks%n", far, far / took[run], rpg.ai.Brain.lookNs / 1e6 / f, rpg.ai.Brain.looks / (double) f); System.out.printf("    (tight) %s: %.1f s, %.1f s of it under 1 m/s, ended %.1f m off, \"%s\"%n      way%s%n      went%s%n", run == 0 ? "nobody there" : run == 1 ? "Michael there" : "Michael there, no stepping round", took[run], slow, Math.hypot(n.x - 285.4, n.z - 421.8), n.lastOutcome, way, b);
+            n.duty = null; t.frames(5);
+        }
+        n.roundAt = 0; t.need("a man stood there costs him under two seconds", took[1] < took[0] + 2);
+    }
+    /** Knock somebody off a chair. The chair doesn't get to stay his. */
+    static void seatFreed() {
+        t.section("Howard's benches: knocked off it, somebody else can have it"); CityChecksEvents.bind(); g.ui.console.core.set("ai_ignore_player", "1");
+        Npc n = null; int tried = 0;
+        for (var q : g.objects.furniture) { if (n != null || tried > 12) break; if (q.kind != rpg.objects.Furniture.Kind.CHAIR || q.sitter != 0 || !q.exists()) continue; tried++;
+            Npc o = null; for (Npc p : locals()) if (p.alive && p.loaded && !p.offstage && !p.seated && !p.reacting && p.riseSince < 0 && p.duty == null && (o == null || Math.hypot(p.x - q.x, p.z - q.z) < Math.hypot(o.x - q.x, o.z - q.z))) o = p;
+            if (o == null) break; float[] by = g.ai.brain.seating.beside(q); if (by == null) continue;
+            for (int k = 0; k < 300; k++) { if (!o.seated) g.teleport(o, by[0], q.floor, by[1]); if (g.ai.brain.seating.sitOn(o, q) && o.seatDown && g.time - o.seatSince > 2.5) { n = o; break; } t.frames(1); } }
+        t.need("somebody was sat on a chair", n != null); if (n == null) return;
+        var f = (rpg.objects.Furniture) g.objects.get(n.seatFurniture); float sx = n.standX, sz = n.standZ, sy = n.seatY;
+        g.reactions.knockDown(n, (float) Math.cos(n.yaw), (float) -Math.sin(n.yaw), 110, n.x, n.y + 1.1f, n.z); t.frames(20);
+        t.need("he's in Jon's hands (" + n.name + ")", n.reacting && n.ragdoll != 0); t.need("he's let go of it", !n.seated && n.seatFurniture == 0);
+        t.frames(60); t.need("the chair's nobody's", f.sitter == 0);
+        Npc o = null; for (Npc p : locals()) if (p != n && p.alive && p.loaded && !p.offstage && !p.seated && !p.reacting && p.riseSince < 0 && p.duty == null && (o == null || p.distTo(n) < o.distTo(n))) o = p;
+        t.need("somebody else about", o != null); if (o == null) return; boolean in = false;
+        for (int k = 0; k < 240 && !in; k++) { if (!o.seated) g.teleport(o, sx, sy, sz); in = g.ai.brain.seating.sitOn(o, f) && o.seated; t.frames(1); }
+        t.need(o.name + " takes the chair", in && f.sitter == o.id); int stuck = 0;
+        for (var q : g.objects.all()) if (q instanceof rpg.objects.Furniture s && s.sitter != 0 && !(g.actor(s.sitter) instanceof Npc w && w.alive && (w.seatFurniture == s.id || s.pull < .99f && s.kind == rpg.objects.Furniture.Kind.CHAIR))) { stuck++; System.out.printf("    (seat) %s %d is held by %s, who isn't on it%n", s.kind, s.id, g.actor(s.sitter) instanceof Npc w ? w.name + (w.alive ? "" : ", dead") : "nobody"); }
+        t.need("no seat's held by somebody who isn't on it", stuck == 0);
+    }
+    /** A stool in the diner, a bench, a chair: walks up, sits, eats, gets up, leaves. He's given his dinner and left to it. */
+    static void sitFilm() {
+        t.section("Howard's benches: sitting down and getting up, ON FILM"); CityChecksEvents.bind(); g.ui.console.core.set("ai_ignore_player", "1");
+        double by = ((12.5 - g.state.hourOfDay()) % 24 + 24) % 24 * 60; g.advanceTime(by < 60 ? by + 1440 : by, "a night of it"); t.frames(60);
+        for (var kind : new rpg.objects.Furniture.Kind[]{rpg.objects.Furniture.Kind.STOOL, rpg.objects.Furniture.Kind.BENCH, rpg.objects.Furniture.Kind.CHAIR}) {
+            Npc n = null; rpg.objects.Furniture f = null; int tried = 0;
+            for (var q : List.copyOf(g.objects.furniture)) {
+                if (n != null || tried > 10) break; if (q.kind != kind || q.sitter != 0 || !q.exists() || kind == rpg.objects.Furniture.Kind.STOOL && !DevCity.place("diner").inside(q.x, q.z)) continue; float[] in = g.ai.brain.seating.beside(q); if (in == null) continue;
+                float[] from = null; for (int k = 0; k < 16 && from == null; k++) { float x = in[0] + (float) Math.sin(k * .3927) * 3.5f, z = in[1] + (float) Math.cos(k * .3927) * 3.5f, y = g.vox.navigation.standY(x, q.floor, z); if (Float.isFinite(y) && Math.abs(y - q.floor) < .1f && g.vox.navigation.validLeg(x, y, z, in[0], y, in[1], d -> true)) from = new float[]{x, y, z}; }
+                if (from == null) continue; tried++; t.at(from[0] + 5, from[1], from[2] + 5, 0); t.frames(20);
+                Npc o = null; for (Npc p : locals()) if (p.alive && p.loaded && !p.offstage && !p.seated && !p.reacting && p.riseSince < 0 && p.duty == null && p.routine.schedule != Routine.Schedule.PATROL && (o == null || Math.hypot(p.x - q.x, p.z - q.z) < Math.hypot(o.x - q.x, o.z - q.z))) o = p;
+                if (o == null) break; g.teleport(o, from[0], from[1], from[2]); o.hunger = .2f; n = o; f = q;
+            }
+            String what = "a " + kind.name().toLowerCase(); t.need("somebody and " + what + " to sit on", n != null); if (n == null) continue;
+            CityChecksReel.film("sits on " + what, astratto.cam.AstrattoCam.Size.FULL, astratto.cam.AstrattoCam.Angle.SIDE, List.of(n), List.of());
+            n.routine.beatSeat = f.id; n.routine.beatX = Float.NaN; n.routine.eatingUntil = g.time + 14; n.nextThink = 0; boolean sat = false, down = false, up = false; float lx = n.x, lz = n.z; double most = 0; int at = 0;
+            for (int k = 0; k < 1500 && !(up && k > at + 90); k++) {
+                t.frames(1); double v = Math.hypot(n.x - lx, n.z - lz) * 60; lx = n.x; lz = n.z; if (n.seated || n.riseSince >= 0) most = Math.max(most, v);
+                if (n.seated && !sat) { sat = true; t.reel.mark("starts to sit"); } if (n.seatDown && !down) { down = true; t.reel.mark("sat"); System.out.printf("    (sit) %s down %.1f s in%n", n.name, k / 60.0); }
+                if (sat && !n.seated && n.riseSince < 0 && !up) { up = true; at = k; t.reel.mark("up"); System.out.printf("    (sit) %s up %.1f s in%n", n.name, k / 60.0); }
+            }
+            t.cut(); t.need(n.name + " sat on " + what + " and got up again" + (down ? "" : ": " + n.lastOutcome), down && up); t.need(String.format("no faster than a walk (%.1f m/s at most)", most), most < 2.2);
+        }
+        g.reviewCam = null;
+    }
+    /** Everybody who sits down or gets up while we watch: how far off the seat they were when they started. */
+    static void seatStarts() {
+        t.section("Howard's benches: who's let sit, and from how far"); CityChecksEvents.bind(); g.ui.console.core.set("ai_ignore_player", "1");
+        Map<Long, float[]> was = new HashMap<>(); Map<Long, Boolean> sat = new HashMap<>(); Map<Long, float[]> last = new HashMap<>(); Map<Long, String> slid = new TreeMap<>(); int sits = 0, far = 0, rises = 0, farUp = 0; float worst = 0; rpg.ai.Seating.trace = true; long wall = System.nanoTime();
+        for (int f = 0; f < 2400; f++) {
+            t.frames(1);
+            for (Npc n : g.npcs) {
+                if (n.offstage || !n.alive || !n.loaded) { sat.remove(n.id); last.remove(n.id); continue; }
+                float[] l = last.put(n.id, new float[]{n.x, n.z}); double v = l == null || !n.seated && n.riseSince < 0 ? 0 : Math.hypot(n.x - l[0], n.z - l[1]) * (g.ai.farAway(n) ? 15 : 60);   // far off they move every fourth frame, four frames' worth
+                if (v > 2.2) slid.merge(n.id, String.format("%s %.1f m/s at %.1f s, %s", n.name, v, f / 60.0, n.seated ? "sitting down" : "getting up"), (p, q) -> p);
+                Boolean b = sat.put(n.id, n.seated); if (b == null || b == n.seated) { was.put(n.id, new float[]{n.x, n.z}); continue; }
+                float[] p = was.getOrDefault(n.id, new float[]{n.x, n.z}); was.put(n.id, new float[]{n.x, n.z}); boolean down = n.seated;
+                double d = down ? Math.hypot(n.standX - n.seatX, n.standZ - n.seatZ) : Math.hypot(n.standX - n.riseFromX, n.standZ - n.riseFromZ); if (!Double.isFinite(d)) continue;
+                var s = down ? g.objects.get(n.seatFurniture) : null; if (down) { sits++; if (d > 1.6) far++; } else { rises++; if (d > 1.6) farUp++; } worst = Math.max(worst, (float) d);
+                if (d > 1.2) System.out.printf("    (seat) %.1f s %s %s %.2f m%s, %s, \"%s\", at %.1f %.1f%n", f / 60.0, n.name, down ? "sat from" : "got up to", d, s instanceof rpg.objects.Furniture q ? " " + q.kind : "", n.routine == null ? n.goal : n.routine.doing, n.lastOutcome, p[0], p[1]);
+            }
+        }
+        rpg.ai.Seating.trace = false;
+        System.out.printf("    (seat) %d sat, %d of them from over 1.6 m; %d got up, %d of them over 1.6 m; worst %.2f m; %.0f ms a frame%n", sits, far, rises, farUp, worst, (System.nanoTime() - wall) / 2400e6);
+        t.need("enough of them sat down to judge", sits >= 5); for (String w : slid.values()) System.out.println("    (seat) slid: " + w); t.need("nobody starts from across the street", far == 0 && farUp == 0); t.need("nobody goes on or off a seat faster than a walk", slid.isEmpty());
+    }
+    /** Somebody out of doors with a way to go. */
+    private static Npc commuter(Set<Long> no) {
+        Npc n = null;
+        for (int k = 0; k < 40 && n == null; k++) {
+            t.frames(30); Npc o = null; for (Npc q : locals()) if (!no.contains(q.id) && q.alive && !q.offstage && q.goal == rpg.ai.Brain.Goal.CITY && q.real > 1 && off(q, want(q)) > 40 && !roofed(q)) { o = q; break; }
+            if (o == null) continue; no.add(o.id); t.at(o.x + 9, o.y, o.z + 9, 0); t.frames(40); if (o.real > 1 && off(o, want(o)) > 25 && !roofed(o)) n = o; else System.out.println("    (walk) lost " + o.name + ": " + o.lastOutcome);
+        }
+        return n;
+    }
+    /** A body in the way, then pulling up, then setting off. All of it on film. */
+    static void liveRound() {
+        t.section("Howard's walk: round somebody, stopping, starting"); CityChecksEvents.bind(); g.ui.console.core.set("ai_ignore_player", "1");
+        double by = ((6.9 - g.state.hourOfDay()) % 24 + 24) % 24 * 60; g.advanceTime(by < 60 ? by + 1440 : by, "a night of it"); Npc n = commuter(new HashSet<>());
+        t.need("somebody was on their way", n != null); if (n == null) return;
+        dark.ai.CityLifeAccess.pace(1); n.pace = 1; Npc wall = null; for (Npc o : locals()) if (o != n && o.alive && o.loaded && o.duty == null && o.seatFurniture == 0 && o.distTo(n) > 12 && (wall == null || o.distTo(n) < wall.distTo(n))) wall = o;
+        if (wall != null) {
+            float wx = n.x - (float) Math.sin(n.yaw) * 2.2f, wz = n.z - (float) Math.cos(n.yaw) * 2.2f; double most = 0, x = n.x, z = n.z; g.teleport(wall, wx, n.y, wz);
+            CityChecksReel.film("round", astratto.cam.AstrattoCam.Size.FULL, astratto.cam.AstrattoCam.Angle.SIDE, List.of(n), List.of(wall));
+            for (int f = 0; f < 360; f++) { g.teleport(wall, wx, n.y, wz); t.frames(1); most = Math.max(most, n.held); }
+            double on = Math.hypot(n.x - x, n.z - z); t.need(String.format("somebody stood in the way gets walked round (%.1f m on, held up %.1f s)", on, most), on > 5);
+        }
+        CityChecksReel.film("stop and start", astratto.cam.AstrattoCam.Size.FULL, astratto.cam.AstrattoCam.Angle.SIDE, List.of(n), List.of()); t.frames(60);
+        System.out.println("    (walk) before " + pull(n, 6)); dark.ai.CityLifeAccess.pace(.02f); n.pace = .02f; t.reel.mark("pulls up"); System.out.println("    (walk) stop " + pull(n, 24)); t.frames(30);
+        dark.ai.CityLifeAccess.pace(1); n.pace = 1; t.reel.mark("sets off"); System.out.println("    (walk) start " + pull(n, 30)); t.frames(40); t.cut(); dark.ai.CityLifeAccess.pace(Float.NaN); g.reviewCam = null;
+    }
+    /** Speed every third frame, and the sharpest change in it. */
+    private static String pull(Npc n, int frames) {
+        StringBuilder b = new StringBuilder(); double was = n.told, hard = 0;
+        for (int f = 0; f < frames; f += 3) { double s = g.time; t.frames(3); hard = Math.max(hard, Math.abs(n.told - was) / Math.max(1e-3, g.time - s)); was = n.told; b.append(String.format(" %.2f", n.told)); }
+        return n.name + b + String.format(" | sharpest %.1f m/s2", hard);
+    }
+    /** One commuter, side on: the old pace, their own, walked into somebody's back both ways round, pulling up, setting off. */
     static void liveWalk() {
         t.section("Howard's walk: one person, side on, WATCHED LIVE"); CityChecksEvents.bind(); g.ui.console.core.set("ai_ignore_player", "1");
-        double by = ((6.5 - g.state.hourOfDay()) % 24 + 24) % 24 * 60; g.advanceTime(by < 60 ? by + 1440 : by, "a night of it"); Npc n = null;
-        for (int k = 0; k < 60 && n == null; k++) { t.frames(30); for (Npc o : locals()) if (o.alive && !o.offstage && o.goal == rpg.ai.Brain.Goal.CITY && Math.hypot(o.vx, o.vz) > 1 && off(o, want(o)) > 60 && seatFor(o, 4.2f) != null) { n = o; break; } }
+        double by = ((6.9 - g.state.hourOfDay()) % 24 + 24) % 24 * 60; g.advanceTime(by < 60 ? by + 1440 : by, "a night of it"); Npc n = null; Set<Long> no = new HashSet<>();
+        double[] far = locals().stream().mapToDouble(o -> o.routine.walk * 60).sorted().toArray(); System.out.printf("    (walk) minutes to work: middle %.0f, nine in ten under %.0f, longest %.0f%n", far[far.length / 2], far[far.length * 9 / 10], far[far.length - 1]);
+        n = commuter(no);
         t.need("somebody was on their way to work", n != null); if (n == null) return;
-        float[] eye = seatFor(n, 4.2f); t.at(eye[0] + (eye[0] - n.x), n.y, eye[2] + (eye[2] - n.z), 0); t.drawAll = true;
-        n.pace = g.cfg.walkSpeed / g.cfg.npcWalk; t.frames(60); int fast = strip("old", n, 18);
-        n.pace = 1; t.frames(60); int own = strip("own", n, 18);
-        n.pace = .02f; strip("stop", n, 9); t.frames(40); n.pace = 1; strip("start", n, 9);
-        t.drawAll = false; g.reviewCam = null; t.need("they were really walking in it (" + fast + ", " + own + " of 18)", fast >= 16 && own >= 16);
+        dark.ai.CityLifeAccess.pace(g.cfg.walkSpeed / g.cfg.npcWalk); n.pace = g.cfg.walkSpeed / g.cfg.npcWalk; t.frames(20); int fast = strip("old", n, 9);
+        dark.ai.CityLifeAccess.pace(1); n.pace = 1; t.frames(20); int own = strip("own", n, 9); float slid = worst;
+        t.need(String.format("feet stay where they're put (%.0f cm)", slid * 100), slid < .06); dark.ai.CityLifeAccess.pace(Float.NaN);
+        g.reviewCam = null; t.need("they were really walking in it (" + fast + ", " + own + " of 9)", fast >= 8 && own >= 8);
     }
     private static Npc spot(java.util.function.Predicate<Npc> like, Set<Long> had) {
         Npc best = null; double bd = 1e9;

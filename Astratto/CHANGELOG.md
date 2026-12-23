@@ -1,5 +1,16 @@
 # Changelog
 
+## HOODIE - EXSTRESS and AstrattoCam (Java only, in progress)
+
+- Added `astratto.exstress.Recorder`: films a running scene into memory (800x450 JPEG, off-heap, one picture every third
+  step), with marks, per-picture facts, blank detection and a memory limit. At the limit, quiet stretches are thinned
+  evenly and the 3 s either side of a mark are kept longest. One `.reel` file per run, format EXS3.
+- Added `astratto.exstress.Review`: reports blanks, bad framing, walking without moving, jumps and frozen stretches, and
+  lays any part of a take out as strips. Still opens the two earlier formats.
+- Added `astratto.cam.AstrattoCam`: finds, follows and grades camera placements for named subjects. The world comes in
+  through the two-method `Sight` interface, so it carries no game code.
+- No native change. Real-game testing is still under way.
+
 ## HOODIE - Astratto 2.1 (API unchanged)
 
 - Light budget by importance: a frame may submit up to 4,096 lights; those wholly outside the view frustum are dropped

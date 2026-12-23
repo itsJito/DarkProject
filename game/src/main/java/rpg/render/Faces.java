@@ -109,6 +109,8 @@ public final class Faces {
             if (actor.emoteNext >= 0) { int next = actor.emoteNext; react(g, actor, Mood.values()[next], actor.emoteNextFor); return Mood.values()[next]; }
             actor.emote = -1;
         }
+        // Jon: on the ground with a hole in his leg he's in pain, not dazed
+        if (actor.wentDown && actor instanceof Npc hit && g.time >= actor.unconsciousUntil && g.gore != null && g.gore.legShot(hit)) return Mood.HURT;
         if (g.time < actor.shockUntil || g.time < actor.unconsciousUntil || actor.wentDown || actor.riseAt > 0 && g.time - actor.riseAt < 3) return Mood.DAZED;
         if (actor instanceof Npc npc) {
             boolean trained = npc.watch() || npc.soldier;

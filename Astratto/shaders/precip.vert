@@ -12,6 +12,11 @@ uniform vec3 uCam, uRight, uUp;
 uniform vec2 uWind, uWorld;
 uniform float uTime;
 uniform sampler2D uRoof;
+uniform vec3 uRoofField;
+float roofAt(vec2 xz) {
+    vec2 uv=uRoofField.z>0. ? (xz-uRoofField.xy)*uRoofField.z : xz/uWorld;
+    return textureLod(uRoof,uv,0.).r;
+}
 // the layer: kind (0 rain, 1 snow, 2 hail, 3 dust, 4 splash), fall speed, size, streak length, alpha
 uniform vec4 uLayer;            // kind, fall, size, length
 uniform vec4 uBox;              // tile width (m), tile height (m), ground band low, ground band high (ground layers: >= 0)
@@ -40,7 +45,7 @@ void main() {
         // a splash: somewhere in the tile, on the roof (the ground or whatever stands there), alive a moment in its cycle
         vec2 origin = (seed.xy + floor(uTime * 2.3 + seed.z) * vec2(0.618, 0.381)) * tile;
         vec2 xz = uCam.xz + mod(origin - uCam.xz + tile * 0.5, tile) - tile * 0.5;
-        roof = texture(uRoof, xz / uWorld).r;
+        roof = roofAt(xz);
         float phase = fract(uTime * 2.3 + seed.z);
         p = vec3(xz.x, roof + 0.02, xz.y);
         vFade = 1.0 - smoothstep(0.0, 0.35, phase);
@@ -68,7 +73,7 @@ void main() {
     vec3 half_ = vec3(tile, tall, tile) * 0.5;
     vec3 rel = mod(base - (uCam - half_), vec3(tile, tall, tile)) - half_;
     p = uCam + rel;
-    roof = texture(uRoof, p.xz / uWorld).r;
+    roof = roofAt(p.xz);
     float band = 0.0;
     if (uMotion.z > 0.5) {
         // a ground layer: its height a band over whatever is underfoot, its own seed choosing where in the band

@@ -294,16 +294,6 @@ final class InventoryPanel extends Fragment {
         hud.sound("UI_Trading_ItemSelect", 0.3f);
     }
 
-    void equipFromDrag(Drag d, Slot where) {
-        Rpg g = hud.g;
-        if (d.source != Source.PLAYER) return;
-        ItemDef def = d.stack.def;
-        Slot to = where == Slot.OFF && ItemActions.offHandable(def) ? Slot.OFF : def.slot;
-        if (to != where) { g.chat.warn("Wrong slot"); return; }
-        Result r = g.items.equip(g.player, d.grid, d.slot, where, g.state.newRequestId());
-        if (r.rejected() && r.reason() != null) g.chat.warn(r.reason());
-        else hud.sound("UI_Trading_ItemSelect", 0.4f);
-    }
 
     /** Turns an item where it lies: kept at its corner if it fits turned, else at the nearest corner within its old space that does. */
     private static boolean turnInPlace(Inventory inv, int i) {

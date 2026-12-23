@@ -1246,6 +1246,8 @@ public final class CombatSystem {
             if (shoved != null) J = Math.min(220f, J * shoved.shove());
             // a round: thrown by how bad the wound is - a stagger off a chest hit, a real spin off a load of buckshot
             if (proj != null) J = 40f + 110f * Math.min(1f, dealt / Math.max(1f, v.maxHp()) * 2.5f);
+            // Jon: a bullet in the leg doesn't throw anybody. It takes the leg away and he does the rest himself
+            if (proj != null && type == ItemDef.DamageType.PIERCE && g.gore != null && g.gore.partAt(v, px, py, pz) instanceof Gore.Part leg && (leg == Gore.Part.LEG_L || leg == Gore.Part.LEG_R)) J = 16f;
             if (proj != null && proj.pellet != null) {
                 Pellet p = proj.pellet;
                 g.reactions.struck(vn, p.dx, p.dy, p.dz, p.impulse, 0, px, py, pz);

@@ -1,0 +1,36 @@
+0 atlas: 0.4 s, 8 pictures
+   mark    0.0  Showers  day 0  9.50 h  E 50.0  N 0.0  H 3820.0
+   nothing obviously broken. Watch it anyway.
+1 summit: 0.4 s, 8 pictures
+   mark    0.0  Overcast  day 0  8.40 h  E -102.5  N 502.5  H 481.6
+   nothing obviously broken. Watch it anyway.
+2 great-lake: 0.4 s, 8 pictures
+   mark    0.0  Partly Cloudy  day 0  9.10 h  E 60.0  N -804.0  H 67.5
+   nothing obviously broken. Watch it anyway.
+3 strand: 0.4 s, 8 pictures
+   mark    0.0  Partly Cloudy  day 0  9.70 h  E -128.0  N -1656.0  H 2.6
+   nothing obviously broken. Watch it anyway.
+4 windward: 0.4 s, 8 pictures
+   mark    0.0  Showers  day 0  8.50 h  E 1250.0  N 970.0  H 482.0
+   nothing obviously broken. Watch it anyway.
+5 avista: 0.4 s, 8 pictures
+   mark    0.0  Overcast  day 0  16.60 h  E -1360.0  N 470.0  H 148.0
+   nothing obviously broken. Watch it anyway.
+6 lake-approach: 0.4 s, 8 pictures
+   mark    0.0  Partly Cloudy  day 0  8.90 h  E 530.0  N -820.0  H 204.0
+   nothing obviously broken. Watch it anyway.
+7 sunset: 0.4 s, 8 pictures
+   mark    0.0  Overcast  day 0  17.76 h  E -1080.0  N -1380.0  H 57.0
+   nothing obviously broken. Watch it anyway.
+8 coral-mile: 0.4 s, 8 pictures
+   mark    0.0  Clear  day 0  16.40 h  E -350.0  N -1639.1  H 4.3
+   nothing obviously broken. Watch it anyway.
+9 south-shore: 0.4 s, 8 pictures
+   mark    0.0  Partly Cloudy  day 0  9.60 h  E 40.0  N -1970.0  H 148.0
+   nothing obviously broken. Watch it anyway.
+10 ridge: 0.4 s, 8 pictures
+   mark    0.0  Clear  day 0  9.20 h  E -426.0  N -180.0  H 408.0
+   nothing obviously broken. Watch it anyway.
+11 above-summit: 0.4 s, 8 pictures
+   mark    0.0  Clear  day 0  9.20 h  E -365.0  N 250.0  H 681.0
+   LOOK    0.0  BLANK: 8 pictures with nothing in them

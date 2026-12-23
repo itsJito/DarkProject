@@ -549,7 +549,8 @@ enum {
     ASTRATTO_CONTROL_COLLAPSE = 2,     /* the legs are taken from under it */
     ASTRATTO_CONTROL_STAY_DOWN = 3,    /* value 1: it does not get up of its own accord; 0: it may again */
     ASTRATTO_CONTROL_RELEASE = 4,      /* Sydney stops driving it (the caller takes the body back into animation) */
-    ASTRATTO_CONTROL_LIMBS = 5,        /* value: limbs that do not work (bits 0 left arm, 1 right arm, 2 left leg, 3 right leg, 4 head) */
+    ASTRATTO_CONTROL_LIMBS = 5,        /* value: limbs that do not work (bits 0 left arm, 1 right arm, 2 left leg, 3 right leg, 4 head; only the end of one:
+                                          8 left forearm, 9 right forearm, 10 left shin, 11 right shin, 12 left foot, 13 right foot) */
     ASTRATTO_CONTROL_WAKE = 6,         /* a body at rest is simulated again */
     ASTRATTO_CONTROL_KINEMATIC = 7     /* value 1: fully posed; 2: support trunk with passive limbs; 0: resume dynamics */
 };
@@ -1407,7 +1408,8 @@ enum {
     ASTRATTO_RCMD_UI_TARGET = 23,     /* astratto_rcmd_ui_target: UI quads after it draw into a 2D texture until it is ended (API 2.14) */
     ASTRATTO_RCMD_SURFACES = 26,      /* astratto_rcmd_surfaces + count mesh IDs, only for the current frame */
     ASTRATTO_RCMD_OCEAN = 25,         /* astratto_rcmd_ocean: the open sea's wind, waves, shore and the hulls on it this frame (API 2.16) */
-    ASTRATTO_RCMD_SKY = 24            /* astratto_rcmd_sky: the caller's sky look (zenith, horizon, sun tint, cloud light and shade), kept until sent again (API 2.15) */
+    ASTRATTO_RCMD_SKY = 24,           /* astratto_rcmd_sky: the caller's sky look (zenith, horizon, sun tint, cloud light and shade), kept until sent again (API 2.15) */
+    ASTRATTO_RCMD_CLIMATE = 27        /* astratto_rcmd_climate: opt-in regional atmosphere, current frame only */
 
 };
 typedef struct astratto_rcmd_camera {
@@ -1550,6 +1552,16 @@ typedef struct astratto_rcmd_surfaces {
     float field[4];                           /* texel edge origin XZ, inverse extent XZ */
     uint32_t count, flags;
 } astratto_rcmd_surfaces;
+/* Follow with two width*depth RGBA8 fields (cover/rain/mist/wetness and
+   elevation/upslope condensation/storm/wind speed divided by 20 m/s), then roof_size^2 float heights in metres.
+   Elevation is normalized to peak. Fields are X-major, texel edges at their declared origins. */
+typedef struct astratto_rcmd_climate {
+    astratto_record head;
+    uint32_t width, depth, roof_size, reserved;
+    float field[4];                      /* edge XZ, inverse extent XZ */
+    float drift_x, drift_z, peak, rainbow;
+    float roof[4];                       /* edge XZ, inverse extent, reserved */
+} astratto_rcmd_climate;
 /* The instances a FOLIAGE or PROP mesh is drawn with from now until they are set again (copied; count 0 = none). */
 ASTRATTO_API int32_t astratto_render_instances(astratto_renderer* renderer, uint32_t mesh, const float* data, uint32_t count, uint32_t flags);
 

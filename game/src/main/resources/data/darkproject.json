@@ -23,7 +23,7 @@
     "catchReach": 1.6,
     "abstractMinutes": 45
   },
-  "population": { "npcCapacity": 500, "militaryPosts": 50, "dayTarget": 72, "nightTarget": 30, "ceiling": 110, "perEvaluation": 3 },
+  "population": { "npcCapacity": 500, "militaryPosts": 50, "dayTarget": 72, "nightTarget": 30, "ceiling": 110, "perEvaluation": 3, "officeShift": 165, "_officeShift": "Ours: the rules name no office job, so it is the entry cashier rate until they do", "settled": 50 },
   "military": { "armory": { "assault_rifle": 40, "rifle_ammo": 150, "military_helmet": 40, "military_vest": 40 } },
   "_doc": "DarkProject's DevCity fixture (GDD 8.2): every tunable rule, price, stock level, wage, rent, legal penalty and role ladder. Values are playtest defaults, not final balance.",
   "money": {
@@ -47,8 +47,8 @@
     "dailyAppropriation": 3000
   },
   "clock": {
-    "_doc": "One in-game day is 30 active real minutes (48 game minutes a real minute).",
-    "gameMinutesPerSecond": 0.8,
+    "_doc": "One in-game day is 96 active real minutes: 15 game minutes a real minute, an hour every four, the same day and night.",
+    "gameMinutesPerSecond": 0.25,
     "startHour": 9
   },
   "needs": {
@@ -160,15 +160,16 @@
   "stores": {
     "store": {
       "account": "biz:store",
+      "feeds": 40,
       "supplier": "biz:supplier",
       "restockBelow": 4,
       "restockTo": 14,
       "stock": [
         {
           "sku": "sandwich",
-          "price": 9,
-          "cost": 5,
-          "qty": 12
+          "price": 5,
+          "cost": 4,
+          "qty": 690
         },
         {
           "sku": "soda",
@@ -182,8 +183,8 @@
         { "sku": "donut", "price": 2, "cost": 1, "qty": 16 },
         {
           "sku": "coffee",
-          "price": 4,
-          "cost": 2,
+          "price": 5,
+          "cost": 4,
           "qty": 12
         },
         {
@@ -239,8 +240,8 @@
         { "sku": "soda", "price": 3, "cost": 1, "qty": 8 },
         { "sku": "chips", "price": 3, "cost": 1, "qty": 8 },
         { "sku": "donut", "price": 3, "cost": 1, "qty": 6 },
-        { "sku": "coffee", "price": 4, "cost": 2, "qty": 6 },
-        { "sku": "sandwich", "price": 8, "cost": 4, "qty": 5 }
+        { "sku": "coffee", "price": 5, "cost": 4, "qty": 6 },
+        { "sku": "sandwich", "price": 5, "cost": 4, "qty": 5 }
       ]
     },
     "vend_union": {
@@ -252,8 +253,8 @@
         { "sku": "soda", "price": 3, "cost": 1, "qty": 8 },
         { "sku": "chips", "price": 3, "cost": 1, "qty": 8 },
         { "sku": "donut", "price": 3, "cost": 1, "qty": 6 },
-        { "sku": "coffee", "price": 4, "cost": 2, "qty": 6 },
-        { "sku": "sandwich", "price": 8, "cost": 4, "qty": 5 }
+        { "sku": "coffee", "price": 5, "cost": 4, "qty": 6 },
+        { "sku": "sandwich", "price": 5, "cost": 4, "qty": 5 }
       ]
     },
     "vend_police": {
@@ -265,12 +266,13 @@
         { "sku": "soda", "price": 3, "cost": 1, "qty": 8 },
         { "sku": "chips", "price": 3, "cost": 1, "qty": 8 },
         { "sku": "donut", "price": 3, "cost": 1, "qty": 6 },
-        { "sku": "coffee", "price": 4, "cost": 2, "qty": 6 },
-        { "sku": "sandwich", "price": 8, "cost": 4, "qty": 5 }
+        { "sku": "coffee", "price": 5, "cost": 4, "qty": 6 },
+        { "sku": "sandwich", "price": 5, "cost": 4, "qty": 5 }
       ]
     },
     "diner": {
       "account": "biz:diner",
+      "feeds": 25,
       "supplier": "biz:supplier",
       "restockBelow": 3,
       "restockTo": 10,
@@ -279,21 +281,38 @@
           "sku": "burger",
           "price": 12,
           "cost": 6,
-          "qty": 10
+          "qty": 215
         },
         {
           "sku": "meal",
           "price": 16,
           "cost": 8,
-          "qty": 8
+          "qty": 215
         },
         { "sku": "donut", "price": 2, "cost": 1, "qty": 16 },
         {
           "sku": "coffee",
-          "price": 4,
-          "cost": 2,
+          "price": 5,
+          "cost": 4,
           "qty": 10
         }
+      ]
+    },
+    "restaurant": {
+      "account": "biz:restaurant",
+      "feeds": 35,
+      "supplier": "biz:supplier",
+      "restockBelow": 10,
+      "restockTo": 30,
+      "stock": [
+        { "sku": "apple", "price": 1, "cost": 1, "qty": 30 },
+        { "sku": "coffee", "price": 5, "cost": 4, "qty": 30 },
+        { "sku": "empanada", "price": 5, "cost": 4, "qty": 30 },
+        { "sku": "sandwich", "price": 5, "cost": 4, "qty": 120 },
+        { "sku": "big_bowl", "price": 9, "cost": 6, "qty": 120 },
+        { "sku": "vegan_bowl", "price": 11, "cost": 8, "qty": 120 },
+        { "sku": "taco_meal", "price": 12, "cost": 8, "qty": 120 },
+        { "sku": "burger_meal", "price": 14, "cost": 10, "qty": 120 }
       ]
     },
     "gunstore": {
@@ -1713,6 +1732,8 @@
     },
     {
       "key": "employee",
+      "rota": [13.6, 8, -1],
+      "slot": 1,
       "name": "Priya Shah",
       "female": true,
       "npc": "MERCHANT",
@@ -1927,6 +1948,8 @@
     },
     {
       "key": "cook",
+      "rota": [7, 11.3, 15.6, -1],
+      "slot": 0,
       "name": "Lou Martin",
       "female": false,
       "npc": "MERCHANT",
@@ -2332,6 +2355,8 @@
     },
     {
       "key": "mafiaAssociate",
+      "rota": [11.5, 15.6, -1, -1],
+      "slot": 0,
       "name": "Joey Marino",
       "female": false,
       "npc": "CITIZEN",
@@ -2740,13 +2765,21 @@
     {"key": "demoniosWarehouse4", "name": "Santiago Medina", "female": false, "npc": "CITIZEN", "role": "DEMONIOS", "rank": 0, "title": "Demonios chequeo", "post": "compound_demonios:p3", "schedule": "street", "pocket": 150, "checking": 280, "trait": "loyal", "ambition": "make the palabrero proud", "wear": ["demonios_hoodie", "jeans_black", "boots_brown"]},
     {"key": "kinfolkClub", "name": "Terrence Walker", "female": false, "npc": "CITIZEN", "role": "KINFOLK", "rank": 1, "title": "Kinfolk YG", "post": "compound_kinfolk:p0", "schedule": "late", "pocket": 150, "checking": 280, "trait": "easygoing", "ambition": "keep the peace between the sets", "wear": ["kinfolk_hoodie", "jeans_black", "sneakers_white"]},
     {"key": "kinfolkClub2", "name": "Simone Carter", "female": true, "npc": "CITIZEN", "role": "KINFOLK", "rank": 1, "title": "Kinfolk YG", "post": "compound_kinfolk:p1", "schedule": "late", "pocket": 150, "checking": 280, "trait": "warm", "ambition": "a cookout every single Sunday", "wear": ["kinfolk_tee", "jeans_blue", "boots_brown", "kinfolk_cap"]},
-    {"key": "kinfolkClub3", "name": "Quincy Lewis", "female": false, "npc": "CITIZEN", "role": "KINFOLK", "rank": 0, "title": "Kinfolk BG", "post": "compound_kinfolk:p2", "schedule": "construction", "pocket": 150, "checking": 280, "trait": "loyal", "ambition": "earn a seat at the table", "wear": ["kinfolk_tee", "joggers_grey", "sneakers_white", "gold_chain"]},
+    {"key": "kinfolkClub3", "name": "Quincy Lewis", "female": false, "npc": "CITIZEN", "role": "KINFOLK", "rank": 0, "title": "Kinfolk BG", "post": "compound_kinfolk:p2", "schedule": "late", "pocket": 150, "checking": 280, "trait": "loyal", "ambition": "earn a seat at the table", "wear": ["kinfolk_tee", "joggers_grey", "sneakers_white", "gold_chain"]},
     {"key": "kinfolkClub4", "name": "Jada Robinson", "female": true, "npc": "CITIZEN", "role": "KINFOLK", "rank": 0, "title": "Kinfolk BG", "post": "compound_kinfolk:p3", "schedule": "street", "pocket": 150, "checking": 280, "trait": "proud", "ambition": "put her little brother through college", "wear": ["kinfolk_hoodie", "jeans_black", "boots_brown"]},
     {"key": "kinfolkClub5", "name": "Andre Jefferson", "female": false, "npc": "CITIZEN", "role": "KINFOLK", "rank": 1, "title": "Kinfolk YG", "post": "compound_kinfolk:p4", "schedule": "late", "pocket": 150, "checking": 280, "trait": "stern", "ambition": "keep the door and keep it quiet", "wear": ["kinfolk_hoodie", "jeans_black", "boots_brown", "kinfolk_cap"]},
     {"key": "kinfolkClub6", "name": "Keisha Coleman", "female": true, "npc": "CITIZEN", "role": "KINFOLK", "rank": 1, "title": "Kinfolk YG", "post": "compound_kinfolk:p5", "schedule": "late", "pocket": 150, "checking": 280, "trait": "sharp", "ambition": "own the bar, not just run it", "wear": ["kinfolk_tee", "jeans_black", "sneakers_white"]},
     {"key": "kinfolkClub7", "name": "Tyrell Banks", "female": false, "npc": "CITIZEN", "role": "KINFOLK", "rank": 0, "title": "Kinfolk BG", "post": "compound_kinfolk:p6", "schedule": "street", "pocket": 150, "checking": 280, "trait": "restless", "ambition": "get off the couch and on the team", "wear": ["kinfolk_tee", "jeans_blue", "sneakers_white", "kinfolk_cap"]},
     {"key": "kinfolkClub8", "name": "Deshawn Price", "female": false, "npc": "CITIZEN", "role": "KINFOLK", "rank": 0, "title": "Kinfolk BG", "post": "compound_kinfolk:p7", "schedule": "late", "pocket": 150, "checking": 280, "trait": "quiet", "ambition": "a car that starts first time", "wear": ["kinfolk_hoodie", "joggers_grey", "sneakers_white"]},
-    {"key": "kinfolkCorner", "name": "Marcus Tate", "female": false, "npc": "CITIZEN", "role": "KINFOLK", "rank": 0, "title": "Kinfolk BG", "post": "compound_kinfolk:corner", "schedule": "late", "pocket": 60, "checking": 280, "trait": "talkative", "ambition": "never stand on a corner again", "wear": ["kinfolk_hoodie", "jeans_black", "sneakers_white", "kinfolk_cap"]}
+    {"key": "kinfolkCorner", "name": "Marcus Tate", "female": false, "npc": "CITIZEN", "role": "KINFOLK", "rank": 0, "title": "Kinfolk BG", "post": "compound_kinfolk:corner", "schedule": "late", "pocket": 60, "checking": 280, "trait": "talkative", "ambition": "never stand on a corner again", "wear": ["kinfolk_hoodie", "jeans_black", "sneakers_white", "kinfolk_cap"]},
+    {"key": "cook2", "name": "Wes Holloway", "female": false, "npc": "MERCHANT", "role": "SERVICE_WORKER", "rank": 0, "title": "Diner cook", "post": "diner:cook", "schedule": "shop", "employer": "diner", "rota": [7, 11.3, 15.6, -1], "slot": 1, "pocket": 60, "checking": 350, "trait": "practical", "ambition": ""},
+    {"key": "cook3", "name": "Bea Lindqvist", "female": true, "npc": "MERCHANT", "role": "SERVICE_WORKER", "rank": 0, "title": "Diner cook", "post": "diner:cook", "schedule": "shop", "employer": "diner", "rota": [7, 11.3, 15.6, -1], "slot": 2, "pocket": 60, "checking": 350, "trait": "calm", "ambition": ""},
+    {"key": "cook4", "name": "Arturo Pina", "female": false, "npc": "MERCHANT", "role": "SERVICE_WORKER", "rank": 0, "title": "Diner cook", "post": "diner:cook", "schedule": "shop", "employer": "diner", "rota": [7, 11.3, 15.6, -1], "slot": 3, "pocket": 60, "checking": 350, "trait": "talkative", "ambition": ""},
+    {"key": "waiter2", "name": "Colette Duran", "female": true, "npc": "MERCHANT", "role": "SERVICE_WORKER", "rank": 0, "title": "Waiter", "post": "restaurant:dining", "schedule": "shop", "employer": "restaurant", "rota": [11.5, 15.6, -1, -1], "slot": 1, "pocket": 60, "checking": 350, "trait": "cheerful", "ambition": ""},
+    {"key": "waiter3", "name": "Desmond Achebe", "female": false, "npc": "MERCHANT", "role": "SERVICE_WORKER", "rank": 0, "title": "Waiter", "post": "restaurant:dining", "schedule": "shop", "employer": "restaurant", "rota": [11.5, 15.6, -1, -1], "slot": 2, "pocket": 60, "checking": 350, "trait": "quiet", "ambition": ""},
+    {"key": "waiter4", "name": "Yara Haddix", "female": true, "npc": "MERCHANT", "role": "SERVICE_WORKER", "rank": 0, "title": "Waiter", "post": "restaurant:dining", "schedule": "shop", "employer": "restaurant", "rota": [11.5, 15.6, -1, -1], "slot": 3, "pocket": 60, "checking": 350, "trait": "restless", "ambition": ""},
+    {"key": "employee2", "name": "Milo Sandoval", "female": false, "npc": "MERCHANT", "role": "SERVICE_WORKER", "rank": 0, "title": "Store clerk", "post": "store:aisle", "schedule": "shop", "employer": "store", "rota": [13.6, 8, -1], "slot": 0, "pocket": 60, "checking": 350, "trait": "easygoing", "ambition": ""},
+    {"key": "employee3", "name": "Joan Petrie", "female": true, "npc": "MERCHANT", "role": "SERVICE_WORKER", "rank": 0, "title": "Store clerk", "post": "store:aisle", "schedule": "shop", "employer": "store", "rota": [13.6, 8, -1], "slot": 2, "pocket": 60, "checking": 350, "trait": "nosy", "ambition": ""}
   ],
   "roles": {
     "CIVILIAN": {

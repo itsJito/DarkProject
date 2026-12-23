@@ -1,0 +1,72 @@
+package dark.paradiso;
+
+import astratto.cam.AstrattoCam;
+import astratto.cam.AstrattoCam.Angle;
+import astratto.cam.AstrattoCam.Brief;
+import astratto.cam.AstrattoCam.Role;
+import astratto.cam.AstrattoCam.Shot;
+import astratto.cam.AstrattoCam.Size;
+import astratto.cam.AstrattoCam.Subject;
+import java.util.List;
+import java.util.Map;
+
+/** Keep repeat photography locked to the survey. Let AstrattoCam scout additional
+ * low, unobstructed views of the summit air and of water at each channel bank. */
+final class IslandCamera implements AstrattoCam.Sight {
+    private final Island island;
+    private final AstrattoCam director = new AstrattoCam(this);
+    private final float aspect;
+
+    IslandCamera(Island island, int w, int h) {
+        this.island = island;
+        aspect = w / (float) h;
+    }
+
+    @Override public boolean solid(float x, float y, float z) {
+        if (y > 520) return false;
+        float ground = island.ground.height(x,z);
+        if (!Float.isFinite(ground)) return y <= Island.SEA;
+        return y <= ground || y <= Island.SEA;
+    }
+
+    @Override public boolean clear(float x0,float y0,float z0,float x1,float y1,float z1) {
+        int n = Math.clamp((int)Math.ceil(Math.hypot(x1-x0,z1-z0)/1.5),1,1800);
+        for (int i=1; i<=n; i++) {
+            float t=i/(float)n;
+            if (solid(x0+(x1-x0)*t, y0+(y1-y0)*t, z0+(z1-z0)*t)) return false;
+        }
+        return true;
+    }
+
+    Shot frame(Paradiso.View v, Walker p) {
+        p.place(v);
+        Subject subject = switch(v.name()) {
+            case "cam-summit" -> new Subject("Summit air",Role.LEAD,-102.5f,479.9f,-502.5f,125,80,-.4f,.92f);
+            case "cam-canal" -> {
+                var c = island.channels.stream().filter(Island.Channel::canal).findFirst().orElseThrow();
+                var a = c.path()[1];
+                yield new Subject(c.name(),Role.LEAD,(float)a.x(),(float)c.levels()[1],(float)a.z(),4,3.5f,0,1);
+            }
+            case "cam-lake" -> new Subject(island.lake.name(),Role.LEAD,0,island.lakeY,440,140,360,0,1);
+            default -> null;
+        };
+        Shot shot;
+        if (subject!=null) {
+            var brief = new Brief(Size.WIDE,Angle.FRONT,p.fov,aspect,null,32);
+            shot=director.find(List.of(subject),brief,null);
+            if (shot==null) throw new IllegalStateException("No clear camera for "+v.name());
+            p.x=shot.ex(); p.y=shot.ey(); p.z=shot.ez();
+            float dx=shot.lx()-p.x, dy=shot.ly()-p.y, dz=shot.lz()-p.z;
+            p.yaw=(float)Math.toDegrees(Math.atan2(dx,-dz));
+            p.pitch=(float)Math.toDegrees(Math.atan2(dy,Math.hypot(dx,dz)));
+        } else {
+            // An overhead map has no face or 180-degree rule. Keep it ungraded
+            // instead of assigning an artificial portrait score to geography.
+            double a=Math.toRadians(p.yaw), b=Math.toRadians(p.pitch);
+            shot=new Shot(p.x,p.y,p.z,p.x+(float)(Math.sin(a)*Math.cos(b)),
+                    p.y+(float)Math.sin(b),p.z-(float)(Math.cos(a)*Math.cos(b)),p.fov,-1,Map.of());
+        }
+        director.cutTo(shot);
+        return director.current();
+    }
+}

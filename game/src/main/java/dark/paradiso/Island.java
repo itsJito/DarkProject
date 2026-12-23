@@ -18,6 +18,7 @@ import java.util.zip.GZIPInputStream;
 public final class Island {
     public static final String ID = "PARADISO", BUILD = "0.0.2.1";
     static final float SEA = 0;
+    public final String mapVersion;
     public final HeightSurface terrain;
     public final astratto.terrain.TriangleGround ground;
     public final List<Region> regions = new ArrayList<>();
@@ -26,6 +27,37 @@ public final class Island {
     public final float lakeY;
     public final int fieldWidth, fieldDepth, fieldSpacing;
     byte[] pigment, material, shelf;
+
+    // A tree is a vertical obstacle rather than a walkable roof. Keep stem
+    // footprints separate from TriangleGround so walkers can pass under limbs.
+    private static final int CELL = 8;
+    private record Stem(float x,float y,float z,float radius,float top,Stem next) {}
+    private Stem[] stems;
+
+    void clearStems() { stems = null; }
+
+    void plantStem(float x,float y,float z,float radius,float height) {
+        int columns=terrain.width/CELL;
+        if (stems==null) stems=new Stem[columns*(terrain.depth/CELL)];
+        int index=(int)((z-terrain.z0)/CELL)*columns+(int)((x-terrain.x0)/CELL);
+        stems[index]=new Stem(x,y,z,radius,y+height,stems[index]);
+    }
+
+    /** Static trunks in the player's height interval. Leaves and grass bend freely. */
+    public boolean trunkAt(float x,float feet,float z,float radius) {
+        if (stems==null || !terrain.contains(x,z)) return false;
+        int columns=terrain.width/CELL;
+        int ix=(int)((x-terrain.x0)/CELL), iz=(int)((z-terrain.z0)/CELL);
+        for (int j=Math.max(0,iz-1);j<=Math.min(terrain.depth/CELL-1,iz+1);j++) {
+            for (int i=Math.max(0,ix-1);i<=Math.min(columns-1,ix+1);i++) {
+                for (var s=stems[j*columns+i];s!=null;s=s.next) {
+                    float dx=x-s.x, dz=z-s.z, r=radius+s.radius;
+                    if (feet<s.top && feet+1.8f>s.y && dx*dx+dz*dz < r*r) return true;
+                }
+            }
+        }
+        return false;
+    }
 
     public record Point(double x, double z) {
         static Point fromEN(List<?> pair) { return new Point(num(pair.get(0)), -num(pair.get(1))); }
@@ -99,6 +131,9 @@ public final class Island {
         }
         if (!BUILD.equals(register.get("build")) || !ID.equals(register.get("map")))
             throw new IOException("PARADISO register revision");
+        if (!(register.get("version") instanceof String version) || version.isBlank())
+            throw new IOException("Missing PARADISO map version");
+        mapVersion = version;
         float level = Float.NaN;
         for (Object row : (List<?>)register.get("features")) {
             Map<?,?> f = (Map<?,?>)row;

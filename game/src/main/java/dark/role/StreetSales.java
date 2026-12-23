@@ -45,6 +45,8 @@ public final class StreetSales {
     public StreetSales(Rpg g, City city) { this.g = g; this.city = city; }
     private int day() { return (int) (g.state.minutes / 1440); }
     private void note(String s) { log.add(String.format("%.1f %s", g.time, s)); if (log.size() > 200) log.removeFirst(); }
+    /** Hands up on the corner, waiting to be fetched. */
+    public boolean gaveUp(Npc n) { if (n.handsUpUntil <= g.time) return false; Seller s = of(n.id); return s != null && s.hot >= 0 && s.nerve.equals("gave up"); }
     public Seller of(long id) { for (Seller s : sellers.values()) if (s.id == id) return s; return null; }
     private Compounds.Site site(Seller s) { for (var q : city.compounds.sites) if (q.id.equals(s.site)) return q; return null; }
 
@@ -97,6 +99,12 @@ public final class StreetSales {
         note(n.name + " saw them coming, shouted, " + s.nerve); leg(s, n); return true;
     }
     private void leg(Seller s, Npc n) {
+        // Todd: "gave up" used to be a word in a log. He stood there strapped with his arms down and shot a copper in the back
+        if (s.nerve.equals("gave up")) {
+            n.handsUpUntil = g.time + 30;
+            var gun = n.eq.get(rpg.item.ItemDef.Slot.MAIN);
+            if (gun != null && !n.sheathed && dark.item.CityItems.firearm(gun.def)) { n.eq.set(rpg.item.ItemDef.Slot.MAIN, null); n.cs.aim = 0; g.objects.dropFrom(n, gun, 1f); n.sheathed = true; n.sheatheAt = g.time; }
+        }
         if (!s.nerve.equals("ran")) { n.duty = new Duty(Duty.Kind.EVENT, n.id, n.x, n.z, Float.NaN, false, g.time + 30, s.nerve.equals("gave up") ? "hands where they can see them" : "not going anywhere"); n.nextThink = 0; return; }
         float cx = 0, cz = 0; int k = 0; for (Npc o : g.npcs) if (o.watch() && o.alive && o.loaded && o.distTo(n) < 60) { cx += o.x; cz += o.z; k++; }
         float dx = k == 0 ? 1 : n.x - cx / k, dz = k == 0 ? 0 : n.z - cz / k, d = Math.max(.1f, (float) Math.hypot(dx, dz));

@@ -100,7 +100,8 @@ void main() {
     variation += beach*(.12*fleck+.10*grains);
     albedo *= clamp(1.+variation,.42,1.5);
     float damp = (1.-smoothstep(-.5,6.,-coast+1.6*soil+.7*blotch));
-    float wet = clamp(max(damp,stream*.72)+uWet*.55,0.,1.);
+    float moisture=uClimateOn!=0 ? climateAt(vP.xz).a : uWet;
+    float wet = clamp(max(damp,stream*.72)+moisture*.55,0.,1.);
     albedo *= mix(vec3(1.),vec3(.72,.795,.855),wet);
     // Tangent perturbation fades as a feature approaches the pixel footprint.
     vec3 flecks = (mid.rbg-.5)*.33+(stratum.bgr-.5)*.22;
@@ -111,10 +112,12 @@ void main() {
     float slump = smoothstep(.55,.92,1.-n.y);
     albedo *= 1.-slump*(.16+.24*stratum.b);
     albedo += vec3(.024,.019,.017)*rock*(seams-.5);
-    // Overhead cloud shadows are broad, very low frequency and advected.
-    vec2 shadeUV = (vP.xz-uSunDir.xz*(720.-vP.y)/max(.32,uSunDir.y))*.00043;
-    float veil = stochastic(shadeUV+vec2(.003,-.001)*uTime).r;
-    albedo *= mix(.78,1.05,smoothstep(.18,.59,veil));
+    // Regional atmospheres cast a light-space shadow in the deferred sunlight pass.
+    if (uClimateOn==0) {
+        vec2 shadeUV = (vP.xz-uSunDir.xz*(720.-vP.y)/max(.32,uSunDir.y))*.00043;
+        float veil = stochastic(shadeUV+vec2(.003,-.001)*uTime).r;
+        albedo *= mix(.78,1.05,smoothstep(.18,.59,veil));
+    }
     float rough = clamp(.88-.16*rock+.14*grit-.49*wet,.18,.98);
     if (uKind == 3) {
         albedo = texture(uDetail,vData.xy).rgb;

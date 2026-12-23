@@ -106,8 +106,8 @@ public final class Social {
             if (pick instanceof rpg.interact.Option o) return new Klasp.Action(Klasp.Slot.SPECIAL, "pickpocket", "Pickpocket", o.enabled(), o.reason());
         }
         return switch (key) {
-            case "cook" -> new Klasp.Action(Klasp.Slot.SPECIAL, "order", "Order", true, null);
-            case "manager", "employee" -> new Klasp.Action(Klasp.Slot.SPECIAL, "shop", "Shop", true, null);
+            case "cook", "cook2", "cook3", "cook4" -> new Klasp.Action(Klasp.Slot.SPECIAL, "order", "Order", true, null);
+            case "manager", "employee", "employee2", "employee3" -> new Klasp.Action(Klasp.Slot.SPECIAL, "shop", "Shop", true, null);
             case "gunClerk" -> new Klasp.Action(Klasp.Slot.SPECIAL, "guns", "Shop", true, null);
             case "jeweler" -> new Klasp.Action(Klasp.Slot.SPECIAL, "jewels", "Shop", true, null);
             case "stylist" -> new Klasp.Action(Klasp.Slot.SPECIAL, "clothes", "Shop", true, null);

@@ -26,7 +26,7 @@ public final class SmartObjects {
     private double wakeAt = -1; private double sleepMinutes;
 
     private record Pose(Actor.Use use, float u, float y, float v, float seconds, float doorAt) {}
-    private record Job(Furniture f, double at, float x, float z, Runnable then) {}
+    private record Job(Furniture f, double at, float x, float z, Runnable then, double began) {}
     private Job job;
     private Furniture worked;
     private final Map<Furniture, Double> shutting = new HashMap<>();
@@ -68,7 +68,7 @@ public final class SmartObjects {
         if (instant || p == null || g.player.main() != null && !g.player.sheathed) { then.run(); return; }
         if (job != null) return;
         reach(g.player, f, p.use, p.u, p.y, p.v, p.seconds + 1.4f);
-        job = new Job(f, g.time + p.seconds, g.player.x, g.player.z, then);
+        job = new Job(f, g.time + p.seconds, g.player.x, g.player.z, then, g.time);
         doorAt = p.doorAt < 0 ? -1 : g.time + p.doorAt;
         sound(p.use == Actor.Use.DIAL ? "lock" : p.use == Actor.Use.CARD ? "metal.light" : "cloth", f, .35f);
     }
@@ -88,21 +88,56 @@ public final class SmartObjects {
         reach(a, f, p.use, p.u, p.y, p.v, p.seconds + 1.4f);
         sound(p.use == Actor.Use.CARD ? "metal.light" : f.kind == Furniture.Kind.JUKEBOX || f.kind == Furniture.Kind.VENDING ? "coins" : "cloth", f, .3f);
     }
+    /** The next bit of something that takes more than one move. Hit, cuffed, dragged off or let go of: the rest never happens. */
+    private record Step(Actor a, double at, double from, double use, boolean hands, float x, float z, Runnable run) {}
+    private final List<Step> steps = new ArrayList<>();
+    private void then(Actor a, double in, boolean hands, Runnable run) { steps.add(new Step(a, g.time + in, g.time, a.useAt, hands, a.x, a.z, run)); }
+    private void steps() {
+        for (Step s : List.copyOf(steps)) {
+            Actor a = s.a;
+            boolean off = !a.alive || a.ragdoll != 0 || a.restraint != 0 || a.cs.lastHurt > s.from || Math.hypot(a.x - s.x, a.z - s.z) > .6 || s.hands && (a.useAt != s.use || a.useTill < s.at);
+            if (!off && g.time < s.at) continue;
+            steps.remove(s); if (!off) s.run.run();
+        }
+    }
+    /** Money in, it drops, bend down, take it. Nothing's sold till the button's been pressed, nothing's eaten till it's out of the tray. */
+    public void vend(Actor a, Furniture f, java.util.function.BooleanSupplier sale, Runnable got) {
+        Pose p = pose(f); if (p == null) { if (sale.getAsBoolean()) got.run(); return; }
+        reach(a, f, p.use, p.u, p.y, p.v, 2.6f); sound("coins", f, .3f);
+        then(a, 1.4, true, () -> {
+            if (!sale.getAsBoolean()) { a.letGo(g.time); return; }
+            if (g.sfx != null) g.sfx.play("metal.light", f.x, f.floor + .4f, f.z, .6f);
+            then(a, .55, true, () -> { tray(a, f); then(a, .5, false, got); });
+        });
+    }
+    /** Whatever fell, out of the flap at the bottom. */
+    private void tray(Actor a, Furniture f) { a.letGo(g.time); f.reach(a, g.time, Actor.Reach.PICKUP, -.1f, .3f, -.36f); }
+    private Furniture fallen;
+    /** The player's bought something off it. He picks it up when he's done looking at the glass. */
+    public void fell(Furniture f) { fallen = f; }
+    /** The player's got his hands on it, or his arse in it. Everybody else waits their turn. */
+    public boolean holds(Furniture f) { return job != null && job.f == f || worked == f || lying == f; }
+    /** Properly smashed. A chipped counter still sells you a sandwich. */
+    public boolean wrecked(Furniture f) { var s = g.wreckage == null ? null : g.wreckage.states.get(f.id); return s != null && s.wrecked; }
+    /** Still at it with nothing on the screen: the dumbbell, the tap. */
+    private boolean handsBusy() { var p = g.player; return (p.use == Actor.Use.CURL || p.use == Actor.Use.WASH) && p.useTill > g.time; }
+    private boolean dropped(Job j) { var p = g.player; return !p.alive || p.ragdoll != 0 || p.restraint != 0 || p.cs.busy() || p.cs.lastHurt > j.began || Math.hypot(p.x - j.x, p.z - j.z) > .45 || !j.f.exists() || wrecked(j.f); }
     private void sound(String s, Furniture f, float gain) { if (g.sfx != null) g.sfx.play(s, f.x, f.floor + 1, f.z, gain); }
     private boolean screenUp() { return g.ui != null && (g.ui.screen != null || g.ui.container != null && g.ui.win == rpg.ui.Hud.Win.CONTAINER || g.ui.dialog != null); }
 
     public void update(float dt) {
         Actor me = g.player;
-        for (Actor a : g.actors()) if (a.use != null && a.using(g.time) > 0 && (Math.hypot(a.vx, a.vz) > .8 || a.ragdoll != 0 || !a.alive)) a.letGo(g.time);
+        for (Actor a : g.actors()) if (a.use != null && a.using(g.time) > 0 && (Math.hypot(a.vx, a.vz) > .8 || a.ragdoll != 0 || !a.alive || a.restraint != 0 || a.cs.lastHurt > a.useAt)) a.letGo(g.time);
+        steps();
         if (job != null) {
-            if (Math.hypot(me.x - job.x, me.z - job.z) > .45 || me.ragdoll != 0 || me.cs.busy()) { me.letGo(g.time); job.f.open(g.time, false); job = null; doorAt = -1; }
+            if (dropped(job)) { me.letGo(g.time); job.f.open(g.time, false); job = null; doorAt = -1; }
             else if (doorAt >= 0 && g.time >= doorAt) { job.f.open(g.time, true); doorAt = -1; sound(job.f.kind == Furniture.Kind.WARDROBE ? "creak" : "door", job.f, .4f); }
             else if (g.time >= job.at) {
                 Job j = job; job = null; worked = j.f;
                 j.then.run();
-                if (screenUp()) me.useTill = Double.MAX_VALUE; else if (me.use != Actor.Use.CURL && me.use != Actor.Use.WASH) finish();
+                if (screenUp()) me.useTill = Double.MAX_VALUE; else if (!handsBusy()) finish();
             }
-        } else if (worked != null && !screenUp()) finish();
+        } else if (worked != null && !screenUp() && !handsBusy()) finish();
         shutting.entrySet().removeIf(e -> { if (g.time < e.getValue()) return false; e.getKey().open(g.time, false); sound("door", e.getKey(), .3f); return true; });
         if (me.use == Actor.Use.WASH && me.using(g.time) > .5f && g.time > splashAt) { splashAt = g.time + .55; if (g.sfx != null) g.sfx.play("step.water", me.useX, me.useY, me.useZ, .3f); }
         paying.update(screenUp());
@@ -113,6 +148,8 @@ public final class SmartObjects {
     /** Put the screen away: hands back, doors to. */
     private void finish() {
         if (g.player.useTill > g.time + 5) g.player.useTill = g.time + .45;
+        if (worked != null && worked == fallen && g.player.alive && g.player.ragdoll == 0 && g.player.restraint == 0) tray(g.player, worked);
+        fallen = null;
         if (worked != null && worked.ajar()) shutting.put(worked, g.time + .35);
         worked = null;
     }
@@ -156,6 +193,7 @@ public final class SmartObjects {
     private final class Use implements Furniture.Service {
         final java.util.function.Function<Furniture, String> label; final java.util.function.Supplier<String> refusal; final Act act;
         Use(java.util.function.Function<Furniture, String> label, java.util.function.Supplier<String> refusal, Act act) { this.label = label; this.refusal = refusal; this.act = act; }
+        @Override public boolean alone(Furniture f, String action) { return action.equals("smart"); }
         @Override public List<Option> options(Rpg g, Actor a, Furniture f) {
             if (a != g.player || !whole(f)) return List.of();
             String why = refusal == null ? null : refusal.get();
@@ -166,7 +204,7 @@ public final class SmartObjects {
             String why = refusal == null ? null : refusal.get();
             if (why != null) return Result.no(why);
             if (!whole(f)) return Result.no("Broken");
-            work(f, () -> act.run(a, f));
+            work(f, () -> { String no = refusal == null ? null : refusal.get(); if (no != null) city.notices.refuse(no); else act.run(a, f); });
             return Result.ok();
         }
     }
@@ -181,7 +219,7 @@ public final class SmartObjects {
                 case VENDING -> { String id = "vend_" + place; if (city.stores.get(id) != null) f.service = act("Buy", null, (a, x) -> show(new dark.ui.VendingScreen(g, id, x))); }
                 case JUKEBOX -> f.service = new Use(x -> x.state == 1 ? "Stop" : "Play", null, (a, x) -> { x.show(1 - x.state); sound("coins", x, .4f); });
                 case FLOOR_LAMP -> f.service = new Use(x -> x.state == 1 ? "Off" : "On", home, (a, x) -> { x.show(1 - x.state); if (g.sfx != null) g.sfx.play("metal.light", x.x, x.floor + 1.2f, x.z, .25f); });
-                case DUMBBELLS -> f.service = act("Lift", home, (a, x) -> lift(a));
+                case DUMBBELLS -> f.service = act("Lift", home, this::lift);
                 case SAFE -> { if (unit != null) f.service = act("Open", home, (a, x) -> show(new dark.ui.SafeScreen(g, unit, larder(x, unit.name + " safe", false)))); }
                 case JEWEL_CASE -> f.service = new Case();
                 default -> {
@@ -192,8 +230,14 @@ public final class SmartObjects {
         }
     }
     private void show(rpg.ui.Screen s) { if (g.ui != null) g.ui.openScreen(s); }
-    /** Eight or so with one arm, till they've had enough or walk off. */
-    public void lift(Actor a) { a.use(g.time, Actor.Use.CURL, 14, a.x - (float) Math.sin(a.yaw) * .4f, a.y + 1, a.z - (float) Math.cos(a.yaw) * .4f); a.stamina = Math.max(0, a.stamina - a.maxStamina() * .3f); }
+    /** Half a dozen with one arm, then it goes back on the rack. */
+    public void lift(Actor a, Furniture f) {
+        curl(a);
+        then(a, 11, true, () -> { hands(a, f); sound("metal.light", f, .35f); });
+    }
+    /** Off the rack first, then this. */
+    public void pump(Actor a, Furniture f) { hands(a, f); then(a, .9, true, () -> lift(a, f)); }
+    private void curl(Actor a) { a.use(g.time, Actor.Use.CURL, 11.2f, a.x - (float) Math.sin(a.yaw) * .4f, a.y + 1, a.z - (float) Math.cos(a.yaw) * .4f); a.stamina = Math.max(0, a.stamina - a.maxStamina() * .3f); }
 
     /** Two ways at a jewelry case: ask, or don't. */
     private final class Case implements Furniture.Service {
@@ -207,7 +251,7 @@ public final class SmartObjects {
             if (action.equals("smart")) {
                 if (!whole(f)) return Result.no("Smashed");
                 String why = closed(); if (why != null) return Result.no(why);
-                work(f, () -> show(new dark.ui.JewelryScreen(g)));
+                work(f, () -> { String no = closed(); if (no != null) city.notices.refuse(no); else show(new dark.ui.JewelryScreen(g)); });
                 return Result.ok();
             }
             if (!action.equals("grab")) return null;
@@ -295,7 +339,11 @@ public final class SmartObjects {
     }
     @SuppressWarnings("unchecked")
     public void load(Map<String, Object> m) {
-        larders.clear(); job = null; worked = null; lying = null; wakeAt = -1;
+        for (Furniture f : shutting.keySet()) f.open(g.time, false);
+        if (worked != null) worked.open(g.time, false);
+        if (job != null) job.f.open(g.time, false);
+        if (job != null || worked != null) g.player.letGo(g.time);
+        shutting.clear(); steps.clear(); fallen = null; doorAt = -1; larders.clear(); job = null; worked = null; lying = null; wakeAt = -1;
         for (var e : ((Map<String, Object>) m.getOrDefault("inside", Map.of())).entrySet())
             if (g.objects.get(Long.parseLong(e.getKey())) instanceof Furniture f) larder(f, f.kind == Furniture.Kind.SAFE ? "Safe" : "Fridge", f.kind != Furniture.Kind.SAFE).load(g, (Map<String, Object>) e.getValue());
     }

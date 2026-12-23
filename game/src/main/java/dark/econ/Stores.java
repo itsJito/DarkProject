@@ -16,8 +16,8 @@ import rpg.item.Items;
  */
 public final class Stores {
     public static final class Line {
-        public final String sku; public long price; public final long cost; public int qty;
-        Line(String sku, long price, long cost, int qty) { this.sku = sku; this.price = price; this.cost = cost; this.qty = qty; }
+        public final String sku; public long price; public final long base, cost; public int qty;
+        Line(String sku, long price, long cost, int qty) { this.sku = sku; this.price = this.base = price; this.cost = cost; this.qty = qty; }
         public ItemDef def() { return Items.find(sku); }
         public String name() { ItemDef d = def(); return d == null ? sku : d.name; }
     }
@@ -79,6 +79,8 @@ public final class Stores {
         Store(String id, String name, String account, String supplier, boolean licensed, int below, int to) {
             this.id = id; this.name = name; this.account = account; this.supplier = supplier; this.licensed = licensed; this.restockBelow = below; this.restockTo = to;
         }
+        /** Its share of what the town eats, in hundredths (0: not a food shop). */
+        public int feeds;
         public Line line(String sku) { return lines.get(sku); }
         public int stock(String sku) { Line l = lines.get(sku); return l == null ? 0 : l.qty; }
     }
@@ -91,6 +93,8 @@ public final class Stores {
     public static final double IMPORT_SHARE = 0.8;
     public static final double DELIVERY_MINUTES = 90;
 
+    /** Somebody in to sign for it and put it out. */
+    public java.util.function.Predicate<String> manned = id -> true;
     public java.util.function.LongPredicate officer = id -> false;
     public final int officerDiscount = (int)Math.min(100, Math.max(0, Data.lng("officerMeals","discountPercent",20)));
     public boolean discounted(Store s, long buyer) {
@@ -115,6 +119,7 @@ public final class Stores {
             Store s = new Store(e.getKey(), a == null ? e.getKey() : a.label, acct, Data.str(d, "supplier", "biz:supplier"), Data.bool(d, "licensed", false),
                     (int) Data.lng(d, "restockBelow", 3), (int) Data.lng(d, "restockTo", 10));
             for (Map<String, Object> l : Data.list(d, "stock")) s.lines.put(Data.str(l, "sku", "?"), new Line(Data.str(l, "sku", "?"), Data.lng(l, "price", 1), Data.lng(l, "cost", 1), (int) Data.lng(l, "qty", 0)));
+            s.feeds = (int) Data.lng(d, "feeds", 0);
             s.openingFloat(ledger.balance(acct));
             stores.put(s.id, s);
         }
@@ -126,7 +131,7 @@ public final class Stores {
         if (stores.containsKey(id)) return stores.get(id);
         Store s = new Store(id, name, account, "biz:supplier", false, 0, 0);
         s.manager = manager;
-        for (String[] l : new String[][]{{"sandwich", "10", "5"}, {"soda", "3", "1"}, {"coffee", "4", "2"}, {"flowers", "20", "10"}}) s.lines.put(l[0], new Line(l[0], Long.parseLong(l[1]), Long.parseLong(l[2]), 0));
+        for (String[] l : new String[][]{{"sandwich", "5", "4"}, {"soda", "3", "1"}, {"coffee", "5", "4"}, {"flowers", "20", "10"}}) s.lines.put(l[0], new Line(l[0], Long.parseLong(l[1]), Long.parseLong(l[2]), 0));
         stores.put(id, s);
         return s;
     }
@@ -217,10 +222,60 @@ public final class Stores {
      * Places an import order for a line: the store pays the supplier the supplier's cost now, the supplier pays its
      * outside source, and the goods land later. Refused if the store cannot pay (no stock is invented).
      */
-    public String order(Store s, String sku, int n, double nowMinute) {
+    public String order(Store s, String sku, int n, double nowMinute) { return order(s, sku, n, nowMinute, DELIVERY_MINUTES); }
+    /** What n of a line cost wholesale. Food's seven tenths of what it sells for, rounded once for the lot. */
+    public static long cost(Line l, int n) { return dark.item.CityItems.NUTRITION.containsKey(l.sku) ? (l.base * n * 70 + 50) / 100 : l.cost * n; }
+    /** Something you'd call a meal. */
+    static boolean staple(Line l) { return dark.item.CityItems.NUTRITION.getOrDefault(l.sku, 0f) >= .25f; }
+    private int coming(Store s, Line l) { int n = 0; for (Order o : orders) if (o.store().equals(s.id) && o.sku().equals(l.sku)) n += o.qty(); return n; }
+    public static final int PORTIONS = 4, DAYS = 3, BATCH = 500;
+    /**
+     * Howard: midnight, somebody counts the shelves. Three days of dinners for everyone who eats here, less what's on the
+     * shelf, on the van and in the cupboards at home, here by tomorrow night. It used to wait for four sandwiches and then
+     * order ten. For a whole bloody town.
+     */
+    private int wanted;
+    private int target(Store s, int lines) { return (int) Math.ceil(wanted * s.feeds / 100.0 / lines); }
+    private List<Line> food(Store s) { List<Line> food = new ArrayList<>(); for (Line l : s.lines.values()) if (staple(l)) food.add(l); return food; }
+    /** A shift behind the counter, or on your feet with a tray. */
+    public static long shift(String shop) { return shop.equals("diner") || shop.equals("restaurant") ? 150 : 165; }
+    /** Not a dinner on the shelf and none on the way. */
+    public boolean empty(Store s) { if (s.feeds <= 0) return false; for (Line l : food(s)) if (l.qty + coming(s, l) > 0) return false; return true; }
+    void expect(int mouths, int cupboards) { wanted = Math.max(0, mouths * PORTIONS * DAYS - cupboards); }
+    /** What it'd still cost to fill that till's shelves. Nobody gets a share of the business out of the food money. */
+    long shelfMoney(String account) {
+        long bill = 0;
+        for (Store s : stores.values()) if (s.feeds > 0 && s.account.equals(account)) { var food = food(s); for (Line l : food) bill += cost(l, Math.max(0, target(s, food.size()) - l.qty - coming(s, l))); }
+        return bill;
+    }
+    /** Shelf, van and till of every food shop. */
+    String count() {
+        StringBuilder out = new StringBuilder();
+        for (Store s : stores.values()) { if (s.feeds <= 0) continue; int shelf = 0, van = 0; var food = food(s); for (Line l : food) { shelf += l.qty; van += coming(s, l); } out.append(s.id).append(" shelf ").append(shelf).append(" van ").append(van).append(" of ").append(target(s, food.size()) * food.size()).append(" $").append(ledger.balance(s.account)).append("; "); }
+        return out.toString();
+    }
+    public int review(double nowMinute, int mouths, int cupboards, java.util.function.ToLongFunction<String> kept) {
+        int placed = 0; expect(mouths, cupboards);
+        for (Store s : stores.values()) {
+            if (s.feeds <= 0 || s.manager != 0) continue;
+            List<Line> food = food(s);
+            if (food.isEmpty()) continue;
+            int target = target(s, food.size());
+            long bill = 0; int[] need = new int[food.size()];
+            for (int i = 0; i < need.length; i++) { Line l = food.get(i); need[i] = Math.max(0, target - l.qty - coming(s, l)); bill += cost(l, need[i]); }
+            long funds = ledger.balance(s.account) - kept.applyAsLong(s.account);
+            if (bill <= 0 || funds <= 0) continue;
+            // short of money, everything gets cut the same: half of each beats a shop with nothing but bowls
+            double part = Math.min(1, funds / (double) bill);
+            for (int i = 0; i < need.length; i++)
+                for (int n = (int) (need[i] * part); n > 0; n -= BATCH) if (order(s, food.get(i).sku, Math.min(BATCH, n), nowMinute, 1440) == null) placed++;
+        }
+        return placed;
+    }
+    private String order(Store s, String sku, int n, double nowMinute, double lead) {
         Line l = s.line(sku);
         if (l == null || n <= 0) return "nothing to order";
-        long cost = l.cost * n;
+        long cost = cost(l, n);
         if (ledger.balance(s.account) < cost) return s.name + " cannot afford the order ($" + cost + ")";
         long ev = ledger.newEvent();
         if (!ledger.transfer(s.account, s.supplier, cost, "import order: " + n + " " + l.name() + " for " + s.name, ev)) return ledger.lastRefusal;
@@ -231,7 +286,7 @@ public final class Stores {
             return "the supplier could not place the order";
         }
         s.importsCost += cost;
-        orders.add(new Order(s.id, sku, n, cost, nowMinute + DELIVERY_MINUTES, ev));
+        orders.add(new Order(s.id, sku, n, cost, nowMinute + lead, ev));
         return null;
     }
 
@@ -241,6 +296,7 @@ public final class Stores {
         for (Order o : new ArrayList<>(orders)) {
             if (o.dueMinute() > nowMinute) continue;
             Store s = stores.get(o.store());
+            if (s != null && s.manager == 0 && !manned.test(s.id)) continue;   // stays on the van till they're in
             Line l = s == null ? null : s.line(o.sku());
             if (l != null) l.qty += o.qty();
             orders.remove(o); delivered.add(o); now.add(o);
@@ -255,8 +311,8 @@ public final class Stores {
         for (Store s : stores.values()) {
             if (s.manager != 0) continue; // the player runs it: their own orders
             for (Line l : s.lines.values()) {
-                int coming = 0;
-                for (Order o : orders) if (o.store().equals(s.id) && o.sku().equals(l.sku)) coming += o.qty();
+                if (s.feeds > 0 && staple(l)) continue; // that's the midnight count's job
+                int coming = coming(s, l);
                 if (l.qty + coming < s.restockBelow && order(s, l.sku, s.restockTo - l.qty - coming, nowMinute) == null) placed++;
             }
         }

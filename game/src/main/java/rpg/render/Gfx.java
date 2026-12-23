@@ -276,6 +276,22 @@ public final class Gfx implements AutoCloseable {
     private static final float FOG_PAD = 3;
     /** Whether a point stands inside the fog ring - drawn; past it nothing is (gamefixes: the fog culls what it hides). */
     private boolean inFog(float x, float z, float pad) { return Math.hypot(x - fogX, z - fogZ) < fogFar + pad; }
+    /**
+     * Hoodie: everybody inside the fog got posed and drawn, half of them behind your back. Out of the picture they're skipped,
+     * unless they're close, fighting or a loose body (guns and hands get read off the pose), or their shadow still falls in it.
+     */
+    private boolean worthDrawing(Rpg g, Npc n) {
+        float dx = n.x - camX, dz = n.z - camZ;
+        if (SEE_ALL || g.fitting || n.ragdoll != 0 || n.fightTarget != 0 || dx * dx + dz * dz < 100) return true;
+        if (view4.sphere(n.x, n.y + 1, n.z, 1.6f)) return true;
+        if (toSun[1] < .03f) return false;
+        float flat = (float) Math.hypot(toSun[0], toSun[2]), len = Math.min(16, 1.9f * flat / toSun[1]);
+        for (float d = 1.5f; d < len + 1.5f; d += 3) if (view4.sphere(n.x - toSun[0] / flat * d, n.y + .3f, n.z - toSun[2] / flat * d, 1.8f)) return true;
+        return false;
+    }
+    /** RPG_SEE_ALL=1: draw the lot like before, to measure against. */
+    private static final boolean SEE_ALL = System.getenv("RPG_SEE_ALL") != null;
+    private final astratto.math.Frustum view4 = new astratto.math.Frustum();
     /** Where the camera stands (for distance culling). */
     private float camX, camY, camZ;
     /** (0.4.4, profiling) time spent in each stretch of the scene since the counters were last read (ns), and where the last mark was. */
@@ -368,6 +384,8 @@ public final class Gfx implements AutoCloseable {
     }
 
     // ------------------------------------------------------------------ the frame
+    /** Which way the sun is, as last drawn (y below 0: it's night). */
+    public final float[] toSun = {0, 1, 0};
     /** The vertical field of view in degrees (fov_desired). */
     public float fovDeg = 70;
     /** (DarkProject) The aiming magnification (an optic's): the view narrows by it, eased in and out. */
@@ -388,6 +406,7 @@ public final class Gfx implements AutoCloseable {
         float far = Math.max(40, Math.min(400, fogFar + (float) Math.hypot(cx - fogX, cz - fogZ) + RENDER_PAST_FOG));
         proj.perspective(fov, aspect, 0.05f, far);
         viewProj.set(proj).mul(view);
+        view4.update(viewProj);
         cmd.camera(view.m, proj.m, proj.m, cx, cy, cz, fx, fy, fz, fov, aspect, 0.05f, far, Math.min(160f, far), dt, first, preparing);
         first = false;
     }
@@ -398,7 +417,7 @@ public final class Gfx implements AutoCloseable {
      * is low, a cooling dusk, then a deep blue night under the moon (the renderer lights it opposite the sun). The
      * daylight share is the same curve the stealth system reads, so what looks dark is dark to the guards too.
      */
-    public float environment(double hour, double time) {
+    public float environment(double hour, double time) {   // leaves toSun pointing at the sun
         var weather = sceneGame == null ? null : sceneGame.timeSystem.weather;
         double ang = (hour - 6) / 12.0 * Math.PI;   // 6:00 sunrise, 18:00 sunset
         // A longer coastal twilight keeps the sun on the water at the sunset key.
@@ -470,6 +489,7 @@ public final class Gfx implements AutoCloseable {
         boolean roofedNow = !indoorsScene && sceneGame != null && !sceneGame.vox.sight(camX, camY + 0.2f, camZ, camX, camY + 14, camZ);
         indoorFill += ((roofedNow ? 1 : 0) - indoorFill) * Math.min(1, (float) Math.max(0.001, time - atmosAt) * 2.5f);
         float roomDay = indoorFill * clamp01(daylight) * (1 - 0.6f * (weather == null ? 0 : weather.overcast));
+        toSun[0] = sx; toSun[1] = sy; toSun[2] = sz;
         cmd.env(sx, sy, sz, daylight, (float) time, weather==null?0:weather.rain, weather==null?0:weather.wetness, weather==null?0:weather.snowCover, weather==null?0.1f:weather.overcast, weather==null?0:weather.lightning, fogR, fogG, fogB, indoorsScene ? 1f / 300f : mist, bankStart, bankEnd, indoorsScene ? 0 : Math.min(1f, HORIZON_VEIL * (0.08f + 0.92f * smooth01(wfog))) * (1 - INDOOR_MIST_CUT * indoorFill), indoorsScene ? 0 : Math.min(0.98f, SKY_FOG * smooth01((wfog - 0.15f) / 0.75f)), tr * (sceneGame==null?1:sceneGame.timeSystem.tintR), tg * (sceneGame==null?1:sceneGame.timeSystem.tintG), tb * (sceneGame==null?1:sceneGame.timeSystem.tintB), (0.004f + 0.006f * night + wfog * 0.012f) * (sceneGame==null?1:sceneGame.timeSystem.fogScale) + ROOM_DAY * roomDay + ROOM_LAMP * indoorFill, indoorsScene ? Float.NaN : fogX, indoorsScene ? 0 : sceneGame.player.eyeY(), indoorsScene ? 0 : fogZ, (0.05f + 0.03f * low) * (sceneGame == null ? 1f : sceneGame.cfg.bloom),
                 0, 0, 0, 0, 0);
         // (0.3.0, gamefixes) the environment preset of the hour, the weather and the roof over the camera: the ambient cube
@@ -485,6 +505,7 @@ public final class Gfx implements AutoCloseable {
                     new float[]{1.4f, 0.07f, 0.35f, 4}, 1, 9, null, 0);
         }
         else cmd.sky(look.zenith(), look.horizon(), look.sun(), look.cloudLit(), look.cloudDark(), 0, 1);
+        if (sceneGame != null && sceneGame.city != null && !indoorsScene && weather != null) cityClouds(weather);
         atmosphere.apply(cmd, hour, sx, weather, new float[]{fogR, fogG, fogB}, roofedNow, (float) Math.max(0.001, time - atmosAt), sceneGame != null ? look : null);
         atmosAt = time;
         return daylight;
@@ -900,6 +921,7 @@ public final class Gfx implements AutoCloseable {
             // (0.4.2, gamefixes: LOD for what stands near the fog) a figure inside the bank is drawn without its face's
             // small parts - the expression, the eyelids, the hanging hair - which the fog would swallow anyway
             farFigure = Math.hypot(n.x - fogX, n.z - fogZ) > fogNear;
+            if (!worthDrawing(g, n)) continue;
             if (n.loaded) shadowProxy(g,n);
             if (n.ragdoll != 0) {
                 // a body in Sydney's hands - reeling from a blow, or dead - is drawn as the engine has it
@@ -1300,6 +1322,16 @@ public final class Gfx implements AutoCloseable {
         }
     }
     private static final float BOLT_LIFE = 0.32f;
+
+    private final byte[] skyField = new byte[8 * 16];
+    /** Andrew's island clouds over DevCity. One sky for the whole town: it's five hundred metres, not a county. */
+    private void cityClouds(astratto.weather.Weather w) {
+        // never a bald sky: a nice day still has a few of them going over
+        float[] v = {.3f + .7f * w.overcast, Math.max(w.rain, w.snow), w.fog, w.wetness, 0, 0, w.storm, (float) Math.hypot(w.windX, w.windZ) / 20};
+        for (int i = 0; i < 16; i++) for (int k = 0; k < 8; k++) skyField[(k < 4 ? 0 : 64) + i * 4 + k % 4] = (byte) Math.round(clamp01(v[k]) * 255);
+        float x = sceneGame.vox.sizeX(), z = sceneGame.vox.sizeZ();
+        cmd.climate(4, 4, 0, 0, x, z, 170, (float) (w.driftX % 16384), (float) (w.driftZ % 16384), 0, skyField, 0, 0, 0, 0, null);
+    }
 
     private void precipitation(Rpg g, astratto.weather.Weather w) {
         precipCount = 0;
@@ -1772,6 +1804,7 @@ public final class Gfx implements AutoCloseable {
         long h = 0x9E3779B97F4A7C15L;
         for (int v : new int[]{look.female ? 1 : 0, look.bodyType, look.skin, look.hair, look.hairColor, look.beard, look.beardColor, look.top, look.topColor, look.bottom, look.bottomColor, look.shoes, look.shoesColor, look.eyeColor, look.hat, look.glasses, look.neck, look.tattoos, look.bare, look.outer, look.outerColor, look.mask, look.maskColor, look.scars})
             h = (h ^ v) * 0x100000001B3L + 0x632BE59BD9B4E019L;
+        h = (h ^ look.apparel.key()) * 0x100000001B3L;
         for (Slot s : ARMOR_SLOTS) { ItemDef d = a.eq.def(s); h = (h ^ (d == null ? 0 : d.id.hashCode())) * 0x100000001B3L + 31; }
         return h;
     }
@@ -2493,7 +2526,7 @@ public final class Gfx implements AutoCloseable {
                     .rotateY(a.yaw).rotateX(angle).translate(0,-pivot,0).scale(Body.PX,Body.PX,Body.PX);
         } else root.identity().translate(a.x, a.y, a.z).rotateY(a.yaw).scale(Body.PX, Body.PX, Body.PX);
         if (bed == null) keepPose(a, b);
-        if (bed == null) { float[] hw = world(rig.hand[0]); a.hand[0] = hw[0]; a.hand[1] = hw[1]; a.hand[2] = hw[2]; a.handAt = clock; }
+        if (bed == null) { float[] hw = world(rig.hand[0]); a.hand[0] = hw[0]; a.hand[1] = hw[1]; a.hand[2] = hw[2]; a.handAt = clock; hw = world(rig.hand[1]); System.arraycopy(hw, 0, a.offHand, 0, 3); }
         // a rod's line: from its tip down to a float riding on the water at the spot, bobbing (and dipping as it bites)
         if (bed == null && Rig.fishing(a) == rpg.item.Items.FISHING_ROD && a.working.target instanceof rpg.objects.Node spot) {
             float[] tip = world(new float[]{rig.hand[0][0] + rig.itemDir[0][0] * 34, rig.hand[0][1] + rig.itemDir[0][1] * 34, rig.hand[0][2] + rig.itemDir[0][2] * 34});
@@ -2657,7 +2690,7 @@ public final class Gfx implements AutoCloseable {
                 if (holds.family == Family.TORCH) torchFlame(a, grip, dir);
                 if(k==0 && holds.family==Family.CROSSBOW && sceneGame!=null &&
                         dark.item.Guns.hasLight(a.eq.get(Slot.MAIN)) &&
-                        rpg.ai.Stealth.daylight(sceneGame.state.hourOfDay())<.38f) {
+                        (sceneGame.city!=null && sceneGame.city.raids.entryLamp(a) ? sceneGame.city.raids.lampDrawn(a,camX,camY,camZ) : rpg.ai.Stealth.daylight(sceneGame.state.hourOfDay())<.38f)) {
                     var hit=sceneGame.vox.ray(grip[0],grip[1],grip[2],dir[0],dir[1],dir[2],18,false);
                     // whoever's stood in it gets it in the face. nobody, and no wall: it still washes over the road
                     float far=hit.hit ? hit.dist : 11, lx=hit.x+.22f*hit.nx, ly=hit.y+.22f*hit.ny, lz=hit.z+.22f*hit.nz;
@@ -2711,7 +2744,12 @@ public final class Gfx implements AutoCloseable {
             }
             if (k == 0 && holds == null && a.phoneUp > 0.4f) phoneProp(a, grip, dir, yaw);
             // (0.3.2) a drink in hand at a diner's table (Rig lifts it to the mouth now and then)
-            if (k == 0 && holds == null && a instanceof Npc diner && diner.seated && Rig.dining(diner)) held(rpg.item.Items.WATER_BOTTLE, grip, dir, yaw, true);
+            if (k == 0 && holds == null && a instanceof Npc diner) {
+                // what they're eating, in the hand they're eating it with
+                if (Rig.eating(a) >= 0 && a.working.action.equals("eat")) held(dark.item.CityItems.SANDWICH, grip, dir, yaw, true);
+                else if (diner.settled() && Rig.dining(diner)) held(rpg.item.Items.WATER_BOTTLE, grip, dir, yaw, true);
+                else if (dark.role.Grub.carrying(diner)) held(dark.item.CityItems.PACKAGE, grip, dir, yaw, true);
+            }
             ItemDef ammo = a.eq.def(Slot.AMMO);
             if (k == 0 && ammo != null) {
                 if (bow && a.cs.draw > 0 && ammo.family == Family.ARROW) held(ammo, grip, dir, yaw, false);
@@ -2862,52 +2900,32 @@ public final class Gfx implements AutoCloseable {
      */
     private astratto.decal.Decals decals;
     private int marksLaid;
-    private final int[] bloodSurfaces=new int[12];
+    /** A pool's skin as last built: rebuilt while it's moving, left alone when it isn't. */
+    private static final class Skinned { int mesh, rev = -1; double at; }
+    private final java.util.Map<rpg.combat.BloodFlow.Tile, Skinned> bloodSkins = new java.util.IdentityHashMap<>();
 
     private void liquidBlood(Rpg g) {
-        int left=96;
-        var evidence=g.gore.evidence;
-        for(int i=evidence.size()-1;i>=0 && left>0;i--) {
-            var e=evidence.get(i);
-            if(e.kind!=rpg.combat.Gore.Kind.BLOOD || e.size<.008f ||
-                    Math.abs(e.x-camX)>32 || Math.abs(e.z-camZ)>32) continue;
-            int x=(int)Math.floor(e.x), y=(int)Math.floor(e.y), z=(int)Math.floor(e.z);
-            if(!g.vox.solid(x,y-1,z) || g.vox.solid(x,y,z)) continue;
-            float dry=Math.min(1,Math.max(0,(float)((g.time-e.wetAt)/rpg.combat.Gore.WET)));
-            float radius=e.radius(g.time);
-            if(radius<.01f) continue;
-            // Limit the film at unsupported edges and vertical faces. The mesh can bulge by 25%.
-            float right=radius, leftEdge=radius, near=radius, far=radius;
-            for(int dx=-1;dx<=1;dx++) for(int dz=-1;dz<=1;dz++) {
-                if(dx==0 && dz==0) continue;
-                if(g.vox.solid(x+dx,y-1,z+dz) && !g.vox.solid(x+dx,y,z+dz)) continue;
-                float ax=(dx>0?x+1-e.x:e.x-x)*.79f, az=(dz>0?z+1-e.z:e.z-z)*.79f;
-                if(dx!=0 && (dz==0 || ax>=az)) {
-                    if(dx>0) right=Math.min(right,ax); else leftEdge=Math.min(leftEdge,ax);
-                } else if(dz>0) far=Math.min(far,az); else near=Math.min(near,az);
+        var flow = g.gore.flow;
+        for (var it = bloodSkins.entrySet().iterator(); it.hasNext(); ) {
+            var e = it.next();
+            if (flow.has(e.getKey())) continue;
+            if (e.getValue().mesh != 0) r.release(AstrattoNative.RES_MESH, e.getValue().mesh);
+            it.remove();
+        }
+        int builds = 6;
+        for (var t : flow.tiles()) {
+            if (Math.abs(t.x - camX) > 32 || Math.abs(t.z - camZ) > 32) continue;
+            Skinned s = bloodSkins.computeIfAbsent(t, k -> new Skinned());
+            if (s.rev != t.rev && builds > 0 && (g.time - s.at > .1 || g.time < s.at || s.rev < 0)) {
+                builds--;
+                float[] v = BloodSurface.mesh(flow.corners(t));
+                if (s.mesh != 0) r.release(AstrattoNative.RES_MESH, s.mesh);
+                s.mesh = v == null ? 0 : upload(v); s.rev = t.rev; s.at = g.time;
             }
-            // Shrink about the deposit so the irregular rim cannot extend through the wall.
-            float rx=Math.min(right,leftEdge), rz=Math.min(near,far);
-            if(rx<.003f || rz<.003f) continue;
-            int k=Math.floorMod(e.id,bloodSurfaces.length);
-            if(bloodSurfaces[k]==0) bloodSurfaces[k]=upload(BloodSurface.mesh(k));
-            m.identity().translate(e.x,e.y+.002f,e.z).scale(rx,1-.78f*dry,rz);
-            put(bloodSurfaces[k],0,.62f-.24f*dry,1,1,0,1,.15f+.73f*dry*dry,0);
-            // Satellite beads from the first impact retain their positions as the front overtakes them.
-            if(e.size>.16f && Math.abs(e.x-camX)<12 && Math.abs(e.z-camZ)<12) {
-                for(int j=0;j<9;j++) {
-                    double angle=j*2.39996+k;
-                    float dist=.13f+.071f*((j*7+k)%9);
-                    float dx=(float)Math.cos(angle)*dist,dz=(float)Math.sin(angle)*dist;
-                    if(dx*dx/(rx*rx)+dz*dz/(rz*rz)<.92f) continue;
-                    int bx=(int)Math.floor(e.x+dx), bz=(int)Math.floor(e.z+dz);
-                    if(!g.vox.solid(bx,y-1,bz) || g.vox.solid(bx,y,bz)) continue;
-                    float bead=.009f+.005f*((j*3+k)%5);
-                    m.identity().translate(e.x+dx,e.y+.002f,e.z+dz).rotateY((float)-angle).scale(bead*1.55f,.42f,bead);
-                    put(bloodSurfaces[k],0,.62f-.24f*dry,1,1,0,1,.16f+.7f*dry,0);
-                }
-            }
-            left--;
+            if (s.mesh == 0) continue;
+            float dry = Math.min(1, Math.max(0, (float) ((g.time - t.wetAt) / rpg.combat.Gore.WET)));
+            m.identity().translate(t.x, t.y + .002f, t.z).scale(1, 1 - .78f * dry, 1);
+            put(s.mesh, 0, .62f - .24f * dry, 1, 1, 0, 1, .3f + .58f * dry * dry, 0);      // Jon: shiny, not a mirror
         }
     }
 
@@ -3157,6 +3175,16 @@ public final class Gfx implements AutoCloseable {
             unit(headBase, b.head[1] / 2f, b, mesh("helmet:" + military, () -> HairMeshes.helmet(military)), 0xFFFFFF, shadowOnly);
         }
         if (farFigure) return;
+        var lid = look.apparel.at(rpg.actor.Apparel.Position.HAT);
+        if (lid != null && look.hat == Appearance.HAT_CAP) {
+            // a brim you can stand under
+            float wide = switch (lid.cut()) { case SUN_HAT -> 2f; case BUCKET -> 1.45f; case CAP, FIELD_CAP, VISOR -> .8f; default -> 0; };
+            boolean round = wide > 1; int rgb = round ? lid.rgb() : lid.trim();
+            if (wide > 0) {
+                m.set(headBase).translate(0, b.head[1] / 2f, 0).scale(b.head[0], b.head[1], b.head[2]).translate(0, .3f, round ? 0 : -.72f).scale(wide, .06f, round ? wide : .5f);
+                put(faceBit(), shadowOnly ? AstrattoNative.MODEL_SHADOW_ONLY : 0, ((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, 0, 1, .9f, 0);
+            }
+        }
         if (look.mask == 0) unit(headBase, b.head[1] / 2f, b, features(look), look.skinRgb(), shadowOnly);
         if (a.alive && !shadowOnly) {
             int mouth=a instanceof Npc npc && npc.speechTrack!=null ? npc.speechTrack.mouth(clock) : 0;
@@ -3223,11 +3251,11 @@ public final class Gfx implements AutoCloseable {
      * through the cloth. Armor covering the body or legs hides what it covers.
      */
     private void garments(Actor a, Appearance look, Body b) {
-        Outfit.Top t = Outfit.top(look.top);
-        Outfit.Legs l = Outfit.legs(look.bottom);
-        Outfit.Shoes sh = Outfit.shoes(look.shoes);
+        Outfit.Top t = Outfit.top(look);
+        Outfit.Legs l = Outfit.legs(look);
+        Outfit.Shoes sh = Outfit.shoes(look);
         float[] tm = rig.seg[Seg.TORSO.ordinal()];
-        int top = Appearance.color(look.topColor), cloth = Appearance.color(look.bottomColor), shoe = Appearance.color(look.shoesColor);
+        int top = look.topRgb(), cloth = Outfit.skirtRgb(look), shoe = look.shoesRgb();
         boolean bodyArmor = a.eq.def(Slot.BODY) != null, legArmor = a.eq.def(Slot.LEGS) != null, feetArmor = a.eq.def(Slot.FEET) != null;
         float tw = b.torso[0] * b.girth, td = b.torso[2] * b.depth;
         // how far forward and back the thighs swing (radians), for the panels
@@ -3239,7 +3267,7 @@ public final class Gfx implements AutoCloseable {
         if (ragdollCloth) { fwd = Math.min(fwd, 0.5f); back = Math.min(back, 0.5f); }
         float hipW = Math.max(tw, b.hipX() * 2 + b.leg[0] * b.limb) + 0.9f, hipD = Math.max(td, b.leg[2] * b.limb) + 0.9f;
         // the legs: skirts and robes
-        float skirt = legArmor || (look.bare & rpg.actor.Appearance.BARE_LEGS) != 0 ? 0 : Outfit.skirtLength(l);   // (DarkProject) no skirt over an empty bottom slot
+        float skirt = legArmor ? 0 : Outfit.skirtLength(look);   // (DarkProject) no skirt over an empty bottom slot
         if (skirt > 0) {
             int c = cloth;
             float flare = l.kind() == Outfit.L_PLEATED ? 0.6f : l.kind() == Outfit.L_ROBE ? 0.45f : 0.35f;
@@ -3495,23 +3523,6 @@ public final class Gfx implements AutoCloseable {
 
     /** (0.5.2) The renderer's clock (s), for the regalia's sway. */
     double clock() { return clock; }
-    /** (0.5.2) A box on the head drawn see-through (the Deathcourt Veil's silk), alpha 0..1. */
-    void headVeil(float x, float y, float z, float w, float h, float d, int rgb, float alpha) {
-        m.set(headBase).translate(x, y, z).scale(w, h, d);
-        System.arraycopy(m.m, 0, m16, 0, 16);
-        cmd.model(box, AstrattoNative.MODEL_FORWARD | AstrattoNative.MODEL_NO_SHADOW, m16, ((rgb >> 16) & 255) / 255f * charTint, ((rgb >> 8) & 255) / 255f * charTint, (rgb & 255) / 255f * charTint, alpha, 0, 1, 0.6f, 0);
-    }
-    /** (0.5.2) A box on the head, turned about the head's y then tilted about its own x (a wreath's leaf, a coronet's point). */
-    void headBoxTurned(float x, float y, float z, float yaw, float tilt, float w, float h, float d, int rgb, float metal, float rough) {
-        m.set(headBase).translate(x, y, z).rotateY(yaw).rotateX(tilt).scale(w, h, d);
-        put(box, rgb, 1, rough, metal);
-    }
-    /** (0.5.2) A box on the torso, turned about the frame's y and z (a collar's segment, a sash across the chest). */
-    void torsoBoxTurned(float[] torsoLocal, float x, float y, float z, float yaw, float rotZ, float w, float h, float d, int rgb, float rough, float metal) {
-        System.arraycopy(torsoLocal, 0, seg.m, 0, 16);
-        m.set(root).mul(seg).translate(x, y, z).rotateY(yaw).rotateZ(rotZ).scale(w, h, d);
-        put(box, rgb, 1, rough, metal);
-    }
 
     /** (0.4.5) An outfit's insignia: a cord round the neck and a disc at the breastbone with its mark. */
     private void insignia(float[] torsoLocal, Body b, ItemDef d) {
@@ -3945,7 +3956,7 @@ public final class Gfx implements AutoCloseable {
             if (sign != null) {
                 m.identity().translate(door.x, door.floor + door.height + 1.48f, door.z)
                         .rotateY(sign.yaw()).translate(0, 0, -0.61f);
-                drawLayers("fascia:" + sign.name() + ":" + sign.width() + ":" + sign.color(),
+                drawLayers("fascia:" + sign.name() + ":" + sign.width() + ":" + sign.color() + ":" + sign.hours(),
                         () -> Props.fascia(sign));
             }
         } else if (o instanceof Container c && c.kind.equals("trough")) {
@@ -4022,7 +4033,8 @@ public final class Gfx implements AutoCloseable {
             if (r == null) continue;
             r.matrix(m16);
             System.arraycopy(m16, 0, m.m, 0, 16);
-            float leafW = d.leafWidth, h = d.height - 0.04f;
+            float leafW = d.leafWidth, h = d.height - 0.04f, rap = (float) (g.time - d.rapAt);
+            if (rap >= 0 && rap < .2f) m.translate(0, 0, .022f * (1 - rap / .2f) * (float) Math.sin(rap * 75));
             m.translate(-leafW / 2, -h / 2 - 0.02f, 0).scale(leafW, 1, 1);
             drawLayers(key, () -> d.cellDoor ? Props.cellDoorLeaf(d.height) : d.fenceGate ? Props.fenceGateLeaf() : Props.doorLeaf(d.height, d.locked, paired));
         }
@@ -4192,6 +4204,8 @@ public final class Gfx implements AutoCloseable {
         return true;
     }
 
+    /** The engine's dashcam (EXSTRESS), pointed at whatever this draws. */
+    public astratto.exstress.Recorder exstress(int w, int h, java.io.File out, int megabytes) { return new astratto.exstress.Recorder(r, w, h, out, megabytes); }
     public ByteBuffer pixels(int w, int h) {
         ByteBuffer px = MemoryUtil.memAlloc(w * h * 4);
         if (!r.readPixels(0, 0, w, h, px)) { MemoryUtil.memFree(px); throw new IllegalStateException("read back refused: " + r.lastError()); }

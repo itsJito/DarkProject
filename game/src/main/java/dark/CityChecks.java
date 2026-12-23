@@ -55,7 +55,7 @@ final class CityChecks {
                     if (name.trim().equals("allEvents")) { CityChecksEvents.all(); continue; }
                     if (name.trim().equals("allStress")) { CityChecksStress.all(); continue; }
                     if (name.trim().equals("allArrest")) { CityChecksStress.arrestSet(); continue; }
-                    for (Class<?> k : new Class<?>[]{CityChecks.class, CityChecksReported.class, CityChecksCorner.class, CityChecksMonth.class, CityChecksDispatch.class, CityChecksPrompts.class, CityChecksBrickle.class, CityChecksBreakIn.class, CityChecksContracts.class, CityChecksMoves.class, CityChecksRampage.class, CityChecksSquads.class, CityChecksCompound.class, CityChecksClothes.class, CityChecksUi.class, CityChecksNerve.class, CityChecksRobbery.class, CityChecksBank.class, CityChecksSmart.class, CityChecksV12.class, CityChecks004.class, CityChecks005.class, CityChecks006.class, CityChecks008.class, CityChecks010.class, CityChecksEvents.class, CityChecksChaos.class, CityChecksQa.class, CityChecksHeist.class, CityChecksMelee.class, CityChecksStress.class, CityChecks015.class, CityChecks020.class, CityChecksRaid.class, CityChecksTalk.class, CityChecksBodies.class}) { try { m = k.getDeclaredMethod(name.trim()); break; } catch (NoSuchMethodException e) { } }
+                    for (Class<?> k : new Class<?>[]{CityChecks.class, CityChecksReported.class, CityChecksReel.class, CityChecksCorner.class, CityChecksMonth.class, CityChecksDispatch.class, CityChecksPrompts.class, CityChecksBrickle.class, CityChecksBreakIn.class, CityChecksContracts.class, CityChecksMoves.class, CityChecksRampage.class, CityChecksSquads.class, CityChecksCompound.class, CityChecksClothes.class, CityChecksUi.class, CityChecksNerve.class, CityChecksRobbery.class, CityChecksBank.class, CityChecksSmart.class, CityChecksV12.class, CityChecks004.class, CityChecks005.class, CityChecks006.class, CityChecks008.class, CityChecks010.class, CityChecksEvents.class, CityChecksChaos.class, CityChecksQa.class, CityChecksHeist.class, CityChecksMelee.class, CityChecksStress.class, CityChecks015.class, CityChecks020.class, CityChecksRaid.class, CityChecksTalk.class, CityChecksBodies.class, CityChecksGore.class}) { try { m = k.getDeclaredMethod(name.trim()); break; } catch (NoSuchMethodException e) { } }
                     if (m == null) throw new NoSuchMethodException(name);
                     m.setAccessible(true); m.invoke(null);
                 }
@@ -528,7 +528,7 @@ final class CityChecks {
         // the counter's own screen: the line chosen and bought
         boolean bought = false;
         if (g.ui.screen instanceof dark.ui.CounterScreen cs) { cs.selected = "sandwich"; t.frames(2); bought = cs.press("Buy") == null; g.ui.escape(); t.frames(2); }
-        t.need("a sandwich bought from real stock: stock -1, cash -$9, the store +$9", bought && store.stock("sandwich") == stock0 - 1 && p0 - pocket() == 9 && c.ledger.balance("biz:store") - s0 == 9 && g.player.has(CityItems.SANDWICH, 1));
+        t.need("a sandwich bought from real stock: stock -1, cash -$5, the store +$5", bought && store.stock("sandwich") == stock0 - 1 && p0 - pocket() == 5 && c.ledger.balance("biz:store") - s0 == 5 && g.player.has(CityItems.SANDWICH, 1));
         int flowers = store.stock("flowers");
         store.line("flowers").qty = 0;
         String refused = c.services.buy(store, "flowers", 1);
@@ -542,7 +542,7 @@ final class CityChecks {
     }
 
     // ------------------------------------------------------------------ A04 imports and theft
-    private static float faceRegister(Furniture till) {
+    static float faceRegister(Furniture till) {
         float z = till.z - rpg.render.Props.registerX(till.depth());
         t.at(till.x - 1.25f, till.floor, z - 0.55f * g.controller.shoulder, -(float)Math.PI / 2);
         g.controller.camPitch = (float)Math.atan2(till.floor + 1.17f - g.player.eyeY() - 0.15f, 1.25f + rpg.render.Props.registerZ(till.width()));

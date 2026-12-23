@@ -44,13 +44,19 @@ public final class CityItems {
     public static final ItemDef SPHYNX=pack("Sphynx",0x174B70), WOLFE=pack("Wolfe",0xAA303F), GAZELLE=pack("Gazelle",0x18785D);
     public static final java.util.List<ItemDef> PACKS=java.util.List.of(SPHYNX,WOLFE,GAZELLE);
 
-    public static final ItemDef SANDWICH = food("sandwich", "Sandwich", 9, 2, 0.35f, 0xE0B070, "A wrapped deli sandwich.");
+    public static final ItemDef SANDWICH = food("sandwich", "Sandwich", 5, 2, 0.35f, 0xE0B070, "A wrapped deli sandwich.");
     public static final ItemDef SODA = food("soda", "Soda", 3, 0, 0.08f, 0xC03030, "A cold can of soda.");
-    public static final ItemDef COFFEE = food("coffee", "Coffee", 4, 0, 0.06f, 0x5A3A22, "Hot coffee in a paper cup. Eases tiredness a little.");
+    public static final ItemDef COFFEE = food("coffee", "Coffee", 5, 0, 0.06f, 0x5A3A22, "Hot coffee in a paper cup. Eases tiredness a little.");
     public static final ItemDef CHIPS = food("chips", "Bag of chips", 3, 0, 0.12f, 0xE8C040, "Salted potato chips.");
     public static final ItemDef DONUT = food("donut", "Strawberry donut", 2, 1, 0.18f, 0xF5769F, "A golden ring with strawberry icing and rainbow sprinkles.");
     public static final ItemDef BURGER = food("burger", "Burger", 12, 3, 0.45f, 0xB06A30, "A diner burger with fries.");
     public static final ItemDef MEAL = food("meal", "Diner meal", 16, 4, 0.6f, 0xC89060, "A hot plate from the diner.");
+    public static final ItemDef APPLE = food("apple", "Apple", 1, 1, 0.05f, 0xC23A2E, "A red apple.");
+    public static final ItemDef EMPANADA = food("empanada", "Empanada", 5, 2, 0.1f, 0xD9A24E, "Hot pastry. Mind the first bite.");
+    public static final ItemDef BIG_BOWL = food("big_bowl", "Big Bowl", 9, 3, 0.25f, 0xB5793A, "A big bowl of the lot.");
+    public static final ItemDef VEGAN_BOWL = food("vegan_bowl", "Vegan Big Bowl", 11, 3, 0.25f, 0x6E9A48, "A big bowl, no meat, more money.");
+    public static final ItemDef TACO_MEAL = food("taco_meal", "Taco Meal", 12, 3, 0.25f, 0xDDA63C, "Taco and a drink.");
+    public static final ItemDef BURGER_MEAL = food("burger_meal", "Burger Meal", 14, 4, 0.25f, 0xA9602C, "A burger, and everything that comes with it.");
     public static final ItemDef BANDAGE = def("bandage", "Bandage", 15, 0xF0F0E8, "Stops bleeding and restores a little health.");
     public static final ItemDef FLOWERS = def("flowers", "Bouquet", 18, 0xE070A0, "A bouquet of flowers. A thoughtful gift.");
     public static final ItemDef PET_FOOD = def("pet_food", "Pet food", 6, 0xA07040, "A tin of pet food.");

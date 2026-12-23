@@ -1,4 +1,4 @@
-"""Shadow · 0.0.2.1. Resolve §8.2 against the project's unrounded metric records.
+"""PARADISO Map 3.1. Resolve §8.2 against the project's unrounded metric records.
 
 Run with --extract once to recover the inherited geometry from the ALPHA revision.
 Ordinary rebuilds work entirely from the reviewed Phase 1 sources on disk.
@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import csv
 import io
+from itertools import combinations
 import json
 import re
 import subprocess
@@ -21,11 +22,12 @@ GAME = ROOT / "game/src/main/resources/maps/PARADISO"
 QA = PD / "QA/Phase_01"
 BASE = "7af3b9e1e5a1a9be3a89971a5987872ff8969600"
 BUILD = "0.0.2.1"
+VERSION = "3.1"
 sys.path.insert(0, str(ROOT / "game/build/paradiso-tools"))
 
 import numpy as np
 from PIL import Image
-from shapely import Polygon, LineString, Point, union_all
+from shapely import Polygon, LineString, Point, get_coordinates, union_all
 
 
 def require(condition, description):
@@ -40,12 +42,12 @@ def extract():
 
     SOURCE.mkdir(parents=True, exist_ok=True)
     records = json.loads(inherited("world_geometry_2.3.geojson"))["features"]
-    # Only inherited geographic coordinates. No historical name, route or site
-    # register is allowed to drive labels, development or services in Map 3.0.
+    # The city limits, district rings and Palm Canal moved in Map 3.1.
+    # Only retain the unchanged boundaries and natural waterways here.
     rings = {}
     for feature in records:
         p, geom = feature["properties"], feature["geometry"]
-        if p["kind"] in ("county", "district", "city", "island", "water", "river", "canal"):
+        if p["kind"] in ("county", "island", "water", "river"):
             key = "Lutetia River" if p["id"] == "Puerto River" else p["id"]
             c = geom["coordinates"]
             rings[key] = c[0] if geom["type"] == "Polygon" else c
@@ -68,14 +70,75 @@ def pairs(s):
     return [[float(x), float(y)] for x, y in re.findall(r"\(([-\d.]+),\s*([-\d.]+)\)", s)]
 
 
+def geometry():
+    """Read the same unrounded rings as Island and convert positive north to -Z."""
+    data = json.loads((GAME/"geography.geojson").read_text(encoding="utf8"))
+    require(data["version"] == VERSION, "Rebuild the Map 3.1 geography register first")
+    result = {}
+    for f in data["features"]:
+        g = f["geometry"]
+        p = g["coordinates"] if g["type"] == "LineString" else g["coordinates"][0]
+        result[f["id"]] = dict(f["properties"], points=np.array(p)*[1, -1])
+    return result
+
+
+def districts(rows, county, route):
+    """Recover shared intersections from the decimetre district table.
+
+    An urban vertex on the coastline, on Route 1 or at a district T junction
+    must stay on that line. Use the incident straight lines to reconstruct its
+    unrounded position, once per shared point. Never fit vertices to areas.
+    """
+    rings = {row[0]: [tuple(p) for p in pairs(row[-1])] for row in rows}
+    adjacent = {}
+    for key, ring in rings.items():
+        require(len(ring) >= 4 and ring[0] == ring[-1], f"{key} closure")
+        for a, b in zip(ring, ring[1:]):
+            adjacent.setdefault(a, set()).add(b)
+            adjacent.setdefault(b, set()).add(a)
+
+    references = [county.exterior, route]
+    controls = [*county.exterior.coords, *route.coords, *get_coordinates(county.exterior.intersection(route))]
+    resolved = {}
+    for p, neighbors in adjacent.items():
+        candidates, inferred = list(controls), []
+        # A district boundary can meet the straight edge of two other
+        # districts, splitting the long edge at an intermediate station.
+        chords = [LineString([a, b]) for a, b in combinations(sorted(neighbors), 2)]
+        for axis in range(2):
+            if not any(q[axis] == p[axis] for q in neighbors):
+                continue
+            cut = LineString([(p[0]-1, p[1]), (p[0]+1, p[1])] if axis else
+                             [(p[0], p[1]-1), (p[0], p[1]+1)])
+            for line in references + chords:
+                cross = line.intersection(cut)
+                if cross.geom_type == "Point" and not cross.is_empty:
+                    (candidates if line in references else inferred).append(cross.coords[0])
+        # Within half of the last printed unit on BOTH axes. Shared straight
+        # boundaries may coincide with a printed tie such as -804.95.
+        # The unrounded county and route have priority over a chord inferred
+        # from neighbouring district vertices, which are themselves rounded.
+        for source in (candidates, inferred):
+            close = [tuple(q) for q in source if max(abs(p[i]-q[i]) for i in (0, 1)) <= .05000001]
+            if close:
+                break
+        require(len(set((round(x, 8), round(y, 8)) for x, y in close)) <= 1,
+                f"Ambiguous district control {p}: {close}")
+        resolved[p] = close[0] if close else p
+    return {key: [resolved[p] for p in ring] for key, ring in rings.items()}
+
+
 def build():
     source = json.loads((SOURCE / "metric.json").read_text(encoding="utf8"))
     gdd = (ROOT / "GDD.md").read_text(encoding="utf8")
+    require(f"Map Version {VERSION} defines" in gdd, "Review the GDD map revision")
+    route = LineString(pairs(next(l for l in gdd.splitlines() if l.startswith("| R1 |"))))
     section = gdd.split("### 8.2. National geography", 1)[1].split("### 8.3.", 1)[0]
     lines = section.splitlines()
     rows = [[s.strip() for s in line.strip("|").split("|")] for line in lines if line.startswith("| ")]
     precision = source["coordinates"]
     errors = []
+    district_errors = []
     features = []
 
     def record(kind, key, display, printed=None, **props):
@@ -90,8 +153,9 @@ def build():
                 require(coords[0] == coords[-1] and printed[0] == printed[-1], f"{key} closure")
                 error = min(np.max(np.abs(np.roll(c, i, axis=0) - printed[:-1]))
                             for c in (coords[:-1], coords[-2::-1]) for i in range(len(coords)-1))
-            require(error <= .00050001, f"{key} differs from §8.2 by {error} m")
-            errors.append(float(error))
+            limit = .05000001 if kind == "district" else .00050001
+            require(error <= limit, f"{key} differs from §8.2 by {error} m")
+            (district_errors if kind == "district" else errors).append(float(error))
         geom = (LineString if linear else Polygon)(coords)
         require(geom.is_valid and geom.is_simple, f"invalid {key}")
         features.append(dict(type="Feature", id=key, properties=dict(kind=kind, name=display, **props),
@@ -100,25 +164,39 @@ def build():
 
     island = record("island", "PD", "PARADISO", pairs(next(l for l in lines if l.startswith("**Coastline**"))))
     require(abs(island.area - 10_000_000) < .00001, "coast area")
-    counties, districts, places = [], [], {}
-    for county, city, cid, area, population, bounds in (r for r in rows if len(r) == 6 and r[2] in ("PC", "RS", "SU", "VT")):
+    counties, places, cities, district_areas = [], {}, {}, {}
+    city_rows = [r for r in rows if len(r) == 7 and r[2] in ("PC", "RS", "SU", "VT")]
+    for county, city, cid, area, population, city_area, bounds in city_rows:
         contour = next(l for l in lines if l.startswith(f"**{county} County boundary."))
         poly = record("county", "COUNTY-" + cid, county, pairs(contour), city=cid)
         require(abs(poly.area - float(area)*1e6) < .51, county)
         counties.append(poly)
-        (x0, y0), (x1, y1) = pairs(bounds)
-        envelope = record("city", cid, city, [[x0,y0],[x0,y1],[x1,y1],[x1,y0],[x0,y0]])
-        require(poly.covers(envelope), f"{city} outside county")
         places[cid] = city
         parts, residents = [], 0
-        for did, label, people, meters, ring in (r for r in rows if r[0].startswith(cid+"-D")):
-            district = record("district", did, label, pairs(ring))
-            require(abs(district.area - float(meters)) < .001, did)
+        district_rows = [r for r in rows if r[0].startswith(cid+"-D")]
+        precision.update(districts(district_rows, poly, route))
+        for did, label, people, meters, ring in district_rows:
+            district = record("district", did, label, pairs(ring), city=cid, population=int(people))
+            # Areas are published in whole square metres, vertices in decimetres.
+            require(abs(district.area - float(meters)) < 1, f"{did} area {district.area} m² vs {meters}")
+            district_areas[did] = dict(measured_m2=district.area, gdd_m2=int(meters))
             parts.append(district)
             residents += int(people)
         require(len(parts) == 4 and residents == int(population), city)
-        require(union_all(parts).equals(envelope) and abs(sum(p.area for p in parts)-envelope.area) < .001, city)
-        districts.extend(parts)
+        urban = union_all(parts)
+        require(urban.geom_type == "Polygon" and not urban.interiors, f"{city} split or gap")
+        require(abs(sum(p.area for p in parts)-urban.area) < .00001, city + " overlap")
+        require(np.allclose(urban.bounds, np.array(pairs(bounds)).ravel(), rtol=0, atol=.05000001),
+                city + " bounds")
+        require(urban.difference(poly).area < .00001, f"{city} outside county")
+        require(abs(urban.area - float(city_area)*1e6) < 500, f"{city} area")
+        precision[cid] = list(urban.exterior.coords)
+        record("city", cid, city, county="COUNTY-"+cid, population=residents)
+        cities[cid] = dict(area_m2=urban.area, bounds_EN=urban.bounds, population=residents)
+    city_total = sum(place["area_m2"] for place in cities.values())
+    require(len(district_areas) == 16 and sum(p["population"] for p in cities.values()) == 500,
+            "district register")
+    require(abs(city_total-2_846_000) < 500, "combined city area")
     union = union_all(counties)
     overlap = sum(c.area for c in counties) - union.area
     gap = island.symmetric_difference(union).area
@@ -131,9 +209,11 @@ def build():
         coords = pairs(verts)
         if canal:
             policy = json.loads((SOURCE / "canal.json").read_text(encoding="utf8"))
-            line = LineString(precision[name])
+            precision[name] = coords
+            line = LineString(coords)
+            require(Polygon(precision["PC"]).covers(line.buffer(float(width)/2)), "canal outside Paradise City")
             levels = [policy["west_m"] + (policy["east_m"]-policy["west_m"]) * line.project(Point(p), normalized=True)
-                      for p in precision[name]]
+                      for p in coords]
             profile = [[h, h-policy["depth_m"]] for h in levels]
         else:
             profile = source["water_and_bed_m"][name]
@@ -152,9 +232,8 @@ def build():
     require(len(waterways) == 6 and len(features) == 32, "incomplete register")
     GAME.mkdir(parents=True, exist_ok=True)
     QA.mkdir(parents=True, exist_ok=True)
-    geo = dict(type="FeatureCollection", map="PARADISO", version="3.0", build=BUILD, author="Shadow",
+    geo = dict(type="FeatureCollection", map="PARADISO", version=VERSION, build=BUILD, author="Shadow",
                coordinates="Local E,N in metres. X=E Y=H Z=-N", features=features)
-    (GAME / "geography.geojson").write_text(json.dumps(geo, ensure_ascii=False, separators=(",", ":"))+"\n", encoding="utf8")
 
     terrain = np.asarray(Image.open(SOURCE / "terrain_5m_conditioned.tif"))
     land = np.asarray(Image.open(SOURCE / "land_use_5m.tif"))
@@ -165,12 +244,16 @@ def build():
     area1 = int(np.count_nonzero(mask))
     area5 = int(np.count_nonzero(land)*25)
     require(area1 == 10_000_042 and area5 == 9_999_875, "raster coverage")
-    report = dict(build=BUILD, author="Shadow", map="PARADISO", revision=source["revision"],
+    report = dict(build=BUILD, author="Shadow", map="PARADISO", version=VERSION, revision=source["revision"],
                   vector_m2=island.area, inherited_1m_mask_m2=area1, inherited_5m_cover_m2=area5,
-                  counties_m2=[c.area for c in counties], cities=places, district_count=len(districts),
+                  counties_m2=[c.area for c in counties], cities=places, city_polygons=cities,
+                  total_city_m2=city_total, city_coverage_pct=100*city_total/island.area,
+                  district_count=len(district_areas), districts=district_areas,
                   county_overlap_m2=abs(overlap), county_difference_m2=gap, peak_ENH_m=peak,
                   lake_m2=lake.area, lake_perimeter_m=lake.length, lake_H_m=65,
-                  max_printed_axis_difference_m=max(errors), waterways=waterways)
+                  max_printed_axis_difference_m=max(errors), max_district_axis_difference_m=max(district_errors),
+                  waterways=waterways)
+    (GAME / "geography.geojson").write_text(json.dumps(geo, ensure_ascii=False, separators=(",", ":"))+"\n", encoding="utf8")
     (QA / "geography.json").write_text(json.dumps(report, indent=2)+"\n", encoding="utf8")
     print("PARADISO", BUILD, "coast", island.area, "lake", lake.area, "summit", peak, "max rounding", max(errors))
 

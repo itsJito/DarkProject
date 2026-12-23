@@ -47,7 +47,9 @@ public class Actor {
     public float handsUp, sob;
     /** On a call: the phone held to the ear rather than up in front of the face to be looked at. */
     public boolean phoneEar;
-    public double handsUpUntil = -99, sobUntil = -99;
+    public double handsUpUntil = -99, sobUntil = -99, duckUntil = -99;
+    /** Folded up on the floor with their hands over their head, eased 0..1. */
+    public float ducked;
     /** (0.5.1) Bowed by a loss (rpg.ai.Grief), eased 0..1: the head down, the shoulders forward, the step slower. */
     public float grief;
     /** (DarkProject) How this person carries themselves on foot (set by the game for their kind of work). */
@@ -263,12 +265,16 @@ public class Actor {
     }
     /** Getting through a door that isn't yours: how long the whole thing takes, and when it lands (s). */
     public enum Entry {
-        KNOCK(1.45f, .26f), RAM(2.2f, 1.16f), SHOT(1.7f, .95f), CHARGE(2.3f, 1.75f);
+        KNOCK(3.8f, 1.3f), RAM(2.2f, 1.16f), SHOT(1.7f, .95f), CHARGE(2.3f, 1.75f);
         public final float end, contact;
         Entry(float end, float contact) { this.end = end; this.contact = contact; }
     }
     public transient Entry entry;
     public transient double entryAt = -99;
+    /** Small stuff on a wall, no talking: a look at something, a squeeze of the shoulder in front, a fist held up, a nod. */
+    public transient double glanceAt = -99, squeezeAt = -99, fistAt = -99, nodAt = -99, palmAt = -99;
+    public transient float glanceX, glanceZ, glanceFor;
+    public void glance(double now, float x, float z, float seconds) { glanceAt = now; glanceX = x; glanceZ = z; glanceFor = seconds; }
     /** Where on the door, and where the ram's nose was last drawn. */
     public transient float entryX, entryY, entryZ;
     public final transient float[] ramNose = new float[3];
@@ -322,7 +328,7 @@ public class Actor {
     public transient float tendX, tendY, tendZ;
     /** How the hands work at the point: TEND_PRESS (pressing down, a patient) or TEND_FINE (picking a lock, working wiring). */
     public transient int tendStyle;
-    public static final int TEND_PRESS = 0, TEND_FINE = 1;
+    public static final int TEND_PRESS = 0, TEND_FINE = 1, TEND_DRAG = 2, TEND_SIT = 3;
     /**
      * (dark.melee) The fighting pose the melee controller sets each tick, blended in by the rig at mW: the hands {out, up,
      * back} from their own shoulder and the feet {out, up, back} from the hip line (figure px; right then left), how much
@@ -361,6 +367,8 @@ public class Actor {
     }
     /** Arrows, bolts and thrown blades lodged in the body (gamefixes: each one a real item, where it struck). */
     public final java.util.List<rpg.combat.CombatSystem.Stuck> stuck = new java.util.ArrayList<>();
+    /** The other hand, for whoever wants to know if it touched anything. */
+    public final float[] offHand = new float[3];
     public double handAt = -99, throwFreezeUntil = -99;
     public final rpg.combat.ThrowSolver throwPlan = new rpg.combat.ThrowSolver();
     /** The timed work under way (fishing, chopping...), for the body to show it; null when idle. */
@@ -509,6 +517,8 @@ public class Actor {
     public float hurtLegs() { return injury == null ? 0 : Math.min(1, Math.max(injury[4], injury[5])); }
     public void restore() { injuries.clear(); if (injury != null) java.util.Arrays.fill(injury, 0); hp = maxHp(); stamina = maxStamina(); }
 
+    /** How far a planted foot got dragged off its mark this frame (m). */
+    public transient float footSlip;
     public ItemDef main() { return eq.def(ItemDef.Slot.MAIN); }
     public ItemDef off() { return eq.def(ItemDef.Slot.OFF); }
     public float eyeY() { if (swimMode == Swimming.SWIM) return y + 0.44f; return y + plan().eyeY() * Body.PX * (sneaking || crouched ? Body.CROUCH_HEIGHT : 1); }

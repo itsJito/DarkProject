@@ -1,0 +1,52 @@
+#version 450 core
+// A seamless volume made once per renderer. No CPU noise synthesis or disk cache.
+layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
+layout(rgba8,binding=0) writeonly uniform image3D outNoise;
+
+vec3 randomCell(ivec3 cell,int repeatCount) {
+    uvec3 v=uvec3((cell+ivec3(repeatCount))%repeatCount);
+    v=v*1664525u+1013904223u;
+    v.x+=v.y*v.z;
+    v.y+=v.z*v.x;
+    v.z+=v.x*v.y;
+    v^=v>>16u;
+    v.x+=v.y*v.z;
+    v.y+=v.z*v.x;
+    v.z+=v.x*v.y;
+    return vec3(v)*(1./4294967296.);
+}
+
+float gradientNoise(vec3 uv,int cells) {
+    vec3 p=uv*float(cells);
+    ivec3 cell=ivec3(floor(p));
+    vec3 q=fract(p), t=q*q*q*(q*(q*6.-15.)+10.);
+    float field=0.;
+    for (int i=0;i<8;i++) {
+        ivec3 d=ivec3(i&1,(i>>1)&1,(i>>2)&1);
+        vec3 w=mix(1.-t,t,vec3(d));
+        vec3 axis=normalize(randomCell(cell+d,cells)-.5);
+        field+=w.x*w.y*w.z*dot(axis,q-vec3(d));
+    }
+    return field;
+}
+
+float bubble(vec3 uv,int cells) {
+    vec3 p=uv*float(cells);
+    ivec3 cell=ivec3(floor(p));
+    vec3 q=fract(p);
+    float d2=2.;
+    for (int i=0;i<27;i++) {
+        ivec3 d=ivec3(i%3,(i/3)%3,i/9)-1;
+        vec3 delta=vec3(d)+.10+.80*randomCell(cell+d,cells)-q;
+        d2=min(d2,dot(delta,delta));
+    }
+    return 1.-sqrt(d2);
+}
+
+void main() {
+    ivec3 cell=ivec3(gl_GlobalInvocationID.xyz);
+    vec3 uv=(vec3(cell)+.5)/vec3(imageSize(outNoise));
+    float flow=.5+.64*gradientNoise(uv,5)+.31*gradientNoise(uv,10)+.16*gradientNoise(uv,20);
+    float coarse=bubble(uv,7), mid=bubble(uv,15), detail=bubble(uv,27);
+    imageStore(outNoise,cell,vec4(.69*flow+.31*coarse,coarse,mid,detail));
+}

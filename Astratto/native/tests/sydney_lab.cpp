@@ -4,12 +4,14 @@
 //
 //   astratto_sydney_lab stand|push|die|drop|getup|ledge|walk|sweep [--dump file] [--dir x z] [--impulse n] [--at point]
 #define _CRT_SECURE_NO_WARNINGS
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
+#include <algorithm>
 
 #include "physics/ragdoll.h"
 
@@ -77,6 +79,8 @@ void tune(SydneyConfig& c) {
     }
 }
 
+// what one body costs a frame (LAB_COST=1)
+double costSum = 0; long costN = 0; std::vector<float> costTop;
 struct Sim {
     Ragdoll body{1.0f};
     SydneyCharacter* sy = nullptr;
@@ -98,12 +102,27 @@ struct Sim {
         if (active) {
             SydneyConfig c = SydneyConfig::human(); tune(c); sy = new SydneyCharacter(&body, c);
             // LAB_TRAITS="strength,agility,toughness,endurance": a weaker or stronger body (a new player is about 0.76)
+            // LAB_HANDED=mm: started like the game does it, out of a drawn pose with the knees a little bent, the soles that far up and the right one 6 mm more.
+            if (const char* ha = std::getenv("LAB_HANDED")) {
+                float pt[rd::N * 3]; for (int i = 0; i < rd::N; i++) { const V3 q = body.pointWorld(i); pt[i * 3] = q.x; pt[i * 3 + 1] = q.y; pt[i * 3 + 2] = q.z; }
+                const V3 f = body.body(TORSO).R * V3(0, 0, -1);
+                for (int k : {rd::LK, rd::RK}) { pt[k * 3] += f.x * 0.05f; pt[k * 3 + 2] += f.z * 0.05f; }
+                pt[rd::RK * 3] += f.x * 0.04f; pt[rd::RK * 3 + 2] += f.z * 0.04f;
+                body.fromPose(pt, 0, 0, 0);
+                auto sole = [&](int p) { const auto& b = body.body(p); return b.p.y - b.shape.half.y; };
+                body.shift(0, FLOOR + static_cast<float>(std::atof(ha)) * 0.001f - std::min(sole(L_FOOT), sole(R_FOOT)), 0);
+                body.unbury(world);
+                sy->primed = false;
+            }
             if (const char* tr = std::getenv("LAB_TRAITS")) std::sscanf(tr, "%f,%f,%f,%f", &sy->traits.strength, &sy->traits.agility, &sy->traits.toughness, &sy->traits.endurance);
         }
     }
     ~Sim() { delete sy; }
     void frame(float dt) {
+        const auto from = std::chrono::steady_clock::now();
         body.update(world, dt);
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count();
+        costSum += ms; costN++; costTop.push_back(static_cast<float>(ms));
         t += dt;
         if (sy && std::getenv("LAB_LAND") && lastPhase >= 0 && (sy->swingSide() < 0 || sy->stepPhase() < lastPhase)) {
             const int f = landSide;
@@ -113,7 +132,7 @@ struct Sim {
         }
         if (sy && sy->swingSide() >= 0) { landSide = sy->swingSide(); landTo = sy->stepTarget(); lastPhase = sy->stepPhase(); } else lastPhase = -1;
         if (sy && sy->state != lastState) {
-            std::printf("    %6.2fs  %s%s  (h %.2f, tilt %.0f, capture %+.3f, feet %d, steps %d)\n", t, STATES[sy->state], sy->outcome == SydneyCharacter::RECOVERED ? " [recovered]" : "",
+            if (!std::getenv("LAB_QUIET")) std::printf("    %6.2fs  %s%s  (h %.2f, tilt %.0f, capture %+.3f, feet %d, steps %d)\n", t, STATES[sy->state], sy->outcome == SydneyCharacter::RECOVERED ? " [recovered]" : "",
                         sy->s.height, sy->s.tilt * 57.3f, sy->s.captureOut, sy->s.feet, sy->steps);
             lastState = sy->state;
         }
@@ -204,6 +223,158 @@ int pointByName(const char* n) {
 
 }  // namespace
 
+/** What a falling body must never do, measured every frame: joints past their stops or pulled apart, parts in the wall,
+ *  parts through each other, energy out of nowhere, twitching where it lies. */
+struct Audit {
+    float over = 0, stretch = 0, dug = 0, through = 0, gain = 0, jitter = 0, settledAt = -1, start = 0, slack = 0;
+    int lateN = 0; V3 late0[PARTS], lateLast[PARTS]; float path[PARTS] = {}, top[PARTS] = {};
+    int slackN = 0; bool finite = true; float low = 1e30f, last = -1e30f;
+    static float segDist(V3 p1, V3 q1, V3 p2, V3 q2) {
+        const V3 d1 = q1 - p1, d2 = q2 - p2, r = p1 - p2;
+        const float a = std::max(1e-9f, len2(d1)), e = std::max(1e-9f, len2(d2)), f = dot(d2, r), c = dot(d1, r), b = dot(d1, d2), den = a * e - b * b;
+        float s = den > 1e-9f ? std::min(1.0f, std::max(0.0f, (b * f - c * e) / den)) : 0.0f, t = (b * s + f) / e;
+        if (t < 0) { t = 0; s = std::min(1.0f, std::max(0.0f, -c / a)); } else if (t > 1) { t = 1; s = std::min(1.0f, std::max(0.0f, (b - c) / a)); }
+        return len((p1 + d1 * s) - (p2 + d2 * t));
+    }
+    static void bone(const Body& b, V3& p, V3& q, float& r) {
+        const bool box = b.shape.type == ASTRATTO_SHAPE_BOX;
+        r = box ? std::min(b.shape.half.x, std::min(b.shape.half.y, b.shape.half.z)) : b.shape.radius;
+        V3 h(0, box ? 0.0f : b.shape.halfHeight, 0);
+        if (box) { if (b.shape.half.z > b.shape.half.y && b.shape.half.z > b.shape.half.x) h = V3(0, 0, b.shape.half.z - r); else if (b.shape.half.y >= b.shape.half.x) h = V3(0, b.shape.half.y - r, 0); else h = V3(b.shape.half.x - r, 0, 0); }
+        p = b.toWorld(h); q = b.toWorld(-h);
+    }
+    static float energy(const Ragdoll& r) {
+        float e = 0;
+        for (int p = 0; p < PARTS; p++) { const Body& b = r.body(p); const V3 w = transpose(b.R) * b.w; e += 0.5f * b.mass * len2(b.v) + b.mass * r.gravity * b.p.y;
+            e += 0.5f * (w.x * w.x / std::max(1e-9f, b.invInertiaLocal.x) + w.y * w.y / std::max(1e-9f, b.invInertiaLocal.y) + w.z * w.z / std::max(1e-9f, b.invInertiaLocal.z)); }
+        return e;
+    }
+    void look(Sim& s) {
+        Ragdoll& r = s.body;
+        for (int j = 0; j < JOINTS; j++) {
+            impulsis::Joint* jt = r.space.joint(r.jointHandle[j]);
+            const Body& A = r.space.body(jt->a); const Body& B = r.space.body(jt->b);
+            stretch = std::max(stretch, len(A.toWorld(jt->localA) - B.toWorld(jt->localB)));
+            const V3 axA = A.R * jt->axisA;
+            if (jt->type == ASTRATTO_JOINT_HINGE) {
+                const V3 pa = A.R * jt->perpA, pb0 = B.R * jt->perpB, pb = norm(pb0 - axA * dot(pb0, axA));
+                float ang = std::atan2(dot(cross(pa, pb), axA), dot(pa, pb));
+                const float mid = 0.5f * (jt->lo + jt->hi);
+                if (ang > mid + 3.14159265f) ang -= 6.2831853f; else if (ang < mid - 3.14159265f) ang += 6.2831853f;
+                if (std::max(ang - jt->hi, jt->lo - ang) > 0.105f && std::getenv("LAB_WHY")) std::printf("      t %.2f joint %d past by %.0f\n", s.t - start, j, std::max(ang - jt->hi, jt->lo - ang) * 57.3f);
+                over = std::max(over, std::max(ang - jt->hi, jt->lo - ang));
+            } else { if (std::acos(std::max(-1.0f, std::min(1.0f, dot(axA, B.R * jt->axisB)))) - jt->lo > 0.105f && std::getenv("LAB_WHY")) std::printf("      t %.2f joint %d cone past, drive %d\n", s.t - start, j, r.driver != nullptr);
+                over = std::max(over, std::acos(std::max(-1.0f, std::min(1.0f, dot(axA, B.R * jt->axisB)))) - jt->lo); }
+        }
+        for (int a = 0; a < PARTS; a++) {
+            V3 p, q; float ra; bone(r.body(a), p, q, ra);
+            for (V3 e : {p, q}) {
+                const int x = static_cast<int>(std::floor(e.x)), y = static_cast<int>(std::floor(e.y)), z = static_cast<int>(std::floor(e.z));
+                if (world->solid(x, y, z)) {
+                    float d = 1e9f;
+                    if (!world->solid(x, y + 1, z)) d = std::min(d, y + 1 - e.y);
+                    if (!world->solid(x - 1, y, z)) d = std::min(d, e.x - x);
+                    if (!world->solid(x + 1, y, z)) d = std::min(d, x + 1 - e.x);
+                    if (!world->solid(x, y, z - 1)) d = std::min(d, e.z - z);
+                    if (!world->solid(x, y, z + 1)) d = std::min(d, z + 1 - e.z);
+                    dug = std::max(dug, ra + std::min(d, 1.0f));
+                } else if (world->solid(x, y - 1, z)) dug = std::max(dug, ra - (e.y - y));
+            }
+            for (int b = a + 1; b < PARTS; b++) {
+                bool joined = false;
+                for (int j = 0; j < JOINTS; j++) if ((Ragdoll::jointParent(j) == a && Ragdoll::jointChild(j) == b) || (Ragdoll::jointParent(j) == b && Ragdoll::jointChild(j) == a)) joined = true;
+                if (joined) continue;
+                V3 u, v; float rb; bone(r.body(b), u, v, rb);
+                through = std::max(through, ra + rb - segDist(p, q, u, v));
+            }
+        }
+        const float e = energy(r);
+        finite = finite && std::isfinite(e);
+        if (std::getenv("LAB_GAIN") && r.driver == nullptr && last > -1e29f && e - last > 20) {
+            std::printf("      t %.2f +%.0f J, com h %.2f v %.1f:", s.t - start, e - last, r.com().y - FLOOR, len(r.comVelocity()));
+            for (int p = 0; p < PARTS; p++) std::printf(" %.1f/%.0f", len(r.body(p).v), len(r.body(p).w));
+            for (int j = 0; j < JOINTS; j++) { const impulsis::Joint* q = r.space.joint(r.jointHandle[j]); if (q->Psoft[0] + q->Psoft[1] > 0.05f || q->limitState || std::fabs(q->Pswing) > 0.01f) std::printf(" [%d soft %.2f %.2f lim %.2f sw %.2f]", j, q->Psoft[0], q->Psoft[1], q->Plimit, q->Pswing); }
+            std::printf("\n");
+        }
+        last = r.driver == nullptr ? e : -1e30f;
+        if (r.driver == nullptr) { gain = std::max(gain, e - low); low = std::min(low, e); }
+        float mv = 0; for (int p = 0; p < PARTS; p++) mv = std::max(mv, len(r.body(p).v));
+        if (!r.settled && r.quiet > 0.3f) jitter = std::max(jitter, mv);
+        // past four seconds, what's still at it: gone somewhere (a slide) or going nowhere fast (a twitch)?
+        if (!r.settled && s.t - start > 4) for (int p = 0; p < PARTS; p++) {
+            const V3 at = r.body(p).p;
+            if (lateN == 0) late0[p] = at; else path[p] += len(at - lateLast[p]);
+            lateLast[p] = at; top[p] = std::max(top[p], len(r.body(p).v));
+        }
+        if (!r.settled && s.t - start > 4) lateN++;
+        if (r.settled && settledAt < 0) settledAt = s.t - start;
+    }
+    void run(Sim& s, float seconds) { start = s.t; for (float k = 0; k < seconds && settledAt < 0; k += 1.0f / 60) { s.frame(1.0f / 60); look(s); } }
+};
+/** One limb on its own, thrown spinning about its worst axis, no gravity, nothing near it. If this gains, the joints aren't to blame. */
+void spin() {
+    Sim s(20.5f, 0, 20.5f, 0, true);
+    impulsis::Space free; free.setRate(1.0f / 240, 14);
+    Body b = s.body.body(L_THIGH);
+    b.p = V3(20, 60, 20); b.v = V3(); b.linDamp = b.angDamp = 0; b.gravityScale = 0;
+    b.w = V3(3, 25, 3); b.flags |= ASTRATTO_RIGID_NO_SLEEP;
+    const int i = free.add(b);
+    auto e = [&]() { const Body& q = free.body(i); const V3 w = transpose(q.R) * q.w; return 0.5f * (w.x * w.x / q.invInertiaLocal.x + w.y * w.y / q.invInertiaLocal.y + w.z * w.z / q.invInertiaLocal.z); };
+    const float e0 = e(); float hi = e0, lo = e0;
+    for (int k = 0; k < 2400; k++) { free.tick(nullptr, 0); hi = std::max(hi, e()); lo = std::min(lo, e()); }
+    std::printf("  free limb, 25 rad/s, ten seconds: %.3f J at the start, %.3f to %.3f after\n", e0, lo, hi);
+}
+
+int audit() {
+    struct Case { const char* name; const char* scene; float x, y, z; int at; float dx, dz, J, speed, spin; };
+    const Case cases[] = {
+        {"shot in the head", "", 20.5f, 0, 20.5f, rd::HEAD_P, 0, 1, 35, 0, 0}, {"shot in the chest", "", 20.5f, 0, 20.5f, rd::NECK, 0, 1, 90, 0, 0},
+        {"shotgun, close", "", 20.5f, 0, 20.5f, rd::NECK, 1, 0.3f, 240, 0, 0}, {"shot in the knee", "", 20.5f, 0, 20.5f, rd::LK, 0, 1, 60, 0, 0},
+        {"running, dropped", "", 20.5f, 0, 20.5f, rd::NECK, 0, -1, 60, 4.5f, 0}, {"into a wall", "wall", 20.5f, 0, 20.6f, rd::NECK, 0, -1, 200, 0, 0},
+        {"down the stairs", "stairs", 20.5f, 3, 21.2f, rd::NECK, 0, -1, 90, 0, 0}, {"off a ledge", "ledge", 32.4f, 3, 25.5f, rd::NECK, -1, 0, 140, 0, 0},
+        {"fell eight metres", "", 20.5f, 8, 20.5f, rd::PELVIS, 0.4f, 0.2f, 40, 0, 5}, {"blown up", "", 20.5f, 0.3f, 20.5f, rd::PELVIS, 0.7f, 0.7f, 420, 0, 9}};
+    Audit worst; int n = 0, bad = 0, leaky = 0, good = 0;
+    std::printf("  %-20s %8s %8s %8s %8s %8s %8s %8s\n", "case", "over deg", "apart mm", "dug mm", "thru mm", "gain J", "twitch", "settled");
+    for (const Case& c : cases) {
+        Audit m; costSum = 0; costN = 0; costTop.clear();
+        for (int seed = 0; seed < (std::getenv("LAB_SEEDS") ? std::atoi(std::getenv("LAB_SEEDS")) : 4); seed++) {
+            makeWorld(c.scene);
+            Sim s(c.x + seed * 0.0131f, FLOOR + c.y, c.z + seed * 0.017f, seed * 0.2f, true);
+            if (c.y < 3.5f && c.spin == 0) s.run(0.6f);
+            if (c.speed > 0) s.body.kickAll(0, 0, -c.speed);
+            if (c.spin > 0) for (int p = 0; p < PARTS; p++) { s.body.body(p).w += V3(c.spin * 0.3f, 0, c.spin * 0.2f); s.body.body(p).v.y += c.J > 200 ? 6.0f : 0.0f; }
+            const float l = std::hypot(c.dx, c.dz);
+            s.sy->hit(c.at, c.dx / l, 0.1f, c.dz / l, c.J, c.J * 0.25f); s.sy->die();
+            Audit a; a.run(s, 15);
+            if (std::getenv("LAB_WHY") && (a.settledAt < 0 || a.settledAt > 5)) {
+                int busy = 0; for (int p = 1; p < PARTS; p++) if (a.path[p] > a.path[busy]) busy = p;
+                std::printf("    LATE %s seed %d, still at %.1f s: part %d moved %.3f m along its path after 4 s but only %.3f m from where it was, top %.2f m/s; trunk went %.3f m\n",
+                        c.name, seed, a.settledAt, busy, a.path[busy], len(a.lateLast[busy] - a.late0[busy]), a.top[busy], len(a.lateLast[TORSO] - a.late0[TORSO]));
+            }
+            if (std::getenv("LAB_WHY") && a.settledAt < 0) {
+                std::printf("    %s seed %d: driver %d state %d tilt %.0f quiet %.2f age %.1f |", c.name, seed, s.body.driver != nullptr, s.sy->state, s.sy->s.tilt * 57.3f, s.body.quiet, s.body.age);
+                for (int p = 0; p < PARTS; p++) std::printf(" %.2f/%.1f", len(s.body.body(p).v), len(s.body.body(p).w));
+                std::printf("  com h %.2f\n", s.body.com().y - FLOOR);
+            }
+            m.over = std::max(m.over, a.over); m.stretch = std::max(m.stretch, a.stretch); m.dug = std::max(m.dug, a.dug); m.through = std::max(m.through, a.through);
+            m.gain = std::max(m.gain, a.gain); m.jitter = std::max(m.jitter, a.jitter); m.settledAt = std::max(m.settledAt, a.settledAt < 0 ? 99.0f : a.settledAt); m.finite = m.finite && a.finite;
+        }
+        // nobody's pushing and no muscle's working: the most it may gain is what a centimetre of being eased up out of the
+        // floor is worth (78 kg x 22 x 0.01 = 17 J). anything more came from nowhere
+        const bool kept = m.gain <= 17.2f; if (!kept) leaky++;
+        const bool ok = m.finite && m.over < 0.105f && m.stretch < 0.03f && m.dug < 0.05f && m.through < 0.05f && m.settledAt < 6;
+        std::printf("  %-20s %8.1f %8.1f %8.1f %8.1f %8.1f %8.2f %8.2f%s\n", c.name, m.over * 57.3f, m.stretch * 1000, m.dug * 1000, m.through * 1000, m.gain, m.jitter, m.settledAt, ok ? "" : "  <-- bad");
+        if (ok && !kept) std::printf("  %-20s          gained energy\n", c.name);
+        if (std::getenv("LAB_COST") && costN > 0) {
+            std::sort(costTop.begin(), costTop.end());
+            std::printf("  %-20s          one body, ms a frame: mean %.3f, 99th %.3f, worst %.3f\n", c.name, costSum / costN, costTop[costTop.size() * 99 / 100], costTop.back());
+        }
+        n++; if (!ok) bad++; if (ok && kept) good++;
+    }
+    std::printf("  audit: %d of %d clean leaving energy out of it, %d of %d with it (%d gained energy)\n", n - bad, n, good, n, leaky);
+    return good < n ? 1 : 0;
+}
+
 int main(int argc, char** argv) {
     const char* what = argc > 1 ? argv[1] : "stand";
     float dirX = 1, dirZ = 0, impulse = 120, extra = 0;
@@ -217,6 +388,139 @@ int main(int argc, char** argv) {
     }
     const std::string w = what;
     makeWorld(w);
+    if (w == "sever") {
+        // alive and standing, then a limb's gone that instant. is he down, does anything invisible hold him up, does he stay in one piece?
+        struct L { const char* n; uint32_t bits; } limbs[] = {{"left leg", 4}, {"right leg", 8}, {"left shin", 1024}, {"right foot", 8192}, {"left arm", 1}, {"right forearm", 512}, {"head", 16}};
+        for (const L& l : limbs) for (int dead = 0; dead < 2; dead++) {
+            Sim s(20.5f, FLOOR, 20.5f, 0, true); s.run(0.6f);
+            s.sy->setBody(l.bits); if (dead || l.bits == 16) s.sy->die();
+            float downAt = -1, worst = 0, fast = 0;
+            for (int k = 0; k < 480; k++) {
+                s.frame(1.0f / 60);
+                bool bad = false;
+                for (int p = 0; p < PARTS; p++) if (!std::isfinite(len2(s.body.body(p).v)) || len2(s.body.body(p).v) > 2500) { bad = true; std::printf("  %s: part %d went mental at frame %d (%.1f m/s, mass %.3f)\n", l.n, p, k, len(s.body.body(p).v), s.body.body(p).mass); }
+                std::fflush(stdout);
+                if (bad) break;
+                if (downAt < 0 && s.body.body(PELVIS).p.y - FLOOR < 0.4f) downAt = (k + 1) / 60.0f;
+                for (int j = 0; j < JOINTS; j++) { impulsis::Joint* jt = s.body.space.joint(s.body.jointHandle[j]); worst = std::max(worst, len(s.body.space.body(jt->a).toWorld(jt->localA) - s.body.space.body(jt->b).toWorld(jt->localB))); }
+                if (k > 240) for (int p = 0; p < PARTS; p++) if (!((s.body.lost >> p) & 1u)) fast = std::max(fast, len(s.body.body(p).v));
+            }
+            std::printf("  %-13s %s: hips down %.2f s, weighs %.1f kg, joints apart %.1f mm at most, fastest after 4 s %.2f m/s, state %d, head %.2f m up\n", l.n, dead || l.bits == 16 ? "dead " : "alive", downAt, s.body.totalMass, worst * 1000, fast, s.sy->state, s.body.y[rd::HEAD_P] - FLOOR);
+        }
+        return 0;
+    }
+    if (w == "handover") {
+        // Jon: somebody standing still, handed over, nothing touching him. He's got no business moving
+        {
+            Sim s(20.5f, FLOOR, 20.5f, 0, true); std::printf("  soles start %+.1f and %+.1f mm off the road\n", (s.body.body(L_FOOT).p.y - s.body.body(L_FOOT).shape.half.y - FLOOR) * 1000, (s.body.body(R_FOOT).p.y - s.body.body(R_FOOT).shape.half.y - FLOOR) * 1000);
+            const V3 hip0 = s.body.body(PELVIS).p, head0 = s.body.pointWorld(rd::HEAD_P);
+            float drop = 0, slid = 0, nod = 0;
+            float worst = 0, hard = 0;
+            for (int k = 0; k < 48; k++) {
+                s.frame(1.0f / 240); const V3 d = s.body.body(PELVIS).p - hip0; drop = std::min(drop, d.y); slid = std::max(slid, std::sqrt(d.x * d.x + d.z * d.z)); nod = std::max(nod, len(s.body.pointWorld(rd::HEAD_P) - head0));
+                const auto& q = s.sy->s;
+                worst = std::min(worst, s.body.comVelocity().y); hard = std::max(hard, (q.support[0] + q.support[1]) / q.weight);
+                if (std::getenv("LAB_EACH") && (k < 8 || k % 8 == 7)) std::printf("    %.3f s: hips %+.1f mm, falling %+.2f m/s, load %.0f + %.0f of %.0f N, feet %d, knees turning %.2f %.2f\n", (k + 1) / 240.0f, d.y * 1000, s.body.comVelocity().y, q.support[0], q.support[1], q.weight, q.feet, len(s.body.body(L_SHIN).w - s.body.body(L_THIGH).w), len(s.body.body(R_SHIN).w - s.body.body(R_THIGH).w));
+            }
+            std::printf("  => hips dropped %.1f mm, slid %.1f mm, head moved %.1f mm in 0.2 s, fastest down %.2f m/s, landed %.1f times his weight  %s\n", -drop * 1000, slid * 1000, nod * 1000, -worst, hard, std::max(std::max(-drop, slid), nod) < 0.01f ? "fine" : "WRONG");
+        }
+        return 0;
+    }
+    if (w == "mark") {
+        // one leg shot, every solver step from lift to landing, all in cm along the way he faced when he was hit, from where the good foot stood. Is the mark steering the foot?
+        for (int handed = 0; handed < 2; handed++) {
+            Sim s(20.5f, FLOOR, 20.5f, 0, true); if (!handed) s.run(0.6f);
+            V3 f = s.body.body(PELVIS).R * V3(0, 0, -1); f.y = 0; f = f / std::max(1e-4f, len(f));
+            const V3 from = s.body.body(R_FOOT).p; auto cm = [&](V3 p) { return dot(p - from, f) * 100; };
+            s.sy->stayDown = true; s.sy->hit(rd::LH, 0, 0.12f, 1, 16, 4.8f);
+            std::printf("  %s, good foot is the right one\n", handed ? "shot at the handover" : "had stood for 0.6 s");
+            for (int k = 0; k < 150; k++) {
+                if (k % 4 == 0 && s.sy->state < 2) s.sy->collapse();
+                s.frame(1.0f / 240);
+                if (s.sy->state != SydneyCharacter::STEP && s.sy->state != SydneyCharacter::STAND) { std::printf("    %.3f s: down he goes\n", (k + 1) / 240.0f); break; }
+                const V3 x = s.body.com(), v = s.body.comVelocity(), c = x + v * std::sqrt(std::max(0.05f, x.y - FLOOR) / s.body.gravity), foot = s.body.body(R_FOOT).p;
+                std::printf("    %.3f s %s swing %2d phase %.2f: mark %+6.1f, foot %+6.1f (%4.1f up, load %4.0f), c %+6.1f, weight %+6.1f, hip %+6.1f, hurt foot %+6.1f\n", (k + 1) / 240.0f, s.sy->state == SydneyCharacter::STEP ? "STEP " : "stand", s.sy->swingSide(), s.sy->stepPhase(), cm(s.sy->stepTarget()), cm(foot), (foot.y - from.y) * 100, s.sy->s.support[1], cm(c), cm(x), cm(s.body.jointPoint(R_HIP)), cm(s.body.body(L_FOOT).p));
+            }
+        }
+        return 0;
+    }
+    if (w == "leg") {
+        int nn = 0, nStep = 0, nFace = 0, nBad = 0, nEarly = 0; float tLo = 99, tHi = 0, tSum = 0, kSum = 0, aLo = 999, aHi = -999, aSum = 0, satSum[4] = {0, 0, 0, 0};
+        // shot through one thigh from in front: which way over, how long it takes, what gets there first
+        // where it lands: hip, mid thigh (the game sends hip or knee, whichever is nearer that day), just above the knee
+        for (int live = std::getenv("LAB_LIVE") ? 1 : 0; live < 2; live++) for (int side = 0; side < 2; side++) for (int seed = 0; seed < 8; seed++) {
+            const int low = seed >= 4 ? 1 : 0; const char* spot = seed < 2 ? "hip" : seed < 6 ? "mid thigh" : "above the knee";
+            Sim s(20.5f + seed * 0.0131f, FLOOR, 20.5f, 0, true); if (seed % 4 < 2) s.run(0.6f + (seed % 4) * 0.13f);      // the other two are shot the moment they are handed over, like in the game
+            const V3 up0 = s.body.body(PELVIS).p;
+            if (live) s.sy->hit((side == 0 ? rd::LH : rd::RH) + low, 0, 0.12f, 1, 16, 4.8f);
+            else { s.sy->die(); s.sy->hit((side == 0 ? rd::LH : rd::RH) + low, 0, 0, 1, 14, 0); }
+            float handAt = -1, downAt = -1, heelWent = 0, kneeWent = 0, hands[2] = {0, 0}, lean = 0; int watched = 0; V3 heelWas, kneeWas;
+            float up[2] = {0, 0}, upWorst[2] = {0, 0}, same = 0, sameWorst = 0, high[2] = {0, 0}; V3 pose[6];
+            const int goodAnkle = side == 0 ? R_ANKLE : L_ANKLE; const V3 foot0 = s.body.jointPoint(goodAnkle);
+            float sits[4] = {0, 0, 0, 0}, ahead = 0, cAhead = 0, comAhead = 0, fastest = 0, fastAt = -1, bent[7] = {0, 0, 0, 0, 0, 0, 0}; float sat = 0, lift = 0, liftAt = -1, landAt = -1, went = 0, apart = 0;
+            auto bend = [&](int hip, int knee, int ankle) { const V3 a = s.body.jointPoint(hip) - s.body.jointPoint(knee), b = s.body.jointPoint(ankle) - s.body.jointPoint(knee); return std::acos(std::max(-1.0f, std::min(1.0f, dot(a, b) / std::max(1e-5f, len(a) * len(b))))); };
+            for (int k = 0; k < 480; k++) {
+                if (live) { s.sy->stayDown = true; if (s.sy->state < 2) s.sy->collapse(); }      // the way the game does it: told again every frame, a frame late
+                s.frame(1.0f / 60); const float now = (k + 1) / 60.0f;
+                if (live && std::getenv("LAB_FIRST") && low == 0 && side == 0 && (seed == 0 || seed == 2) && (k == 0 || k == 3 || k == 6 || k == 12)) {
+                    // standing a while against only just handed over: what's different before anything's happened
+                    const auto& q = s.sy->s; std::printf("    %s %.3f s: weight moving %+.2f %+.2f %+.2f, hips %.3f up, tilt %.1f, load %.0f %.0f of %.0f, feet %d, balance %+.2f\n      turning:", seed == 0 ? "stood  " : "handed ", now, q.comV.x, q.comV.y, q.comV.z, s.body.body(PELVIS).p.y - FLOOR, q.tilt * 57.3f, q.support[0], q.support[1], q.weight, q.feet, q.captureOut);
+                    for (int i = 0; i < PARTS; i++) std::printf(" %.1f", len(s.body.body(i).w)); std::printf("\n");
+                }
+                if (handAt < 0 && s.body.body(side == 0 ? L_FORE : R_FORE).p.y - FLOOR < 0.22f) handAt = now;
+                if (downAt < 0 && s.body.body(TORSO).p.y - FLOOR < 0.3f) downAt = now;
+                if (live && downAt < 0 && s.body.body(PELVIS).p.y - FLOOR > 0.45f) {
+                    // a step's a foot that leaves the road and comes down somewhere else, whatever the state's called
+                    const V3 foot = s.body.jointPoint(goodAnkle); const float y = foot.y - foot0.y;
+                    if (liftAt < 0 && y > 0.03f) liftAt = now;
+                    if (liftAt >= 0 && landAt < 0 && y < 0.015f && now > liftAt + 0.05f) { landAt = now; V3 d = foot - foot0; d.y = 0; went = len(d);
+                        // c = x + v * sqrt(h / g), worked out here and not taken from him. All of it measured on his own front, from his weight
+                        const V3 x = s.body.com(), v = s.body.comVelocity(); V3 f = s.body.body(PELVIS).R * V3(0, 0, -1); f.y = 0; f = f / std::max(1e-4f, len(f));
+                        const float root = std::sqrt((x.y - FLOOR) / s.body.gravity); const V3 c = x + v * root;
+                        cAhead = dot(c - x, f); ahead = dot(s.body.body(side == 0 ? R_FOOT : L_FOOT).p - x, f) - cAhead; comAhead = root; }
+                    if (landAt < 0) lift = std::max(lift, y);
+                    const float l = bend(L_HIP, L_KNEE, L_ANKLE), rr = bend(R_HIP, R_KNEE, R_ANKLE);
+                    apart = std::max(apart, side == 0 ? rr - l : l - rr);
+                    for (int i = 6; i > 0; i--) bent[i] = bent[i - 1]; bent[0] = side == 0 ? l : rr;
+                    if (k >= 6 && bent[6] - bent[0] > fastest) { fastest = bent[6] - bent[0]; fastAt = now; }
+                }
+                // sitting: hips on the road and the trunk still up
+                if (live && s.body.body(PELVIS).p.y - FLOOR < 0.32f && (s.body.body(TORSO).R * V3(0, 1, 0)).y > 0.5f) sat += 1 / 60.0f;
+                if (live && s.body.body(PELVIS).p.y - FLOOR < 0.32f) for (int i = 0; i < 4; i++) if (s.body.body(TORSO).p.y - FLOOR > 0.32f + 0.05f * i) sits[i] += 1 / 60.0f;
+                if (live && now > 1.8f) {
+                    // nobody hurt in the leg holds a foot in the air, and nobody hurting lies in one pose for two seconds
+                    for (int f = 0; f < 2; f++) { const float y = s.body.jointPoint(f == 0 ? L_ANKLE : R_ANKLE).y - FLOOR; high[f] = std::max(high[f], y); up[f] = y > 0.35f ? up[f] + 1 / 60.0f : 0; upWorst[f] = std::max(upWorst[f], up[f]); }
+                    const V3 is[6] = {s.body.jointPoint(L_KNEE), s.body.jointPoint(R_KNEE), s.body.pointWorld(rd::LW), s.body.pointWorld(rd::RW), s.body.pointWorld(rd::HEAD_P), s.body.body(TORSO).p};
+                    bool moved = false; for (int i = 0; i < 6; i++) if (len(is[i] - pose[i]) > 0.08f) moved = true;
+                    same = moved ? 0 : same + 1 / 60.0f; if (moved) for (int i = 0; i < 6; i++) pose[i] = is[i];
+                    sameWorst = std::max(sameWorst, same);
+                }
+                // is anybody in there? how far the good heel and the bad knee travel, where the hands are, which side he's on
+                if (now > 2.5f) {
+                    const V3 heel = s.body.jointPoint(side == 0 ? R_ANKLE : L_ANKLE), knee = s.body.jointPoint(side == 0 ? L_KNEE : R_KNEE), hole = s.body.jointPoint(side == 0 ? L_HIP : R_HIP);
+                    if (watched > 0) { heelWent += len(heel - heelWas); kneeWent += len(knee - kneeWas); }
+                    heelWas = heel; kneeWas = knee; watched++;
+                    for (int a = 0; a < 2; a++) hands[a] += len(s.body.pointWorld(a == 0 ? rd::LW : rd::RW) - (hole + (knee - hole) * 0.3f));
+                    lean += (s.body.body(PELVIS).R * V3(side == 0 ? 1.0f : -1.0f, 0, 0)).y;
+                }
+            }
+            const V3 d = s.body.body(TORSO).p - up0, f = s.body.body(TORSO).R * V3(0, 0, -1);
+            std::printf("  %s, %s leg, seed %d: arm down %.2f s, trunk down %.2f s, ended %.2f m to the right, %.2f m forward, face %s, knees %.2f %.2f m up, state %d\n", live ? "hurt" : "dead", side == 0 ? "left" : "right", seed, handAt, downAt, d.x, -d.z,
+                        f.y > 0.6f ? "up" : f.y < -0.6f ? "down" : "sideways", s.body.jointPoint(L_KNEE).y - FLOOR, s.body.jointPoint(R_KNEE).y - FLOOR, static_cast<int>(s.sy->state));
+            if (live) std::printf("      %s, filed at the %s\n      step: good foot off %.2f s, down %.2f s, %.3f m high, %.2f m along, foot %+.0f cm in front of c (c %+.0f cm off his weight, root %.2f), hurt knee bends %.0f deg more, %.0f deg in 0.1 s at %.2f, sat %.2f s\n", spot, low ? "knee" : "hip", liftAt, landAt, lift, went, ahead * 100, cAhead * 100, comAhead, apart * 57.3f, fastest * 57.3f, fastAt, sat);
+            if (live) std::printf("      feet: hurt one up %.2f s (%.2f m), good one %.2f s (%.2f m), longest in one pose %.2f s  %s\n", upWorst[side], high[side], upWorst[1 - side], high[1 - side], sameWorst, upWorst[0] > 0.4f || upWorst[1] > 0.4f || sameWorst > 2 ? "WRONG" : "fine");
+            if (live && watched > 0) std::printf("      down there: good heel %.2f m a second, bad knee %.2f, hands %.2f and %.2f m from the thigh, good hip points %s (%.2f)\n", heelWent * 60 / watched, kneeWent * 60 / watched, hands[0] / watched, hands[1] / watched, lean < 0 ? "down" : "up", lean / watched);
+            if (live) {
+                nn++; if (landAt > 0) { nStep++; aLo = std::min(aLo, ahead * 100); aHi = std::max(aHi, ahead * 100); aSum += ahead * 100; } if (f.y < -0.6f) nFace++; if (upWorst[0] > 0.4f || upWorst[1] > 0.4f || sameWorst > 2) nBad++;
+                if (downAt < 1.3f) nEarly++; tLo = std::min(tLo, downAt); tHi = std::max(tHi, downAt); tSum += downAt; kSum += fastest * 57.3f; for (int j = 0; j < 4; j++) satSum[j] += sits[j];
+            }
+        }
+        if (nn > 0) std::printf("SUM stepped %d, face down %d, breaks the rule %d, trunk down %.2f to %.2f s (mean %.2f, %d before 1.3), knee %.0f deg in 0.1 s, foot %+.0f to %+.0f cm in front of c (mean %+.0f), sat %.2f %.2f %.2f %.2f  of %d\n",
+                                nStep, nFace, nBad, tLo, tHi, tSum / nn, nEarly, kSum / nn, aLo, aHi, nStep ? aSum / nStep : 0, satSum[0] / nn, satSum[1] / nn, satSum[2] / nn, satSum[3] / nn, nn);
+        return 0;
+    }
+    if (w == "spin") { spin(); return 0; }
+    if (w == "audit") return audit();
     if(w=="runhit" || w=="walkhit" || w=="stairs" || w=="wall" || w=="slope") {
         const bool stairs=w=="stairs", slope=w=="slope";
         Sim s(20.5f,FLOOR+(stairs?3.0f:slope?1.6f:0.0f),stairs?21.55f:20.7f,0,true);
@@ -332,6 +636,9 @@ int main(int argc, char** argv) {
         Sim s(32.35f, FLOOR + 3, 25.5f, -1.5707963f, true);
         s.run(0.5f);
         s.sy->hit(rd::NECK, -1, 0, 0, impulse, 10);
+        const std::string how = std::getenv("LAB_SCENE") ? std::getenv("LAB_SCENE") : "";
+        if (how == "stunned") s.sy->stun = 3;
+        if (how == "dead") s.sy->die();
         float hung = 0;
         for (int k = 0; k < 480; k++) { s.frame(1.0f / 60); if (s.sy->gripping(0) || s.sy->gripping(1)) hung += 1.0f / 60; }
         report("shoved backward off a ledge", s);

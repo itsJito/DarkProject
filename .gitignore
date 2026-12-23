@@ -9,3 +9,11 @@
 /game/.tooling/
 /game/playtest-0.0.1.7/
 *.hprof
+
+/claudeinstructions.md
+/codexinstructions.md
+/gamefixes.md
+/handoff.md
+/Asset Queue/
+/Docs/
+/division/

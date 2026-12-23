@@ -1,0 +1,115 @@
+"""Audit the Map 3.1 public alignments for the in-world terrain survey.
+
+Only the Lake circuit is specified by reference in §8.3. The source file
+holds that one curve so ordinary builds do not depend on a Git checkout.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import io
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+PD = ROOT / "PARADISO"
+LAKE = PD / "source/lake_circuit.json"
+OUTPUT = ROOT / "game/src/main/resources/maps/PARADISO/routes.json"
+QA = PD / "QA/Phase_01/route-survey.json"
+SOURCE = "7af3b9e1e5a1a9be3a89971a5987872ff8969600"
+sys.path.insert(0, str(ROOT/"game/build/paradiso-tools"))
+
+
+def require(valid, message):
+    if not valid:
+        raise ValueError(message)
+
+
+def extract():
+    name = "Paradiso_Engineer_Reference/street_and_path_register.csv"
+    text = subprocess.check_output(["git", "show", f"{SOURCE}:{name}"], cwd=ROOT).decode("utf-8-sig")
+    row, = [r for r in csv.DictReader(io.StringIO(text)) if r["id"] == "Lake circuit"]
+    data = dict(source=name, revision=SOURCE, id=row["id"], points=json.loads(row["coordinates"]))
+    LAKE.write_text(json.dumps(data, separators=(",", ":"))+"\n", encoding="utf-8")
+
+
+def tables():
+    gdd = (ROOT/"GDD.md").read_text(encoding="utf-8")
+    section = gdd.split("### 8.3. Route 1,", 1)[1].split("### 8.4.", 1)[0]
+    return [[s.strip() for s in line.strip("|").split("|")] for line in section.splitlines()
+            if line.startswith("| ")]
+
+
+def read_routes():
+    routes = []
+    for row in tables():
+        if len(row) != 7 or not row[4].replace(".", "").isdigit():
+            continue
+        key, name, region, kind, width, length, path = row
+        if key == "Lake circuit" and "street_and_path_register.csv" in path:
+            points = json.loads(LAKE.read_text(encoding="utf-8"))["points"]
+        else:
+            points = [[float(e), float(n)] for e,n in re.findall(r"\(([-\d.]+),\s*([-\d.]+)\)", path)]
+        require(len(points) >= 2 and all(a != b for a,b in zip(points, points[1:])), f"Bad control on {key}")
+        require(kind in ("road","alley","trail") and float(width) > 0, key)
+        routes.append(dict(id=key, name=name, region=region, kind=kind, width=float(width),
+                           length=float(length.replace(",","")), points=points))
+    require(len(routes) == len({r["id"] for r in routes}) == 131, "Map 3.1 public route count")
+    return routes
+
+
+def build():
+    from shapely.geometry import LineString, Point
+    routes = read_routes()
+    lines = {r["id"]:LineString(r["points"]) for r in routes}
+    for key in ("R1","Lake circuit"):
+        require(lines[key].is_ring, f"{key} must close")
+    errors = {r["id"]:round(abs(lines[r["id"]].length-r["length"]),6) for r in routes}
+    require(max(errors.values()) < .03, f"Route length mismatch {max(errors,key=errors.get)}")
+    reached = {"R1"}
+    while True:
+        found = {key for key,line in lines.items() if key not in reached and
+                 any(line.intersects(lines[seen]) for seen in reached)}
+        if not found:
+            break
+        reached.update(found)
+    require(len(reached)==len(routes), f"Disconnected public lines {set(lines)-reached}")
+
+    bridges = []
+    for row in tables():
+        if not row[0].startswith("BR-"):
+            continue
+        bid, street, water, e,n, structure = row
+        point = Point(float(e),float(n))
+        candidates = [r["id"] for r in routes if r["name"]==street]
+        require(candidates,f"Unknown street on {bid}")
+        key=min(candidates,key=lambda k:lines[k].distance(point))
+        bridges.append(dict(id=bid, route=key, water=water, east=point.x, north=point.y,
+                            structure=structure, offset=round(lines[key].distance(point),6)))
+    require(len(bridges) == len({b["id"] for b in bridges}) == 18,"Bridge register count")
+    coverage = {region:sum(1 for r in routes if r["region"] == region)
+                for region in ("PC","VT","RS","SU","national")}
+    summary = dict(version="3.1", routes=len(lines), by_region=coverage, connected_to_R1=len(reached),
+                   highway_length_m=round(lines["R1"].length,4),
+                   total_centerline_m=round(sum(line.length for line in lines.values()),3),
+                   largest_length_residual_m=max(errors.values()), crossings=bridges,
+                   scope="Centerline intersections and reserved crossings only. No physical walkability claim.")
+    data = dict(version="3.1", coordinates="E,N metres", routes=routes, crossings=bridges)
+    OUTPUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":"))+"\n",encoding="utf-8")
+    QA.parent.mkdir(exist_ok=True,parents=True)
+    QA.write_text(json.dumps(summary,indent=2)+"\n",encoding="utf-8")
+    print(f"Map 3.1: {len(reached)} public alignments intersect the network, {len(bridges)} reservations.")
+    for b in bridges:
+        if b["offset"]>.05:
+            print(f'{b["id"]}: {b["route"]} offset {b["offset"]} m')
+
+
+if __name__=="__main__":
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--extract-loop",action="store_true",help="recover only the GDD-linked closed curve")
+    if parser.parse_args().extract_loop:
+        extract()
+    build()

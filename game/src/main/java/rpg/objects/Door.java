@@ -29,7 +29,8 @@ import rpg.world.Places;
  * Picking an owned lock is a crime that witnesses can report.
  */
 public final class Door extends WorldObject {
-    public record Fascia(String name, float yaw, float width, int color) {}
+    /** hours: what's on the little board under the sign, or null. */
+    public record Fascia(String name, float yaw, float width, int color, String hours) {}
     public Fascia fascia;
     public final int[][] cells;
     public final int height;
@@ -72,6 +73,8 @@ public final class Door extends WorldObject {
     public java.util.function.Function<Actor, String> access;
     String accessRefusal(Actor a) { return access == null ? "It's locked." : access.apply(a); }
     public double autoCloseAt;
+    /** Last time somebody thumped it: it jumps in its frame. */
+    public transient double rapAt = -99;
     /** The leaves: their bodies and hinges, the turn that swings each one in (+1 or -1), and the angle each is at. */
     public long[] leaf = new long[0], hinge = new long[0];
     public float[] inward = new float[0], angle = new float[0];

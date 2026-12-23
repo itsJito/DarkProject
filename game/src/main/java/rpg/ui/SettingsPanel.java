@@ -43,13 +43,8 @@ public final class SettingsPanel {
     }
     public void show() { beforeShow.run(); open = true; }
     public void page(int i) { tab = i; }
-    public void showControls(int page) { show(); tab = 2; controlsPage = Math.max(0,page); }
     private static int controlColumns(float width) { return width < 800 ? 1 : 2; }
     private static int controlsPerPage(float width, float height) { return Math.max(1, (int)((height - (height < 500 ? 240 : 310)) / 39)) * controlColumns(width); }
-    public static int controlPageCount(int width, int height) {
-        int perPage=controlsPerPage(Math.min(920,width-40),Math.min(650,height-40));
-        return (Preferences.Action.listed().size()+perPage-1)/perPage;
-    }
     public boolean escape() { if (!open) return false; binding = null; open = false; changed(); return true; }
     private void apply() { applier.accept(values); }
     private void changed() { apply(); displayChanged.run(); if (persistent) values.save(PATH); }
@@ -149,14 +144,6 @@ public final class SettingsPanel {
             ui.rect(bx, top, 4, avail, 0x40000000);
             ui.rect(bx, top + (avail - avail * frac) * (scroll / most), 4, avail * frac, Style.ACCENT);
         }
-    }
-    /** (0.4.9, tests) The rows' layout for a window: {columns, rows a column, content height, room}. */
-    public static float[] layoutFor(int rows, int width, int height) {
-        float w = Math.min(920, width - 40), h = Math.min(650, height - 40);
-        float avail = (h - 92) - 146;
-        int cols = rows * ROW_H > avail && w >= 820 ? 2 : 1;
-        int perCol = (rows + cols - 1) / cols;
-        return new float[]{cols, perCol, perCol * ROW_H - (ROW_H - 31), avail};
     }
     private static String yes(boolean value) { return value ? "On" : "Off"; }
     private static boolean row(Ui2D ui, String label, String value, float x, float rx, float y) { ui.text(label, x, y + 7, 14, Style.TEXT); return ui.button(value, rx, y, 250, 31, true); }

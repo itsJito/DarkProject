@@ -1,0 +1,26 @@
+{
+  "epoch": "2007-06-03",
+  "seasonDays": 28,
+  "holdHours": 2,
+  "retain": 0.60,
+  "blendMinutes": 10,
+  "soakMinutes": 5,
+  "dryMinutes": 30,
+  "windward": 1.25,
+  "leeward": 0.60,
+  "states": {
+    "CLEAR":         {"dry":35, "wet":15, "cloud":0.055, "rain":0.00, "fog":0.00, "wind":3.6, "dark":0.00, "visibility":1.00},
+    "PARTLY_CLOUDY": {"dry":25, "wet":15, "cloud":0.39,  "rain":0.00, "fog":0.04, "wind":5.1, "dark":0.03, "visibility":1.00},
+    "OVERCAST":      {"dry":15, "wet":20, "cloud":0.79,  "rain":0.00, "fog":0.14, "wind":5.5, "dark":0.11, "visibility":0.95},
+    "SHOWERS":       {"dry":12, "wet":25, "cloud":0.68,  "rain":0.53, "fog":0.23, "wind":6.6, "dark":0.13, "visibility":0.85},
+    "HEAVY_RAIN":    {"dry": 5, "wet":12, "cloud":0.91,  "rain":0.84, "fog":0.39, "wind":8.1, "dark":0.22, "visibility":0.65},
+    "STORM":         {"dry": 3, "wet": 8, "cloud":1.00,  "rain":1.00, "fog":0.49, "wind":10.8,"dark":0.35, "visibility":0.55},
+    "FOG":           {"dry": 5, "wet": 5, "cloud":0.58,  "rain":0.00, "fog":0.95, "wind":1.9, "dark":0.08, "visibility":0.50}
+  },
+  "counties": {
+    "COUNTY-PC": {"wetBias":1.15,"dryBias":1.15,"mean":26,"swing":3.8,"humidity":0.79,"breeze":1.13,"tint":[1.00,1.00,1.00]},
+    "COUNTY-VT": {"wetBias":1.20,"dryBias":1.20,"mean":24,"swing":5.4,"humidity":0.91,"breeze":0.86,"tint":[0.96,1.00,1.03]},
+    "COUNTY-RS": {"wetBias":0.80,"dryBias":0.60,"mean":22,"swing":4.8,"humidity":0.56,"breeze":0.94,"tint":[1.03,1.00,0.97]},
+    "COUNTY-SU": {"wetBias":0.35,"dryBias":0.35,"mean":28,"swing":8.0,"humidity":0.21,"breeze":1.06,"tint":[1.045,0.995,0.94]}
+  }
+}

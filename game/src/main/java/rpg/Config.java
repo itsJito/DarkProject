@@ -29,6 +29,8 @@ public final class Config {
     public float combatNoise = 18f;
     /** Game minutes per real second. */
     public float minutesPerSecond = 1f;
+    /** Every hour as long as the next. Off: the old calendar's slow noons and quick nights. */
+    public boolean steadyClock;
     /** Respawn times (game minutes) for gathering nodes. */
     public float treeRespawn = 30, rockRespawn = 20, patchRespawn = 25;
     /** The camera's lens: motion blur (the share of a frame the shutter is open) and depth of field. Both off unless chosen. */

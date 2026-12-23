@@ -20,6 +20,8 @@ public final class Appearance {
     /** The body silhouettes (visual only): Masculine, Heavy, Skinny. */
     public static final int MASCULINE = 0, HEAVY = 1, SKINNY = 2;
 
+    /** Canonical clothing IDs augment the creator indices. Empty on legacy character sheets. */
+    public Apparel.Fit apparel = Apparel.Fit.EMPTY;
     public boolean female;
     /**
      * Accessories and tattoos, painted over the figure by the minimal overlay in Skin: a cap, dark
@@ -95,8 +97,17 @@ public final class Appearance {
     /** A natural hair colour by its id (H01 = 0). */
     public static int hairColor(int index) { return HAIR[Math.floorMod(index, HAIR_COLORS)]; }
 
+    // the catalog's own dye where there is one, else the creator's palette
+    private int dye(Apparel.Position p, int index) { Apparel.Style s = apparel.at(p); return s != null ? s.rgb() : color(index); }
+    public int topRgb() { return dye(Apparel.Position.BASE, topColor); }
+    public int bottomRgb() { return dye(Apparel.Position.LEGS, bottomColor); }
+    public int shoesRgb() { return dye(Apparel.Position.SHOES, shoesColor); }
+    public int outerRgb() { return dye(Apparel.Position.LAYER, outerColor); }
+    public int maskRgb() { return dye(Apparel.Position.MASK, maskColor); }
+
     public Appearance copy() {
         Appearance a = new Appearance();
+        a.apparel = apparel;
         a.female = female; a.bodyType = bodyType; a.skin = skin; a.hair = hair; a.hairColor = hairColor; a.beard = beard; a.beardColor = beardColor;
         a.top = top; a.topColor = topColor; a.bottom = bottom; a.bottomColor = bottomColor; a.shoes = shoes; a.shoesColor = shoesColor; a.eyeColor = eyeColor;
         a.hat = hat; a.glasses = glasses; a.neck = neck; a.tattoos = tattoos; a.bare = bare; a.outer = outer; a.outerColor = outerColor; a.mask = mask; a.maskColor = maskColor; a.scars = scars;
@@ -159,7 +170,7 @@ public final class Appearance {
     private static int pick(Random r, int[] from) { return from[r.nextInt(from.length)]; }
     private static int[] sorted(int[] v) { int[] c = v.clone(); java.util.Arrays.sort(c); return c; }
 
-    public int[] toArray() { return new int[]{female ? 1 : 0, bodyType, skin, hair, hairColor, beard, beardColor, top, topColor, bottom, bottomColor, shoes, shoesColor, eyeColor, hat, glasses, neck, tattoos, bare, outer, outerColor, mask, maskColor, scars}; }
+    public int[] toArray() { return apparel.appendTo(new int[]{female ? 1 : 0, bodyType, skin, hair, hairColor, beard, beardColor, top, topColor, bottom, bottomColor, shoes, shoesColor, eyeColor, hat, glasses, neck, tattoos, bare, outer, outerColor, mask, maskColor, scars}); }
     public static Appearance fromArray(int[] v) {
         Appearance a = new Appearance();
         if (v == null || v.length < 13) return a;
@@ -172,6 +183,7 @@ public final class Appearance {
         if (v.length > 23) a.scars = v[23] & 7;
         if (v.length > 22) { a.mask = v[21]; a.maskColor = v[22]; }
         else { a.hair = LEGACY_HAIR[Math.floorMod(a.hair, 20)]; if (a.female && v[3] == 2) a.hair = 9; a.beard = LEGACY_BEARD[Math.floorMod(a.beard, 20)]; }
+        a.apparel = Apparel.Fit.read(v, 24);
         a.clamp();
         return a;
     }

@@ -1,4 +1,4 @@
-"""PARADISO · Shadow · Alpha 0.0.2.1
+"""PARADISO · Shadow · Map 3.1
 Build the single terrain shared by Astratto's renderer and contact queries.
 
 A 2 m working surface carries the long wavelengths, erosion and material
@@ -12,7 +12,7 @@ import struct
 import time
 
 import register
-from register import GAME, SOURCE, QA, require
+from register import GAME, SOURCE, QA, geometry, require
 import numpy as np
 import scipy.ndimage as nd
 from PIL import Image
@@ -30,16 +30,6 @@ start = time.perf_counter()
 
 def stage(message):
     print("%6.2fs" % (time.perf_counter()-start), message, flush=True)
-
-
-def geometry():
-    features = json.loads((GAME/"geography.geojson").read_text(encoding="utf8"))["features"]
-    result = {}
-    for f in features:
-        g = f["geometry"]
-        p = g["coordinates"] if g["type"] == "LineString" else g["coordinates"][0]
-        result[f["id"]] = dict(f["properties"], points=np.array(p)*[1, -1])
-    return result
 
 
 def sat(x):
@@ -160,6 +150,46 @@ def erosion(h, rate):
     return h-cut + .34*blur(cut,7), cuts
 
 
+def city_relief(h, dem, cover, cities, coast):
+    """Extend the survey's grades onto the new urban shoulders.
+
+    Keep the original developed land and building samples (classes 9, 14)
+    as elevation controls. In newly reserved districts the allowed relief
+    increases with distance from the nearest control. Retain the underlying
+    terrain wherever it already fits that range. Blend through the foothills
+    without grading individual roads or introducing an artificial flat pad.
+    """
+    urban = np.zeros_like(h)
+    strand = np.zeros_like(h)
+    for key, city in cities.items():
+        p = city["points"]
+        # The bounding box is only a search window. The influence follows
+        # the district union, including Route 1 and the cut corners.
+        view = bounds(X,Z,*p.min(axis=0),*p.max(axis=0),348)
+        x,z = X[view],Z[view]
+        edge = coast_distance(x,z,p)
+        urban[view] = np.maximum(urban[view],s(-135,12,edge))
+        j = np.rint((z+2557.5)/5).astype(int)
+        i = np.rint((x+2557.5)/5).astype(int)
+        codes = cover[j,i]
+        core = ((codes == 9) | (codes == 14)) & (edge > 0)
+        require(core.any(), key+" survey control")
+        distance,nearest = nd.distance_transform_edt(~core, sampling=STEP, return_indices=True)
+        center = dem[j,i][tuple(nearest)]
+        room = distance.astype(F)*design["city_shoulder_grade"]
+        grade = blur(np.clip(h[view],center-room,center+room),27)
+        if key == "PC":
+            # Only Paradise City reaches the water. Carry the coastal strand
+            # gently into the city instead of generating cliffs on Coral Mile.
+            beach = s(-110,0,edge)
+            strand[view] = beach
+            shore = np.maximum(0,coast[view])
+            ramp = 9*(1-np.exp(-design["beach_slope"]*shore/9))
+            grade = mix(grade,ramp,beach*s(164,40,shore))
+        h[view] = mix(h[view],grade,s(-255,0,edge))
+    return urban,strand
+
+
 def design_surface(geo):
     dem = np.asarray(Image.open(SOURCE/"terrain_5m_conditioned.tif"))
     cover = np.asarray(Image.open(SOURCE/"land_use_5m.tif"))
@@ -177,15 +207,7 @@ def design_surface(geo):
     h = nd.map_coordinates(filled,survey,order=3)
     shore_rock = nd.map_coordinates((cover==7).astype(F),survey,order=1)
     shore_rock = s(.04,.48,blur(shore_rock,22))
-    # Smooth sudden elevation changes left by footprint conditioning, without
-    # grading the city reservations or building roads into Phase 1 geometry.
-    urban = np.zeros_like(h)
-    for city in (g for g in geo.values() if g["kind"]=="city"):
-        p = city["points"]
-        x0,z0 = p.min(axis=0).tolist()
-        x1,z1 = p.max(axis=0).tolist()
-        edge = np.minimum(np.minimum(X-x0,x1-X),np.minimum(Z-z0,z1-Z))
-        urban = np.maximum(urban, s(-125,38,edge))
+    # Smooth sudden elevation changes left by footprint conditioning.
     h = mix(blur(h,12), blur(h,49), .83*s(2,19,np.abs(h-blur(h,40))))
     h = mix(blur(h,20),blur(h,48),.75*s(60,225,h)*s(300,40,lake))
     # The river valleys need shoulders, including where a registered water
@@ -208,6 +230,9 @@ def design_surface(geo):
         valley = center + 2.5 + d*mix(.24,.085,high)
         h = mix(h, valley, s(reach,0,d)*s(0,110,coast))
     h = blur(h, 15)
+    stage("Reconcile the conditioned survey with Map 3.1 district unions")
+    cities = {key: g for key, g in geo.items() if g["kind"]=="city"}
+    urban,strand = city_relief(h,dem,cover,cities,coast)
     stage("Sculpt ridgelines, gullies, cliffs and dune systems")
     r = np.hypot(X-peak[0],Z-peak[1])
     scale = np.minimum(1,r/215)
@@ -227,7 +252,7 @@ def design_surface(geo):
     up = s(35,210,h)
     mountain = s(120,420,h)
     broken = s(-.7,.63,value(20,wx,wz,116))
-    intensity = (1-.78*urban)*(.55+.61*broken)
+    intensity = (1-.91*urban)*(.55+.61*broken)
     relief = mix(design["lowland_relief_m"], design["foothill_relief_m"],up)
     relief = mix(relief,design["summit_relief_m"], mountain)*intensity
     hills = .62*flat + .32*medium + .11*rough + .029*micro
@@ -257,13 +282,14 @@ def design_surface(geo):
     # backshore and scalloped bars leave the mean sea-level vector untouched.
     cliff = np.maximum(shore_rock, s(.05,1.32,flat+.42*medium)*s(-330,870,Z*-1)*.65)
     cliff = np.maximum(cliff,.87*s(.64,1.65,flat+.69*medium+.32*rough)*s(102,16,coast))
-    cliff *= s(122,55,coast)
+    cliff = np.maximum(shore_rock,cliff*(1-urban))*s(122,55,coast)
     terrace = 7 + 12*sat(.55+.28*flat) + 5.2*medium + 1.9*rough
     ledges = s(3,14+5*sat(flat),coast)*np.maximum(3,terrace)
     h += cliff*ledges*s(132,27,coast)
     dunes = np.sin(coast*.41+1.51*medium+.75*rough+.02*X)*.41 + .81*rough + .18*micro
-    foreshore = coast*design["beach_slope"] + dunes*s(2,33,coast)
-    h = mix(foreshore,np.maximum(h,1.2+coast*.018),s(2,mix(85,21,cliff),coast))
+    foreshore = coast*design["beach_slope"] + dunes*s(2,33,coast)*(1-.78*urban)
+    width = mix(mix(85,21,cliff),26,urban*(1-strand))
+    h = mix(foreshore,np.maximum(h,1.2+coast*.018),s(2,width,coast))
     h = np.where(coast>0,np.maximum(h,coast*.023),h)
     # Lake datum. Give the water a continuous shallow shelf and follow the
     # inherited bathymetry further down, over the full 0.6 square kilometres.
@@ -284,11 +310,11 @@ def design_surface(geo):
     return h, coast, lake, near, urban, cliff, flow, rough, flat, micro, peak
 
 
-def cut(h, x, z, coast, lake, geo):
+def cut(h, x, z, coast, lake, urban, geo):
     """Work at 1 m, never round control points to grid addresses."""
     fine = value(45,x,z,3.7,order=1)
     detail = value(46,x,z,1.8,order=1)
-    h += (.074*fine+.034*detail)*s(1,12,coast)*s(1,12,lake)*s(480,463,h)
+    h += (.074*fine+.034*detail)*s(1,12,coast)*s(1,12,lake)*s(480,463,h)*(1-.7*urban)
     h += (.17*fine+.062*detail)*s(139,340,h)*s(480,453,h)
     # Linear crossing at the zero contour, including the half-metre grid offset.
     h = mix(h,coast*design["beach_slope"],s(3.8,1.15,np.abs(coast)))
@@ -297,7 +323,7 @@ def cut(h, x, z, coast, lake, geo):
     for river in (w for w in geo.values() if w["kind"] in ("river","canal")):
         p = river["points"]
         canal = river["kind"] == "canal"
-        radius = 16 if canal else 126
+        radius = 34 if canal else 126
         view = bounds(x,z,*p.min(axis=0),*p.max(axis=0),radius)
         if h[view].size == 0:
             continue
@@ -309,13 +335,13 @@ def cut(h, x, z, coast, lake, geo):
         slope = .57 if canal else max(design["channel_bank_m"], 3.6/w)
         depth = water-bed
         floor = water+np.maximum(-depth,slope*d)
-        cutbank = mix(floor,water+(.69 if canal else .86)+(.13 if canal else .175)*bank,
+        cutbank = mix(floor,water+(.85 if canal else .86)+(.032 if canal else .175)*bank,
                       s(1.1,4,bank))
         if not canal:
             cutbank += (.13*fine[view]+.055*detail[view])*s(1.2,7,bank)
         # Near bends, soften the outside of the valley independently of steep
         # longitudinal grades. Keep a dry, rising bank on both sides.
-        blend = s(6 if canal else 54,0,bank)
+        blend = s(22 if canal else 54,0,bank)
         if not canal:
             cutbank = mix(cutbank,nd.gaussian_filter(cutbank,5),s(4,20,bank))
         m = np.minimum(lake[view],coast[view])
@@ -346,7 +372,7 @@ def refine(fields, geo):
         height = nd.map_coordinates(coefficients,grid,order=3,prefilter=False)
         c = nd.map_coordinates(coast,grid,order=1)
         l = nd.map_coordinates(lake,grid,order=1)
-        part, river = cut(height,x,z,c,l,geo)
+        part, river = cut(height,x,z,c,l,nd.map_coordinates(fields[4],grid,order=1),geo)
         a = row-left
         result[row:row+257] = np.rint((part[a:a+257]+80)*100).astype(np.uint16)
         wet[row//2:row//2+129] = river[a:a+257:2,::2]
@@ -435,7 +461,7 @@ def save(height, fields, wet, geo):
     slopes = np.degrees(np.arctan(np.hypot(dz,dx)))
     land = (fields[1]>0)&(fields[2]>0)&(wet<.95)
     slope = slopes[::2,::2][land]
-    report = dict(build=register.BUILD, author="Shadow", source_step_m=5, spacing_m=1, vertex_count=int(height.size),
+    report = dict(build=register.BUILD, version=register.VERSION, author="Shadow", source_step_m=5, spacing_m=1, vertex_count=int(height.size),
                   axes="X=E, Y=H, Z=-N", origin_XZ=[X0,Z0], quantization_m=.01, bytes=path.stat().st_size,
                   peak_ENH_m=[float(ix+X0),float(-iz-Z0),int(height.max())*.01-80],
                   terrain_degrees_percentiles=dict(zip(("50","90","95","99","100"),

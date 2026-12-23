@@ -1,0 +1,1112 @@
+STATUTE OF LUDUS VALLEY RECREATIONS
+CONSOLIDATED WORKING COPY — ARTICLE III REVISED
+This copy incorporates replacement text for Article III. All other provisions are carried forward from the supplied LVR Statute. The Article III amendments remain subject to the adoption and ratification procedure stated in Article III, Section 6.
+
+Article I: Establishment
+	Ludus Valley Recreations (LVR) is established as a subsidiary of VEIN (Visionaries, Entrepreneurs, Intellectuals and Visionaries) Enterprises under the direct oversight of its Executive Body, ensuring alignment with the VEIN Doctrine and operational integrity per Article I, Section 1 of the VEINstitution. Its purpose is to serve as the central hub for all gaming and recreational initiatives, fostering community engagement, creativity, and ethical competition.
+	The primary purpose is to create and manage innovative gaming and entertainment experiences. LVR is authorized and responsible for designing, managing, and executing all related activities, including:
+	Digital Gaming: Hosting and maintaining video game servers across platforms, ensuring a safe, inclusive, and engaging environment.
+	Sports Franchise: Creating and managing a sports franchise open to transparent external investment.
+	Card Games: Developing original proprietary card games that reflect VEIN’s values.
+	In-Person Events: Organizing events such as board game tournaments, card game competitions, and betting games, conducted with fairness, transparency, and legal compliance.
+	LVR may launch its own gaming products and events with Managerial Body approval, prioritizing community engagement, ethical competition, and alignment with VEIN’s mission per Article V, Section 1 of the VEINstitution.
+
+Article II: Governance
+	Section 1: Administrative Cabinet
+	LVR shall be governed by the standard VEIN Administrative Cabinet (per Article II, Section 2 of the VEINstitution):
+	President (Level 4): Oversees all operations with supreme authority, subject to Executive Body oversight.
+	Vice President (Level 3): Manages day-to-day operations and executes directives.
+	Ambassador (Level 3): Handles external relations, community engagement, and inter-subsidiary coordination.
+	Agent (Level 3): Enforces policies, ensures compliance, and oversees operational efficiency.
+
+	Section 2: House of Ludus
+	The House of Ludus is established as LVR’s legislative and advisory body, modeled after Article I, Section 3 of the VEINstitution.
+	Composition:
+	Executive Ambassador (Level 5): Serves as non-voting Chancellor, maintaining records and ensuring procedural integrity.
+	President (Level 4): Chairs the House, sets agendas, and finalizes decisions for submission to the VEIN Administrative Senate (VAS).
+	Vice President (Level 3): Serves as Speaker, executes policies, and casts tie-breaking votes.
+	Ambassador (Level 3): Acts as Advisor, connecting the House to the VAS.
+	Agent (Level 3): Serves as Enforcer, ensuring compliance and advising on security.
+	Representative (Level 2): One elected member advocating for the workforce and proposing reforms. No other Level 2 members are voting members unless elected to this role.
+	Election of Representative: Any Level 2 member with six months of service and no active disciplinary actions may run. The Operational Body (Level 1) votes. Term is six months, with by-elections as needed.
+
+	Voting Procedures:
+	Weights: President (3), Vice President (2), Ambassador (2), Agent (2), Representative (1).
+	Decision Rule: Simple majority of weighted votes (>50%, e.g., 6+ of 10).
+	Tie-Breaker: Decisive vote cast by the Vice President.
+	Authority: The House approves new products/events, sets policies for ethics and community engagement, allocates resources, and addresses workforce concerns. All decisions are subject to the VEIN Doctrine and Executive Body review. The Chancellor submits session records to the Executive Body.
+
+	Section 3: Managerial Body (Level 2)
+	Composition & Responsibilities:
+	Superintendant: The Superintendent is the sole managerial staff member (Level 2) appointed directly by the LVR Administrative Cabinet. Holds supreme operational authority over all LVR digital gaming servers and platforms, Appoints, trains, supervises, and dismisses all Senior staff members. Establishes and enforces server-wide policies, codes of conduct, and security protocols. Serves as the final arbiter for disciplinary appeals and complex community disputes.
+
+	Section 4: Operational Body (Level 1)
+	Composition & Responsibilities:
+	Intern: Assists with community support, event setup, and administrative duties; gathers feedback; participates in training.
+	Dealer: Facilitates in-person events, manages gaming tables, ensures fair play, and provides customer service, reporting to the High Dealer.
+
+	Section 5: Amendments
+		This statute may be amended by a two-thirds majority vote in the House of Ludus, subject to approval by the VEIN Administrative Senate (VAS), as outlined in Article VI, Section 3 of the VEINstitution.
+		
+	Section 6: Oversight
+		The Executive Body retains authority to intervene in LVR operations if they deviate from the VEIN Doctrine or strategic goals. The Executive Body may audit, restructure, or dissolve LVR as necessary to ensure compliance, per Article V, Section 7 of the VEINstitution.
+
+Article III: ASTRATTO GAMES
+
+Section 1: Establishment and Identity
+
+Astratto Games is hereby established as the video game development division of Ludus Valley Recreations (LVR), a subsidiary of VEIN Enterprises. Astratto Games shall design, develop, publish, support, and release video games and related interactive entertainment in furtherance of the purposes of LVR and in alignment with the VEIN Doctrine.
+
+Astratto Games is the parent organization for all of its studios, labels, and subdivisions. Its divisions are subordinate operating units and shall not be treated as separate parent organizations or as having authority superior to Astratto Games or LVR.
+
+The primary Astratto Games corporate logo shall consist of a white letter “A” within a black square. Each division shall retain the “A” mark and use its assigned background color, with a black “A” outlined in white, unless otherwise approved by the President of Astratto Games. The assigned division colors are:
+
+a. Astratto North: dark blue.
+
+b. Astratto West: orange.
+
+c. Astratto South: pink.
+
+
+Section 2: Scope of Operations
+
+Astratto Games shall be responsible for the creation, development, publication, and management of video games and related software. Its work shall be guided by the following principles:
+
+a. Quality and Innovation. Astratto Games shall prioritize polished, ambitious, and well-developed products over rushed releases, with careful attention to gameplay mechanics, technical execution, presentation, and narrative depth.
+
+b. Character-Driven Storytelling. Narratives should develop from the backgrounds, motivations, and personal journeys of characters and should be integrated with gameplay to create authentic and engaging experiences.
+
+c. Player Agency. Astratto Games shall support meaningful player freedom, exploration, interaction, immersion, and discovery, including sandbox and open-world approaches where appropriate to the project.
+
+d. Cultural Reflection and Social Commentary. Projects may reflect, examine, satirize, or comment upon contemporary society. Such work should be informed by research, expert consultation where appropriate, and attention to authenticity and detail.
+
+e. Collaborative Development. Development shall use an iterative process involving the personnel and disciplines required by each project. Teams shall refine work and rework or remove material that does not meet the approved project vision or quality standard.
+
+f. Mature Themes and Provocative Content. Astratto Games may explore mature, controversial, or provocative subjects in accordance with applicable law, platform requirements, and the VEIN Doctrine.
+
+g. Brand Vision. Projects developed, published, or supported under Astratto Games shall maintain a coherent relationship with the collective identity and standards of Astratto Games while respecting any creative independence expressly granted under a written West project agreement.
+
+Platforms may include, but are not limited to, personal computers, Xbox One, PlayStation 4, Xbox Series S/X, PlayStation 5, Nintendo Switch, Nintendo Switch 2, and successor or emerging platforms, subject to technical feasibility, licensing, and approval.
+
+Principal Project. DarkProject, an internal working name, is designated the primary development project of Astratto Games. DarkProject is a third-person, open-world modern-life role-playing game and immersive simulation, designated M (Mature 17+) for content classification, set on the fictional Island of Paradiso and powered by the ASTRATTO Engine. The player creates a resident within a persistent, autonomous society and may pursue employment, business ownership, relationships, property, recreation, public service, or criminal affiliations within an interconnected economy and legal system shaped by player agency, emergent events, and lasting consequences.
+
+
+Section 3: Administrative Structure and Authority
+
+Astratto Games shall be governed by the Astratto Games Cabinet, consisting of a President, Vice President, Ambassador, and Agent. The Astratto Games Cabinet shall remain subordinate to the LVR Administrative Cabinet. The offices of Vice President, Ambassador, and Agent may be filled by appointment in accordance with the applicable LVR governance rules.
+
+President and Executive Producer. John Turner shall serve as President of Astratto Games and Executive Producer for all projects developed, published, or otherwise carried under the Astratto Games organization, including projects undertaken by North, West, and South. The President shall hold primary day-to-day and executive authority over Astratto Games, subject to the LVR Administrative Cabinet, the House of Ludus, the Executive Body of VEIN Enterprises, and the VEIN Doctrine. The President shall establish organizational strategy and project priorities; approve material project direction, scope, and resource commitments; resolve escalated matters; and retain final executive accountability for Astratto Games projects.
+
+Producer. Howard Stone shall serve as Producer at the Astratto Games corporate level and shall report directly to the President. The Producer shall coordinate project schedules, milestones, deliverables, production plans, resource assignments, inter-division communication, status reporting, and the identification and escalation of production risks. The Producer shall assist the President in maintaining orderly development and delivery across Astratto Games.
+
+The Producer’s authority is administrative and production-oriented. The Producer shall not, by virtue of the Producer office alone, exercise technical command over programming, engine architecture, art direction, asset creation, or other specialist determinations assigned to a Divisional Technical Director. Disputes involving schedule, scope, resources, or delivery shall be escalated to the President when they cannot be resolved at the production level.
+
+Divisional Technical Directors. Astratto North and Astratto South shall each be led by a Technical Director. The Technical Director shall direct the division’s specialist work, establish its internal workflow, assign and review the work of its personnel, maintain quality standards, and report production status and material risks through the Producer to the President. The Technical Director shall retain functional authority over technical or artistic decisions within the director’s assigned discipline, subject to approved project direction, organizational policy, and executive decisions of the President.
+
+Reporting and chain of command. For ordinary administration, production coordination, scheduling, and reporting, the chain of command shall be: President and Executive Producer; Producer; applicable Divisional Technical Director or West project lead; and assigned personnel. This reporting structure does not transfer specialist decision-making authority from a Technical Director to the Producer. The President retains final executive authority throughout the organization.
+
+Astratto West shall not be required to maintain a separate standing divisional cabinet. Its independent developers shall manage their respective projects under the terms of written project, publishing, or development agreements approved by Astratto Games. No division shall establish a separate President, Vice President, Ambassador, or Agent cabinet solely by virtue of being a division of Astratto Games.
+
+In cases involving major strategic changes, substantial resource allocations, or possible deviation from the VEIN Doctrine, the matter shall be referred to the LVR Administrative Cabinet or House of Ludus where required by the LVR Statute or other superior authority. Nothing in this Article limits the oversight authority of LVR or VEIN Enterprises.
+
+
+Section 4: Studios and Subdivisions
+
+Astratto Games shall consist of the divisions identified in this Section. Each division shall retain the Astratto identity and shall perform the functions assigned to it by this Article and by directives or agreements issued under the authority of Astratto Games.
+
+a. Astratto North. The primary in-house AAA development studio and technology division, responsible for major in-house game development, programming, proprietary engines, software tools, middleware, technical architecture, and technical support.
+
+b. Astratto West. The independent developer and partner label, supporting independent game development through publishing, production coordination, marketing, distribution, licensing, and other agreed services.
+
+c. Astratto South. The art, asset, and production-services division, responsible for models, textures, materials, visual effects, asset production, world-building, art support, and the adaptation of content for supported platforms.
+
+Astratto East is hereby dissolved. All functions, responsibilities, and technical scope formerly assigned to Astratto East are transferred to Astratto North, principally through North’s Technology and Engine functions.
+
+The establishment of any additional studio or subdivision shall require approval from the President of Astratto Games and the President of LVR, followed by notification to the House of Ludus and the Executive Body for record-keeping and oversight.
+
+All intellectual property created by Astratto North and Astratto South in the course of their work shall be owned by LVR and, by extension, VEIN Enterprises, subject to applicable law and any superior written agreement approved by LVR. Intellectual property developed independently under Astratto West shall remain with the respective developer unless acquired by formal written purchase or assignment agreement. Nothing in the creation, dissolution, or renaming of a division shall, by itself, transfer ownership contrary to this Article.
+
+
+Section 5: Alignment with the VEIN Doctrine
+
+All activities of Astratto Games shall comply with the VEIN Doctrine and applicable LVR policy. Astratto Games shall promote ethical professional practices, community engagement, equitable participation, discipline, and respect, and shall maintain a safe and appropriate environment for developers and players.
+
+This obligation applies to workplace conduct, professional standards, and player-facing community standards. It does not prohibit mature, provocative, controversial, or socially critical content produced in accordance with Section 2 of this Article and applicable law and platform requirements.
+
+
+Section 6: Oversight and Amendments
+
+The House of Ludus and the Executive Body of VEIN Enterprises shall oversee Astratto Games to ensure compliance with this Statute and the VEIN Doctrine. The LVR Administrative Cabinet retains authority over Astratto Games as provided by the LVR Statute. The Executive Body retains all superior oversight and intervention authority granted under the VEINstitution.
+
+This Article may be amended only by a two-thirds majority vote in the House of Ludus and subsequent ratification by the VEIN Administrative Senate (VAS), consistent with Article VII, Section 1 of this Statute. No amendment to this Article shall take effect before both requirements have been satisfied and the amendment has been entered into the official statutory record.
+
+
+Section 7: Astratto North
+
+Astratto North is designated as the primary in-house AAA development studio and technology division of Astratto Games. Its official division mark shall use a dark blue background with the Astratto “A” rendered in black with a white outline.
+
+North shall be responsible for the development of major in-house titles and the engineering disciplines necessary to create, maintain, optimize, and support those titles. Its responsibilities include, but are not limited to:
+
+a. Game and software engineering, gameplay programming, systems implementation, and technical architecture.
+
+b. Development, maintenance, optimization, and extension of the ASTRATTO Engine and associated software tools, middleware, and technical frameworks.
+
+c. Engine integration, platform engineering, build systems, performance optimization, technical validation, and code-level porting of games to supported platforms.
+
+d. Technical integration of assets and systems produced by Astratto South.
+
+e. Technical support to Astratto North and Astratto South and, where approved, assistance to Astratto West under a license or development agreement.
+
+f. Smaller-scale games and prototypes intended to test engine features or explore gameplay concepts, subject to approval by the President of Astratto Games.
+
+Technology and Engine. Astratto North shall maintain the Technology and Engine functions formerly assigned to Astratto East. These functions shall support development and maintenance of proprietary engines, internal tools, middleware, reusable technical frameworks, and development systems used across Astratto Games.
+
+ASTRATTO Engine. The ASTRATTO Engine (Advanced Simulation and Transformative Rendering for Animated, Tactile, and Totally Optimized Worlds) is recognized as a completed, independent, reusable voxel game engine. The engine revision incorporated into DarkProject is version 2.1.0, with documented API revisions through version 2.7. Its architecture includes a C++17 native core, Java 21 bindings, and modular Java/C++ gameplay integration through a versioned C interface. Its established capabilities include editable voxel worlds, multithreaded chunk meshing and dynamic relighting; OpenGL 4.5 hybrid global illumination, deferred lighting, soft shadows, ambient occlusion, reflections, volumetric effects, foliage, props, decals, temporal upscaling, and post-processing; character, rigid-body, soft-body, and vehicle physics, including Impulsis and Sydney 3 biomechanical ragdolls; policy-driven artificial intelligence, perception, adaptive pathfinding, and navigation; UltraEngine positional audio with occlusion and reverb; input systems, 2D rendering, fonts, tools, and automated testing. Completion as an independent engine does not eliminate the continuing requirements for maintenance, optimization, platform validation, and game-specific integration.
+
+The ASTRATTO Engine and all related software tools, middleware, and technical frameworks shall be owned by LVR and, by extension, VEIN Enterprises. Astratto North shall manage and maintain those assets on behalf of LVR and VEIN Enterprises.
+
+Development cycles for major projects undertaken by Astratto North shall typically span five (5) to seven (7) years and may consist of three principal phases: Pre-Production, Soft Development, and Full-Scale Development. The President may approve a different schedule where the nature or scope of a project warrants it.
+
+Current North Personnel. The following personnel constitute the current North roster under this Article:
+
+a. Charles Eget — Technical Director, Astratto North.
+
+b. Jim Greene — Junior Programmer.
+
+c. Adam White — Junior Programmer.
+
+d. Alex Brown — Junior Programmer.
+
+North personnel shall report to the Technical Director, subject to the production and executive reporting structure established in Section 3. The personnel list above replaces the legacy numerical staffing schedule in prior versions of this Article. It records the presently established roster and does not create a mandatory minimum headcount or guarantee that additional positions are filled.
+
+
+Section 8: Astratto West
+
+Astratto West is established as the independent developer and partner division of Astratto Games. Its official division mark shall use an orange background with the Astratto “A” rendered in black with a white outline.
+
+West shall operate through independent developers and project-specific agreements rather than through a standing divisional cabinet. Each independent developer shall retain creative control over that developer’s project to the extent provided by the applicable written development or publishing agreement. Developers may engage or contract external personnel as reasonably necessary for their projects, subject to the terms of the applicable agreement and any required legal, financial, security, or platform approvals.
+
+For project-level administration, an independent developer may be designated Project Director, Creative Lead, or another title established in the applicable agreement. Such designation shall not displace the President of Astratto Games as the organization-wide Executive Producer for all Astratto Games projects. The President’s Executive Producer role establishes corporate oversight and accountability; it shall not, by itself, extinguish creative control expressly retained by a West developer under a written agreement.
+
+Astratto Games may provide West projects with publishing and production services, including marketing, distribution, platform relations, release coordination, quality-assurance coordination, technical assistance, and agreed resource support. The scope of such services, decision rights, budgets, schedules, revenue arrangements, and approval requirements shall be set out in writing for each project.
+
+Intellectual property rights in games and original materials independently developed under Astratto West shall remain vested in the respective developer unless such rights are expressly acquired by Astratto Games, LVR, or VEIN Enterprises through a formal written purchase or assignment agreement. Publication, promotion, distribution, or support by Astratto Games shall not, by itself, transfer ownership of a developer’s intellectual property.
+
+West developers may use the ASTRATTO Engine only under a formal license or development agreement approved by Astratto North and the President of Astratto Games or the President’s authorized delegate. Use of the engine shall not grant a West developer ownership of the ASTRATTO Engine, its source code, or associated proprietary tools except to the extent expressly authorized by a written agreement.
+
+At the time of adoption of this Article, Astratto West comprises two (2) independent developers. The identity, project assignment, and contractual terms of each developer shall be maintained in the official Astratto Games personnel or project records.
+
+
+Section 9: Astratto South
+
+Astratto South is established as the art, asset, and production-services division of Astratto Games. Its official division mark shall use a pink background with the Astratto “A” rendered in black with a white outline.
+
+South shall be responsible for the production and preparation of visual and world-content assets for Astratto Games projects. Its responsibilities include, but are not limited to:
+
+a. Creation of 2D and 3D assets, including character models, objects, props, environments, and other visual content.
+
+b. Creation and preparation of textures, materials, surface details, visual effects, and related art assets.
+
+c. World-building, environmental composition, and the visual implementation of environmental storytelling in coordination with the relevant project leadership.
+
+d. Art production workflows, asset preparation, optimization, and adaptation of visual content for supported platforms.
+
+e. Production support for smaller-scale, niche, or experimental projects, subject to approval by the President of Astratto Games.
+
+Division of Porting Responsibilities. Astratto North shall lead code-level and engineering aspects of platform porting, including platform integration, builds, systems compatibility, and performance engineering. Astratto South shall support porting through visual-asset adaptation, content preparation, and art optimization for the target platform. The divisions shall coordinate their work through the Producer and the applicable Technical Directors.
+
+Astratto South shall be led by Mark Leonard, Technical Director, Astratto South. The Technical Director shall direct the division’s art, asset, and production workflows and shall supervise its assigned personnel.
+
+Current South Personnel. The following personnel constitute the current South roster under this Article:
+
+a. Mark Leonard — Technical Director, Astratto South.
+
+b. Aaron Rogers — Junior 3D Artist.
+
+c. Leslie Mills — Junior 3D Artist.
+
+d. Andrew Horton — Junior 3D Artist.
+
+South personnel shall report to the Technical Director, subject to the production and executive reporting structure established in Section 3. This roster replaces any inconsistent legacy staffing schedule in prior versions of this Article. It records the presently established roster and does not create a mandatory minimum headcount or guarantee that additional positions are filled.
+
+Article IV: Servers
+	1. Games
+		The following twelve (12) games are hereby the only official list of what game servers LVR may launch to tolerate and satisfy requirements, in order of preference;
+			1. Minecraft
+			2. Garry's Mod
+			3. Grand Theft Auto V (FiveM)
+			4. Roblox
+			5. San Andreas Multiplayer
+			6. Rust
+			7. DayZ
+			8. ARK: Survival Ascended
+			9. ARK: Survival Evolved
+			10. Unturned
+			11. Project Zomboid
+			12. Terraria
+
+	2. Scope
+		Each Server shall be established through the authority of Ludus Valley Recreations (LVR) and shall operate as a subordinate Server of LVR under this Article.
+		Upon the authorization of a new Server, LVR shall appoint or ratify a Superintendent to serve as the Server’s Level-2 executive authority.
+		Before staff operations commence, the Superintendent shall prepare and submit a written draft of the Server Statute governing that Server. The Superintendent shall be the responsible author of the draft and shall establish therein the Server’s rules, policies, procedures, staff structure, disciplinary standards, operational requirements, and other provisions necessary for the lawful administration of the Server, provided that no provision may conflict with this Article, the LVR Statute, the VEIN Doctrine, or any superior authority.
+		The initial Server Statute drafted by the Superintendent shall have no force or effect until it has been submitted to and ratified by the VEIN Executive Ambassador.
+		The VEIN Executive Ambassador shall serve as the ratifying authority for all Server Statutes established under this Article. Ratification shall constitute formal approval for the Server Statute to take effect and for regular Server staff operations to commence.
+		The Superintendent shall retain responsibility for administering the Server Statute after ratification but shall not possess unilateral authority to amend, replace, repeal, or otherwise alter the Server Statute.
+		Any proposed amendment, revision, replacement, addition, deletion, or other change to a Server Statute initiated or requested by the Superintendent shall be reduced to writing and submitted to the VEIN Executive Ambassador for ratification. No such change shall take effect, be enforced, or be treated as part of the Server Statute unless and until it has been ratified by the VEIN Executive Ambassador.
+		Ratification of an amendment shall be recorded as part of the official Server Statute record, together with the effective date of the amended provision.
+		No Server may commence regular staff operations under a new Server Statute, or operate under an amended Server Statute, before the applicable statute or amendment has been ratified as provided herein.
+
+	3. Employment
+		Level 2 (sole position): Superintendent — only the Superintendent holds Level 2 status. Level-2 status confers the exclusive right to liaise directly with LVR Ownership and the VEIN Administrative Cabinet concerning that Server.
+		Level 1 (limited band): Intendant; Operator(s); Head Administrator — these positions are LVR employees (Level-1) for the Server to which they are appointed.
+		Non-employee staff (community/staff capacity only): Senior Administrator(s); Administrator(s); Head Moderator; Senior Moderator(s); Moderator(s); Junior Moderator(s); Player Moderator(s) — these roles exercise delegated Server authority but are not Company employees in the capacity of corporate personnel. Their authority is conferred by Server appointment and subject to the limits herein.
+		The rank given to a user on a given server-network inherits that rank across all of that servers mediums (in-game, forums, Discord, ETC).
+		Each Server shall have its own Superintendent appointed or ratified by the LVR Administrative Cabinet; that Superintendent is the Server’s sole Level-2 authority and Owner/VEIN contact.
+		Intendant, Operator(s), and Head Administrator are appointed at the Server level and hold Level-1 employee status for that Server only.
+		All subordinate staff (Senior Administrators → Player Moderators) are Server-appointed and operate under delegated, revocable authority; their status, duties, and review records are maintained by the Server’s Superintendent.
+	
+	4. Ranks (by precedence)
+		LVR Server Staff shall operate under a universal hierarchical command structure applicable to every Server, game, instance, community platform, and associated medium administered under this Article. Rank establishes command precedence, while each position's authority remains limited by its assigned command scope, delegated permissions, and the applicable Server Statute.
+		The universal order of staff precedence shall be:
+		Superintendent — Server Chief Executive Authority.
+		Intendant — Deputy Executive and Chief Operational Authority.
+		Head Administrator — Administrative Command Authority.
+		Senior Administrator — Senior Administrative Supervisory Authority.
+		Administrator — Major Operational Command Authority.
+		Head Moderator — Moderation Unit Command Authority.
+		Senior Moderator — Frontline Supervisory Authority.
+		Moderator — Frontline Enforcement Authority.
+		Junior Moderator — Probationary Enforcement Authority.
+		Player Moderator — Auxiliary Community Authority.
+
+		The Operator shall remain a technical specialist outside the enforcement chain of command. The Operator possesses authority over infrastructure, systems, code, networks, hosting, and other technical functions expressly assigned to the position, but shall exercise no command over staff or players by virtue of technical authority alone. Level 1 company contractor.
+		Superintendent. The Superintendent is the highest Server authority and shall direct the Server's overall governance, personnel, resources, security, policy administration, and enforcement structure. The Superintendent shall exercise final authority over Server operations and major disciplinary matters, subject to the LVR Statute, the ratified Server Statute, and superior VEIN authority. Level 2 company Employee.
+		Intendant. The Intendant is the Superintendent's principal deputy and shall command the Server's daily operations. The Intendant shall coordinate all administrative and moderation divisions, oversee major incidents, review subordinate command performance, and exercise delegated authority during the Superintendent's absence. Powers expressly reserved to the Superintendent remain unavailable to the Intendant unless specifically delegated. 
+		Head Administrator. The Head Administrator commands the Administration Division and shall oversee major investigations, internal staff matters, severe disciplinary cases, administrative compliance, and the operation of subordinate Administrators. The Head Administrator shall serve as the principal administrative command authority beneath the Intendant.
+		Senior Administrator. The Senior Administrator shall supervise Administrators and designated administrative units, coordinate complex investigations spanning multiple Server areas or functions, conduct operational reviews, and ensure consistent execution of administrative policy. The Senior Administrator shall report to the Head Administrator and shall not independently exercise powers reserved to the Head Administrator, Intendant, or Superintendent.
+		Administrator. The Administrator shall command an assigned Server area, instance, game mode, operational function, or comparable administrative jurisdiction. Administrators shall handle major player disputes, complex investigations, staff supervision, severe disciplinary matters, and other responsibilities delegated by higher command.
+		Head Moderator. The Head Moderator shall command assigned Moderation units or shifts and shall supervise frontline enforcement operations. The Head Moderator shall coordinate responses to significant disturbances, review subordinate enforcement actions, direct Moderators and Senior Moderators, and escalate matters exceeding moderation authority to Administration.
+		Senior Moderator. The Senior Moderator shall serve as the first-line supervisor of Moderators and Junior Moderators. Senior Moderators shall assign and review frontline work, coach subordinate staff, handle severe routine violations, correct improper enforcement actions, and assume temporary operational command when higher moderation command is unavailable.
+		Moderator. The Moderator shall constitute the principal frontline enforcement rank. Moderators shall respond to player reports, investigate routine violations, administer ordinary warnings and sanctions, preserve evidence, assist players, maintain order within active game and community spaces, and escalate matters exceeding their authority.
+		Junior Moderator. The Junior Moderator shall serve as a probationary enforcement staff undergoing training and evaluation. Junior Moderators shall exercise only those powers expressly granted to them and shall operate under the supervision of a Moderator or higher authority until certification and advancement.
+		Player Moderator. The Player Moderator shall serve as an auxiliary community role for trusted players who assist staff by identifying violations, reporting suspicious conduct, helping other players, and providing limited community-support functions. The Player Moderator possesses no supervisory authority over formal staff.
+		No subordinate rank may exercise a power reserved to a higher rank merely because the subordinate possesses technical access capable of performing that action. Staff authority shall be determined by this Article, the applicable Server Statute, assigned permissions, and the recorded delegation of authority.
+
+	5. Authority
+		Superintendent - (Deep Purple) [SPINTD]:
+			Command scope: The entire Server and all systems, divisions, and staff operating under it. The Superintendent is the highest Server command authority and is responsible for the overall administration, operation, security, enforcement structure, and strategic direction of the Server, subject to LVR and superior VEIN authority.
+			Resource authority: Directs the allocation of Server personnel, operational resources, budgets, facilities, services, and administrative systems; may authorize major technical or operational actions necessary to preserve Server continuity, security, or integrity, including emergency lockdowns, suspensions of service, or other extraordinary measures.
+			Personnel authority: Holds final Server-level authority over appointment, promotion, demotion, removal, assignment, and discipline of staff, subject to superior authority and applicable procedure; establishes the organizational structure and ensures the effective administration of all divisions and personnel.
+			Exception authority: May exercise extraordinary Server-wide authority during emergencies, major security incidents, or circumstances not adequately addressed by ordinary procedures; may issue the highest available disciplinary sanctions and override subordinate decisions when necessary, provided the action is lawful under the ratified Server Statute and properly recorded. The Superintendent shall not exercise routine frontline moderation except when operational necessity requires it.
+			
+		Operator - (Orange) [OP]:
+			Command scope: Limited strictly to digital and physical infrastructure including server hardware, core code, networks, and back-end systems as a civilian technical specialist operating outside the sworn moderation enforcement chain.
+			Resource authority: Full control over restarts, updates, core plugins, backend security measures, infrastructure-level emergency actions such as IP blocking during DDoS attacks, and technical defenses to preserve server integrity.
+			Personnel authority: None over other staff ranks or community members in enforcement contexts; no involvement in hiring, evaluations, or disciplinary processes within the moderation hierarchy.
+			Exception authority: None.
+
+		Intendant - (Gold) [INTD]:
+			Command scope: The entire Server's major daily operations and subordinate command structure. The Intendant serves as second-in-command to the Superintendent and oversees the coordinated operation of the Administration and Moderation Divisions, while ensuring execution of Server policy and continuity of command.
+			Resource authority: Directs operational resources, staffing, emergency response measures, and administrative systems within delegated authority; may coordinate server-wide emergency actions with the Superintendent and Operator and may authorize operational reallocations necessary to maintain Server continuity.
+			Personnel authority: Supervises the Head Administrator and all subordinate staff through the established chain of command; appoints or recommends senior command personnel as authorized; conducts command reviews, investigations, and disciplinary actions involving subordinate staff; and ensures that subordinate divisions remain properly staffed and supervised.
+			Exception authority: May exercise the Superintendent's operational authority when formally designated or when acting in the Superintendent's absence, except for powers expressly reserved to the Superintendent or superior authority. The Intendant may direct major incidents, suspend subordinate operations, and issue extraordinary temporary measures when necessary, but shall not establish or permanently alter Server policy without proper authority.
+
+		Head Administrator - (Dark Red) [HADMIN]:
+			Command scope: The Administration Division and its subordinate administrative commands. The Head Administrator serves as the principal administrative commander responsible for major investigations, internal affairs, compliance, administrative operations, and coordination between subordinate administrative units.
+			Resource authority: Directs administrative investigative resources, case assignments, operational priorities, and authorized server controls within the Administration Division; may coordinate major server responses and administrative lockdowns when necessary to address serious violations, exploits, or security threats.
+			Personnel authority: Supervises Senior Administrators and Administrators; reviews their performance and operational decisions; conducts command inspections and personnel investigations; recommends appointments, promotions, demotions, and removals to higher command; and may temporarily reassign or suspend subordinate administrative personnel as authorized.
+			Exception authority: May assume direct command of major incidents, investigations, or administrative operations crossing multiple subordinate jurisdictions; may audit and review serious enforcement actions and recommend changes to higher command. The Head Administrator shall not independently establish Server-wide policy or exercise powers expressly reserved to the Intendant or Superintendent.
+
+		Senior Administrator - (Red) [SADMIN]:
+			Command scope: Senior administrative command over multiple administrative units, designated Server areas, major operational functions, or complex investigations as assigned by the Head Administrator. The Senior Administrator serves as a senior command officer responsible for coordinating the activities of subordinate Administrators and maintaining consistency across their assigned commands.
+			Resource authority: Directs personnel, investigative resources, case assignments, operational controls, and emergency administrative measures within the scope of the assigned command; may coordinate resources between subordinate administrative units when authorized by the Head Administrator.
+			Personnel authority: Supervises Administrators and their subordinate personnel within the assigned command; reviews performance, staffing, assignments, reports, and disciplinary recommendations; may recommend promotion, reassignment, demotion, or removal of subordinate personnel to the Head Administrator.
+			Exception authority: May assume temporary command of subordinate administrative units, coordinate multi-area incidents, and exercise enhanced administrative discretion in complex or unusual cases. Permanent account, network, or equivalent highest-level sanctions remain subject to the authority of the Head Administrator or higher.
+
+		Administrator - (Light Red) [ADMIN]:
+			Command scope: A designated Server division, area, instance, game mode, operational function, or other established command. The Administrator serves as the commanding staff of that assignment and is responsible for its effective operation, enforcement, personnel, and compliance with Server policy.
+			Resource authority: Directs operational resources within the assigned command, including staff deployment, server-area controls, event operations, investigations, temporary lockdowns, and other administrative functions authorized by this Article and the Server Statute.
+			Personnel authority: Supervises Head Moderators and subordinate staff assigned to the command; establishes assignments and schedules; reviews reports and performance; conducts personnel interviews and evaluations; issues authorized reprimands or temporary suspensions; and recommends personnel actions to higher command.
+			Exception authority: May take direct command of major incidents within the assigned jurisdiction and exercise discretionary measures necessary to restore order or protect Server integrity when ordinary procedures are insufficient. Permanent network-wide restrictions and powers reserved to the Head Administrator or higher remain outside this rank's independent authority.
+
+		Head Moderator - (Dark Green) [HMOD]:
+			Command scope: An assigned Moderation unit, shift, operational area, or specialized moderation function. The Head Moderator serves as the staff-in-charge of that assignment and exercises operational command over Senior Moderators, Moderators, and Junior Moderators assigned thereto.
+			Resource authority: Directs the deployment of frontline moderation personnel; manages active incident response, report distribution, communications, temporary enforcement resources, and other operational tools within the assigned command; may coordinate emergency moderation measures when necessary.
+			Personnel authority: Supervises Senior Moderators and subordinate moderation personnel; reviews reports and enforcement actions; conducts staff inspections and performance reviews; provides training direction; investigates subordinate personnel complaints; and recommends personnel actions to Administration.
+			Exception authority: May assume command of serious incidents, override subordinate routine enforcement when necessary, and employ discretionary measures within published Server policy; may elevate matters requiring administrative authority and shall notify higher command of serious operational incidents.
+
+		Senior Moderator - (Green) [SMOD]:
+			Command scope: A front line moderation squad, shift, or designated operational group. The Senior Moderator serves as the first-line supervisor responsible for the conduct and deployment of Moderators and Junior Moderators assigned to the group.
+			Resource authority: Assigns and monitors frontline personnel; distributes reports and incidents; reviews and approves subordinate actions where required; and exercises supervisory moderation tools necessary to maintain order and resolve incidents within the squad's command.
+			Personnel authority: Directly supervises Moderators and Junior Moderators; conducts roll-call or shift briefings where applicable; reviews reports and moderation actions; provides instruction and field training; documents deficiencies; and recommends commendations, corrective action, promotion, or discipline to the Head Moderator.
+			Exception authority: May intervene in active incidents, correct or temporarily suspend an improper subordinate action, assume temporary command when the Head Moderator is unavailable, and exercise reasonable supervisory discretion in unusual circumstances, subject to prompt notification and documentation.
+
+		Moderator - (Light Green) [MOD]:
+			Command scope: Assigned Server areas, game spaces, channels, instances, or other operational environments in which the Moderator is placed on duty. The Moderator constitutes the principal frontline enforcement rank of the Server.
+			Resource authority: Responds to reports and observed violations; investigates incidents through authorized digital tools; communicates with involved players; preserves and reviews available evidence; and applies warnings, removals, mutes, temporary restrictions, and other ordinary enforcement measures authorized by this Article.
+			Personnel authority: None over staff by virtue of rank. A Moderator may provide guidance to Junior Moderators only when specifically assigned to field-training or supervisory duties by higher command.
+			Exception authority: May take immediate action necessary to stop an active violation or protect players and Server integrity within authorized limits, but shall refer complex investigations, severe disciplinary matters, and actions exceeding published authority to a Senior Moderator or higher.
+
+		Junior Moderator - (Blue) [JMod]:
+			Command scope: Limited frontline duties performed under the direct supervision of an assigned Moderator or higher-ranking staff. The Junior Moderator is a probationary staff member undergoing practical training and evaluation.
+			Resource authority: May use only the moderation tools and enforcement measures authorized by the Training Pipeline and Server Statute for probationary personnel; may respond to basic reports, gather evidence, assist investigations, and perform supervised enforcement actions.
+			Personnel authority: None. The Junior Moderator shall remain subject to active supervision and may not independently direct other staff.
+			Exception authority: Shall possess no independent discretion beyond the authority expressly granted for probationary duties. Actions requiring enhanced judgment or authority shall be referred to the supervising Moderator or higher rank. Successful completion of training, field evaluation, and probation shall be required before advancement to Moderator.
+
+		Player Moderator - (Light Blue):
+			Command scope: The broader community as trusted non-staff members providing grassroots support across the entire server.
+			Resource authority: Can only mute up to thirty minutes.
+			Personnel authority: None.
+			Exception authority: Serves purely as eyes and ears with a prioritized hotline for reporting suspicious activity to formal staff; visible cosmetic badge promotes community self-policing and trust signaling and functioning in an auxiliary observational and supportive capacity without broader staff privileges or liabilities.
+
+		Donator - (Gold) [VIP]:
+			Command Scope: None. The Donator rank possesses no administrative, moderation, enforcement, investigative, personnel, disciplinary, technical, or policy-making authority. A Donator shall not exercise any command or delegated authority by virtue of holding the rank.
+			Purpose: The Donator rank exists to formally recognize players who provide voluntary financial or material support to a Server. The rank is a patron designation and does not form part of the Server’s staff hierarchy or chain of command.
+			Privileges: A Server may provide Donators with non-gameplay benefits as authorized by its ratified Server Statute, including but not limited to cosmetic recognition, badges, visual effects, custom cosmetics, priority queue access, reserved entry, donor-only social spaces, donor recognition, and other benefits that do not materially alter gameplay mechanics, competitive balance, player progression, or access to functional advantages unavailable to non-donating players.
+			Limitations: Holding the Donator rank shall never confer authority over staff, immunity from Server rules, immunity from disciplinary action, preferential treatment in investigations, access to staff records or administrative systems, or any gameplay advantage prohibited by the Donation Policy.
+			Precedence: Donator is not included within the staff chain of command and has no rank precedence over any staff member. Staff authority is determined exclusively by the staff ranks established under this Article.
+				
+	6. Staff Divisions
+		LVR Server Staff is split between Three Divisions;
+
+		The Executive Division. 
+			Intendant, Operators and the Superintendant fall here. Focused mainly on grand strategy and urgency.
+
+		The Administration Division.
+			Administrators and Head Administrators fall in this division. The Administration Division handles in-depth, follow-up investigations after initial moderation response, focusing on complex cases such as excessive/unfair killing, grooming, scamming/fraud, narcotics, and cybercrime through evidence collection, witness/suspect interviews, surveillance, case preparation for Executives, and collaboration with higher ups and other divisions.
+
+		The Moderation Division.
+			Player Moderators, Junior Moderators, Moderators, Senior Moderators and Head Moderator all fall in this division. The Moderation Division is the primary on-the-ground operational division responsible for immediate, uniformed staff presence, quick response to player reports, proactive crime prevention through visible patrol, chat enforcement, preliminary investigations, kicks and bans, crowd control, and community engagement. It forms the largest and most visible part of the staff, operating 24/7. This division exercises broad daily peace powers in the field and serves as the first line of player safety and order maintenance under server statutes and game differences.
+
+	7. Universal Policies
+		These policies exist on all servers and rest above server statutes in hierarchy:
+
+		Equality Policy: Rules apply to everyone equally. If a staff member's friend breaks a rule, the staff member is strictly barred from handling the case and must hand it off to an unbiased peer.
+		Intervention Policy: Staff must intervene to stop excessive force by colleagues and report it, with protections or penalties for failure.
+		The Log Policy: Evidence is king. No staff member can issue a major punishment (like a ban) without attaching media proof (clips/screenshots) or database logs to a public or internal archive.
+		The United Policy: Staff never argue or undermine each other in public chats or in front of players. Internal disagreements regarding a ruling are escalated privately to a Head Administrator.
+		Detain Policy: This policy outlines that a staff member can briefly detain a player and conduct a limited investigation of their playing. It requires "reasonable suspicion" that a crime is occurring and that the player is a suspect.
+		De-escalation Policy: Staff must never "lord" their power over players or engage in emotional arguments.
+
+		Donation Policy:
+			Each Server shall establish and maintain a publicly accessible, clearly delineated mechanism through which players may voluntarily tender monetary contributions or other items of value (each a “Donation”) in support of the Server’s operational and development costs. No Server may decline or impede the acceptance of Donations, and the pathway for making a Donation must be conspicuously posted and continuously available to all players without unreasonable impediment. A Server may, by its duly enacted statute, institute one or more ranks, designations, or statuses (including but not limited to “VIP” or “Donor”) that a player acquires solely by furnishing a Donation in the amount prescribed by that Server’s statute. Notwithstanding the foregoing, no such rank, designation, or status shall confer upon the holder any advantage that materially affects gameplay mechanics, competitive balance, or in-game progression relative to players who have not furnished a Donation. For the avoidance of doubt, a purchasable rank may carry non‑gameplay benefits such as cosmetic enhancements, priority queue access, or recognition badges, but must not provide any form of pay‑to‑win advantage, including but not limited to enhanced abilities, exclusive items with functional utility, accelerated progression, or preferential economic treatment. Any Server statute that contravenes this prohibition is void to the extent of the contravention, and the Superintendent shall immediately rectify the non‑compliance. Servers may sell purely visual items like particle effects, armor dyes, unique weapon skins, animated trails behind players, and custom "pets" that follow them around as they are universally allowed in any game. Servers may monetize the experience of joining and playing rather than just items, E.G When a server is full, donators get a reserved spot to kick a non-paying player or charge a one-time entry fee to be whitelisted or donators may get priority queue access. Servers may charge players for loot boxes, crates or bundles. Servers may also accept sponsorships and advertisements. Donations also MUST comply with their games EULA.
+				
+		Universal Rules Policy:
+			CHEATING; Any player who uses unauthorized software, scripts, modifications, exploits, glitches, external assistance, or any other prohibited means to obtain an improper competitive advantage commits an offense and may be punished by Staff.
+			HARASSMENT; Any player who engages in targeted harassment, abusive conduct, discriminatory or hateful speech, intimidation, credible threats, or other severe hostile conduct toward another player or member of Staff commits an offense and may be punished by Staff.
+			COMMUNICATIONS MISCONDUCT; Any player who repeatedly or excessively sends messages, floods communications channels, distributes unauthorized advertisements or promotions, or transmits obscene, sexually explicit, excessively offensive, or otherwise prohibited communications commits an offense and may be punished by Staff.
+			MALICIOUS DISRUPTION; Any player who intentionally disrupts, interferes with, sabotages, crashes, destabilizes, or otherwise impairs a game, server, match, session, lobby, communication channel, or other game function commits an offense and may be punished by Staff.
+			DISCIPLINARY EVASION; Any player who knowingly evades a suspension, ban, restriction, or other disciplinary action through the use of an alternate account, another person's account, or any other deceptive means commits an offense and may be punished by Staff.
+			FAIR-PLAY VIOLATION; Any player who knowingly violates the established rules, objectives, restrictions, or fair-play requirements of a game mode, match, event, or competitive activity commits an offense and may be punished by Staff.
+			STAFF IMPERSONATION; Any player who falsely represents themselves as a member of Staff, assumes or claims unauthorized Staff authority, or intentionally deceives players regarding their official status or powers commits an offense and may be punished by Staff.
+			OBSTRUCTION; Any player who deliberately hinders, delays, frustrates, or interferes with a Staff member's ability to administer discipline, enforce rules, maintain order, or conduct a serious investigation commits an offense and may be punished by Staff. Such conduct includes, but is not limited to, intentionally leaving a server or session to evade immediate punishment, destroying or concealing relevant evidence, deliberately misleading Staff, or intentionally trolling or interfering with Staff during an active investigation.
+
+		Player Rights Policy:
+			Every LVR server is built around the player first, and every server must adhere to the following player rights, and may expand upon them in their server statutes but may not limit them;
+				Right of Speech: Player retains the right to transmit viewpoints through text chat, voice communications, pings, emotes, and other expressive systems, and staff shall not impose account actions based solely on the ideological content thereof. This right is subject to viewpoint-neutral time, place, and manner restrictions set forth in the server statutes, including prohibitions on harassment, hate, threats, doxxing, illegal activity, and spam.
+				Right of Press: Player is granted authorization to capture, reproduce, and publish gameplay content, including livestreams, VODs, screenshots, guides, reviews, and critical commentary, without prior restraint or retaliatory enforcement by staff.
+				Right of Assembly: Players may form, join, and convene associations, including parties, guilds, clans, and coordinated in-game gatherings, and staff shall not dissolve, throttle, or penalize such associations on the basis of their expressive purpose unless criminal in nature. Exercise of this right remains subject to server statute policies, anti-griefing and anti-disruption rules, and prohibitions on coordinated exploitation or service degradation.
+				Right to Petition: Each Player possesses the right to submit petitions for policy change through designated channels, including support tickets, bug reports, feedback forms, and ban appeals, without retaliation for the act of petitioning. Staff retains sole discretion over merits, prioritization, and implementation timelines, provided such discretion is applied in a consistent, viewpoint-neutral manner consistent with published policies.
+				Right to Security: Players hold the right to be free from deliberate, unwarranted, and abusive conduct directed toward them by duly authorized staff personnel, including but not limited to persistent verbal derision, targeted in-game griefing via staff tools, or coercive threats made under color of authority, provided such conduct is objectively documented and falls outside the scope of legitimate enforcement actions. This right does not abrogate the staff's sole discretion to determine what constitutes actionable misconduct, nor does it preclude the staff from utilizing any available moderation mechanisms—including but not limited to temporary suspensions, permanent bans, or forced character adjustments—in furtherance of platform integrity, and any claim of harassment by staff shall be investigated solely at the staff's discretion, with no guarantee of remedial action or public disclosure of the outcome. This right also grants Players the right to be protected by staff.
+				Right to Transparency: Players holds the right to have all investigative actions, evidentiary records, and adjudicative determinations pertaining to their account or conduct retained in a durable, time-stamped audit log, and further holds the right to request and receive a complete, redacted-for-privacy copy of all case-related materials within a reasonable timeframe, provided such materials do not compromise proprietary enforcement algorithms, security protocols, or the confidential information of other Players. The Player is explicitly granted the right to lodge successive appeals against any adverse enforcement decision, with each such appeal automatically advancing to the next hierarchical tier of Administrator authority upon denial, and this escalation right shall persist through all available internal review levels up to and exclusively including the Head Administrator / Intendant, who shall constitute the final and binding appellate authority; provided, however, that the Administrator reserves the right to impose reasonable temporal or numerical limits on appeal frequency to prevent abuse of process, and no appeal shall operate as a stay of enforcement unless expressly ordered by the reviewing authority.
+
+		Hiring Policy
+			Server staff hierarchy growth in LVR follows a bottom-up, needs-based expansion pattern. Each new or low-activity Server begins with a Superintendent who appoints a minimal frontline team of Junior Moderators, Moderators, and Player Moderators to establish basic coverage. As player base and incident volume grow, supervisory and specialized positions are layered in according to demonstrated need, performance, and Superintendent/LVR Cabinet approval. All roles remain per-Server unless explicitly elevated. The Red Line is the minimum number of On-Duty staff required to maintain order and respond to reports at any given time. The Red Line is established per Server by the Superintendent in the Server configuration and may vary by shift block, day of week, or operational condition. The Red Line is the baseline below which the Server is considered under-staffed and the Surge Protocol (Section 17) may be invoked. The Ideal Staff to Player ratio rests between 1:10 and 1:20. The Red Line shall never be set at a level that cannot be sustained by the Server's actual roster without chronic Surge invocation.
+
+			Starting a brand-new server:
+				Servers are first appointed a Superintendant, then there is a "transition period between hiring the Superintendant and starting staff operations" where the Superintendant develops the server statute and policies before operations begin. 
+				Startup sequence:
+					LVR passes order, sets budget. They appoint an interim Superintendant — usually an Executive from LVR.
+					Superintendant is hired first. He/she writes the manual, policies, procedures, and gets Executive connections started.
+					Command staff next. Superintendant brings in 1-2 Senior Moderators or Head Moderators, often as lateral transfers. Laterals are attractive because they already have experience and need only statute and policy training.
+					Moderators — two tracks:
+						Laterals: servers hire right out and credit for years of service. This instantly fills shifts with certified Moderators.
+						Recruits: run a test, build an eligibility list, hire uncertified candidates and they become JMODS.
+					Support roles: the Superintendant hires a Head Moderator to run training, then Moderators, and Admins+ as needed.
+					Staggered rollout: most new servers start with day shift only, contract with LVR for nights, then expand as recruits become MODS.
+					Key difference: in an established server, Head Moderators and Admins do most screening. In a startup, the Superintendant personally interviews every one of the first 10-15 hires because culture is set early, and there is no existing command staff to delegate to.
+
+			Staff Hiring Requirements (baseline:)
+				These are the baseline requirements for joining any LVR server staff, but Superintendants may impose new or stricter requirements but may not outrank the following;
+					Minimum Age: 
+						Player Moderator: Any
+						Junior Moderator: 16+
+						Moderator: 18+
+						Senior Moderator: 19+
+						Head Moderator: 20+
+						Administrator+: 21+
+
+					Minimum Playtime: 24
+
+					Prior Record:
+						No active disciplinary actions or warnings.
+
+					Platform Requirements:
+						Discord
+
+					Prior Experience:
+						Not needed. Early staff start as Mods, then newer recruits become JMods.
+
+			Staff Training Requirements:
+				A newly created server must acquire its first staff members as Moderators only. Every subsequent addition to the staff roster is put through the Training Pipeline. Once accepted, a player becomes a Junior Moderator and is enrolled in the Moderation Academy, assigned a Moderator as supervisor. The supervising Moderator is responsible for the Junior Moderator's education on Server policy and procedure during shifts. Academy hours count toward the Junior Moderator's On-Duty requirement. During the startup period, the Superintendent personally conducts all interviews for the first ten to fifteen hires. Culture is set early; there is no existing command staff to delegate screening. Lateral transfers from other LVR Servers or recognized external communities may be credited for prior service at the Superintendent's discretion, but shall complete Server-specific statute and policy training before assuming independent duties.
+
+		Strike Policy:
+			The 3 Strike Policy for all staff members found guilty.
+				First Strike – Verbal warning.
+				Second Strike – Temporary suspension for set time and demotion.
+				Third Strike – Removal from the staff team.
+				Certain actions bypass the strike system entirely, causing immediate termination, an IP ban from the network, and a permanent blacklisting. These include:
+					Perm Abuse: Using administrative commands (like /god, /fly, or item/money spawning) to benefit yourself, your clan, or your friends during competitive gameplay or an active roleplay scenario.
+					Information Leaking: Taking screenshots, video recordings, or copying text from private staff-only channels, database logs, or ban-appeal panels to share with regular players.
+					Poaching / Double-Staffing: Serving as an active staff member on a direct competitor's server at the same time.
+
+		Detainment Policy: 
+			This policy governs the temporary isolation and investigation of a player (a “detainment”) by On‑Duty staff acting pursuant to a valid ticket or direct observation. A detainment may be initiated only when a staff member has probable cause—based on a report, log audit, or witnessed conduct—that a serious rule violation has occurred and that the player is involved. Its purpose is to gather facts, de‑escalate conflict, and determine corrective action under the Server’s disciplinary ladder while minimising disruption to active roleplay.
+
+			(a) Initiation and Pre‑Detainment Review. The staff member shall first claim the corresponding ticket through the Universal Ticket System. Where feasible, they shall review server‑side logs (damage, kill, chat, money, prop, vehicle, spawn‑timer) and silently spectate the involved players before pulling anyone. Ongoing high‑stakes roleplay scenes—active heists, police pursuits, hostage negotiations—shall not be interrupted except for game‑breaking exploits, mass rule‑breaking, or immediate real‑world safety threats.
+
+			(b) Isolation and Scene Security. If detainment is necessary, the staff member shall teleport the reporter, the accused, and any essential witnesses to a designated secure, non‑accessible area (Staff Room, OOC Void, or equivalent). Immediately upon arrival, all parties must be placed under Godmode, frozen, and stripped of weapons and deployable tools. Only individuals directly necessary to the investigation shall be brought; bringing bystanders or uninvolved players is prohibited.
+
+			(c) Conduct of the Detainment. The staff member shall clearly state that the discussion is out‑of‑character and shall enforce a single‑speaker sequence: reporter first, accused second, witnesses last. Staff must remain neutral, refrain from argument, and mute any player who becomes abusive or repeatedly interrupts. Abusive conduct during a detainment constitutes a separate “Obstruction” infraction and shall be noted in the ticket. Testimony shall be cross‑referenced against server logs and, where available, video evidence supplied by the reporter or captured by automated tools. Logs are the primary fact source; context‑dependent violations require visual evidence to substantiate a finding.
+
+			(d) Duration and Timeliness. Detainments shall be concluded as rapidly as possible. Clear‑cut cases supported by unambiguous logs should typically be resolved in under five (5) minutes; complex multi‑party investigations shall not exceed fifteen (15) minutes except when exceptional circumstances are documented and approved by a Head Administrator or higher. Prolonging a detainment without justification is a staff conduct issue.
+
+			(e) Resolution and Return. Upon reaching a decision, the staff member shall log the outcome in the ticket system, apply any punishment within their authorised command set (see Section 7), or, where no violation is substantiated, explain the relevant rule and dismiss the matter. All parties shall be returned to their exact pre‑detainment coordinates and facing direction. A brief Godmode buffer (10–15 seconds) shall be applied post‑return, and parties shall be instructed that revenge roleplay or immediate re‑engagement is prohibited. If a player died unjustly due to the violation, they shall be respawned at their original location rather than returned dead.
+
+			(f) Conflict of Interest and Prohibited Detainments. A staff member shall not conduct a detainment involving themselves, their in‑game associates, faction members, or any person with whom they have a personal relationship that could give rise to bias. Such cases must be escalated to a disinterested peer. Detainments shall not be used for minor interpersonal disagreements that do not violate server rules; such issues shall be left to in‑character resolution.
+
+			(g) Player Obligations and Leaving to Avoid Punishment (LTAP). Players are required to comply with detainment instructions and remain present until released. Disconnecting during a detainment (or immediately after an incident to avoid investigation) is a separate infraction and shall be penalised as LTAP, up to and including a permanent ban. Filing a knowingly false or retaliatory report is likewise a punishable violation.
+
+			(h) Emergency Exception. In the event of active, ongoing severe disruption—mass RDM, server‑crashing exploits, DDoS threats, hate‑speech spam—staff may bypass formal detainment and issue an immediate ban or freeze on the spot. Any such emergency action must be logged with a full narrative and linked ticket, and reviewed by a Head Administrator or higher within twenty‑four (24) hours.
+
+			(i) Documentation and Appeals. Every detainment must be recorded in the Staff Action Log with the associated ticket ID, involved players, evidence summary, and final outcome. All punishments issued as a result of a detainment are subject to the standard appeals process described in Section 6; no appeal shall be heard inside the detainment itself. The Log‑First Doctrine and the United Front provisions of this Section 10 apply with full force to all detainments.
+
+		Hot Spot Policy:
+			Every Server shall, at intervals not exceeding thirty (30) days, analyse aggregate ticket data—including timestamps, game mode, world, channel, and violation category—to identify the top three (3) to five (5) micro-locations and time windows (each a “Hot Spot”) that generate a disproportionate share of rule violations. A Hot Spot may be a specific in‑game area, a particular Discord channel, or a recurring peak‑hour block. The Superintendent or Intendant shall direct the Commander-on-Duty protocol and shift bidding to concentrate On‑Duty moderator presence in these Hot Spots during the identified windows. Deployment shall be time‑limited and unpredictable in pattern: staff shall saturate a Hot Spot for short, irregular intervals (typically 10–20 minutes) rather than maintaining static posts, consistent with the principle of maximising deterrent effect while minimising disruption to legitimate gameplay. Displacement to adjacent areas or channels shall be monitored; if material displacement is observed, the Server shall expand the Hot Spot boundary or adjust response strategies accordingly. The Administration Division shall maintain a rolling record of Hot Spot designations, outcomes, and resource adjustments, to be reviewed at each quarterly Problem Analysis Report. Nothing in this policy authorises harassment, profiling of individual players based solely on presence in a Hot Spot, or interruption of ongoing high‑stakes roleplay except as permitted by the Detainment Policy.
+
+		Focused Deterrence Policy:
+			The Administration Division shall maintain a confidential Chronic Offender Registry (“the Registry”) comprising individuals or organised groups identified through consistent, evidence‑backed pattern analysis as responsible for a disproportionate volume of serious rule violations (e.g., targeted harassment, organised cheating, persistent hate speech, mass griefing). Entry onto the Registry requires approval by a Head Administrator or higher and must be supported by documented incident history.
+
+			Once an individual or group is designated, the Division shall execute a coordinated “Focused Deterrence Communication,” which shall:
+			Clearly state the specific behaviour(s) that triggered the designation;
+			Offer a genuine pathway to reform, including connection to game‑appropriate support (e.g., rule clarification, mentorship from a Player Moderator if applicable, or amnesty for self‑reported past infractions upon full cessation);
+			Specify the severe, multi‑agency consequences that will follow any subsequent qualifying violation, including escalation to the highest available sanctions (permanent account ban, hardware ban, cross‑server blacklisting) without intermediate steps.
+			The communication shall be delivered directly to the offender(s) via a recorded medium (ticket message, email, or logged chat) and shall be documented in the Universal Ticket System. The Division may coordinate with Operators for technical enforcement escalation and with sister Servers where cross‑network offending is evident.
+
+			Focused Deterrence does not replace standard progressive discipline for first‑time or isolated offenders; it is reserved exclusively for chronic, high‑impact actors. The Registry is internal and shall not be published, though anonymised aggregate statistics may be included in periodic Transparency Reports. False designation or misuse of the Registry constitutes a staff conduct violation subject to the Strike Policy.
+
+		Community Engagement Policy:
+			Trust between staff and the player base is a core operational asset. The Server shall therefore maintain a structured Community Engagement framework, which at minimum shall include:
+
+			(a) Visible, Approachable Presence: On‑Duty staff in the Moderation Division shall, when not actively responding to tickets, maintain a visible patrol presence in public game spaces and community channels. Player Moderators shall act as primary grassroots ambassadors, modelling positive behaviour and serving as accessible first points of contact for minor concerns.
+			(b) Public Transparency Reports: At intervals not exceeding sixty (60) days, the Server shall publish a Transparency Report accessible to the community. The report shall contain aggregate, anonymised data: total punishments by type, appeals received and outcomes (overturned, reduced, upheld), top five rule‑violation categories, staff disciplinary actions taken, and a brief statement from the Superintendent on community health and upcoming policy considerations. No personally identifiable information shall be included.
+			(c) Community Feedback Loop: The Server shall maintain at least one permanent, public channel or forum for players to propose rule changes, report inconsistencies, or provide general community feedback. Significant proposed changes shall be published in draft form for a comment period of no less than seven (7) days prior to adoption, except where immediate action is required to address a critical threat to server integrity. The Superintendent retains final administrative decision authority within the limits of the ratified Server Statute; any amendment or alteration to the Server Statute itself remains subject to ratification by the VEIN Executive Ambassador pursuant to Section 2 of this Article.
+			(d) Partnership and Problem‑Solving: The Server shall actively seek to collaborate with community leaders, faction representatives, and event organisers to address emerging concerns before they require enforcement action. The Moderation Division may designate specific staff as Community Liaisons to maintain ongoing relationships with major player groups, facilitating informal resolution of low‑level tensions and gathering intelligence on community sentiment.
+			(e) Player Moderator Integration: The Player Moderator programme shall be formally embedded as the bridge between the community and the enforcement apparatus. Player Moderators shall receive prioritised access to staff for reporting, periodic training updates, and recognition for sustained contributions. A clear pathway from Player Moderator to Junior Moderator shall be published and fairly administered, reinforcing the principle that the staff team grows from within the community it serves.
+
+			Community engagement is complementary to, and not a substitute for, the other policies. All engagement activity remains subject to the Duty System, Information Firewall, and Conflict‑of‑Interest Recusal provisions of this section.
+
+	8. Protocol
+			Reporting line (server-local): Player Mod → Junior Mod → Moderator → Senior Moderator → Head Moderator → Administrator → Head Administrator → Intendant → Superintendent.
+			Mandatory escalation (Administrator+/Level-1): permanent bans, IP bans, access to personal data, and major disputes/appeals must be authorized by an Administrator [Red] or higher (Head Administrator, Intendant, or Superintendent), per Server.
+			Templates: required for Moderator and below; Head Moderator and above may use discretion with contemporaneous documentation.
+			Records: all disciplinary actions and data-access events must be logged to the Server’s secure audit ledger; the Superintendent maintains custody of that ledger.
+			The employment grades stated (Levels 2 and 1) are strict: only the Superintendent is Level-2; only Intendant, Operator(s), and Head Administrator hold Level-1 employee status for their Server. All other ranks hold delegated, non-employee authority and may be removed, curtailed, or reclassified at the Superintendent’s direction.
+			Exceeding defined authority or acting outside recorded procedures constitutes grounds for immediate suspension or revocation of delegated status and possible referral to Level-1 or Level-2 disciplinary process.
+			Unless the Superintendent or the VEIN/Administrative Cabinet declares network-wide effect, all authority, appointments, policies, and records described here are per Server and do not automatically apply to other Servers.
+			Network-wide changes to rank, employment grade, or authority require Superintendent concurrence and ratification by the VEIN Administrative Cabinet.
+
+	9. Universal Reporting and Ticket System
+		Architecture & Core Data
+			1.1 Components
+			Game Adapter: Lightweight script on each server; forwards reports, executes admin actions via Universal Action API.
+			Central API: REST/WebSocket server; stores data, enforces logic, authenticates users.
+			Database: PostgreSQL – tables: Players, Tickets, Punishments, Staff Actions, Staff Profiles.
+			Front‑ends: In‑game menu, web dashboard, Discord bot (slash commands + channels).
+
+			1.2 Data Entities
+			Player: Unique ID (SteamID64 / license), name, first/last seen, total reports, total punishments, internal notes.
+			Ticket: ID, game, server, reporter_id, target_id, category (cheat/harassment/etc.), description, screenshot_url, timestamp, status (new/claimed/in_progress/resolved/closed), assigned_staff_id, staff_notes (internal thread), resolution text, punishment_id, optional public chat log.
+			Punishment: Player ID, type (warn/kick/ban/mute/freeze), duration, reason, issuing staff, ticket link, appeal status.
+			Staff Action Log: Staff ID, action (claim/reply/teleport/punish/close), target, ticket ID, timestamp, metadata.
+			Staff Profile: Player ID, role (trial/mod/admin/owner), permissions bitmask, duty status (on/off), analytics counters (resolved tickets, avg response time).
+
+			1.3 Universal Action API
+			Standard actions sent to Game Adapter (translates to native commands):
+			goto target – teleport staff to player
+			bring target – bring player to staff
+			spectate target
+			freeze target [duration]
+			mute target [duration]
+			kick target reason
+			ban target duration reason
+			warn target reason
+			clear_inventory target (game specific)
+			respawn target
+
+			Adapter confirms execution to API for logging.
+
+		Workflow:
+			Player Reports a Violation
+			Two modes: Quick (/report text) – auto‑fills category “Other”; Detailed (UI form) – category, target player, description, optional screenshot.
+			Automated evidence: Game Adapter takes screenshot, uploads to cloud, captures last 30s chat, POSTs to /tickets/create.
+			Notification: New ticket appears to all on‑duty staff via in‑game toast, Discord webhook, and web dashboard counter.
+
+			Staff Ticket Handling
+			Claiming: First staff to click “Claim” gets exclusive assignment; others see “claimed by @Name”.
+			Investigation: Live chat with reporter (and optionally accused), quick action buttons (Universal API), evidence view, internal staff notes.
+			Resolution: Apply punishment (creates linked Punishment) or mark invalid (with reason). Final message sent to reporter. Ticket moves to “closed” after 24h or immediately.
+			Escalation: Staff can escalate → status escalated, notifies all staff with can_handle_escalation permission.
+
+			2.3 Ban Appeal & Duty Routing
+			Appeal: Banned player logs into web dashboard, sees active bans, fills appeal form → creates appeal_ticket linked to original punishment. Staff reviews, overturns/reduces/denies, result sent via email/Discord DM.
+			Duty status: Staff toggles duty (in‑game / Discord). Only on‑duty receive notifications, mentions, and ticket chat. Off‑duty see nothing unless they open dashboard.
+
+		Admin, Permissions:
+			Role & Permission Model
+			Bitmask permissions assigned to roles. Staff inherit all permissions of their role.
+
+			Permission	Description
+			view_all_tickets	See tickets across all games/servers
+			claim_ticket	Claim a ticket
+			use_admin_actions	Execute teleport, kick, ban, etc.
+			view_staff_notes	Read internal notes
+			add_staff_note	Write internal notes
+			close_ticket	Close resolved ticket
+			manage_punishments	Issue warns/bans/mutes
+			view_analytics	See staff and server metrics
+			manage_staff	Promote/demote staff, change duty
+			bypass_permission_check	Full owner access
+
+			Server owners can override roles per game server.
+
+			Configurable defaults: allow_screenshots (true), max_ticket_age_days (30), require_staff_reason (true), notify_discord_channel (“#tickets”), appeal_cooldown_days (7).
+			Analytics dashboard (web + simple in‑game):
+			Staff metrics: tickets resolved (day/week/month), avg response time, claim‑to‑close ratio, actions per ticket.
+			Server health: peak ticket hours, category distribution, false report percentage.
+			Leaderboards (staff only, optional) – never shown to players.
+
+			Audit Trail & Multi‑Server Federation
+			Audit log: Append‑only Staff Action Log with staff ID, timestamp, action, ticket ID, target, old/new values. Searchable, exportable, never editable (only direct DB).
+			Multi‑server federation: One Central API connects to many servers (different games). Each server has unique server_id. Staff filter by game/server. Roles can be global or restricted. Tickets from different games remain separate unless “global view” chosen. Non-steam games require steam verification for uuid.
+
+	10. Universal Staffing Commands
+	    The following commands, or their functional equivalent within the applicable Game or Server platform, shall be recognized throughout all Servers administered under this Article. Server Statutes may implement different command syntax or technical mechanisms, but shall not confer a lower rank with authority reserved herein to a higher rank. Unless expressly restricted herein, each rank inherits the ordinary commands and authorities assigned to all subordinate ranks. Possession of a command shall not constitute authority to use that command outside the command scope, purpose, or limitations established by this Article or the applicable Server Statute. All staff actions shall remain subject to the Log Policy. Each higher staff rank shall inherit the commands and ordinary authorities of all subordinate ranks. Only commands or authorities newly granted, materially expanded, or uniquely possessed by the rank shall be listed below. Servers may introduce more commands but not less.
+
+		List of Universal Commands:
+		    Help
+		    Players/list/online
+		    msg/message/tell
+		    reply/r
+		    nickname/nick
+		    warnhistory
+		    timeset
+		    weatherset
+		    warn
+		    unmute
+		    mute
+		    unfreeze
+		    freeze
+		    kick
+		    spectate
+		    invsee/inventorysee
+		    teleport/tp/goto
+		    teleporthere/tphere/bring
+		    heal/revive
+		    fly
+		    god/godmode
+		    noclip
+		    give/giveitem
+		    kill/slay
+		    announce/broadcast/servermsg
+		    tempban
+		    ban
+		    ipban
+		    unban
+		    unipban
+		    unwhitelist
+		    whitelist
+		    stop/quit/shutdown
+		    setrank
+		    op
+
+    	Rank Commands:
+
+    		PLAYER (White) [P];
+    			Help
+    			Players/list/online
+    			msg/message/tell
+    			reply/r
+
+    		DONATOR (Gold) [VIP];
+    			nickname/nick
+
+    		PLAYER MODERATOR (Light Blue) [PMOD];
+    			Mute / Timeout: User loses chat or voice privileges for a set duration – limited to 30 minutes maximum.
+
+    		JUNIOR MODERATOR (Blue) [JMOD];
+    			Self-action log: Allows a staff member to see a record of only their own past moderation actions for personal reference.
+    			Report log: Access to incoming user-submitted reports necessary for supervised moderation, without access to restricted staff or personal data.
+    			warnhistory: Access to a player's recorded warnings and routine disciplinary history for purposes of supervised enforcement.
+    			Temporary Suspension: May temporarily restrict an account for a maximum of 1 hour.
+    			Kick Template: May initiate a player removal only through approved templates and only with the required approval of a supervising Moderator or higher.
+    			All enforcement actions remain subject to direct supervision and review throughout the probationary period.
+
+    		MODERATOR (Light Green) [MOD];
+    			warn: Issue a formal, recorded warning for an established rule violation.
+    			kick: Remove a player from the applicable Server, instance, channel, or equivalent environment.
+    			Content Removal / Deletion: Remove player-submitted content that violates Server rules.
+    			unmute: Remove a communication restriction within the Moderator's authority.
+    			mute: Extend temporary communication restrictions to a maximum of 24 hours.
+    			Voice Mute: Temporarily prevent a player from using voice communications.
+    			Text Mute: Temporarily prevent a player from using text communications.
+    			freeze: Temporarily immobilize a player when necessary for enforcement or investigation.
+    			unfreeze: Release a player from a staff-imposed freeze.
+    			spectate: Observe a player for purposes of routine moderation, investigation, or evidence gathering.
+    			invsee/inventorysee: Inspect player-held items or equivalent resources where supported by the Game and necessary to an authorized investigation.
+    			teleport/tp/goto: Move to an involved player or incident location for authorized staff activity.
+    			teleporthere/tphere/bring: Move an involved player to the Moderator for an authorized moderation or investigative purpose.
+    			heal/revive: Restore a player where necessary to correct wrongful staff action, resolve an authorized incident, or address an approved emergency.
+    			Temporary Suspension: May temporarily restrict an account for a maximum of 24 hours.
+    			The Moderator constitutes the principal frontline enforcement rank and shall conduct routine investigations, preserve evidence, respond to reports, and escalate matters exceeding its authority.
+
+    		SENIOR MODERATOR (Green) [SMOD];
+    			Mod action log: Access to the moderation actions of subordinate Moderators and Junior Moderators for supervisory review.
+    			Join & last active timestamps: Access to player connection and activity timestamps necessary for supervisory or investigative duties.
+    			Activity timestamps: Access to exact times of player posts, edits, logins, or equivalent recorded activity where required for an authorized case.
+    			Username history: Access to previous usernames used by a player where supported by the platform.
+    			PM metadata: Access to non-content private-message metadata, including participants and timestamps, where technically available.
+    			Permanent Mute: Impose an indefinite communication restriction subject to review.
+    			Voice Mute & Text Mute: May apply either communication restriction indefinitely.
+    			Temporary Suspension: Maximum duration extended to 7 days.
+    			Emergency override: In the absence of a Head Moderator, may temporarily suspend a Junior Moderator's active action where necessary to prevent improper enforcement, with prompt notification and documentation.
+    			Supervisory Authority: Directly supervises Moderators and Junior Moderators, reviews their actions, provides field instruction, assigns frontline work, and recommends personnel action to the Head Moderator.
+
+    		HEAD MODERATOR (Dark Green) [HMOD];
+    			Last known IP: Access to the IP address associated with a player's most recent active session when necessary for an authorized investigation.
+    			IP geolocation: Access to approximate connection location derived from available network information when necessary for an authorized investigation.
+    			Slow Mode / Rate-Limit: Restrict communication frequency for individual channels, areas, or the Server where necessary to preserve order.
+    			Shadow Ban: Restrict a player's ability to communicate with the wider community while preserving the player's ordinary view of their own activity where supported.
+    			Temporary Suspension: Maximum duration extended to 14 days.
+    			Override authority: May review, reverse, or correct routine enforcement actions of subordinate moderation personnel within the assigned command.
+    			Unit Command Authority: Serves as the officer-in-charge of an assigned Moderation unit, shift, area, or specialized moderation function; directs the deployment of Senior Moderators, Moderators, and Junior Moderators and assumes command during major moderation incidents.
+
+    		ADMINISTRATOR (Light Red) [ADMIN];
+    			timeset: Alter the operational Server time where necessary for an authorized administrative function.
+    			weatherset: Alter environmental conditions where necessary for an authorized administrative function.
+    			whitelist: Grant a player or approved group access to a restricted Server environment within the Administrator's command.
+    			unwhitelist: Revoke such access within the Administrator's command.
+    			Temporary Suspension: Maximum duration extended to 365 days.
+    			setrank: Appoint, promote, demote, suspend, or remove Moderation personnel within the Administrator's authorized command.
+    			announce/broadcast/servermsg: Issue official administrative communications within the assigned command.
+    			Division Command Authority: Commands an assigned Server division, area, instance, Game mode, or other major operational function and directs its personnel, administrative resources, incidents, investigations, and compliance.
+
+    		SENIOR ADMINISTRATOR (Red) [SADMIN];
+    			Expanded Personnel Authority: May exercise the personnel-management authority of an Administrator over Administrators and subordinate staff when expressly assigned such authority.
+    			Expanded Command Authority: May coordinate multiple Administrator commands, Server areas, instances, or major operational functions and may assume temporary command over subordinate administrative units.
+    			Administrative Review Authority: May inspect subordinate administrative operations, reports, investigations, personnel actions, and disciplinary decisions and require corrective action where necessary.
+    			Cross-Command Authority: May coordinate resources and enforcement activity across multiple administrative jurisdictions when a matter exceeds the authority of a single Administrator.
+    			Limitation: Shall not independently issue permanent Account Bans, IP Bans, or equivalent highest-level permanent restrictions.
+
+    		HEAD ADMINISTRATOR (Dark Red) [HADMIN];
+    			ban: Permanently restrict or lock a player account from the Server, subject to the Server Statute and required documentation.
+    			unban: Reverse a permanent account restriction where authorized.
+    			ipban: Permanently restrict an IP address or IP range from accessing the Server or associated systems where technically supported.
+    			unipban: Remove or modify an IP restriction where authorized.
+    			Administrative Command Authority: Commands the Administration Division, including major investigations, internal affairs, administrative compliance, and subordinate administrative units.
+    			Major Incident Authority: May assume command of incidents or investigations crossing multiple administrative jurisdictions.
+    			Advanced Investigative Authority: May access restricted audit, connection, enforcement, and other protected records when necessary for an authorized investigation.
+
+    		INTENDANT (Gold) [INTD];
+    			PM content: Ability to read the full text of private messages exchanged between users where technically available and required for an authorized audit, investigation, security review, or disciplinary proceeding.
+    			Global Operational Authority: May coordinate and direct all subordinate Server divisions, administrative commands, and moderation units.
+    			Personnel Command Authority: May exercise appointment, promotion, demotion, reassignment, suspension, and removal authority over subordinate staff consistent with the Superintendent's delegation.
+    			Emergency Command Authority: May implement temporary Server-wide operational measures, including emergency access restrictions, communication restrictions, lockdowns, or mass disconnects, when necessary to preserve Server integrity or community safety.
+    			Appellate Authority: May review and modify subordinate disciplinary decisions within the authority retained by the Intendant.
+    			Limitation: Permanent Account Bans, IP Bans, Hardware/Device Bans, and equivalent highest-level permanent restrictions remain reserved to the Superintendent unless expressly delegated by superior authority.
+
+    		OPERATOR (Orange) [OP];
+    			Technical Authority: May exercise non-enforcement commands necessary for infrastructure management, maintenance, diagnostics, testing, security, or continuity of the Server.
+    			Technical Scope: This authority may include Server configuration, environmental controls, player-state manipulation for testing, movement and protection functions for technical work, item/resource spawning for diagnostics, and other equivalent backend functions.
+    			stop/quit/shutdown: May terminate, restart, or shut down Server infrastructure when necessary for maintenance, security, emergency response, or technical operations.
+    			op: May grant or revoke technical operator-level access where required for infrastructure administration.
+    			No Enforcement Authority: Technical access shall not confer authority to issue player punishments, conduct disciplinary investigations, manage staff personnel, or override the enforcement command hierarchy.
+
+    		SUPERINTENDENT (Deep Purple) [SPINTD];
+    			Inherits all commands and authorities of subordinate ranks without ordinary rank-based restriction and may exercise them throughout the entire Server and all linked systems, subject to the LVR Statute, the ratified Server Statute, and superior VEIN authority.
+    			Hardware / Device Ban: Permanently restrict a physical device, hardware identifier, device fingerprint, or equivalent technical identifier where supported by the applicable platform.
+    			Panel Access: Full access to the Server's highest-level administrative control panel, configuration, staff management, audit, security, and operational systems.
+    			Global Authority: May apply the highest available sanctions across linked Servers where authorized and may override or reverse subordinate actions when necessary for Server governance, security, emergency response, or continuity.
+    			Sole Highest Sanction Authority: Holds exclusive Server-level authority over permanent Account Bans, permanent IP Bans, Hardware/Device Bans, and equivalent highest-level permanent restrictions unless superior VEIN authority provides otherwise.
+
+	11. Duty System
+		Purpose and Scope
+		The Duty System codifies the mandatory separation between a staff member’s enforcement capacity (“On Duty”) and their personal participation as a regular player (“Off Duty”). It is the primary structural safeguard against the player‑staff paradox and applies uniformly across all Servers and all delegated and employee staff roles, except where expressly modified by Server‑specific rules that remain subject to Superintendent approval and must not conflict with this Section.
+
+		Duty State Definition
+		Staff shall at all times be in exactly one of two binary states:
+
+		On Duty – The staff member is actively exercising delegated authority, responding to reports, utilising admin tools, and visibly representing the Server as enforcement personnel.
+		Off Duty – The staff member is participating as a regular player with no enforcement authority, no admin tools, and no visible staff identifier, save for a passive affiliation badge where permitted.
+
+		The transition between states shall be effected exclusively through a logged toggle mechanism integrated with the Universal Ticket System (Section 6) and, where applicable, in‑game commands. Manual overrides are prohibited.
+
+		Visual Identification
+		Every On‑Duty staff member must be identifiable to the player base via a persistent visual indicator—rank tag, name colour, uniform, or other server‑standard marker. Off‑Duty staff shall display no such indicator. The specific visual implementation is at Server discretion, provided the distinction remains unambiguous and continuously visible during the duty period.
+
+		Off‑Duty Power Restriction and Emergency Use
+		Except as provided below, a staff member shall not use any admin command, privileged tool, or data‑access capability while Off Duty. A Server may define a narrow Emergency Use List of no more than five (5) commands that Off‑Duty staff may execute when witnessing immediate, catastrophic harm to the Server or its members. Any emergency invocation must be logged automatically with an "OFF‑DUTY EMERGENCY" flag, followed within five (5) minutes by a written incident record, and subject to mandatory audit within forty‑eight (48) hours by a Head Administrator or higher. Any Off‑Duty command usage outside the Emergency Use List constitutes a zero‑tolerance abuse offence and shall result in immediate suspension pending review by the Superintendent.
+		
+		Surge Status. A staff member who is Off Duty but has declared availability within the current Surge window may be recalled to On-Duty status through the Surge Protocol (Section 17). Recall to Surge does not constitute a violation of Off-Duty status; it is a voluntary or Reserve-obligated return to duty. A staff member who is recalled and accepts shall toggle On Duty through the standard logged mechanism. A staff member who is recalled and declines shall be subject to the Reserve status provisions of Section 17.6.
+
+		Conflict‑of‑Interest Recusal and Self‑Intervention Lockout
+		No staff member may handle a ticket, investigation, or disciplinary action that involves themselves, their in‑game associates, faction, clan, or any person with whom they maintain a personal relationship that could reasonably give rise to bias. Such matters shall be escalated to a disinterested peer.
+
+		Each Server shall, wherever technically achievable, implement a Self‑Intervention Lockout: a permissions rule that automatically prevents a staff member from executing admin actions on a player or ticket when the staff member’s account is flagged as associated (e.g., shared faction, land claim, friend list) with the target or reporter. Exceptions require a logged override by a Superintendent or Intendant with contemporaneous justification.
+
+		Information Firewall (Knowledge Separation)
+		Any information obtained through admin tools, private staff channels, logs, or ticket investigations while On Duty shall not be used to influence the staff member’s Off‑Duty gameplay, nor shall it be disclosed to third parties outside the staff team. This prohibition extends to metagaming, base‑location exploitation, raid timing, or any other competitive advantage. Suspected breaches shall be escalated to a Head Administrator for investigation as a staff conduct violation.
+
+		Audit‑First Trust and Logging
+		All admin actions—including but not limited to teleports, bans, mutes, inventory views, spectates, and duty‑state toggles—shall be logged to the Server’s secure, append‑only audit ledger. The Superintendent is the custodian of the ledger; regular weekly audits shall be performed by the Administration Division. Logs shall be cross‑referenced against open ticket timestamps. Discrepancies generate an automatic red flag and require resolution by a Senior Administrator or higher within seventy‑two (72) hours.
+
+		Enforcement‑Identity Anonymization
+		Where technically feasible, enforcement actions communicated to players (e.g., ticket closure messages, automated warnings, in‑game punishment notices) shall present a generic identifier such as “Mod Team #” in place of the individual staff member’s username. The real identity is accessible only to authorised staff conducting reviews and to the affected player during a formal appeal. This provision aims to reduce personal retaliation and enhance the perception of institutional impartiality.
+
+		Commander‑on‑Duty (COD) Protocol
+		Any shift during which more than one staff member is On Duty shall have a designated Commander on Duty (COD). The COD:
+
+		Holds final decision‑making authority for the shift, including all escalations and disputed actions;
+		Must remain On Duty for the duration of their designation;
+		Is visually marked with a distinct "COD" tag or equivalent;
+		Shall assume personal handling of any case involving another staff member's potential conflict of interest; and
+		Is responsible for declaring Surge levels in accordance with Section 17 and for directing the Surge response.
+		The Superintendent or Intendant shall establish MOD assignment procedures, which may rotate based on seniority, scheduling, or operational need. Where no MOD is designated, the highest-ranking On-Duty staff member present shall assume MOD responsibilities until relieved.
+
+		Off‑Duty Play Encouragement and Burnout Prevention
+		Off‑Duty play is formally recognised as essential to staff wellbeing and community connectedness. Duty‑hour tracking shall include automated alerts when any staff member exceeds twenty (20) On‑Duty hours in a rolling seven‑day period, prompting a wellness check by the Administration Division. Staff may request temporary reduction or suspension of duty shifts without penalty, subject to Superintendent or Intendant approval, and such requests shall not affect promotion eligibility.
+
+		Technical Implementation Standards
+		The duty toggle shall be integrated with the Universal Action API (Section 6.1.3) and the Staff Profile duty‑status field. Game Adapters shall enforce the Off‑Duty restriction at the command‑execution level, denying any admin action unless the staff member is On Duty and the action is authorised. The duty status must synchronise in real time with the Universal Ticket System and the Discord duty‑role (if used) to ensure that only On‑Duty staff receive report notifications and ticket assignments.
+
+		Relationship to Shift Requirements
+		On‑Duty hours recorded by the Duty System are the sole measure for compliance with the shift minimums set out in Section 13. Time spent in Off‑Duty status, regardless of in‑game presence, does not count toward those requirements. Staff who fail to maintain the prescribed On‑Duty minimums without approved adjustment are subject to the disciplinary processes of their Server. The Duty System logs shall be the authoritative record for overtime calculations, shift coverage audits, and fatigue‑mitigation compliance.
+
+	12. Shift Requirements
+		Shift minimum on-duty hour requirements are set per rank and shift assignments are given in one of three blocks per week, Day (0700–1500), Afternoon (1500–2300) and Night Shift (2300–0700).
+
+		Per Week;
+			Junior Moderators: 20 Hours
+			Moderators: 18 Hours
+			Senior Moderators: 16 Hours
+			Head Moderator 14 Hours
+			Administrators: 12 Hours
+			Senior Administrators: 10 Hours
+			Head Administrator: 8 Hours
+			Intendant: 6 Hours
+			Superintendant: 4 Hours
+
+		Administrators are responsible for scheduling their subordinates shifts, and the Intendant likewise.
+
+		When an Administrator or Intendant builds or manages a schedule, they are bound by four operational guardrails:
+			Minimum Staffing (The Red Line). The Red Line is the absolute baseline number of On-Duty staff required per Server, sector, or shift block to handle reports and maintain order. It is set by the Superintendent in the Server configuration and is visible to all staff. If a shift falls below the Red Line, the Manager on Duty shall invoke the Surge Protocol (Section 17). The Surge Protocol replaces the concept of "mandatory overtime" or "forcing." Staff who hold Reserve status (Section 17.6) accept a standing covenant that they may be called to duty when the Red Line is breached, within their declared availability windows. Staff who do not hold Reserve status may volunteer for Surge but are never obligated to respond.
+			The Bid System (Seniority). A seniority-based system. Twice annually, staff bid on their shifts and vacation blocks. The most senior staff take the most desirable shifts; junior staff are assigned to graveyard and split days off. Surge credits and Reserve status (Section 17) count as seniority points for bidding purposes.
+			Fatigue Mitigation. Strict limits, including a minimum of eight to ten hours of rest between shifts and a cap on total consecutive work hours (typically twenty-four hours), to prevent critical decision-making impairment. Surge duty hours count toward fatigue caps. No staff member may be recalled to Surge within the mandatory rest period following a shift.
+			The Court and Training Interruption. A staff member's schedule does not end on the Server. A graveyard staff member who issues a ban at 03:00 may be summoned to appear before higher-ups at 10:00 the same day. Administrators and Intendants must track these "held over" hours, which generate unplanned overtime and disrupt sleep cycles. Held-over hours count toward Surge credit and may be offset against future On-Duty requirements at the Superintendent's discretion.
+
+		Shift Blueprints
+			Servers generally choose one of three standard structural frameworks to achieve 24/7/365 coverage:
+
+			1. 8-Hour Shifts
+				Common Rotation Pattern: 5 days on, 2 days off (either fixed days or rotating blocks).
+				Core Advantages: It provides a highly predictable daily routine for Staff. From a management perspective, if a vacancy occurs, it is easy to cover by splitting the vacant shift into two 4-hour overtime blocks offered to the incoming and outgoing shifts.
+				Major Disadvantages: Staff get fewer consecutive days off per year, face higher commuting overhead, and the staff must manage the logistical friction of three separate shift handovers every day.
+
+			2. 10-Hour Shifts
+				Common Rotation Pattern: 4 days on, 3 days off.
+				Core Advantages: This model gives Staff 52 extra days off per year, significantly boosting morale and recovery time. It also features a built-in 6-hour daily shift overlap. Administrators/Intendants typically align these overlapping hours with a server's historical peak crime windows (usually 4:00 PM to 10:00 PM), effectively doubling street presence during high-demand hours without paying premium overtime rates.
+				Major Disadvantages: It requires a larger overall headcount—typically 5 or 6 distinct squads—to maintain baseline 24/7 coverage across the week, making it difficult for smaller servers to implement.
+
+			3. 12-Hour Shifts
+				Common Rotation Pattern: 2 days on, 2 days off, 3 days on, 2 days off. This creates a repeating 14-day cycle.
+				Core Advantages: It only requires 4 squads to cover the entire server around the clock. It guarantees Staff a 3-day weekend every other week and ensures exceptional continuity on the server, as the same Staff handle an area for the entire day or night.
+				Major Disadvantages: Severe mental and physical exhaustion sets in by hour 11 or 12. Additionally, late-shift calls, late reports, or mandatory morning court appearances can easily push a staff member into an unsafe 14 to 16-hour workday.
+
+		Regardless of framework, the Server shall maintain a Reserve Roster (Section 17.6) consisting of staff who have signed the Reserve Covenant. The Reserve Roster exists to fill gaps when the Red Line is breached, whether due to planned absence, illness, unexpected volume, or emergency. The Reserve Roster is not a substitute for adequate baseline staffing; it is an emergency and surge mechanism. When calculating baseline compliance, the Administrator or Intendant multiplies the target minimum staffing per shift by the number of active squads. If the actual available headcount falls below the required number, the scheduling system flags a deficit. The Manager on Duty shall then invoke the Surge Protocol in ascending order: Volunteer Call first, then Reserve Call, then Draft (Section 17).
+
+
+	13. Decoration System
+		Head Admin can recommend a staff member to receive a decoration VIA the Intendant or Superintendent. This applies to all public staff profiles.
+
+		Medal of Honor [🎖️]: For staff who single-handedly (or with minimal support) prevented a catastrophic community collapse—such as stopping a massive coordinated raid/troll invasion that could have destroyed server reputation or led to mass bans/exodus, identifying and neutralizing a major exploit/cheat wave that affected thousands, or handling an extreme crisis like real-world threats/doxxing while maintaining composure and following protocols. Often involves working extreme overtime, coordinating with developers/platform staff, or making tough calls under intense scrutiny.
+		Staff Cross [⛨]: For extraordinary heroism and sustained leadership during prolonged, high-intensity moderation operations that span multiple days or weeks. Awarded for actions such as orchestrating large-scale anti-cheat or anti-harassment campaigns across servers/platforms, coordinating cross-team responses to organized toxicity waves or exploit abuses that threaten thousands of users, or maintaining order during major community crises (e.g., game-wide controversies, launch-day chaos, or viral drama events) where standard procedures were insufficient, requiring exceptional judgment, team coordination under pressure, and results that demonstrably stabilized or saved the community over extended moderation periods, often at the cost of personal time and well-being.
+		Merit Star [🌟]: For gallantry in direct action against significant community threats. Given for standout bravery and decisive performance in high-stakes confrontations, such as rapidly identifying and dismantling sophisticated trolling rings, cheating networks, or targeted harassment groups; cool-headed handling of volatile in-game or chat incidents that could have escalated into broader harm; or exposing and neutralizing influential bad actors (streamers, clans, or organized groups) while gathering robust evidence and minimizing collateral damage. This award highlights composure and effectiveness “under fire” in fast-moving digital battles where the moderator’s individual initiative turns the tide in critical moments without necessarily reaching full catastrophic scale.
+		Medal of Valor [🥇]: For exceptional courage in high-pressure, direct confrontations—e.g., de-escalating or permanently banning highly abusive players (including influencers or groups) who retaliate with harassment campaigns, handling swatting threats or targeted abuse, or leading rapid response to hate raids while protecting vulnerable users (new players, minors). Requires quick thinking, evidence gathering under fire, and personal resilience.
+		Courage Star [⭐]: For heroic or meritorious achievement and service in active moderation "combat zones" — high-traffic periods, tournaments, events, or ongoing toxic environments. The base award recognizes strong performance in challenging conditions (e.g., managing heavy report queues during peak hours, enforcing rules fairly during massive player influxes, or contributing to successful event moderation).
+		Medal of Commendation [🥈]: For consistent, high-quality contributions over time—such as mentoring new mods, improving moderation tools/workflows, high-volume fair enforcement, organizing positive community events amid toxicity, or data-driven improvements. Recognizes reliability rather than one-off heroics.
+
+	14. Time System
+		Purpose and Scope
+			This Section governs the accrual, request, approval, utilisation, and recordation of staff leave across all Servers. It establishes two distinct leave categories—Personal Time Off (“PTO”) and Voluntary Time Off (“VTO”)—and integrates them with the Duty System (Section 12), Shift Requirements (Section 13), and the Universal Ticket System (Section 6). The provisions herein are network‑wide and binding upon all staff ranks; Superintendents may impose additional, more generous entitlements by Server statute, but may not reduce or eliminate the minimum rights set forth below.
+
+		Definitions
+			Personal Time Off (PTO): Earned, bankable leave hours that excuse a staff member from part or all of their weekly On‑Duty minimum without penalty. PTO is the primary mechanism for planned absences, illness, personal needs, and burnout prevention. It constitutes an entitlement accruing through continued service and shall not be unreasonably withheld.
+			Voluntary Time Off (VTO): Real‑time, shift‑level excusal initiated by management when Server concurrent player count falls below a defined low‑activity threshold. VTO allows staff to cease On‑Duty status early or to forgo an upcoming shift block without debiting PTO. VTO is a scheduling‑efficiency tool and a burnout buffer; it is non‑punitive and shall not be used as a disciplinary instrument. VTO shall not be declared during an active Surge unless the Surge has been resolved and the Red Line is restored.
+			Protected Wellness Leave (PWL): A non‑PTO, non‑VTO status invoked under the burnout‑prevention provisions of Section 12.10 and subsection 15.9 herein, during which a staff member’s weekly On‑Duty requirement is reduced to zero for a defined period without loss of accrued PTO.
+
+		PTO Accrual and Caps
+			Accrual Rate and Eligibility
+				All staff members holding an active, non‑suspended appointment—from Player Moderator through Superintendent—shall accrue PTO at a uniform rate of three (3) hours per calendar week. Accrual is credited automatically at 00:00 UTC each Monday. Staff under formal suspension (whether strike‑related or investigative) shall not accrue PTO during the period of suspension; accrual resumes immediately upon reinstatement to active status. Weeks during which a staff member uses PTO or VTO shall still count toward PTO accrual.
+
+			Maximum Balance and Forfeiture
+				The maximum PTO balance that may be held at any time is one hundred twenty (120) hours. Any hours accrued in excess of this cap shall be forfeited at the moment of crediting. Staff are encouraged to utilise PTO regularly in furtherance of the burnout‑prevention objectives of Section 12.10.
+
+			Startup Balance
+				Newly appointed Junior Moderators begin service with a PTO balance of zero (0) hours. A two‑week waiting period from the date of appointment shall apply before PTO requests may be submitted, save for genuine emergencies (see subsection 15.5.3). Newly promoted Moderators begin service with a PTO balance of sixty (60) hours.
+
+		PTO Usage and Shift‑Requirement Reduction
+			PTO is applied as a reduction of the weekly On‑Duty minimum prescribed by Section 13. When a PTO request is approved for a given calendar week, the staff member’s target On‑Duty hours for that week are decreased by the number of PTO hours approved. Example: A Moderator (weekly minimum 18 hours) who is approved for four (4) hours of PTO shall have a reduced obligation of fourteen (14) hours for that week. Partial‑shift PTO is permitted in minimum increments of one (1) hour. PTO cannot be used to offset hours already missed without prior approval, except as provided under emergency leave (subsection 15.5.3).
+
+			Surge Credits. On-Duty hours performed during an active Surge (Section 17) shall be credited at one and one-half times (1.5x) the ordinary rate for the purpose of weekly On-Duty compliance. Surge hours also generate Surge Points, which are recorded on the Staff Profile and may be redeemed for priority shift bidding, PTO grants, decoration recommendations, or other recognition as determined by the Superintendent. Surge Points are non-transferable and expire only upon separation from the Server.
+
+		Request and Approval Workflow
+			Submission
+				PTO requests shall be submitted via the web dashboard or Discord bot integrated with the Universal Ticket System, using the command `/pto request <date> <start_time> <duration>`. The system shall display the requestor’s current PTO balance, the projected weekly‑requirement reduction, and any apparent scheduling conflicts.
+
+			Advance Notice Requirements
+				Planned PTO: minimum forty‑eight (48) hours’ notice prior to the start of the affected shift block.
+				Short‑notice PTO (including sick leave): may be submitted on the day of the shift. Approval is at the discretion of the immediate approving supervisor. A denial shall be accompanied by a written reason; the absence shall be recorded as unexcused if the supervisor determines the justification insufficient.
+				Emergency PTO: in the event of a genuine real‑life crisis, the advance‑notice requirement is waived. The staff member must notify the Commander on Duty (Section 12.9) or a higher authority at the earliest practicable opportunity. Emergency PTO requests shall be liberally granted. Falsification of an emergency is a zero‑tolerance integrity violation subject to the Strike Policy (Section 10).
+
+			Approval Authority
+				PTO requests shall be routed for approval according to the reporting line established in Section 8, as follows:
+				Player Moderator and Junior Moderator: Head Moderator or higher.
+				Moderator, Senior Moderator, Head Moderator: Administrator or Head Administrator.
+				Administrator, Senior Administrator, Head Administrator: Intendant or Superintendent.
+				Intendant: Superintendent.
+				Superintendent: self‑approval, logged and visible to the VEIN Administrative Cabinet for retrospective audit.
+				An approval shall debit the staff member’s PTO balance immediately and recalculate the weekly shift requirement. Denials shall state the grounds in writing and are subject to escalation one level up the chain.
+
+		VTO Protocol
+			Trigger Thresholds
+				Each Server shall maintain a configurable VTO player‑count threshold, set by the Superintendent, representing the minimum concurrent player count below which VTO may be declared. The default network‑wide threshold is fifteen (15) concurrent players. The Manager on Duty may also call VTO when the active ticket queue is empty, no scheduled Server event is in progress, and no Surge is active. VTO shall not be used to avoid a Surge or to artificially reduce staffing below the Red Line.
+
+			Declaration and Volunteer Selection
+				The Commander on Duty shall announce VTO availability in the On‑Duty staff communication channel. Staff volunteer for VTO; if volunteers exceed the number that can be released without breaching the Minimum Staffing Red Line (Section 13), selection shall proceed in reverse‑seniority order—junior staff are released first. This protocol ensures equitable distribution of unscheduled leave and prevents senior staff from disproportionately avoiding less desirable shifts.
+
+			Effect on Shift Obligations
+				Upon acceptance, the staff member’s duty status is toggled to Off Duty with a logged “VTO” flag. The hours that would have been worked during the VTO period are treated as fulfilled for the purpose of the weekly On‑Duty minimum. Specifically, the Duty System shall record a VTO credit equal to the remaining scheduled shift duration (or the accepted block), which shall be added to the staff member’s effective On‑Duty total for compliance calculation.
+
+			Abuse Prevention
+				Staff are prohibited from artificially depressing player count to manufacture VTO eligibility. The Administration Division shall conduct quarterly audits of VTO frequency and timing; anomalous patterns shall be investigated as potential conduct violations.
+
+		Integration with Duty and Ticket Systems
+			Staff Profile Extensions
+				The Staff Profile entity (Section 6.1.2) shall be extended with the following fields:
+				pto_balance_hours (decimal, non‑negative, current balance);
+				pto_used_lifetime (decimal, aggregate);
+				vto_shifts_taken (integer);
+				pwl_active (boolean, indicating current Protected Wellness Leave status).
+
+			Staff Action Log
+				The append‑only Staff Action Log shall record all time‑off events with the following action types:
+				pto_request, pto_approved, pto_denied, pto_cancelled;
+				vto_offered, vto_granted;
+				pwl_activated, pwl_terminated.
+				Each entry captures staff ID, timestamp, duration, approving/declaring authority, and associated ticket or request ID.
+
+			Compliance Calculation
+				The weekly compliance dashboard shall display three columns: Actual On‑Duty Hours, PTO Credits, and VTO Credits. The Effective Total (sum of these three columns) is measured against the rank‑specific weekly minimum. Only hours with logged PTO/VTO/PWL records shall reduce the obligation; unexcused absences generate a shift‑violation flag.
+
+		Overdraft, No‑Show, and Discipline
+			PTO Overdraft (Advance)
+				The system shall prevent submission of a PTO request exceeding the available balance. However, an Intendant or Superintendent may manually approve a PTO advance of up to eight (8) hours, placing the staff member’s balance into a negative state. Negative balances must be repaid from future accruals before any further PTO may be used.
+
+			Unexcused Absences
+				A shift missed without approved PTO, VTO, or emergency leave shall be recorded as a shift violation. Three (3) shift violations within a rolling ninety (90)-day period shall automatically trigger a First‑Strike verbal warning under the Strike Policy (Section 10). Repeated unexcused absences beyond the strike system shall lead to removal.
+
+			PTO/VTO Fraud
+				Fabrication of emergencies, collusion to trigger VTO, or deliberate misrepresentation to obtain leave constitutes a severe integrity violation and may result in immediate suspension or termination, bypassing the graduated strike system.
+
+			Surge No‑Show
+				A staff member who holds Reserve status and fails to respond to a Reserve Call or Draft within their declared availability window without a valid excuse shall receive one Reserve Point of Infraction. Three Reserve Infractions within a rolling ninety (90) day period shall result in loss of Reserve status and a review by the Superintendent. Loss of Reserve status is not a strike under Section 7 and does not constitute termination; it is a reclassification of the staff member's availability covenant.
+
+		Protected Wellness Leave and Purple Heart Provisions
+			Wellness‑Leave Recommendation
+				When the automated wellness check required by Section 12.10 is triggered (twenty (20) On‑Duty hours in a rolling seven‑day period), the Administration Division may recommend that a staff member be placed on Protected Wellness Leave (PWL) for a period not exceeding fourteen (14) calendar days. Upon activation of PWL, the staff member’s weekly On‑Duty requirement is set to zero (0); no PTO is debited. PWL status is recorded solely as a wellness flag and is excluded from standard performance analytics.
+
+			Return‑to‑Duty Clearance
+				Before resuming enforcement duties following PWL, the staff member must be cleared by the Head Administrator or Intendant. Clearance shall be based on a brief wellness check, not on punitive evaluation.
+
+			Purple Heart PTO Grant
+				A staff member awarded the Purple Heart decoration (Section 14) may, at the Superintendent’s discretion, receive a one‑time grant of up to forty (40) hours of PTO added to their balance, in recognition of significant personal harm or burnout incurred in the line of duty.
+
+		Interaction with Shift Bidding and Scheduling
+			PTO requests for periods that coincide with an upcoming semi‑annual shift bid window may be submitted before the bid closes; if approved, the affected time block is removed from the staff member’s availability during bidding. Post‑bid PTO approvals shall generate a scheduling gap; the responsible Administrator or Intendant shall fill the gap through voluntary overtime or mandatory draft in accordance with Section 13. VTO shall have no advance scheduling impact; it only modifies the current shift block in real time.
+
+		Server‑Configurable Parameters
+			The following parameters may be adjusted per Server by the Superintendent, subject to the stated bounds, and shall be logged in the Server configuration audit trail:
+
+			Parameter                  | Network Default | Permitted Range
+			vto_player_threshold      | 15              | 5 – 50
+			pto_weekly_accrual        | 3 hours         | 3 – 6 hours
+			pto_cap                   | 120 hours       | 80 – 200 hours
+			pto_advance_notice_hours  | 48              | 24 – 72
+			max_pto_advance_hours     | 8               | 0 – 16
+
+			Any deviation from network defaults must be justified in writing and is subject to review by the VEIN Administrative Cabinet.
+
+		Network‑Wide Uniformity
+			Except for the configurable parameters listed in subsection 15.11, the provisions of this Section 15 shall apply identically on all Servers and shall prevail over any conflicting Server statute. No Server may eliminate PTO accrual, reduce the accrual rate below three (3) hours per week, or abolish VTO. The Superintendent retains authority to grant additional leave entitlements, provided such entitlements are codified in that Server’s written policies and do not contravene the minimum standards herein.
+
+	15. Moderation Academy
+		Every uncertified applicant accepted for appointment to the Moderation Division shall be enrolled in the LVR Moderation Academy and appointed as a Junior Moderator for training purposes. The Academy shall constitute the mandatory training and probationary pipeline for appointment to Moderator and shall require ninety-six (96) credited training hours, divided into three (3) equal phases of thirty-two (32) hours each. Academy hours shall be recorded through the Duty System and shall count toward the applicable On-Duty requirement.
+		15.1. Phase I — Foundational Training
+		The Junior Moderator shall complete thirty-two (32) hours of foundational instruction in the applicable Server curriculum, including server rules, active moderation, incident and player investigations, chat and voice enforcement, exploit and crash investigations, moderation reports, staff communications, user-support procedures, account and permission management, conflict de-escalation, automated moderation tools, platform security, moderator readiness, and community relations. The Phase shall conclude with the Junior Moderator successfully completing the Server’s digital Moderation Examination.
+
+		15.2. Phase II — Universal Certification
+		Upon successful completion of Phase I, the Junior Moderator shall complete thirty-two (32) hours of LVR’s Universal Staffing Curriculum and shall sit for the Universal Moderator Certification Examination (UMCE). The UMCE shall consist of sixty (60) questions, of which fifty (50) shall be scored. A minimum score of forty (40) correct answers, constituting eighty percent (80%), shall be required for passage. The Junior Moderator shall receive no more than three (3) attempts. Successful passage shall confer Universal Moderator Certification and eligibility for lateral transfer consideration among LVR Servers, but shall not, by itself, confer Moderator rank.
+
+		15.3. Phase III — Field Training
+		Upon successful completion of Phase II, the Junior Moderator shall complete thirty-two (32) hours of field training, consisting of sixteen (16) hours under the direct supervision of a designated Moderator or higher-ranking member of the Moderation Division, followed by sixteen (16) hours of solo field duty under remote supervisory oversight. During solo field duty, the Junior Moderator shall remain subject to all limitations applicable to the Junior Moderator rank and shall be evaluated for competent enforcement, documentation, evidence handling, judgment, communication, de-escalation, and proper escalation of matters beyond their authority.
+
+		15.4. Completion and Appointment
+		A Junior Moderator who successfully completes all ninety-six (96) Academy hours and all examinations and field-training requirements shall have the probationary period terminated and shall be appointed as a Moderator. Failure to satisfy a required examination or field-training standard shall prevent advancement until the requirement is successfully completed or the Junior Moderator is otherwise removed or reassigned pursuant to applicable authority.
+
+	16. Change of Watch
+	    The Server shall maintain an orderly system of shift commencement, transition, relief, and conclusion to ensure continuous staff coverage, accountability, and uninterrupted administration across all Games, Servers, instances, and associated community platforms. No staff member shall abandon an assigned duty, active incident, or pending responsibility solely because the scheduled shift has ended where such matter has not been properly transferred or otherwise relieved.
+
+    		16.1. Reporting and Roll Call
+    			All staff assigned to a scheduled watch shall report at the designated time and shall be present and operationally ready before assuming their assigned duties. Each watch shall begin with a roll call or equivalent digital briefing appropriate to the Server's staffing structure.
+    			Roll call shall establish personnel accountability, confirm staff readiness and availability, communicate assignments and coverage, disseminate relevant operational information, identify active incidents and pending matters from the preceding watch, communicate known Hot Spots, security concerns, scheduled events, temporary procedures, and other information necessary for the effective administration of the incoming watch.
+    			Where training, policy reminders, or procedural notices are necessary, the same may be delivered during roll call.
+
+    		16.2. Head Moderator
+    			The Head Moderator shall serve as the commanding authority for the watch and shall conduct or oversee the roll call and Change of Watch process. The Head Moderator shall ensure that adequate staffing exists, assignments are properly distributed, required information is exchanged, operational continuity is maintained, and unresolved matters are properly transferred between watches.
+    			The Head Moderator shall remain responsible for the watch throughout the Change of Watch period and may approve reasonable adjustments to assignments, coverage, reporting times, relief arrangements, or other operational requirements when necessary to maintain Server continuity.
+    			Where no Head Moderator is present, the highest-ranking Senior Moderator on duty shall perform these functions until relieved by a Head Moderator or higher authority.
+
+    		16.3. Senior Moderator
+    			The Senior Moderator shall serve as the principal watch supervisor responsible for the practical administration of roll call and shift transition. The Senior Moderator shall account for assigned personnel, confirm readiness, distribute or relay assignments, communicate active incidents and operational conditions, coordinate relief, and ensure that subordinate Moderators and Junior Moderators understand their responsibilities for the incoming watch.
+    			The Senior Moderator shall monitor subordinate personnel throughout the transition, ensure that active tickets, investigations, and assignments are either completed or transferred, and notify the Head Moderator of any staffing deficiency, unresolved matter, failure to report, or other condition capable of affecting coverage.
+
+    		16.4. Watch Briefing
+    			The outgoing watch shall provide the incoming watch with all material information necessary to continue operations without interruption. Such information shall include, where applicable:
+    				Active incidents or investigations;
+    				Pending tickets, appeals, or disciplinary matters;
+    				Recent significant enforcement actions;
+    				Known repeat offenders, organized groups, or relevant security concerns;
+    				Current Hot Spots and unusual increases in reports or violations;
+    				Outstanding staff assignments or follow-up actions;
+    				Known technical or Server conditions affecting staff operations; and
+    				Special events, temporary rules, emergency measures, or other conditions requiring continued attention.
+    			Information already preserved within the Universal Ticket System, Staff Action Log, or other authorized Server records may satisfy the documentation requirement, but the outgoing watch remains responsible for identifying matters requiring particular attention from the incoming watch.
+
+    		16.5. Change of Watch and Relief
+    			A Change of Watch shall consist of the formal transfer of operational responsibility from the outgoing watch to the incoming watch. The transfer shall occur only after the incoming staff member or supervisor has received the necessary information and accepted the applicable assignment.
+    			The expiration of a scheduled shift shall not, by itself, constitute a transfer of responsibility. A staff member assigned to an active incident, investigation, ticket, or operational duty shall remain responsible for that matter until it has been properly transferred, reassigned, or otherwise terminated by competent authority.
+    			Relief shall occur when an authorized incoming staff member assumes the assignment, a supervisor reassigns the responsibility, or the staff member is expressly released by the appropriate supervisor.
+    			No staff member shall be required to remain on duty indefinitely where relief cannot reasonably be provided; in such circumstances, the matter shall be escalated to the Head Moderator or higher authority for immediate reassignment or other continuity measures.
+
+    		16.6. Incoming Watch
+    			The incoming watch shall assume responsibility for its assigned Server functions, personnel coverage, active matters, and operational conditions upon completion of the Change of Watch.
+    			Incoming staff shall review available records and confirm any matter requiring immediate action. Failure to review or acknowledge a properly transferred matter shall not invalidate the transfer of responsibility where the required information was reasonably made available.
+
+    		16.7. End of Watch
+    			At the conclusion of a watch, staff shall complete or transfer active assignments, update required tickets and records, finalize outstanding reports, secure or surrender any temporary access or resources as directed, and report their status through the applicable duty system.
+    			A staff member shall not change to Off Duty while actively exercising Server authority unless the matter has been properly transferred or emergency circumstances make immediate cessation necessary.
+    			The Senior Moderator shall ensure subordinate personnel have properly concluded or transferred their assignments, and the Head Moderator shall ensure that the watch has been adequately relieved before permitting the watch to conclude.
+
+    		16.8. Coverage and Continuity
+    			The Server shall maintain continuous staff coverage appropriate to its size, activity, and operational requirements. Supervisors shall not permit a Change of Watch to create an avoidable period in which an assigned Server function, operational area, or critical responsibility is left without authorized coverage.
+    			Where staffing is insufficient to maintain ordinary coverage, the Head Moderator shall adjust assignments or request assistance from the Administrator or higher authority. Where the deficiency is substantial, the Administrator or higher command may establish temporary staffing arrangements, extended coverage, special watches, or other measures necessary to preserve continuity.
+
+    		16.9. Temporary and Emergency Changes
+    			The Superintendent, Intendant, Head Administrator, or other authority expressly delegated by the Server Statute may temporarily modify scheduled watch times, assignments, overlap periods, or relief arrangements in response to major events, unusual activity, staffing shortages, security incidents, technical emergencies, or other operational necessities.
+    			Any temporary alteration shall be communicated to affected personnel as soon as practicable and recorded through the appropriate Server system. Emergency modifications shall not permanently alter the Server's established staffing structure or shift policy without amendment of the applicable Server Statute.
+
+    		16.10. Shift Overlap
+    			Servers may establish scheduled overlap between outgoing and incoming watches for the purpose of conducting roll call, exchanging information, transferring active matters, and ensuring uninterrupted coverage.
+    			Where overlap is established, the outgoing and incoming personnel shall remain jointly responsible for effective transition until the incoming personnel have formally assumed their assignments and the outgoing personnel have been relieved.
+
+    		16.11. Accountability
+    			Each staff member is individually responsible for reporting as scheduled, maintaining duty status accurately, performing assigned duties, completing required handoffs, and obtaining proper relief before abandoning an assignment.
+    			The Senior Moderator is responsible for frontline personnel accountability and relief coordination within the assigned watch. The Head Moderator is responsible for overall watch continuity and command during the transition. Administrators and higher command shall address staffing failures, repeated abandonment of duty, or systemic coverage deficiencies.
+    			Failure to report, abandonment of an assigned duty without relief, deliberate failure to transfer material information, or falsification of duty or transition records shall constitute a staff conduct violation and may be subject to disciplinary action under this Article and the applicable Server Statute.
+
+	17. Surge
+		17.1. Purpose and Scope
+			This Section establishes the Surge Protocol, the Server's system for maintaining the Red Line, calling additional staff to duty when coverage is insufficient, and recognizing those who answer. The Surge Protocol replaces all prior references to "mandatory overtime," "forcing," or "drafting" in this Article. It applies to all Servers and all staff ranks. No staff member shall be required to perform unpaid overtime outside the terms of this Section. No minor shall be drafted during school hours, examination periods, or beyond the fatigue limits established in Section 12.
+
+		17.2. Surge Levels
+			The Manager on Duty shall assess coverage and declare one of four Surge levels:
+
+			Green. Coverage is at or above the Red Line. Normal operations. No Surge action required.
+			Yellow. Coverage is at the Red Line, but ticket queue is stacking, an active incident is in progress, or a scheduled event requires additional presence. The Manager on Duty may issue a Volunteer Call for extensions or additional coverage. Participation is voluntary. Volunteers receive Surge Credit.
+			Orange. Coverage has fallen below the Red Line, or an active incident exceeds the capacity of On-Duty staff. The Manager on Duty shall issue a Reserve Call. All Reserve staff within their declared availability window are notified and expected to respond. Response is obligated by the Reserve Covenant. Non-response without valid excuse generates a Reserve Infraction (Section 17.6).
+			Red. Critical under-staffing, server-threatening emergency, or sustained inability to restore the Red Line through Reserve Call. The Superintendent or Intendant may order a Draft. All Reserve staff within their declared availability window are drafted. Refusal without valid excuse results in loss of Reserve status and a review by the Superintendent. A Draft is the highest level of Surge and shall be used only when necessary to preserve Server integrity or community safety.
+
+		17.3. Declaring Surge
+			The Manager on Duty is responsible for declaring the Surge level, announcing it in the On-Duty staff channel, and logging the declaration in the Staff Action Log. The declaration shall include: the Surge level, the reason (Red Line breach, incident volume, event, emergency), the number of additional staff needed, and the expected duration. The Manager on Duty shall reassess the Surge level at regular intervals and downgrade or upgrade as conditions change.
+
+		17.4. Volunteer Call (Yellow)
+			A Volunteer Call is open to all staff, On Duty or Off Duty, who are within their declared availability window. Volunteers toggle On Duty and receive Surge Credit for the duration of their service. No staff member is obligated to respond to a Volunteer Call. The Manager on Duty shall release volunteers as soon as the Red Line is restored and the incident or volume spike has subsided.
+
+		17.5. Reserve Call (Orange)
+			A Reserve Call is issued to all staff holding Reserve status who are within their declared availability window. Reserve staff are expected to respond within fifteen (15) minutes of notification or as soon as practicable. Response is a condition of the Reserve Covenant. Reserve staff who respond toggle On Duty and receive Surge Credit. Reserve staff who cannot respond shall notify the Manager on Duty at the earliest opportunity and state the reason. Valid excuses include: school or work obligations, illness, family emergency, technical inability, or fatigue limits. Invalid excuses or failure to notify generate a Reserve Infraction.
+
+		17.6. Reserve Status and the Reserve Covenant
+			Reserve status is an optional, earned designation available to staff of Moderator rank or higher. To hold Reserve status, a staff member must sign the Reserve Covenant, a written agreement recorded in the Staff Profile that states:
+
+			The staff member's declared availability windows (days, times, time zone).
+			The staff member's acknowledgment that, within those windows, they may be called to duty by Reserve Call or Draft.
+			The staff member's acknowledgment that failure to respond without valid excuse may result in loss of Reserve status.
+			The staff member's acknowledgment that Reserve status is a privilege, not a right, and may be revoked by the Superintendent at any time.
+			Reserve status confers the following benefits:
+			Priority for shift bidding and vacation block selection.
+			Surge Points at an accelerated rate (double the ordinary rate for Draft service, 1.5x for Reserve Call service).
+			Eligibility for Surge decorations (Section 13) and Superintendent commendations.
+			A visible Reserve badge or tag on the Staff Profile and in Server mediums.
+			Consideration for promotion and lateral transfer opportunities.
+			Reserve status may be lost by: three Reserve Infractions within ninety days; voluntary withdrawal; or Superintendent revocation for cause. Loss of Reserve status does not constitute a strike, termination, or demotion. A staff member who loses Reserve status may reapply after thirty (30) days.
+
+		17.7. Draft (Red)
+			A Draft is the highest Surge level and may be ordered only by the Superintendent or Intendant. A Draft obligates all Reserve staff within their declared availability window to respond. The Draft order shall be logged, announced in all staff channels, and, where practicable, communicated directly to each Reserve member. Draft service receives double Surge Credit and double Surge Points. A staff member who fails to respond to a Draft without valid excuse shall lose Reserve status immediately and be subject to review by the Superintendent. A Draft shall not be used for routine under-staffing; it is reserved for emergencies, critical incidents, or sustained Red Line breaches that cannot be resolved through Reserve Call.
+
+		17.8. Surge Credit and Surge Points
+			On-Duty hours performed during a declared Surge are credited as follows:
+			Volunteer Call (Yellow): 1.25x ordinary credit, 1.0x Surge Points.
+			Reserve Call (Orange): 1.5x ordinary credit, 1.5x Surge Points.
+			Draft (Red): 2.0x ordinary credit, 2.0x Surge Points.
+			Surge Credit counts toward the weekly On-Duty minimum. Surge Points are recorded on the Staff Profile, may be redeemed for PTO grants, priority bidding, decoration recommendations, or other recognition as determined by the Superintendent, and are forfeited upon separation from the Server. Surge Credit and Surge Points are logged automatically by the Duty System.
+
+		17.9. Availability Windows
+			Every staff member who holds Reserve status shall declare availability windows in the Staff Profile. Windows are set by the staff member, subject to Superintendent approval, and may be updated with fourteen (14) days' notice. The Superintendent may establish minimum availability requirements for Reserve status, but shall not require availability during school hours for staff under eighteen (18), during examination periods declared by the staff member's educational institution, or beyond the fatigue limits of Section 12. A staff member may temporarily suspend their Reserve status for a defined period, with Superintendent approval, without penalty. Temporary suspension does not count as a Reserve Infraction.
+
+		17.10. Surge Logging and Audit
+			All Surge declarations, Volunteer Calls, Reserve Calls, Drafts, responses, non-responses, and Surge Credit awards shall be logged in the Staff Action Log and the Duty System. The Administration Division shall audit Surge activity quarterly and report to the Superintendent. Anomalous patterns—such as repeated Drafts for routine under-staffing, discriminatory targeting of individual staff for Reserve Call, or misuse of Surge to avoid VTO—shall be investigated as potential conduct violations.
+
+		17.11. Relationship to Fatigue Mitigation and Wellness
+			Surge duty is subject to the fatigue mitigation rules of Section 12. No staff member may be recalled to Surge within the mandatory rest period following a shift. No staff member may exceed the consecutive-hour cap through Surge without Superintendent approval, which shall be granted only in extraordinary circumstances and logged. Surge activity shall be included in the wellness check triggered by Section 11.10 (twenty On-Duty hours in a rolling seven-day period). A staff member who has been placed on Protected Wellness Leave (Section 14.9) shall not be subject to Reserve Call or Draft during the PWL period.
+
+		17.12. Relationship to Shift Bidding and Scheduling
+			Reserve status and Surge Credits count as seniority points for shift bidding. A staff member who has been drafted during a bid period may request priority consideration for their preferred shift in the subsequent bid. The Administrator or Intendant shall fill scheduling gaps created by PTO approvals through Volunteer Call, Reserve Call, or Draft in accordance with this Section. VTO shall not be declared during an active Surge.
+
+		17.13. Surge Decorations
+			Surge service may be recognized through the Decoration System (Section 13). The Superintendent may establish a Surge Service Ribbon or equivalent decoration for staff who have answered a minimum number of Reserve Calls or Drafts, or who have demonstrated exceptional commitment during a declared Surge. Surge decorations are recorded on the public Staff Profile and count toward promotion consideration.
+
+		17.14. Prohibited Conduct
+			The following are prohibited and subject to the Strike Policy (Section 7):
+
+			Falsifying availability windows to avoid Reserve Call or Draft.
+			Declaring a Surge without reasonable basis in order to generate Surge Credits or Points.
+			Failing to respond to a Draft without valid excuse.
+			Discriminating in the issuance of Reserve Calls or Drafts on the basis of personal relationship, faction affiliation, or bias.
+			Retaliating against a staff member for declining a Volunteer Call or for exercising a valid excuse.
+			Artificially depressing player count or ticket volume to avoid a Surge declaration.
+
+		17.15. Network‑Wide Uniformity
+			The Surge Protocol is a network‑wide standard. No Server may eliminate the Surge Protocol, reduce Surge Credit below the minimums established herein, or impose a draft obligation on staff who do not hold Reserve status. Superintendents may establish additional Surge incentives, decorations, or recognition programs, provided they do not conflict with this Section. The VEIN Administrative Cabinet shall review Surge activity annually and may adjust network defaults by ratification.
+
+	18. Meetings
+		To be written.

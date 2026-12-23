@@ -38,6 +38,7 @@ final class FightTalk {
 
     /** One of a crew drops: whoever of theirs saw it calls it, by name if they knew them. */
     private void fell(Npc down) {
+        if (g.city.raids.on(down)) return;   // the team does its own shouting
         Npc saw = null; float best = 18;
         for (Npc o : g.npcs) if (o != down && o.alive && o.loaded && !g.city.recovery.isDowned(o) && Squads.allied(o, down) && o.distTo(down) < best && g.ai.canSee(o, down)) { saw = o; best = o.distTo(down); }
         if (saw != null && g.ai.brain.tactics.squads().boss(down) && quiet(saw, 0)) g.ai.say(saw, "They got the boss!");

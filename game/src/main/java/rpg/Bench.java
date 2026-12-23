@@ -80,7 +80,7 @@ final class Bench {
                 StringBuilder b = new StringBuilder();
                 int n = 0;
                 for (StackTraceElement e : st) {
-                    if (!e.getClassName().startsWith("rpg.") && n == 0) continue;
+                    if (!e.getClassName().startsWith("rpg.") && !e.getClassName().startsWith("dark.") && n == 0) continue;
                     b.append(e.getClassName().replace("rpg.", "")).append('.').append(e.getMethodName()).append(':').append(e.getLineNumber()).append(" < ");
                     if (++n == 4) break;
                 }
@@ -161,6 +161,11 @@ final class Bench {
             g.controller.in.forward = 0; g.controller.in.sprint = false;
         }
         report("ALL", all.toArray(new double[0][]));
+        // Hoodie: a slow run on a busy PC isn't a slow game. What we used ourselves, start to finish, against what the PC did
+        if (java.lang.management.ManagementFactory.getOperatingSystemMXBean() instanceof com.sun.management.OperatingSystemMXBean os) {
+            double up = java.lang.management.ManagementFactory.getRuntimeMXBean().getUptime() / 1000.0, own = os.getProcessCpuTime() / 1e9 / Runtime.getRuntime().availableProcessors() / up * 100;
+            System.out.printf("[PC] the game itself took %.0f%% of the processor over %.0f s%n", own, up);
+        }
         Runtime rt = Runtime.getRuntime();
         System.out.printf("java heap: %.0f MB used of %.0f MB; gc: %s%n", (rt.totalMemory() - rt.freeMemory()) / 1048576.0, rt.totalMemory() / 1048576.0, gcLine());
         return 0;

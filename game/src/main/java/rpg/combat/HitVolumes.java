@@ -20,7 +20,7 @@ public final class HitVolumes {
     static float[] pose(Rpg g, Actor actor) {
         if (actor.ragdoll != 0 && g.lastBodies != null) {
             var body = g.lastBodies.ragdoll(actor.ragdoll);
-            return body == null ? null : body.p;
+            if (body != null) return body.p;      // only just handed over: he's still where he was drawn a moment ago
         }
         if (actor.posePts == null || actor.poseReset || g.time-actor.poseAt >= 0.2) return null;
         if (!Float.isFinite(actor.poseX)) return actor.posePts;
@@ -90,6 +90,10 @@ public final class HitVolumes {
         return posed;
     }
 
+    private static final int[][] LIMB = {{RD_L_SHOULDER, RD_L_ELBOW, RD_L_WRIST}, {RD_R_SHOULDER, RD_R_ELBOW, RD_R_WRIST}, {RD_L_HIP, RD_L_KNEE, RD_L_ANKLE}, {RD_R_HIP, RD_R_KNEE, RD_R_ANKLE}};
+    /** The joints of the limb that was hit, or null: a leg shot's felt in the leg, however near the hips it went in. */
+    static int[] joints(Gore.Part p) { return p == null ? null : switch (p) { case ARM_L -> LIMB[0]; case ARM_R -> LIMB[1]; case LEG_L -> LIMB[2]; case LEG_R -> LIMB[3]; default -> null; }; }
+
     static Gore.Part part(Rpg g, Actor actor, float x, float y, float z) {
         float[] points = pose(g, actor);
         if (points == null || actor instanceof rpg.animal.Animal) return null;
@@ -106,7 +110,9 @@ public final class HitVolumes {
             float length = ux * ux + uy * uy + uz * uz;
             float t = Math.max(0, Math.min(1, ((x - points[a]) * ux + (y - points[a + 1]) * uy + (z - points[a + 2]) * uz) / Math.max(1e-8f, length)));
             dx = x - points[a] - ux * t; dy = y - points[a + 1] - uy * t; dz = z - points[a + 2] - uz * t;
-            float distance = (float) Math.sqrt(dx * dx + dy * dy + dz * dz) - (i < 2 ? 3.6f : 2) * Body.PX * k;
+            // Jon: the trunk stops at the pelvis. Rounded off like the end of a sausage it hung a hand down between the legs, and every
+            // round high in the thigh was a gut shot
+            float distance = (float) Math.sqrt(dx * dx + dy * dy + dz * dz) - (i == 0 && t >= 1 ? 1.2f : i < 2 ? 3.6f : 2) * Body.PX * k;
             if (distance < nearest) { nearest = distance; part = PARTS[i]; }
         }
         return part;

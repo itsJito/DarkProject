@@ -1,5 +1,6 @@
 {
   "build": "0.0.2.1",
+  "version": "3.1",
   "author": "Shadow",
   "source_step_m": 5,
   "spacing_m": 1,
@@ -10,18 +11,18 @@
     -1792.5
   ],
   "quantization_m": 0.01,
-  "bytes": 51151627,
+  "bytes": 49559195,
   "peak_ENH_m": [
     -102.5,
     502.5,
     480.0
   ],
   "terrain_degrees_percentiles": {
-    "50": 12.21,
-    "90": 41.046,
-    "95": 51.537,
-    "99": 65.875,
+    "50": 9.147,
+    "90": 40.652,
+    "95": 52.22,
+    "99": 66.434,
     "100": 83.366
   },
-  "land_above_40_degrees_pct": 10.662
+  "land_above_40_degrees_pct": 10.369
 }

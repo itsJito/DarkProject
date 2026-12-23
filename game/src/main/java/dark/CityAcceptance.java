@@ -35,8 +35,11 @@ public final class CityAcceptance {
         c.money.openForChecks(); c.money.payWith = dark.econ.Money.Route.POCKET;
         c.smart.instant = true;   // CityChecksSmart turns the hands back on
         motion = new MotionQa(g);
+        File film = shots == null ? new File("build/reels/run.reel") : new File(new File(shots).getAbsoluteFile().getParentFile(), "reels/" + new File(shots).getName().replace("city-shots-", "") + ".reel");
+        reel = gfx.exstress(win.width, win.height, film, Integer.parseInt(System.getenv().getOrDefault("EXSTRESS_MB", "384")));
         gfx.findLamps(g.vox);
-        gfx.preload(g.npcs); gfx.preload(List.of(g.player));
+        // the rest get dressed when somebody first sees them: 500 at once was ten seconds of waiting
+        gfx.preload(System.getenv("CITY_ONLY") == null ? g.npcs : g.npcs.stream().filter(n -> n.distTo(g.player) < 60).toList()); gfx.preload(List.of(g.player));
         frames(30);
         need("DevCity is the active map", "devcity".equals(rpg.world.WorldMap.active().id));
         need("the player stands in DevCity", DevCity.inCity(g.player.x, g.player.z));
@@ -45,7 +48,9 @@ public final class CityAcceptance {
         need("DevCity starts with 500 distinct NPCs", g.npcs.size() == 500 && g.npcs.stream().map(n -> n.id).distinct().count() == 500);
         shot("city-01-spawn");
         try { CityChecks.all(this); }
-        catch (RuntimeException e) { e.printStackTrace(); need("the run completed without an exception (" + e + ")", false); }
+        catch (OutOfTime e) { need("finished in time (stopped in '" + lastSection + "' after " + Math.round(ran()) + " s)", false); }
+        catch (RuntimeException e) { if (e.getCause() instanceof OutOfTime) need("finished in time (stopped in '" + lastSection + "' after " + Math.round(ran()) + " s)", false); else { e.printStackTrace(); need("the run completed without an exception (" + e + ")", false); } }
+        cut(); reel.close();
         System.out.println();
         System.out.println("city acceptance: " + (checks - failed.size()) + " / " + checks + " checks passed");
         for (String f : failed) System.out.println("  FAILED: " + f);
@@ -55,6 +60,7 @@ public final class CityAcceptance {
 
     // ------------------------------------------------------------------ helpers
     void section(String s) {
+        if ("all".equals(System.getenv("CITY_REEL")) && reel != null) { cut(); reel.roll(s); }
         // (finding item leaks) the conservation check at every section's start: the first section after which a kind's
         // ledger and the world disagree is named, so a leak is traced to the section that made it
         if (g != null && g.invariants != null) {
@@ -157,16 +163,27 @@ public final class CityAcceptance {
         }
         filmed = null;
     }
+    /** Not a RuntimeException: half the checks swallow those. */
+    static final class OutOfTime extends Error { OutOfTime() { super("out of time", null, false, false); } }
+    /** Since the program started, loading included: that's what city.sh counts before it pulls the plug at budget + 60. */
+    private static double ran() { return (System.currentTimeMillis() - BORN) / 1000.0; }
+    private static final long BORN = ProcessHandle.current().info().startInstant().map(java.time.Instant::toEpochMilli).orElse(CityChecks.STARTED);
+    private boolean gaveUp;
     void frames(int n) {
+        // stop while there's still time to save the film and say how far it got: a killed run leaves neither
+        if (!gaveUp && System.getenv("CITY_BUDGET") != null && ran() > CityChecks.BUDGET + 38) { gaveUp = true; throw new OutOfTime(); }
         for (int i = 0; i < n; i++) {
+            if (!gaveUp && (i & 31) == 31 && System.getenv("CITY_BUDGET") != null && ran() > CityChecks.BUDGET + 38) { gaveUp = true; throw new OutOfTime(); }
             long t0 = System.nanoTime();
             game.tick(1 / 60f);
             long t1 = System.nanoTime();
             // Explicit logic runs often advance one frame per call. Keep their cadence across calls.
             simulationFrame++;
-            if (drawAll || motion.recording() || g.ui.picking != null || FIXED_CADENCE && g.ui.screen != null || (FIXED_CADENCE ? simulationFrame % DRAW_EVERY == 0 : i % DRAW_EVERY == 0 || i == n - 1)) draw();
+            if (reel.rolling()) CityChecksReel.aim(1 / 60f);
+            if (drawAll || reel.rolling() || motion.recording() || g.ui.picking != null || FIXED_CADENCE && g.ui.screen != null || (FIXED_CADENCE ? simulationFrame % DRAW_EVERY == 0 : i % DRAW_EVERY == 0 || i == n - 1)) draw();
             tickNs += t1 - t0; drawNs += System.nanoTime() - t1;
             if (motion.recording()) { motion.sample(); captureMotion(); }
+            if (reel.rolling()) reel.frame(g.time, reel.due() ? CityChecksReel.facts(g) : List.of(), CityChecksReel.shot());
             if (LEAK_WATCH && ++leakTick % 30 == 0) leakWatch();
         }
     }
@@ -180,13 +197,20 @@ public final class CityAcceptance {
     boolean drawAll;
     /** Motion QA for the checks (MotionQa): tracks sampled every frame. */
     MotionQa motion;
+    /** EXSTRESS: films into memory while a check runs. t.reel.roll("name"), t.reel.mark("the knock"), t.cut(). CITY_REEL=all films every section. */
+    astratto.exstress.Recorder reel;
+    /** Ends the film. Blank pictures fail the check: if there was nothing to see, nobody saw it work. */
+    void cut() {
+        if (!reel.rolling()) return;
+        CityChecksReel.packUp(); reel.cut(); need("the film isn't blank (" + reel.blanks() + " blank)", reel.blanks() == 0);
+    }
     /** Wall time spent stepping the world and drawing it (for the section times). */
     long tickNs, drawNs;
     void draw() { rpg.MainAccess.drawGame(g, gfx, ui, hud, win.width, win.height, 1 / 60f); }
     void shot(String name) {
         if (shots == null) return;
         // while somebody's joints are on the clock a picture mustn't move them on a step: it reads as a snapped knee
-        rpg.MainAccess.drawGame(g, gfx, ui, hud, win.width, win.height, motion.recording() ? 1e-4f : 1 / 60f);
+        rpg.MainAccess.drawGame(g, gfx, ui, hud, win.width, win.height, motion.recording() || drawAll || reel.rolling() ? 1e-4f : 1 / 60f);
         rpg.MainAccess.shot(gfx, win.width, win.height, new File(shots, name + ".png"));
     }
     /** A screen of interface alone (a menu before play), drawn over a dark backdrop and captured. */

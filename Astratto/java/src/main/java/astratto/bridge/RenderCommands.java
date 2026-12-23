@@ -17,6 +17,30 @@ public final class RenderCommands {
     public RenderCommands(int capacity) { buf = MemoryUtil.memAlloc(Math.max(1024, capacity)).order(ByteOrder.nativeOrder()); }
     public RenderCommands() { this(1 << 16); }
 
+    /**
+     * Opt in for this frame to world-space atmosphere. The caller supplies two width × depth RGBA8 maps
+     * (cover/rain/mist/wet and elevation/uplift/storm/wind speed divided by 20 m/s) followed by a square array
+     * of precipitation landing heights in metres. Drift is integrated in metres, independent of the camera.
+     */
+    public void climate(int width,int depth,float x,float z,float spanX,float spanZ,float peak,
+                        float driftX,float driftZ,float rainbow,byte[] maps,
+                        int roofSize,float roofX,float roofZ,float roofSpan,float[] roof) {
+        if (width<1 || width>512 || depth<1 || depth>512 || maps.length!=8*width*depth ||
+                !(spanX>0 && spanZ>0 && peak>0) || roofSize<0 || roofSize>256 ||
+                (roofSize>0 && (!(roofSpan>0) || roof==null || roof.length<roofSize*roofSize)))
+            throw new IllegalArgumentException("atmosphere fields");
+        head(27,72+maps.length+roofSize*roofSize*4);
+        buf.putInt(width).putInt(depth).putInt(roofSize).putInt(0);
+        buf.putFloat(x).putFloat(z).putFloat(1/spanX).putFloat(1/spanZ);
+        buf.putFloat(driftX).putFloat(driftZ).putFloat(peak).putFloat(rainbow);
+        buf.putFloat(roofX).putFloat(roofZ).putFloat(roofSize>0 ? 1/roofSpan : 0).putFloat(0);
+        buf.put(maps);
+        if (roofSize>0) {
+            buf.asFloatBuffer().put(roof,0,roofSize*roofSize);
+            buf.position(buf.position()+roofSize*roofSize*4);
+        }
+    }
+
     private void room(int bytes) {
         if (buf.remaining() >= bytes) return;
         buf = MemoryUtil.memRealloc(buf, Math.max(buf.capacity() * 2, buf.position() + bytes)).order(ByteOrder.nativeOrder());

@@ -60,8 +60,14 @@ public final class Arrests {
         public final int cell;
         public String stage = "CUFFING";
         public double since, began;
+        /** The officer's got to him. Nothing starts till then. */
+        boolean here;
         /** Whoever's on their way over to pick up a kneeling prisoner. */
         long fetcher;
+        /** The raided place's door they're leaving by, how far through it they are, since when it's their turn, and whether they're well clear of it. */
+        rpg.objects.Door exit; int exitStep; double turnAt; boolean gone;
+        /** Where they get put on their knees. */
+        float[] spot;
         float glideX, glideZ; double progressAt, keyAt, glideAt, guideAt, retryAt = -9; boolean waiting;
         int[] guide, oguide; int guideStep, oguideStep; double oretryAt = -9;
         /** A line on how the walk stands, for the checks. */
@@ -635,8 +641,26 @@ public final class Arrests {
     public int landings;
 
     /** Moves an officer toward their place in a hold (a quick step, not a jump) and turns them to it. */
+    private final Map<Long, double[]> afoot = new HashMap<>();
+    /** The gun comes off him where you can see it: out of his hand, or off his hip if somebody's near enough to reach. It used to just stop existing. */
+    void takeGun(Npc s, Npc by) {
+        rpg.item.ItemStack in = s.eq.get(rpg.item.ItemDef.Slot.MAIN);
+        if (by == null || !s.loaded || !by.loaded || in == null || in.def.natural || !dark.item.CityItems.firearm(in.def) || s.sheathed && by.distTo(s) > 1.8f) return;
+        s.eq.set(rpg.item.ItemDef.Slot.MAIN, null); s.cs.aim = 0; s.gunDrop = 0;
+        g.objects.dropFrom(s, in, 1f); s.sheathed = true; s.sheatheAt = g.time;
+        if (g.sfx != null) g.sfx.play("gun.drop", s.x, s.y + 0.2f, s.z, 0.6f, 1f, 14);
+        city.policeArms.weaponDown(s, false);
+        g.state.commit("ArrestDisarmed", by.id, s.id, jurisdiction, 0, in.def.name);
+    }
     private boolean place(Npc o, float x, float z, float yaw, float dt, float rate) {
         float k = Math.min(1, dt * rate);
+        // Todd: he's got legs. More than a step away he uses them; if he's not there in a second and a half the hold takes him
+        double off = Math.hypot(o.x - x, o.z - z);
+        if (rate < 14 && off > .6 && off < 2.5 && o.duty != null && o.duty.target != 0 && o.duty.target != g.player.id) {
+            double[] a = afoot.computeIfAbsent(o.id, q -> new double[]{g.time, g.time}); if (g.time - a[1] > .3) a[0] = g.time; a[1] = g.time;
+            if (g.time - a[0] < 1.5) { o.duty.x = x; o.duty.z = z; o.duty.within = .35f; o.duty.run = false; o.duty.arrivedAt = -1; o.duty.until = Math.max(o.duty.until, g.time + 30); return false; }
+            k = Math.min(k, (float) (1.6 * dt / off));
+        }
         // further off (a helper called over from a few metres away) they come in on their own feet, at a run, and the
         // hold takes them over once they are there: nobody is slid across the street into place
         if (Math.hypot(o.x - x, o.z - z) >= 2.5f) {
@@ -660,6 +684,107 @@ public final class Arrests {
         if(dark.item.CityItems.firearm(hand.def)) city.policeArms.weaponDown(p,false);
         g.ai.say(n, Orders.DISARMED.pick(n,g.time));
         g.state.commit("ArrestDisarmed", n.id, p.id, jurisdiction, 0, hand.def.name);
+    }
+    /** Here if there's a metre clear all round, or the nearest bit of floor that has. */
+    private float[] kneelSpot(Npc s) {
+        if (roomy(s, s.x, s.z)) return new float[]{s.x, s.z};
+        for (float r = .8f; r < 4; r += .4f) for (int k = 0; k < 12; k++) {
+            float x = s.x + r * (float) Math.sin(k * Math.PI / 6), z = s.z + r * (float) Math.cos(k * Math.PI / 6);
+            if (g.vox.navigation.validPoint(x, s.y, z, d -> false) && roomy(s, x, z) && g.vox.clear(s.x, s.y + .5f, s.z, x, s.y + .5f, z)) return new float[]{x, z};
+        }
+        return new float[]{s.x, s.z};
+    }
+    private static final float[] HOLD = new float[0];
+    /** Whose turn it is in which doorway. */
+    private final Map<rpg.objects.Door, Escort> turns = new HashMap<>();
+    /**
+     * Todd: a doorway fits one pair. Two pairs and a man on the door is a knot, and Keisha got walked out and straight back in.
+     * Up to it, through the middle, well clear, then the next lot. Where to walk, HOLD to wait, null when it's the ordinary walk.
+     */
+    private float[] through(Escort e, Npc s, Npc o) {
+        if (e.exit == null) { e.exit = city.raids.wayOut(s); if (e.exit == null) { e.gone = true; return null; } }
+        Escort cur = turns.get(e.exit); float d = s.distTo(e.exit.x, e.exit.z);
+        if (cur != null && cur != e && (escorts.get(cur.suspect) != cur || !cur.stage.equals("WALKING") || cur.gone)) { turns.remove(e.exit); cur = null; }
+        if (cur == null && d < 4.5f) { turns.put(e.exit, cur = e); e.turnAt = g.time; }
+        float[] a = city.raids.doorway(e.exit, new float[]{-1.4f, 1.6f, 3.8f}[Math.min(2, e.exitStep)]);
+        if (cur != e) return d < 4.5f ? HOLD : city.raids.doorway(e.exit, -1.4f);
+        if (s.distTo(a[0], a[1]) < 1) e.exitStep++;
+        // well clear, both of them. Or it's gone wrong and somebody else can have a go
+        if (e.exitStep > 2 && o.distTo(e.exit.x, e.exit.z) > 2 || g.time - e.turnAt > 20) { e.gone = true; turns.remove(e.exit); System.out.printf("    (escort) %s clear of the door after %.1f s, step %d%n", s.name, g.time - e.turnAt, e.exitStep); return null; }
+        return a;
+    }
+    /** On his way to somebody: which side of them, how near he's got, and when he last got any nearer. */
+    private static final class Way { float[] spot; float nearest = 99, ax, az; double nearAt, toldAt, usedAt; }
+    private final Map<Long, Way> ways = new HashMap<>();
+    /** Near enough to get hold of them, and nothing in between. */
+    boolean there(Npc o, Npc s) { return o.distTo(s) < 1.75f && g.vox.clear(o.x, o.y + .5f, o.z, s.x, s.y + .5f, s.z); }
+    /**
+     * Todd: cuffs, pockets or a bandage, he's got to get to them first, and it went wrong the same way all three times. Where they
+     * are now, on a side he can stand on. Four seconds no nearer and he tries another. True when he's there.
+     */
+    boolean getTo(Npc o, Npc s, Duty d) {
+        long k = o.id * 100003 + s.id; Way w = ways.get(k);
+        if (w == null || g.time - w.usedAt > 1) { ways.put(k, w = new Way()); w.nearAt = g.time; }
+        w.usedAt = g.time; float l = o.distTo(s);
+        if (there(o, s)) return true;
+        if (l < w.nearest - .1f) { w.nearest = l; w.nearAt = g.time; }
+        boolean stuck = w.spot != null && g.time - w.nearAt > 4, moved = w.spot != null && Math.hypot(w.ax - s.x, w.az - s.z) > .5;
+        if (w.spot == null || stuck || moved) { w.spot = beside(s, o, stuck ? w.spot : null); w.ax = s.x; w.az = s.z; w.nearAt = g.time; w.nearest = l; }
+        if (g.time - w.toldAt > 1) { w.toldAt = g.time; System.out.printf("    (reach) %s to %s, %.2f m, making for %.1f,%.1f from %.1f,%.1f%s%n", o.name, s.name, l, w.spot[0], w.spot[1], o.x, o.z, stuck ? ", stuck, other side" : moved ? ", they moved" : ""); }
+        // legs say that's near enough and it isn't: the last step or two
+        if (g.time - w.nearAt > .6 && l < 2.6f && g.vox.clear(o.x, o.y + .5f, o.z, s.x, s.y + .5f, s.z)) {
+            float hx = w.spot[0] - o.x, hz = w.spot[1] - o.z, hl = (float) Math.hypot(hx, hz), step = Math.min(hl, 1.3f * (float) g.lastDt);
+            if (hl > .03f && g.vox.navigation.validPoint(o.x + hx / hl * step, o.y, o.z + hz / hl * step, q -> false)) g.nudge(o, o.x + hx / hl * step, o.z + hz / hl * step);
+        }
+        d.within = .15f; if (Math.hypot(d.x - w.spot[0], d.z - w.spot[1]) > .1) { d.x = w.spot[0]; d.z = w.spot[1]; d.arrivedAt = -1; o.nextThink = 0; }
+        return false;
+    }
+    /** One of ours is bleeding next to him. The one in cuffs isn't going anywhere. */
+    boolean letKneel(Npc by) {
+        for (Escort e : escorts.values()) if (e.officer == by.id && (e.stage.equals("CUFFING") || e.stage.equals("WALKING")) && g.actor(e.suspect) instanceof Npc s && s.restraint == Actor.CUFFED) {
+            e.stage = "HELD"; e.since = g.time; e.fetcher = 0; e.exit = null; e.exitStep = 0; s.restraintStyle = Actor.R_KNEEL; s.struggle = 0;
+            by.restraint = 0; by.restraintStyle = 0; by.struggle = 0; by.duty = null; by.nextThink = 0; g.ai.say(by, "On your knees! Don't you move!"); return true;
+        }
+        return false;
+    }
+    /** Somebody he could put on their knees this second. */
+    boolean canLetKneel(Npc by) { for (Escort e : escorts.values()) if (e.officer == by.id && (e.stage.equals("CUFFING") || e.stage.equals("WALKING")) && g.actor(e.suspect) instanceof Npc s && s.restraint == Actor.CUFFED) return true; return false; }
+    /** Arm's length from them, on a side with floor and nothing in between. Shortest walk first, and not the one that's just failed. */
+    float[] beside(Npc s, Npc o, float[] not) {
+        float[] best = null; double bd = 1e9;
+        for (int k = 0; k < 16; k++) {
+            float x = s.x + 1.05f * (float) Math.sin(k * Math.PI / 8), z = s.z + 1.05f * (float) Math.cos(k * Math.PI / 8);
+            if (not != null && Math.hypot(x - not[0], z - not[1]) < .7 || !g.vox.navigation.validPoint(x, s.y, z, d -> false) || !g.vox.clear(x, s.y + .5f, z, s.x, s.y + .5f, s.z)) continue;
+            int[] way = g.vox.navigation.route(o.x, o.y, o.z, x, s.y, z, d -> true, false, o.id, o.routeBook, g.time, true); if (way == null) continue;
+            double m = 0; float px = o.x, pz = o.z; for (int leg : way) { float[] p = rpg.ai.Waypoints.point(leg); m += Math.hypot(p[0] - px, p[1] - pz); px = p[0]; pz = p[1]; }
+            m += Math.hypot(x - px, z - pz); if (m < bd) { bd = m; best = new float[]{x, z}; }
+        }
+        float l = Math.max(.1f, o.distTo(s));
+        return best != null ? best : new float[]{s.x + (o.x - s.x) / l * 1.05f, s.z + (o.z - s.z) / l * 1.05f};
+    }
+    /** Knelt on top of somebody who's been shot: this one gets them off. */
+    boolean shift(Npc s, Npc by) {
+        Escort e = escorts.get(s.id); if (e == null || !e.stage.equals("HELD")) return e != null && e.stage.equals("SHIFT");
+        Escort n = new Escort(s.id, by.id, e.cell, g.time); n.staging = e.staging; n.stage = "SHIFT"; n.since = g.time; escorts.put(s.id, n);
+        by.duty = new Duty(Duty.Kind.ESCORT, 0, by.x, by.z, Float.NaN, true, g.time + 600, "getting " + s.name + " off him"); by.duty.target = s.id; by.nextThink = 0; return true;
+    }
+    /** He's just been through their pockets, he might as well walk them out. */
+    void collect(Npc s, Npc by) {
+        Escort e = escorts.get(s.id); if (e == null || !e.stage.equals("HELD")) return;
+        e.fetcher = by.id; by.duty = new Duty(Duty.Kind.EVENT, 0, by.x, by.z, Float.NaN, false, g.time + 40, "collecting a prisoner"); by.duty.target = s.id; by.duty.within = .8f; by.nextThink = 0;
+    }
+    /** For checks: who's got whom, and how far they've got. */
+    public String walking() {
+        StringBuilder b = new StringBuilder();
+        for (Escort e : escorts.values()) if (!e.stage.equals("HELD") && g.actor(e.suspect) instanceof Npc s && g.actor(e.officer) instanceof Npc o)
+            b.append(String.format("%s by %s %s at %.1f,%.1f, %.1f m apart, no ground made for %.1f s; ", s.name, o.name, e.stage, s.x, s.z, s.distTo(o), g.time - e.progressAt));
+        return b.toString();
+    }
+    /** Nobody knelt, lying or dead within a metre. */
+    private boolean roomy(Npc s, float x, float z) {
+        for (Npc m : g.npcs) if (m != s && m.loaded && Math.abs(m.y - s.y) < 1.5f && (m.restraint == Actor.CUFFED || m.reacting || !m.alive) && m.distTo(x, z) < 1.3f) return false;
+        for (var d : g.objects.doors()) if (!d.removed && Math.hypot(d.x - x, d.z - z) < 2.2 && Math.abs(d.y - s.y) < 1.5) return false;
+        return true;
     }
     /** After a hold on the ground ends: getting up (the lying eases off, the body facing where it lay). */
     private void standUp(Actor a) {
@@ -689,7 +814,8 @@ public final class Arrests {
         if (by.distTo(s) > 2.2f) {
             float ax = by.x - s.x, az = by.z - s.z, al = Math.max(0.1f, (float) Math.hypot(ax, az));
             float bx = s.x + ax / al * 1.2f, bz = s.z + az / al * 1.2f;
-            if (g.vox.clear(s.x, s.eyeY(), s.z, bx, s.eyeY(), bz)) g.teleport(by, bx, s.y, bz);
+            // a long way off and nobody looking. If somebody is, he runs it like anyone else
+            if (by.distTo(s) > 14 && !g.ai.brain().inView(by, bx, s.y, bz) && g.vox.clear(s.x, s.eyeY(), s.z, bx, s.eyeY(), bz)) g.teleport(by, bx, s.y, bz);
         }
         var k = city.apprehension.cases.get(s.id);
         e.resisting = k != null && (k.step == Apprehension.Step.FLEE || k.step == Apprehension.Step.FIGHT) || s.goal == rpg.ai.Brain.Goal.FLEE || s.fightTarget == by.id;
@@ -735,13 +861,21 @@ public final class Arrests {
 
     /** Waiting on their knees, cuffed, till somebody's free to walk them in. */
     private void sat(Escort e, Npc s) {
-        s.restraint = Actor.CUFFED; s.restraintStyle = Actor.R_KNEEL; s.struggle = 0;
+        s.restraint = Actor.CUFFED; s.restraintStyle = Actor.R_KNEEL;
+        // nobody kneels like a statue. A shift of the weight now and then, not all of them at once
+        double fid = (g.time + s.id * 2.7) % (5 + s.id % 4); s.struggle = fid < .9 ? .3f * (float) Math.sin(fid / .9 * Math.PI) : 0;
         if (s.duty == null || s.duty.kind != Duty.Kind.ESCORT) s.duty = new Duty(Duty.Kind.ESCORT, 0, s.x, s.z, s.yaw, false, g.time + 600, "being taken in");
+        // two of them put down on the same floorboard: she shuffles over while she's still getting settled
+        if (g.time - e.since < 1.5 && !s.reacting) for (Npc m : g.npcs) if (m != s && m.alive && m.loaded && m.restraint != 0 && Math.abs(m.y - s.y) < 1 && m.distTo(s) < .85f) {
+            float gap = Math.max(.05f, m.distTo(s)), nx = s.x + (s.x - m.x) / gap * (float) g.lastDt * .5f, nz = s.z + (s.z - m.z) / gap * (float) g.lastDt * .5f;
+            if (g.vox.navigation.validPoint(nx, s.y, nz, d -> false)) { s.x = nx; s.z = nz; if (s.body != 0) g.game.commands().moverPlace(s.body, nx, s.y, nz, 0, 0, 0); }
+            break;
+        }
         s.duty.x = s.x; s.duty.z = s.z; s.duty.arrivedAt = g.time; s.duty.until = g.time + 600;
         if (city.raids.keeps(s.id)) return;
         Npc by = g.actor(e.fetcher) instanceof Npc f && f.alive && f.duty != null && f.duty.target == s.id && !city.recovery.isDowned(f) ? f : null;
         if (by == null) {
-            for (Npc o : g.npcs) if (city.apprehension.free(o) && o.distTo(s) < 60 && (by == null || o.distTo(s) < by.distTo(s))) by = o;
+            for (Npc o : g.npcs) if ((city.apprehension.free(o) || city.raids.canFetch(o)) && o.distTo(s) < 60 && (by == null || o.distTo(s) < by.distTo(s))) by = o;
             if (by == null) { if (g.time - e.since > 600 || !s.loaded) { finish(e, false); placeInCell(s, e.cell); placedDirect++; escorts.remove(s.id); } return; }
             // they come over first: nobody gets walked off by a man on the other side of the yard
             float gap = Math.max(.1f, by.distTo(s));
@@ -750,6 +884,9 @@ public final class Arrests {
             by.duty.target = s.id; by.duty.within = .8f; by.nextThink = 0;
         }
         if (by.distTo(s) > 1.9f) return;
+        // somebody's in the doorway: she can stay on her knees till they're through it
+        rpg.objects.Door out = city.raids.wayOut(s);
+        if (out != null) for (Escort x : escorts.values()) if (x != e && x.stage.equals("WALKING") && !x.gone && (x.exit == out || x.exit == null)) { by.duty.until = g.time + 20; by.wantYaw = (float) Math.atan2(-(s.x - by.x), -(s.z - by.z)); return; }
         Escort walk = new Escort(s.id, by.id, e.cell, g.time);
         walk.staging = e.staging; walk.stage = "WALKING"; walk.since = g.time;
         escorts.put(s.id, walk);
@@ -757,6 +894,7 @@ public final class Arrests {
         by.duty.target = s.id; by.duty.arrivedAt = g.time; by.nextThink = 0; by.restraint = Actor.HOLDING; by.restraintStyle = Actor.R_TURN;
         putAway(by);
         s.riseAt = g.time; s.restraintStyle = Actor.R_TURN;
+        System.out.printf("    (escort) %s fetched by %s at %.1f,%.1f%n", s.name, by.name, s.x, s.z);
         g.ai.say(by, "Up. On your feet.");
         keyAhead(by);
     }
@@ -767,6 +905,16 @@ public final class Arrests {
             if (s == null || !s.alive || !g.law.inCustody(s)) { finish(e, false); escorts.remove(e.suspect); continue; }
             if (e.stage.equals("HELD")) { sat(e, s); continue; }
             boolean officerOk = o != null && o.alive && o.duty != null && o.duty.kind == Duty.Kind.ESCORT && o.duty.target == s.id && o.cs.staggered <= 0;
+            // a knock doesn't unhand a prisoner
+            if (!officerOk && o != null && o.alive && o.cs.staggered > 0 && o.duty != null && o.duty.kind == Duty.Kind.ESCORT && o.duty.target == s.id) continue;
+            // lost his officer, or going nowhere: on their knees for the next free one. They used to pop into a cell in front of everybody
+            if ((!officerOk || g.time - e.began > 420 || g.time - e.progressAt > 40) && s.loaded && (s.distTo(g.player) < 90 || g.ai.brain().inView(s, s.x, s.y, s.z))) {
+                String why = officerOk ? "going nowhere" : o == null || !o.alive ? "the officer's down" : o.name + " is on " + (o.duty == null ? "nothing" : o.duty.why) + (o.fightTarget != 0 ? ", fighting" : "");
+                note(s.name + ": left on their knees, " + why + ", stage " + e.stage); System.out.println("    (escort) " + s.name + " left on their knees: " + why + ", stage " + e.stage);
+                if (o != null && o.restraint == Actor.HOLDING) { o.restraint = 0; o.restraintStyle = 0; o.struggle = 0; }
+                if (officerOk) { o.duty = null; o.nextThink = 0; }
+                e.stage = "HELD"; e.since = g.time; e.fetcher = 0; continue;
+            }
             if (!officerOk || !seen(s, o) || g.time - e.began > 420 || g.time - e.progressAt > 40) {
                 // called away, out of sight or stuck: the prisoner is put in the cell
                 String why = officerOk ? (g.time - e.began > 420 ? "took too long" : g.time - e.progressAt > 40 ? "stuck at " + Math.round(s.x) + "," + Math.round(s.z) + " (" + Math.round(Math.hypot(s.x - DevCity.place("police").point("cellGate" + e.cell)[0], s.z - DevCity.place("police").point("cellGate" + e.cell)[2])) + " m from the gate, goal " + s.goal + ", " + s.lastOutcome + "; " + doorNear(s) + ")" : "out of sight (loaded " + s.loaded + "/" + o.loaded + ", " + Math.round(s.distTo(g.player)) + " m)") : o == null || !o.alive ? "officer down" : o.cs.staggered > 0 ? "officer staggered" : o.duty == null ? "officer's duty cleared (goal " + o.goal + ", " + o.lastOutcome + ")" : "officer reassigned to " + o.duty.kind + " (" + o.duty.why + ")";
@@ -785,15 +933,25 @@ public final class Arrests {
             switch (e.stage) {
                 case "CUFFING" -> {
                     if (e.staging == null) e.staging = choose(s, o, true, true);
+                    // Todd: she walks over. She used to just turn up on top of him
+                    if (!e.here) {
+                        if (e.staging.kind == Takedown.DIVE || there(o, s) || g.time - e.began > 14) { e.here = true; e.since = g.time; t = 0; }
+                        else {
+                            float dx = o.x - s.x, dz = o.z - s.z, l = Math.max(.1f, (float) Math.hypot(dx, dz));
+                            o.restraint = 0; o.duty.run = l > 4; getTo(o, s, o.duty);
+                            s.restraint = Actor.HELD; s.duty.x = s.x; s.duty.z = s.z; s.duty.arrivedAt = g.time; e.progressAt = g.time;
+                            continue;
+                        }
+                    }
                     float made = e.staging.grapple(), cuffAt = made + (e.resisting ? 1.4f : 0.5f), done = cuffAt + 1.0f;
                     s.restraint = t < cuffAt ? Actor.HELD : Actor.CUFFED; o.restraint = Actor.HOLDING;
                     // fighting it, shown: a struggle until they are worn down and the cuffs go on
                     float want = e.resisting && t > made * 0.5f && t < cuffAt ? 0.85f : 0;
                     s.struggle += (want - s.struggle) * Math.min(1, dt * 6); o.struggle = s.struggle;
                     if (t < done) stage(s, o, null, null, e.staging, t, dt);
-                    o.duty.arrivedAt = g.time; s.duty.arrivedAt = g.time;
                     // off the ground (or up off the knees) before the walk
                     boolean down = s.proneTilt > 0 || s.restraintStyle == Actor.R_KNEEL;
+                    if (t < done || down) { o.duty.arrivedAt = g.time; s.duty.arrivedAt = g.time; }   // after that they've somewhere to walk to
                     if (t >= done && down) {
                         if (s.proneTilt > 0) { if (s.restraintStyle == Actor.R_PRONE) { standUp(s); s.restraintStyle = Actor.R_TURN; } s.proneTilt = Math.max(0, s.proneTilt - dt * 2.4f); s.proneTwist = 0; }
                         else { s.riseAt = g.time; s.restraintStyle = Actor.R_TURN; }
@@ -811,6 +969,13 @@ public final class Arrests {
                         s.restraintStyle = Actor.R_TURN; o.restraintStyle = Actor.R_TURN;
                         if (city.raids.keeps(s.id)) {
                             // the place isn't clear yet: down on their knees, and the officer's needed elsewhere
+                            float[] q = e.spot != null ? e.spot : (e.spot = kneelSpot(s));
+                            if (s.distTo(q[0], q[1]) > .3f && g.time - e.since < done + 6) {
+                                // somebody's knelt there already: a couple of steps over first
+                                s.restraint = Actor.CUFFED; s.duty.within = .2f; steer(s.duty, q[0], q[1]);
+                                float ql = Math.max(.1f, s.distTo(q[0], q[1])); steer(o.duty, s.x - (q[0] - s.x) / ql * .7f, s.z - (q[1] - s.z) / ql * .7f);
+                                e.progressAt = g.time; continue;
+                            }
                             e.stage = "HELD"; e.since = g.time; g.ai.say(o, "On your knees. Stay there.");
                             o.restraint = 0; o.struggle = 0; o.restraintStyle = 0; o.duty = null; o.nextThink = 0;
                             s.restraintStyle = Actor.R_KNEEL; s.struggle = 0;
@@ -818,6 +983,17 @@ public final class Arrests {
                         }
                         e.stage = "WALKING"; e.since = g.time; g.ai.say(o, "Let's go. Walk."); keyAhead(o);
                     }
+                }
+                case "SHIFT" -> {
+                    // off the man who's bleeding: up, a few steps, back down
+                    e.progressAt = g.time; if (e.spot == null) e.spot = kneelSpot(s);
+                    if (!e.here && !there(o, s) && t < 6) {
+                        getTo(o, s, o.duty); s.restraint = Actor.CUFFED; s.restraintStyle = Actor.R_KNEEL; s.duty.x = s.x; s.duty.z = s.z; s.duty.arrivedAt = g.time; continue;
+                    }
+                    if (!e.here) { e.here = true; e.since = g.time; t = 0; s.riseAt = g.time; g.ai.say(o, "Up. Get off him. Over there."); }
+                    s.restraint = Actor.CUFFED; o.restraint = Actor.HOLDING; s.restraintStyle = o.restraintStyle = Actor.R_TURN; s.duty.within = .2f; steer(s.duty, e.spot[0], e.spot[1]);
+                    float sl = Math.max(.1f, s.distTo(e.spot[0], e.spot[1])); steer(o.duty, s.x - (e.spot[0] - s.x) / sl * .7f, s.z - (e.spot[1] - s.z) / sl * .7f);
+                    if (sl < .3f || t > 6) { e.stage = "HELD"; e.since = g.time; e.fetcher = 0; o.restraint = 0; o.restraintStyle = 0; o.duty = null; o.nextThink = 0; s.restraintStyle = Actor.R_KNEEL; }
                 }
                 case "WALKING", "IN" -> {
                     s.restraint = Actor.CUFFED; o.restraint = Actor.HOLDING;
@@ -828,6 +1004,10 @@ public final class Arrests {
                     // one escort through the station at a time: the doors and the booking corridor take one pair, and the
                     // next waits its turn outside, cuffed and held, rather than jamming the doorway
                     boolean queued = !in && queued(e, s, station);
+                    if (!in && !queued && !e.gone) {
+                        float[] way = through(e, s, o);
+                        if (way == HOLD) queued = true; else if (way != null) { tx = way[0]; tz = way[1]; }
+                    }
                     if (queued) {
                         if (g.time - e.progressAt < 1) e.progressAt = g.time;
                         if (!e.waiting) { e.waiting = true; g.ai.say(o, "Hold up. Wait here."); }
