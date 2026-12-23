@@ -17,7 +17,7 @@ public final class Player extends Actor {
     public float headX, headY, headZ, headYaw;
     public boolean headValid;
     /**
-     * (0.3.0, gamefixes: third-person arrows and bolts did not go where the crosshair was) the point the camera's
+     * the point the camera's
      * centre ray meets - the world or a body, whichever is first - and when it was found. Shots from the hand are solved
      * to pass through it, so the shoulder camera's offset no longer throws them wide of what the crosshair is on.
      */

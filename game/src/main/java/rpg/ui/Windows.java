@@ -100,7 +100,7 @@ final class Windows {
                 boolean carrying = g.player.grids().stream().anyMatch(grid -> !grid.stacks().isEmpty());
                 if (Style.button(ui, "Move All", ix, by, iw, 28, live && carrying)) {
                     var r = g.interact.request(g.player, c, "depositall");
-                    if (r.rejected()) g.chat.add(r.reason(), rpg.Chat.Kind.WARN);
+                    if (r.rejected()) g.chat.warn(r.reason());
                 }
                 if (ui.hover(ix, by, iw, 28)) hud.tooltip("Move everything in your inventory into storage\n(what you wear stays on you)");
                 by += 36;

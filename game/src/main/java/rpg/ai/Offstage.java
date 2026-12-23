@@ -47,9 +47,9 @@ final class Offstage {
             if (!n.alive) continue;
             float d = (float) Math.hypot(n.x - g.player.x, n.z - g.player.z);
             if (n.loaded && d > OUT && free(n)) { ai.unload(n); n.offstage = true; n.diary.note(g.state.minutes, "(off-stage) " + activity(n)); }
-            // (0.4.3, gamefixes: placeholder sleeping destinations until the interiors come) a resident come home for the
+            // a resident come home for the
             // night goes in at their door - off-stage until morning, wherever the player is - and comes out there at dawn
-            // (0.4.4) everyone with a bed indoors now walks in to it and sleeps in it, seen by whoever comes in
+            // everyone with a bed indoors now walks in to it and sleeps in it, seen by whoever comes in
             else if (n.loaded && night() && n.goal == Brain.Goal.SLEEP && free(n) && Float.isFinite(n.homeX) && !Float.isFinite(n.homeY)
                     && Math.hypot(n.x - n.homeX, n.z - n.homeZ) < 1.8f) {
                 ai.unload(n); n.offstage = true; n.indoors = true; n.diary.note(g.state.minutes, "(indoors) gone in for the night");
@@ -119,7 +119,7 @@ final class Offstage {
     }
     private void place(Npc n, float px, float y, float pz) {
         float[] p = {px, pz};
-        // (0.4.6, gamefixes: spawn points clustered) two sharing a post or a doorstep off-stage stand apart, so nobody
+        // two sharing a post or a doorstep off-stage stand apart, so nobody
         // comes back into play stood inside another
         java.util.List<float[]> others = new java.util.ArrayList<>();
         for (Npc o : g.npcs) if (o != n && o.alive && Math.abs(o.x - p[0]) < 4 && Math.abs(o.z - p[1]) < 4) others.add(new float[]{o.x, o.y, o.z});
@@ -131,7 +131,7 @@ final class Offstage {
     /** Ten minutes of a resident's work: their trade's site worked by the same rules as in play, the haul sold when the pack is full. */
     private void work(Npc n, double minute) {
         Profession p = n.profession;
-        // (0.4.5) damage they know of comes first: told to the one who mends it, or mended by them
+        // damage they know of comes first: told to the one who mends it, or mended by them
         if (g.repairs != null) { String did = g.repairs.offstage(n); if (did != null) { note(n, minute, (p == null ? n.title : p.title) + ": " + did); return; } }
         Node site = p == null ? null : site(n, p);
         if (site != null) {

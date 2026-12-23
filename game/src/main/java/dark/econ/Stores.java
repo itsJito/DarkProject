@@ -27,6 +27,8 @@ public final class Stores {
     public static final class Store {
         public final String id, name, account, supplier;
         public final boolean licensed;
+        /** Nobody behind it: it takes the money itself. */
+        public boolean machine() { return id.startsWith("vend"); }
         public final int restockBelow, restockTo;
         public final Map<String, Line> lines = new LinkedHashMap<>();
         /** Who runs the counter (0: nobody assigned), and the player's management rights if any. */
@@ -131,7 +133,7 @@ public final class Stores {
     /** Hires a willing resident to keep a store's counter (an employment agreement: pay, tasks, the post). */
     public String hire(String storeId, rpg.ai.Npc n, dark.City city) {
         Store s = stores.get(storeId);
-        if (s == null) return "Open the shop first.";
+        if (s == null) return "Shop's closed";
         if (s.clerk != 0) return city.g.nameOf(s.clerk) + " already works there.";
         if (n.routine == null) return n.name + " isn't looking for work.";
         if (city.relations.of(n.id, city.me) < 0.1f && !n.routine.trait.equals("generous")) return n.name + " doesn't know you well enough to work for you.";
@@ -164,7 +166,7 @@ public final class Stores {
             money.owe(s.account, e.getKey(), WAGE, w, Money.Route.CHECKING, "wages from " + s.name);
             due += w;
         }
-        if (!workers.isEmpty()) city.notices.post("Wages of $" + due + " are due to your staff.");
+        if (!workers.isEmpty()) city.notices.post("Wages due: $" + due);
     }
     /** Pays the wages a business owes its staff, as far as its account allows (income tax withheld from each). */
     public String payWorkers(String storeId, dark.City city) {
@@ -176,7 +178,7 @@ public final class Stores {
             paid += money.settleWages(s.account, e.getKey());
             left += money.wagesOwed(s.account, e.getKey());
         }
-        if (paid == 0 && left == 0) return "No wages are owed.";
+        if (paid == 0 && left == 0) return "No wages owed";
         long withheld = money.tax.incomeCollected - tax0;
         city.say("Paid $" + paid + " in wages ($" + withheld + " income tax withheld)." + (left > 0 ? " $" + left + " is still owed: put money into the business." : ""));
         return null;
@@ -207,6 +209,7 @@ public final class Stores {
         if (tax > 0) { ledger.transfer(Money.pocket(buyer), Tax.TREASURY, tax, "sales tax: " + l.name(), ledger.newEvent()); money.tax.collected("sales", l.name() + " at " + s.name, subtotal, tax); }
         s.depositCash(subtotal);
         take(s, sku, n, subtotal);
+        if (money != null) money.paid.by(buyer, s.account, false);
         return null;
     }
 

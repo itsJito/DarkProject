@@ -308,7 +308,7 @@ public final class PlayerController {
                 if (d < bestD && (dx * fx + dz * fz) / Math.max(0.1f, d) > 0.5f) { bestD = d; best = n; }
             }
         }
-        if (best == null) { g.chat.warn("There's nowhere to fish in front of you."); return; }
+        if (best == null) { g.chat.warn("No fish here"); return; }
         if (g.interact.of(p) != null && g.interact.of(p).target == best) return;
         g.interact.request(p, best, "gather");
     }
@@ -322,7 +322,7 @@ public final class PlayerController {
 
     public void onPath(int request, int[] cells) {
         if (request != pathRequest) return;
-        if (cells == null || cells.length < 3) { g.chat.warn("You can't reach that."); g.ui.flag = null; return; }
+        if (cells == null || cells.length < 3) { g.chat.warn("Out of reach"); g.ui.flag = null; return; }
         route = cells; routeAt = 0;
     }
 

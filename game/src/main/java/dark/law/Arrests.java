@@ -60,6 +60,8 @@ public final class Arrests {
         public final int cell;
         public String stage = "CUFFING";
         public double since, began;
+        /** Whoever's on their way over to pick up a kneeling prisoner. */
+        long fetcher;
         float glideX, glideZ; double progressAt, keyAt, glideAt, guideAt, retryAt = -9; boolean waiting;
         int[] guide, oguide; int guideStep, oguideStep; double oretryAt = -9;
         /** A line on how the walk stands, for the checks. */
@@ -264,10 +266,15 @@ public final class Arrests {
             g.law.resist(g.player, n);
         }
         city.enforcement.resisted(how);
-        city.notices.critical("You resisted arrest. The police want you more now."); city.wantedCue();
+        city.notices.critical("Resisted arrest: wanted level up"); city.wantedCue();
     }
+    /** The arresting officer's name as the cuffs went on (the arrest screen names them). */
+    public String officerName;
     private void cuff(Npc n, String how) {
         phase = Phase.CUFFING; phaseAt = g.time; cuffed++;
+        officerName = n == null ? null : n.name;
+        // the same sting as a death: being taken in is the run ending too, and it should land as hard
+        if (g.sfx != null) g.sfx.ui("deathmusic", 0.9f);
         g.ai.say(n, how.equals("complied") ? "Good. You're under arrest." : "Got you. You're under arrest.");
         g.state.commit("ArrestCuffed", n.id, g.player.id, jurisdiction, 0, how);
     }
@@ -533,7 +540,8 @@ public final class Arrests {
             place(n, ox, oz, heading(-rx * side, -rz * side), dt, st.kind == Takedown.DIVE && !sydney ? 14 : follow);
             n.restraintStyle = k >= 0.6f || sydney && g.time - st.fellAt > 0.35 ? Actor.R_PRONE : Actor.R_TURN;
             if (st.kind == Takedown.DIVE) {
-                float d = (float) Math.max(0, Math.min(1, t / 0.55)); n.proneYaw = fy; n.proneTwist = 0;
+                float d = (float) Math.max(0, Math.min(1, t / 0.55)); n.proneTwist = 0;
+                n.proneYaw = fy + wrap(n.yaw - fy) * smooth((d - .3f) / .7f);   // flies in along the fall, comes up facing his own way
                 n.proneTilt = 0.62f * (float) Math.sin(Math.PI * d);
             }
             n.restrainX = p.x + fx * 0.4f; n.restrainY = p.y + 0.32f; n.restrainZ = p.z + fz * 0.4f;
@@ -568,8 +576,8 @@ public final class Arrests {
         if (st.kind == Takedown.WALL) {
             // Leave room for the palm and the sampling interval of solidAt.
             float depth = .65f;
-            for (int hand = -1; hand <= 1; hand += 2) {
-                float hit = solidAt(p.x + hand * prx * .28f, p.y, p.z + hand * prz * .28f, pfx, pfz, 1.4f, .85f);
+            for (float hand : new float[]{-.42f, -.28f, .28f, .42f}) {   // as wide as the hands go: there's always a bloody pillar
+                float hit = solidAt(p.x + hand * prx, p.y, p.z + hand * prz, pfx, pfz, 1.4f, .85f);
                 depth = Math.min(depth, hit - .14f);
             }
             p.wallBraceDepth = depth;
@@ -646,9 +654,10 @@ public final class Arrests {
         if (p == g.player) city.firearms.interruptReload(g.player);
         p.eq.set(rpg.item.ItemDef.Slot.MAIN, null);
         float fx = (float) -Math.sin(p.yaw), fz = (float) -Math.cos(p.yaw);
-        g.objects.drop(hand, p.x + fx * 0.6f, p.y + 0.1f, p.z + fz * 0.6f);
+        g.objects.dropFrom(p, hand, 1.4f);
         p.sheathed = true; p.sheatheAt = g.time;
         if (g.sfx != null) g.sfx.play("bullet.metal", p.x, p.y + 0.2f, p.z, 0.5f, 0.8f, 12);
+        if(dark.item.CityItems.firearm(hand.def)) city.policeArms.weaponDown(p,false);
         g.ai.say(n, Orders.DISARMED.pick(n,g.time));
         g.state.commit("ArrestDisarmed", n.id, p.id, jurisdiction, 0, hand.def.name);
     }
@@ -724,10 +733,39 @@ public final class Arrests {
         return false;
     }
 
+    /** Waiting on their knees, cuffed, till somebody's free to walk them in. */
+    private void sat(Escort e, Npc s) {
+        s.restraint = Actor.CUFFED; s.restraintStyle = Actor.R_KNEEL; s.struggle = 0;
+        if (s.duty == null || s.duty.kind != Duty.Kind.ESCORT) s.duty = new Duty(Duty.Kind.ESCORT, 0, s.x, s.z, s.yaw, false, g.time + 600, "being taken in");
+        s.duty.x = s.x; s.duty.z = s.z; s.duty.arrivedAt = g.time; s.duty.until = g.time + 600;
+        if (city.raids.keeps(s.id)) return;
+        Npc by = g.actor(e.fetcher) instanceof Npc f && f.alive && f.duty != null && f.duty.target == s.id && !city.recovery.isDowned(f) ? f : null;
+        if (by == null) {
+            for (Npc o : g.npcs) if (city.apprehension.free(o) && o.distTo(s) < 60 && (by == null || o.distTo(s) < by.distTo(s))) by = o;
+            if (by == null) { if (g.time - e.since > 600 || !s.loaded) { finish(e, false); placeInCell(s, e.cell); placedDirect++; escorts.remove(s.id); } return; }
+            // they come over first: nobody gets walked off by a man on the other side of the yard
+            float gap = Math.max(.1f, by.distTo(s));
+            e.fetcher = by.id;
+            by.duty = new Duty(Duty.Kind.EVENT, 0, s.x + (by.x - s.x) / gap * .9f, s.z + (by.z - s.z) / gap * .9f, Float.NaN, false, g.time + 40, "collecting a prisoner");
+            by.duty.target = s.id; by.duty.within = .8f; by.nextThink = 0;
+        }
+        if (by.distTo(s) > 1.9f) return;
+        Escort walk = new Escort(s.id, by.id, e.cell, g.time);
+        walk.staging = e.staging; walk.stage = "WALKING"; walk.since = g.time;
+        escorts.put(s.id, walk);
+        by.duty = new Duty(Duty.Kind.ESCORT, 0, by.x, by.z, s.yaw, false, g.time + 600, "taking " + s.name + " in");
+        by.duty.target = s.id; by.duty.arrivedAt = g.time; by.nextThink = 0; by.restraint = Actor.HOLDING; by.restraintStyle = Actor.R_TURN;
+        putAway(by);
+        s.riseAt = g.time; s.restraintStyle = Actor.R_TURN;
+        g.ai.say(by, "Up. On your feet.");
+        keyAhead(by);
+    }
+
     void updateEscorts(float dt) {
         for (var e : new ArrayList<>(escorts.values())) {
             Npc s = g.actor(e.suspect) instanceof Npc a ? a : null, o = g.actor(e.officer) instanceof Npc b ? b : null;
             if (s == null || !s.alive || !g.law.inCustody(s)) { finish(e, false); escorts.remove(e.suspect); continue; }
+            if (e.stage.equals("HELD")) { sat(e, s); continue; }
             boolean officerOk = o != null && o.alive && o.duty != null && o.duty.kind == Duty.Kind.ESCORT && o.duty.target == s.id && o.cs.staggered <= 0;
             if (!officerOk || !seen(s, o) || g.time - e.began > 420 || g.time - e.progressAt > 40) {
                 // called away, out of sight or stuck: the prisoner is put in the cell
@@ -771,6 +809,13 @@ public final class Arrests {
                             s.legs = null; s.hasGoalPos = false; s.navPauseUntil = 0; s.failStreak = 0;
                         }
                         s.restraintStyle = Actor.R_TURN; o.restraintStyle = Actor.R_TURN;
+                        if (city.raids.keeps(s.id)) {
+                            // the place isn't clear yet: down on their knees, and the officer's needed elsewhere
+                            e.stage = "HELD"; e.since = g.time; g.ai.say(o, "On your knees. Stay there.");
+                            o.restraint = 0; o.struggle = 0; o.restraintStyle = 0; o.duty = null; o.nextThink = 0;
+                            s.restraintStyle = Actor.R_KNEEL; s.struggle = 0;
+                            continue;
+                        }
                         e.stage = "WALKING"; e.since = g.time; g.ai.say(o, "Let's go. Walk."); keyAhead(o);
                     }
                 }
@@ -985,7 +1030,7 @@ public final class Arrests {
         Npc s = g.actor(e.suspect) instanceof Npc a ? a : null, o = g.actor(e.officer) instanceof Npc b ? b : null;
         if (s != null) { s.restraint = 0; s.struggle = 0; s.restraintStyle = 0; s.proneTilt = 0; if (s.duty != null && s.duty.kind == Duty.Kind.ESCORT) s.duty = null; s.nextThink = 0; }
         if (o != null) { o.restraint = 0; o.struggle = 0; o.restraintStyle = 0; if (o.duty != null && o.duty.kind == Duty.Kind.ESCORT) o.duty = null; o.nextThink = 0; }
-        if (locked) lockCell(e.cell);
+        if (locked) { if (s != null) city.wardrobe.bookResident(s); lockCell(e.cell); }
     }
     void placeInCell(Npc s, int cell) {
         var station = DevCity.placeOrNull("police");
@@ -993,6 +1038,8 @@ public final class Arrests {
         float[] c = station.point("cell" + cell);
         g.teleport(s, c[0] + (occupants("police", cell) > 1 ? 0.6f : 0), DevCity.FLOOR, c[2]);
         s.restraint = 0;
+        // the orange comes with the cell. nobody gets changed on the pavement
+        city.wardrobe.bookResident(s);
         lockCell(cell);
     }
     private void lockCell(int cell) {

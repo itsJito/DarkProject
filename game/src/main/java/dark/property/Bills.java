@@ -95,7 +95,7 @@ public final class Bills {
         for (Bill b : bills) if (!b.paid && !b.overdue && now >= b.due + grace) {
             b.overdue = true;
             g.state.commit("BillOverdue", b.payer, 0, DevCity.CITY, 0, b.unitName + " $" + b.total());
-            tell(b.payer, "Bills for " + b.unitName + " are overdue ($" + b.total() + "). They stay owed until paid.");
+            tell(b.payer, "Bills overdue: " + b.unitName + ", $" + b.total());
         }
     }
     private void tell(long payer, String text) {
@@ -114,7 +114,7 @@ public final class Bills {
         if (due.isEmpty()) return "Nothing is owed on that property.";
         long total = 0; for (Bill b : due) total += b.total();
         String from = route == Money.Route.POCKET ? Money.pocket(payer) : Money.checking(payer);
-        String acct = route == Money.Route.POCKET ? "Pocket Cash" : "Checking";
+        String acct = route == Money.Route.POCKET ? "Cash" : "Checking";
         if (!city.ledger.has(from)) return "You have no " + acct + " account.";
         if (city.ledger.balance(from) < total) return "Not enough " + acct + " for the Bills ($" + total + "; you have $" + city.ledger.balance(from) + ").";
         for (Bill b : due) for (String p : b.payees) if (!city.ledger.has(p)) return "A payee for these Bills isn't taking payments right now.";

@@ -46,6 +46,7 @@ public final class Population {
         public final String name;
         public final boolean female;
         public String zone;
+        int housingSlot=-1;
         public boolean active, pinned, archived;
         public double arrived, leaveAt;
         public float x, y, z;
@@ -67,7 +68,7 @@ public final class Population {
     private static final long CENSUS_BASE = rpg.Ids.FIXED + 1_300_000;
 
     /**
-     * (gamefixes: walk variations per kind of person) a visitor's walk from who they are: tourists and vagrants have their
+     * a visitor's walk from who they are: tourists and vagrants have their
      * own; a local's follows their temperament - the proud and stylish carry themselves posh or with a swagger, the restless
      * roll, women often walk with a sway - and is otherwise an ordinary walk. Fixed by their identity, so it never changes.
      */
@@ -131,6 +132,7 @@ public final class Population {
         if (places.isEmpty()) throw new IllegalStateException("No pedestrian zones for the census");
         int missing = capacity - city.military.size() - city.ems.hired() - Residents.IDS.size() - (int)visitors.values().stream().filter(v -> !v.archived).count();
         for (int i = 0; missing > 0; i++) {
+            g.loadingStep();
             long id = CENSUS_BASE + i;
             if (visitors.containsKey(id) || g.actor(id) != null) continue;
             long seed = visitorSeed * 31 + (++identities) * 0x9E3779B9L;
@@ -176,6 +178,18 @@ public final class Population {
             default -> 0;
         };
     }
+    /** Out on the town, as opposed to a local with a job to go to. Locals used to fill the parks on paper while sat in a fucking office. */
+    private static boolean roams(Category c) { return c != Category.LOCAL || Residents.jobs.isEmpty(); }
+    private static int roamers(int[] mix) { int n = 0; for (Category c : Category.values()) if (roams(c)) n += mix[c.ordinal()]; return n; }
+    /** How much a place draws people now: sun fills the open ones, rain empties them. */
+    int pull(Zone z) {
+        var use = DevCity.place(z.id()).use;
+        if (use != DevCity.Use.PLAZA && use != DevCity.Use.PARK) return z.weight();
+        double h = g.state.hourOfDay();
+        var sky = g.timeSystem.weather;
+        if (sky.rain > 0.15f) return 1;
+        return h >= 8 && h < 20 && sky.overcast < 0.65f ? z.weight() * 12 : z.weight();
+    }
     public List<Zone> zones() {
         if (zones != null) return zones;
         List<Zone> l = new ArrayList<>();
@@ -184,8 +198,8 @@ public final class Population {
             if (w == 0) continue;
             String key = p.has("gather") ? "gather" : p.has("door") ? "door" : null;
             if (key == null) continue;
-            float[] at = p.point(key);
-            if (!g.vox.navigation.validPoint(at[0], at[1], at[2], d -> true)) continue;
+            float[] at = open(p, key);
+            if (at == null) continue;
             int capacity = p.use == DevCity.Use.PLAZA || p.use == DevCity.Use.PARK ? 14 : w >= 3 ? 7 : w == 2 ? 5 : 3;
             l.add(new Zone(p.id, p.name, w, capacity, at[0], at[1], at[2]));
         }
@@ -194,12 +208,36 @@ public final class Population {
     }
     /** Where arrivals may come in: every place's door and gathering point that the navigation reaches. */
     List<float[]> anchors() {
+        if (anchors != null) return anchors;
         List<float[]> l = new ArrayList<>();
         for (DevCity.Place p : DevCity.PLACES) for (String k : new String[]{"door", "gather"}) if (p.has(k)) {
-            float[] at = p.point(k);
-            if (g.vox.navigation.validPoint(at[0], at[1], at[2], d -> true)) l.add(at);
+            float[] at = open(p, k);
+            if (at != null) l.add(at);
         }
-        return l;
+        return anchors = l;
+    }
+    private List<float[]> anchors;
+    /**
+     * The point itself if a stranger can walk to it, else the pavement outside, else null. A house's door point is on the
+     * wrong side of a locked door: people turned up in somebody's hall and were stuck in there till they rotted.
+     */
+    private float[] open(DevCity.Place p, String key) {
+        float[] at = p.point(key);
+        if (strangers(at)) return at;
+        for (int far = 2; far <= 5; far++) for (int[] side : new int[][]{{0, 1}, {0, -1}, {1, 0}, {-1, 0}}) {
+            float[] out = {at[0] + side[0] * far, at[1], at[2] + side[1] * far};
+            if (!p.inside(out[0], out[2]) && strangers(out)) return out;
+        }
+        return null;
+    }
+    private boolean strangers(float[] at) {
+        java.util.function.Predicate<rpg.objects.Door> unlocked = d -> !d.locked;
+        if (!g.vox.navigation.validPoint(at[0], at[1], at[2], unlocked)) return false;
+        for (DevCity.Place square : DevCity.PLACES) if (square.use == DevCity.Use.PLAZA && square.has("gather")) {
+            float[] from = square.point("gather");
+            return g.vox.navigation.route(from[0], from[1], from[2], at[0], at[1], at[2], unlocked, false, 0, null, g.time) != null;
+        }
+        return true;
     }
 
     // ------------------------------------------------------------------ targets
@@ -231,7 +269,7 @@ public final class Population {
     Map<String, Integer> allocation(int target) {
         List<Zone> zs = zones();
         int[] w = new int[zs.size()];
-        for (int i = 0; i < w.length; i++) w[i] = zs.get(i).weight();
+        for (int i = 0; i < w.length; i++) w[i] = pull(zs.get(i));
         int[] a = apportion(target, w);
         Map<String, Integer> m = new LinkedHashMap<>();
         int spill = 0;
@@ -258,13 +296,13 @@ public final class Population {
             if (v.pinned && !required && !seen(n.x,n.y,n.z)) v.pinned=false;
         }
         int target = lastTarget = target();
-        Map<String, Integer> alloc = allocation(target);
-        lastAllocation.clear(); lastAllocation.putAll(alloc);
         int[] mix = mix(target);
+        Map<String, Integer> alloc = allocation(roamers(mix));
+        lastAllocation.clear(); lastAllocation.putAll(alloc);
         int[] have = new int[Category.values().length];
         Map<String, Integer> inZone = new LinkedHashMap<>();
         List<Visitor> present = new ArrayList<>();
-        for (Visitor v : visitors.values()) if (v.active && !v.pinned) { present.add(v); have[v.category.ordinal()]++; inZone.merge(v.zone, 1, Integer::sum); }
+        for (Visitor v : visitors.values()) if (v.active && !v.pinned) { present.add(v); have[v.category.ordinal()]++; if (roams(v.category)) inZone.merge(v.zone, 1, Integer::sum); }
         int moves = 0;
         // departures: those over the target, or whose stay is over, when out of sight
         int over = present.size() - target;
@@ -275,20 +313,21 @@ public final class Population {
             if (!due || !(g.actor(v.id) instanceof Npc n)) continue;
             if (seen(n.x, n.y, n.z)) { defer("departure in view"); continue; }
             leave(v, n);
-            have[v.category.ordinal()]--; inZone.merge(v.zone, -1, Integer::sum); over--; moves++;
+            have[v.category.ordinal()]--; if (roams(v.category)) inZone.merge(v.zone, -1, Integer::sum); over--; moves++;
         }
         // arrivals: the category most short of its share, into the zone most short of its own
         while (moves < PER_EVALUATION && present.size() - departedThisRound(present) < target) {
             int cat = -1;
             for (int i = 0; i < mix.length; i++) if (have[i] < mix[i] && (cat < 0 || mix[i] - have[i] > mix[cat] - have[cat])) cat = i;
             if (cat < 0) break;
-            Zone zone = null; int short_ = 0;
-            for (Zone z : zones()) { int s = alloc.getOrDefault(z.id(), 0) - inZone.getOrDefault(z.id(), 0); if (s > short_) { short_ = s; zone = z; } }
+            boolean out = roams(Category.values()[cat]);
+            Zone zone = out ? null : zones().get((int) Math.floorMod(admitted, (long) zones().size())); int short_ = 0;
+            if (out) for (Zone z : zones()) { int s = alloc.getOrDefault(z.id(), 0) - inZone.getOrDefault(z.id(), 0); if (s > short_) { short_ = s; zone = z; } }
             if (zone == null) { defer("no zone with room"); break; }
             float[] at = anchorFor(zone);
             if (at == null) { defer("no hidden anchor"); break; }
             if (!arrive(Category.values()[cat], zone, at)) { defer("no eligible resident"); break; }
-            have[cat]++; inZone.merge(zone.id(), 1, Integer::sum); moves++;
+            have[cat]++; if (out) inZone.merge(zone.id(), 1, Integer::sum); moves++;
             present.add(null);
         }
     }
@@ -342,9 +381,16 @@ public final class Population {
         if (city.tasks.active!=null && city.tasks.active.target==n.id) return "task";
         // (dealings, not hearsay: a visitor who has only heard of the player's crimes still goes home)
         if (city.relations.dealtWith(n.id, city.me) && (city.relations.of(n.id, city.me) != 0 || city.relations.of(city.me, n.id) != 0)) return "relation";
+        // a detective wants a word: nobody evaporates off the pavement before they've had it
+        for (var hc : g.law.homicide.cases) if (hc.open() && hc.toAsk.contains(n.id)) return "wanted for questions";
         String tag = ":" + n.id;
         for (var in : city.enforcement.incidents.values()) {
-            if (in.pursuit==dark.law.Enforcement.Pursuit.RESOLVED || in.pursuit==dark.law.Enforcement.Pursuit.DORMANT) continue;
+            if (in.pursuit==dark.law.Enforcement.Pursuit.RESOLVED) continue;
+            // whoever actually did it stays in the world for a day. strolling 50 m and blinking out of existence is no way to get away with murder
+            if (in.kind.equals("MURDER") && in.truth()==n.id && g.state.minutes-in.minutes<=1440) return "killer";
+            if (in.pursuit==dark.law.Enforcement.Pursuit.DORMANT) continue;
+            // stood by a killing with somebody's blood down their front: they don't get to vanish
+            if (in.kind.equals("MURDER") && g.state.minutes-in.minutes<=90 && Math.hypot(n.x-in.x, n.z-in.z)<rpg.law.Homicide.CANVASS_RADIUS && rpg.law.Homicide.stained(n)) return "bloodstained";
             var link=in.links.get(n.id);
             if (link!=null && !link.cleared) return "suspect";
             if (g.state.minutes-in.minutes>90 || in.tasks.stream().allMatch(t->t.done())) continue;
@@ -359,22 +405,23 @@ public final class Population {
     }
 
     // ------------------------------------------------------------------ coming and going
-    boolean arrive(Category cat, Zone zone, float[] at) {
+    boolean arrive(Category cat, Zone zone, float[] at) { return admit(cat, zone, at) != null; }
+    private Visitor admit(Category cat, Zone zone, float[] at) {
         Visitor v = null;
         for (Visitor candidate : visitors.values()) {
             if (candidate.active || candidate.pinned || candidate.archived || candidate.category != cat) continue;
             if (!(g.actor(candidate.id) instanceof Npc n) || !n.alive || n.loaded || g.law.inCustody(n)) continue;
             if (v == null || candidate.arrived < v.arrived) v = candidate;
         }
-        if (v == null) return false;
+        if (v == null) return null;
         v.zone = zone.id(); v.active = true; v.arrived = g.state.minutes;
         v.leaveAt = v.arrived + STAY_MIN + (STAY_MAX - STAY_MIN) * g.roll(v.seed, 2);
         bind(v, at[0], at[1], at[2]);
         admitted++;
-        return true;
+        return v;
     }
     Npc bind(Visitor v, float x, float y, float z) {
-        Npc.Role role = v.category == Category.VAGRANT ? Npc.Role.BEGGAR : Npc.Role.VILLAGER;
+        Npc.Role role = v.category == Category.VAGRANT ? Npc.Role.VAGRANT : Npc.Role.CITIZEN;
         String title = switch (v.category) { case LOCAL -> "Local"; case TOURIST -> "Tourist"; case VAGRANT -> "Vagrant"; };
         boolean fresh = !(g.actor(v.id) instanceof Npc);
         Npc n = fresh ? g.ai.addPerson(v.id, v.name, role, title, x, z, v.seed) : (Npc)g.actor(v.id);
@@ -384,9 +431,26 @@ public final class Population {
         if (n.look.female != v.female) { n.look = rpg.actor.Appearance.of(rpg.ai.AiSystem.group(role), v.seed, v.female); n.fitBody(); }
         Zone zone = null; for (Zone zz : zones()) if (zz.id().equals(v.zone)) zone = zz;
         String[] traits = {"cheerful", "talkative", "calm", "quiet", "nosy", "easygoing", "wary", "restless", "practical", "nervous"};
-        Routine r = new Routine("visitor:" + v.id, title, Routine.Schedule.IDLE, v.zone, zone == null ? "door" : DevCity.place(v.zone).has("gather") ? "gather" : "door", null, traits[(int) Math.floorMod(v.seed, traits.length)], "");
+        boolean local=v.category==Category.LOCAL && !Residents.jobs.isEmpty();
+        if(local && v.housingSlot<0) {
+            var used=new java.util.BitSet();
+            for(Visitor other:visitors.values()) if(!other.archived && other.housingSlot>=0) used.set(other.housingSlot);
+            v.housingSlot=used.nextClearBit(Residents.IDS.size());
+        }
+        Routine r;
+        if(local) {
+            var job=Residents.jobs.get(Math.floorMod(v.seed,Residents.jobs.size()));
+            boolean shop=job.place().use==DevCity.Use.SHOP;
+            r=new Routine("visitor:"+v.id,shop?"Shop assistant":"Office worker",
+                    shop?Routine.Schedule.SHOP:Routine.Schedule.OFFICE,job.place().id,job.point(),null,
+                    traits[Math.floorMod(v.seed,traits.length)],"");
+            Residents.house(n,r,v.housingSlot);
+        } else r = new Routine("visitor:" + v.id, title, Routine.Schedule.IDLE, v.zone, zone == null ? "door" : DevCity.place(v.zone).has("gather") ? "gather" : "door", null, traits[(int) Math.floorMod(v.seed, traits.length)], "");
         r.visitor = v.category.name();
-        if (zone != null) { r.postX = zone.x(); r.postY = zone.y(); r.postZ = zone.z(); }
+        if(local) {
+            float[] post=DevCity.place(r.postPlace).point(r.postPoint);
+            r.postX=post[0]; r.postY=post[1]; r.postZ=post[2];
+        } else if (zone != null) { r.postX = zone.x(); r.postY = zone.y(); r.postZ = zone.z(); }
         else { r.postX = x; r.postY = y; r.postZ = z; }
         n.postX = r.postX; n.postY = r.postY; n.postZ = r.postZ; n.dutyX = r.postX; n.dutyZ = r.postZ;
         n.spawnX = x; n.spawnZ = z;
@@ -426,7 +490,7 @@ public final class Population {
         Routine r = n.routine;
         if (v == null || r == null || !v.active || v.pinned) return false;
         Map<String, Integer> inZone = new LinkedHashMap<>();
-        for (Visitor o : visitors.values()) if (o.active && !o.pinned) inZone.merge(o.zone, 1, Integer::sum);
+        for (Visitor o : visitors.values()) if (o.active && !o.pinned && roams(o.category)) inZone.merge(o.zone, 1, Integer::sum);
         Zone best = null; double bestScore = -1e9;
         long salt = (long) (g.time / 30);
         for (Zone z : zones()) {
@@ -458,6 +522,36 @@ public final class Population {
         v.active = false; departed++;
     }
 
+    /**
+     * The streets filled for this hour in one go, for a load: whoever was out has gone home, and the next in line are
+     * already about their business. Anybody held where they are (or dead there) stays put.
+     */
+    public void repopulate(Whereabouts where) {
+        for (Visitor v : visitors.values()) {
+            if (!(g.actor(v.id) instanceof Npc n)) continue;
+            v.pinned = v.active && (!n.alive || city.hold(n) != null);
+            if (!v.active || v.pinned) continue;
+            g.ai.unload(n); n.offstage = true; n.routine = null; v.active = false;
+        }
+        int target = lastTarget = target();
+        int[] mix = mix(target);
+        Map<String, Integer> alloc = allocation(roamers(mix));
+        lastAllocation.clear(); lastAllocation.putAll(alloc);
+        List<Zone> places = new ArrayList<>();
+        for (Zone z : zones()) for (int i = alloc.getOrDefault(z.id(), 0); i > 0; i--) places.add(z);
+        java.util.Collections.shuffle(places, new java.util.Random(visitorSeed ^ (long) g.state.minutes));
+        int next = 0, local = 0;
+        for (Category cat : Category.values()) for (int i = mix[cat.ordinal()]; i > 0 && (!roams(cat) || next < places.size()); i--) {
+            Zone z = roams(cat) ? places.get(next++) : zones().get(local++ % zones().size());
+            Visitor v = admit(cat, z, new float[]{z.x(), z.y(), z.z()});
+            if (v == null) break;
+            // part-way through their stay, or they'd all fuck off home together
+            v.leaveAt = g.state.minutes + (v.leaveAt - g.state.minutes) * (0.15 + 0.85 * g.roll(v.seed, (long) g.state.minutes));
+            where.place((Npc) g.actor(v.id));
+        }
+        nextEvaluation = g.time + EVALUATE_EVERY;
+    }
+
     /** How many ambient visitors are present (not promoted), by category. */
     public int[] present() {
         int[] c = new int[Category.values().length];
@@ -477,7 +571,9 @@ public final class Population {
         List<Object> l = new ArrayList<>();
         for (Visitor v : visitors.values()) {
             if (v.active && g.actor(v.id) instanceof Npc n) { v.x = n.x; v.y = n.y; v.z = n.z; }
-            l.add(List.of(v.id, v.seed, v.category.name(), v.name, v.female, v.zone, v.active, v.pinned, v.archived, v.arrived, v.leaveAt, v.x, v.y, v.z));
+            // only somebody held there is still on the street after a load: who else is out is the hour's business
+            boolean stays = v.active && g.actor(v.id) instanceof Npc n && (!n.alive || city.hold(n) != null);
+            l.add(List.of(v.id, v.seed, v.category.name(), v.name, v.female, v.zone, stays, stays, v.archived, v.arrived, v.leaveAt, v.x, v.y, v.z, v.housingSlot));
         }
         m.put("census", 2);
         m.put("replacements",replacements.entrySet().stream().map(e->List.of(e.getKey(),e.getValue())).toList());
@@ -489,6 +585,7 @@ public final class Population {
         Visitor v = new Visitor(((Number) e.get(0)).longValue(), ((Number) e.get(1)).longValue(), Category.valueOf(String.valueOf(e.get(2))), String.valueOf(e.get(3)), Boolean.TRUE.equals(e.get(4)));
         v.zone = String.valueOf(e.get(5)); v.active = Boolean.TRUE.equals(e.get(6)); v.pinned = Boolean.TRUE.equals(e.get(7)); v.archived = Boolean.TRUE.equals(e.get(8));
         v.arrived = ((Number) e.get(9)).doubleValue(); v.leaveAt = ((Number) e.get(10)).doubleValue();
+        if(e.size()>14) v.housingSlot=((Number)e.get(14)).intValue();
         v.x = ((Number) e.get(11)).floatValue(); v.y = ((Number) e.get(12)).floatValue(); v.z = ((Number) e.get(13)).floatValue();
         return v;
     }
@@ -499,7 +596,7 @@ public final class Population {
         for (Object row : records) {
             Visitor v=readVisitor((List<?>)row);
             if (v.archived || g.actor(v.id)!=null) continue;
-            Npc n=g.ai.addPerson(v.id,v.name,v.category==Category.VAGRANT ? Npc.Role.BEGGAR : Npc.Role.VILLAGER,
+            Npc n=g.ai.addPerson(v.id,v.name,v.category==Category.VAGRANT ? Npc.Role.VAGRANT : Npc.Role.CITIZEN,
                     switch(v.category) { case LOCAL -> "Local"; case TOURIST -> "Tourist"; case VAGRANT -> "Vagrant"; },v.x,v.z,v.seed);
             n.loaded=false;
             n.meetGear();

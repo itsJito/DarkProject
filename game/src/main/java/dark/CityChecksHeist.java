@@ -99,6 +99,7 @@ final class CityChecksHeist {
         if (pickQa != null) pickQa.report();
         t.drawAll = false; g.reviewCam = null;
         System.out.println("    (heist) " + r.detail() + "; outcome " + r.outcome);
+        if ("caught".equals(r.outcome)) System.out.println("    (heist) who caught them: " + c.apprehension.log.subList(Math.max(0, c.apprehension.log.size() - 6), c.apprehension.log.size()));
         t.need("the burglar kneels at the lock with the pick and wrench working", pickPose);
         t.need("the door's lock is picked", !door.locked);
         t.need("coming in starts the entry delay", entryDelay);

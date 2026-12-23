@@ -1,7 +1,7 @@
 package rpg.ui;
 
 /**
- * (DarkProject) A full-screen interface opened over the world (a shop's screen, the wardrobe): it draws itself across the
+ * A full-screen interface opened over the world (a shop's screen, the wardrobe): it draws itself across the
  * whole view, takes the mouse and keyboard while open, and closes on Escape unless it has something to step back from.
  */
 public interface Screen {

@@ -3,7 +3,7 @@ package rpg.render;
 import rpg.fishing.FishKind;
 
 /**
- * (0.3.5, gamefixes: all the fish modeled and animated) every kind of fish, drawn in two parts so it swims: the fore-body
+ * every kind of fish, drawn in two parts so it swims: the fore-body
  * (head, body, fins) and the tail, hinged where the body narrows to it and swung from side to side by the swim cycle -
  * the whale's flukes beat up and down, the squid trails its arms, the eel's tail is half of it. One unit is the fish's
  * length; it faces -z, as every figure does. Crabs, lobsters, shrimp and starfish are walkers of the bed: one part, their

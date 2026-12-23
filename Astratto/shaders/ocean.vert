@@ -12,6 +12,12 @@ out float vShore, vDepth, vBreak, vDist;
 void main() {
     vec2 p = uCam.xz + aOffset;
     float dist = length(aOffset);
+    if (uCoastalField != 0) {
+        // Keep the close rings at full density and extend the outer ones
+        // beyond the full survey. The fragment stage still resolves the rim.
+        p += aOffset * (smoothstep(305.0,1360.0,dist)*9.0);
+        dist = length(p-uCam.xz);
+    }
     float d, h;
     vec2 q = shoreWarp(p, d, h);
     float amp = shoal(h);
@@ -44,6 +50,9 @@ void main() {
     float reach = min(uShelf.w, 0.18 + wash * (1.9 + 0.65 * min(uSurf.x, 2.0)));
     float sheet = smoothstep(-reach - 0.45, -reach, d) * (1.0 - smoothstep(0.0, 1.8, d));
     disp.y = mix(disp.y, 0.405 + 0.075 * wash + 0.018 * sin(p.x + p.y + phase), sheet);
+    if (uCoastalField != 0) {
+        disp.y = mix(disp.y, 0.025 + 0.135*wash, sheet) * (1.0-smoothstep(290.0,790.0,dist));
+    }
     br = max(br, sheet * (1.0 - smoothstep(0.1, 1.1, d + reach)) * (0.72 + 0.28*wash));
     vec3 P = vec3(p.x, uSeaLevel, p.y) + disp;
     vWorld = P; vSample = q; vShore = d; vDepth = h; vBreak = br; vDist = dist;

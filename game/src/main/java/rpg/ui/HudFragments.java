@@ -33,7 +33,7 @@ import rpg.world.Places;
  * crosshair, the minimap, the vitals, XP drops, the wanted and combat read-outs, the chat, the dialogue card, the
  * context menu and the developer inspectors. Each is wanted only while its state is live.
  */
-final class HudFragments {
+public final class HudFragments {
     /** (0.4.7) Minimap dots for wild animals: the big hunters (dire wolves, wolves, bears, lions) and everything else. */
     static final int PREDATOR = 0xFFF08A24, WILDLIFE = 0xB0D8C890;
 
@@ -44,6 +44,7 @@ final class HudFragments {
         hud.add(new Overlays(hud));
         hud.add(new Prompt(hud));
         hud.add(Fragment.of("death", 0, 0, () -> !g.player.alive, (ui, x, y) -> deathScreen(hud, ui)));
+        hud.add(Fragment.of("arrested", 0, 0, () -> arrestShowing(hud), (ui, x, y) -> arrestScreen(hud, ui)));
         hud.add(new SneakMeter(hud));
         hud.add(new Target(hud)).wake("combat").linger(5);
         hud.add(new WorkBar(hud));
@@ -67,39 +68,123 @@ final class HudFragments {
     private static float ease(float t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
 
 
-    /**
-     * The death screen (gamefixes): the frame closes to a letterbox as the camera finds the killer; the words come up
-     * through the grey - what happened, who did it, what becomes of what was carried - and after the five seconds the
-     * choice: Continue (wake at the graveyard) or Exit (to the title). Enter is Continue.
-     */
-    /**
-     * The death's screen: nothing over the falling body but a letterbox closing in; once the frame has frozen
-     * and drained to grey, DEAD - spaced wide, in the middle of the screen, with a dark band behind it so it reads over
-     * any frame - and, smaller beneath it, who did it.
-     */
+    /** The death's card (SKALETECH): red, the heart slowing at the edges. */
+    static final astratto.skaletech.Ending DEATH = astratto.skaletech.Ending.death(rpg.PlayerDeath.RAGDOLL, rpg.PlayerDeath.FREEZE);
     static void deathScreen(Hud hud, Ui2D ui) {
-        Rpg g = hud.g;
-        var d = g.death;
+        var d = hud.g.death;
         if (!d.active) return;
-        float w = hud.w, h = hud.h, t = d.elapsed();
         boolean reduced = hud.settings != null && hud.settings.values.reducedMotion;
-        float bar = h * 0.1f * (reduced ? 1 : ease(t / rpg.PlayerDeath.RAGDOLL));
-        ui.rect(0, 0, w, bar, 0xF0000000);
-        ui.rect(0, h - bar, w, bar, 0xF0000000);
-        float s = ease((t - rpg.PlayerDeath.RAGDOLL - rpg.PlayerDeath.FREEZE) / (reduced ? 0.4f : 0.25f));
-        if (s <= 0) return;
-        float cx = w / 2f, cy = h * 0.3f;
-        for (int i = 0; i < 16; i++) {
-            float k = 1 - Math.abs(i - 7.5f) / 8f;
-            ui.rect(0, cy - 60 + i * 8, w, 8, Style.fade(0xFF000000, s * 0.55f * k));
+        card(ui, hud.w, hud.h, DEATH, DEATH.at(d.elapsed(), reduced), "D E A D", d.killerName == null ? null : "Killed by " + d.killerName);
+    }
+
+    // ------------------------------------------------------------------ the arrest: blue, the lights going round
+    /** Seconds the arrest card holds after the cuffs are on (booking happens underneath it). */
+    static final float ARREST_HOLD = 2.8f;
+    static final astratto.skaletech.Ending ARREST = astratto.skaletech.Ending.arrest(dark.law.Arrests.CUFF, ARREST_HOLD);
+    private static long arrestFrom = -1;
+    /** Real seconds into the arrest card (booking can move the world's clock, so it keeps its own); -1 when not showing. */
+    public static float arrestT() { return arrestFrom < 0 ? -1 : (System.nanoTime() - arrestFrom) / 1e9f; }
+    static boolean arrestShowing(Hud hud) {
+        var a = hud.g.city == null ? null : hud.g.city.arrests;
+        if (a == null) return false;
+        boolean cuffing = a.phase == dark.law.Arrests.Phase.CUFFING;
+        if (cuffing && arrestFrom < 0) arrestFrom = System.nanoTime();
+        if (!cuffing && arrestFrom >= 0 && (ARREST.done(arrestT()) || String.valueOf(a.lastEnd).startsWith("aborted"))) arrestFrom = -1;
+        return arrestFrom >= 0;
+    }
+    static void arrestScreen(Hud hud, Ui2D ui) {
+        float t = arrestT();
+        if (t < 0) return;
+        boolean reduced = hud.settings != null && hud.settings.values.reducedMotion;
+        var a = hud.g.city.arrests;
+        card(ui, hud.w, hud.h, ARREST, ARREST.at(t, reduced), "A R R E S T E D", a.officerName == null ? null : "Taken in by Officer " + a.officerName);
+    }
+
+    /**
+     * Draws a SKALETECH ending card's frame: side lights (if the scheme has them), the soak at the edges, the wash, the
+     * letterbox, then the title - a feathered matte, the word settling into
+     * register, a rule drawn out from the middle - and the line beneath it.
+     */
+    static void card(Ui2D ui, float w, float h, astratto.skaletech.Ending e, astratto.skaletech.Ending.Frame f, String word, String sub) {
+        var c = e.scheme;
+        if (c.light() != 0) {
+            side(ui, w, h, true, c.light(), 0.55f * f.left());
+            side(ui, w, h, false, c.light(), 0.55f * f.right());
+            // the other colour of the bar, faint, on the off beat: it reads as a police bar, not a blue room
+            if (c.lightOff() != 0) side(ui, w, h, f.right() > f.left(), c.lightOff(), 0.08f * Math.abs(f.left() - f.right()));
         }
-        String word = "D E A D";
-        float ts = Math.min(96, w / 11f) * (reduced ? 1 : 1.12f - 0.12f * s);
-        float tw = ui.width(ui.body, word, ts);
-        ui.text(ui.body, word, cx - tw / 2 + 3, cy - ts / 2 + 3, ts, Style.fade(0xFF000000, s * 0.85f));
-        ui.text(ui.body, word, cx - tw / 2, cy - ts / 2, ts, Style.fade(0xFFE8E4DC, s));
-        String by = d.killerName == null ? null : "Killed by " + d.killerName;
-        if (by != null) ui.centeredFade(by, cx, cy + ts * 0.62f, 16, Style.fade(0xFFB8B2A8, s * 0.9f));
+        edges(ui, w, h, c.edge(), f.edge(), f.edgeReach());
+        if (f.wash() > 0) ui.rect(0, 0, w, h, Style.fade(0xFF000000 | c.wash(), f.wash()));
+        letterbox(ui, w, h, f.letterbox(), 0x000000);
+        if (!f.titled()) return;
+        boolean arrest = c.light() != 0;
+        float s = f.title(), cx = w * .5f, cy = h * .36f;
+        float size = Math.min(h * .137f, w * .72f / ui.width(ui.splash, word, 1));
+        float arrival = f.split();
+        size *= 1 + (arrest ? -.06f : .18f) * arrival;
+        float tw = ui.width(ui.splash, word, size);
+        float x = cx - tw / 2 + (arrest ? -arrival * size * .4f : 0);
+        float y = cy - size * .58f + (arrest ? 0 : arrival * size * .18f);
+        // Feather the matte around the attribution as well as the title.
+        for (int i = 0; i < 24; i++) {
+            float half = size * (1.52f - i * .042f);
+            ui.rect(0, cy + size * .16f - half, w, half * 2, Style.fade(0xFF000000 | c.band(), s * .063f));
+        }
+        ui.text(ui.splash, word, x + 2, y + 5, size, Style.fade(0xFF000000, s * .85f));
+        ui.text(ui.splash, word, x, y + size * .033f, size, Style.fade(0xFF000000 | c.accent(), s * .86f));
+        ui.text(ui.splash, word, x, y, size, Style.fade(0xFF000000 | c.face(), s));
+        float length = tw * .49f * f.rule(), ry = cy + size * .60f;
+        if (length > 1) {
+            int color = Style.fade(0xFF000000 | c.rule(), s);
+            float gap = size * .15f;
+            for (int side = -1; side <= 1; side += 2) {
+                float start = cx + side * gap;
+                ui.line(start, ry, start + side * length, ry, 2, color);
+                float end = start + side * length;
+                ui.rect(end - 2, ry - 3, 4, 6, color);
+            }
+            if (arrest) {
+                for (int side : new int[]{-1, 1}) ui.ring(cx + side * gap * .41f, ry, gap * .35f, 2, color);
+            } else {
+                ui.line(cx - gap, ry, cx - gap * .33f, ry, 2, color);
+                ui.line(cx - gap * .33f, ry, cx, ry - gap * .68f, 2, color);
+                ui.line(cx, ry - gap * .68f, cx + gap * .35f, ry + gap * .4f, 2, color);
+                ui.line(cx + gap * .35f, ry + gap * .4f, cx + gap, ry, 2, color);
+            }
+        }
+        if (sub != null && f.sub() > 0) {
+            float fs = Math.min(Math.min(26, h * .028f), w * .82f / ui.width(ui.body, sub, 1));
+            ui.flatCentered(ui.body, sub, cx + 1, ry + fs * .79f + 2, fs, Style.fade(0xFF000000, f.sub()));
+            ui.flatCentered(ui.body, sub, cx, ry + fs * .79f, fs, Style.fade(0xFF000000 | c.sub(), f.sub()));
+        }
+    }
+
+    // ------------------------------------------------------------------ the pieces the cards are drawn with
+    /** Colour soaking in from all four edges (a vignette in rgb), reach the share of the screen it covers. */
+    static void edges(Ui2D ui, float w, float h, int rgb, float strength, float reach) {
+        if (strength <= 0.003f) return;
+        // nested frames, each band one step deeper: the colour thickens toward the edge with no seam between steps
+        int steps = 14;
+        float rx = w * reach * 0.5f, ry = h * reach * 0.5f, a = Math.min(1, strength * 0.16f);
+        int col = Style.fade(0xFF000000 | rgb, a);
+        for (int i = 0; i < steps; i++) {
+            float k = (float) Math.pow(i / (float) steps, 1.6), x = rx * (1 - k), y = ry * (1 - k);
+            ui.rect(0, 0, w, y, col); ui.rect(0, h - y, w, y, col);
+            ui.rect(0, y, x, h - 2 * y, col); ui.rect(w - x, y, x, h - 2 * y, col);
+        }
+    }
+    /** Colour washing in from one side only (a light off to that side). */
+    static void side(Ui2D ui, float w, float h, boolean leftSide, int rgb, float strength) {
+        if (strength <= 0.003f) return;
+        int steps = 12; float reach = w * 0.45f;
+        int col = Style.fade(0xFF000000 | rgb, Math.min(1, strength * 0.17f));
+        for (int i = 0; i < steps; i++) { float bw = reach * (float) Math.pow(1 - i / (float) steps, 1.5); ui.rect(leftSide ? 0 : w - bw, 0, bw, h, col); }
+    }
+    static void letterbox(Ui2D ui, float w, float h, float k, int rgb) {
+        float bar = h * 0.11f * k;
+        if (bar <= 0) return;
+        ui.rect(0, 0, w, bar, 0xF0000000 | rgb);
+        ui.rect(0, h - bar, w, bar, 0xF0000000 | rgb);
     }
 
     /**
@@ -501,12 +586,13 @@ final class HudFragments {
         WorkBar(Hud h) { super("work"); fadeOut = 0.25f; }
         @Override protected boolean active() { return hud.g.interact.of(hud.g.player) != null; }
         @Override public float width() { return 180; }
-        @Override public float height() { return 26; }
+        @Override public float height() { return 32; }
         @Override public void draw(Ui2D ui, float x, float y) {
             Work wk = hud.g.interact.of(hud.g.player);
             if (wk == null) return;
-            Style.bar(ui, x, y, 180, 4, wk.progress(), Style.ACCENT);
-            ui.flatCentered(wk.verb + "...", x + 90, y + 8, 12, Style.TEXT);
+            Cue.slab(ui, x, y, width(), height(), Cue.BLUE);
+            Cue.line(ui, ui.menu, wk.verb, x + 14, y + 5, 14, width() - 28, Cue.TEXT);
+            Cue.bar(ui, x + 4, y + height() - 4, width() - 4, 4, wk.progress(), Cue.BLUE);
         }
     }
 
@@ -517,8 +603,8 @@ final class HudFragments {
         private float shown;
         SneakMeter(Hud h) { super("sneak"); fadeOut = 0.4f; }
         @Override protected boolean active() { return hud.g.player.sneaking && hud.g.player.alive; }
-        @Override public float width() { return 260; }
-        @Override public float height() { return 22; }
+        @Override public float width() { return 220; }
+        @Override public float height() { return 28; }
         @Override public void draw(Ui2D ui, float x, float y) {
             Rpg g = hud.g;
             Player p = g.player;
@@ -529,15 +615,12 @@ final class HudFragments {
             // (0.3.1, gamefixes: detection wording) one ladder, the same words the wanted panel uses: Hidden (unseen),
             // In view (seen, not yet noticed), Noticed (someone is curious), Searching (they are looking), Spotted
             String word = lv == Stealth.Level.ALERT ? "Spotted" : lv == Stealth.Level.INVESTIGATING ? "Searching" : lv == Stealth.Level.CURIOUS ? "Noticed" : shown > 0.25f ? "In view" : "Hidden";
-            if (who != null && (lv == Stealth.Level.ALERT || lv == Stealth.Level.INVESTIGATING || lv == Stealth.Level.CURIOUS)) word += " by " + who.name;
-            int c = lv == Stealth.Level.ALERT ? 0xFFE0573C : lv == Stealth.Level.INVESTIGATING ? 0xFFE8B84A : Style.TEXT;
-            Style.card(ui, x, y, 260, 22);
-            ui.img("Thieving_Icon", x + 5, y + 4, 14, 0xE0FFFFFF);
-            ui.text(word, x + 24, y + 4, 12, c);
+            int hue = lv == Stealth.Level.ALERT ? Cue.RED : lv == Stealth.Level.INVESTIGATING || lv == Stealth.Level.CURIOUS ? Cue.AMBER : Cue.BLUE;
+            Cue.slab(ui, x, y, width(), height(), hue);
+            ui.text(ui.menu, word, x + 13, y + 5, 14, lv == Stealth.Level.ALERT ? Cue.RED : Cue.TEXT);
             // how exposed, and under it how lit the ground is
-            Style.bar(ui, x + 150, y + 6, 100, 5, shown, lv == Stealth.Level.ALERT ? 0xFFE0573C : 0xFFD8CFB8);
-            Style.bar(ui, x + 150, y + 14, 100, 2, light, 0xFF8C8670);
-            if (ui.hover(x, y, 260, 22)) hud.tooltip(String.format("Light here %.0f%%. Creeping halves how easily you are seen and quietens your steps.", light * 100));
+            Cue.bar(ui, x + 96, y + 8, width() - 108, 6, shown, hue);
+            Cue.bar(ui, x + 96, y + 18, width() - 108, 2, light, Cue.MUTED);
         }
     }
 
@@ -566,17 +649,16 @@ final class HudFragments {
             return best;
         }
         @Override protected boolean active() { return shown() != null; }
-        @Override public float width() { return 280; }
-        @Override public float height() { return 40; }
+        @Override public float width() { return 240; }
+        @Override public float height() { return 38; }
         @Override public void draw(Ui2D ui, float x, float y) {
             Shown t = shown();
             if (t == null) return;
-            ui.rect(x, y, 280, 40, 0x90141518);
-            float tx = x + 10;
-            ui.text(t.name(), tx, y + 4, 14, t.hostile() ? 0xFFFF6040 : Style.NPC);
-            Style.bar(ui, tx, y + 26, x + 270 - tx, 6, t.hp() / t.max(), Style.HP);
-            String hp = (int) Math.ceil(Math.max(0, t.hp())) + " / " + (int) t.max();
-            ui.text(hp, x + 270 - ui.width(hp, 10), y + 19, 10, Style.DIM);
+            float w = width(); int hue = t.hostile() ? Cue.RED : Cue.BLUE;
+            Cue.slab(ui, x, y, w, height(), hue);
+            float hw = ui.right(ui.body, String.valueOf((int) Math.ceil(Math.max(0, t.hp()))), x + w - 10, y + 6, 13, Cue.MUTED);
+            Cue.line(ui, ui.menu, t.name(), x + 14, y + 5, 14, w - hw - 36, Cue.TEXT);
+            Cue.bar(ui, x + 14, y + 26, w - 24, 5, t.hp() / Math.max(1, t.max()), hue);
         }
     }
 
@@ -596,7 +678,7 @@ final class HudFragments {
             if (d != measured || width != measuredWidth || choiceLines.size() != d.choices.size()) {
                 measured = d; measuredWidth = width; textLines = wrap(hud.ui, d.text, TEXT, width);
                 choiceLines.clear();
-                for (int i = 0; i < d.choices.size(); i++) choiceLines.add(wrap(hud.ui, d.choices.get(i).label(), 13, width - 30));
+                for (int i = 0; i < d.choices.size(); i++) choiceLines.add(wrap(hud.ui, d.choices.get(i).label(), 13, width - 38));
             }
             return textLines;
         }
@@ -648,7 +730,7 @@ final class HudFragments {
         private void fit(Ui2D ui,String text,float x,float y,float width,float size,int color) {
             ui.text(text,x,y,Math.min(size,size*width/Math.max(1,ui.width(text,size))),color);
         }
-        private float choiceHeight(int i) { return choiceLines.get(i).size() * CHOICE_LINE + 6; }
+        private float choiceHeight(int i) { return choiceLines.get(i).size() * CHOICE_LINE + 12; }
         DialogueCard(Hud h) { super("dialogue"); fadeIn = 0.12f; fadeOut = 0.15f; }
         @Override protected boolean active() { return hud.dialog != null && !hud.dialog.pauseMenu && hud.dialog.offer == null; }
         @Override public float width() { return Math.min(780, hud.w - 32); }
@@ -659,30 +741,26 @@ final class HudFragments {
             int rows = Math.min(ROWS, lines(d).size());
             float replies = 0;
             for (int i = 0; i < Math.min(8, d.choices.size()); i++) replies += choiceHeight(i);
-            return Math.min(hud.h - 160, Math.max(200, 76 + rows * LINE + Math.max(24, replies)));
+            return Math.min(hud.h - 160, Math.max(hud.g.actor(d.npc) instanceof Npc ? 182 : 0, 60 + Math.max(2, rows) * LINE + Math.max(24, replies)));
         }
         @Override public void draw(Ui2D ui, float x, float y) {
             Dialog d = hud.dialog;
             if (d == null || d.pauseMenu || d.offer != null) return;
             if(d.market!=null) { board(ui,d,(hud.w-width())/2,(hud.h-height())/2); return; }
             float cw = width(), ch = height();
-            ui.rectTex(ui.parchment, x, y, cw, ch, 0, 0, cw / 128, ch / 128, 0xFFFFFFFF);
-            ui.border(x, y, cw, ch, 1, 0xFF85714D);
-            ui.border(x + 4, y + 4, cw - 8, ch - 8, 1, 0x665F5136);
-            float nameX = x + (cw - ui.width(d.speaker, 16)) / 2;
-            nameX = x + (cw - ui.width(ui.body, d.speaker, 20)) / 2;
-            ui.text(ui.body, d.speaker, nameX, y + 10, 20, 0xFFFFFFFF);
+            Cue.slab(ui, x, y, cw, ch, Cue.BLUE); Cue.head(ui, x, y, cw, 34);
+            Cue.line(ui, ui.menu, d.speaker, x + 18, y + 8, 17, cw - 36, Cue.TEXT);
             boolean portrait = hud.g.actor(d.npc) instanceof Npc;
-            float tx = x + (portrait ? 126 : 16), textWidth = cw - (tx - x) - 18;
+            float tx = x + (portrait ? 128 : 18), textWidth = cw - (tx - x) - 18;
             if (portrait) {
-                ui.rect(x + 15, y + 44, 96, 126, 0x40302015);
+                ui.rect(x + 16, y + 44, 96, 126, 0xFF1A2430);
                 ui.flush();
-                hud.gfx.portrait((Npc) hud.g.actor(d.npc), x + 15, y + 40, 96, 126, hud.now, ui.alpha);
+                hud.gfx.portrait((Npc) hud.g.actor(d.npc), x + 16, y + 44, 96, 126, hud.now, ui.alpha);
             }
             List<String> lines = lines(d);
             int rows = Math.min(ROWS, lines.size());
             if (live && ui.hover(tx, y + 40, textWidth, Math.max(32, rows * LINE))) d.textOffset = Math.max(0, Math.min(Math.max(0, lines.size() - rows), d.textOffset - (int) ui.scroll));
-            for (int i = 0; i < rows; i++) ui.text(lines.get(i + d.textOffset), tx, y + 43 + i * LINE, TEXT, 0xFFF0E5CD);
+            for (int i = 0; i < rows; i++) ui.text(lines.get(i + d.textOffset), tx, y + 45 + i * LINE, TEXT, Cue.TEXT);
             float top = y + 50 + Math.max(2, rows) * LINE;
             int count = d.choices.size();
             int visible = Math.min(8, count);
@@ -692,16 +770,16 @@ final class HudFragments {
                 float rh = choiceHeight(i);
                 if (yy + rh > y + ch - 6) break;
                 boolean hover = live && ui.hover(tx - 4, yy, textWidth + 4, rh - 2);
-                if (hover) ui.rect(tx - 4, yy, textWidth + 4, rh - 2, 0x308E7447);
+                Cue.choice(ui, tx - 4, yy, textWidth + 4, rh - 3, hover);
                 List<String> label = choiceLines.get(i);
                 // the number is the key that picks it (counted from the first reply in view)
-                ui.text(Integer.toString(i - d.choiceOffset + 1), tx, yy + 3, 13, hover ? 0xFFFFFFFF : 0xFFB8A27A);
-                for (int k = 0; k < label.size(); k++) ui.text(label.get(k), tx + 22, yy + 3 + k * CHOICE_LINE, 13, hover ? 0xFFFFFFFF : 0xFFD7C7A4);
+                ui.text(Integer.toString(i - d.choiceOffset + 1), tx + 6, yy + 5, 13, hover ? Cue.TEXT : Cue.BLUE);
+                for (int k = 0; k < label.size(); k++) ui.text(label.get(k), tx + 24, yy + 5 + k * CHOICE_LINE, 13, Cue.TEXT);
                 if (live && ui.clicked(tx - 4, yy, textWidth + 4, rh - 2)) { hud.choose(i); return; }
                 yy += rh;
             }
-            if (count > visible) ui.text("Scroll for more replies", tx, y + ch - 18, 10, Style.DIM);
-            if (count == 0) { ui.text("Click to continue", tx, top + 8, 12, 0xFFD7C7A4); if (live && ui.clicked(x, y, cw, ch)) hud.continueDialog(); }
+            if (count > visible) ui.right(ui.body, (d.choiceOffset + 1) + "-" + (d.choiceOffset + visible) + " of " + count + "   scroll", x + cw - 14, y + 10, 12, Cue.MUTED);
+            if (count == 0) { ui.text("Click to continue", tx, top + 8, 12, Cue.MUTED); if (live && ui.clicked(x, y, cw, ch)) hud.continueDialog(); }
         }
     }
 
@@ -711,7 +789,7 @@ final class HudFragments {
      * on behind it (it is the dialogue's input: 1 or Enter accepts, 2 declines).
      */
     static final class OfferCard extends Fragment {
-        private static final float W = 400, H = 214;
+        private static final float W = 320, H = 134;
         OfferCard(Hud h) { super("offer"); fadeIn = 0.18f; fadeOut = 0.15f; }
         @Override protected boolean active() { return hud.dialog != null && hud.dialog.offer != null; }
         @Override public float width() { return W; }
@@ -719,39 +797,21 @@ final class HudFragments {
         @Override public void draw(Ui2D ui, float x, float y) {
             Dialog d = hud.dialog;
             if (d == null || d.offer == null) return;
-            float rise = (1 - alpha) * 14;
-            y += rise;
-            ui.rect(x + 4, y + 6, W, H, 0x50000000);                                                   // a soft drop shadow
-            ui.rectTex(ui.parchment, x, y, W, H, 0, 0, W / 128, H / 128, 0xFFFFFFFF);
-            ui.border(x, y, W, H, 1, Style.ACCENT);
-            ui.border(x + 4, y + 4, W - 8, H - 8, 1, 0x665F5136);
-            ui.flatCentered(ui.body, d.speaker + " offers you", x + W / 2, y + 12, 20, 0xFFFFFFFF);
-            // the item on a lit plinth
-            float px = x + 24, py = y + 46, ps = 84;
-            ui.rect(px, py, ps, ps, 0x40302015);
-            ui.border(px, py, ps, ps, 1, 0x80B89A5E);
-            for (int i = 0; i < 6; i++) ui.rect(px + 6 + i * 3, py + ps - 10 - i, ps - 12 - i * 6, 1, Style.fade(0xFFFFFFFF, 0.05f * (6 - i)));
-            hud.itemIcon(ui, d.offer, px + 10, py + 8, ps - 20, ps - 20, 1);
-            float tx = px + ps + 18, tw = W - (tx - x) - 20;
-            ui.text(d.offer.def.name, tx, py + 4, Math.min(16, tw / Math.max(1, ui.width(d.offer.def.name, 1))), Style.TEXT);
-            Ui2D.Face was = ui.use(ui.chat);
-            List<String> about = wrap(ui, d.offer.def.examine == null ? "" : d.offer.def.examine, 13, tw);
-            for (int i = 0; i < Math.min(3, about.size()); i++) ui.text(about.get(i), tx, py + 28 + i * 15, 13, 0xFFD7C7A4);
-            ui.use(was);
-            if (d.offer.def.heal > 0 && (d.offer.def.examine == null || !d.offer.def.examine.startsWith("Restores"))) ui.text("Restores " + d.offer.def.heal + " HP", tx, py + 72, 11, Style.GOOD);
-            // the two answers
-            float by = y + H - 52, bw = (W - 60) / 2;
-            String[] keys = {"1", "2"};
+            y += (1 - alpha) * 12;
+            Cue.slab(ui, x, y, W, H, Cue.GREEN); Cue.head(ui, x, y, W, 30);
+            float ow = ui.right(ui.body, "Offers", x + W - 12, y + 8, 13, Cue.MUTED);
+            Cue.line(ui, ui.menu, d.speaker, x + 16, y + 6, 15, W - ow - 40, Cue.TEXT);
+            ui.rect(x + 16, y + 40, 44, 44, 0xFF1A2430);
+            hud.itemIcon(ui, d.offer, x + 19, y + 43, 38, 38, 1);
+            Cue.line(ui, ui.menu, d.offer.def.name, x + 72, y + 42, 16, W - 84, Cue.TEXT);
+            Cue.line(ui, ui.body, d.offer.def.heal > 0 ? "+" + d.offer.def.heal + " health" : d.offer.amount > 1 ? "x" + d.offer.amount : "Free", x + 72, y + 64, 13, W - 84, d.offer.def.heal > 0 ? Cue.GREEN : Cue.MUTED);
+            float bw = (W - 40) / 2;
             for (int i = 0; i < Math.min(2, d.choices.size()); i++) {
-                float bx = x + 20 + i * (bw + 20);
-                boolean hover = live && ui.hover(bx, by, bw, 34);
-                boolean accept = i == 0;
-                ui.rect(bx, by, bw, 34, hover ? (accept ? 0xFF5E6A3A : 0xFF6A4A3A) : (accept ? 0xFF4A5530 : 0xFF4A3F33));
-                ui.border(bx, by, bw, 34, 1, hover ? Style.ACCENT : 0xFF1E1A15);
-                ui.rect(bx + 1, by + 1, bw - 2, 1, 0x40FFFFFF);
-                ui.text(keys[i], bx + 10, by + 11, 11, 0xFF9A8A6A);
-                ui.centered(d.choices.get(i).label(), bx + bw / 2, by + 9, 14, hover ? 0xFFFFFFFF : 0xFFF4F4F2);
-                if (live && ui.clicked(bx, by, bw, 34)) { hud.choose(i); return; }
+                float bx = x + 16 + i * (bw + 8), by = y + H - 40;
+                Cue.choice(ui, bx, by, bw, 30, live && ui.hover(bx, by, bw, 30));
+                ui.text(ui.menu, String.valueOf(i + 1), bx + 10, by + 7, 13, i == 0 ? Cue.GREEN : Cue.MUTED);
+                Cue.line(ui, ui.menu, d.choices.get(i).label(), bx + 28, by + 7, 14, bw - 34, Cue.TEXT);
+                if (live && ui.clicked(bx, by, bw, 30)) { hud.choose(i); return; }
             }
         }
     }
@@ -872,21 +932,24 @@ final class HudFragments {
         @Override public void draw(Ui2D ui, float x0, float y0) {
             Hud.Menu m = hud.menu;
             if (m == null) return;
-            float mw = 180;
-            for (Hud.MenuItem it : m.items) mw = Math.max(mw, ui.width(it.label() + (it.enabled() || it.reason() == null ? "" : "  - " + it.reason()), 13) + 24);
-            float x = Math.min(m.x, hud.w - mw - 4), y = Math.min(m.y, hud.h - 26 - m.items.size() * 20);
-            float mh = 24 + m.items.size() * 20;
-            ui.rect(x, y, mw, mh, 0xF0141518);
-            ui.border(x, y, mw, mh, 1, Style.EDGE_HI);
-            ui.text(m.title, x + 8, y + 5, 12, Style.ACCENT);
+            float mw = Math.max(170, ui.width(ui.menu, m.title, 14) + 30), row = 26, top = 28;
+            for (Hud.MenuItem it : m.items) mw = Math.max(mw, ui.width(ui.menu, it.label(), 14) + (it.enabled() || it.reason() == null ? 0 : 36 + ui.width(ui.body, it.reason(), 12)) + 30);
+            mw = Math.min(mw, Math.min(420, hud.w - 16));
+            float mh = top + m.items.size() * row + 5, x = Math.max(4, Math.min(m.x, hud.w - mw - 8)), y = Math.max(4, Math.min(m.y, hud.h - mh - 8));
+            Cue.slab(ui, x, y, mw, mh, Cue.BLUE); Cue.head(ui, x, y, mw, top - 2);
+            Cue.line(ui, ui.menu, m.title, x + 14, y + 5, 14, mw - 26, Cue.TEXT);
             for (int i = 0; i < m.items.size(); i++) {
                 Hud.MenuItem it = m.items.get(i);
-                float iy = y + 22 + i * 20;
-                boolean hv = ui.hover(x, iy, mw, 20);
-                if (hv) ui.rect(x + 1, iy, mw - 2, 20, 0x20FFFFFF);
-                ui.text(it.label(), x + 8, iy + 3, 13, it.enabled() ? Style.TEXT : Style.FAINT);
-                if (!it.enabled() && it.reason() != null) ui.text("- " + it.reason(), x + 14 + ui.width(it.label(), 13), iy + 4, 11, Style.BAD);
-                if (ui.clicked(x, iy, mw, 20)) { hud.choose(i); return; }
+                float iy = y + top + i * row;
+                boolean hv = ui.hover(x + 4, iy, mw - 4, row);
+                if (hv && it.enabled()) { ui.rect(x + 4, iy, mw - 4, row, 0xFF2C3E52); ui.rect(x + 4, iy, 3, row, Cue.BLUE); }
+                float lw = Cue.line(ui, ui.menu, it.label(), x + 14, iy + 5, 14, mw - 26, it.enabled() ? Cue.TEXT : Cue.OFF);
+                if (!it.enabled() && it.reason() != null) {
+                    float room = mw - lw - 54, rw = Math.min(room, ui.width(ui.body, it.reason(), Cue.size(ui, ui.body, it.reason(), 12, room)));
+                    Cue.no(ui, x + mw - rw - 22, iy + 13, 5, Cue.AMBER);
+                    Cue.line(ui, ui.body, it.reason(), x + mw - rw - 12, iy + 6, 12, room, Cue.AMBER);
+                }
+                if (ui.clicked(x + 4, iy, mw - 4, row)) { hud.choose(i); return; }
             }
         }
     }

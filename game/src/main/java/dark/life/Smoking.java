@@ -29,11 +29,11 @@ public final class Smoking {
 
     public static Result start(Rpg g,Actor a,Inventory grid,int slot) {
         var s=grid.get(slot);
-        if(s==null || !CityItems.PACKS.contains(s.def) || s.charges<=0) return Result.no("No cigarettes left.");
+        if(s==null || !CityItems.PACKS.contains(s.def) || s.charges<=0) return Result.no("Pack empty");
         if(g.city==null || !a.alive || a.smoking!=null || a.drugAction!=null || a.restraint!=0 || a.reacting || a.swimMode!=0
                 || a.carryBody!=0 || a.cs.busy() || g.law.inCustody(a) || a.working!=null
                 || a==g.player && g.city.loadout.drawn()!=null)
-            return Result.no("Free your hands first.");
+            return Result.no("Hands full");
         a.sheathed=true;
         a.smoking=new Smoking(s.def,--s.charges);
         if(s.charges==0) { grid.take(slot,1); g.state.burn(s.def,1); }
@@ -83,7 +83,9 @@ public final class Smoking {
             s.inhaled=Math.min(BURN,s.inhaled+active);
             while(s.paid+1<=s.inhaled+.00001f && a.alive) {
                 s.paid++;
-                g.combat.environmentalDamage(a,1,"Smoking");
+                // only the player pays for a drag. a resident's smoke break is scenery: charging them for it had them
+                // flinching, bleeding health and limping into fights half dead off their own cigarette
+                if(a==g.player) g.combat.environmentalDamage(a,1,"Smoking");
             }
             if(s.paid>=BURN) s.discarding=true;
         }

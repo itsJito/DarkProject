@@ -158,7 +158,9 @@ public final class Inventory {
 
     // ------------------------------------------------------------------ adding and removing
     /** Whether a stack may go in at all (a container item that is not empty may not go into a container). */
-    public boolean accepts(ItemStack s) { return s != null && s.amount > 0 && !(container && s.inner != null && !s.inner.isEmpty()); }
+    /** What goes in it, if it's fussy (a fridge). */
+    public transient java.util.function.Predicate<ItemStack> only;
+    public boolean accepts(ItemStack s) { return s != null && (only == null || only.test(s)) && s.amount > 0 && !(container && s.inner != null && !s.inner.isEmpty()); }
 
     /** Whether all of the stack fits (into a matching stack, or into free space shaped for it; one place a unit when it does not stack). */
     public boolean canAdd(ItemStack s) {

@@ -6,7 +6,7 @@ import rpg.world.Foliage;
 public final class FoliageModels {
     private FoliageModels() {}
     public static Meshes.Boxes model(Foliage.Kind kind,int seed) {
-        Meshes.Boxes boxes=new Meshes.Boxes();int green=0x4C9628,light=0x7CBA3A,dark=0x2E6A2C;   // (0.2.0) the hand-painted grass's own greens
+        Meshes.Boxes boxes=new Meshes.Boxes();int green=0x4C9628,light=0x7CBA3A,dark=0x2E6A2C;   // the hand-painted grass's own greens
         switch(kind) {
             case FERN -> {
                 for(int frond=0;frond<7;frond++) {
@@ -22,7 +22,7 @@ public final class FoliageModels {
                 }
             }
             case TALL_GRASS -> {
-                // (0.3.1, gamefixes: more tall grass variety) five forms of meadow grass, picked by the clump's seed: the
+                // five forms of meadow grass, picked by the clump's seed: the
                 // plain meadow clump, wild oats, foxtail, feather grass and a low blue-green tussock - so a drift of grass
                 // is a mix of shapes, heights and colours, never one clump stamped over and over
                 int form=Math.floorMod(seed>>>27,5);
@@ -66,7 +66,7 @@ public final class FoliageModels {
                             boxes.rgb((nx+px)/2,(ny+py)/2,(nz+pz)/2,Math.abs(nx-px)+0.02f,Math.abs(ny-py)+0.02f,Math.abs(nz-pz)+0.02f,blade%3==0?0x78A07A:blade%3==1?0x668E6C:0x92AE84);px=nx;py=ny;pz=nz;}}
                     break;
                 }
-                // (0.3.0, gamefixes: the tall grass taller) a clump knee- to hip-high: thirteen blades of three lengths, each
+                // a clump knee- to hip-high: thirteen blades of three lengths, each
                 // bowing outward as it rises, a few with seed heads
                 for(int blade=0;blade<13;blade++) {
                     double a=blade*2.39+((seed>>>blade%9)&3)*0.4;
@@ -176,7 +176,7 @@ public final class FoliageModels {
     }
     static int level(Foliage.Patch p){return (int)Math.floor(p.y+1e-3f);}
     /**
-     * (0.4.1, gamefixes: foliage in the air) the plants of a chunk that stand at one height: a chunk on a slope is drawn
+     * the plants of a chunk that stand at one height: a chunk on a slope is drawn
      * as one mesh per height, each set down at its own (the whole chunk was drawn at its corner's height, so on the large map's
      * hills its plants floated above the ground or sank into it); each plant still bends from its own root.
      */
@@ -189,7 +189,7 @@ public final class FoliageModels {
             float root=2+Math.clamp(Math.round((plant.x-chunk.x)*16),0,255)+256*Math.clamp(Math.round((plant.z-chunk.z)*16),0,255);
             // Above the packed root range (2..65537), while remaining opaque to the mesh uploader's alpha test.
             if(plant.kind==Foliage.Kind.IVY || plant.kind==Foliage.Kind.MOSS)root=65538;
-            // (0.3.5) woody growth gives far less to the wind and to a body than grass and fern (model.vert's stiff flag)
+            // woody growth gives far less to the wind and to a body than grass and fern (model.vert's stiff flag)
             else if(plant.kind==Foliage.Kind.BUSH || plant.kind==Foliage.Kind.SHRUB || plant.kind==Foliage.Kind.SAPLING)root+=131072;
             if(plant.kind==Foliage.Kind.BUSH || plant.kind==Foliage.Kind.SHRUB)leaves.add(crown(plant,chunk,root));
             for(float[] box:model(plant.kind,plant.seed).list) {

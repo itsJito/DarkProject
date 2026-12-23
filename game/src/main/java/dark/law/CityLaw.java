@@ -106,11 +106,11 @@ public final class CityLaw {
         return false;
     }
     /** A witness's report reached an officer (Law.report): the case opens or grows, on that witness's word. */
-    public void reported(Npc witness, Memory m, Npc lawman, long event) {
+    public void reported(Npc witness, Memory m, Npc officer, long event) {
         // the report reaches the enforcement record: its source (the original eyewitness, so retold copies of one
         // account never count twice), what they saw of the clothes, how sure they were
         long source = m.witness != 0 ? m.witness : witness.id;
-        boolean own = witness == lawman && source == lawman.id;
+        boolean own = witness == officer && source == officer.id;
         String attire = m.evidence == null ? null : m.evidence.key.get(rpg.law.Evidence.Kind.ATTIRE);
         if (city.enforcement.incidents.get(m.eventId) == null && m.subject != 0) city.enforcement.incident(m.eventId, m.kind, g.actor(m.subject), witness.x, witness.z);
         var at = new java.util.LinkedHashMap<>(Enforcement.describe(m));
@@ -122,12 +122,12 @@ public final class CityLaw {
         boolean drug=m.kind.equals("DEALING") || m.kind.equals("POSSESSION");
         c.charges.add(o.label);
         c.witnesses.add(witness.id);
-        c.grounds = witness == lawman ? "observed by " + lawman.name : "reported by " + witness.name + " to " + lawman.name;
+        c.grounds = witness == officer ? "observed by " + officer.name : "reported by " + witness.name + " to " + officer.name;
         c.fine += drug ? Math.max(0,m.value) : o.fine; c.custody = Math.min(sentenceCap, c.custody + o.custody);
-        g.state.commit("CaseOpened", lawman.id, m.subject, DevCity.CITY, event, "case " + c.id + ": " + o.label + " (" + c.grounds + ")");
+        g.state.commit("CaseOpened", officer.id, m.subject, DevCity.CITY, event, "case " + c.id + ": " + o.label + " (" + c.grounds + ")");
         if (m.subject == city.me) {
             record.add(g.state.clockText() + " case " + c.id + ": " + o.label + " - " + c.grounds);
-            city.notices.critical((witness == lawman ? "Seen by police: " : "Reported: ") + o.label + (c.custody > 0 ? "" : " - $" + c.fine + " fine")); city.wantedCue();
+            city.notices.critical((witness == officer ? "Seen by police: " : "Reported: ") + o.label + (c.custody > 0 ? "" : ", $" + c.fine)); city.wantedCue();
         }
     }
     /** The police alert the player can know about: none, a known case, an active pursuit, custody or fugitive. */
@@ -135,7 +135,7 @@ public final class CityLaw {
         if (state == State.INCARCERATED) return "In custody";
         if (state == State.FUGITIVE) return "Fugitive";
         boolean pursued = false;
-        for (Npc n : g.npcs) if (n.alive && n.fightTarget == city.me && (n.role == Npc.Role.GUARD || n.role == Npc.Role.LAWMAN)) pursued = true;
+        for (Npc n : g.npcs) if (n.alive && n.fightTarget == city.me && (n.role == Npc.Role.GUARD || n.role == Npc.Role.OFFICER)) pursued = true;
         if (pursued) return "Police pursuit";
         List<Case> mine = casesAgainst(city.me);
         if (mine.isEmpty()) return city.enforcement.bounty(city.me) > 0 ? "Fine owed" : null;
@@ -152,16 +152,15 @@ public final class CityLaw {
         Dialog d = new Dialog(guard.name, text);
         d.npc = guard.id; d.standoff = true;
         if (petty) {
-            Money.Route r = city.money.routeFor(fine);
-            d.choice("Pay the $" + fine + " fine (" + (r == Money.Route.POCKET ? "cash" : "Checking") + ").", () -> { Result res = payFine(p, guard, g.state.newRequestId()); if (res.rejected()) { city.notices.critical(res.reason()); } });
-            d.choice("You have the wrong person. (lie; risk arrest)", () -> g.law.denyCharge(p, guard, g.state.newRequestId()));
+            d.choice("Pay $" + fine, () -> { Result res = payFine(p, guard, g.state.newRequestId()); if (res.rejected()) { city.notices.refuse(res.reason()); } });
+            d.choice("Deny it (risky)", () -> g.law.denyCharge(p, guard, g.state.newRequestId()));
             boolean owes = city.enforcement.refusedFine(p.id);
-            d.closeChoice(owes ? "I'm not paying. (you already owe one: they will arrest you)" : "I'm not paying. (the fine stays on your record)", () -> g.law.resist(p, guard));
+            d.closeChoice(owes ? "Refuse (arrest)" : "Refuse", () -> g.law.resist(p, guard));
             d.dismissed = () -> { if (guard.alive) g.law.resist(p, guard); };   // walking off is an answer too, smartass
         } else {
-            d.choice("I'll come quietly.", () -> { if (p == g.player) city.arrests.player(guard, true); else g.law.arrest(p, DevCity.CITY, guard); });
-            d.choice("You have the wrong person. (lie; risk a harder arrest)", () -> g.law.denyCharge(p, guard, g.state.newRequestId()));
-            d.closeChoice("Run. (resist arrest)", () -> g.law.resist(p, guard));
+            d.choice("Come quietly", () -> { if (p == g.player) city.arrests.player(guard, true); else g.law.arrest(p, DevCity.CITY, guard); });
+            d.choice("Deny it (risky)", () -> g.law.denyCharge(p, guard, g.state.newRequestId()));
+            d.closeChoice("Run", () -> g.law.resist(p, guard));
         }
         return d;
     }
@@ -175,7 +174,7 @@ public final class CityLaw {
         for (Case c : casesAgainst(p.id)) if (c.custody == 0) c.status = "OWED";
         if (!again) {
             record.add(g.state.clockText() + " fine refused; $" + city.enforcement.bounty(p.id) + " owed");
-            if (p == g.player) city.notices.post("You still owe $" + city.enforcement.bounty(p.id) + ". Refuse another fine before paying and you'll be arrested.");
+            if (p == g.player) city.notices.post("Fine unpaid: $" + city.enforcement.bounty(p.id) + ", refuse again and you're arrested");
             return true;
         }
         Offence o = offence("FINE_DEFAULT");
@@ -193,12 +192,12 @@ public final class CityLaw {
      * revenue budget): the open case's fine settled (remembered wrongdoing stays).
      */
     public Result payFine(Actor a, Npc to, long req) {
-        if (a != g.player) return Result.no("Only residents pay fines here.");
-        if (g.state.alreadyCommitted(req)) return Result.no("Already paid.");
+        if (a != g.player) return Result.no("Residents only");
+        if (g.state.alreadyCommitted(req)) return Result.no("Already paid");
         Case c = openCase(a.id);
-        if (c.custody > 0) return Result.no("This case can't be settled with a fine.");
+        if (c.custody > 0) return Result.no("No fine for this");
         long fine = Math.max(1, c.fine);
-        var out = city.money.purchase(city.me, dark.econ.Tax.TREASURY, fine, "fine (" + String.join(", ", c.charges) + ")", city.ledger.newEvent());
+        var out = city.money.official(city.me, dark.econ.Tax.TREASURY, fine, "fine (" + String.join(", ", c.charges) + ")", city.ledger.newEvent());
         if (!out.ok()) return Result.no(out.message());
         c.status = "FINED";
         finesPaid += fine;
@@ -221,7 +220,7 @@ public final class CityLaw {
         if (!processedArrests.add(event)) return;
         arrests++;
         long cash = city.money.losePocket(city.me, "formal arrest (cash forfeited)", city.ledger.newEvent());
-        long fee = city.money.fee(city.me, dark.econ.Tax.TREASURY, city.money.arrestFee, "arrest fee", city.ledger.newEvent());
+        long fee = city.money.charge(city.me, dark.econ.Tax.TREASURY, city.money.arrestFee, "arrest fee", city.ledger.newEvent());
         city.money.tax.fine(fee);
         int guns = city.loadout.secureFrom(escrow);
         // (dark.law.Leads) booking takes a profile, and stolen goods in the seized property are read against open thefts
@@ -250,14 +249,14 @@ public final class CityLaw {
         city.roles.suspend(city.me, true, "in custody");
         city.tasks.abandon();
         city.enforcement.booked(city.me);
-        String line = "Booked: " + city.formalName() + ", case " + c.id + " (" + String.join(", ", c.charges) + "). Lost $" + cash + " cash; $" + fee + " arrest fee from Checking"
+        String line = "Booked: " + city.formalName() + ", case " + c.id + " (" + String.join(", ", c.charges) + "). Lost $" + cash + " cash; $" + fee + " arrest fee from Checking" + (fee < city.money.arrestFee ? ", $" + (city.money.arrestFee - fee) + " of it still owed" : "")
                 + (guns > 0 ? "; " + guns + " owned gun(s) sent to your locker" : "") + (evidence > 0 ? "; " + evidence + " item(s) held as evidence" : "")
                 + ". " + (prison ? "State Prison (response tier " + snap[0] + ")" : "County Jail") + ": " + (int) Math.ceil(sentenceLeft / 60) + " active minutes.";
         record.add(g.state.clockText() + " " + line);
         g.state.commit("Booked", by == null ? 0 : by.id, city.me, DevCity.CITY, event, line);
         // the full booking stays in the record and the journal; the screen gets the gist
         city.notices.critical("Booked: " + (prison ? "State Prison" : "County Jail") + ", " + (int) Math.ceil(sentenceLeft / 60) + " min");
-        if (cash + fee > 0) city.notices.money("-$" + (cash + fee) + " seized and fees");
+        if (cash + fee > 0) city.notices.money("-$" + (cash + fee) + " Seized, fees");
         city.profile.event("ARRESTED", 0, "arrested");
     }
 
@@ -269,10 +268,10 @@ public final class CityLaw {
     public void restInCell() {
         if (facility.equals("prison")) {
             Dialog d = new Dialog("Prison bunk", "Rest restores you, but sleeping in prison earns no time off your sentence (" + (int) Math.ceil(sentenceLeft / 60) + " active minutes left). Work in the workshop to shorten it.");
-            d.choice("Rest for half an hour (no sentence credit)", () -> { city.needs.slept(30); g.advanceTime(30, "a rest on the prison bunk"); city.say("You rest. The sentence is no shorter."); });
+            d.choice("Rest, 30 min", () -> { city.needs.slept(30); g.advanceTime(30, "a rest on the prison bunk"); city.say("You rest. The sentence is no shorter."); });
             if (block.lightsOut()) {
                 int toUnlock = (int) Math.ceil(block.hoursToUnlock() * 60);
-                d.choice("Sleep until the cells open (no sentence credit)", () -> { city.needs.slept(Math.min(480, toUnlock)); g.advanceTime(toUnlock, "a night on the prison bunk"); city.say("You sleep until the morning unlock. The sentence is no shorter."); });
+                d.choice("Sleep till morning", () -> { city.needs.slept(Math.min(480, toUnlock)); g.advanceTime(toUnlock, "a night on the prison bunk"); city.say("You sleep until the morning unlock. The sentence is no shorter."); });
             }
             d.closeChoice("Get up", () -> {});
             if (g.ui != null) g.ui.dialog(d); else { city.needs.slept(30); g.advanceTime(30, "a rest on the prison bunk"); }
@@ -350,7 +349,7 @@ public final class CityLaw {
         city.roles.suspend(city.me, false, "released");
         record.add(g.state.clockText() + " released, sentence served");
         g.state.commit("Released", city.me, 0, DevCity.CITY, 0, "sentence served");
-        city.notices.post("Released. Belongings returned.");
+        city.notices.post("Released: belongings returned");
     }
 
     // ------------------------------------------------------------------ the hatch ('s designed escape)
@@ -384,13 +383,13 @@ public final class CityLaw {
             boolean cart = facility.equals("prison");
             record.add(g.state.clockText() + (cart ? " caught in the laundry cart" : " caught at the hatch") + ": a minute added");
             g.state.commit("EscapeFailed", guard.id, city.me, DevCity.CITY, 0, (cart ? "caught in the laundry cart" : "caught working the hatch") + "; sentence +1 min");
-            city.notices.critical("Caught. +1 minute.");
+            city.notices.critical("Caught: +1 minute");
             return;
         }
         if (hatchWork >= (facility.equals("prison") ? 10 : 12)) escape();
     }
     Npc guardWatching() {
-        for (Npc n : g.npcs) if (n.alive && (n.role == Npc.Role.GUARD || n.role == Npc.Role.LAWMAN) && n.distTo(g.player) < 18 && g.ai.canSee(n, g.player)
+        for (Npc n : g.npcs) if (n.alive && (n.role == Npc.Role.GUARD || n.role == Npc.Role.OFFICER) && n.distTo(g.player) < 18 && g.ai.canSee(n, g.player)
                 && facilityPlace().inside(n.x, n.z)) {
             float dx = g.player.x - n.x, dz = g.player.z - n.z, d = (float) Math.hypot(dx, dz);
             float fx = (float) -Math.sin(n.yaw), fz = (float) -Math.cos(n.yaw);
@@ -423,7 +422,7 @@ public final class CityLaw {
             openCase(city.me).charges.add("attempted escape");
             record.add(g.state.clockText() + " caught out of the block: a minute added");
             g.state.commit("EscapeFailed", guard.id, city.me, DevCity.CITY, 0, "caught out of the block; sentence +1 min");
-            city.notices.critical("Caught. +1 minute.");
+            city.notices.critical("Caught: +1 minute");
             Custody.placeInCell(g, this, cell);
         }
     }
@@ -461,14 +460,14 @@ public final class CityLaw {
         else discoverAt = g.time + HEADCOUNT;
         record.add(g.state.clockText() + " " + how + "; " + (int) Math.ceil(sentenceLeft / 60) + " min unserved");
         g.state.commit("Escaped", city.me, 0, DevCity.CITY, 0, how + "; " + (int) sentenceLeft + " s unserved" + (seen ? "; seen" : "; unseen"));
-        city.notices.critical(seen ? "Escaped. They saw you go. You're a fugitive." : "Escaped. You're a fugitive until they find the cell empty.");
+        city.notices.critical(seen ? "Escaped: they saw you" : "Escaped: nobody saw");
         city.profile.event("ESCAPE", 6, "escaped custody");
     }
     /** The escape is known to the police: the incident, the bounty on the books and the search from where they were last seen. */
     void escapeKnown(float x, float z, String how) {
         city.enforcement.escaped(city.me, x, z);
         g.law.setBounty(g.player, DevCity.CITY, charge("ESCAPE") + (int) sentenceLeft);
-        for (Npc n : g.npcs) if (n.alive && (n.role == Npc.Role.GUARD || n.role == Npc.Role.LAWMAN)) { n.hunt = new rpg.ai.Hunt(city.me, "an escape from custody", x, z, g.time, 120); n.nextThink = 0; }
+        for (Npc n : g.npcs) if (n.alive && (n.role == Npc.Role.GUARD || n.role == Npc.Role.OFFICER)) { n.hunt = new rpg.ai.Hunt(city.me, "an escape from custody", x, z, g.time, 120); n.nextThink = 0; }
         g.state.commit("EscapeDiscovered", 0, city.me, DevCity.CITY, 0, how);
     }
 
@@ -515,7 +514,7 @@ public final class CityLaw {
         for (Case c : cases) if (c.suspect == n.id && c.open()) c.status = "CUSTODY";
         observed.remove(n.id);
         g.state.commit("OfficerArrest", city.me, n.id, DevCity.CITY, 0, n.name + " on " + grounds);
-        city.notices.post("Arrested " + n.name + ".");
+        city.notices.post("Arrested: " + n.name);
         // an arrest counts toward the officer's duty record; it earns no commission (arrest volume is never rewarded with pay)
         city.roles.dutyDone(city.me, dark.role.Roles.Role.LAW_ENFORCEMENT);
         return null;

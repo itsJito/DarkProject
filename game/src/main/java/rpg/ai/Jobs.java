@@ -30,7 +30,7 @@ final class Jobs {
         if(n.job==null)n.job=network(n.profession);
         if(n.job.tick(n)==FAILURE) {
             n.jobFailAt=g.time;
-            // (0.4.2, gamefixes: fishers still did not fish) a fisher with no water to work just now (the tide out, a
+            // a fisher with no water to work just now (the tide out, a
             // storm, the spot taken) tends their gear on the bank of the nearest water their gear fits, facing it
             if(n.profession.family==Npc.Role.FISHERMAN && byTheWater(n))return;
             tendWorkplace(n);
@@ -38,12 +38,12 @@ final class Jobs {
         else n.lastOutcome=n.profession.title+": "+n.job.active();
     }
 
-    /** (0.4.6) How long (s) after a step of the trade fails the worker stays where they are before going about the workplace. */
+    /** How long (s) after a step of the trade fails the worker stays where they are before going about the workplace. */
     static final double TEND_SETTLE = rpg.Tuning.f("ai.tendHold", 3f);
 
     /** Keeping a workplace while there is no work: at their post, making ready, until there is work again. */
     private void tendWorkplace(Npc n) {
-        // (0.4.6, gamefixes: AI spun in circles) a step of the trade that has just failed is tried again from where the
+        // a step of the trade that has just failed is tried again from where the
         // worker stands: walking off toward the workplace and back each time sent them round on the spot
         if (g.time - n.jobFailAt < TEND_SETTLE) { g.ai.desire(n, AiSystem.A_HOLD); n.lastOutcome = n.profession.title + ": making ready while there is no work"; return; }
         if (brain.goTo(n, n.postX, n.postZ, false, 1.3f)) g.ai.desire(n, AiSystem.A_IDLE);
@@ -56,7 +56,7 @@ final class Jobs {
         if(out!=null) {
             if(!(g.objects.get(out.source) instanceof Node site)){haul(n,out);return;}
             boolean late=lateForNets();
-            // (0.4.2, gamefixes: the fisher stood at her post staring at the player while her net soaked) she keeps watch on
+            // she keeps watch on
             // the net from the bank beside it, facing it
             if(!late && !out.due(g)){float[] watch=g.ai.standSpot(n,site);if(brain.goTo(n,watch[0],watch[1],false,1.2f))n.wantYaw=(float)Math.atan2(-(out.x-n.x),-(out.z-n.z));
                 n.lastOutcome="watching the net from the bank; "+out.contents.count(site.product)+" in it so far";return;}
@@ -103,7 +103,7 @@ final class Jobs {
     }
 
     /**
-     * (0.2.2, gamefixes: the fisherman stopped working with a full pack) a worker whose pack is full - or as good as - takes
+     * a worker whose pack is full - or as good as - takes
      * the day's take home and puts it away before anything else, and works again once there is room. Tools of the trade
      * and what they wear never leave them.
      */
@@ -129,12 +129,12 @@ final class Jobs {
 
     // ------------------------------------------------------------------ the task network
     /**
-     * (0.4.6, gamefixes: AI still spun in circles) how long (s) a calling's step that failed is set aside before it is
+     * how long (s) a calling's step that failed is set aside before it is
      * tried again: a worker whose step failed turned for it again the next moment, and so round and round on the spot;
      * now the failed step rests and the rest of the day goes on.
      */
     static final double METHOD_REST = rpg.Tuning.f("ai.jobMethodRest", 45f);
-    /** (0.4.6) How many failures in a row of a calling's step set it aside. */
+    /** How many failures in a row of a calling's step set it aside. */
     static final int METHOD_FAILS = rpg.Tuning.i("ai.jobMethodFails", 3);
 
     /** A calling's step that rests after it fails (see {@link #METHOD_REST}). */
@@ -179,7 +179,7 @@ final class Jobs {
             person.wantYaw=(float)Math.atan2(-(plot.x-person.x),-(plot.z-person.z));
             return g.interact.request(person,plot,plot.crop!=null?"harvest":"sow").rejected()?FAILURE:SUCCESS;}));
     }
-    /** (0.3.5) The nearest grown sheep with its fleece on (shears in hand). */
+    /** The nearest grown sheep with its fleece on (shears in hand). */
     private rpg.animal.Animal sheep(Npc n) {
         if(g.animals==null || !n.has(Items.SHEARS,1) && n.main()!=Items.SHEARS)return null;
         rpg.animal.Animal best=null;float bd=80;
@@ -201,7 +201,7 @@ final class Jobs {
         float[] spot=g.ai.standSpot(n,node);
         return Behavior.sequence(List.of(
             Behavior.condition(person->!node.removed && !node.depleted()),
-            person->!safe(node,person)?FAILURE:brain.goTo(person,spot[0],spot[1],false,0.7f)?SUCCESS:RUNNING,   // (0.5.0) given up once no way is found to it
+            person->!safe(node,person)?FAILURE:brain.goTo(person,spot[0],spot[1],false,0.7f)?SUCCESS:RUNNING,   // given up once no way is found to it
             person->{if(!safe(node,person) || node.refusal(person)!=null)return FAILURE;
                 person.wantYaw=(float)Math.atan2(-(node.x-person.x),-(node.z-person.z));
                 return g.interact.request(person,node,"gather").rejected()?FAILURE:SUCCESS;}
@@ -219,8 +219,8 @@ final class Jobs {
         for(Node node:g.objects.nodes) {
             if(node.kind!=Node.Kind.FISH || !fishing(n,node) || n.skills.level(node.skill)<node.level || !safe(node,n))continue;
             if(!ZonePolicy.withinReach(n,node.x,node.z))continue;
-            // (0.2.9) others already at a spot send this worker to the next one, or another side of it;
-            // (0.4.2) a river's spot is one angler's; a lake's shore, a quay or a beach holds two side by side
+            // others already at a spot send this worker to the next one, or another side of it;
+            // a river's spot is one angler's; a lake's shore, a quay or a beach holds two side by side
             int others=g.ai.workersOn(node,n);
             if(others>=(node.waters==Node.Waters.RIVER?1:2))continue;
             float distance=n.distTo(node.x,node.z)+others*6;
@@ -230,7 +230,7 @@ final class Jobs {
     }
 
     /**
-     * (0.4.2) A fisher's own water if there is one in reach (a river fisher's river), else any water their gear fits
+     * A fisher's own water if there is one in reach (a river fisher's river), else any water their gear fits
      * (a river fisher posted by the harbour rod-fishes from the quay rather than standing idle). Never the open sea's
      * deep water without the deep-water fisher's calling.
      */
@@ -241,7 +241,7 @@ final class Jobs {
     }
     /**
      * Whether any water of the fisher's own calling lies within their reach (the waters looked over once a minute).
-     * (0.5.0) water the fisher has just found no way to is not theirs to wait on.
+     * water the fisher has just found no way to is not theirs to wait on.
      */
     private boolean ownWaterInReach(Npc n) {
         Double until=ownWaterUntil.get(n.id);

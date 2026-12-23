@@ -45,11 +45,11 @@ public final class Node extends WorldObject {
     /** The block it is made of (trees: the log), and where. */
     public final int block, bx, bz;
     /**
-     * (0.4.0) The cell the node stands in (a rock's ore, a tree's foot, a patch's plant): the test map's floor, or the
+     * The cell the node stands in (a rock's ore, a tree's foot, a patch's plant): the test map's floor, or the
      * ground's height wherever the large map grew it ({@link #base}).
      */
     public int by = rpg.world.Places.FLOOR;
-    /** (0.4.0) A tree grown in its own shape (the large map's woods): felled, every cell of it comes down and is kept to grow back. */
+    /** A tree grown in its own shape (the large map's woods): felled, every cell of it comes down and is kept to grow back. */
     public boolean grown;
     private int[] felled;
     private final int leaves, height;
@@ -70,12 +70,6 @@ public final class Node extends WorldObject {
         if (kind == Kind.TREE) y = rpg.world.Places.FLOOR + 1.2f;
     }
 
-    /** (0.4.0) Stands the node on ground at another height (its cell's y): the large map's trees, rocks and waters. */
-    public Node base(int cellY) {
-        by = cellY;
-        y = cellY + (kind == Kind.TREE ? 1.2f : kind == Kind.FISH ? 0.2f : 0.6f);
-        return this;
-    }
 
     @Override public float focusRadius() { return kind == Kind.TREE ? 0.9f : kind == Kind.FISH ? 1.2f : 0.75f; }
     /** Only a node with a stock can run out (a fishing spot has none and never does). */
@@ -103,7 +97,7 @@ public final class Node extends WorldObject {
         if (kind == Kind.PATCH) return Items.COINS;
         ItemDef held = a.main();
         if (held == null) return null;
-        // (0.3.5) any fishing gear works a spot; what it can take there is the fish's say (Fishery)
+        // any fishing gear works a spot; what it can take there is the fish's say (Fishery)
         if (kind == Kind.FISH) return rpg.fishing.FishKind.methodOf(held) != null ? held : null;
         if (held.toolSkill != skill || held.twoHanded() && kind == Kind.TREE) return null;
         return a.skills.level(skill) >= toolLevel(held) ? held : null;
@@ -132,11 +126,11 @@ public final class Node extends WorldObject {
         return null;
     }
 
-    /** (0.3.5) The waters' fish, for a fishing spot (set when the fishery is made). */
+    /** The waters' fish, for a fishing spot (set when the fishery is made). */
     public rpg.fishing.Fishery fishery;
 
     /**
-     * (0.3.5, gamefixes: fishing involves real fish) why a fisher cannot work this spot: no fishing gear in hand, gear
+     * why a fisher cannot work this spot: no fishing gear in hand, gear
      * nothing in these waters is taken with, or a Fishing level below every fish here that gear takes. A spot's gear of
      * old ({@link #needs}) is what the people who fish it for a living bring; any gear can be tried.
      */
@@ -201,7 +195,7 @@ public final class Node extends WorldObject {
      * share of XP for every strike; felling pays when the tree comes down. Returns false when the blow does nothing here
      * (the wrong tool, too low a level): it is then just a blade meeting wood or stone.
      */
-    /** (0.5.2) How much rock dust a blow at stone leaves on the miner (a full coat in a few dozen). */
+    /** How much rock dust a blow at stone leaves on the miner (a full coat in a few dozen). */
     static final float DUST_PER_STRIKE = rpg.Tuning.f("mining.dustPerStrike", 0.035f);
     public boolean strike(Rpg g, Actor a, float hx, float hy, float hz) {
         if (kind != Kind.TREE && kind != Kind.ROCK) return false;
@@ -219,10 +213,10 @@ public final class Node extends WorldObject {
         if (g.sfx != null) g.sfx.play(kind == Kind.TREE ? "chop" : "mine", hx, hy, hz, 0.75f);
         g.noise(a, hx, hy, hz, 10, 0.4f);
         long req = g.state.newRequestId();
-        // (0.5.2, gamefixes: systems interconnected - mining and the clothes) every blow at stone throws its dust over the miner
+        // every blow at stone throws its dust over the miner
         if (kind == Kind.ROCK) a.dust = Math.min(1, a.dust + (product == rpg.item.Items.CLAY ? 0.012f : DUST_PER_STRIKE));
         if (kind == Kind.ROCK) {
-            // (0.3.7, gamefixes: the Mining overhaul) mined as a tree is felled: blow upon blow at the rock itself, and on
+            // mined as a tree is felled: blow upon blow at the rock itself, and on
             // the last it breaks - a cloud of dust, lumps of it flying - and what it held is the miner's, with the XP for
             // it. (Ore came loose into the pack a piece at a time while the rock stood there unmarked.)
             if (struck < need) {
@@ -231,7 +225,7 @@ public final class Node extends WorldObject {
                 return true;
             }
             struck = 0;
-            a.dust = Math.min(1, a.dust + (product == rpg.item.Items.CLAY ? 0.02f : DUST_PER_STRIKE * 2));   // (0.5.2) the cloud as it breaks
+            a.dust = Math.min(1, a.dust + (product == rpg.item.Items.CLAY ? 0.02f : DUST_PER_STRIKE * 2));   // the cloud as it breaks
             int lumps = Math.max(1, stock);
             for (int i = 0; i < lumps; i++) g.grant(a, new ItemStack(product, 1));
             stock = 0;
@@ -279,7 +273,7 @@ public final class Node extends WorldObject {
         return Result.ok();
     }
 
-    /** (0.3.5) A wait at a fishing spot ends: the fish on the line is landed (Fishery), or the wait goes on. */
+    /** A wait at a fishing spot ends: the fish on the line is landed (Fishery), or the wait goes on. */
     private Result fish(Rpg g, Actor a) {
         String why = reach(g, a, g.cfg.interactRange + 1.5f);
         if (why == null) why = refusal(a);
@@ -291,7 +285,7 @@ public final class Node extends WorldObject {
     public boolean catchInNet(Rpg g,FishingNet net) {
         if(kind!=Kind.FISH || waters!=Waters.LAKE || needs!=Items.FISHING_NET || !net.contents.has(needs,1) || depleted())return false;
         Actor fisher=g.actor(net.owner);if(fisher==null || fisher.skills.level(skill)<level)return false;
-        // (0.3.5) a set net takes what is in the water: one fish of a kind a net holds, out of the lake's own stock
+        // a set net takes what is in the water: one fish of a kind a net holds, out of the lake's own stock
         ItemDef caught=product;
         if(g.fishery!=null){caught=g.fishery.netCatch(x,z,fisher,product);if(caught==null)return false;}
         ItemStack catchItem=new ItemStack(caught,1,net.owner,false,id);
@@ -325,7 +319,7 @@ public final class Node extends WorldObject {
         switch (kind) {
             case TREE -> {
                 for (int y = f + 1; y <= f + height; y++) g.setBlock(bx, y, bz, whole ? block : Blocks.AIR);
-                // (0.3.7, gamefixes: every stump wore one bark) the stump is the foot of the trunk that stood there: its own wood
+                // the stump is the foot of the trunk that stood there: its own wood
                 g.setBlock(bx, f, bz, whole ? block : Blocks.stumpOf(block));
                 for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int y = f + height - 1; y <= f + height + 2; y++) {
                     boolean top = y == f + height + 2, corner = Math.abs(dx) == 2 && Math.abs(dz) == 2;
@@ -347,7 +341,7 @@ public final class Node extends WorldObject {
     }
 
     /**
-     * (0.4.0) A tree of the large map's own shape: felled, every log and leaf joined to its trunk comes down (none left
+     * A tree of the large map's own shape: felled, every log and leaf joined to its trunk comes down (none left
      * hanging in the air) and is remembered; regrown, those cells come back where they are still open.
      */
     private void growOrFell(Rpg g, boolean whole) {
@@ -356,7 +350,7 @@ public final class Node extends WorldObject {
             java.util.List<int[]> cells = new java.util.ArrayList<>();
             java.util.ArrayDeque<int[]> open = new java.util.ArrayDeque<>();
             java.util.Set<Long> seen = new java.util.HashSet<>();
-            // (0.5.0, gamefixes: a felled palm kept its crown) the walk joins cells touching at an edge or a corner too: a
+            // the walk joins cells touching at an edge or a corner too: a
             // palm's trunk leans a cell over half-way up and its fronds run out on the diagonals, so a face-only walk
             // stopped at the bend and left the top of the trunk and every frond hanging in the air. Another tree's trunk
             // (a node of its own) is never taken with this one.
@@ -371,7 +365,7 @@ public final class Node extends WorldObject {
                 if (!seen.add(key)) continue;
                 if (Math.abs(c[0] - bx) > 5 || Math.abs(c[2] - bz) > 5 || c[1] < by || c[1] > by + 18) continue;
                 int b = g.vox.block(c[0], c[1], c[2]);
-                // (0.5.2) its own wood counts as a log though it be none of the living kinds (a dead tree's charred trunk)
+                // its own wood counts as a log though it be none of the living kinds (a dead tree's charred trunk)
                 boolean log = Blocks.isTreeLog(b) || b == block && block != 0;
                 if (!log && !Blocks.isLeaves(b) || b == Blocks.HEDGE) continue;   // a garden's hedge is no tree's crown
                 if (log && others.contains(((long) c[0] << 32) ^ (c[2] & 0xffffffffL))) continue;

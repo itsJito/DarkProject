@@ -7,6 +7,17 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FirearmMixTest {
+    /** Every gun has a recording of its own: no two models share a source, every catalogue gun has its mix. */
+    @Test void everyGunHasItsOwnRecording() {
+        var sources = new HashSet<String>();
+        for (var mix : FirearmMix.values()) assertTrue(sources.add(mix.source), mix + " shares its recording '" + mix.source + "' with another gun");
+    }
+
+    /** Every surface a round can strike has its own recorded bank on disk. */
+    @Test void everySurfaceHasStrikeRecordings() {
+        for (String m : new String[]{"concrete", "dirt", "glass", "water", "soft", "metal", "wood", "flesh"})
+            assertNotNull(FirearmMixTest.class.getResource("/sounds/impacts/" + m + "_01.wav"), "no bullet-strike recordings for " + m);
+    }
     @Test void everyModelHasDistinctRecordedVariants() throws Exception {
         var hashes = new HashSet<Integer>();
         for (var mix : FirearmMix.values()) {

@@ -7,7 +7,7 @@ import java.nio.file.Path;
 import java.util.Map;
 
 /**
- * (0.3.9, gamefixes: nothing should be hardcoded) The game's numbers as data: {@code data/tuning.json} in the game's
+ * The game's numbers as data: {@code data/tuning.json} in the game's
  * resources, overridden by a {@code tuning.json} beside the game if there is one (so a number can be changed without
  * rebuilding). Read by dotted path - {@code "companions.fee.MUGGER"} - with the value the code was written against as
  * the fallback, so a missing or broken file never stops the game; it only means the defaults.
@@ -52,13 +52,10 @@ public final class Tuning {
     public static float f(String path, float fallback) { return at(path) instanceof Number n ? n.floatValue() : fallback; }
     public static int i(String path, int fallback) { return at(path) instanceof Number n ? n.intValue() : fallback; }
     public static boolean b(String path, boolean fallback) { return at(path) instanceof Boolean v ? v : fallback; }
-    public static String s(String path, String fallback) { return at(path) instanceof String v ? v : fallback; }
 
-    /** (0.4.2) The value at a path as it was read (a list, a map), or null. */
+    /** The value at a path as it was read (a list, a map), or null. */
     public static Object raw(String path) { return at(path); }
-    /** (0.4.9) The list at a path, or null. */
+    /** The list at a path, or null. */
     @SuppressWarnings("unchecked") public static java.util.List<Object> list(String path) { return at(path) instanceof java.util.List<?> l ? (java.util.List<Object>) l : null; }
 
-    /** Forgets what was read (the next look reads the files again). */
-    public static synchronized void reload() { root = null; }
 }

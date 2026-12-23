@@ -7,7 +7,7 @@ import rpg.item.Items;
 
 /**
  * A deployed tool over a specific fishing resource. Catch accrues into this real inventory, capped by net saturation.
- * (0.2.9, gamefixes: a net sat in the the test map's fishing spot for good) a net soaks for a while and is hauled back in -
+ * a net soaks for a while and is hauled back in -
  * by its owner, catch and net together - so the water is clear between soaks and through the night; one whose owner is
  * dead or gone washes ashore where it lies.
  */

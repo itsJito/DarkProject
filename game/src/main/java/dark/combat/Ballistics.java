@@ -71,7 +71,7 @@ public final class Ballistics implements CombatSystem.DamageModel {
             return s * max * (part == Gore.Part.HEAD ? 1.25f : part == Gore.Part.TORSO ? 1 : 0.8f);
         }
         // melee: the weapon's own weight of blow, the fist a light one; heavier to the head
-        ItemDef w = a.cs.offHand ? a.off() : a.main();
+        ItemDef w = !a.inHand(g.time, a.cs.offHand ? 1 : 0) ? null : a.cs.offHand ? a.off() : a.main();
         float share = w == null || w.natural || w.family == ItemDef.Family.SHIELD ? FIST : w.damage / CombatMath.HP_SCALE / 40f;
         share *= part == Gore.Part.HEAD ? MELEE_HEAD : part == Gore.Part.TORSO ? 1 : 0.7f;
         return share * max;
@@ -97,7 +97,7 @@ public final class Ballistics implements CombatSystem.DamageModel {
         float stop = switch (m.cls()) { case PISTOL, REVOLVER, SMG -> 0.8f; case SHOTGUN -> 0.7f; case SNIPER_RIFLE -> 0.35f; default -> 0.5f; };
         float stopped = share * stop * Math.min(1, vest.condition / 40f);
         vest.condition = Math.max(0, vest.condition - stopped * 100);
-        if (v == g.player && vest.condition <= 0) city.notices.post("Your vest is shot through.");
+        if (v == g.player && vest.condition <= 0) city.notices.post("Vest destroyed");
         return share - stopped;
     }
 

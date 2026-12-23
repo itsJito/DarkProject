@@ -16,7 +16,8 @@ import rpg.ai.Npc;
 /**
  * Memberships and employment agreements. A resident has a stable identity, zero or more faction memberships
  * and zero or more employment agreements - independent records; an unaffiliated resident is simply a Citizen, with no
- * record. DevCity has exactly three joinable organisations - Law Enforcement, the Union and the Italian Mafia - each a
+ * record. DevCity has three organisations the player can join - Law Enforcement, the Union and the Italian Mafia - and two
+ * street gangs, Los Demonios and Kinfolk Nation, with members of their own; each is a
  * five-tier ladder; independent crime and employment need no enrolment. Several memberships may be held at once when the
  * data-driven compatibility matrix allows it, checked at acceptance against every active or suspended membership (police
  * with neither group; the Union and the Mafia together, but never executive - tier 4 or 5 - in both); an employment
@@ -30,16 +31,16 @@ import rpg.ai.Npc;
  */
 public final class Roles {
     /** The kinds of record: the employment agreements and the three organisations. CIVILIAN means "no record" (a Citizen). */
-    public enum Role { CIVILIAN, SERVICE_WORKER, MERCHANT, MEDICAL_RESPONDER, LAW_ENFORCEMENT, INDEPENDENT_CRIMINAL, UNION, MAFIA;
+    public enum Role { CIVILIAN, SERVICE_WORKER, MERCHANT, MEDICAL_RESPONDER, LAW_ENFORCEMENT, INDEPENDENT_CRIMINAL, UNION, MAFIA, DEMONIOS, KINFOLK, YAKUZA;
         /**
-         * A saved name, including the names older builds wrote. Organisations DevCity no longer has (the street gang,
-         * the Yakuza) are retired: null, so their memberships are dropped on load without granting a replacement rank
+         * A saved name, including the names older builds wrote. Organisations DevCity no longer has (the street
+         * gang) are retired: null, so their memberships are dropped on load without granting a replacement rank
          * (S02).
          */
         public static Role parse(String name) {
             if (name == null) return null;
             String n = switch (name) {
-                case "STREET_GANG", "GANG", "CREW", "CRIMINALS", "YAKUZA" -> "";
+                case "STREET_GANG", "GANG", "CREW", "CRIMINALS" -> "";
                 case "FAMILY" -> "MAFIA";
                 case "LABOR", "LABOUR", "TRADE_UNION" -> "UNION";
                 case "POLICE", "OFFICER" -> "LAW_ENFORCEMENT";
@@ -51,13 +52,29 @@ public final class Roles {
             for (Role r : values()) if (r.name().equals(n)) return r;
             return null;
         }
-        public boolean faction() { return this == LAW_ENFORCEMENT || this == UNION || this == MAFIA; }
+        public boolean faction() { return this == LAW_ENFORCEMENT || this == UNION || syndicate(); }
+        /** The two street gangs. */
+        public boolean gang() { return this == DEMONIOS || this == KINFOLK; }
+        /** Organised crime: a crew that backs its own and never talks to the police. */
+        public boolean syndicate() { return this == MAFIA || this == YAKUZA || gang(); }
+        /** Who's got it in for who, before anybody's done anything: 1 friendly, 0 couldn't care less, -1 don't trust them, -2 would love a reason. */
+        public int feels(Role o) {
+            if (o == null || !syndicate() || !o.syndicate()) return 0;
+            if (this == o) return 2;
+            var p = java.util.EnumSet.of(this, o);
+            if (p.contains(YAKUZA) && p.contains(MAFIA)) return 1;
+            if (p.contains(DEMONIOS)) return p.contains(MAFIA) ? -1 : -2;
+            return 0;
+        }
+        /** Whether the player can sign up. The gangs have members, ranks and a treasury, but no initiation yet. */
+        public boolean joinable() { return faction() && !gang() && this != YAKUZA; }
         /** Paid employment whose wages are eligible for the Union's adjustment (legitimate work; never illicit contracts or the Family's assignments). */
         public boolean legitimateWork() { return this == CIVILIAN || this == SERVICE_WORKER || this == MERCHANT || this == MEDICAL_RESPONDER || this == LAW_ENFORCEMENT || this == UNION; }
         public String title() {
             return switch (this) {
                 case CIVILIAN -> "Citizen"; case SERVICE_WORKER -> "Service work"; case MERCHANT -> "Business management"; case MEDICAL_RESPONDER -> "Medical response";
                 case LAW_ENFORCEMENT -> "Law Enforcement"; case INDEPENDENT_CRIMINAL -> "Illicit contracts"; case UNION -> "Union"; case MAFIA -> "Italian Mafia";
+                case DEMONIOS -> "Los Demonios"; case KINFOLK -> "Kinfolk Nation"; case YAKUZA -> "Yakuza";
             };
         }
     }
@@ -183,7 +200,10 @@ public final class Roles {
     }
     /** (gamefixes) every resident member of the Mafia carries a pistol - at the start and on joining. */
     void armMember(long who, Role r) {
-        if (r == Role.MAFIA && who != city.me && g.actor(who) instanceof rpg.ai.Npc n && n.alive) dark.ai.PoliceArms.arm(g, n);
+        if (who == city.me || !r.syndicate() || !(g.actor(who) instanceof rpg.ai.Npc n) || !n.alive) return;
+        if (r == Role.MAFIA) dark.ai.PoliceArms.arm(g, n);
+        else if (r == Role.YAKUZA) { Membership m = record(who, r); dark.ai.YakuzaStyle.arm(g, n, m == null ? 0 : m.rank); }
+        else { Membership m = record(who, r); dark.ai.GangStyle.arm(g, n, r, m == null ? 0 : m.rank); }
     }
     public Membership enrol(long who, Role r, int rank, String org) {
         Member mm = member(who);
@@ -209,10 +229,17 @@ public final class Roles {
     public Member member(long who) { return members.computeIfAbsent(who, Member::new); }
     /** Whether two residents stand together as members of the same criminal organization (read only: no record made). */
     public boolean sameFamily(long a, long b) {
-        Member x = members.get(a), y = members.get(b);
-        Membership mx = x == null ? null : x.get(Role.MAFIA), my = y == null ? null : y.get(Role.MAFIA);
-        return mx != null && my != null && !mx.suspended && !my.suspended && mx.org.equals(my.org);
+        Membership mx = crew(a), my = crew(b);
+        return mx != null && my != null && mx.role == my.role && !mx.suspended && !my.suspended && mx.org.equals(my.org);
     }
+    /** Their record in a crime organisation - the Family or either gang - or null (read only: no record made). */
+    public Membership crew(long who) {
+        Member x = members.get(who);
+        if (x != null) for (Membership m : x.records) if (m.role.syndicate()) return m;
+        return null;
+    }
+    /** Runs with a crew, so the police get nothing out of them. Not a call, not a nod, not a statement. */
+    public boolean tight(long who) { return crew(who) != null; }
     /** The resident's record of this kind, or null. */
     public Membership record(long who, Role r) { return member(who).get(r); }
     /** The record shown first (CIVILIAN for a Citizen). */
@@ -269,9 +296,71 @@ public final class Roles {
         Offer o = offers.get(offerId);
         if (o == null || stage(who, offerId) != null && stage(who, offerId) != Stage.DECLINED && stage(who, offerId) != Stage.RESIGNED) return;
         stages.put(key(who, offerId), Stage.DISCOVERED);
-        if (who == city.me) city.phone.message("opp:" + offerId, giverName(o), "Work going as " + article(ranks.get(o.role)[0]) + " (" + o.role.title() + "): " + o.obligations + ". Come and see me.");
+        // it's in the journal; a text only comes from a giver who actually has the player's number (they've met), and
+        // only once word's had time to travel. The Family never puts work in writing.
+        if (who == city.me && o.role != Role.MAFIA && knowsPlayer(o))
+            sendWord("opp:" + offerId, o, "Heard you might be after work as " + article(ranks.get(o.role)[0]) + ". " + cap(o.obligations) + ". Come and see me.", 30, 90, false);
         g.state.commit("OpportunityDiscovered", who, 0, DevCity.CITY, 0, offerId + " via " + how);
     }
+    // ------------------------------------------------------------------ word reaching the player
+    /** News for the player that has to travel to them: when it's due, from whom, and whether only in person (the Family). */
+    record Word(String key, long from, String name, String line, double due, boolean inPerson, boolean ring) { }
+    final List<Word> word = new ArrayList<>();
+    /** News still on its way to the player. */
+    public int pendingWord() { return word.size(); }
+    private void sendWord(String key, Offer o, String line, int minMin, int maxMin, boolean ring) {
+        sendWord(key, Residents.IDS.get(o.giver), giverName(o), o.role == Role.MAFIA, line, minMin, maxMin, ring);
+    }
+    private void sendWord(String key, Long from, String name, boolean inPerson, String line, int minMin, int maxMin, boolean ring) {
+        for (Word w : word) if (w.key.equals(key)) return;
+        double delay = minMin + Math.floorMod(key.hashCode(), Math.max(1, maxMin - minMin + 1));
+        word.add(new Word(key, from == null ? 0 : from, name, line, g.state.minutes + delay, inPerson, ring));
+    }
+    /** Whether a giver could have the player's number: they've been introduced or have any history together. */
+    private boolean knowsPlayer(Offer o) {
+        Long id = Residents.IDS.get(o.giver);
+        return id != null && g.actor(id) instanceof Npc n && (city.klasp.social.introduced(n) || city.relations.kind(n.id) != dark.social.Relations.Kind.STRANGER);
+    }
+    /**
+     * Delivers what's due. Face to face beats a phone whenever the sender can see the player. The Family only ever
+     * passes it on in person - one of theirs with eyes on the player, no badge in sight, nobody shooting - so it can
+     * wait days if the player keeps away from them. Everyone else texts (and rings, for an offer) once it's due.
+     */
+    public void updateWord() {
+        if (word.isEmpty() || !g.player.alive || g.law.inCustody(g.player) || g.time - g.player.cs.lastHurt < 20) return;
+        for (var it = word.iterator(); it.hasNext(); ) {
+            Word w = it.next();
+            if (g.state.minutes < w.due) continue;
+            Npc there = g.actor(w.from) instanceof Npc s && s.alive && s.loaded && s.speech == null && s.distTo(g.player) < 8 && faceToFace(s) ? s : null;
+            if (w.inPerson) {
+                if (city.enforcement.stars() > 0) continue;
+                if (there == null) there = messenger();
+                if (there == null) continue;
+                g.ai.say(there, w.line);
+                g.state.commit("WordInPerson", there.id, city.me, DevCity.CITY, 0, w.key);
+            } else if (there != null) {
+                g.ai.say(there, w.line);
+                g.state.commit("WordInPerson", there.id, city.me, DevCity.CITY, 0, w.key);
+            } else {
+                city.phone.message(w.key, w.name, w.line);
+                if (w.ring && w.from != 0 && city.phone.call == null) city.phone.ring(w.from, w.name, () -> city.services.phonePage(w.name, w.line));
+            }
+            it.remove();
+        }
+    }
+    /** Near enough to talk with nothing between them (they turn to the player to say it; the eyes-front cone doesn't matter). */
+    private boolean faceToFace(Npc n) { return g.vox.sight(n.x, n.eyeY(), n.z, g.player.x, g.player.eyeY(), g.player.z); }
+    /** One of the Family close enough to have a quiet word: sees the player, isn't busy fighting, no officer about. */
+    private Npc messenger() {
+        for (Npc n : g.npcs) {
+            if (!n.alive || !n.loaded || n.fightTarget != 0 || n.speech != null || n.distTo(g.player) > 10 || record(n.id, Role.MAFIA) == null || !faceToFace(n)) continue;
+            boolean badge = false;
+            for (Npc o : g.npcs) if (o.watch() && o.alive && o.loaded && o.distTo(n) < 30) { badge = true; break; }
+            if (!badge) return n;
+        }
+        return null;
+    }
+    private static String cap(String s) { return s == null || s.isEmpty() ? "" : Character.toUpperCase(s.charAt(0)) + s.substring(1); }
     public String giverName(Offer o) { Long id = Residents.IDS.get(o.giver); return id == null ? o.giver : g.nameOf(id); }
     public List<Offer> known(long who) { List<Offer> l = new ArrayList<>(); for (Offer o : offers.values()) if (stage(who, o.id) != null) l.add(o); return l; }
 
@@ -336,11 +425,10 @@ public final class Roles {
         Offer o = offers.get(offerId);
         approve(who, o.role, ENTRY_APPROVAL, "entry task");
         if (who == city.me) {
-            // the giver rings to say so (an incoming call; missed, it stays as a message)
-            String line = "You did well. The " + o.role.title() + " position is yours if you want it. Come and see me to accept or decline.";
-            city.phone.message("offer:" + offerId, giverName(o), line);
-            Long gid = Residents.IDS.get(o.giver);
-            if (gid != null) city.phone.ring(gid, giverName(o), () -> city.services.phonePage(giverName(o), line));
+            // word gets back to the giver first, then they get in touch: the Family through one of its people in person,
+            // anyone else by a call some while later (or face to face if the player's standing right there)
+            if (o.role == Role.MAFIA) sendWord("offer:" + offerId, o, "The boss heard how you handled that. Come by the club - and we don't talk about it on the phone.", 20, 60, false);
+            else sendWord("offer:" + offerId, o, "You did well. The " + o.role.title() + " position is yours if you want it. Come and see me to accept or decline.", 45, 150, true);
         }
     }
     public String conflicts(long who, Offer o) {
@@ -369,7 +457,7 @@ public final class Roles {
         city.wardrobe.apply();
         history.add(g.state.clockText() + " joined " + o.role.title());
         g.state.commit("RoleAccepted", who, 0, DevCity.CITY, 0, o.role + " via " + offerId);
-        if (who == city.me) city.notices.post("You are now " + article(ranks.get(o.role)[0]) + " (" + o.role.title() + "). Your duties are in your phone.");
+        if (who == city.me) city.notices.post("Joined: " + o.role.title() + ", " + ranks.get(o.role)[0]);
         return null;
     }
     static String article(String s) { return ("AEIOU".indexOf(Character.toUpperCase(s.charAt(0))) >= 0 ? "an " : "a ") + s; }
@@ -381,7 +469,7 @@ public final class Roles {
     public String resign(long who, Role r) {
         if (record(who, r) == null) return "You don't hold that.";
         leave(who, r, "resigned", Stage.RESIGNED);
-        if (who == city.me) city.notices.post("You left " + r.title() + ".");
+        if (who == city.me) city.notices.post("Left: " + r.title());
         return null;
     }
     void leave(long who, Role r, String why, Stage end) {
@@ -404,7 +492,7 @@ public final class Roles {
         if (record(who, r) == null) return;
         approve(who, r, -20, "dismissed: " + why);
         leave(who, r, "dismissed: " + why, Stage.DISMISSED);
-        if (who == city.me) city.notices.critical("You have been dismissed from " + r.title() + " (" + why + ").");
+        if (who == city.me) city.notices.critical("Dismissed: " + r.title() + ", " + why);
     }
     /** Every record suspended (custody) or reinstated (release). */
     public void suspend(long who, boolean on, String why) { for (Membership m : new ArrayList<>(member(who).records)) suspend(who, m.role, on, why); }
@@ -414,7 +502,7 @@ public final class Roles {
         m.suspended = on;
         if (r == Role.UNION) unionChangedAt.put(who, g.state.minutes);
         g.state.commit(on ? "RoleSuspended" : "RoleReinstated", who, 0, DevCity.CITY, 0, r + ": " + why);
-        if (who == city.me) city.notices.post(on ? r.title() + " suspended you (" + why + ")." : "Your " + r.title() + " suspension is lifted.");
+        if (who == city.me) city.notices.post(on ? "Suspended: " + r.title() + ", " + why : "Reinstated: " + r.title());
     }
 
     // ------------------------------------------------------------------ duties and promotion
@@ -424,7 +512,11 @@ public final class Roles {
         if (m == null) return;
         m.duties++; m.dutiesAtRank++;
         approve(who, r, DUTY_APPROVAL, "duty completed");
-        if (who == city.me && promotionReady(who, r) == null) city.phone.message("promo:" + r + ":" + m.rank, superiorName(who, r), "You've earned a shot at promotion. Come and see me.");
+        if (who == city.me && promotionReady(who, r) == null) {
+            Long sup = superiorId(who, r);
+            if (r == Role.MAFIA) sendWord("promo:" + r + ":" + m.rank, sup, superiorName(who, r), true, "The boss wants a sit-down. The club. Don't keep anybody waiting.", 30, 120, false);
+            else sendWord("promo:" + r + ":" + m.rank, sup, superiorName(who, r), false, "You've earned a shot at promotion. Come and see me.", 60, 180, false);
+        }
     }
     /** The tier's authored promotion mission completed (milestone n leads to tier n). */
     public void milestoneDone(long who, Role r, int n) {
@@ -432,7 +524,7 @@ public final class Roles {
         if (m == null || m.milestone >= n) return;
         m.milestone = n;
         approve(who, r, MILESTONE_APPROVAL, "promotion mission");
-        if (who == city.me) city.notices.post(promotionReady(who, r) == null ? "Promotion mission done. Ask " + superiorName(who, r) + " about a promotion." : "Promotion mission done. Still needed: " + promotionReady(who, r));
+        if (who == city.me) city.notices.post(promotionReady(who, r) == null ? "Promotion ready: see " + superiorName(who, r) : "Mission done: " + promotionReady(who, r));
     }
     /** The milestone task a member may take now (the next tier's), or null. */
     public String milestoneFor(long who, Role r) { Membership m = record(who, r); return m == null || m.rank >= 4 || m.milestone > m.rank + 1 ? null : r.name().toLowerCase() + "_milestone" + (m.rank + 2); }
@@ -486,7 +578,7 @@ public final class Roles {
         }
         history.add(g.state.clockText() + " promoted to " + rankName(who, r) + " (" + r.title() + ")");
         g.state.commit("Promoted", by, who, DevCity.CITY, 0, r + " -> " + rankName(who, r));
-        if (who == city.me) city.notices.post("Promoted to " + rankName(who, r) + " (" + r.title() + ").");
+        if (who == city.me) city.notices.post("Promoted: " + rankName(who, r) + ", " + r.title());
         return null;
     }
     public String superiorName(long who, Role r) {
@@ -495,6 +587,12 @@ public final class Roles {
         Offer of = offerFor(r); return of == null ? "your superior" : giverName(of);
     }
     public String superiorName(long who) { return superiorName(who, role(who)); }
+    /** Who that superior is, as an id (null when nobody in particular). */
+    Long superiorId(long who, Role r) {
+        Membership m = record(who, r); Org o = m == null ? null : orgs.get(m.org);
+        if (o != null && o.leader != 0 && o.leader != who) return o.leader;
+        Offer of = offerFor(r); return of == null ? null : Residents.IDS.get(of.giver);
+    }
     public Offer offerFor(Role r) { for (Offer o : offers.values()) if (o.role == r) return o; return null; }
 
     /**
@@ -509,7 +607,7 @@ public final class Roles {
         if (best != 0) record(best, org.template).rank = ranks.get(org.template).length - 1;
         history.add(g.state.clockText() + " " + org.name + ": leadership passed from " + g.nameOf(was) + " to " + (best == 0 ? "nobody" : g.nameOf(best)) + " (" + why + ")");
         g.state.commit("Succession", was, best, DevCity.CITY, 0, org.name + ": " + why);
-        if (best == city.me) city.notices.post("You now lead " + org.name + ".");
+        if (best == city.me) city.notices.post("You lead: " + org.name);
     }
 
     // ------------------------------------------------------------------ crews: helpers, orders, territory
@@ -647,7 +745,7 @@ public final class Roles {
         g.state.commit("CollectiveActionStarted", by, 0, DevCity.CITY, sp.event, sp.participants.size() + " walk out at " + st.name);
         // the player hears of it if they called it, are in the Union or work there (a walkout is no secret to them)
         if (hears(sp))
-            city.notices.post(sp.participants.size() + " member" + (sp.participants.size() == 1 ? "" : "s") + " walk out at the " + st.name + " until their wages are paid.");
+            city.notices.post("Walkout: " + sp.participants.size() + " at the " + st.name);
         return null;
     }
     /** Whether the player hears of a stoppage: they called it, are in the Union, or work where it is. */
@@ -669,7 +767,7 @@ public final class Roles {
     private void endStoppage(String why) {
         var st = city.stores.get(stoppage.store);
         g.state.commit("CollectiveActionEnded", city.me, 0, DevCity.CITY, stoppage.event, (st == null ? stoppage.store : st.name) + ": " + why);
-        if (hears(stoppage)) city.notices.post("The stoppage at the " + (st == null ? stoppage.store : st.name) + " is over (" + why + ").");
+        if (hears(stoppage)) city.notices.post("Walkout over: " + (st == null ? stoppage.store : st.name) + ", " + why);
         for (long id : stoppage.participants) if (g.actor(id) instanceof Npc n) n.nextThink = 0;
         stoppage = null;
     }
@@ -711,6 +809,8 @@ public final class Roles {
         m.put("unionChangedAt", uc);
         if (stoppage != null) m.put("stoppage", List.of(stoppage.store, stoppage.until, stoppage.event, new ArrayList<>(stoppage.participants)));
         m.put("unionWork", List.of(claimsRepresented, assistancePaid));
+        List<Object> ws = new ArrayList<>(); for (Word w : word) ws.add(List.of(w.key, w.from, w.name, w.line, w.due, w.inPerson, w.ring));
+        if (!ws.isEmpty()) m.put("word", ws);
         return m;
     }
     @SuppressWarnings("unchecked")
@@ -769,6 +869,9 @@ public final class Roles {
             stoppage = new Stoppage((String) sl.get(0), ((Number) sl.get(1)).doubleValue(), ((Number) sl.get(2)).longValue());
             for (Object o : (List<?>) sl.get(3)) stoppage.participants.add(((Number) o).longValue());
         }
+        word.clear();
+        if (m.get("word") instanceof List<?> ws) for (Object o : ws) if (o instanceof List<?> l && l.size() == 7)
+            word.add(new Word((String) l.get(0), ((Number) l.get(1)).longValue(), (String) l.get(2), (String) l.get(3), ((Number) l.get(4)).doubleValue(), (Boolean) l.get(5), (Boolean) l.get(6)));
         if (m.get("unionWork") instanceof List<?> uw && uw.size() == 2) { claimsRepresented = ((Number) uw.get(0)).longValue(); assistancePaid = ((Number) uw.get(1)).longValue(); }
     }
 }

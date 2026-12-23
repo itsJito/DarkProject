@@ -1,7 +1,6 @@
 package dark.social;
 
 import dark.City;
-import dark.Data;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -88,7 +87,7 @@ public final class Relations {
         if (partner(n.id)) return "You're already together.";
         if (!partners.isEmpty()) return "You're already with someone.";
         float v = of(n.id, city.me);
-        boolean open = !trait(n).equals("by-the-book") && !trait(n).equals("gruff") && city.roles.role(n.id) != dark.role.Roles.Role.MAFIA;
+        boolean open = !trait(n).equals("by-the-book") && !trait(n).equals("gruff") && !city.roles.role(n.id).syndicate();
         if (!open || v < 0.6f) { nudge(n.id, city.me, -0.04f, "an awkward moment"); return n.name + (v < 0.6f ? " smiles but says they don't know you well enough." : " isn't interested."); }
         partners.add(new long[]{Math.min(n.id, city.me), Math.max(n.id, city.me)});
         nudge(n.id, city.me, 0.1f, "said yes");
@@ -106,8 +105,6 @@ public final class Relations {
     }
     boolean knowsCriminal(Npc n) { for (var m : n.memories) if (m.subject == city.me && m.crime() && m.confidence >= 0.45f) return true; return false; }
 
-    /** Wrongdoing seen colours regard: anyone who remembers the player's crime thinks less of them (once per memory). */
-    private int seenCount;
     public void update(float dt) {
         if ((g.state.tick & 63) != 0) return;
         int count = 0;
@@ -118,7 +115,6 @@ public final class Relations {
             if (counted.add(key)) nudge(n.id, city.me, m.kind.equals("MURDER") ? -0.6f : m.kind.equals("ASSAULT") ? -0.35f : -0.15f,
                     m.victim == n.id ? (m.kind.equals("THEFT") ? "robbed them" : "hurt them (" + m.kind.toLowerCase() + ")") : "knows of your " + m.kind.toLowerCase());
         }
-        seenCount = count;
     }
     private final java.util.Set<String> counted = new java.util.LinkedHashSet<>();
 

@@ -5,7 +5,7 @@ import static astratto.bridge.AstrattoNative.*;
 import rpg.Rpg;
 
 /**
- * (0.3.9, gamefixes: chairs, settees, stools and benches had no collision) A seat is solid: a body walking into it is
+ * A seat is solid: a body walking into it is
  * stopped as by any table. So a person does not walk onto a seat to sit; they walk up to its open side - in front of it,
  * else beside it, else behind it - and are eased down onto it, then held there (the physics' body posed in the seat, as a
  * rider is held in a saddle). Whatever they were sitting for has to keep asking for the seat every moment it wants it: the
@@ -19,41 +19,10 @@ public final class Seating {
     private final Brain brain;
     Seating(Rpg g, Brain brain) { this.g = g; this.brain = brain; }
 
-    /**
-     * To a seat and down on it: true once seated (and every moment after, while it keeps being asked for). The seat is a
-     * cell's middle (x, z) on a floor (floorY, where feet stand), faced toward yaw (where a seated body looks).
-     */
-    public boolean sit(Npc n, float x, float floorY, float z, float yaw) {
-        if (n.seated && Float.isFinite(n.seatX) && Math.abs(n.seatX - x) < 0.3f && Math.abs(n.seatZ - z) < 0.3f) {
-            n.seatHeld = g.time; n.seatYaw = yaw; n.wantYaw = yaw;
-            return true;
-        }
-        if (n.seated) stand(n);
-        float[] in = approach(x, floorY, z, yaw);
-        if (in == null) { n.lastOutcome = "no way in to the seat"; return false; }
-        if (!brain.goTo(n, in[0], floorY, in[1], false, 0.45f)) return false;
-        if (n.riseSince >= 0) return false;
-        n.seated = true;
-        n.seatX = x; n.seatY = floorY; n.seatZ = z; n.standX = n.x; n.standZ = n.z;
-        n.seatViaX = n.seatViaZ = Float.NaN;
-        n.seatYaw = yaw; n.wantYaw = yaw; n.seatHeld = n.seatSince = g.time;
-        g.ai.desire(n, AiSystem.A_IDLE);
-        return true;
-    }
 
-    /** Straight into a seat, already sat (a review shot's set-up, a loaded save): no walk to it, no easing down. */
-    public void seatNow(Npc n, float x, float floorY, float z, float yaw) {
-        float[] in = approach(x, floorY, z, yaw);
-        n.seated = true;
-        n.seatX = x; n.seatY = floorY; n.seatZ = z;
-        n.standX = in == null ? x : in[0]; n.standZ = in == null ? z : in[1];
-        n.seatYaw = yaw; n.yaw = n.wantYaw = yaw; n.seatHeld = g.time; n.seatSince = g.time - EASE;
-        n.seatViaX = n.seatViaZ = Float.NaN; n.seatDown = true; n.riseSince = -1;
-        hold(n);
-    }
 
     /**
-     * (0.4.7, gamefixes: people pull out a chair and sit, push it in, and push it back as they rise) to a piece of
+     * to a piece of
      * furniture and down on it: true once seated. A chair is drawn out from its table first, the sitter eases down into
      * it and the two go in together to the table; a bench, a stool, an armchair or a settee is simply sat on (a bench's
      * place along it by who sits). Held the same way as any seat: whatever wants it must ask every moment.
@@ -99,10 +68,10 @@ public final class Seating {
         return true;
     }
     /** How long drawing a chair out takes (s), and how far in it goes with its sitter (a share of the way out). */
-    /** (0.4.7) How long a seat stays held after it was last asked for (s): a frame or two's grace, not an instant. */
+    /** How long a seat stays held after it was last asked for (s): a frame or two's grace, not an instant. */
     static final float HELD_SLACK = rpg.Tuning.f("seating.heldSlack", 0.1f);
     public static final float PULL_TIME = rpg.Tuning.f("seating.pull", 0.45f), TUCKED = rpg.Tuning.f("seating.tucked", 0.3f);
-    /** (0.4.7) The chairs drawn out or going in, or with someone in them. */
+    /** The chairs drawn out or going in, or with someone in them. */
     final java.util.Set<rpg.objects.Furniture> moving = new java.util.LinkedHashSet<>();
     /** Each frame: every chair's drawing out and pushing in, eased (a chair let go goes back under its table). */
     void chairs(float dt) {
@@ -120,13 +89,13 @@ public final class Seating {
     public void stand(Npc n) {
         if (!n.seated) return;
         n.seated = false;
-        // (0.4.7) a chair goes out again as they rise, and back in under the table once they are clear of it
+        // a chair goes out again as they rise, and back in under the table once they are clear of it
         if (n.seatFurniture != 0 && g.objects.get(n.seatFurniture) instanceof rpg.objects.Furniture f) {
             if (f.kind == rpg.objects.Furniture.Kind.CHAIR) { f.pullTarget = 1; moving.add(f); } else f.sitter = 0;
         }
         n.seatFurniture = 0;
         if (!Float.isFinite(n.seatX)) return;
-        // (0.4.9) up and out the way they came in, eased (round the chair's side first when they came from behind it) -
+        // up and out the way they came in, eased (round the chair's side first when they came from behind it) -
         // the body no longer jumped from the seat to where it had stood
         n.riseFromX = n.x; n.riseFromZ = n.z; n.riseY = n.seatY; n.riseSince = g.time;
         n.seatX = Float.NaN;
@@ -188,7 +157,7 @@ public final class Seating {
     }
 
     /**
-     * (0.4.9) Where to stand to draw a chair out and sit in it: beside it where a side is open (the side away from any
+     * Where to stand to draw a chair out and sit in it: beside it where a side is open (the side away from any
      * neighbour's sitter first), else behind it - a little further back than its drawn-out reach - with the step round
      * to the side it will be sat from: {x, z} or {x, z, via dx, via dz} (the via relative to the seat); null if boxed in.
      */

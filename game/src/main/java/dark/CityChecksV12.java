@@ -194,7 +194,7 @@ final class CityChecksV12 {
         double heat0 = e().heat[Math.max(0, in.district)];
         e().stockCounts();
         t.need("the manager's stock count is an anonymous report: a district investigation, nobody named", in.discovered && in.pursuit == Enforcement.Pursuit.INVESTIGATING && in.links.isEmpty() && in.reports.get(0).source.startsWith("anonymous:"));
-        t.need("the district's Heat rises; still no personal stars", in.district >= 0 && e().heat[in.district] > heat0 && e().hud()[0] == stars0[0]);
+        t.need("the district's Heat rises; still no personal stars (district " + in.district + ", heat " + heat0 + " to " + e().heat[Math.max(0, in.district)] + ", stars " + stars0[0] + " to " + e().hud()[0] + ")", in.district >= 0 && e().heat[in.district] > heat0 && e().hud()[0] == stars0[0]);
         if (sec != null) { sec.alarmOn = alarm0; sec.cctvOn = cctv0; }
     }
 
@@ -407,15 +407,17 @@ final class CityChecksV12 {
         Npc restored=(Npc)g.actor(id);
         t.need("a pending recall survives disk reload without losing population",service.returning(id)
                 && service.recalling(incident) && g.npcs.stream().map(n->n.id).distinct().count()==500 && service.size()==50);
-        double start=Math.hypot(restored.x-restored.postX,restored.z-restored.postZ);
+        // their own post: the second they're back the garrison hands them the next job, and postX goes with it
+        float homeX=restored.routine.postX,homeZ=restored.routine.postZ;
+        double start=Math.hypot(restored.x-homeX,restored.z-homeZ),end=start;
         double maxStep=0;
         for (int i=0;i<60 && service.returning(id);i++) {
             float x=restored.x,z=restored.z;
             t.run(1);
             maxStep=Math.max(maxStep,Math.hypot(x-restored.x,z-restored.z));
+            end=Math.min(end,Math.hypot(restored.x-homeX,restored.z-homeZ));
         }
-        double end=Math.hypot(restored.x-restored.postX,restored.z-restored.postZ);
-        t.need(String.format("recall closes after walking to post (%.1f to %.1f m, max %.1f m/s, %s)",start,end,maxStep,restored.lastOutcome),
+        t.need(String.format("recall closes after walking to post (%.1f to within %.1f m, max %.1f m/s, %s)",start,end,maxStep,restored.lastOutcome),
                 start>3 && maxStep<8 && end<2 && !service.returning(id) && !service.recalling(incident));
         t.shot("009-post-return");
     }
@@ -637,7 +639,7 @@ final class CityChecksV12 {
         m().update(0.1f);
         t.need("near the contact at work, their business shows (a marker, not yet an introduction)", kip().revealed && !kip().discovered);
         var d = CityChecks.talk("contact");
-        boolean asked = CityChecks.pick("Heard you might have something");
+        boolean asked = CityChecks.pick("For sale?");
         t.need("introduced in person: the contact and their known location are recorded", asked && kip().discovered && kip().knownX != 0);
         CityChecks.close();
         t.need("a street dealer won't deal with a stranger", m().introRefusal(m().dealers.get("gangMember")) != null || c.roles.has(c.me, dark.role.Roles.Role.INDEPENDENT_CRIMINAL) || c.relations.of(Residents.id("gangMember"), c.me) >= 0.3f);
@@ -800,7 +802,7 @@ final class CityChecksV12 {
         g.time=now;
         t.need("expired tray keeps cash and stock",m().orders==orders && m().carried("package_a")==stock && CityChecks.pocket()==cash);
         board.browse(true); g.ui.choose(0);
-        for(int i=0;i<5 && g.ui.dialog!=null && g.ui.dialog.market!=null && g.ui.dialog.market.deadline()>0;i++) g.ui.choose(0);
+        for(int i=0;i<5 && g.ui.open()!=null && g.ui.open().market!=null && g.ui.open().market.deadline()>0;i++) g.ui.choose(0);
         t.need("tray holds stock until final confirmation",m().carried("package_a")==stock && CityChecks.pocket()==cash);
         var dealer=m().npc(kip());
         float trust=c.relations.of(dealer.id,c.me);
@@ -818,13 +820,13 @@ final class CityChecksV12 {
         kip().discovered=true;
         c.services.trade(kip());
         for(int frame=0;frame<12;frame++) t.draw(); t.shot("market-buy");
-        t.need("supplier board opens",g.ui.dialog!=null && g.ui.dialog.market!=null);
-        if(g.ui.dialog==null) return;
+        t.need("supplier board opens",g.ui.open()!=null && g.ui.open().market!=null);
+        if(g.ui.open()==null) return;
         g.ui.choose(0); for(int frame=0;frame<12;frame++) t.draw(); t.shot("market-packages");
         CityChecks.close();
         new MarketBoard(g,c,kip(),c.services).browse(true);
         for(int frame=0;frame<12;frame++) t.draw(); t.shot("market-orders");
-        if(g.ui.dialog!=null && m().carried("package_a")>0) {
+        if(g.ui.open()!=null && m().carried("package_a")>0) {
             g.ui.choose(0); for(int frame=0;frame<12;frame++) t.draw(); t.shot("market-tray");
         }
         CityChecks.close();
@@ -1030,7 +1032,7 @@ final class CityChecksV12 {
         atDealer(kip());
         if (!kip().discovered) {
             CityChecks.talk("contact");
-            CityChecks.pick("Heard you might have something");
+            CityChecks.pick("For sale?");
             CityChecks.close();
         }
         quiet(g.player.x, g.player.z, Residents.id("contact"));

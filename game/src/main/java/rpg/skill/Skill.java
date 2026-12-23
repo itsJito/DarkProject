@@ -30,8 +30,4 @@ public enum Skill {
     public static final Skill[] ALL = values();
     public static final int COUNT = ALL.length;
 
-    public static Skill byName(String s) {
-        for (Skill k : ALL) if (k.name().equalsIgnoreCase(s) || k.title.equalsIgnoreCase(s)) return k;
-        return null;
-    }
 }

@@ -1,0 +1,8 @@
+{
+  "author": "Shadow",
+  "build": "0.0.2.1",
+  "status": "Provisional managed water profile. Culvert grade and tidal outfalls await Phase 2.",
+  "west_m": 10.0,
+  "east_m": 9.7,
+  "depth_m": 1.5
+}

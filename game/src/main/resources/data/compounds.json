@@ -1,0 +1,904 @@
+{
+ "_doc": "# wall, g window, D way in from outside (a pair), d inside door, L lamp, C crate, S stash, V strongbox, R shelves, K desk, H chair, T meeting table, N notice board, U dispatch hatch, P somewhere to stand, v visitor, W sacks, G plant, J jukebox, B bookcase. look: what it's built out of. Q workbench, X batch station. batches: what goes in, what comes out, how long (game minutes)",
+ "orgs": {
+  "IMF": "MAFIA",
+  "YAK": "YAKUZA",
+  "LDM": "DEMONIOS",
+  "KFN": "KINFOLK"
+ },
+ "staff": {
+  "small": [
+   2,
+   4
+  ],
+  "medium": [
+   4,
+   7
+  ],
+  "large": [
+   7,
+   10
+  ],
+  "stronghold": [
+   10,
+   14
+  ]
+ },
+ "subtypes": {
+  "bar": {
+   "name": "Bar or clubhouse",
+   "base": [
+    "24",
+    "29",
+    "35"
+   ]
+  },
+  "nightclub": {
+   "name": "Nightclub",
+   "base": [
+    "24",
+    "29",
+    "70",
+    "08",
+    "18",
+    "35",
+    "79"
+   ]
+  },
+  "warehouse": {
+   "name": "Warehouse",
+   "base": [
+    "24",
+    "18",
+    "19",
+    "35",
+    "40",
+    "79"
+   ]
+  },
+  "office": {
+   "name": "Office",
+   "base": [
+    "24",
+    "19",
+    "29",
+    "35",
+    "79"
+   ]
+  },
+  "workshop": {
+   "name": "Workshop",
+   "base": [
+    "24",
+    "37",
+    "18",
+    "35",
+    "79"
+   ]
+  },
+  "residence": {
+   "name": "Residence",
+   "base": [
+    "24",
+    "28",
+    "26",
+    "30"
+   ]
+  },
+  "retail": {
+   "name": "Shop, restaurant or recreation",
+   "base": [
+    "24"
+   ]
+  }
+ },
+ "activities": [
+  {
+   "id": "IMF-01",
+   "name": "Family treasury",
+   "subtypes": [
+    "office",
+    "residence",
+    "bar"
+   ],
+   "fixtures": [
+    "23",
+    "19",
+    "29"
+   ],
+   "work": "counting the Family's money"
+  },
+  {
+   "id": "IMF-02",
+   "name": "Italian Lottery operation",
+   "subtypes": [
+    "bar",
+    "office"
+   ],
+   "fixtures": [
+    "43",
+    "19",
+    "29"
+   ],
+   "work": "checking lottery slips"
+  },
+  {
+   "id": "IMF-03",
+   "name": "High-value property brokerage",
+   "subtypes": [
+    "office",
+    "retail",
+    "warehouse"
+   ],
+   "fixtures": [
+    "11",
+    "05",
+    "23|18"
+   ],
+   "work": "pricing jewelry"
+  },
+  {
+   "id": "IMF-04",
+   "name": "Commercial pressure office",
+   "subtypes": [
+    "office",
+    "bar"
+   ],
+   "fixtures": [
+    "19",
+    "43",
+    "30"
+   ],
+   "work": "going over the files"
+  },
+  {
+   "id": "IMF-05",
+   "name": "Restaurant enterprise",
+   "subtypes": [
+    "retail",
+    "bar"
+   ],
+   "fixtures": [
+    "06",
+    "07",
+    "09",
+    "10",
+    "01",
+    "18"
+   ],
+   "work": "working the kitchen"
+  },
+  {
+   "id": "IMF-06",
+   "name": "Family council",
+   "subtypes": [
+    "residence",
+    "bar",
+    "office"
+   ],
+   "fixtures": [
+    "43",
+    "29",
+    "19"
+   ],
+   "work": "sitting in on the council"
+  },
+  {
+   "id": "YAK-01",
+   "name": "Weapons component production",
+   "subtypes": [
+    "workshop",
+    "warehouse"
+   ],
+   "fixtures": [
+    "82",
+    "18",
+    "19"
+   ],
+   "work": "working a batch"
+  },
+  {
+   "id": "YAK-02",
+   "name": "Illicit firearms depot",
+   "subtypes": [
+    "warehouse",
+    "workshop"
+   ],
+   "fixtures": [
+    "27",
+    "18",
+    "19",
+    "40"
+   ],
+   "work": "checking the racks"
+  },
+  {
+   "id": "YAK-03",
+   "name": "Optics and attachment stockroom",
+   "subtypes": [
+    "warehouse",
+    "workshop",
+    "office"
+   ],
+   "fixtures": [
+    "18",
+    "19",
+    "30"
+   ],
+   "work": "sorting optics"
+  },
+  {
+   "id": "YAK-04",
+   "name": "Electronics brokerage",
+   "subtypes": [
+    "retail",
+    "office",
+    "warehouse"
+   ],
+   "fixtures": [
+    "15",
+    "11",
+    "04",
+    "01"
+   ],
+   "work": "testing phones"
+  },
+  {
+   "id": "YAK-05",
+   "name": "Equipment restoration",
+   "subtypes": [
+    "workshop",
+    "warehouse"
+   ],
+   "fixtures": [
+    "37",
+    "18",
+    "19"
+   ],
+   "work": "fixing gear"
+  },
+  {
+   "id": "YAK-06",
+   "name": "Private accommodation enterprise",
+   "subtypes": [
+    "residence"
+   ],
+   "fixtures": [
+    "56",
+    "24",
+    "28",
+    "30",
+    "79"
+   ],
+   "work": "seeing to the rooms"
+  },
+  {
+   "id": "LDM-01",
+   "name": "Illicit commodity production",
+   "subtypes": [
+    "workshop",
+    "warehouse"
+   ],
+   "fixtures": [
+    "81",
+    "18",
+    "19"
+   ],
+   "work": "working a batch"
+  },
+  {
+   "id": "LDM-02",
+   "name": "Nightclub enterprise",
+   "subtypes": [
+    "nightclub"
+   ],
+   "fixtures": [
+    "70",
+    "08",
+    "01",
+    "18",
+    "29"
+   ],
+   "work": "running the floor"
+  },
+  {
+   "id": "LDM-03",
+   "name": "Streetwear trading",
+   "subtypes": [
+    "retail",
+    "bar"
+   ],
+   "fixtures": [
+    "12",
+    "26",
+    "01",
+    "18"
+   ],
+   "work": "folding stock"
+  },
+  {
+   "id": "LDM-04",
+   "name": "Crew dispatch center",
+   "subtypes": [
+    "bar",
+    "office",
+    "warehouse"
+   ],
+   "fixtures": [
+    "43",
+    "35",
+    "19"
+   ],
+   "work": "handing out jobs"
+  },
+  {
+   "id": "LDM-05",
+   "name": "Beverage distribution",
+   "subtypes": [
+    "warehouse",
+    "workshop",
+    "retail"
+   ],
+   "fixtures": [
+    "18",
+    "40",
+    "19",
+    "78"
+   ],
+   "work": "loading drinks"
+  },
+  {
+   "id": "LDM-06",
+   "name": "Bulk illicit shipment holding",
+   "subtypes": [
+    "warehouse"
+   ],
+   "fixtures": [
+    "18",
+    "19",
+    "40"
+   ],
+   "work": "checking the shipment"
+  },
+  {
+   "id": "KFN-01",
+   "name": "Illicit commodity exchange",
+   "subtypes": [
+    "warehouse",
+    "bar",
+    "office"
+   ],
+   "fixtures": [
+    "18",
+    "19",
+    "29",
+    "74"
+   ],
+   "work": "weighing up a deal"
+  },
+  {
+   "id": "KFN-02",
+   "name": "Secondhand equipment market",
+   "subtypes": [
+    "retail",
+    "workshop",
+    "office"
+   ],
+   "fixtures": [
+    "11",
+    "04",
+    "01",
+    "18"
+   ],
+   "work": "pricing tools"
+  },
+  {
+   "id": "KFN-03",
+   "name": "Combat sports establishment",
+   "subtypes": [
+    "retail",
+    "warehouse"
+   ],
+   "fixtures": [
+    "66",
+    "67",
+    "29",
+    "79"
+   ],
+   "work": "setting up the ring"
+  },
+  {
+   "id": "KFN-04",
+   "name": "Set recreation lounge",
+   "subtypes": [
+    "bar"
+   ],
+   "fixtures": [
+    "60",
+    "61",
+    "71",
+    "29"
+   ],
+   "work": "hanging out"
+  },
+  {
+   "id": "KFN-05",
+   "name": "Food distribution kitchen",
+   "subtypes": [
+    "retail",
+    "warehouse"
+   ],
+   "fixtures": [
+    "07",
+    "10",
+    "18",
+    "40"
+   ],
+   "work": "packing food"
+  },
+  {
+   "id": "KFN-06",
+   "name": "Inter-set coordination center",
+   "subtypes": [
+    "office",
+    "bar"
+   ],
+   "fixtures": [
+    "43",
+    "29",
+    "35"
+   ],
+   "work": "talking to the other sets"
+  }
+ ],
+ "sites": [
+  {
+   "id": "CMP-TRO-CM-01",
+   "county": "Tropica",
+   "district": "Coral Mile",
+   "focus": [
+    "bar",
+    "nightclub",
+    "office",
+    "residence",
+    "retail"
+   ]
+  },
+  {
+   "id": "CMP-TRO-CM-02",
+   "county": "Tropica",
+   "district": "Coral Mile",
+   "focus": [
+    "bar",
+    "nightclub",
+    "office",
+    "residence",
+    "retail"
+   ]
+  },
+  {
+   "id": "CMP-TRO-CM-03",
+   "county": "Tropica",
+   "district": "Coral Mile",
+   "focus": [
+    "bar",
+    "nightclub",
+    "office",
+    "residence",
+    "retail"
+   ]
+  },
+  {
+   "id": "CMP-TRO-PH-01",
+   "county": "Tropica",
+   "district": "Palmhaven",
+   "focus": [
+    "bar",
+    "residence",
+    "retail"
+   ]
+  },
+  {
+   "id": "CMP-TRO-PH-02",
+   "county": "Tropica",
+   "district": "Palmhaven",
+   "focus": [
+    "bar",
+    "residence",
+    "retail"
+   ]
+  },
+  {
+   "id": "CMP-TRO-CK-01",
+   "county": "Tropica",
+   "district": "Civic Key",
+   "focus": [
+    "office",
+    "retail"
+   ]
+  },
+  {
+   "id": "CMP-TRO-TW-01",
+   "county": "Tropica",
+   "district": "Tideworks",
+   "focus": [
+    "warehouse",
+    "workshop"
+   ]
+  },
+  {
+   "id": "CMP-TRO-TW-02",
+   "county": "Tropica",
+   "district": "Tideworks",
+   "focus": [
+    "warehouse",
+    "workshop"
+   ]
+  },
+  {
+   "id": "CMP-TRO-TW-03",
+   "county": "Tropica",
+   "district": "Tideworks",
+   "focus": [
+    "warehouse",
+    "workshop"
+   ]
+  },
+  {
+   "id": "CMP-PAL-DV-01",
+   "county": "Palmera",
+   "district": "Downtown Ventura",
+   "focus": [
+    "warehouse",
+    "office",
+    "retail"
+   ]
+  },
+  {
+   "id": "CMP-PAL-DV-02",
+   "county": "Palmera",
+   "district": "Downtown Ventura",
+   "focus": [
+    "warehouse",
+    "office",
+    "retail"
+   ]
+  },
+  {
+   "id": "CMP-PAL-WC-01",
+   "county": "Palmera",
+   "district": "Woodcrest",
+   "focus": [
+    "bar",
+    "residence"
+   ]
+  },
+  {
+   "id": "CMP-PAL-WC-02",
+   "county": "Palmera",
+   "district": "Woodcrest",
+   "focus": [
+    "bar",
+    "residence"
+   ]
+  },
+  {
+   "id": "CMP-PAL-IS-01",
+   "county": "Palmera",
+   "district": "Ivy Square",
+   "focus": [
+    "office"
+   ]
+  },
+  {
+   "id": "CMP-PAL-FW-01",
+   "county": "Palmera",
+   "district": "First Ward",
+   "focus": [
+    "warehouse",
+    "workshop"
+   ]
+  },
+  {
+   "id": "CMP-PAL-FW-02",
+   "county": "Palmera",
+   "district": "First Ward",
+   "focus": [
+    "warehouse",
+    "workshop"
+   ]
+  },
+  {
+   "id": "CMP-PAL-FW-03",
+   "county": "Palmera",
+   "district": "First Ward",
+   "focus": [
+    "warehouse",
+    "workshop"
+   ]
+  },
+  {
+   "id": "CMP-PUE-PA-01",
+   "county": "Puerto",
+   "district": "Piazza Aurea",
+   "focus": [
+    "retail",
+    "warehouse",
+    "bar"
+   ]
+  },
+  {
+   "id": "CMP-PUE-PA-02",
+   "county": "Puerto",
+   "district": "Piazza Aurea",
+   "focus": [
+    "retail",
+    "warehouse",
+    "bar"
+   ]
+  },
+  {
+   "id": "CMP-PUE-OS-01",
+   "county": "Puerto",
+   "district": "Olive Steps",
+   "focus": [
+    "bar",
+    "residence"
+   ]
+  },
+  {
+   "id": "CMP-PUE-OS-02",
+   "county": "Puerto",
+   "district": "Olive Steps",
+   "focus": [
+    "bar",
+    "residence"
+   ]
+  },
+  {
+   "id": "CMP-PUE-FH-01",
+   "county": "Puerto",
+   "district": "Forum Hill",
+   "focus": [
+    "office"
+   ]
+  },
+  {
+   "id": "CMP-PUE-KS-01",
+   "county": "Puerto",
+   "district": "Kilnside",
+   "focus": [
+    "warehouse",
+    "workshop"
+   ]
+  },
+  {
+   "id": "CMP-PUE-KS-02",
+   "county": "Puerto",
+   "district": "Kilnside",
+   "focus": [
+    "warehouse",
+    "workshop"
+   ]
+  },
+  {
+   "id": "CMP-AVI-MR-01",
+   "county": "Avista",
+   "district": "Mirage Row",
+   "focus": [
+    "nightclub",
+    "residence",
+    "retail"
+   ]
+  },
+  {
+   "id": "CMP-AVI-MR-02",
+   "county": "Avista",
+   "district": "Mirage Row",
+   "focus": [
+    "nightclub",
+    "residence",
+    "retail"
+   ]
+  },
+  {
+   "id": "CMP-AVI-MR-03",
+   "county": "Avista",
+   "district": "Mirage Row",
+   "focus": [
+    "nightclub",
+    "residence",
+    "retail"
+   ]
+  },
+  {
+   "id": "CMP-AVI-MG-01",
+   "county": "Avista",
+   "district": "Mesa Gardens",
+   "focus": [
+    "bar",
+    "residence"
+   ]
+  },
+  {
+   "id": "CMP-AVI-MG-02",
+   "county": "Avista",
+   "district": "Mesa Gardens",
+   "focus": [
+    "bar",
+    "residence"
+   ]
+  },
+  {
+   "id": "CMP-AVI-MC-01",
+   "county": "Avista",
+   "district": "Meridian Center",
+   "focus": [
+    "office"
+   ]
+  },
+  {
+   "id": "CMP-AVI-CF-01",
+   "county": "Avista",
+   "district": "Cinder Flats",
+   "focus": [
+    "warehouse"
+   ]
+  },
+  {
+   "id": "CMP-AVI-CF-02",
+   "county": "Avista",
+   "district": "Cinder Flats",
+   "focus": [
+    "warehouse"
+   ]
+  }
+ ],
+ "placements": {
+  "devcity": [
+   {"site": "CMP-DEV-01", "place": "compound_yakuza", "block": [0, 3], "plan": "workshop", "who": "YAKUZA", "primary": "YAK-01", "secondary": ["YAK-05"], "stock": {"sealed_supplies": 3, "component_lot": 2}},
+   {"site": "CMP-DEV-02", "place": "compound_demonios", "block": [4, 0], "plan": "warehouse", "who": "DEMONIOS", "primary": "LDM-06", "secondary": [], "stock": {"package_a": 200, "package_f": 15, "package_e": 40}},
+   {"site": "CMP-DEV-03", "place": "compound_kinfolk", "block": [4, 7], "plan": "bar", "who": "KINFOLK", "primary": "KFN-06", "secondary": [], "seller": "kinfolkCorner", "stock": {"package_a": 40, "package_e": 10, "package_b": 4}}
+  ]
+ },
+ "plans": {
+  "warehouse": {
+   "name": "Loading Dock",
+   "subtype": "warehouse",
+   "size": "large",
+   "rows": [
+    "####gg###gg###gg####gg####",
+    "#W...P....C.....#N...S...#",
+    "#..L....C....L..#..L...P.#",
+    "g...C........P..#....K...#",
+    "g...C.....C.....d....H.S.g",
+    "#.......P.C.....d..P.....g",
+    "#..CC...........#........#",
+    "D........C......##########",
+    "D....P...C..P...#...L...S#",
+    "g..........L...........P.#",
+    "g..CC..............C.....#",
+    "#......C..P..C..#........D",
+    "#.L....C........#..P.U...D",
+    "#.........C..L..#...L.W..#",
+    "#WW..P....C.....#.....R..#",
+    "####gg###gg###gg####gg####"
+   ],
+   "look": {
+    "wall": 4,
+    "partition": 113,
+    "floor": 113,
+    "ceiling": 113,
+    "trim": 55
+   }
+  },
+  "bar": {
+   "name": "Corner Clubhouse",
+   "subtype": "bar",
+   "size": "large",
+   "rows": [
+    "####gg##gg####gg######",
+    "#G........N#.......B.#",
+    "#.L..P.....#..P..L.S.#",
+    "g....TH....d.........g",
+    "g..P.TH....d...P...P.g",
+    "#..........#..K......#",
+    "#.P....v...#####..####",
+    "#..........#.........#",
+    "g...L....v.#...L...P.#",
+    "g.......P..#.........D",
+    "#CCCC......d.........D",
+    "#..P.......d..CC.....#",
+    "#......v...#P.CC..S..#",
+    "#..L......J#.P..L....#",
+    "#..HH......#.......W.#",
+    "###DD####gg######gg###"
+   ],
+   "look": {
+    "wall": 130,
+    "partition": 121,
+    "floor": 122,
+    "ceiling": 7,
+    "trim": 56
+   }
+  },
+  "office": {
+   "name": "Back Office",
+   "subtype": "office",
+   "size": "medium",
+   "rows": [
+    "####gg#####gg#####gg####",
+    "#BB....#G..N....#....BB#",
+    "g..L.P.#..L...P.#..L.V.g",
+    "g......#........#......g",
+    "#CC....#...TT...#...P..#",
+    "###..#####..#######..###",
+    "D......................D",
+    "D...L......L......L....D",
+    "###..#####..#######..###",
+    "#......#........#......#",
+    "g.S.P..#..CC..P.#..K...g",
+    "g..L...#....L...#..H.P.g",
+    "#B.....#G.......#......#",
+    "####gg#####gg#####gg####"
+   ],
+   "look": {
+    "wall": 251,
+    "partition": 42,
+    "floor": 65,
+    "ceiling": 42,
+    "trim": 67
+   }
+  },
+  "workshop": {
+   "name": "Machine Shop",
+   "subtype": "workshop",
+   "size": "medium",
+   "look": {
+    "wall": 4,
+    "partition": 113,
+    "floor": 113,
+    "ceiling": 113,
+    "trim": 54
+   },
+   "rows": [
+    "####gg####gg##gg####",
+    "#N......P...#...R..#",
+    "g..L.....L..#.L..S.#",
+    "g.QQ..P.....d....P.g",
+    "#...........#..C...g",
+    "D.....C.....#..CP..#",
+    "D..P..C..P..########",
+    "#.....C.....#......#",
+    "g..L.....L..d..L.P.#",
+    "g...........#...K..g",
+    "#.XX....P...#..PH..g",
+    "#..P........#V.....D",
+    "#W....CC....d......D",
+    "####gg####gg##gg####"
+   ]
+  }
+ },
+ "batches": [
+  {
+   "id": "BATCH-LDM-1",
+   "activity": "LDM-01",
+   "station": "81",
+   "input": "sealed_supplies",
+   "count": 1,
+   "output": "package_b",
+   "units": 6,
+   "minutes": 45
+  },
+  {
+   "id": "BATCH-YAK-1",
+   "activity": "YAK-01",
+   "station": "82",
+   "input": "sealed_supplies",
+   "count": 1,
+   "output": "component_lot",
+   "units": 1,
+   "minutes": 60
+  }
+ ]
+}

@@ -48,6 +48,4 @@ public final class Pose {
             out[c] = h00 * p1[c] + h10 * m1 + h01 * p2[c] + h11 * m2;
         }
     }
-    /** a + (b - a) * w for every channel. */
-    public static void blend(float[] a, float[] b, float w, float[] out) { for (int c = 0; c < N; c++) out[c] = a[c] + (b[c] - a[c]) * w; }
 }

@@ -57,6 +57,10 @@ public final class CityItems {
     public static final ItemDef TRAUMA_KIT = def("trauma_kit", "Trauma kit", 40, 0xD03838, "Clinic stock: what a medical responder uses to bring a downed person round.");
     public static final ItemDef PACKAGE = def("package", "Parcel", 0, 0xB08A5A, "A taped parcel to deliver.");
     public static final ItemDef HOT_GOODS = def("hot_goods", "Hot goods", 0, 0x606878, "A box of goods with no paperwork. Someone is waiting for it.");
+    /** What goes into a batch and what comes out of the other kind. Boxes. Nobody needs to know what's in them. */
+    public static final ItemDef SEALED_SUPPLIES = crated(def("sealed_supplies", "Sealed supplies", 60, 0x8A7B5C, "A sealed crate with no label. Somebody paid for this."));
+    public static final ItemDef COMPONENT_LOT = crated(def("component_lot", "Component lot", 180, 0x6C7480, "A sealed lot of parts. Worth something to the right person."));
+    private static ItemDef crated(ItemDef d) { d.gw = 2; d.gh = 2; d.weight = 4; d.stackable = false; return d; }
     public static final ItemDef STASH_BAG = stash();
     // melee weapons: carried in the grid, wielded in the hand
     public static final ItemDef KNIFE = melee("knife", "Knife", 60, ItemDef.Family.DAGGER, rpg.item.Tier.STEEL, 9, 8, 0.8f, 0.85f, ItemDef.DamageType.PIERCE, 1, 2, "A folding utility knife. Quick and quiet.");
@@ -65,7 +69,7 @@ public final class CityItems {
     public static final ItemDef AXE = melee("axe", "Axe", 70, ItemDef.Family.AXE, rpg.item.Tier.STEEL, 12, 24, 1.1f, 1.15f, ItemDef.DamageType.SLASH, 1, 3, "A steel-headed axe.");
     public static final ItemDef NIGHTSTICK = melee("nightstick", "Baton", 40, ItemDef.Family.MACE, rpg.item.Tier.IRON, 8, 20, 1.0f, 1.0f, ItemDef.DamageType.BLUNT, 1, 2, "A police baton.");
     /*
-     * (gamefixes: every melee weapon must feel different) each has its own way of being used (rpg.combat.MeleeStyle):
+     * each has its own way of being used (rpg.combat.MeleeStyle):
      * the knife slashes twice and stabs, fast and close, and barely moves a body; the baton is quick forehand and
      * backhand strikes whose heavy blow takes the legs out; the bat is slow, wide and committed, rings on contact and
      * throws a body; the pool cue jabs with its tip at the longest reach, sweeps on a heavy blow, and can snap; the axe
@@ -89,11 +93,18 @@ public final class CityItems {
     public static final ItemDef GRENADE = explosive("grenade", "Grenade", 12000, 0x4A5A30, "A fragmentation grenade. Thrown, it goes off three seconds later wherever it lies.");
     public static final ItemDef STICKY_BOMB = explosive("sticky_bomb", "Sticky Bomb", 16000, 0x5A3A2A, "An adhesive explosive. Thrown, it sticks to the first thing it touches and goes off on its fuse.");
     public static final ItemDef PAINT_KIT = def("paint_kit", "Gun paint kit", 40, 0x5A6A3A, "The Gunstore's refinishing supplies: one is used for each gun repainted.");
-    public static final ItemDef PISTOL_AMMO = ammo("pistol_ammo", "Pistol rounds", 20, "A box of handgun rounds (pistols and SMGs).");
+    public static final ItemDef PISTOL_AMMO = ammo("pistol_ammo", "Pistol rounds", 20, "A box of pistol rounds.");
     public static final ItemDef MAGNUM_AMMO = ammo("magnum_ammo", "Revolver rounds", 30, "A box of revolver cartridges.");
     public static final ItemDef SHOTGUN_SHELLS = ammo("shotgun_shells", "Shotgun shells", 25, "A box of shotgun shells.");
-    public static final ItemDef RIFLE_AMMO = ammo("rifle_ammo", "Rifle rounds", 35, "A box of rifle rounds (rifles, carbines, sniper rifles and machine guns).");
-    static { Guns.init(PISTOL_AMMO, MAGNUM_AMMO, SHOTGUN_SHELLS, RIFLE_AMMO); for (Guns.Model m : Guns.MODELS.values()) register(m); }
+    public static final ItemDef RIFLE_AMMO = ammo("rifle_ammo", "Assault rifle rounds", 35, "A box of assault rifle rounds.");
+    public static final ItemDef SMG_AMMO = ammo("smg_ammo", "SMG rounds", 25, "A box of SMG rounds.");
+    public static final ItemDef SMALL_RIFLE_AMMO = ammo("small_rifle_ammo", "Small rifle rounds", 30, "A box of small rifle rounds.");
+    public static final ItemDef TACTICAL_RIFLE_AMMO = ammo("tactical_rifle_ammo", "Tactical rifle rounds", 40, "A box of tactical rifle rounds.");
+    public static final ItemDef SNIPER_RIFLE_AMMO = ammo("sniper_rifle_ammo", "Sniper rifle rounds", 50, "A box of sniper rifle rounds.");
+    public static final ItemDef MACHINE_GUN_AMMO = ammo("machine_gun_ammo", "Machine gun rounds", 45, "A box of machine gun rounds.");
+    /** What the gun counter stocks, one box per class of gun. */
+    public static final java.util.List<String> AMMO = java.util.List.of("pistol_ammo", "magnum_ammo", "smg_ammo", "shotgun_shells", "rifle_ammo", "small_rifle_ammo", "tactical_rifle_ammo", "sniper_rifle_ammo", "machine_gun_ammo");
+    static { Guns.init(); for (Guns.Model m : Guns.MODELS.values()) register(m); }
     public static final ItemDef PISTOL = Items.find("pistol");
     public static final ItemDef RIFLE = Items.find("rifle");
 
@@ -104,8 +115,10 @@ public final class CityItems {
         d.maxCharges = m.magazine();
         d.gunGrip = kind == Gun.HANDGUN ? 1 : 2;
         d.gunAction = switch (m.cls()) {
-            case PISTOL -> ItemDef.GUN_MAGAZINE_PISTOL; case REVOLVER -> ItemDef.GUN_CYLINDER; case SHOTGUN -> ItemDef.GUN_SHELLS;
-            case SNIPER_RIFLE -> ItemDef.GUN_BOLT; case MACHINE_GUN -> ItemDef.GUN_BELT; default -> ItemDef.GUN_MAGAZINE_LONG; };
+            case PISTOL -> ItemDef.GUN_MAGAZINE_PISTOL; case REVOLVER -> ItemDef.GUN_CYLINDER; case SHOTGUN -> m.look().feed() == rpg.render.GunModels.FEED_BOX ? ItemDef.GUN_MAGAZINE_LONG : ItemDef.GUN_SHELLS;
+            case SNIPER_RIFLE -> m.mode() == Guns.Mode.BOLT ? ItemDef.GUN_BOLT : ItemDef.GUN_MAGAZINE_LONG;
+            case MACHINE_GUN -> m.look().feed() == rpg.render.GunModels.FEED_DRUM ? ItemDef.GUN_MAGAZINE_LONG : ItemDef.GUN_BELT;
+            case SMALL_RIFLE -> m.look().feed() == rpg.render.GunModels.FEED_TUBE ? ItemDef.GUN_SHELLS : ItemDef.GUN_MAGAZINE_LONG; default -> ItemDef.GUN_MAGAZINE_LONG; };
         GUNS.put(m.id(), new GunStats(kind, m.damage(), m.range(), m.interval(), m.magazine(), m.ammo()));
     }
     private static ItemDef gun(String id, String name, int value, int color, Gun kind, String examine) {

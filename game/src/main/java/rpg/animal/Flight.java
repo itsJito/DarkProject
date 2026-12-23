@@ -6,7 +6,7 @@ import rpg.actor.Actor;
 import rpg.world.Blocks;
 
 /**
- * (0.4.7, gamefixes: the Crow, the Pigeon and the Vulture - animals that fly) A flier's time in the air, and when it goes
+ * A flier's time in the air, and when it goes
  * up. On the ground a bird is any animal (its mind grazes, preens, feeds at a carcass, flees on foot); it takes to the air:
  * <ul><li>when frightened - away from what frightened it, to settle again a safe way off;</li>
  * <li>when it means to go further than a hop - another part of its range, a high roost (a roof's ridge, a rock) for the
@@ -57,7 +57,7 @@ final class Flight {
             takeOff(a, to, CRUISE, "took fright at " + threat.name.toLowerCase());
             return;
         }
-        // (0.5.1, gamefixes: systems interconnected - the weather and the birds) a lightning strike near puts the birds up
+        // a lightning strike near puts the birds up
         // and away from it, all at once
         if (g.time < a.boltUntil) {
             float dx = a.x - a.boltX, dz = a.z - a.boltZ, l = Math.max(0.1f, (float) Math.hypot(dx, dz));
@@ -66,7 +66,7 @@ final class Flight {
             a.boltUntil = 0;
             return;
         }
-        // (0.5.1) and a storm grounds them: no soaring, no flitting about its range; the ones that roost high go up to
+        // and a storm grounds them: no soaring, no flitting about its range; the ones that roost high go up to
         // their roosts out of it, as at night
         boolean foul = foul(a);
         // a carcass seen from the air
@@ -121,7 +121,7 @@ final class Flight {
         return best;
     }
 
-    /** (0.5.1) Weather no bird flies in by choice: a heavy rain, thick snow or hail, or a gale. */
+    /** Weather no bird flies in by choice: a heavy rain, thick snow or hail, or a gale. */
     private boolean foul(Animal a) {
         var w = g.timeSystem == null ? null : g.timeSystem.weather;
         return w != null && (w.rain > 0.55f || w.snow > 0.5f || w.hail > 0.15f || w.wind > 0.8f);
@@ -144,7 +144,7 @@ final class Flight {
             if (best != null && best[1] > groundAt(best[0], best[2]) + 2) return best;
         }
         float[] d = {x, z};
-        // (0.4.9, gamefixes: crows glitched on fences) the ground there must be open: a fence, a wall or a prop standing on
+        // the ground there must be open: a fence, a wall or a prop standing on
         // it is landed on, on its top (a perch), never into - a bird set down inside a fence was shoved about by it
         int cx = (int) Math.floor(d[0]), cz = (int) Math.floor(d[1]);
         float gy = groundAt(d[0], d[1]);
@@ -156,10 +156,10 @@ final class Flight {
         }
         return new float[]{d[0], gy, d[1]};
     }
-    /** (0.4.9) Where a bird's feet rest on a column's top: a fence's cap stands a little proud of its cell. */
+    /** Where a bird's feet rest on a column's top: a fence's cap stands a little proud of its cell. */
     private float perchY(int x, int top, int z) { return top + (g.vox.block(x, top - 1, z) == Blocks.FENCE ? 0.06f : 0); }
     /**
-     * (0.4.9, gamefixes: birds flew straight into buildings and kept at it) the highest thing standing along the way to
+     * the highest thing standing along the way to
      * the aim, a metre at a time over the next stretch (a house's wall between two samples of the old five-metre look
      * was never seen): the height to keep above.
      */

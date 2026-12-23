@@ -12,7 +12,7 @@ import rpg.interact.Result;
 import rpg.skill.Skill;
 
 /**
- * (0.3.0, gamefixes: mountable horses, proper riding) Riding is built round a controllable animal: the
+ * Riding is built round a controllable animal: the
  * mount handles its own movement and collision ({@link MountController}); the rider becomes its passenger, carried in
  * the saddle. What the rider's keys mean is translated into the mount's movement - and only as far as the mount allows:
  *
@@ -49,25 +49,25 @@ public final class Riding {
         float wildYaw, wildSpeed;
         double wildUntil, buckAt;
         public final double since;
-        /** (0.3.3) The top of the present fall (where the mount last left the ground). */
+        /** The top of the present fall (where the mount last left the ground). */
         public float fallTop = Float.NaN;
-        /** (0.3.6) When the brush it is pushing through next rustles. */
+        /** When the brush it is pushing through next rustles. */
         double rustleAt;
-        /** (0.3.9) Afloat (swimming with its rider); when it last splashed. */
+        /** Afloat (swimming with its rider); when it last splashed. */
         public boolean afloat;
         double splashAt;
         /**
-         * (0.3.9) The climb into the saddle: how far along (0..1, 1 = up), how long it takes, the side it is made from (-1 the
+         * The climb into the saddle: how far along (0..1, 1 = up), how long it takes, the side it is made from (-1 the
          * mount's left, +1 its right), the spot beside the saddle it starts from and the ground there; whether an untamed
          * mount has had its chance to shy yet.
          */
         public float mountT = 1, mountDur = 1;
         /**
-         * (0.4.0, gamefixes: there was no animation for dismounting) stepping down: the climb in reverse - the far leg
+         * stepping down: the climb in reverse - the far leg
          * swung back over the croup, the body turned to the flank, lowered by the near stirrup to the ground beside it.
          */
         public boolean dismounting;
-        /** (0.3.9) How far the rider is turned in the saddle (rad, + to the left). */
+        /** How far the rider is turned in the saddle (rad, + to the left). */
         public float twist;
         public int side = -1;
         float sideX, sideZ, groundY;
@@ -78,7 +78,7 @@ public final class Riding {
     }
 
     /**
-     * (0.3.1) Taming on its back: progress per second at Agility 1 with no trust (about half a minute unsaddled), and
+     * Taming on its back: progress per second at Agility 1 with no trust (about half a minute unsaddled), and
      * how much faster a saddle makes it. A buck's chance of throwing the rider shrinks with the taming done, Agility,
      * trust won by feeding and handling, and above all a saddle to hold on to.
      */
@@ -92,7 +92,7 @@ public final class Riding {
     /** The highest a mount's hooves rise in a jump (m): a two-block wall is cleared, a three-block one is not. */
     public static final float MAX_JUMP = 2.2f;
     /**
-     * (0.3.6) The saddle, in the mount's own pixels: its seat's top over the barrel's, its middle ahead of the body's (a
+     * The saddle, in the mount's own pixels: its seat's top over the barrel's, its middle ahead of the body's (a
      * share of the body's length), how far its stirrups hang outside the barrel, below its top and ahead of the seat; and
      * the rider's hip joint above the seat (the rider's pixels). Gfx draws the saddle from the same numbers.
      */
@@ -109,7 +109,7 @@ public final class Riding {
     public final Map<Long, Ride> rides = new HashMap<>();
     public Riding(Rpg g) { this.g = g; }
 
-    /** (0.3.9) Any grown animal of a riding kind (Species.mount: the horse). */
+    /** Any grown animal of a riding kind (Species.mount: the horse). */
     public static boolean mountable(Animal a) { return a.alive && !a.baby && a.species.mount; }
     public Ride of(Actor rider) { for (Ride r : rides.values()) if (r.rider == rider) return r; return null; }
     public Ride ridden(Animal a) { return rides.get(a.id); }
@@ -134,7 +134,7 @@ public final class Riding {
         body.x = a.x; body.y = a.y; body.z = a.z; body.yaw = a.yaw; body.step = stats(a).step;
         Ride r = new Ride(a, rider, body, g.time);
         r.wildYaw = a.yaw; r.wildUntil = g.time + 0.8;
-        // (0.3.9, gamefixes) up by the stirrup from beside the saddle - its left side if there is room there, else its
+        // up by the stirrup from beside the saddle - its left side if there is room there, else its
         // right - over a second or so (quicker with Agility, slower with no saddle to climb by)
         float[] spot = mountSpot(rider, a);
         if (spot == null) return Result.no("There's no room beside it to climb up.");
@@ -155,13 +155,13 @@ public final class Riding {
         return Result.ok();
     }
 
-    /** (0.3.9) The climb's length, s: about 1.3 s, a tenth less for every 25 Agility; under half a second more bareback. */
+    /** The climb's length, s: about 1.3 s, a tenth less for every 25 Agility; under half a second more bareback. */
     public static float mountTime(Actor rider, Animal a) {
         float base = rpg.Tuning.f("mounts.mountSeconds", 1.3f);
         return (base - base * 0.1f * Math.min(99, rider.agility()) / 25f) + (a.saddled ? 0 : rpg.Tuning.f("mounts.barebackExtra", 0.45f));
     }
 
-    /** (0.3.9) Where to stand to climb up: beside the saddle on the mount's left, else its right ({x, ground, z, side}); null with no room either side. */
+    /** Where to stand to climb up: beside the saddle on the mount's left, else its right ({x, ground, z, side}); null with no room either side. */
     private float[] mountSpot(Actor rider, Animal a) {
         float rx = (float) Math.cos(a.yaw), rz = (float) -Math.sin(a.yaw);
         for (int side : new int[]{-1, 1}) {
@@ -174,7 +174,7 @@ public final class Riding {
         return null;
     }
 
-    /** (0.3.9) Up and settled: the ride proper begins. */
+    /** Up and settled: the ride proper begins. */
     private void mounted(Ride r) {
         Animal a = r.mount; Actor rider = r.rider;
         r.mountT = 1; rider.mountPhase = 1;
@@ -186,11 +186,11 @@ public final class Riding {
         }
     }
 
-    /** (0.3.9) Straight into the saddle with no climb (a review shot's or a test's set-up, a loaded save). */
+    /** Straight into the saddle with no climb (a review shot's or a test's set-up, a loaded save). */
     public void seatNow(Actor rider) { Ride r = of(rider); if (r != null && r.mounting()) { r.mountT = 1; place(r); mounted(r); } }
 
     /**
-     * (0.3.9) The climb cut short - a blow, the rider backing off, the mount shying or bolting: they come back down to
+     * The climb cut short - a blow, the rider backing off, the mount shying or bolting: they come back down to
      * where they started, on their feet (or left to the blow that took them off).
      */
     public void abortMount(Ride r, String why) {
@@ -207,7 +207,7 @@ public final class Riding {
         if (rider == g.player) g.chat.add(why.substring(0, 1).toUpperCase() + why.substring(1) + ".", rpg.Chat.Kind.WARN);
     }
 
-    /** (0.3.9) A moment of the climb: cut short by what interrupts it, else on up; the mount stands for it. */
+    /** A moment of the climb: cut short by what interrupts it, else on up; the mount stands for it. */
     private void climb(Ride r, Controls c, float dt) {
         Animal a = r.mount; Actor rider = r.rider;
         if (!a.alive || !rider.alive || a.ragdoll != null) { abortMount(r, "the mount went down"); return; }
@@ -234,20 +234,20 @@ public final class Riding {
     }
 
     /**
-     * (0.3.3, gamefixes: a fall in the saddle ragdolled the rider, then snapped them back onto the horse) a mount that
+     * a mount that
      * drops this far goes down, and its rider with it: the two part company in the air, both in physics' hands.
      */
     public static final float UNSEAT_DROP = 4.5f;
     /** A landing from at least this high is a hard one (the mount stumbles and is hurt; the rider is shaken). */
     public static final float HARD_DROP = 2.6f;
     /**
-     * (0.3.6, gamefixes: mounts should ragdoll hitting a wall at speed) a horse that runs into a wall at this share of its
+     * a horse that runs into a wall at this share of its
      * gallop or more goes down - and its rider over its
      * head. Slower, or a glancing blow along the wall, only checks it. A head-on blow is one that kept less than this share
      * of the way it was going.
      */
     public static final float CRASH_GALLOP = 0.8f, HEAD_ON = 0.4f;
-    /** (0.3.6) Brush (leaves, a bush) takes this share of the pace off for every cell of it the body is in, to at most BRUSH_MAX. */
+    /** Brush (leaves, a bush) takes this share of the pace off for every cell of it the body is in, to at most BRUSH_MAX. */
     public static final float BRUSH_DRAG = 0.12f, BRUSH_MAX = 0.55f;
     /** Mounts sent down by a fall, waiting to land: the height they fell from (paid as fall damage when they meet the ground). */
     private final Map<Long, Float> downed = new HashMap<>();
@@ -287,7 +287,7 @@ public final class Riding {
     }
 
     /**
-     * (0.3.6, gamefixes) Into a wall at speed: the mount is stopped dead and thrown back off it, hurt by the blow; the rider
+     * Into a wall at speed: the mount is stopped dead and thrown back off it, hurt by the blow; the rider
      * goes on over its head into the wall and down. How hard each is hurt grows with the speed of it.
      */
     void crash(Ride r, float speed) {
@@ -323,7 +323,7 @@ public final class Riding {
     }
 
     /**
-     * (0.3.4, gamefixes: a mount left in mid-air hung there until it was ridden again) the ride poses both bodies - the
+     * the ride poses both bodies - the
      * physics takes their places from the saddle - and that pose stays until it is cleared. Parted, each body is handed
      * back to the physics with the way it was going, so a mount let go of mid-jump falls and lands like anything else.
      */
@@ -336,7 +336,7 @@ public final class Riding {
 
     /** Off: down beside it (thrown: flung off and knocked down). Off in mid-air, the rider drops from the saddle's height. */
     /**
-     * (0.4.0, gamefixes: no animation for dismounting) Getting down as one gets up, the climb played backward over most of
+     * Getting down as one gets up, the climb played backward over most of
      * its time: from a mount stood (or slowed) on the ground, to the side there is room on. Thrown, knocked off, in the
      * air or with nowhere to stand, it is the old instant parting ({@link #dismount}).
      */
@@ -358,7 +358,7 @@ public final class Riding {
         g.state.commit("DismountingStarted", rider.id, a.id, rpg.world.Places.jurisdiction(a.x, a.z), 0, String.format("to its %s side, %.2f s", r.side < 0 ? "left" : "right", r.mountDur));
     }
 
-    /** (0.4.0) A moment of the step down: the mount stands for it; a blow or a fall ends it at once, on the ground. */
+    /** A moment of the step down: the mount stands for it; a blow or a fall ends it at once, on the ground. */
     private void descend(Ride r, float dt) {
         Animal a = r.mount; Actor rider = r.rider;
         if (!a.alive || !rider.alive || a.ragdoll != null || rider.reacting || rider.cs.staggered > 0 || rider.cs.lastHurt > g.time - dt) { finishDown(r); return; }
@@ -395,7 +395,7 @@ public final class Riding {
         if (aloft) { a.vx = fwdX; a.vz = fwdZ; a.grounded = false; }
         release(a, aloft ? fwdX : 0, aloft ? r.body.vy : 0, aloft ? fwdZ : 0, accelOf(a));
         a.nextThink = 0;
-        // (0.3.3) already off their feet (a blow or a fall took them): they part where they are, not set down beside it
+        // already off their feet (a blow or a fall took them): they part where they are, not set down beside it
         if (rider.reacting) {
             if (!aloft) a.vx = a.vz = 0;
             g.state.commit("Dismounted", rider.id, a.id, rpg.world.Places.jurisdiction(a.x, a.z), 0, "knocked off");
@@ -430,7 +430,7 @@ public final class Riding {
     }
 
     /**
-     * (0.3.9) A person in the saddle rides toward where their errand takes them (Actor.rideTo; NaN: stand), reining round
+     * A person in the saddle rides toward where their errand takes them (Actor.rideTo; NaN: stand), reining round
      * to it, at a canter (a gallop when it is far and the mount has the wind for it), slowing to a walk to come in.
      */
     public Controls npcControls(Ride r) {
@@ -450,7 +450,7 @@ public final class Riding {
         return new Controls(in.forward, in.strafe, in.sprint, in.sneak, in.jumpHeld, in.interact);
     }
 
-    /** (0.3.9) The tick the rides were last moved on (they are moved once a tick, whoever asks first: the player's controls or the world). */
+    /** The tick the rides were last moved on (they are moved once a tick, whoever asks first: the player's controls or the world). */
     private long movedOn = -1;
 
     public void update(float dt) {
@@ -475,7 +475,7 @@ public final class Riding {
                     r.wildSpeed = (h >> 3) % 3 == 0 ? 0 : (h >> 3) % 3 == 1 ? st.canter : st.trot;
                     r.wildUntil = g.time + 0.6 + (h % 7) * 0.2;
                 }
-                // (0.3.1) a saddle on its back steadies it a great deal: it fights less, and is won over much faster
+                // a saddle on its back steadies it a great deal: it fights less, and is won over much faster
                 boolean saddle = a.saddled;
                 wantYaw = r.wildYaw; want = r.wildSpeed * (1 - a.tame * 0.7f) * (saddle ? 0.6f : 1f);
                 int agility = rider.agility();
@@ -493,7 +493,7 @@ public final class Riding {
                     if (a.owner == 0) { a.owner = rider.id; a.home = null; }
                     a.trust.merge(rider.id, 0.7f, (x, y) -> Math.max(x, y));
                     g.state.commit("MountTamed", rider.id, a.id, rpg.world.Places.jurisdiction(a.x, a.z), 0, a.kind());
-                    // (0.5.0, gamefixes: mount breaking moves under Hunting) its first breaking pays Hunting
+                    // its first breaking pays Hunting
                     if (g.creatures != null) g.creatures.mountTamed(a, rider);
                     if (rider == g.player) g.chat.say("The " + a.kind().toLowerCase() + " settles under you. It's yours now." + (a.saddled ? " Steer with the strafe keys." : " It needs a saddle to be steered."));
                 }
@@ -519,7 +519,7 @@ public final class Riding {
             }
             gallop(r, st, c, wantYaw, want, dt);
             r.jumpWas = c.jumpHeld();
-            // (0.3.3) the fall: measured from where it left the ground
+            // the fall: measured from where it left the ground
             if (r.body.grounded) {
                 float drop = Float.isFinite(r.fallTop) ? r.fallTop - r.body.y : 0;
                 if (drop >= HARD_DROP) hardLanding(r, drop);
@@ -533,24 +533,24 @@ public final class Riding {
         }
     }
 
-    /** (0.3.9) The furthest a rider turns in the saddle to fight or aim (rad); either side, or over the shoulder no further. */
+    /** The furthest a rider turns in the saddle to fight or aim (rad); either side, or over the shoulder no further. */
     public static final float TWIST_MAX = 1.25f;
     private float lastDt = 1f / 60;
     private float dt() { return lastDt; }
 
-    /** (0.3.9) Whether the rider's hands are at work (a swing, a draw, a raised guard, an aim): then they turn to it. */
+    /** Whether the rider's hands are at work (a swing, a draw, a raised guard, an aim): then they turn to it. */
     static boolean fighting(Actor a) {
         var c = a.cs;
         return c.phase != Actor.Combat.Phase.IDLE || c.draw > 0 || c.aim > 0 || c.charge > 0 || c.blocking || a instanceof rpg.ai.Npc n && n.fightTarget != 0 && !a.sheathed;
     }
-    /** (0.3.9) Where the rider means to strike or shoot: the player's aim; a person's foe. */
+    /** Where the rider means to strike or shoot: the player's aim; a person's foe. */
     private float aimOf(Actor a) {
         if (a == g.player) return a.aimYaw;
         Actor t = a instanceof rpg.ai.Npc n && n.fightTarget != 0 ? g.actor(n.fightTarget) : null;
         return t == null ? a.yaw : (float) Math.atan2(-(t.x - a.x), -(t.z - a.z));
     }
 
-    /** (0.3.9) The irons in the world (the feet stay in them however the rider turns in the saddle): right foot, then left. */
+    /** The irons in the world (the feet stay in them however the rider turns in the saddle): right foot, then left. */
     private void stirrups(Ride r, float seatX, float seatY, float seatZ, float rpx) {
         Animal a = r.mount; Actor rider = r.rider;
         float rx = (float) Math.cos(a.yaw), rz = (float) -Math.sin(a.yaw), bx = (float) Math.sin(a.yaw), bz = (float) Math.cos(a.yaw);
@@ -562,7 +562,7 @@ public final class Riding {
     private static float smooth(float t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
 
     /**
-     * (0.3.9, gamefixes: mounting) the climb, as the body and limbs follow it. From beside the saddle, facing the mount's
+     * the climb, as the body and limbs follow it. From beside the saddle, facing the mount's
      * flank: the near foot up into its stirrup (0 - 0.2), a push up off it with both hands on the pommel (0.12 - 0.55),
      * the far leg swung high over the croup (0.5 - 0.9) as the body turns to face ahead and settles into the seat (to 1).
      * The seat (x, y, z) is where the rider's body sits when up; the far stirrup and the near are this mount's own.
@@ -603,7 +603,7 @@ public final class Riding {
         rider.mountPhase = t;
     }
 
-    /** (0.3.6) Shouldering through brush: the pace eased down by how much of it there is, and the leaves rustle. */
+    /** Shouldering through brush: the pace eased down by how much of it there is, and the leaves rustle. */
     private void brush(Ride r, float dt) {
         if (r.body.brush <= 0) return;
         MountStats st = stats(r.mount);
@@ -615,7 +615,7 @@ public final class Riding {
         if (g.sfx == null || g.time < r.rustleAt) return;
         r.rustleAt = g.time + 0.3;
         Animal a = r.mount;
-        // (0.3.6) leaves swished aside, not a foot on grass
+        // leaves swished aside, not a foot on grass
         g.sfx.play("cloth", a.x, a.y + a.height * 0.7f, a.z, Math.min(0.7f, 0.25f + Math.abs(r.speed) * 0.04f), 1.35f, 14);
     }
 
@@ -632,7 +632,7 @@ public final class Riding {
 
     /** A jump: the horse's strength times the rider's timing. */
     private void jump(Ride r, MountStats st) {
-        // (0.3.3, gamefixes: mounts leapt onto anything) the best jump clears two blocks, no more
+        // the best jump clears two blocks, no more
         float height = Math.min(MAX_JUMP, st.jump * Math.max(0.25f, r.charge));
         r.body.vy = (float) Math.sqrt(2 * r.body.gravity * height);
         r.body.grounded = false;
@@ -645,7 +645,7 @@ public final class Riding {
 
     /** On the ground: speed eased toward the wish, the body moved by the controller (stepping, stopping at walls). */
     private void gallop(Ride r, MountStats st, Controls c, float wantYaw, float want, float dt) {
-        // (0.3.9) in deep water it swims: buoyed at its float line, at its swimming pace, never falling
+        // in deep water it swims: buoyed at its float line, at its swimming pace, never falling
         float surface = waterSurface(r.body);
         float floatY = surface - r.body.height * MOUNT_FLOAT;
         float bottom = Float.isFinite(surface) ? r.body.ground(g.vox, r.body.x, surface, r.body.z, r.body.yaw) : Float.NEGATIVE_INFINITY;
@@ -672,7 +672,7 @@ public final class Riding {
         a.stamina = Math.min(a.maxStamina(), a.stamina + (Math.abs(r.speed) <= st.canter ? 4 : 0) * dt);
     }
 
-    /** (0.3.9) The top of the water the body's middle is in (the highest water cell's top over it), or NaN out of water. */
+    /** The top of the water the body's middle is in (the highest water cell's top over it), or NaN out of water. */
     float waterSurface(MountController b) {
         int bx = (int) Math.floor(b.x), bz = (int) Math.floor(b.z);
         int lo = (int) Math.floor(b.y + 0.05f), hi = (int) Math.floor(b.y + b.height);
@@ -685,7 +685,7 @@ public final class Riding {
     }
 
     /**
-     * (0.3.9) Swimming with its rider: the reins and the throttle still steer and drive it, at its swimming pace; it rides
+     * Swimming with its rider: the reins and the throttle still steer and drive it, at its swimming pace; it rides
      * at its float line, rising or settling to it smoothly (a plunge in takes it under for a moment and it bobs up); the
      * bank or a rising bottom is walked up onto as any step is.
      */
@@ -727,7 +727,7 @@ public final class Riding {
         a.swimMode = r.afloat ? rpg.actor.Swimming.SWIM : rpg.actor.Swimming.NONE;
         a.wantYaw = Float.NaN;
         if (a.body != 0) { g.game.commands().moverPlace(a.body, a.x, a.y, a.z, 0, 0, 0); g.game.commands().moverInput(a.body, 0, 0, 0, 0, 80, MOVER_POSED); }
-        // (0.3.6, gamefixes: riders did not sit properly on their mounts) in the saddle as it is drawn on this mount: the
+        // in the saddle as it is drawn on this mount: the
         // hips on the seat's top (they sat a fifth of a metre down inside the barrel, the saddle's height having been taken
         // as a share of the hitbox), over its middle (they were behind it), the feet in stirrups hung just outside the
         // barrel (the legs ran through the horse's sides); in flight the body pitches, and the rider with it
@@ -741,7 +741,7 @@ public final class Riding {
         rider.stirrupZ = -STIRRUP_AHEAD * vs / rpx;
         if (r.mounting()) climbPose(r, rider.x, rideY, rider.z, rpx);
         else {
-            // (0.3.9, gamefixes: attacking from the saddle) the rider turns in the saddle toward what they fight or aim at -
+            // the rider turns in the saddle toward what they fight or aim at -
             // the shoulders, so the swing and the shot go that way - while the feet stay in the irons
             float want = 0;
             if (fighting(rider)) want = Math.max(-TWIST_MAX, Math.min(TWIST_MAX, Actor.wrap(aimOf(rider) - a.yaw)));

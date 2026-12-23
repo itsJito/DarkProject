@@ -82,7 +82,7 @@ public final class Lockpicking {
     /** Why this actor cannot set to work on a lock (null: they can). In the city a lockpick is a tool in the kit. */
     public static String refusal(Rpg g, Actor a) {
         if (g.city != null) return g.city.tools.refusal(a, dark.tools.Tools.Tool.LOCKPICK);
-        return a.has(Items.LOCKPICK, 1) ? null : "Needs a lockpick";
+        return a.has(Items.LOCKPICK, 1) ? null : "Needs lockpick";
     }
 
     /** Sets to work on a lock: its hidden spots rolled for this attempt, apart from each other. */
@@ -112,7 +112,7 @@ public final class Lockpicking {
      */
     public String tick(Attempt t, float dt, float want) {
         if (t.over) return null;
-        if (!locked(t.lock)) { t.over = true; t.outcome = "It isn't locked any more."; return t.outcome; }
+        if (!locked(t.lock)) { t.over = true; t.outcome = "Already open"; return t.outcome; }
         if (!t.tampered) { t.tampered = true; tamper(t); }
         float off = Math.abs(delta(t.pick, t.spot())), half = t.width / 2;
         // the drag: free far out, heavier the nearer the spot (the hand feels it before it sees it)
@@ -130,7 +130,7 @@ public final class Lockpicking {
                 t.pins++; t.progress = 0; t.inSpot = false;
                 if (t.pins >= t.spots.length) { opened(t); return t.outcome; }
                 if (g.sfx != null) g.sfx.play("lock", t.lock.x, t.lock.y, t.lock.z, 0.35f, 1.4f, 6);
-                return "A pin sets. " + (t.spots.length - t.pins) + " to go.";
+                return (t.spots.length - t.pins) + " to go";
             }
         } else {
             if (was && t.progress > 0.05f) t.interrupted++;
@@ -153,7 +153,7 @@ public final class Lockpicking {
         if (t.lock instanceof Door d) d.setLocked(g, false); else if (t.lock instanceof Container c) c.locked = false;
         g.state.commit("LockPicked", t.who.id, t.lock.id, t.lock.jurisdiction(), 0, String.format("%s (%s, %d pins, %d slips)", t.lock.name, t.difficulty.title.toLowerCase(), t.pins, t.interrupted));
         if (g.sfx != null) g.sfx.play("lock", t.lock.x, t.lock.y, t.lock.z, 0.7f);
-        t.outcome = "The lock clicks open.";
+        t.outcome = "Open";
     }
 
     /**
@@ -161,9 +161,9 @@ public final class Lockpicking {
      * anyone else - and a game with no screen - works it through at once ({@link #work}).
      */
     public Result start(Actor a, rpg.interact.WorldObject lock) {
-        if (!locked(lock)) return Result.no("It isn't locked.");
+        if (!locked(lock)) return Result.no("Not locked");
         String why = refusal(g, a);
-        if (why != null) return Result.no(why + ".");
+        if (why != null) return Result.no(why);
         Attempt t = begin(a, lock);
         if (a == g.player && g.ui != null) { g.ui.openLockpick(t); return Result.started(); }
         work(t);
@@ -172,7 +172,7 @@ public final class Lockpicking {
     }
 
     /** Gives an attempt up (the player stepped away, or let go of it). */
-    public void abandon(Attempt t) { if (!t.over) { t.over = true; t.outcome = "You stop picking the lock."; } }
+    public void abandon(Attempt t) { if (!t.over) { t.over = true; t.outcome = "Stopped"; } }
 
     // ------------------------------------------------------------------ hands that work by themselves
     /**

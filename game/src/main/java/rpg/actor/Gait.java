@@ -100,14 +100,30 @@ public final class Gait {
         /** Swagger: chest out and chin up, a big rolling shoulder and a loose, wide arm swing. */
         SWAGGER(     -0.05f, -0.06f, 1.35f, 0.20f, 1.55f, 1.95f, 1.10f, 0.10f),
         /** Posh: tall, chin a touch up, tidy swing, quiet hips. Not a robot. */
-        POSH(        -0.035f,-0.05f, 0.72f, 0.12f, 0.60f, 0.62f, 0.08f, 0.00f);
+        POSH(        -0.035f,-0.05f, 0.72f, 0.12f, 0.60f, 0.62f, 0.08f, 0.00f),
+        // the crews. nobody mistakes one for another from across the street
+        //                                                                         run: lean  swing   out   elbow  rest: lean  head  hip   bop
+        /** The Family: unhurried, straight-backed, the suit doing the talking. Runs like it's beneath him. */
+        MAFIA(       -0.045f,-0.05f, 0.74f, 0.16f, 0.62f, 0.72f, 0.30f, 0.00f,          -0.09f,-0.28f,-0.10f, 0.22f,      -0.03f,-0.05f, 0.00f, 0.0f),
+        /** Demonios: chest out, chin up, arms carried wide like the pavement's his. Runs low and hard. */
+        DEMONIOS(    -0.11f, -0.10f, 1.12f, 0.32f, 1.15f, 1.45f, 1.55f, 0.28f,           0.11f, 0.14f, 0.55f,-0.10f,      -0.08f,-0.11f, 0.02f, 0.0f),
+        /** Kinfolk: loose, a dip in every other step, one shoulder dropped. Runs tall and easy. */
+        KINFOLK(      0.01f,  0.03f, 1.42f, 0.10f, 1.75f, 1.95f, 0.75f, 0.22f,          -0.02f, 0.22f, 0.15f,-0.26f,      -0.02f, 0.02f, 0.07f, 1.0f),
+        /** Yakuza: dead level, chin down a hair, hands that hardly move. Runs in a straight line and doesn't look round. */
+        YAKUZA(       0.015f, 0.05f, 0.46f, 0.10f, 0.42f, 0.44f, 0.06f, 0.04f,           0.05f,-0.12f,-0.06f, 0.30f,       0.01f, 0.05f, 0.00f, 0.0f);
         /** The five walks a player can choose, in the creator's order. */
         public static final Style[] PLAYER = {CIVILIAN, GANGSTER, FEMININE, SWAGGER, POSH};
         public static final String[] PLAYER_NAMES = {"Regular", "Masculine", "Feminine", "Swagger", "Posh"};
         /** A player's chosen walk read back from a save or profile (anything else is Regular). */
         public static Style player(String name) { for (Style s : PLAYER) if (s.name().equals(name)) return s; return CIVILIAN; }
         public final float lean, head, swing, elbow, sway, twist, armOut, bend;
-        Style(float lean, float head, float swing, float elbow, float sway, float twist, float armOut, float bend) {
+        /** What's left of it at a run, and stood still; bop is the dip in the walk. */
+        public final float runLean, runSwing, runOut, runElbow, restLean, restHead, restRoll, bop;
+        Style(float lean, float head, float swing, float elbow, float sway, float twist, float armOut, float bend) { this(lean, head, swing, elbow, sway, twist, armOut, bend, 0, 0, 0, 0, 0, 0, 0, 0); }
+        Style(float lean, float head, float swing, float elbow, float sway, float twist, float armOut, float bend,
+              float runLean, float runSwing, float runOut, float runElbow, float restLean, float restHead, float restRoll, float bop) {
+            this.runLean = runLean; this.runSwing = runSwing; this.runOut = runOut; this.runElbow = runElbow;
+            this.restLean = restLean; this.restHead = restHead; this.restRoll = restRoll; this.bop = bop;
             this.lean = lean; this.head = head; this.swing = swing; this.elbow = elbow; this.sway = sway; this.twist = twist; this.armOut = armOut; this.bend = bend;
         }
     }

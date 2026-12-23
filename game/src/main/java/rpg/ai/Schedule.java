@@ -31,16 +31,16 @@ public final class Schedule {
     private Schedule() {}
 
     public static Family family(Npc n) {
-        // (0.5.2, gamefixes: house staff) someone's staff keep their employer's hours, whatever they did before: a guard
+        // someone's staff keep their employer's hours, whatever they did before: a guard
         // the police's shifts, the rest a working day
         if (n.employer != null) return "guard".equals(n.employerJob) ? Family.WATCH : Family.SHOP;
         if (n.profession == Profession.CROP_FARMER || n.profession == Profession.ORCHARD_KEEPER || n.role == Npc.Role.FARMER) return Family.GROWER;
         return switch (n.role) {
-            case WORKER, CRAFTSMAN, FISHERMAN, HUNTER, CARTER, VILLAGER -> Family.TRADE;
+            case WORKER, TRADESPERSON, FISHERMAN, HUNTER, DRIVER, CITIZEN -> Family.TRADE;
             // a counter, a desk, a clinic or a post someone comes to: kept through the hours, as a shop is
-            case MERCHANT, FENCE, CIVIC, CONTACT, HEALER -> Family.SHOP;
-            case GUARD, LAWMAN -> Family.WATCH;
-            case BEGGAR -> Family.LEISURED;
+            case MERCHANT, FENCE, CIVIC, CONTACT, MEDIC -> Family.SHOP;
+            case GUARD, OFFICER -> Family.WATCH;
+            case VAGRANT -> Family.LEISURED;
             default -> Family.NONE;   // outlaws: no week
         };
     }
@@ -56,7 +56,7 @@ public final class Schedule {
         if (b == null) { b = build(n, weekday); if (cache.size() > 4096) cache.clear(); cache.put(key, b); }
         return b;
     }
-    /** (0.5.2) A person's week made again (taken on, or let go, their days change). */
+    /** A person's week made again (taken on, or let go, their days change). */
     public static void forget(Npc n) { for (int wd = 0; wd < 7; wd++) cache.remove(n.id * 8 + wd); }
     /** What the plan says now; null for someone without a week. */
     public static Activity now(Npc n, int weekday, double hour) {
@@ -64,12 +64,6 @@ public final class Schedule {
         List<Block> plan = day(n, weekday);
         for (Block bl : plan) if (hour >= bl.from() && hour < bl.to()) return bl.what();
         return Activity.SLEEP;
-    }
-    /** The block in force now (null outside the plan). */
-    public static Block block(Npc n, int weekday, double hour) {
-        if (family(n) == Family.NONE) return null;
-        for (Block bl : day(n, weekday)) if (hour >= bl.from() && hour < bl.to()) return bl;
-        return null;
     }
 
     /** One person's day: wake, the day's shape by family and weekday, the evening, bed - each hour moved a little by who they are and which day it is. */
@@ -194,10 +188,4 @@ public final class Schedule {
         return out;
     }
 
-    /** A line for the log and the inspector: the day's plan in short. */
-    public static String text(Npc n, int weekday) {
-        StringBuilder s = new StringBuilder(rpg.state.WorldState.WEEKDAYS[weekday]).append(':');
-        for (Block b : day(n, weekday)) s.append(String.format(" %02d:%02d %s", (int) b.from(), (int) Math.round((b.from() % 1) * 60) % 60, b.what().name().toLowerCase()));
-        return s.toString();
-    }
 }

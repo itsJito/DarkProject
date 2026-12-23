@@ -41,5 +41,4 @@ public final class Chat {
     }
     /** How many lines were ever added (the interface wakes the chat when it grows). */
     public int total() { return total; }
-    public boolean contains(String s) { for (Line l : lines) if (l.text().contains(s)) return true; return false; }
 }

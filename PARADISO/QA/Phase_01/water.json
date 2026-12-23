@@ -1,0 +1,119 @@
+{
+  "build": "0.0.2.1",
+  "author": "Shadow",
+  "spacing_m": 0.25,
+  "bank_test_offset_m": 0.75,
+  "bank_end_exclusion": "half width plus 1 m from each control",
+  "results": {
+    "PD": {
+      "samples": 45741,
+      "p99_vertical_error_m": 0.005355703051525147,
+      "max_vertical_error_m": 1.496094209368239,
+      "mean_vertical_error_m": 0.003534081338271546,
+      "largest_offset_EN": [
+        1845.473,
+        -806.461
+      ]
+    },
+    "Great Lake": {
+      "samples": 11528,
+      "p99_vertical_error_m": 0.28508259735463826,
+      "max_vertical_error_m": 1.5090618385892967,
+      "mean_vertical_error_m": 0.009859169011085502,
+      "largest_offset_EN": [
+        529.985,
+        -428.491
+      ]
+    },
+    "Crown River": {
+      "samples": 3107,
+      "min_depth_m": 0.8300158691406523,
+      "max_depth_m": 1.5030338408300565,
+      "dry_axis": 0,
+      "wet_outer_bank": 0,
+      "exposed_inner_bank": 0,
+      "bank_checks": 6040,
+      "max_bank_vertical_error_m": 0.055942569730149216,
+      "p99_bank_vertical_error_m": 0.00832242601063896,
+      "min_depth_EN": [
+        -310.0,
+        630.0
+      ]
+    },
+    "Cascade River": {
+      "samples": 3366,
+      "min_depth_m": 0.7999987792968568,
+      "max_depth_m": 1.5042200982434224,
+      "dry_axis": 0,
+      "wet_outer_bank": 0,
+      "exposed_inner_bank": 0,
+      "bank_checks": 6534,
+      "max_bank_vertical_error_m": 0.025774082261818876,
+      "p99_bank_vertical_error_m": 0.006335040702440438,
+      "min_depth_EN": [
+        410.0,
+        650.0
+      ]
+    },
+    "Emerald River": {
+      "samples": 5653,
+      "min_depth_m": 1.4571338475889404,
+      "max_depth_m": 1.5050036621093739,
+      "dry_axis": 0,
+      "wet_outer_bank": 0,
+      "exposed_inner_bank": 0,
+      "bank_checks": 10814,
+      "max_bank_vertical_error_m": 0.013948112734155416,
+      "p99_bank_vertical_error_m": 0.004660471478817067,
+      "min_depth_EN": [
+        1797.692,
+        -769.316
+      ]
+    },
+    "Lutetia River": {
+      "samples": 3387,
+      "min_depth_m": 0.8250128173827989,
+      "max_depth_m": 1.5042593866328673,
+      "dry_axis": 0,
+      "wet_outer_bank": 0,
+      "exposed_inner_bank": 0,
+      "bank_checks": 6600,
+      "max_bank_vertical_error_m": 0.05131701749206341,
+      "p99_bank_vertical_error_m": 0.006785406878583162,
+      "min_depth_EN": [
+        350.0,
+        880.0
+      ]
+    },
+    "Avista Creek": {
+      "samples": 5186,
+      "min_depth_m": 0.8050085449218614,
+      "max_depth_m": 1.50317463097781,
+      "dry_axis": 0,
+      "wet_outer_bank": 0,
+      "exposed_inner_bank": 0,
+      "bank_checks": 10174,
+      "max_bank_vertical_error_m": 0.017087057436600883,
+      "p99_bank_vertical_error_m": 0.004902362660025501,
+      "min_depth_EN": [
+        -650.0,
+        430.0
+      ]
+    },
+    "Palm Canal": {
+      "samples": 5012,
+      "min_depth_m": 0.7649993896484375,
+      "max_depth_m": 1.5049267147213037,
+      "dry_axis": 0,
+      "wet_outer_bank": 0,
+      "exposed_inner_bank": 0,
+      "bank_checks": 9682,
+      "max_bank_vertical_error_m": 0.05002785434867896,
+      "p99_bank_vertical_error_m": 0.03507133959225265,
+      "min_depth_EN": [
+        -625.0,
+        -1168.0
+      ]
+    }
+  }
+}

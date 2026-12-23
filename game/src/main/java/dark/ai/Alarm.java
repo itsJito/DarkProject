@@ -103,7 +103,7 @@ public final class Alarm {
         long cell = ((long) Math.floor(s.x() / GATHER) << 32) ^ ((long) Math.floor(s.z() / GATHER) & 0xFFFFFFFFL);
         Step step = s.step();
         for (Npc n : g.npcs) {
-            if (!n.alive || !n.loaded || n.asleep() || n.watch() || n.soldier || n.combatant() || n.fightTarget != 0 || n.role == Npc.Role.HEALER) continue;
+            if (!n.alive || !n.loaded || n.asleep() || n.watch() || n.soldier || n.combatant() || n.fightTarget != 0 || n.role == Npc.Role.MEDIC) continue;
             if (n.companionOf != 0 || n.duty != null || g.law.inCustody(n)) continue;
             double d = Math.hypot(n.x - s.x(), n.z - s.z());
             if (d > NOTICE || !looking(n, s)) continue;
@@ -126,15 +126,19 @@ public final class Alarm {
 
     void react(Npc n, Scene s, Step step) {
         String where = DevCity.CITY;
+        float off = (float) Math.hypot(n.x - s.x(), n.z - s.z());
+        city.life.motives.feel(n, s.anchor() != 0 ? s.anchor() : Float.floatToIntBits(s.x()), step == Step.PANICKED ? Motives.Impact.HIGH : step == Step.ALARMED ? Motives.Impact.MEDIUM : Motives.Impact.MEDIUM_LOW, off, 1);
         switch (step) {
             case UNEASY -> {
                 uneasy++;
                 n.yaw = (float) Math.atan2(-(s.x() - n.x), -(s.z() - n.z));
-                say(n, pick(n, "Is that blood?", "Somebody got hurt here.", "Oh God. That's blood."));
+                say(n, pick(n, "Is that blood?", "Somebody got hurt here.", "Oh God. That's blood.", "That's not paint, is it.", "Mind where you step.", "What the hell happened here?", "That's fresh. That's still wet."));
                 n.remember(new Memory("SAW_BLOOD", 0, 0, where, g.state.minutes, 1, "saw", 0, 0, "saw blood on the ground"), 24);
             }
             case ALARMED -> {
                 alarmed++;
+                if (city.roles.tight(n.id)) { keepWalking(n, s); break; }
+                if (temperamental(n, s)) break;
                 fear(n, s, 0);
                 say(n, s.bodies() > 0 ? pick(n, "Oh my God. Someone call the police!", "Are they - are they dead?", "Somebody call 911!") : pick(n, "That's a lot of blood. I'm calling the cops.", "Something bad happened here."));
                 n.remember(new Memory(s.bodies() > 0 ? "FOUND_BODY" : "SAW_BLOOD", 0, s.anchor(), where, g.state.minutes, 2, "saw", 0, 0, s.bodies() > 0 ? "found a body" : "saw a lot of blood"), 24);
@@ -143,6 +147,7 @@ public final class Alarm {
             case PANICKED -> {
                 panicked++;
                 fear(n, s, 0);
+                if (city.roles.tight(n.id)) { keepWalking(n, s); break; }
                 say(n, s.bodies() > 0 ? pick(n, "Run! Everybody run!", "Oh God, oh God - they're dead!", "Get out of here!")
                         : pick(n, "Somebody's shooting! Run!", "Get down! Get out of here!", "Oh God - all that blood. Run!"));
                 n.remember(new Memory("FOUND_BODY", 0, s.anchor(), where, g.state.minutes, 3, "saw", 0, 0, "saw a massacre"), 48);
@@ -159,6 +164,69 @@ public final class Alarm {
         }
     }
 
+    /** One of a crew: seen it, not said it, not stopping. */
+    private void keepWalking(Npc n, Scene s) {
+        say(n, s.bodies() > 0 ? "There's a body here. We were never here." : pick(n, "Not our problem. Walk.", "I didn't see nothing."));
+        n.remember(new Memory(s.bodies() > 0 ? "FOUND_BODY" : "SAW_BLOOD", 0, s.anchor(), DevCity.CITY, g.state.minutes, 2, "saw", 0, 0, s.bodies() > 0 ? "found a body" : "saw a lot of blood"), 24);
+    }
+
+    /** How many found a scene and did what their temperament leans to, by objective (for the checks). */
+    public final java.util.EnumMap<dark.social.Temperament.Objective, Integer> leanings = new java.util.EnumMap<>(dark.social.Temperament.Objective.class);
+    /**
+     * Someone comes on blood or a body and does what they're like, not what everyone does: the worried ring it in and
+     * back off (the old default), the avoidant walk away and keep out of it, the nosy and the pragmatic stand and look
+     * before they call, the protective go over to see if anyone can be helped, the hotheads get angry, and the
+     * unflappable just call it in. True when handled here.
+     */
+    boolean temperamental(Npc n, Scene s) {
+        var tp = dark.social.Temperament.of(n);
+        var o = tp.objective;
+        String where = DevCity.CITY;
+        boolean body = s.bodies() > 0;
+        Memory seen = new Memory(body ? "FOUND_BODY" : "SAW_BLOOD", 0, s.anchor(), where, g.state.minutes, 2, "saw", 0, 0, body ? "found a body" : "saw a lot of blood");
+        float dx = s.x() - n.x, dz = s.z() - n.z, d = (float) Math.max(0.1, Math.hypot(dx, dz));
+        // what comes out is theirs. What they do about it splits further down
+        java.util.function.UnaryOperator<String> own = l -> dark.social.Ways.line(n, "scene", l);
+        switch (o) {
+            case WITHDRAW -> {
+                say(n, own.apply(pick(n, "I didn't see anything.", "Not my business. Not my business.", "I'm getting out of here.")));
+                n.remember(seen, 24);
+                fear(n, s, 0);
+            }
+            case OBSERVE -> {
+                n.yaw = n.wantYaw = (float) Math.atan2(-dx, -dz);
+                n.duty = new rpg.ai.Duty(rpg.ai.Duty.Kind.MOVE_ASIDE, 0, n.x + dx / d * lean(tp, d), n.z + dz / d * lean(tp, d), n.yaw, false, g.time + (tp == dark.social.Temperament.CURIOUS ? 11 : 6), "staring at a scene");
+                say(n, own.apply(body ? pick(n, "Is that... is that a body?", "Hey. Hey, is that guy okay?", "Jesus. Look at that.") : pick(n, "That's not paint.", "Huh. That's a lot of blood.", "Something went down here.")));
+                n.remember(seen, 24);
+                if (tp != dark.social.Temperament.GUARDED) report(n, s, false);   // he saw it. He's not saying he saw it
+            }
+            case DEFEND, DEFUSE -> {
+                if (body) {
+                    float stop = Math.max(0, d - 2.5f);
+                    n.duty = new rpg.ai.Duty(rpg.ai.Duty.Kind.MOVE_ASIDE, 0, n.x + dx / d * stop, n.z + dz / d * stop, Float.NaN, tp == dark.social.Temperament.PROTECTIVE || tp == dark.social.Temperament.ASSERTIVE, g.time + (tp == dark.social.Temperament.PATIENT || tp == dark.social.Temperament.RESOLUTE ? 25 : 10), "going to check on someone");
+                    say(n, own.apply(pick(n, "Hey - hey, are you okay?", "Can you hear me? Hang on!", "Somebody help me here!")));
+                } else say(n, own.apply(pick(n, "Is someone hurt? Hello?", "Anyone need help?", "Whose blood is this?")));
+                n.remember(seen, 24);
+                report(n, s, false);
+            }
+            case CONFRONT -> {
+                say(n, own.apply(pick(n, "Who the hell did this?!", "Somebody's gonna pay for this.", "Are you kidding me? Here?")));
+                n.remember(seen, 24);
+                report(n, s, false);
+            }
+            case CONTINUE, OWN_GOAL -> {
+                say(n, own.apply(pick(n, "Okay. Okay. I'm calling it in.", "Stay calm. Calling the police.", "Right. 911, then.")));
+                n.remember(seen, 24);
+                report(n, s, false);
+            }
+            default -> { return false; }   // REPORT and COMPLY: the frightened default
+        }
+        leanings.merge(o, 1, Integer::sum);
+        return true;
+    }
+
+    /** The nosy one goes for a better look. The other two are fine from here. */
+    private static float lean(dark.social.Temperament t, float d) { return t == dark.social.Temperament.CURIOUS ? Math.max(0, d - 3) : 0; }
     /** Away from the scene: fear of what lies there (the body, or the person who bled). */
     void fear(Npc n, Scene s, float lag) {
         if (n.fightTarget != 0 && g.time < n.provokedUntil) return;   // in a fight of their own: no running from its noise
@@ -171,14 +239,34 @@ public final class Alarm {
 
     /** The call: the open case nearest the scene hears of it; a body with no case is reported to the dead's own record. */
     void report(Npc n, Scene s, boolean urgent) {
+        if (city.roles.tight(n.id)) return;
         dark.law.Enforcement.Incident best = null; double near = 40;
         for (var in : city.enforcement.incidents.values()) {
             if (in.pursuit == dark.law.Enforcement.Pursuit.RESOLVED) continue;
             double d = Math.hypot(in.x - s.x(), in.z - s.z());
             if (d < near && g.state.minutes - in.minutes < 240) { near = d; best = in; }
         }
+        // A witness of the attack can describe it on the same emergency call. Someone
+        // who only discovered the body must never learn the attacker's identity here.
+        boolean identified=false;
+        for (Memory m:List.copyOf(n.memories)) {
+            if (!"MURDER".equals(m.kind) || !rpg.ai.Brain.canReport(g,n,m)) continue;
+            var incident=city.enforcement.incidents.get(m.eventId);
+            if (incident==null || incident.pursuit==dark.law.Enforcement.Pursuit.RESOLVED
+                    || Math.hypot(incident.x-s.x(),incident.z-s.z())>GATHER
+                    || g.state.minutes-incident.minutes>FRESH) continue;
+            Npc officer=g.ai.lawmanTo(m.jurisdiction,n);
+            if (officer==null) continue;
+            g.law.report(n,m,officer,true);
+            if (m.reported) {
+                best=incident;
+                reports++;
+                identified=true;
+                break;
+            }
+        }
         if (best != null) {
-            if (city.enforcement.anonymous(best.id, urgent ? "a resident panicking at a scene" : "a resident who came upon a scene")) reports++;
+            if (!identified && city.enforcement.anonymous(best.id, urgent ? "a resident panicking at a scene" : "a resident who came upon a scene")) reports++;
             if (urgent) city.enforcement.escalate(best, s.severity(), s.x(), s.z());
         }
         if (s.bodies() > 0) reports += city.remains.reportNear(s.x(), s.z(), GATHER) > 0 ? 1 : 0;

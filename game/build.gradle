@@ -48,6 +48,17 @@ distributions {
 
 tasks.named('run', JavaExec) { workingDir = projectDir }
 
+tasks.register('paradiso', JavaExec) {
+    group = 'application'
+    description = 'Explore PARADISO, the island map (Shadow 0.0.2.1).'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = application.mainClass
+    workingDir = projectDir
+    jvmArgs rpgJvm
+    environment 'ASTRATTO_JAVA_FALLBACK', '0'
+    args '--paradiso'
+}
+
 // (0.4.2, gamefixes: tests took more than ten minutes, or idled for hours) every test is held to a limit: a test method
 // that runs past it is interrupted and fails with its stack (on its own thread - a game is driven only from the thread
 // that made it), and a test task that still hangs is stopped as a whole past its own limit, so nothing idles for hours;

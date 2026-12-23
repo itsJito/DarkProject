@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import rpg.Ids;
 import rpg.Rpg;
 import rpg.actor.Actor;
 import rpg.interact.Option;
@@ -18,7 +17,7 @@ import rpg.item.Items;
 import rpg.skill.Skill;
 
 /**
- * (0.3.2, gamefixes: apples, carrots and cabbage that can be grown and harvested) the kitchen gardens and the orchards.
+ * the kitchen gardens and the orchards.
  * <p>
  * A garden is a fenced field of tilled plots in rows. A plot is sown with seed by hand (a short piece of work, the seed
  * taken from the sower's pack) and grows through four stages over the game hours - a little faster in wet weather, not at
@@ -34,17 +33,17 @@ import rpg.skill.Skill;
 public final class Farming {
     public enum Crop {
         CARROT("Carrots", Items.CARROT, Items.CARROT_SEEDS, 9 * 60, 2, 4, 1, 22),
-        // (0.3.7, gamefixes: the Harvesting overhaul) what can be harvested, by level: apples 1 (APPLE_LEVEL), potatoes 2,
+        // what can be harvested, by level: apples 1 (APPLE_LEVEL), potatoes 2,
         // onions 5, cabbages 7, tomatoes 10, sweetcorn 20
         POTATO("Potatoes", Items.POTATO, Items.POTATO_SEEDS, 10 * 60, 2, 4, 2, 24),
         ONION("Onions", Items.ONION, Items.ONION_SEEDS, 11 * 60, 2, 3, 5, 30),
         CABBAGE("Cabbages", Items.CABBAGE, Items.CABBAGE_SEEDS, 13 * 60, 1, 2, 7, 38),
         TOMATO("Tomatoes", Items.TOMATO, Items.TOMATO_SEEDS, 14 * 60, 2, 4, 10, 46),
         SWEETCORN("Sweetcorn", Items.SWEETCORN, Items.SWEETCORN_SEEDS, 17 * 60, 1, 3, 20, 70),
-        /** (0.3.4, gamefixes: ale) the brewer's crops: barley and hops, sold to the brewers for their beer. */
+        /** the brewer's crops: barley and hops, sold to the brewers for their beer. */
         BARLEY("Barley", Items.BARLEY, Items.BARLEY_SEEDS, 11 * 60, 2, 4, 3, 26),
         HOPS("Hops", Items.HOPS, Items.HOP_SEEDS, 12 * 60, 2, 3, 8, 30),
-        /** (0.3.5, gamefixes: the textile industry) cotton, grown by the outworkers for the spinning wheel. */
+        /** cotton, grown by the outworkers for the spinning wheel. */
         COTTON("Cotton", Items.COTTON, Items.COTTON_SEEDS, 14 * 60, 2, 4, 10, 36);
         public final String title;
         public final ItemDef produce, seed;
@@ -73,7 +72,6 @@ public final class Farming {
      * allotment, a farm out past the ring road) registers its fields and trees here before {@link #build(long)} runs.
      */
     public static Field[] FIELDS = {};
-    public static Orchard[] ORCHARDS = {};
     public static final int TREE_HEIGHT = 3, APPLES_MAX = 8;
     /** Game minutes a ripe plot holds before it bolts; between one apple and the next on a tree. */
     public static final float BOLT_MINUTES = 16 * 60, FRUIT_MINUTES = 55;
@@ -110,7 +108,7 @@ public final class Farming {
                     if (has || mine) o.add(Option.when(has && mine, "sow_" + c.name().toLowerCase(), "Sow " + c.seed.name.toLowerCase(), 8, !has ? "You have no " + c.seed.name.toLowerCase() + "." : "This plot is " + g.nameOf(owner) + "'s.", r));
                 }
             } else if (crop != null && growth >= 1) {
-                String verb = bolted() ? "Gather the seed" : "Harvest " + crop.title.toLowerCase();
+                String verb = bolted() ? "Gather" : "Harvest";
                 o.add(Option.when(a.skills.level(Skill.HARVESTING) >= crop.level, "harvest", verb + (mine ? "" : " (not yours)"), 9, "You need Harvesting " + crop.level + ".", r));
             }
             return o;
@@ -185,7 +183,7 @@ public final class Farming {
         @Override public List<Option> options(Rpg g, Actor a) {
             boolean mine = owner == 0 || owner == a.id;
             boolean able = a.skills.level(Skill.HARVESTING) >= APPLE_LEVEL;
-            return List.of(Option.when(apples > 0 && able, "pick", "Pick an apple" + (mine ? "" : " (not yours)"), 9, able ? "There are no apples left on it." : "You need Harvesting " + APPLE_LEVEL + ".", g.cfg.interactRange + 0.6f));
+            return List.of(Option.when(apples > 0 && able, "pick", "Pick" + (mine ? "" : " (not yours)"), 9, able ? "There are no apples left on it." : "You need Harvesting " + APPLE_LEVEL + ".", g.cfg.interactRange + 0.6f));
         }
         @Override public Result perform(Rpg g, Actor a, String action, long req) {
             String why = reach(g, a, g.cfg.interactRange + 0.6f);
@@ -228,27 +226,6 @@ public final class Farming {
         versions = new int[FIELDS.length];
     }
 
-    /** The plots and the trees, made once with fixed ids from a base (after every older fixture). */
-    public long build(long nextId) {
-        nextId = plots(nextId, 0, FIELDS.length);
-        for (int o = 0; o < ORCHARDS.length; o++) for (int[] t : ORCHARDS[o].trees()) trees.add(g.objects.add(new AppleTree(nextId++, o, t[0], t[1], ORCHARDS[o].owner())));
-        return nextId;
-    }
-    private long plots(long nextId, int from, int to) {
-        for (int f = from; f < to; f++) {
-            Field field = FIELDS[f];
-            for (int row = 0; row < field.rows().length; row++) {
-                int z = field.rows()[row];
-                for (int x = field.x0() + 1; x <= field.x1() - 1; x++) {
-                    Plot p = new Plot(nextId++, f, x, z, z == field.commonRow(), field.owner());
-                    // the keeper's rows start the game sown with their row's crop, a little apart in growth
-                    if (z != field.commonRow() || x % 3 == 0) { p.crop = field.cropAt(row, x); p.growth = ((x * 7 + z * 3) % 10) / 10f; p.sower = field.owner(); }
-                    plots.add(g.objects.add(p));
-                }
-            }
-        }
-        return nextId;
-    }
 
     public void changed(int field) { if (field >= 0 && field < versions.length) versions[field]++; }
     public void treeChanged() { treeVersion++; }
@@ -297,40 +274,7 @@ public final class Farming {
         for (int i = 0; i < f.rows().length; i++) if (f.rows()[i] == p.bz) return f.cropAt(i, p.bx);
         return Crop.CARROT;
     }
-    /** The owner's tree with the most apples on it, or null if none has any worth the walk. */
-    public AppleTree pickable(long owner, int atLeast) {
-        AppleTree best = null;
-        for (AppleTree t : trees) if (t.owner == owner && t.apples >= atLeast && (best == null || t.apples > best.apples)) best = t;
-        return best;
-    }
 
-    /** The blocks: tilled soil in the plots' cells, paths between the rows, the fence round each garden (its gate left open), the apple trees. */
-    public static void build(astratto.bridge.CommandBuffer b) {
-        int f = rpg.world.Places.FLOOR;
-        for (Field field : FIELDS) {
-            for (int x = field.x0(); x <= field.x1(); x++) for (int z = field.z0(); z <= field.z1(); z++) {
-                for (int y = f; y < f + 3; y++) b.blockSet(x, y, z, Blocks.AIR);
-                boolean edge = x == field.x0() || x == field.x1() || z == field.z0() || z == field.z1();
-                boolean row = false;
-                for (int r : field.rows()) row |= z == r;
-                b.blockSet(x, f - 1, z, edge ? Blocks.GRASS : row ? Blocks.MUD : Blocks.DIRT);
-                if (edge) b.blockSet(x, f, z, Blocks.FENCE);
-            }
-            for (int[] gate : field.gate()) b.blockSet(gate[0], f, gate[1], Blocks.AIR);
-        }
-        for (Orchard o : ORCHARDS) for (int[] t : o.trees()) {
-            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int y = f; y < f + TREE_HEIGHT + 3; y++) b.blockSet(t[0] + dx, y, t[1] + dz, Blocks.AIR);
-            for (int y = 0; y < TREE_HEIGHT; y++) b.blockSet(t[0], f + y, t[1], Blocks.OAK_LOG);
-            // a low, round crown: an orchard tree is kept pruned within reach
-            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = 0; dy <= 2; dy++) {
-                int ax = Math.abs(dx), az = Math.abs(dz);
-                if (ax + az + dy > 3 || ax == 2 && az == 2) continue;
-                int y = f + TREE_HEIGHT - 1 + dy;
-                if (dx == 0 && dz == 0 && dy == 0) continue;
-                b.blockSet(t[0] + dx, y, t[1] + dz, Blocks.OAK_LEAVES);
-            }
-        }
-    }
 
     public Map<String, Object> save() { Map<String, Object> m = new HashMap<>(); m.put("last", lastMinutes); return m; }
     public void load(Map<String, Object> m) { lastMinutes = m == null ? -1 : Json.num(m, "last", -1); for (int i = 0; i < versions.length; i++) versions[i]++; treeVersion++; }

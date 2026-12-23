@@ -27,7 +27,7 @@ public final class WitnessInfluence {
         if(bribe && g.city.money.pocketOf(actor.id)<price)return Result.no("You don't have $"+price+" on you.");
         boolean principled=witness.watch() || witness.role==Npc.Role.CIVIC;
         float gravity=Math.min(0.55f,g.law.charge(memory)/800f),opinion=g.ai.rumors.opinion(witness);
-        float chance=bribe?(principled?0:0.42f+(witness.role==Npc.Role.THIEF || witness.role==Npc.Role.FENCE || witness.role==Npc.Role.BEGGAR?0.35f:0)-gravity)
+        float chance=bribe?(principled?0:0.42f+(witness.role==Npc.Role.THIEF || witness.role==Npc.Role.FENCE || witness.role==Npc.Role.VAGRANT?0.35f:0)-gravity)
                 :threat?0.3f+(actor.skills.combatLevel()-witness.skills.combatLevel())*0.012f-(witness.combatant()?0.35f:0)-gravity
                 :0.2f+opinion*0.35f-gravity-(principled?0.22f:0);
         chance=Math.clamp(chance,0,0.85f);

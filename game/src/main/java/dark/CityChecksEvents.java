@@ -27,6 +27,7 @@ final class CityChecksEvents {
         CityChecks004.fresh(); muggingAnswers();
         CityChecks004.fresh(); eventDirector();
         CityChecks004.fresh(); holdup();
+        CityChecks004.fresh(); holdupReactions();
         CityChecks004.fresh(); policeResidents();
         CityChecks004.fresh(); wantedStars();
     }
@@ -99,8 +100,8 @@ final class CityChecksEvents {
         c.klasp.update(1 / 60f);
         var pos = c.klasp.bound(Klasp.Slot.POSITIVE);
         var neg = c.klasp.bound(Klasp.Slot.NEGATIVE);
-        t.need("KLASP puts the demand to the player without holding aim: Hand over $" + before + " (F) and Refuse (E)",
-                c.klasp.confronted == m && pos != null && pos.label().equals("Hand over $" + before) && neg != null && neg.label().equals("Refuse"));
+        t.need("KLASP puts the demand to the player without holding aim: Pay $" + before + " (F) and Refuse (E)",
+                c.klasp.confronted == m && pos != null && pos.label().equals("Pay $" + before) && neg != null && neg.label().equals("Refuse"));
         t.need("the robbery is on the books with the player as its victim",
                 c.enforcement.incidents.values().stream().anyMatch(in -> in.kind.equals("ROBBERY") && in.truth() == m.id));
         g.reviewCam = cam(m, 3.4f);
@@ -117,6 +118,11 @@ final class CityChecksEvents {
         finish(r);
         t.need("the event is recorded as paid", c.events.history.stream().anyMatch(e -> e.kind().equals(Mugging.KIND) && e.outcome().equals("paid")));
         t.need("the mugger stays in the world, remembering the player", m.alive && m.knowsPlayer && c.events.mugging.crew.contains(m.id));
+    }
+    /** A close three-quarter look at one person from in front and to their right, whichever way they face. */
+    static float[] near(Npc m, float back) {
+        float fx = (float) -Math.sin(m.yaw), fz = (float) -Math.cos(m.yaw), rx = -fz, rz = fx;
+        return new float[]{m.x + fx * back + rx * back * 0.55f, m.y + 1.55f, m.z + fz * back + rz * back * 0.55f, m.x, m.y + 1.1f, m.z};
     }
     static float[] cam(Npc m, float back) {
         float mx = (m.x + g.player.x) / 2, mz = (m.z + g.player.z) / 2;
@@ -247,6 +253,97 @@ final class CityChecksEvents {
 
     // ------------------------------------------------------------------ the hold-up
     /** The player robs residents at gunpoint: their temperaments decide; the compliant hand it over, hand to hand. */
+    /**
+     * A gun on a resident, then every way it can go: they freeze and wait, bolt when the gun comes off them, go when
+     * dismissed, fall apart in tears and hand it over, run and ring the police, or pull their own gun.
+     */
+    static void holdupReactions() {
+        t.section("Hold-ups: the freeze, Dismiss, and every reaction to being robbed");
+        hour(13);
+        System.out.println("    (scenario) draw: " + drawPistol());
+        var H = c.events.holdup;
+        // open ground, so nothing stands between the camera and the person with a gun on them
+        float[] open = CityChecks005.clearSpot(g.player.x, g.player.z, 12, 12);
+        g.teleport(g.player, open[0] + 6, DevCity.FLOOR, open[1] + 8); t.frames(5);
+        java.util.function.Supplier<Npc> fresh = () -> {
+            Npc n = null;
+            for (Npc m : g.npcs) if (m.alive && m.loaded && !m.watch() && m.routine != null && !m.combatant() && c.events.of(m) == null && m.fightTarget == 0
+                    && Math.hypot(m.x - g.player.x, m.z - g.player.z) < 80 && (n == null || m.distTo(g.player) < n.distTo(g.player))) n = m;
+            if (n == null) return null;
+            n.duty = null; n.fearOf = 0; g.ai.calm(n); H.forget(n);
+            g.teleport(n, g.player.x, DevCity.FLOOR, g.player.z - 3f); t.frames(2); g.teleport(n, g.player.x, DevCity.FLOOR, g.player.z - 3f);
+            return n;
+        };
+        // the freeze: the gun held on them, they stay put and face it
+        Npc a = fresh.get();
+        if (a == null) { t.need("somebody to point a gun at", false); return; }
+        float ax = a.x, az = a.z;
+        boolean spoke = false;
+        for (int i = 0; i < 180; i++) { H.aimed(a); t.frames(1); spoke |= a.speech != null; }
+        g.reviewCam = near(a, 2.4f); t.frames(1); t.shot("holdup-freeze"); g.reviewCam = null;
+        t.need("with a gun on them a resident stops dead and waits (" + String.format("%.2f m moved", Math.hypot(a.x - ax, a.z - az)) + ")", H.frozen(a) && Math.hypot(a.x - ax, a.z - az) < 0.4 && spoke && a.handsUp > 0.8f);
+        for (int i = 0; i < 120; i++) t.frames(1);
+        t.need("the gun off them, they get away while they can", !H.frozen(a) && a.fearOf == g.player.id);
+        // dismissed
+        Npc b = fresh.get();
+        if (b != null) {
+            for (int i = 0; i < 60; i++) { H.aimed(b); t.frames(1); }
+            float rel = c.relations.of(b.id, c.me);
+            H.dismiss(b); t.frames(30);
+            t.need("dismissed, they go, and think less of the player", b.fearOf == g.player.id && c.relations.of(b.id, c.me) < rel);
+            drawPistol();
+        }
+        // tears: the money comes out late, from someone doubled over
+        Npc cr = fresh.get();
+        if (cr != null) {
+            long had = c.money.pocketOf(cr.id), mine = c.money.pocketOf(c.me);
+            var run = H.robAs(cr, Holdup.Answer.BREAKDOWN);
+            float cowered = 0; double paidAt = -1, t0 = g.time;
+            for (int i = 0; i < 60 * 10 && !run.done; i++) {
+                t.frames(1); cowered = Math.max(cowered, cr.cower);
+                if (paidAt < 0 && c.money.pocketOf(c.me) > mine) paidAt = g.time - t0;
+                if (i == 90) { g.reviewCam = near(cr, 2.2f); t.frames(1); t.shot("holdup-breakdown"); g.reviewCam = null; }
+            }
+            System.out.printf("    (holdup) breakdown: cower %.2f, paid after %.1f s, $%d of $%d%n", cowered, paidAt, c.money.pocketOf(c.me) - mine, had);
+            t.need("a resident who breaks down is doubled over crying, and hands it over late", cowered > 0.4f && (had == 0 || paidAt > 2.4));
+            drawPistol();
+        }
+        // a run and a phone call
+        Npc ca = fresh.get();
+        if (ca != null) {
+            int before = c.enforcement.incidents.values().stream().mapToInt(in -> in.reports.size()).sum();
+            var run = H.robAs(ca, Holdup.Answer.CALL);
+            boolean phone = false;
+            for (int i = 0; i < 60 * 25 && !run.done; i++) {
+                t.frames(1);
+                if (!phone && ca.phoneUp > 0.5f && ca.phoneEar) { phone = true; t.frames(40); g.reviewCam = near(ca, 2.2f); t.frames(1); t.shot("holdup-call"); g.reviewCam = null;
+}
+            }
+            int after = c.enforcement.incidents.values().stream().mapToInt(in -> in.reports.size()).sum();
+            System.out.printf("    (holdup) call: phone %b, %s, reports %d -> %d, %.1f m off%n", phone, run.outcome, before, after, ca.distTo(g.player));
+            t.need("one who runs gets clear, phones the police and the call reaches them", phone && "called the police".equals(run.outcome) && after > before);
+        }
+        // their own gun
+        Npc dr = fresh.get();
+        if (dr != null) {
+            var pistol = rpg.item.Items.find("pistol");
+            var own = new rpg.item.ItemStack(pistol, 1); own.origin = g.state.newEntityId(); g.state.mint(pistol, 1);
+            own.charges = dark.item.CityItems.GUNS.get(pistol.id).magazine();
+            dr.store(own);
+            var run = H.robAs(dr, Holdup.Answer.DRAW);
+            for (int i = 0; i < 300 && dr.cs.aim < 0.95f && dr.shotsHere == 0; i++) {
+                t.frames(1);
+            }
+            System.out.printf("    (holdup) draw: aim %.2f, shots %d, %.1f m%n", dr.cs.aim, dr.shotsHere, dr.distTo(g.player));
+            var held = dr.eq.get(rpg.item.ItemDef.Slot.MAIN);
+            g.reviewCam = near(dr, 2.4f); t.frames(1); t.shot("holdup-draw"); g.reviewCam = null;
+            t.need("one carrying a gun draws it on the robber and stands their ground", held != null && dark.item.CityItems.firearm(held.def) && !dr.sheathed && dr.hostileToPlayer
+                    && dr.fightTarget == g.player.id && (dr.cs.aim > 0.9f || dr.shotsHere > 0));
+            g.ai.discard(dr);
+        }
+        c.loadout.holsterHand();
+    }
+
     static void holdup() {
         bind();
         t.section("Events: a hold-up at gunpoint");
@@ -267,7 +364,7 @@ final class CityChecksEvents {
         g.teleport(hot, 470, DevCity.FLOOR, 60);
         // KLASP offers Rob on a resident at gunpoint
         var acts = c.klasp.social.armed(timid);
-        t.need("at gunpoint, KLASP offers Rob alongside Threaten and Lower weapon", acts.stream().anyMatch(a -> a.id().equals("rob") && a.enabled()));
+        t.need("at gunpoint, KLASP offers Rob alongside Threaten and Dismiss", acts.stream().anyMatch(a -> a.id().equals("rob") && a.enabled()));
         // a compliant victim: their cash, hand to hand
         Npc v = timid;
         // what they carry is their own: their usual cash for who they are, drawn from their bank or brought with them

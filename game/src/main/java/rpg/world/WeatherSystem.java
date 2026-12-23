@@ -11,7 +11,7 @@ import java.util.Map;
 import rpg.Rpg;
 
 /**
- * (0.4.6, gamefixes: rework the entire weather system) The weather of the world, region by region, from
+ * The weather of the world, region by region, from
  * {@code data/weather.json}.
  * <p>
  * Every climate (temperate, highland, desert, coastal, marsh - which rules where is the data's: the jurisdiction first, else the
@@ -149,7 +149,7 @@ public final class WeatherSystem {
         g.state.commit("WeatherChanged", 0, 0, null, 0, c.climate + ": " + c.now + " until " + Math.round(c.until));
     }
 
-    /** (0.4.7) After time is skipped (a rest, a sleep): every climate caught up and the weather over the player applied anew. */
+    /** After time is skipped (a rest, a sleep): every climate caught up and the weather over the player applied anew. */
     public void turnOver() { lastPreset = ""; asked = ""; update(); }
 
     /** Brings a weather at once over the climate a point is in, for some game hours (the console's; natural or not). */

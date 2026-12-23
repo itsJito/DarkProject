@@ -285,7 +285,7 @@ final class CityChecks005 {
         g.ui.console.core.set("ai_disabled", "1");
         // someone to aim at: the nearest resident who isn't police
         Npc who = null;
-        for (Npc n : g.npcs) if (n.alive && n.loaded && n.role != Npc.Role.GUARD && n.role != Npc.Role.LAWMAN && (who == null || n.distTo(g.player) < who.distTo(g.player))) who = n;
+        for (Npc n : g.npcs) if (n.alive && n.loaded && n.role != Npc.Role.GUARD && n.role != Npc.Role.OFFICER && (who == null || n.distTo(g.player) < who.distTo(g.player))) who = n;
         t.need("a resident to aim at", who != null);
         // dressed for it: a hat, a top and trousers from the store's lines (given for the scenario, then worn)
         for (String sl : new String[]{"hat", "top", "legs", "shoes"}) if (c.wardrobe.worn(sl) == null)
@@ -457,7 +457,7 @@ final class CityChecks005 {
         g.controller.in.offDown = true; t.frames(40);
         t.shot("005-gun-pistol-aim");
         g.controller.in.offDown = false; t.frames(30);
-        String[] models = {"pistol", "service_revolver", "pump_shotgun", "assault_rifle", "rifle", "light_mg"};
+        String[] models = {"pistol", "service_revolver", "smg", "pump_shotgun", "auto_shotgun", "assault_rifle", "lever_carbine", "dmr", "rifle", "light_mg", "drum_mg"};
         if (System.getenv("GUN_ONLY") != null) models = new String[]{System.getenv("GUN_ONLY")};
         for (String m : models) {
             gun = arm(m);
@@ -482,6 +482,29 @@ final class CityChecks005 {
      * The selector's Drop: a stowed gun is drawn, then dropped; the same instance lies on the ground with
      * its rounds; an owned gun leaves a last-known marker, and opening its registered locker brings it back.
      */
+    static void weaponDown19() {
+        t.section("Witnessed firearm surrender");
+        var p=g.player;
+        var officer=CityChecksStress.officerNear(p.x+1.1f,p.z);
+        officer.yaw=officer.wantYaw=(float)Math.PI/2;
+        officer.watchTarget=p.id;
+        officer.watchUntil=g.time+10;
+        c.policeArms.fired(p);
+        t.need("recent shooter initially treated as lethal",c.policeArms.lethal(p));
+        c.policeArms.weaponDown(p,true);
+        t.need("visible surrender permits nonlethal response",!c.policeArms.lethal(p));
+        var gun=arm("pistol");
+        long serial=gun.origin;
+        t.need("drawing again restores threat",c.policeArms.lethal(p));
+        c.loadout.knockedFromHand("test");
+        officer.watchTarget=0;
+        officer.fightTarget=0;
+        t.frames(70);
+        var locker=dark.law.Evidence.locker(g);
+        t.need("officer secures one firearm in evidence",locker.contents.stacks().stream().filter(s->s.origin==serial).count()==1);
+        t.need("no duplicate remains on street",g.objects.all().stream().noneMatch(o->o instanceof rpg.objects.GroundItem gi && gi.exists() && gi.stack.origin==serial));
+    }
+
     static void selectorDrop() {
         t.section("005 Selector drop");
         g.ui.console.core.set("ai_disabled", "1");
@@ -535,6 +558,8 @@ final class CityChecks005 {
             if (body != null) {
                 g.ui.console.core.set("ai_disabled", "1");
                 g.teleport(g.player, body.x + 1.2f, g.player.y, body.z); g.controller.snapTo((float) Math.atan2(1.2f, 0)); t.frames(5);
+                t.frames(16);
+                t.shot("005-loot-prompt");
                 g.ui.openContainer(body); t.frames(20);
                 t.need("the body stays open while searched", g.ui.win == rpg.ui.Hud.Win.CONTAINER);
                 t.need("a body is shown as one", rpg.ui.Hud.lookOf(body).equals("BODY"));
@@ -695,7 +720,7 @@ final class CityChecks005 {
         t.need("in the hour's mix", java.util.Arrays.equals(now, want));
         t.need("nobody appears in view or within earshot", hidden);
         boolean civilians = true;
-        for (var v : P.visitors.values()) if (g.actor(v.id) instanceof Npc n && (c.roles.org(n.id) != null || n.role == Npc.Role.GUARD || n.role == Npc.Role.LAWMAN)) civilians = false;
+        for (var v : P.visitors.values()) if (g.actor(v.id) instanceof Npc n && (c.roles.org(n.id) != null || n.role == Npc.Role.GUARD || n.role == Npc.Role.OFFICER)) civilians = false;
         t.need("no faction personnel among them", civilians);
         int residentsNow = 0; for (Npc n : g.npcs) if (n.routine != null && n.routine.visitor == null) residentsNow++;
         t.need("the residents are all still here (visitors are added, never instead)", residentsNow == residents);
@@ -729,6 +754,7 @@ final class CityChecks005 {
         var saved = P.save();
         int active = sum(P.present()), records = P.visitors.size();
         P.load(saved);
+        P.repopulate(new dark.ai.Whereabouts(g, c));   // the streets are filled after a load, not by it
         boolean same = P.visitors.size() == records && sum(P.present()) == active
                 && P.visitors.values().stream().filter(v -> v.active).allMatch(v -> g.actor(v.id) instanceof Npc n && n.name.equals(v.name));
         t.frames(5);
@@ -775,7 +801,7 @@ final class CityChecks005 {
         Npc cop = g.actor(dark.ai.Residents.IDS.getOrDefault("officer", 0L)) instanceof Npc n4 ? n4 : null;
         t.need("the tactical team walks as SWAT, officers as police, the Family with a swagger, clerks brisk",
                 swat != null && swat.gaitStyle == rpg.actor.Gait.Style.SWAT && cop != null && cop.gaitStyle == rpg.actor.Gait.Style.POLICE
-                && boss != null && boss.gaitStyle == rpg.actor.Gait.Style.THUG && clerk != null && clerk.gaitStyle == rpg.actor.Gait.Style.CLERK);
+                && boss != null && boss.gaitStyle == rpg.actor.Gait.Style.MAFIA && clerk != null && clerk.gaitStyle == rpg.actor.Gait.Style.CLERK);
         g.ui.console.core.set("ai_disabled", "0");
     }
 
@@ -789,7 +815,7 @@ final class CityChecks005 {
         boolean five = true, police = true, cold = false;
         StringBuilder sb = new StringBuilder();
         for (var style : rpg.actor.Gait.Style.values()) {
-            Npc probe = new Npc(9000 + style.ordinal(), "probe", Npc.Role.VILLAGER, "", 0, 0);
+            Npc probe = new Npc(9000 + style.ordinal(), "probe", Npc.Role.CITIZEN, "", 0, 0);
             probe.gaitStyle = style;
             java.util.Set<Integer> seen = new java.util.TreeSet<>();
             for (int k = 0; k < 60; k++) seen.add(rig.stance(probe, k * 23.0 + 1));
@@ -798,7 +824,7 @@ final class CityChecks005 {
             if (style == rpg.actor.Gait.Style.POLICE && (!seen.contains(6) || !seen.contains(3))) police = false;
         }
         rig.chill = 1;
-        Npc probe = new Npc(9100, "probe", Npc.Role.VILLAGER, "", 0, 0);
+        Npc probe = new Npc(9100, "probe", Npc.Role.CITIZEN, "", 0, 0);
         for (int k = 0; k < 20; k++) { int s = rig.stance(probe, k * 23.0 + 1); if (s == 8) cold = true; }
         System.out.println("    (stances) " + sb);
         t.need("every kind of person has at least five idle stances of its own", five);
@@ -808,7 +834,7 @@ final class CityChecks005 {
         g.ui.console.core.set("ai_disabled", "1");
         float[] at = clearSpot(dark.world.DevCity.spawnX, dark.world.DevCity.spawnZ, 12, 9);
         java.util.List<Npc> row = new java.util.ArrayList<>();
-        var kinds = new dark.ai.People.Kind[]{dark.ai.People.Kind.POLICE, dark.ai.People.Kind.SWAT, dark.ai.People.Kind.CIVILIAN, dark.ai.People.Kind.TOURIST, dark.ai.People.Kind.VAGRANT, dark.ai.People.Kind.MUGGER};
+        var kinds = new dark.ai.People.Kind[]{dark.ai.People.Kind.POLICE, dark.ai.People.Kind.SWAT, dark.ai.People.Kind.CIVILIAN, dark.ai.People.Kind.TOURIST, dark.ai.People.Kind.VAGRANT, dark.ai.People.Kind.MUGGER, dark.ai.People.Kind.MAFIA, dark.ai.People.Kind.DEMONIOS, dark.ai.People.Kind.KINFOLK};
         for (int i = 0; i < kinds.length; i++) { Npc n = dark.ai.People.make(g, kinds[i], at[0] + (kinds.length - 1 - i) * 1.6f, at[1], 0); n.yaw = 0; row.add(n); }
         t.at(at[0] + 4, DevCity.FLOOR, at[1] - 14, 0);
         for (int f = 0; f < 3; f++) {

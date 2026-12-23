@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * (0.5.1, gamefixes: systems interconnected - death, the household and the day) A death felt by those who lived and
+ * A death felt by those who lived and
  * worked with the dead. When a townsperson dies, the people who shared their home (the census's) and their place of
  * work learn of it as they would: seeing it happen or the body lie there, the body being found, or - at the latest - by
  * the next morning, when they are missed. Each then carries the loss as a memory ("LOSS", kept with the save): for a
@@ -88,21 +88,7 @@ public final class Grief {
         return best;
     }
 
-    /** The loss a person has yet to pay their respects to at the grave (their household's), or null. */
-    static Memory unvisited(Rpg g, Npc n) {
-        for (Memory k : n.memories) if (k.kind.equals("LOSS") && !k.reported && k.confidence >= 1 && g.state.minutes - k.minutes < FELT) return k;
-        return null;
-    }
 
-    /** Whose loss weighs on them most now (for what they say), or null. */
-    public static String mourned(Rpg g, Npc n) {
-        Memory best = null; float bl = 0;
-        for (Memory k : n.memories) {
-            if (!k.kind.equals("LOSS") || g.state.minutes - k.minutes > FELT) continue;
-            if (k.confidence > bl) { bl = k.confidence; best = k; }
-        }
-        return best == null ? null : g.nameOf(best.subject);
-    }
 
     /** Whether a death is known about: somebody found the body (a memory of the killing, its victim this one), or it has been taken up and buried. */
     private boolean found(Npc dead) {

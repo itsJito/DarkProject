@@ -67,6 +67,7 @@ public final class MotionQa {
     }
 
     /** One figure being recorded. */
+    private static final int[] LIMB = {RD_L_WRIST, RD_R_WRIST, RD_L_ANKLE, RD_R_ANKLE}, JOINT_ABOVE = {RD_L_ELBOW, RD_R_ELBOW, RD_L_KNEE, RD_R_KNEE};
     public final class Track {
         final String name; final Actor a; final Limits lim;
         final List<float[]> pts = new ArrayList<>(); final List<Double> at = new ArrayList<>(); final List<float[]> body = new ArrayList<>();
@@ -74,20 +75,48 @@ public final class MotionQa {
         Track(String name, Actor a, Limits lim) { this.name = name; this.a = a; this.lim = lim; }
         boolean physics;
         /** Ground-contact checks sample the physics body, even when the standing rig isn't drawn. */
+        /** What each hand and foot was inside of, there and then. Asked afterwards, a door that's shut since says they were in it. */
+        final List<int[]> in = new ArrayList<>();
+        private boolean throughLeaf(float[] p, int from, int to, int x, int z) {
+            float dx = p[to * 3] - p[from * 3], dy = p[to * 3 + 1] - p[from * 3 + 1], dz = p[to * 3 + 2] - p[from * 3 + 2], l = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (l < 1e-4f) return false;
+            boolean hung = false;
+            for (var d : g.objects.doors()) {
+                boolean here = false; for (int[] c : d.cells) here |= c[0] == x && c[1] == z;
+                if (!here || d.removed || d.leafCount() == 0) continue;
+                hung = true; var hit = new rpg.world.Voxels.Hit();
+                d.ray(hit, p[from * 3], p[from * 3 + 1], p[from * 3 + 2], dx / l, dy / l, dz / l, l);
+                if (hit.hit) return true;
+            }
+            return !hung;
+        }
+        private int[] walled(float[] p) {
+            int[] r = new int[LIMB.length];
+            for (int k = 0; k < LIMB.length; k++) {
+                int j = LIMB[k]; if (Float.isNaN(p[j * 3])) continue;
+                int x = (int) Math.floor(p[j * 3]), y = (int) Math.floor(p[j * 3 + 1] + (k > 1 ? 0.04f : 0)), z = (int) Math.floor(p[j * 3 + 2]);
+                if (!g.vox.solid(x, y, z)) continue;
+                int block = g.vox.block(x, y, z);
+                // a door's a plank at the back of its hole, not a metre of oak. only counts if the arm's gone through the plank
+                if ((block == rpg.world.Blocks.DOOR || block == rpg.world.Blocks.LOCKED_DOOR) && !throughLeaf(p, JOINT_ABOVE[k], j, x, z)) continue;
+                r[k] = block;
+            }
+            return r;
+        }
         void sample() {
             if (physics && a.ragdoll != 0 && g.lastBodies != null) {
                 var rd = g.lastBodies.ragdoll(a.ragdoll);
                 if (rd == null) return;
-                pts.add(Arrays.copyOf(rd.p, rd.p.length));
+                pts.add(Arrays.copyOf(rd.p, rd.p.length)); in.add(walled(rd.p));
                 at.add(g.time);
-                body.add(new float[]{a.yaw, a.proneTilt});
+                body.add(new float[]{a.yaw, a.proneTilt, a.x, a.y, a.z});
                 return;
             }
             if (a.posePts == null || a.poseAt == lastPose || a.ragdoll != 0) return;
             lastPose = a.poseAt;
-            pts.add(Arrays.copyOf(a.posePts, a.posePts.length));
+            pts.add(Arrays.copyOf(a.posePts, a.posePts.length)); in.add(walled(a.posePts));
             at.add(g.time);
-            body.add(new float[]{a.yaw, a.proneTilt});
+            body.add(new float[]{a.yaw, a.proneTilt, a.x, a.y, a.z});
         }
         /** Stops recording and scores what was recorded against the limits. */
         public Result report() {
@@ -105,6 +134,7 @@ public final class MotionQa {
                 float[] s = l.clone(); Arrays.sort(s); usual[b] = s[n / 2];
             }
             double travel = 0, span = at.get(n - 1) - at.get(0);
+            int clipFirst = -1, clipLast = -1, clipAt = 0, clipIn = 0, popI = -1, popJ = 0;
             for (int i = 0; i < n; i++) {
                 float[] p = pts.get(i);
                 boolean bad = false;
@@ -116,10 +146,7 @@ public final class MotionQa {
                     if (dev > r.stretch) { r.stretch = dev; r.stretchBone = JOINT[BONES[b][0]] + "-" + JOINT[BONES[b][1]]; }
                 }
                 // a hand or foot inside a solid block (a little in from the joint centre: contact is allowed, burying is not)
-                for (int j : new int[]{RD_L_WRIST, RD_R_WRIST, RD_L_ANKLE, RD_R_ANKLE}) {
-                    float x = p[j * 3], y = p[j * 3 + 1] + (j == RD_L_ANKLE || j == RD_R_ANKLE ? 0.04f : 0), z = p[j * 3 + 2];
-                    if (g.vox.solid((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z))) { r.clip++; r.clipJoint = JOINT[j]; break; }
-                }
+                for (int k = 0; k < LIMB.length; k++) if (in.get(i)[k] != 0) { int j = LIMB[k]; r.clip++; r.clipJoint = JOINT[j]; clipLast = i; if (clipFirst < 0) clipFirst = i; clipAt = j; clipIn = in.get(i)[k]; break; }
                 // a bent knee pointing backwards, upright
                 float yaw = body.get(i)[0], tilt = body.get(i)[1];
                 if (tilt < 0.3f) {
@@ -152,7 +179,7 @@ public final class MotionQa {
                         }
                         acc = (float) Math.sqrt(acc);
                         framePeak = Math.max(framePeak, acc);
-                        if (acc > r.pop) { r.pop = acc; r.popJoint = JOINT[j]; r.popAt = at.get(i) - at.get(0); }
+                        if (acc > r.pop) { r.pop = acc; r.popJoint = JOINT[j]; r.popAt = at.get(i) - at.get(0); popI = i; popJ = j; }
                     }
                     if (at.get(i)-at.get(0)<=.6) r.startupPeak=Math.max(r.startupPeak,framePeak);
                     if (framePeak > lim.pop) r.pops++;
@@ -168,6 +195,7 @@ public final class MotionQa {
                 }
             }
             r.life = span > 0 ? (float) (travel / (RD_PARTICLES - 1) / span) : 0;
+            if (name.startsWith("walk ")) System.out.printf("    (motion) %s: standing knee bent %.0f degrees%n", name, standingKnee(pts.subList(0, Math.min(n, 150))));
             if(name.startsWith("walk ") && (n<120 || r.gaps>0))
                 r.faults.add("incomplete locomotion capture: "+n+" frames, "+r.gaps+" gaps");
             if (r.nan > 0) r.faults.add("nan");
@@ -179,6 +207,15 @@ public final class MotionQa {
             if (r.life < lim.minLife) r.faults.add(String.format("stiff (life %.2f < %.2f)", r.life, lim.minLife));
             if (r.life > lim.maxLife) r.faults.add(String.format("jittery (life %.2f > %.2f)", r.life, lim.maxLife));
             log(r);
+            // where exactly, or it's guesswork
+            if (r.clip > n * lim.clipFrac) for (int i : new int[]{clipFirst, (clipFirst + clipLast) / 2}) {
+                float[] p = pts.get(i), at3 = body.get(i);
+                System.out.printf("    (where) %s clips at +%.2f s: %.2f,%.2f,%.2f body %.2f,%.2f,%.2f yaw %.2f in block %d%n", JOINT[clipAt], at.get(i) - at.get(0), p[clipAt * 3], p[clipAt * 3 + 1], p[clipAt * 3 + 2], at3[2], at3[3], at3[4], at3[0], clipIn);
+            }
+            if (r.pop > lim.pop) for (int i = Math.max(1, popI - 4); i <= Math.min(n - 1, popI + 2); i++) {
+                float[] p = pts.get(i), b1 = body.get(i), b0 = body.get(i - 1); double d = Math.max(1e-4, at.get(i) - at.get(i - 1));
+                System.out.printf("    (where) %s%s %.3f,%.3f,%.3f body %.2f,%.2f,%.2f at %.2f m/s yaw %.2f%n", i == popI ? "pop " : "", JOINT[popJ], p[popJ * 3] - p[RD_PELVIS * 3], p[popJ * 3 + 1] - p[RD_PELVIS * 3 + 1], p[popJ * 3 + 2] - p[RD_PELVIS * 3 + 2], b1[2], b1[3], b1[4], Math.hypot(b1[2] - b0[2], b1[4] - b0[4]) / d, b1[0]);
+            }
             return r;
         }
     }
@@ -209,6 +246,19 @@ public final class MotionQa {
         catch (java.io.IOException e) { System.out.println("    (motion) table not written: " + e.getMessage()); }
     }
 
+    /** How bent the standing leg is as the body passes over it, in degrees: the middle value over a walk. A person's is 10 to 20. */
+    static float standingKnee(List<float[]> pts) {
+        List<Float> bends = new ArrayList<>();
+        for (float[] p : pts) {
+            boolean left = p[RD_L_ANKLE * 3 + 1] < p[RD_R_ANKLE * 3 + 1];
+            int hip = left ? RD_L_HIP : RD_R_HIP, knee = left ? RD_L_KNEE : RD_R_KNEE, ankle = left ? RD_L_ANKLE : RD_R_ANKLE;
+            if (Math.hypot(p[hip * 3] - p[ankle * 3], p[hip * 3 + 2] - p[ankle * 3 + 2]) > 0.08) continue;   // not over it yet
+            float a = dist(p, hip, knee), b = dist(p, knee, ankle), c = dist(p, hip, ankle);
+            bends.add(180 - (float) Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - c * c) / (2 * a * b))))));
+        }
+        java.util.Collections.sort(bends);
+        return bends.isEmpty() ? Float.NaN : bends.get(bends.size() / 2);
+    }
     static float dist(float[] p, int a, int b) {
         float x = p[a * 3] - p[b * 3], y = p[a * 3 + 1] - p[b * 3 + 1], z = p[a * 3 + 2] - p[b * 3 + 2];
         return (float) Math.sqrt(x * x + y * y + z * z);

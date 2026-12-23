@@ -581,6 +581,7 @@ public final class Security {
         if (b.hasAlarm && !b.alarmOn) set(staff, b, "alarm", true);
         if (b.hasCctv && !b.cctvOn) set(staff, b, "cctv", true);
         for (rpg.objects.Door d : b.forced) if (!d.removed && !d.open && d.lockLevel > 0) d.locked = true;
+        if (city.roles.tight(staff.id)) { g.ai.say(staff, "Somebody talked. When I find out who..."); b.whileDown.clear(); b.tamperIncident = 0; b.tampered = false; staff.duty = null; return; }
         g.ai.say(staff, b.whileDown.isEmpty() ? "Somebody's been at the alarm panel. I'm calling it in." : "Somebody switched the alarm off and robbed us. I'm calling the police.");
         List<Long> report = new ArrayList<>(b.whileDown);
         if (b.tamperIncident != 0 && !report.contains(b.tamperIncident)) report.add(0, b.tamperIncident);
@@ -649,16 +650,16 @@ public final class Security {
         @Override public List<Option> options(Rpg g, Actor a, Furniture f) {
             boolean broken = g.wreckage != null && g.wreckage.damaged(f);
             return switch (kind) {
-                case "panel" -> List.of(Option.when(!broken, "security", "Use " + f.name.toLowerCase(), 9, "The panel is smashed.", g.cfg.interactRange));
-                case "recorder" -> List.of(Option.when(!broken, "footage", "Review footage", 9, "The computer is smashed.", g.cfg.interactRange));
+                case "panel" -> List.of(Option.when(!broken, "security", "Use", 9, "The panel is smashed.", g.cfg.interactRange));
+                case "recorder" -> List.of(Option.when(!broken, "footage", "Review", 9, "The computer is smashed.", g.cfg.interactRange));
                 default -> List.of();
             };
         }
         @Override public Result perform(Rpg g, Actor a, Furniture f, String action, long req) {
             if (a != g.player || g.ui == null) return null;
             switch (action) {
-                case "security" -> { g.ui.openScreen(new dark.ui.SecurityScreens.Panel(g, b)); return Result.ok("panel"); }
-                case "footage" -> { g.ui.openScreen(new dark.ui.SecurityScreens.Recorder(g, b)); return Result.ok("recorder"); }
+                case "security" -> { city.smart.work(f, () -> g.ui.openScreen(new dark.ui.SecurityScreens.Panel(g, b))); return Result.ok("panel"); }
+                case "footage" -> { city.smart.work(f, () -> g.ui.openScreen(new dark.ui.SecurityScreens.Recorder(g, b))); return Result.ok("recorder"); }
                 default -> { return null; }
             }
         }

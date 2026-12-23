@@ -3,7 +3,7 @@ package rpg.render;
 import rpg.world.Farming;
 
 /**
- * (0.3.2) What grows in the kitchen gardens, drawn: each plot a raised ridge of turned earth, and on it the crop at its
+ * What grows in the kitchen gardens, drawn: each plot a raised ridge of turned earth, and on it the crop at its
  * stage - carrots in a double row of feathery tops that thicken as they grow (their orange shoulders showing at the soil
  * when ripe, a tall white umbel when they bolt), a cabbage that spreads its outer leaves and then folds a pale head inside
  * them (a yellow-flowered stalk when it bolts). One mesh a garden, rebuilt when any plot in it changes stage.
@@ -11,7 +11,7 @@ import rpg.world.Farming;
 final class FarmModels {
     private FarmModels() {}
 
-    /** (0.3.5) The vertex alpha that keeps a part still (model.vert's rigid marker), and the flag on a stiff plant's root. */
+    /** The vertex alpha that keeps a part still (model.vert's rigid marker), and the flag on a stiff plant's root. */
     static final float RIGID = 65538, STIFF = 131072;
     /** The garden being built's corner: its mesh is local to it, drawn there (see {@link #origin}). */
     private static float ox, oz;
@@ -19,7 +19,7 @@ final class FarmModels {
     /** Where a garden's mesh is drawn from: its corner on the ground. */
     static float[] origin(int field) { var f = Farming.FIELDS[field]; return new float[]{f.x0(), f.y(), f.z0()}; }
 
-    /** (0.3.5) The parts added next bend in the wind and under a body from this root as one stiff plant. */
+    /** The parts added next bend in the wind and under a body from this root as one stiff plant. */
     private static void root(Meshes.Boxes b, float x, float z) {
         b.alpha = STIFF + 2 + Math.clamp(Math.round((x - ox) * 16), 0, 255) + 256 * Math.clamp(Math.round((z - oz) * 16), 0, 255);
     }
@@ -62,7 +62,7 @@ final class FarmModels {
     }
 
     /**
-     * (0.3.4) Barley: a close stand of thin stalks, green and short to start, tall and gold when ripe, each ripe stalk
+     * Barley: a close stand of thin stalks, green and short to start, tall and gold when ripe, each ripe stalk
      * nodding under a bearded ear; gone to seed, grey-gold and leaning over.
      */
     private static void barley(Meshes.Boxes b, float cx, float y, float cz, int stage, long h) {
@@ -85,7 +85,7 @@ final class FarmModels {
     }
 
     /**
-     * (0.3.4) Hops: a bine climbing a pole set in the plot - leaves up it as it grows, and hung with pale green cones when
+     * Hops: a bine climbing a pole set in the plot - leaves up it as it grows, and hung with pale green cones when
      * ripe; gone to seed, the cones brown and the leaves yellowing.
      */
     private static void hops(Meshes.Boxes b, float cx, float y, float cz, int stage, long h) {
@@ -109,7 +109,7 @@ final class FarmModels {
     private static float jit(long h, int k) { return (((h >>> (k * 5)) & 31) / 31f - 0.5f); }
 
     /**
-     * (0.3.7) Potatoes: two low, broad mounds of dark leaf earthed up along the ridge, small white flowers over them
+     * Potatoes: two low, broad mounds of dark leaf earthed up along the ridge, small white flowers over them
      * when the crop below is ready; gone over, the haulm yellow and fallen.
      */
     private static void potato(Meshes.Boxes b, float cx, float y, float cz, int stage, long h) {
@@ -127,7 +127,7 @@ final class FarmModels {
     }
 
     /**
-     * (0.3.7) Onions: a row of thin hollow leaves standing straight up, the bulb swelling out of the soil at their foot
+     * Onions: a row of thin hollow leaves standing straight up, the bulb swelling out of the soil at their foot
      * as they grow - gold-brown when ready, the tops beginning to fall; gone to seed, a tall stalk under a pale globe.
      */
     private static void onion(Meshes.Boxes b, float cx, float y, float cz, int stage, long h) {
@@ -145,7 +145,7 @@ final class FarmModels {
     }
 
     /**
-     * (0.3.7) Tomatoes: a bushy vine tied up a stake, the trusses green and then red down its length; gone over, the
+     * Tomatoes: a bushy vine tied up a stake, the trusses green and then red down its length; gone over, the
      * leaf yellowed and the last fruit dark on it.
      */
     private static void tomato(Meshes.Boxes b, float cx, float y, float cz, int stage, long h) {
@@ -168,7 +168,7 @@ final class FarmModels {
     }
 
     /**
-     * (0.3.7) Sweetcorn: four tall stalks to a plot with long arching leaves, a tassel at each top and, when ripe, a
+     * Sweetcorn: four tall stalks to a plot with long arching leaves, a tassel at each top and, when ripe, a
      * fat cob in its husk halfway up; gone over, straw-coloured and rattling.
      */
     private static void sweetcorn(Meshes.Boxes b, float cx, float y, float cz, int stage, long h) {
@@ -192,7 +192,7 @@ final class FarmModels {
     }
 
     /**
-     * (0.3.5) Cotton: two bushy plants to a plot, branching and leafy, green buds as they grow, then the bolls split open
+     * Cotton: two bushy plants to a plot, branching and leafy, green buds as they grow, then the bolls split open
      * white; gone over, the leaves brown and the bolls straggling.
      */
     private static void cotton(Meshes.Boxes b, float cx, float y, float cz, int stage, long h) {

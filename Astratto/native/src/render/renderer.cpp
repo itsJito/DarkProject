@@ -165,6 +165,8 @@ Renderer::~Renderer() {
     for (auto& kv : meshes_) { g_.DeleteBuffers(1, &kv.second.vbo); g_.DeleteVertexArrays(1, &kv.second.vao); }
     for (auto& gm : graveyard_) { g_.DeleteBuffers(1, &gm.second.vbo); g_.DeleteVertexArrays(1, &gm.second.vao); }
     for (auto& kv : layerMeshes_) freeLayer(kv.second);
+    for (auto& kv : surfaces_) freeLayer(kv.second.gpu);
+    surfaceG_.destroy(g_); surfaceS_.destroy(g_); surfaceWater_.destroy(g_);
     if (decalVbo_) g_.DeleteBuffers(1, &decalVbo_);
     if (decalVao_) g_.DeleteVertexArrays(1, &decalVao_);
     Program* all[] = {&gWorld_, &gModel_, &sWorld_, &sModel_, &lighting_, &cull_, &gtao_, &aoBlur_, &ssr_, &vol_, &fogApply_, &fWorld_, &fModel_,
@@ -537,6 +539,8 @@ int32_t Renderer::release(uint32_t kind, uint32_t id) {
         return ASTRATTO_OK;
     }
     if (kind == ASTRATTO_RES_MESH) {
+        auto surface = surfaces_.find(id);
+        if (surface != surfaces_.end()) { freeLayer(surface->second.gpu); surfaces_.erase(surface); return ASTRATTO_OK; }
         auto lt = layerMeshes_.find(id);
         if (lt != layerMeshes_.end()) { freeLayer(lt->second); layerMeshes_.erase(lt); return ASTRATTO_OK; }   // drawn only inside a frame call: no frame holds it
         auto it = meshes_.find(id);
@@ -1016,6 +1020,13 @@ void Renderer::environment() {
 }
 
 void Renderer::skyUniforms(Program& s) {
+    if (s.loc("uCoastalField") >= 0) {
+        s.i1("uCoastalField", fields_.shore != 0 ? 1 : 0);
+        if (fields_.shore != 0) {
+            s.f4("uField", fields_.field[0], fields_.field[1], fields_.field[2], fields_.field[3]);
+            s.tex("uShoreMap", 15, TEXTURE_2D, textures_.at(fields_.shore).id);
+        }
+    }
     s.f3("uSkyZenith", zenith_[0], zenith_[1], zenith_[2]);
     s.f3("uSkyHorizon", horizon_[0], horizon_[1], horizon_[2]);
     s.f3("uSunDir", sunDir_[0], sunDir_[1], sunDir_[2]);
@@ -1053,6 +1064,9 @@ void Renderer::bankUniforms(Program& s) {
 
 // ------------------------------------------------------------------ the frame
 bool Renderer::parse(const uint8_t* cmds, uint32_t bytes) {
+    fields_ = {};
+    solidSurfaces_.clear();
+    waterSurfaces_.clear();
     lights_.clear(); lightCount_ = 0; lightsSubmitted_ = 0; lightsVisible_ = 0; bodyCount_ = 0; models_.clear(); particles_.clear(); emitters_.clear(); precipLayers_.clear(); quads_.clear(); portraits_.clear();
     hasCamera_ = false; hasClear_ = false; grading_ = Grading();
     doFoliage_ = doProps_ = doDecals_ = false;
@@ -1215,6 +1229,10 @@ bool Renderer::parse(const uint8_t* cmds, uint32_t bytes) {
                 astratto_rcmd_grading c;
                 if (!readRecord(r, head.bytes, c)) { error_ = "short grading record"; return false; }
                 grading_.death = c.death; grading_.hurt = c.hurt; grading_.infection = c.infection; grading_.flash = c.flash; grading_.bile = c.bile;
+                break;
+            }
+            case ASTRATTO_RCMD_SURFACES: {
+                if (!readSurfaces(r, head.bytes)) return false;
                 break;
             }
             case ASTRATTO_RCMD_OCEAN: {
@@ -1587,6 +1605,7 @@ void Renderer::shadowPass(VoxelWorld*) {
         sWorld_.tex("uAtlas", 0, TEXTURE_2D_ARRAY, textures_[atlasTex_].id);
         sWorld_.tex("uLeaves", 5, TEXTURE_2D_ARRAY, leafTex_);
         drawOpaque(sWorld_, lightFrustum, cam_.x, cam_.z, zf + 150, false);
+        if (!solidSurfaces_.empty()) drawSurfaces(surfaceS_, shadowVP_[i], lightFrustum, true, false);
         layersShadow(i);
         // models: the first three cascades are enough for anything that moves
         if (i < 3) {
@@ -1656,6 +1675,7 @@ void Renderer::gbufferPass(VoxelWorld* w) {
     drawTranslucent(gWorld_, frustum_, cam_.x, cam_.z, cam_.viewDistance);
     gWorld_.f1("uAlphaCut", 0.5f);
     // what lies on the world's surfaces and what grows and stands on them, lit with it
+    if (!solidSurfaces_.empty()) drawSurfaces(surfaceG_, pvJ_, frustum_, false, false);
     layersGBuffer();
     g_.Disable(CULL_FACE);
     gModel_.use();
@@ -1730,6 +1750,7 @@ void Renderer::drawModels(Program& s, bool viewmodel, VoxelWorld* w) {
             for (int i = 0; i < count; i++) { const std::string name = "uBenders[" + std::to_string(i) + "]"; const float* b = benders+i*4; s.f4(name.c_str(), b[0],b[1],b[2],b[3]); }
         }
         s.f4("uTint", m.par[0], m.par[1], m.par[2], m.par[3]);
+        s.i1("uTextile", (m.flags & ASTRATTO_MODEL_TEXTILE) != 0 ? 1 : 0);
         s.f1("uEmissive", m.par[4]);
         s.f1("uDissolve", (m.flags & ASTRATTO_MODEL_DISSOLVE) ? 1.0f-m.par[3] : 0.0f);
         s.f1("uFlag", m.par[4] > 0.5f ? 2.0f : (viewmodel ? 1.0f : 0.0f));
@@ -1910,6 +1931,7 @@ void Renderer::lightingPass() {
     s.tex("uVox", 11, TEXTURE_3D, voxTex_);
     s.uiv("uOpaque", opaqueMask_, 8);
     s.mat4("uInvPV", invPVJ_.m);
+    s.mat4("uPV", pvJ_.m);
     s.mat4v("uShadowVP", shadowVPFlat_, 4);
     s.f4("uSplits", splits_[0], splits_[1], splits_[2], splits_[3]);
     s.f4("uCascadeTexel", cascadeTexel_[0], cascadeTexel_[1], cascadeTexel_[2], cascadeTexel_[3]);
@@ -2100,6 +2122,7 @@ void Renderer::forwardPass(VoxelWorld* world) {
     g_.BlendFunc(SRC_ALPHA, ONE_MINUS_SRC_ALPHA);
     g_.Disable(CULL_FACE);
     // glass and water
+    if (!waterSurfaces_.empty()) drawSurfaces(surfaceWater_, pvJ_, frustum_, false, true);
     fWorld_.use();
     fWorld_.mat4("uPV", pvJ_.m);
     fWorld_.f1("uTime", env_.time);

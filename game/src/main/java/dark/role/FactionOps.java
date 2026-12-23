@@ -32,6 +32,8 @@ public final class FactionOps {
     public static final class Control { public String holder; public double since, contested = -1e9; Control(String holder) { this.holder = holder; } }
 
     public static final double CONTROL_COOLDOWN = 3 * 1440, LIVE_LIMIT = 90;
+    /** Days between one turf fight and the next. */
+    public static final int SKIRMISH_DAYS = 3;
     public static final int MAX_MEMBERS = 12, CREW = 3, SKIRMISHES_PER_DAY = 1;
     /** A treasury below this is not spent on supplies (wages and promised money come first). */
     public static final long RESERVE = 500, SUPPLY = 120;
@@ -48,7 +50,7 @@ public final class FactionOps {
     public long recruits, refusals, supplies, skirmishes, controlChanges, deferred;
     /** A skirmish being fought where the player can see it (null when none). */
     public Live live;
-    public static final class Live { public final int district; public final List<Long> crew, opponents; public final double started; public final Map<Long, Boolean> wasAlive = new LinkedHashMap<>();
+    public static final class Live { boolean met; double metAt; float x, z; final Set<Long> ran = new HashSet<>(); public final int district; public final List<Long> crew, opponents; public final double started; public final Map<Long, Boolean> wasAlive = new LinkedHashMap<>();
         Live(int district, List<Long> crew, List<Long> opponents, double started) { this.district = district; this.crew = crew; this.opponents = opponents; this.started = started; } }
 
     public FactionOps(Rpg g, City city) {
@@ -72,12 +74,13 @@ public final class FactionOps {
         if (live != null) { liveStep(); return; }
         long hour = (long) Math.floor(g.state.minutes / 60);
         if (hour == lastHour) return;
-        lastHour = hour;
+        boolean first = lastHour == Long.MIN_VALUE; lastHour = hour;
+        if (first) return;   // give the town an hour before anybody kicks off
         Roles.Org fam = city.roles.orgs.get("mafia");
         if (fam == null) return;
         // (story-protected residents may take part: nothing here kills offscreen, and a live fight's downed go to Recovery)
         // one consequential move an hour for the Family: whichever is open, in this order of need
-        if (!skirmish(fam) && !recruit(fam)) supply(fam);
+        if (!city.contracts.moved(fam.id) && !skirmish(fam) && !recruit(fam)) supply(fam);
         union();
     }
 
@@ -88,6 +91,8 @@ public final class FactionOps {
     }
     /** A member free for a crew: not the leader, not busy, not on the player's errands. */
     boolean free(Roles.Org fam, Npc n) { return n.id != fam.leader && n.duty == null && n.companionOf == 0 && n.fightTarget == 0 && n.id != fam.helper; }
+
+    private int rank(Npc n) { var m = city.roles.record(n.id, Roles.Role.MAFIA); return m == null ? 0 : m.rank; }
 
     boolean recruit(Roles.Org fam) {
         if (members(fam).size() >= MAX_MEMBERS) return false;
@@ -208,11 +213,13 @@ public final class FactionOps {
     /** A skirmish over a district the independents hold, if every precondition and floor allows it. */
     boolean skirmish(Roles.Org fam) {
         double now = g.state.minutes, day = Math.floor(now / 1440);
-        if (skirmishDay == day) return false;
+        if (skirmishDay >= 0 && day - skirmishDay < SKIRMISH_DAYS) return false;
         List<Npc> mem = members(fam);
         if (mem.size() < 3 + CREW - 1) return false;          // the leader and two members are kept whatever happens
         List<Npc> crew = new ArrayList<>();
-        for (Npc n : mem) if (free(fam, n) && crew.size() < CREW) crew.add(n);
+        // soldiers' work, on their own time. The underboss has people for this
+        double h0 = g.state.hourOfDay(); mem.sort(java.util.Comparator.comparingInt(n -> -rank(n)));
+        for (Npc n : mem) if (free(fam, n) && rank(n) <= 1 && (n.routine == null || !n.routine.onShift(h0) && !n.routine.bedtime(h0)) && crew.size() < CREW) crew.add(n);
         if (crew.size() < CREW) return false;
         for (int d = 0; d < control.length; d++) {
             if (!"independent".equals(control[d].holder) || now - control[d].contested < CONTROL_COOLDOWN) continue;
@@ -247,32 +254,66 @@ public final class FactionOps {
         live = new Live(d, c, o, g.time);
         for (Npc n : crew) live.wasAlive.put(n.id, true);
         for (Npc n : opp) live.wasAlive.put(n.id, true);
-        // they square up: each of the crew on an opponent, the opponents on the first of the crew
-        for (int i = 0; i < crew.size(); i++) { g.ai.provoked(crew.get(i), opp.get(i % opp.size())); g.ai.say(crew.get(i), i == 0 ? "This street's ours now." : "You heard him."); }
-        for (Npc n : opp) g.ai.provoked(n, crew.get(0));
+        // they walk over there like anybody else. nothing's said till they're stood in front of them
+        for (Npc n : crew) send(n, opp.get(0));
         record("mafia", "skirmish", Enforcement.districtName(d), "under way");
         g.state.commit("FactionSkirmish", crew.get(0).id, opp.get(0).id, DevCity.CITY, 0, "over " + Enforcement.districtName(d));
     }
     void liveStep() {
         Live l = live;
+        if (!l.met) { approach(l); return; }
+        // somebody legged it: that's the job done. nobody chases a street dealer across town
+        for (long id : l.crew) if (g.actor(id) instanceof Npc n && n.fightTarget != 0 && Math.hypot(n.x - l.x, n.z - l.z) > CHASE) settled(n);
+        for (long id : l.opponents) if (g.actor(id) instanceof Npc n && Math.hypot(n.x - l.x, n.z - l.z) > CHASE) { settled(n); l.ran.add(id); }
         boolean oppStanding = false, crewStanding = false;
-        for (long id : l.opponents) if (g.actor(id) instanceof Npc n && n.alive && !city.recovery.isDowned(n) && n.fearOf == 0) oppStanding = true;
+        for (long id : l.opponents) if (g.actor(id) instanceof Npc n && n.alive && !city.recovery.isDowned(n) && n.fearOf == 0 && !l.ran.contains(id)) oppStanding = true;
         for (long id : l.crew) if (g.actor(id) instanceof Npc n && n.alive && !city.recovery.isDowned(n) && n.fearOf == 0) crewStanding = true;
-        if (oppStanding && crewStanding && g.time - l.started < LIVE_LIMIT) return;
+        if (oppStanding && crewStanding && g.time - l.metAt < LIVE_LIMIT) return;
         // a death in the fight spends the day's one autonomous death
         for (long id : l.wasAlive.keySet()) if (g.actor(id) instanceof Npc n && !n.alive && !city.recovery.isDowned(n)) deathDay = Math.floor(g.state.minutes / 1440);
-        for (long id : l.crew) if (g.actor(id) instanceof Npc n) g.ai.calm(n);
-        for (long id : l.opponents) if (g.actor(id) instanceof Npc n) g.ai.calm(n);
+        for (long id : l.crew) if (g.actor(id) instanceof Npc n) settled(n);
+        for (long id : l.opponents) if (g.actor(id) instanceof Npc n) settled(n);
         boolean won = !oppStanding && crewStanding;
         live = null;
         settle(l.district, won, won ? "the Family drove the independents off" : crewStanding ? "neither side gave ground" : "the independents held");
     }
+    private void send(Npc n, Npc to) {
+        n.duty = new rpg.ai.Duty(rpg.ai.Duty.Kind.EVENT, 0, to.x, to.z, Float.NaN, false, g.time + APPROACH, ERRAND); n.duty.within = 3; n.nextThink = 0;
+    }
+    private static final String ERRAND = "going to have a word";
+    /** How long they'll look for them (s), and how far a fight's allowed to wander from where it kicked off (m). */
+    static final double APPROACH = 240, CHASE = 30;
+    /** On the way over. Nobody home, or a copper stood there, and they go and do something else with their evening. */
+    private void approach(Live l) {
+        Npc first = null, them = null; double bd = 9;
+        for (long a : l.crew) if (g.actor(a) instanceof Npc n && n.alive && !g.law.inCustody(n)) for (long b : l.opponents)
+            if (g.actor(b) instanceof Npc o && o.alive && !city.recovery.isDowned(o) && !g.law.inCustody(o) && n.distTo(o) < bd && g.ai.canSee(n, o)) { bd = n.distTo(o); first = n; them = o; }
+        boolean law = false;
+        if (first != null) for (Npc o : g.npcs) if (o.watch() && o.alive && o.loaded && o.distTo(first) < 28 && g.ai.canSee(o, first)) law = true;
+        if (law || g.time - l.started > APPROACH) {
+            for (long id : l.crew) if (g.actor(id) instanceof Npc n && n.duty != null && ERRAND.equals(n.duty.why)) { n.duty = null; n.nextThink = 0; }
+            live = null; record("mafia", "skirmish", Enforcement.districtName(l.district), law ? "called off: police about" : "called off: nobody there"); return;
+        }
+        if (first == null) {
+            for (long id : l.crew) if (g.actor(id) instanceof Npc n && g.actor(l.opponents.get(0)) instanceof Npc o && n.duty != null && ERRAND.equals(n.duty.why) && Math.hypot(n.duty.x - o.x, n.duty.z - o.z) > 8) send(n, o);
+            return;
+        }
+        l.met = true; l.metAt = g.time; l.x = them.x; l.z = them.z; int k = 0;
+        for (long id : l.crew) if (g.actor(id) instanceof Npc n) {
+            if (n.duty != null && ERRAND.equals(n.duty.why)) n.duty = null;
+            if (n.distTo(them) > 20 || !n.alive) continue;   // turned up late, missed it
+            g.ai.say(n, k++ == 0 ? "This street's ours now." : "You heard him."); g.ai.provoked(n, them);
+        }
+        for (long id : l.opponents) if (g.actor(id) instanceof Npc n && n.alive && n.distTo(first) < 20) g.ai.provoked(n, first);
+    }
+    /** Over, and properly over: no searching, no going back for another one because it still stings. */
+    private void settled(Npc n) { g.ai.calm(n); n.fightTarget = 0; n.hunt = null; n.cs.lastAttacker = 0; n.cs.cancel(); }
     void settle(int d, boolean won, String how) {
         if (won && !"mafia".equals(control[d].holder)) {
             control[d].holder = "mafia"; control[d].since = g.state.minutes; controlChanges++;
             g.state.commit("ControlChanged", 0, 0, DevCity.CITY, 0, Enforcement.districtName(d) + " -> the Family");
             if (city.roles.has(city.me, Roles.Role.MAFIA) || city.roles.has(city.me, Roles.Role.INDEPENDENT_CRIMINAL))
-                city.notices.post("Word on the street: the Family has taken over " + Enforcement.districtName(d) + ".");
+                city.notices.post("Territory: the Family took " + Enforcement.districtName(d));
         }
         record("mafia", "skirmish", Enforcement.districtName(d), how);
     }

@@ -32,6 +32,15 @@ public final class WorldMap {
         return m;
     }
 
-    /** Where a body stands at (x, z) on the open ground: the street floor. */
-    public static float standY(float x, float z) { return Places.FLOOR; }
+    @FunctionalInterface
+    public interface Ground { float height(float x, float z); }
+    private Ground ground;
+
+    /** Optional polygonal ground for a session. It belongs to this map only. */
+    public void ground(Ground surface) { ground = surface; }
+
+    public static float standY(float x, float z) {
+        WorldMap map = active;
+        return map == null || map.ground == null ? Places.FLOOR : map.ground.height(x,z);
+    }
 }

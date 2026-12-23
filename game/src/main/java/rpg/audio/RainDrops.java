@@ -6,7 +6,7 @@ import rpg.Rpg;
 import rpg.world.Blocks;
 
 /**
- * (0.4.8, gamefixes: the rain sounded like a small puddle being filled - simulate the sound of each drop) the drops
+ * the drops
  * that fall near the listener, heard one by one over the rain's wash (WeatherSounds' beds).
  *
  * <p>Every frame the rain over the player sends down its share of drops ({@code audio.json} "weather" "drops": so many a

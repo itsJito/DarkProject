@@ -20,7 +20,7 @@ public final class Profiles {
     private Profiles() {}
 
     public static final int MAX = 5;
-    // (0.5.0) RPG_PROFILES_DIR keeps an automated play run's profiles apart from the player's own
+    // RPG_PROFILES_DIR keeps an automated play run's profiles apart from the player's own
     static Path root = System.getenv("RPG_PROFILES_DIR") != null ? Path.of(System.getenv("RPG_PROFILES_DIR")) : Path.of("saves", "profiles");
 
     /** One profile as the title screen shows it. */
@@ -36,9 +36,9 @@ public final class Profiles {
         private boolean saved;
         /** The game version its save was last written by (blank: before saves carried one). */
         public String version = "";
-        /** (DarkProject) The legal first and last name; {@link #name} is the nickname used in ordinary play. */
+        /** The legal first and last name; {@link #name} is the nickname used in ordinary play. */
         public String first = "", last = "";
-        /** (DarkProject) The walk chosen at creation (a Gait.Style name). */
+        /** The walk chosen at creation (a Gait.Style name). */
         public String walk = "CIVILIAN";
         Profile(int slot) { this.slot = slot; }
         public Path save() { return dir(slot).resolve("save.json"); }
@@ -76,7 +76,7 @@ public final class Profiles {
             p.version = Json.str(m, "version", "");
             p.first = Json.str(m, "first", ""); p.last = Json.str(m, "last", "");
             p.walk = Json.str(m, "walk", "CIVILIAN");
-            // (0.4.2, gamefixes: characters made in 0.4 showed as made in an earlier version) a profile written before its
+            // a profile written before its
             // first save carries no version; its save's own stamp says which version wrote it, never the unstamped default
             if (p.version.isBlank() && p.saved) p.version = savedBy(p.save());
             return p;
@@ -105,7 +105,7 @@ public final class Profiles {
             Profile p = new Profile(s);
             p.name = name; p.look = look.copy(); p.created = p.lastPlayed = System.currentTimeMillis();
             p.populationSeed=java.util.concurrent.ThreadLocalRandom.current().nextLong(1,1L<<32);
-            p.version = Main.VERSION;   // (0.4.2) a new character is of the version that made it
+            p.version = Main.VERSION;   // a new character is of the version that made it
             write(p);
             return p;
         }

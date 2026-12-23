@@ -64,12 +64,6 @@ public final class Command {
         }
         return best;
     }
-    /** Whether a senior force is on scene within this distance of a point (the junior ones defer to it). */
-    public static boolean seniorPresent(Rpg g, Npc n, float x, float z, float within) {
-        int mine = rank(g, n);
-        for (Npc o : g.npcs) if (o != n && o.alive && o.loaded && rank(g, o) > mine && o.distTo(x, z) < within) return true;
-        return false;
-    }
     /** The force a team works as: its senior member's (a mixed stack follows the senior force's doctrine). */
     public static Force of(Rpg g, List<Long> team) {
         Force best = null;

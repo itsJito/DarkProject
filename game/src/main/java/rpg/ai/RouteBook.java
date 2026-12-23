@@ -17,7 +17,7 @@ public final class RouteBook {
     public float penalty(float x,float y,float z,double now){float value=0;for(var r:routes)if(r.failures>0 && r.avoidUntil>now && Math.abs(y-r.blockedY)<2 && Math.hypot(x-r.blockedX,z-r.blockedZ)<4)value+=12*r.failures;return Math.min(80,value);}
     public void seed(Npc n,rpg.Rpg g){
         seed(n);if(landmarks.size()>2)return;
-        // the store nearest home, and the city's exits (a lawman or a contact knows every one; anyone else the nearest)
+        // the store nearest home, and the city's exits (a officer or a contact knows every one; anyone else the nearest)
         dark.world.DevCity.Place store=null;double sd=Double.MAX_VALUE;
         for(var p:dark.world.DevCity.of(dark.world.DevCity.Use.STORE)){double d=Math.hypot(p.cx()-n.homeX,p.cz()-n.homeZ);if(d<sd){sd=d;store=p;}}
         if(store!=null)landmarks.add(new Landmark("store",store.cx(),store.cz()));
@@ -34,8 +34,6 @@ public final class RouteBook {
     public void seed(Npc n){if(landmarks.isEmpty()){landmarks.add(new Landmark("home",n.homeX,n.homeZ));landmarks.add(new Landmark("work",n.postX,n.postZ));}}
     private Route find(float sx,float sz,float x,float z){for(var route:routes)if(Math.hypot(route.sx-sx,route.sz-sz)<5 && Math.hypot(route.x-x,route.z-z)<1)return route;return null;}
     private Route find(float sx,float sy,float sz,float x,float y,float z){for(var r:routes)if(Math.hypot(r.sx-sx,r.sz-sz)<5 && Math.hypot(r.x-x,r.z-z)<1 && Math.abs(r.sy-sy)<1 && Math.abs(r.y-y)<1)return r;return null;}
-    public double avoiding(float x,float z,double now){double until=0;for(var route:routes)if(Math.hypot(route.x-x,route.z-z)<3)until=Math.max(until,route.avoidUntil);return Math.max(now,until);}
-    public int[] recall(Npc n,float x,float z,Voxels vox,double now,java.util.function.Predicate<rpg.objects.Door> doors){return recall(n,x,rpg.world.Ground.at(x, z),z,vox,now,doors);}
     public int[] recall(Npc n,float x,float y,float z,Voxels vox,double now,java.util.function.Predicate<rpg.objects.Door> doors){
         var route=find(n.x,n.y,n.z,x,y,z);if(route==null || Math.abs(route.sy-n.y)>1.2 || Math.abs(route.y-y)>.5 || route.confidence*(float)Math.exp(-Math.max(0,now-route.lastUsed)/7200)<.35f || route.avoidUntil>now)return null;
         for(var entry:route.versions.entrySet())if(vox.chunkVersion((int)(entry.getKey()>>32)*16,(int)(long)entry.getKey()*16)!=entry.getValue())return null;
@@ -47,7 +45,6 @@ public final class RouteBook {
         else if(!vox.navigation.validLeg(px,py,pz,x,y,z,doors))return null;
         route.lastUsed=now;return result;
     }
-    public void begin(Npc n,float x,float z,int[] plan,double now){begin(n,x,rpg.world.Ground.at(x, z),z,plan,now);}
     public void begin(Npc n,float x,float y,float z,int[] plan,double now){
         travelling=find(n.x,n.y,n.z,x,y,z);
         if(travelling==null){travelling=new Route();travelling.sx=n.x;travelling.sz=n.z;travelling.x=x;travelling.z=z;routes.add(travelling);if(routes.size()>32)routes.remove(0);}
@@ -79,6 +76,5 @@ public final class RouteBook {
             var copy=new Route();copy.sy=source.sy;copy.y=source.y;copy.sx=source.sx;copy.sz=source.sz;copy.x=source.x;copy.z=source.z;copy.cost=source.cost;copy.confidence=source.confidence*.65f;copy.lastUsed=now;copy.points=Arrays.stream(source.points).map(float[]::clone).toArray(float[][]::new);other.routes.add(copy);count++;if(other.routes.size()>32)other.routes.remove(0);
         }return count;
     }
-    public List<Object> save(double now){List<Object> out=new ArrayList<>();for(var route:routes){var row=new HashMap<String,Object>();row.put("sy",route.sy);row.put("y",route.y);row.put("blocked",List.of(route.blockedX,route.blockedY,route.blockedZ));row.put("sx",route.sx);row.put("sz",route.sz);row.put("x",route.x);row.put("z",route.z);row.put("cost",route.cost);row.put("confidence",route.confidence);row.put("age",Math.max(0,now-route.lastUsed));row.put("avoid",Math.max(0,route.avoidUntil-now));row.put("failures",route.failures);row.put("points",Arrays.stream(route.points).map(p->p.length>2?List.of(p[0],p[1],p[2]):List.of(p[0],p[1])).toList());out.add(row);}return out;}
     @SuppressWarnings("unchecked") public void load(List<Object> rows,double now){routes.clear();travelling=null;for(Object value:rows){if(routes.size()>=32)break;var row=(Map<String,Object>)value;var route=new Route();route.sy=(float)Json.num(row,"sy",rpg.world.Places.FLOOR);route.y=(float)Json.num(row,"y",rpg.world.Places.FLOOR);var blocked=Json.list(row,"blocked");if(blocked.size()==3){route.blockedX=((Number)blocked.get(0)).floatValue();route.blockedY=((Number)blocked.get(1)).floatValue();route.blockedZ=((Number)blocked.get(2)).floatValue();}route.sx=(float)Json.num(row,"sx",0);route.sz=(float)Json.num(row,"sz",0);route.x=(float)Json.num(row,"x",0);route.z=(float)Json.num(row,"z",0);route.cost=(float)Json.num(row,"cost",0);route.confidence=Math.max(0,Math.min(1,(float)Json.num(row,"confidence",0)));route.lastUsed=now-Json.num(row,"age",0);route.avoidUntil=now+Json.num(row,"avoid",0);route.failures=Json.integer(row,"failures",0);var points=Json.list(row,"points");route.points=new float[Math.min(512,points.size())][];for(int i=0;i<route.points.length;i++){var point=(List<Number>)points.get(i);route.points[i]=point.size()>2?new float[]{point.get(0).floatValue(),point.get(1).floatValue(),point.get(2).floatValue()}:new float[]{point.get(0).floatValue(),point.get(1).floatValue()};}routes.add(route);}}
 }

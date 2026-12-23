@@ -11,7 +11,7 @@ import rpg.world.Places;
  * and how close it came:
  * <ul>
  * <li>the police warn, then keeps an eye on the player, and after a third display gives a last warning in person;</li>
- * <li>an officer or a hunter is unimpressed and says so; a priest or healer asks for peace; a scholar wants to see more
+ * <li>an officer or a hunter is unimpressed and says so; a priest or medic asks for peace; a scholar wants to see more
  *     of the fire;</li>
  * <li>a thief or a fence wants none of it and slips off;</li>
  * <li>a brute or a bandit takes a blade swung within reach as a challenge;</li>
@@ -94,13 +94,13 @@ public final class Arms {
         boolean quiet = g.time - n.armsSaidAt < 6;
         String word;
         switch (n.role) {
-            case GUARD, LAWMAN -> {
+            case GUARD, OFFICER -> {
                 if (!town || !n.homeJurisdiction.equals(Places.jurisdiction(p.x, p.z))) return false;
                 n.watchTarget = p.id; n.watchUntil = g.time + (times >= 3 ? 40 : 20); n.nextThink = 0;
                 word = times >= 3 ? "Last warning. Put it away, or you're spending the night in a cell."
                         : kind == Kind.SHOT ? "Who's shooting out here?" : "Put that away before somebody gets hurt.";
             }
-            case HEALER -> word = "Easy. Nobody needs to get hurt here.";
+            case MEDIC -> word = "Easy. Nobody needs to get hurt here.";
             case MUGGER -> {
                 if (kind == Kind.SWING && d < 5 && seen) { n.fightTarget = p.id; n.goal = Brain.Goal.FIGHT; n.nextThink = 0; word = "You want a fight? You've got one."; }
                 else word = times >= 2 ? "Keep waving that about." : "Cute. Real cute.";
@@ -129,10 +129,10 @@ public final class Arms {
         boolean quiet = g.time - n.armsSaidAt < 8;
         String word;
         switch (n.role) {
-            case GUARD, LAWMAN -> { return false; }   // the city's police answer it themselves (dark.law.ArmsWatch)
-            case HEALER -> word = pick(n, "Hey - put that away. Nobody needs to get hurt.", "Whoa. I'm just here to help people. Put it away.");
+            case GUARD, OFFICER -> { return false; }   // the city's police answer it themselves (dark.law.ArmsWatch)
+            case MEDIC -> word = pick(n, "Hey - put that away. Nobody needs to get hurt.", "Whoa. I'm just here to help people. Put it away.");
             case MUGGER -> word = d < 5 ? "Going to use that, or just wave it about?" : null;
-            // (0.5.2) someone the player employs knows their boss is armed: they ask, they do not hide
+            // someone the player employs knows their boss is armed: they ask, they do not hide
             default -> {
                 if (n.employer != null && p == g.player) { n.wantYaw = (float) Math.atan2(-(p.x - n.x), -(p.z - n.z)); word = pick(n, "Expecting trouble?", "Something going on, boss?", "Say the word if you need a hand."); break; }
                 if (d < 3) { n.fearOf = p.id; n.fearX = p.x; n.fearZ = p.z; n.fearSeenAt = g.time - 9; n.hideSet = false; n.nextThink = 0; }

@@ -22,15 +22,15 @@ import rpg.skill.Skill;
  */
 public final class Animal extends Actor implements Interactable {
     public enum Goal { IDLE, GRAZE, DRINK, REST, WANDER, FOLLOW, ALERT, WARN, FLEE, DEFEND, HUNT, FEED, MATE, NEST, SEEK, PLAY, GROOM, STAY,
-        /** (0.5.0) going to fetch a thing off the ground for its keeper (gx, gz). */
+        /** going to fetch a thing off the ground for its keeper (gx, gz). */
         FETCH,
-        /** (0.5.1) out of the storm: under cover near by (coverX, coverZ), else bunched with the rest, rump to the wind. */
+        /** out of the storm: under cover near by (coverX, coverZ), else bunched with the rest, rump to the wind. */
         SHELTER,
-        /** (0.5.1) bolting from a lightning strike close by (away from boltX, boltZ until boltUntil). */
+        /** bolting from a lightning strike close by (away from boltX, boltZ until boltUntil). */
         BOLT }
 
     public final Species species;
-    /** (0.4.8) When its next hoof print falls, and which side. */
+    /** When its next hoof print falls, and which side. */
     public double nextPrint;
     public float printSide = 1;
     public long trappedBy;
@@ -46,7 +46,7 @@ public final class Animal extends Actor implements Interactable {
     public int variant;
     /** Needs, 0 (met) .. 1 (pressing), and fear (0 calm .. 1 panic). */
     public float hunger, thirst, fatigue, fear;
-    /** (0.3.5) How far a duck afloat is tipped up to feed (0 .. 1), eased (drawn only). */
+    /** How far a duck afloat is tipped up to feed (0 .. 1), eased (drawn only). */
     public float dabble;
     /** What it is doing, since when, why; who it is dealing with (a threat, its prey, its mate, the one it follows). */
     public Goal goal = Goal.IDLE;
@@ -68,7 +68,7 @@ public final class Animal extends Actor implements Interactable {
     public double lastBite = -99, nextVoice, lastEgg = -1e9;
     /** Game minutes when it was last milked: a cow gives a bucket and then needs a few hours to fill again. */
     public double lastMilked = -1e9;
-    /** (0.3.5, gamefixes: the textile industry) when a sheep was last shorn (its fleece grows back over a few days). */
+    /** when a sheep was last shorn (its fleece grows back over a few days). */
     public double lastShorn = -1e9;
     public double careAgain, sniffUntil;
     /**
@@ -81,12 +81,18 @@ public final class Animal extends Actor implements Interactable {
     /** The route last asked of the engine. */
     float rx, rz;
     boolean routed;
-    /** (0.4.2, aggressive optimization) a goal its routes could not reach (searched to the cap): left alone until then. */
+    /** a goal its routes could not reach (searched to the cap): left alone until then. */
     float giveUpX = Float.NaN, giveUpZ;
     double giveUpUntil;
     int cappedRoutes, lastRepaths;
     /** Carcass: how long scavengers have eaten at it (game minutes). */
     /** When each person last petted it (a bond grows from a pattern, not from clicking). */
+    public transient double lastPet=-99,lastScold=-99;
+    public boolean companionSpecies() { return species==Species.DOG || species==Species.CAT; }
+    public boolean approachable() {
+        return companionSpecies() && alive && loaded && !working && !puppet && rider==0
+                && goal!=Goal.FLEE && goal!=Goal.WARN && goal!=Goal.DEFEND && goal!=Goal.HUNT && fear<.65f;
+    }
     public final Map<Long, Double> pettedAt = new HashMap<>();
     /** Where it heads (when it has somewhere to be). */
     public float gx, gz;
@@ -104,10 +110,10 @@ public final class Animal extends Actor implements Interactable {
     public boolean running;
     /** On the slow (young or spent) gaits. */
     public boolean slow;
-    /** (0.4.5, optimisation) When it next looks about, and the pace last sent to its engine agent (sent only when it changes). */
+    /** When it next looks about, and the pace last sent to its engine agent (sent only when it changes). */
     public transient double nextSenseAt;
     public transient float sentRate = -1;
-    /** (0.4.6) The hooves' beat (Animals.hooves). */
+    /** The hooves' beat (Animals.hooves). */
     public transient float hoofClock;
     // ---- a carcass
     public double diedAt = -1;
@@ -121,7 +127,7 @@ public final class Animal extends Actor implements Interactable {
     public float dogClock;
     public float gait, headPitch, tailWag, lieT, amp, headYaw, flap;
     public double lastSound = -99;
-    /** (0.5.1) When a dog last barked at a stranger (AnimalMind.bark), and when it began. */
+    /** When a dog last barked at a stranger (AnimalMind.bark), and when it began. */
     public double lastBark = -99, barkSince = -99;
     /** Held for a picture (the gallery): no mind, it stands or walks where it is told. */
     public boolean puppet;
@@ -138,12 +144,12 @@ public final class Animal extends Actor implements Interactable {
     public float tame, vigor = 100, flightPitch, flightBank;
     public long tamedBy, rider;
     /**
-     * (0.3.4, gamefixes: Follow, Stay and Dismiss for a tamed animal) what its keeper last told it: nothing (its own life
+     * what its keeper last told it: nothing (its own life
      * about its home), to come along with them, or to stay put where it was told; who told it; where it was told to stay.
      * Dismissed, it is still tamed and still theirs.
      */
     public enum Command { NONE, FOLLOW, STAY,
-        /** (0.5.0, Hunting: commands learned) stand at a place and set on whatever comes at it or its keeper there. */
+        /** stand at a place and set on whatever comes at it or its keeper there. */
         GUARD,
         /** go after what the keeper last struck (a hunting animal set on quarry). */
         HUNT,
@@ -151,56 +157,56 @@ public final class Animal extends Actor implements Interactable {
         TRACK,
         /** bring back to the keeper what lies on the ground about them. */
         RETRIEVE }
-    /** (0.5.0, Hunting) Roped and led (a live capture): the captor's, not yet tame. */
+    /** Roped and led (a live capture): the captor's, not yet tame. */
     public boolean captive;
-    /** (0.5.0) What a retrieving animal carries back to its keeper in its mouth (null: nothing). */
+    /** What a retrieving animal carries back to its keeper in its mouth (null: nothing). */
     public rpg.item.ItemStack carried;
-    /** (0.5.0) The ground item it is fetching. */
+    /** The ground item it is fetching. */
     public long fetching;
-    /** (0.5.0) When it was last given a lesson (training sessions want a rest between). */
+    /** When it was last given a lesson (training sessions want a rest between). */
     public double trainedAt = -1e9;
     public Command command = Command.NONE;
     public long commandBy;
     public float stayX, stayZ;
     /** Whether this one answers to someone's word: they tamed it, own it, or it trusts them as its own. */
     public boolean answersTo(Actor a) { return a != null && (tamedBy == a.id || owner == a.id || owned() && trustOf(a.id) > 0.6f || species.domestic && trustOf(a.id) > 0.8f); }
-    /** (0.3.1) Whose saddle it wears: a saddle can go on an untamed horse first (it gentles the taming), and stays its owner's. */
+    /** Whose saddle it wears: a saddle can go on an untamed horse first (it gentles the taming), and stays its owner's. */
     public long saddledBy;
     /**
-     * (0.3.2, gamefixes: a saddle can be started however agitated the horse is) who has it by the bridle while a saddle is
+     * who has it by the bridle while a saddle is
      * eased on, and until when: it is held standing (AnimalMind) and settles a little the longer it is held.
      */
     public long heldBy;
     public double heldUntil = -1;
-    /** (0.5.1) Bolting from a lightning strike until then, away from where it struck; the cover it last found from the storm (NaN: none) and when it looked. */
+    /** Bolting from a lightning strike until then, away from where it struck; the cover it last found from the storm (NaN: none) and when it looked. */
     public double boltUntil = -1, coverAt = -99;
     public float boltX, boltZ, coverX = Float.NaN, coverZ = Float.NaN;
-    /** (0.3.1) When it was last fed or gentled by hand toward its taming (a little each time, a while apart). */
+    /** When it was last fed or gentled by hand toward its taming (a little each time, a while apart). */
     public double gentledAt = -1e9;
     public boolean saddled, flying;
     /**
-     * (0.3.3, gamefixes: the rider clipped through a horse that rose under them) the drawn body's movement this frame
+     * the drawn body's movement this frame
      * against its standing pose - gait bob, rearing, the canter's rock - as a column-major
      * matrix the renderer fills; the rider is drawn carried by it, and when it was last filled (render clock).
      */
     public final float[] seatDelta = new float[16];
     public double seatAt = -1;
     /**
-     * (0.3.9, gamefixes: flight animation polished and dynamic) the wings' stroke phase (radians, run on by the
+     * the wings' stroke phase (radians, run on by the
      * work the wings are doing), the airspeed and the height over the ground under it while flown, and when its rider last
      * called for a surge of the wings.
      */
     public float wingPhase, flightSpeed, flightHeight = 99;
-    /** (0.4.7) A flier's flight (Flight): its stage, where it is going, the circle it soars round, its timings. */
+    /** A flier's flight (Flight): its stage, where it is going, the circle it soars round, its timings. */
     public int flightMode, nextMode;
     public float fx, fy, fz, circleX, circleZ, circleR, circleA;
     public double flightUntil, nextFlight, nextFlightCheck, perchUntil;
     public boolean landAfter;
     public float stuckX, stuckY, stuckZ;
     public double stuckSince;
-    /** (0.5.2) A chase's progress: where it last stood when it had moved, when, and until when it runs a routed way after its quarry. */
+    /** A chase's progress: where it last stood when it had moved, when, and until when it runs a routed way after its quarry. */
     public float chaseX, chaseZ; public double chaseSince = -1, chaseSeen = -1, chaseRouteUntil = -1;
-    /** (0.4.9) The height of what stands along a flier's way, and when it was last looked at (five times a second). */
+    /** The height of what stands along a flier's way, and when it was last looked at (five times a second). */
     public float wayTop; public double wayAt = -1;
     public double surgeAt = -99;
     public final rpg.item.Inventory bags = new rpg.item.Inventory(6, 4);
@@ -220,7 +226,7 @@ public final class Animal extends Actor implements Interactable {
     }
 
     /**
-     * (0.4.9, gamefixes: animals are subject to the same skill system - a cat between levels 3 and 5) where its species
+     * where its species
      * names a range of combat levels (data: animals.levels), this one's fighting skills are set for a level within it
      * (fixed by who it is): stronger or weaker as individuals are, still the species' shape of skills.
      */
@@ -238,7 +244,7 @@ public final class Animal extends Actor implements Interactable {
         for (int i = 0; i < 30 && skills.combatLevel() > want && skills.level(Skill.HEALTH) > 1; i++) skills.setLevel(Skill.HEALTH, skills.level(Skill.HEALTH) - 1);
     }
 
-    /** (0.4.9, gamefixes: dogs and cats can be tamed and become the player's companions) a companion of the one who tamed it. */
+    /** a companion of the one who tamed it. */
     public boolean companion;
 
     /** The hitbox for its stage: the species' size, or a baby's scaled one. */
@@ -262,7 +268,7 @@ public final class Animal extends Actor implements Interactable {
 
     public boolean owned() { return owner != 0; }
     /**
-     * (0.3.6, gamefixes: tamed animals defended themselves against their owner) whether this one is tamed to someone - its
+     * whether this one is tamed to someone - its
      * owner, the one who tamed it, or one it has come to trust fully: it never takes them for a threat, however they treat it.
      */
     public boolean tamedTo(long who) { return who != 0 && (owner == who || tamedBy == who || trustOf(who) >= TRUSTED); }
@@ -277,7 +283,7 @@ public final class Animal extends Actor implements Interactable {
     public boolean dangerous() { return alive && menacing; }
     /** A warning is directed at its subject; an actual attack also endangers nearby bystanders. */
     /**
-     * (0.3.3, gamefixes: everyone performing their duties) a fox or a coyote on the hunt is after hens and rabbits, not
+     * a fox or a coyote on the hunt is after hens and rabbits, not
      * a grown man: it threatens only the one it is going for (a fisherman spent his working days running from foxes).
      * Wolves, bears and big cats on the prowl are a danger to anyone near.
      */
@@ -304,11 +310,13 @@ public final class Animal extends Actor implements Interactable {
         if (carcass()) {
             boolean blade = Animals.blade(a) != null;
             o.add(Option.when(blade && !butchered, "butcher", "Butcher", 10, butchered ? "Nothing left to take." : "You need a knife or a blade.", r));
-            o.add(Option.when(carriedBy == 0 && a.carryBody == 0 && rpg.actor.BodyCarry.lightEnough(this), "carry", "Carry carcass", 5, rpg.actor.BodyCarry.lightEnough(this) ? "That body is already being carried." : "That body is too heavy to lift.", 2.2f));
+            o.add(Option.when(carriedBy == 0 && a.carryBody == 0 && rpg.actor.BodyCarry.lightEnough(this), "carry", "Carry", 5, rpg.actor.BodyCarry.lightEnough(this) ? "That body is already being carried." : "That body is too heavy to lift.", 2.2f));
         } else {
             boolean calm = goal != Goal.FLEE && goal != Goal.DEFEND && goal != Goal.WARN && goal != Goal.HUNT;
             boolean pettable = calm && (species.domestic || trustOf(a.id) > 0.3f) && species != Species.BROWN_BEAR;
             o.add(Option.when(pettable, "pet", "Pet", 6, !calm ? "It's too agitated." : "It won't let you near enough.", r));
+            if(companionSpecies() && !working && !puppet)
+                o.add(Option.when(approachable(),"scold","Scold",5,"Too agitated",r));
             ItemDef food = Animals.feedFor(this, a);
             if (species == Species.COW && female && !baby) {
                 boolean full = g.state.minutes - lastMilked > Animals.MILK_REFILL;
@@ -319,7 +327,7 @@ public final class Animal extends Actor implements Interactable {
                 o.add(Option.when(calm && grown && (a.has(Items.SHEARS, 1) || a.main() == Items.SHEARS), "shear", "Shear", 8, !calm ? "It's too agitated." : !grown ? "It was shorn not long ago." : "You need shears.", r));
             }
             o.add(Option.when(food != null && calm, "feed", "Feed" + (food == null ? "" : " (" + food.name.toLowerCase() + ")"), 7, food == null ? "You have nothing it would eat." : "It's too agitated.", r));
-            // (0.5.0, gamefixes: the Hunting skill) any animal won over (fed, handled, kindly) can be tamed at its Hunting level;
+            // any animal won over (fed, handled, kindly) can be tamed at its Hunting level;
             // a wild one weakened or found asleep can be roped and led off alive; a tame one taught the commands its kind
             // can learn, a lesson at a time
             var cr = g.creatures;
@@ -329,7 +337,7 @@ public final class Animal extends Actor implements Interactable {
             }
             if (cr != null && rpg.skill.Creatures.tameable(species) && !owned() && !baby && a.has(Items.find("hunting_rope"), 1)) {
                 String why = cr.captureRefusal(this, a);
-                o.add(Option.when(why == null, "capture", "Capture alive (rope)", 8, why, r));
+                o.add(Option.when(why == null, "capture", "Capture", 8, why, r));
             }
             if (companion && tamedBy == a.id || captive && owner == a.id) o.add(Option.on("release", "Part ways", 2, r));
             if (cr != null && companion && tamedBy == a.id) for (Object[] lesson : cr.lessons(this, a)) {
@@ -338,7 +346,7 @@ public final class Animal extends Actor implements Interactable {
                 boolean able = a.skills.level(rpg.skill.Skill.HUNTING) >= level;
                 o.add(Option.when(able && calm, "train_" + cmd, "Teach to " + cmd + " (" + done + "/" + need + ")", 3, !able ? "You need Hunting " + level + " to teach that." : "It's too agitated.", r));
             }
-            // (0.3.4) told what to do: come along, stay here, or be let go about its own business (still tame, still yours)
+            // told what to do: come along, stay here, or be let go about its own business (still tame, still yours)
             if (answersTo(a) && !baby && rider == 0) {
                 float far = Math.max(r, 12);
                 if (command != Command.FOLLOW || commandBy != a.id) o.add(Option.on("cmd_follow", "Follow", 6, far));
@@ -349,23 +357,23 @@ public final class Animal extends Actor implements Interactable {
                     if (cr.knows(this, cmd) && (command != c || commandBy != a.id)) o.add(Option.on("cmd_" + cmd, Character.toUpperCase(cmd.charAt(0)) + cmd.substring(1), 4, far));
                 }
                 // a pack animal taught to carry: its packs opened like a saddle's bags
-                if (cr != null && cr.knows(this, "carry") && !rpg.mount.Riding.mountable(this)) o.add(Option.on("bags", "Open its packs", 5, r));
+                if (cr != null && cr.knows(this, "carry") && !rpg.mount.Riding.mountable(this)) o.add(Option.on("bags", "Packs", 5, r));
             }
-            // (0.3.0) a horse: ridden, saddled, its saddlebags opened
+            // a horse: ridden, saddled, its saddlebags opened
             if (rpg.mount.Riding.mountable(this)) {
                 boolean mine = rpg.mount.Riding.tamedFor(this, a), theirs = owned() && owner != a.id && !mine;
                 boolean hasSaddle = a.has(Items.SADDLE, 1);
-                // (0.3.1) the saddle goes on first when one is carried - an untamed horse too, if it stands calm
-                // (0.3.2, gamefixes) however agitated it is: an agitated one is caught by the bridle and held while it is
+                // the saddle goes on first when one is carried - an untamed horse too, if it stands calm
+                // however agitated it is: an agitated one is caught by the bridle and held while it is
                 // done, which takes longer the worse it is
-                if (!saddled) o.add(Option.when(hasSaddle && rider == 0 && !theirs, "saddle", "Saddle" + (mine ? "" : calm ? " (gentles the taming)" : " (agitated: hold it steady)"), hasSaddle ? 10 : 4,
+                if (!saddled) o.add(Option.when(hasSaddle && rider == 0 && !theirs, "saddle", "Saddle" + (mine ? "" : calm ? "" : ""), hasSaddle ? 10 : 4,
                         theirs ? "It isn't yours to saddle." : !hasSaddle ? "You have no saddle." : "Someone is riding it.", r));
-                o.add(Option.when(rider == 0 && (calm || mine), "mount", "Mount" + (mine ? "" : theirs ? " (not yours)" : saddled ? " (saddled, untamed)" : " (untamed)"), 9,
+                o.add(Option.when(rider == 0 && (calm || mine), "mount", "Mount" + (mine ? "" : theirs ? " (not yours)" : saddled ? " (wild)" : " (wild)"), 9,
                         rider != 0 ? "Someone is riding it." : "It's too agitated.", 2.4f));
                 if (saddled) {
                     boolean saddleMine = saddledBy == a.id || saddledBy == 0 && mine;
-                    o.add(Option.when((mine || saddleMine) && rider == 0 && calm, "unsaddle", "Remove saddle", 3, "It isn't yours to unsaddle.", r));
-                    o.add(Option.when((mine || saddleMine) && rider == 0, "bags", "Open saddlebags", 5, "Those aren't your saddlebags.", r));
+                    o.add(Option.when((mine || saddleMine) && rider == 0 && calm, "unsaddle", "Unsaddle", 3, "It isn't yours to unsaddle.", r));
+                    o.add(Option.when((mine || saddleMine) && rider == 0, "bags", "Packs", 5, "Those aren't your saddlebags.", r));
                 }
             }
         }
@@ -428,7 +436,7 @@ public final class Animal extends Actor implements Interactable {
         saddled = true; saddledBy = a.id;
         boolean tamed = rpg.mount.Riding.tamedFor(this, a);
         if (!tamed) { trust.merge(a.id, 0.1f, (p, q) -> Math.min(1, p + q)); fear = Math.max(0, fear - 0.3f); }
-        g.state.commit(req, "MountSaddled", a.id, id, rpg.world.Places.jurisdiction(x, z), 0, kind() + (tamed ? "" : " (untamed)"));
+        g.state.commit(req, "MountSaddled", a.id, id, rpg.world.Places.jurisdiction(x, z), 0, kind() + (tamed ? "" : " (wild)"));
         if (a == g.player) g.chat.say(tamed ? "You saddle the " + kind().toLowerCase() + "."
                 : "You ease the saddle onto the " + kind().toLowerCase() + ". It stamps, but lets it stay. It will be far easier to break in now.");
         return Result.ok();
@@ -445,11 +453,11 @@ public final class Animal extends Actor implements Interactable {
         List<rpg.item.ItemStack> l = new ArrayList<>();
         float k = baby ? 0.5f : 1f;
         int meat = Math.max(species.meat > 0 ? 1 : 0, Math.round(species.meat * k)), hide = Math.round(species.hide * k);
-        // (0.3.4) a deer gives venison and a duck its own meat; a grown buck his antlers
+        // a deer gives venison and a duck its own meat; a grown buck his antlers
         rpg.item.ItemDef cut = species == Species.DEER ? Items.RAW_VENISON : species == Species.DUCK ? Items.RAW_DUCK : Items.RAW_MEAT;
         if (meat > 0) l.add(new rpg.item.ItemStack(cut, meat));
         if (species == Species.DEER && !female && !baby) l.add(new rpg.item.ItemStack(Items.ANTLER, 2));
-        // (0.5.0) its own pelt where its kind has one (a rabbit's fur, a buck's buckskin, a bison's hide), else rawhide
+        // its own pelt where its kind has one (a rabbit's fur, a buck's buckskin, a bison's hide), else rawhide
         rpg.item.ItemDef pelt = rpg.skill.Creatures.pelt(this);
         if (hide > 0) l.add(new rpg.item.ItemStack(pelt != null ? pelt : Items.RAWHIDE, hide));
         l.add(new rpg.item.ItemStack(species.bigBones && !baby ? Items.BIG_BONES : Items.BONES, 1));

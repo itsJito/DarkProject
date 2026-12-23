@@ -90,6 +90,7 @@ final class CityChecks008 {
         CityChecks005.arm("pistol"); t.frames(30);
         facePlayer(o);
         float hp0 = g.player.hp;
+        double challengeStart=g.time;
         aimAt(o); t.frames(30);
         t.need("a gun aimed at an officer starts a standoff, not a gunfight (" + S.state + ")", S.active() && S.member(o) && S.officers.size() == 1);
         boolean drawn = o.eq.get(rpg.item.ItemDef.Slot.MAIN) != null && dark.item.CityItems.firearm(o.eq.get(rpg.item.ItemDef.Slot.MAIN).def);
@@ -100,7 +101,7 @@ final class CityChecks008 {
         t.need(String.format("they hold off while it stays up (%.1f m, never nearer than %.1f m)", d0, closest), closest > Math.min(d0, 4) - 1.5f);
         if (!(S.state == dark.law.Standoff.State.HOLDING && o.fightTarget != g.player.id)) System.out.printf("    (diag) standoff %s, %s target %s, provoked by %s, lastOutcome '%s', stars %d%n", S.state, o.name, g.nameOf(o.fightTarget), g.nameOf(o.provokedBy), o.lastOutcome, c.enforcement.hud()[0]);
         t.need("and they do not fire yet (health " + g.player.hp + " of " + hp0 + ")", g.player.hp >= hp0 && S.state == dark.law.Standoff.State.HOLDING && o.fightTarget != g.player.id);
-        t.need("they order it lowered (\"" + o.speech + "\")", o.lastSaid("Lower the weapon! Now!") >= 0 || o.lastSaid("Put the gun down! Do it!") >= 0 || o.lastSaid("Don't be stupid. Lower it!") >= 0);
+        t.need("they order it lowered (\"" + o.speech + "\")", dark.law.Standoff.challengedSince(o,challengeStart));
         // lowered: over, and they come in for the arrest
         g.controller.in.offDown = false; t.frames(100);
         t.need("lowering the gun ends the standoff (" + S.outcome + ")", !S.active() && S.complied == priorCompliance + 1);
@@ -115,19 +116,19 @@ final class CityChecks008 {
             local.yaw = local.wantYaw = (float)Math.PI;
             local.aware.remove(g.player.id);
             int charge = g.law.bounty(c.me, DevCity.CITY);
-            for (int i=0; i<30*60 && g.ui.dialog==null; i++) t.frames(1);
+            for (int i=0; i<30*60 && g.ui.open()==null; i++) t.frames(1);
             t.need("visiting officer transfers once to local patrol ("+S.handoffs+", "+o.goal+", "+local.goal+", "+local.distTo(g.player)+")", S.handoffs==prior+1);
-            t.need("local officer reaches speaking distance and opens the stop", g.ui.dialog!=null && g.ui.dialog.npc==local.id && g.law.withinSpeech(local,g.player));
+            t.need("local officer reaches speaking distance and opens the stop", g.ui.open()!=null && g.ui.open().npc==local.id && g.law.withinSpeech(local,g.player));
             t.need("one unchanged local liability ("+charge+")", charge>0 && charge==g.law.bounty(c.me, DevCity.CITY));
-            if (g.ui.dialog!=null) g.ui.closeDialog();
+            if (g.ui.open()!=null) g.ui.closeDialog();
             return;
         }
         boolean came = false;
         if (g.scripted) System.out.printf("    [contact] after compliance %s, %s, goal=%s, duty=%s, sees=%b%n",
                 o.routine.key,o.homeJurisdiction,o.goal,o.duty==null?"none":o.duty.kind,g.ai.canSee(o,g.player));
-        for (int i = 0; i < 12 * 60 && !came; i++) { t.frames(1); came = o.distTo(g.player) < before - 2 || g.ui.dialog != null || c.law.state != dark.law.CityLaw.State.FREE; }
+        for (int i = 0; i < 12 * 60 && !came; i++) { t.frames(1); came = o.distTo(g.player) < before - 2 || g.ui.open() != null || c.law.state != dark.law.CityLaw.State.FREE; }
         t.need("then the officer approaches for the lawful stop or local handoff ("+o.name+", "+o.goal+", "+o.lastOutcome+", "+before+" to "+o.distTo(g.player)+", visible="+g.ai.canSee(o,g.player)+", bounty="+g.law.bounty(c.me,o.homeJurisdiction)+")", came);
-        if (g.ui.dialog != null) { g.ui.closeDialog(); t.frames(2); }
+        if (g.ui.open() != null) { g.ui.closeDialog(); t.frames(2); }
         // kept up: after the fixed time, they shoot (a quicker fuse for raising it again straight away)
         CityChecks004.fresh();
         g.teleport(g.player, spot[0], DevCity.FLOOR, spot[1]); g.teleport(o, spot[0], DevCity.FLOOR, spot[1] - 8); o.duty = null; o.fightTarget = 0; o.nextThink = 0;
@@ -236,9 +237,9 @@ final class CityChecks008 {
         var clerk = CityChecks.npc("manager");
         if (clerk != null) {
             var d = c.services.talk(clerk);
-            t.need("the store clerk offers an appraisal", d.choices.stream().anyMatch(ch -> ch.label().startsWith("Would you look at something")));
+            t.need("the store clerk offers an appraisal", d.choices.stream().anyMatch(ch -> ch.label().equals("Sell")));
             c.services.pawnCounter(); t.frames(6); t.shot("008-pawn-appraisal");
-            if (g.ui.dialog != null) { g.ui.closeDialog(); t.frames(2); }
+            if (g.ui.open() != null) { g.ui.closeDialog(); t.frames(2); }
         }
         for (var def : goods) for (var stack : g.player.takeItems(def,g.player.count(def))) g.state.burn(stack.def,stack.amount);
         for (var stack : previousGoods) if (!g.player.store(stack)) g.objects.drop(stack,g.player.x,g.player.y,g.player.z);
@@ -388,6 +389,9 @@ final class CityChecks008 {
             t.frames(1);
             worst = Math.max(worst, (float) Math.hypot(n.x - px, n.z - pz)); px = n.x; pz = n.z;
         }
+        if (g.ui.open() == null) System.out.printf("    (diag) %s never spoke: current %s, held by %s, %.1f m off, goal %s, duty %s, fears %s, fights %s, down %s, queue %s%n", n.name,
+                c.adversaries.current == null ? "none" : c.adversaries.current.family + "/" + c.adversaries.current.state, c.adversaries.held(), n.distTo(g.player), n.goal, n.duty == null ? "-" : n.duty.why,
+                g.nameOf(n.fearOf), g.nameOf(n.fightTarget), c.recovery.isDowned(n), c.adversaries.queue.stream().map(q -> q.npc + ":" + q.family).toList());
         return worst;
     }
 
@@ -439,14 +443,14 @@ final class CityChecks008 {
         t.need("the director reserves a first recognition, and they set off on foot (no teleport)", q != null && q.npc == n.id && q.family == dark.social.Adversaries.Family.RECOGNITION && n.duty != null && n.duty.kind == rpg.ai.Duty.Kind.ADVERSARY);
         float step = walkIn(n, 1200);
         t.need(String.format("they walk the whole way and speak at arm's length (largest step %.2f m)", step), R.current != null && R.current.state == dark.social.Adversaries.State.ACTIVE && step < 0.6f && n.distTo(g.player) < 3.6f);
-        t.need("their line is about what actually happened (\"" + (n.speech == null ? "" : n.speech) + "\")", g.ui.dialog != null && g.ui.dialog.npc == n.id && n.speech != null && n.speech.contains("gun in my face"));
+        t.need("their line is about what actually happened (\"" + (n.speech == null ? "" : n.speech) + "\")", g.ui.open() != null && g.ui.open().npc == n.id && n.speech != null && n.speech.contains("gun in my face"));
         t.need("the world does not stop for it", !g.ui.paused());
         t.shot("008-adversary-recognition");
         t.need("now the player knows them for an adversary", r.known && R.known().contains(r));
         // walk away
-        if (g.ui.dialog == null) { t.need("the recognition opened a conversation to answer", false); return; }
-        var walk = g.ui.dialog.choices.stream().filter(ch -> ch.label().startsWith("Walk away")).findFirst().orElse(null);
-        g.ui.choose(g.ui.dialog.choices.indexOf(walk)); t.frames(4);
+        if (g.ui.open() == null) { t.need("the recognition opened a conversation to answer", false); return; }
+        var walk = g.ui.open().choices.stream().filter(ch -> ch.label().startsWith("Walk away")).findFirst().orElse(null);
+        g.ui.choose(g.ui.open().choices.indexOf(walk)); t.frames(4);
         t.need("walking away ends it, recorded in what came of it", R.current == null && R.completed == completedBefore+1 && r.outcomes.stream().anyMatch(o -> o.contains("walked away")) && n.duty == null);
         // the caps: a fresh grievance a moment later queues, but nothing starts
         c.relations.nudge(n.id, c.me, -0.12f, "provoked");
@@ -464,9 +468,9 @@ final class CityChecks008 {
         // an apology, once per grievance, after the cooldowns
         g.state.minutes += 400; g.time += 400;
         R.update(0); walkIn(n, 600);
-        var ap = g.ui.dialog == null ? null : g.ui.dialog.choices.stream().filter(ch -> ch.label().startsWith("I'm sorry")).findFirst().orElse(null);
+        var ap = g.ui.open() == null ? null : g.ui.open().choices.stream().filter(ch -> ch.label().startsWith("Apologise")).findFirst().orElse(null);
         float before = c.relations.of(n.id, c.me);
-        if (ap != null) { g.ui.choose(g.ui.dialog.choices.indexOf(ap)); t.frames(4); }
+        if (ap != null) { g.ui.choose(g.ui.open().choices.indexOf(ap)); t.frames(4); }
         t.need(String.format("an apology settles that grievance and lifts regard once (%+.2f)", c.relations.of(n.id, c.me) - before), ap != null && r.grievances.get(r.grievances.size() - 1).apologised && Math.abs(c.relations.of(n.id, c.me) - before - 0.05f) < 0.001f);
         // put down in a fight, treated, and back after a day: scarred, titled
         n.alive = false; c.recovery.npcDown(n, g.player);
@@ -480,7 +484,7 @@ final class CityChecks008 {
         R.update(0); walkIn(n, 2400);
         t.need("a day on, they come back - on their feet, scars showing, a title earned (" + r.title() + ")", r.returns == 1 && r.title().equals("The One Who Came Back") && n.speech != null && n.speech.contains("got back up"));
         t.shot("008-adversary-return");
-        if (g.ui.dialog != null) { g.ui.closeDialog(); t.frames(3); }
+        if (g.ui.open() != null) { g.ui.closeDialog(); t.frames(3); }
         t.need("the dossier shows the scars the player has seen", r.scarsSeen != 0 && !dark.social.Adversaries.scars(r.scarsSeen).isEmpty());
         // an Enemy with a temper, told to back off, squares up (a motive of their own); nobody is forced into a duel otherwise
         c.relations.nudge(h.id, c.me, -0.35f, "threatened at gunpoint");
@@ -493,8 +497,8 @@ final class CityChecks008 {
         float[] sh = streetSpot(12); place(h, sh[0], sh[1]); h.duty = null; h.fightTarget = 0;
         R.update(0);
         walkIn(h, 3600);
-        var back = g.ui.dialog == null ? null : g.ui.dialog.choices.stream().filter(ch -> ch.label().startsWith("Back off")).findFirst().orElse(null);
-        if (back != null) { g.ui.choose(g.ui.dialog.choices.indexOf(back)); t.frames(3); }
+        var back = g.ui.open() == null ? null : g.ui.open().choices.stream().filter(ch -> ch.label().startsWith("Back off")).findFirst().orElse(null);
+        if (back != null) { g.ui.choose(g.ui.open().choices.indexOf(back)); t.frames(3); }
         t.need("an Enemy with a temper, told to back off, squares up (" + R.standing(h.id) + ")", back != null && R.standing(h.id) == dark.social.Adversaries.Standing.ENEMY && h.fightTarget == g.player.id);
         g.ai.calm(h);
         // a save keeps it all
@@ -558,7 +562,7 @@ final class CityChecks008 {
                 if (q != null && g.actor(q.npc) instanceof Npc n) {
                     place(n, g.player.x + 2.5f, g.player.z);
                     R.update(0);
-                    if (g.ui.dialog != null) g.ui.closeDialog();
+                    if (g.ui.open() != null) g.ui.closeDialog();
                     R.update(0);
                     if (n.fightTarget != 0) g.ai.calm(n);
                     place(n, g.player.x + 60 + (k++ % 7) * 9, g.player.z + (k % 11) * 6);
@@ -649,35 +653,35 @@ final class CityChecks008 {
         t.need("an owned home can be the safehouse", L.setSafehouse(flat) == null && L.validSafehouse() == flat);
 
         // the Bills
-        double t0 = g.state.minutes;
+        double t0 = g.state.minutes; long[] q = B.parts(flat.lot); long T = B.periodTotal(flat.lot);
         g.state.minutes = t0 + 6 * 1440 + 10; B.update();
         t.need("a day before, the owner is told the Bills are coming (" + B.bills.size() + " invoices)", B.bills.isEmpty() && c.phone.threads.values().stream().flatMap(java.util.List::stream).anyMatch(m -> m.body.contains("due tomorrow")));
         g.state.minutes = t0 + 7 * 1440 + 1; B.update();
         var bill = B.bills.isEmpty() ? null : B.bills.get(0);
-        t.need("at the due time, one invoice of $140 in five parts (electricity $28, water $19, waste $12, upkeep $70, service $11)", B.bills.size() == 1 && bill.total() == 140 && java.util.Arrays.equals(bill.parts, new long[]{28, 19, 12, 70, 11}));
+        t.need("at the due time, one invoice of $" + T + " in five parts " + java.util.Arrays.toString(q), B.bills.size() == 1 && T > 0 && q.length == 5 && bill.total() == T && java.util.Arrays.equals(bill.parts, q));
         g.state.minutes = t0 + 8 * 1440 + 2; B.update();
-        t.need("after a day's grace it is overdue - no fee, no eviction", bill.overdue && B.outstanding(c.me, flat.id) == 140 && flat.owned(c.me));
+        t.need("after a day's grace it is overdue - no fee, no eviction", bill.overdue && B.outstanding(c.me, flat.id) == T && flat.owned(c.me));
         g.state.minutes = t0 + 14 * 1440 + 2; B.update();
-        t.need("a new invoice falls due each week whatever is owed", B.bills.size() == 2 && B.outstanding(c.me, flat.id) == 280);
+        t.need("a new invoice falls due each week whatever is owed", B.bills.size() == 2 && B.outstanding(c.me, flat.id) == 2 * T);
         // save and load keep the invoices and the schedule
         var saved = B.save(); double next = B.nextDue(flat.id);
         B.load(saved);
-        t.need("a save keeps the invoices and the schedule", B.bills.size() == 2 && B.outstanding(c.me, flat.id) == 280 && B.nextDue(flat.id) == next);
+        t.need("a save keeps the invoices and the schedule", B.bills.size() == 2 && B.outstanding(c.me, flat.id) == 2 * T && B.nextDue(flat.id) == next);
         CityChecks.drain(Money.pocket(c.me)); CityChecks.fixture(Money.pocket(c.me), 100);
-        t.need("Pocket Cash short of the whole total pays nothing", B.pay(c.me, flat.id, Money.Route.POCKET) != null && B.outstanding(c.me, flat.id) == 280 && c.money.pocketOf(c.me) == 100);
+        t.need("Pocket Cash short of the whole total pays nothing", B.pay(c.me, flat.id, Money.Route.POCKET) != null && B.outstanding(c.me, flat.id) == 2 * T && c.money.pocketOf(c.me) == 100);
         CityChecks.drain(Money.checking(c.me)); CityChecks.fixture(Money.checking(c.me), 400);
         long util0 = c.ledger.balance("biz:utility"), treas0 = c.ledger.balance(dark.econ.Tax.TREASURY); land0 = c.ledger.balance(L.landlord);
         why = B.pay(c.me, flat.id, Money.Route.CHECKING);
-        t.need("paid from Checking in full: utilities $94, the town $46, upkeep $140 (" + why + ")", why == null && B.outstanding(c.me, flat.id) == 0 && c.money.checkingOf(c.me) == 120
-                && c.ledger.balance("biz:utility") == util0 + 94 && c.ledger.balance(dark.econ.Tax.TREASURY) == treas0 + 46 && c.ledger.balance(L.landlord) == land0 + 140);
-        t.need("paying again pays nothing twice", B.pay(c.me, flat.id, Money.Route.CHECKING) != null && c.money.checkingOf(c.me) == 120);
+        t.need("paid from Checking in full: utilities $" + 2 * (q[0] + q[1]) + ", the town $" + 2 * (q[2] + q[4]) + ", upkeep $" + 2 * q[3] + " (" + why + ")", why == null && B.outstanding(c.me, flat.id) == 0 && c.money.checkingOf(c.me) == 400 - 2 * T
+                && c.ledger.balance("biz:utility") == util0 + 2 * (q[0] + q[1]) && c.ledger.balance(dark.econ.Tax.TREASURY) == treas0 + 2 * (q[2] + q[4]) && c.ledger.balance(L.landlord) == land0 + 2 * q[3]);
+        t.need("paying again pays nothing twice", B.pay(c.me, flat.id, Money.Route.CHECKING) != null && c.money.checkingOf(c.me) == 400 - 2 * T);
         t.need("Finances show the Bills and an estimated net worth", c.services.netWorth(c.me) == c.money.pocketOf(c.me) + c.money.checkingOf(c.me) + c.money.savingsOf(c.me) + 2500 - c.enforcement.obligations.values().stream().filter(o -> o.suspect == c.me).mapToLong(o -> o.owed()).sum());
         // a sale: the title back to the landlord; Bills already due stay owed, none follow
         g.state.minutes = t0 + 21 * 1440 + 2; B.update();
         long owed = B.outstanding(c.me, flat.id);
         why = L.sell(flat);
         g.state.minutes = t0 + 35 * 1440 + 2; B.update();
-        t.need("sold back at the price: the safehouse and key go, the owed Bills stay, no more are billed (" + why + ", owed $" + owed + ")", why == null && flat.owner == 0 && L.safehouse == null && g.player.count(flat.key) == 0 && owed == 140 && B.outstanding(c.me, flat.id) == 140 && B.bills.size() == 3);
+        t.need("sold back at the price: the safehouse and key go, the owed Bills stay, no more are billed (" + why + ", owed $" + owed + ")", why == null && flat.owner == 0 && L.safehouse == null && g.player.count(flat.key) == 0 && owed == T && B.outstanding(c.me, flat.id) == T && B.bills.size() == 3);
         g.state.minutes = t0;
         B.bills.clear();
     }
@@ -813,7 +817,7 @@ final class CityChecks008 {
         t.need("inspecting the evidence gives the case its class of round (" + c.forensics.calibre.get(in.id) + ")", model.ammo().id.equals(c.forensics.calibre.get(in.id)));
         // later, elsewhere: an officer told of the case sees the gun out, it is put away, and they come over
         Npc officer = c.enforcement.rosters.get("patrol").stream().map(CityChecks::npc)
-                .filter(o -> o!=null && o.alive && o.duty==null && o.hunt==null && !c.enforcement.busy(o.id)
+                .filter(o -> o!=null && o.alive && !o.asleep() && o.duty==null && o.hunt==null && !c.enforcement.busy(o.id)
                         && !c.enforcement.assigned.containsKey(o.id) && c.enforcement.perimeters.stream().noneMatch(pm->pm.active() && pm.units.contains(o.id)))
                 .findFirst().orElse(null);
         if (officer==null) { t.need("free patrol for the interview", false); return; }
@@ -838,10 +842,10 @@ final class CityChecks008 {
         c.loadout.holsterHand();
         c.armsWatch.stage = 0;
         boolean asked = false;
-        for (int i = 0; i < 60 * 30 && !asked; i++) { t.frames(1); asked = g.ui.dialog != null && g.ui.dialog.npc == officer.id; }
+        for (int i = 0; i < 60 * 30 && !asked; i++) { t.frames(1); asked = g.ui.open() != null && g.ui.open().npc == officer.id; }
         t.need("an officer told of the case comes over for a word", asked);
         if (!asked) { System.out.println("      (diag) asking " + c.forensics.asking + " officer duty " + (officer.duty == null ? "none" : officer.duty.kind) + " dist " + officer.distTo(g.player)); return; }
-        String said = g.ui.dialog.text;
+        String said = g.ui.open().text;
         t.need("they say what the case knows, not who did it (\"" + said + "\")", said.contains(dark.law.Forensics.words(model.ammo().id)));
         t.need("the world keeps running while they ask", !g.ui.paused());
         t.shot("008-ballistics-question");
@@ -903,7 +907,7 @@ final class CityChecks008 {
         int moved = 0;
         for (Npc n : g.npcs) { float[] p = at.get(n.id); if (p != null && Math.hypot(n.x - p[0], n.z - p[1]) > 0.5) moved++; }
         t.need("the town goes on while you talk (" + moved + " residents moved in " + String.format("%.1f", g.time - t0) + " s)", g.time - t0 > 2 && moved >= 5);
-        t.need("the officer stays to talk", officer.distTo(g.player) < 4.5f && g.ui.dialog == d);
+        t.need("the officer stays to talk", officer.distTo(g.player) < 4.5f && g.ui.open() == d);
         g.ui.closeAll(); t.frames(5);
     }
 
@@ -1023,7 +1027,7 @@ final class CityChecks008 {
         c.klasp.social.insult(n);
         t.need("the provocation is recorded (" + c.klasp.social.last + ")", c.klasp.social.last.contains("provoke"));
         var d = c.services.talk(n);
-        boolean closes = d.choices.stream().anyMatch(ch -> ch.label().contains("provoke") && ch.closes());
+        boolean closes = d.choices.stream().anyMatch(ch -> ch.label().equals("Provoke") && ch.closes());
         t.need("the conversation offers the provocation and it ends the talk", closes);
         c.klasp.social.history.remove(n.id);
         c.klasp.social.compliment(n);

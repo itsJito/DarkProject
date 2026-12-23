@@ -42,7 +42,8 @@ vec4 sceneReflection(vec3 P, vec3 R) {
     return vec4(0.0);
 }
 void main() {
-    if (vShore < -uShelf.w) discard;            // inland: not the sea's
+    float coast = uCoastalField == 0 ? vShore : seaShore(vWorld.xz);
+    if (coast < -uShelf.w) discard;
     float dist = length(vWorld - uCam);
     // slopes: dh/dx over the stretch of the choppy grid, per cascade, then the shore's lift and the wake on top
     vec2 slope = vec2(0.0);
@@ -98,6 +99,16 @@ void main() {
     }
     vec3 tr = exp(-sigma * path);
     vec3 body = bed * tr + mix(uSeaShallow * (0.5 + 0.5 * sunUp), deep, 1.0 - exp(-path * 0.08)) * (1.0 - tr);
+    if (uCoastalField != 0) {
+        vec4 shoalInfo = textureLod(uShoreMap,fieldUV(vWorld.xz),0.0);
+        float depth = max(0.,max(coast*.064,shoalInfo.b*26.84));
+        float bar = shoalInfo.a-.5;
+        float shape = .5*n2(vWorld.xz*.018) + .28*n2(vWorld.xz*.052)+.22*n2(vWorld.xz*.1);
+        float water = clamp((depth + 6.1*bar + 3.*shape)/27.,0.,1.);
+        vec3 reef = mix(uSeaShallow*(.62+.44*shape+bar*.38),deep,smoothstep(.06,1.,water));
+        reef *= .56+.44*sunUp;
+        body = mix(mix(bed,reef,1.-exp(-.34*max(.0,coast))),reef,smoothstep(.8,6.,depth));
+    }
     // light through a crest, back-lit: the green-blue glow under a wave's lip
     float crest = clamp(texture(uOceanDisp, vec3(vSample / uCascadeL[0], 0.0)).y * 0.4 * amp + 0.3, 0.0, 1.0);
     float sss = pow(max(dot(V, -normalize(uSunDir + vec3(0.0, 0.25, 0.0))), 0.0), 4.0) * crest * sunUp;
@@ -125,13 +136,23 @@ void main() {
     float f = clamp(max(broken, max(wk.w, shoreWash)), 0.0, 1.0);
     float bubbles = n2(vWorld.xz * 3.4 + uTime * 0.32);
     f = smoothstep(0.22, 0.96, f * (0.33 + 0.48 * lace + 0.5 * bubbles));
+    if (uCoastalField != 0) {
+        float lobe = n2(vWorld.xz*.065+uTime*.033);
+        float crestLine = cos(coast*.46+uTime*1.35+lobe*3.1+.65*lace);
+        float breaker = smoothstep(.47,.99,crestLine)*smoothstep(2.,6.,coast)*(1.-smoothstep(8.,34.,coast));
+        float wash = 1.-smoothstep(.3,2.6,abs(coast-1.25*lace));
+        float edge = (wash*.94+breaker*.73)*smoothstep(.27,.66,.42*bubbles+.43*lace+.23*lobe);
+        f = max(f*(1.-smoothstep(30.,65.,coast))*(1.-smoothstep(100.,430.,dist)),edge*(1.-smoothstep(500.,2700.,dist)*.37));
+    }
     vec3 foamCol = light * 0.81 + uAmbient * 0.28;
     col = mix(col, foamCol, f * 0.9);
     // ---- the air: sea haze to the horizon, well past the land's fog bank (nothing out here pops in)
     float haze = smoothstep(uWall.x, uWall.y * 6.0, length((vWorld - uFogOrigin).xz)) * 0.9;
+    if (uCoastalField!=0) haze = .68*smoothstep(2600.,13000.,dist);
     vec3 ray = normalize(vWorld - uCam);
     col = mix(col, bankSky(ray), max(haze, 1.0-smoothstep(0.0,0.018,-ray.y)));
     // the water fades in over the last of the beach (no hard line on the sand)
     float a = smoothstep(0.0, 0.25, vDepth + 0.08) * mix(0.32 + 0.65 * f, 1.0, smoothstep(-1.5, 0.4, vShore));
+    if (uCoastalField != 0) a = smoothstep(-1.45,.12,coast);
     oColor = vec4(col, a);
 }

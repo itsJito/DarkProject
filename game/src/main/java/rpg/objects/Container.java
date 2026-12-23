@@ -94,12 +94,12 @@ public class Container extends WorldObject {
         List<Option> o = new ArrayList<>();
         float r = g.cfg.interactRange;
         if (kind.equals("claim") || kind.equals("escrow") || kind.equals("evidence")) return o;
-        String open = kind.equals("cargo") ? "Search cargo" : "Open";
+        String open = kind.equals("cargo") ? "Search" : "Open";
         if (locked) {
-            o.add(Option.off("open", open, 10, "It's locked.", r));
+            o.add(Option.off("open", open, 10, "Locked", r));
             // (0.3.7) any lock, any hand: a lockpick carried (none needed from Thieving 50); the lock's grade in the label
             String why = rpg.interact.Lockpicking.refusal(g, a);
-            o.add(Option.when(why == null, "lockpick", "Pick lock (" + rpg.interact.Lockpicking.Difficulty.of(lockLevel).title + ")", 9, why, r));
+            o.add(Option.when(why == null, "lockpick", "Pick (" + rpg.interact.Lockpicking.Difficulty.of(lockLevel).title + ")", 9, why, r));
         } else o.add(Option.on("open", open + (isTheft(a) ? " (owned)" : ""), 10, r));
         return o;
     }
@@ -107,9 +107,9 @@ public class Container extends WorldObject {
     @Override public Result perform(Rpg g, Actor a, String action, long req) {
         String why = reach(g, a, g.cfg.interactRange);
         if (why != null) return Result.no(why);
-        if (kind.equals("claim") || kind.equals("escrow")) return Result.no("These belongings are held in custody.");
+        if (kind.equals("claim") || kind.equals("escrow")) return Result.no("Held by police");
         if (action.equals("open")) {
-            if (locked) return Result.no("It's locked.");
+            if (locked) return Result.no("Locked");
             // (0.4.9, gamefixes: opening a chest is an act the body does - interruptible - and the screen shows only once
             // the chest is open) a person stoops to a lidded chest and lifts the lid; moved or struck before it is up,
             // they stop; up, its contents are theirs to see. A lid already up (they were just in it) opens at once.
@@ -165,7 +165,7 @@ public class Container extends WorldObject {
                 g.state.commit(g.state.newRequestId(), "ItemDeposited", a.id, id, jurisdiction(), 0, moving.toString());
             }
             if (moved == 0) return Result.no(left > 0 ? "There's no room for any of it." : "You aren't carrying anything.");
-            if (a == g.player) { if (g.sfx != null) g.sfx.ui("ContainerOpen", 0.4f); if (left > 0) g.chat.add(left + (left == 1 ? " thing" : " things") + " would not fit and stayed in your pack.", rpg.Chat.Kind.WARN); }
+            if (a == g.player) { if (g.sfx != null) g.sfx.ui("ContainerOpen", 0.4f); if (left > 0) g.chat.warn("Full: " + left + " left over"); }
             return Result.ok();
         }
         if (action.startsWith("deposit:")) {
@@ -201,7 +201,7 @@ public class Container extends WorldObject {
     public Result take(Rpg g, Actor a, int slot, int n, long req) {
         String why = reach(g, a, g.cfg.interactRange);
         if (why != null) return Result.no(why);
-        if (locked) return Result.no("It's locked.");
+        if (locked) return Result.no("Locked");
         ItemStack s = contents.get(slot);
         if (s == null) return Result.no("That's no longer there.");
         if (ownerOnly && owner != a.id) return Result.no("That isn't yours to search.");
@@ -224,7 +224,7 @@ public class Container extends WorldObject {
 
     @Override public String inspect(Rpg g) { return super.inspect(g) + "\n  locked=" + locked + " contents=" + contents.stacks(); }
 
-    @Override public Map<String, Object> save() { Map<String, Object> m = super.save(); m.put("locked", locked); m.put("gridCells", contents.size()); m.put("items", ItemIO.inventory(contents)); if (!custodySlots.isEmpty()) m.put("custodySlots", custodySlots); if (custodyOf != 0) m.put("custodyOf", custodyOf); return m; }
+    @Override public Map<String, Object> save() { Map<String, Object> m = super.save(); m.put("locked", locked); m.put("gridCells", contents.size()); m.put("items", ItemIO.inventory(contents)); if (!custodySlots.isEmpty()) m.put("custodySlots", new java.util.HashMap<>(custodySlots)); if (custodyOf != 0) m.put("custodyOf", custodyOf); return m; }
     @Override public void load(Rpg g, Map<String, Object> m) { super.load(g, m); locked = astratto.util.Json.bool(m, "locked", locked); ItemIO.inventory(contents, astratto.util.Json.list(m, "items")); custodySlots.clear(); custodyOf = (long) astratto.util.Json.num(m, "custodyOf", 0); if (removed) unsolid(g);
         var slots = astratto.util.Json.obj(m, "custodySlots"); if (slots != null) for (var entry : slots.entrySet()) if (entry.getValue() instanceof Number value) custodySlots.put(entry.getKey(), value.intValue());
     }

@@ -25,6 +25,11 @@ import rpg.ai.Npc;
  * Raising it again soon after complying earns a shorter fuse.
  */
 public final class Standoff {
+    public static boolean challengedSince(Npc officer,double since) {
+        for(Orders order:new Orders[]{Orders.PATROL,Orders.SWAT,Orders.MILITARY})
+            if(!order.ready(officer,since,0)) return true;
+        return false;
+    }
     public enum State { NONE, HOLDING, TACKLE, BATON, SUBDUED, LETHAL }
     public static final double DEADLINE_ONE = 10, DEADLINE_MANY = 20, SUBDUE_AT = 6, BATON_FOR = 8, LOWERED_FOR = 1.2, SIGHT = 35, LEAVE = 45, REPEAT_WINDOW = 30;
     public static final float RING = 6f;
@@ -250,7 +255,7 @@ public final class Standoff {
         if (link==null || link.cleared || !city.enforcement.live(followIncident,p.id)
                 || !able(n) || !p.alive || g.time>=followUntil || g.law.inCustody(p) || aiming()
                 || city.policeArms.firedRecently(p) || g.law.bounty(p.id,followJurisdiction)<=0
-                || g.law.resisting(p.id,followJurisdiction) || g.ui.dialog!=null
+                || g.law.resisting(p.id,followJurisdiction) || g.ui.open()!=null
                 || (accepted==null ? n.duty!=null && n.duty.kind!=Duty.Kind.FOLLOW_UP : n.duty!=accepted)) {
             if (g.scripted) System.out.printf("    [contact] released with %.2f s remaining, visible=%b, duty=%s, goal=%s, bounty=%d%n",
                     followUntil-g.time,g.ai.canSee(n,p),n.duty==null?"none":n.duty.kind,n.goal,g.law.bounty(p.id,followJurisdiction));

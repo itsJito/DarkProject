@@ -78,6 +78,7 @@ public final class Tasks {
         if (d.milestone() > 0 && !id.equals(city.roles.milestoneFor(city.me, d.role()))) return "That promotion mission isn't open to you at your rank.";
         if (d.role() == Roles.Role.CIVILIAN && d.payer().equals("giver") && city.money.pocketOf(Residents.id(d.giver())) < d.payMin()) return g.nameOf(Residents.id(d.giver())) + " can't afford to pay for help right now.";
         if (id.equals("aid_call") && city.recovery.callTarget() == null) return "There are no calls right now.";
+        if (d.payMax() > 0 && d.route() == Money.Route.CHECKING && !city.money.checkingOpen(city.me)) return "That pays into Checking. Open an account with the teller at the bank first.";
         long ev = g.state.newRequestId();
         active = new Active(d, ev);
         active.started = g.state.minutes;
@@ -86,7 +87,7 @@ public final class Tasks {
         for (Step s : d.steps()) if (s.item() != null && (s.kind().equals("deliver") || s.kind().equals("carry"))) { ItemDef it = Items.find(s.item()); if (it != null) g.give(g.player, it, 1); }
         if (id.equals("aid_call")) { Npc t = city.recovery.callTarget(); active.target = t == null ? 0 : t.id; }
         g.state.commit("TaskStarted", city.me, 0, DevCity.CITY, ev, d.title());
-        city.notices.post("Task: " + d.title() + (d.payMax() > 0 ? " ($" + d.payMin() + "-" + d.payMax() + (active.union && d.role().legitimateWork() ? ", Union rate +5%" : "") + ")" : "") + ". " + active.current().label());
+        city.notices.post("New task: " + d.title() + (d.payMax() > 0 ? ", $" + d.payMin() + "-" + d.payMax() : ""));
         return null;
     }
     /** Gives up the task under way (no pay; what it handed over is taken back). */
@@ -94,7 +95,7 @@ public final class Tasks {
         if (active == null) return;
         for (Step s : active.def.steps()) if (s.item() != null) { ItemDef it = Items.find(s.item()); if (it != null && g.player.count(it) > 0) { int n = g.player.count(it); g.player.takeItems(it, n); g.state.burn(it, n); } }
         g.state.commit("TaskAbandoned", city.me, 0, DevCity.CITY, active.event, active.def.title());
-        city.notices.post("Abandoned: " + active.def.title() + ".");
+        city.notices.post("Dropped: " + active.def.title());
         active = null;
     }
     public void cancelFor(long who, Roles.Role r) { if (who == city.me && active != null && active.def.role() == r) abandon(); }
@@ -138,7 +139,7 @@ public final class Tasks {
                 if (advance && active.def.id().equals("aid_call") && s.at().startsWith("hospital:supply")) {
                     // the kit comes out of the clinic's real stock
                     var clinic = city.stores.get("clinic");
-                    if (clinic == null || !city.stores.take(clinic, "trauma_kit", 1)) { city.notices.critical("Clinic out of trauma kits."); abandon(); return; }
+                    if (clinic == null || !city.stores.take(clinic, "trauma_kit", 1)) { city.notices.critical("No trauma kits"); abandon(); return; }
                     g.give(g.player, CityItems.TRAUMA_KIT, 1);
                 }
             }
@@ -158,14 +159,14 @@ public final class Tasks {
             }
             case "treat" -> {
                 Npc t = g.actor(active.target) instanceof Npc n ? n : null;
-                if (t == null || !city.recovery.isDowned(t)) { city.notices.post("The patient no longer needs you."); active.step++; active.timer = 0; return; }
+                if (t == null || !city.recovery.isDowned(t)) { city.notices.post("Patient's fine now"); active.step++; active.timer = 0; return; }
                 if (t.distTo(g.player) < 2.2f && g.player.has(CityItems.TRAUMA_KIT, 1)) {
                     active.timer += dt;
                     if (active.timer > 3) { g.player.takeItems(CityItems.TRAUMA_KIT, 1); g.state.burn(CityItems.TRAUMA_KIT, 1); city.recovery.treat(t, g.player); advance = true; }
                 }
             }
             case "collect" -> {
-                if (near(s.at(), 2.0f)) { active.collected += s.amount(); advance = true; city.notices.post("Collected $" + s.amount() + " for the Family (carry it to the office)."); }
+                if (near(s.at(), 2.0f)) { active.collected += s.amount(); advance = true; city.notices.post("Collected $" + s.amount() + ": take it to the office"); }
             }
             default -> advance = true;
         }
@@ -193,7 +194,7 @@ public final class Tasks {
         if (d.entry()) {
             for (Roles.Offer o : city.roles.offers.values()) if (o.entry().equals(d.id()) && city.roles.stage(city.me, o.id()) != null) city.roles.entryDone(city.me, o.id());
             if (d.payMax() > 0) pay(d, a);
-            else city.notices.post("Done: " + d.title() + ".", "checkpoint");
+            else city.notices.post("Done: " + d.title(), "checkpoint");
             return;
         }
         pay(d, a);
@@ -227,7 +228,7 @@ public final class Tasks {
         if (pay < gross) {
             owed += gross - pay;
             city.money.claims.add(new Money.Claim(city.me, payer, gross - pay, d.route(), "unpaid: " + d.title(), city.ledger.newEvent()));
-            city.notices.critical(city.ledger.get(payer).label + " could not pay all of it: $" + (gross - pay) + " is owed to you.");
+            city.notices.critical("Underpaid: $" + (gross - pay) + " still owed");
         }
     }
 
@@ -240,7 +241,7 @@ public final class Tasks {
         if (g.ai.brain().travel(h, t.x, t.y, t.z, false, 2.0f)) {
             g.ai.say(h, "Delivered, like you asked.");
             g.state.commit("HelperDelivered", h.id, t.id, DevCity.CITY, 0, h.name + " delivered to " + t.name);
-            city.notices.post(h.name + " made the delivery to " + t.name + ".");
+            city.notices.post("Delivered: " + h.name + " to " + t.name);
             helperJob = null;
         }
     }

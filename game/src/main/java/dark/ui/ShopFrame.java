@@ -18,7 +18,6 @@ public abstract class ShopFrame implements Screen {
     /** One list entry: a key, its label, the text on its right (a price, "Owned"), a header row, enabled, an icon. */
     public record Row(String key, String label, String right, boolean header, boolean enabled, int rightColor, String icon) {
         public static Row header(String label) { return new Row(null, label, "", true, false, 0, null); }
-        public static Row of(String key, String label, String right) { return new Row(key, label, right, false, true, Style.DIM, null); }
     }
     /** One action button: its label, what it does (returns a refusal, or null when done), whether it can be pressed. */
     public record Action(String label, Supplier<String> run, boolean enabled) {}
@@ -84,7 +83,7 @@ public abstract class ShopFrame implements Screen {
         now += dt;
         boolean clear = seeThrough();
         int acc = accent();
-        float m = Math.max(40, w * 0.035f);
+        float m = Math.max(16, w * .025f);
         // the sheet: the header band lit a little from the top, the body darker; a see-through screen keeps its middle open
         float headH = 164, footH = 104;
         for (int i = 0; i < 16; i++) { float k = i / 15f; ui.rect(0, headH * i / 16f, w, headH / 16f + 1, mix(0xFF161A1F, 0xFF0B0C0E, k)); }
@@ -94,9 +93,9 @@ public abstract class ShopFrame implements Screen {
         String kick = kicker();
         ui.rect(m, 30, 5, 40, acc);
         if (!kick.isEmpty()) ui.text(ui.body, kick.toUpperCase(), m + 20, 14, 12, acc);
-        ui.text(ui.mission, title.toUpperCase(), m + 20, 28, 40, Style.TEXT);
+        ui.text(ui.splash, title.toUpperCase(), m + 20, 28, Math.min(35, (w * .48f - 24) / ui.width(ui.splash, title.toUpperCase(), 1)), 0xFFE9E6DA);
         String cash = "$" + String.format("%,d", city.money.pocketOf(city.me)), chk = "$" + String.format("%,d", city.money.checkingOf(city.me));
-        float cw = Math.max(ui.width(ui.money, cash, 28), ui.width(ui.body, "POCKET CASH", 11)) + 36, kw = Math.max(ui.width(ui.money, chk, 28), ui.width(ui.body, "CHECKING", 11)) + 36;
+        float cw = Math.max(ui.width(ui.money, cash, 28), ui.width(ui.body, "CASH", 11)) + 36, kw = Math.max(ui.width(ui.money, chk, 28), ui.width(ui.body, "CHECKING", 11)) + 36;
         float kx = w - m - kw, cx = kx - 10 - cw;
         // the subtitle keeps clear of the money: a size down if it must, then cut at a word with an ellipsis
         String sub = subtitle();
@@ -110,14 +109,14 @@ public abstract class ShopFrame implements Screen {
             }
             ui.text(ui.body, sub, m + 20, 80, size, Style.DIM);
         }
-        chip(ui, cx, 22, cw, 70, "POCKET CASH", cash, Style.CASH);
+        chip(ui, cx, 22, cw, 70, "CASH", cash, Style.CASH);
         chip(ui, kx, 22, kw, 70, "CHECKING", chk, Style.CHECKING);
         ui.rect(m, 108, w - 2 * m, 1, 0x26FFFFFF);
         // the tabs
         String[] tabs = tabs();
         float tx = m;
         for (int i = 0; i < tabs.length; i++) {
-            float tw = Math.max(150, ui.width(ui.menu, tabs[i], 15) + 40);
+            float tw = (w - 2 * m + 6) / tabs.length - 6;
             if (tab(ui, tabs[i], tx, 118, tw, 38, tab == i, acc) && tab != i) { rpg.Breadcrumbs.add(title + ": tab " + tabs[i]); selectTab(i); }
             tx += tw + 6;
         }
@@ -125,7 +124,7 @@ public abstract class ShopFrame implements Screen {
         List<Row> rows = rows();
         Row sel = selectedRow(rows);
         float lx = m, ly = 172, lw = Math.min(480, w * 0.34f), lh = h - ly - footH - 8;
-        panel(ui, lx, ly, lw, lh, clear ? 0xEC0D0F12 : 0xFF111317);
+        panel(ui, lx, ly, lw, lh, clear ? 0xF010161B : 0xFF10161B);
         float content = 0; for (Row r : rows) content += r.header() ? 38 : 42;
         if (ui.hover(lx, ly, lw, lh) && ui.scroll != 0) { scroll -= (float) ui.scroll * 42; ui.scroll = 0; }
         scroll = Math.max(0, Math.min(Math.max(0, content - lh + 12), scroll));
@@ -146,9 +145,9 @@ public abstract class ShopFrame implements Screen {
                     }
                 } else if (yy >= ly - 2 && yy + rh <= ly + lh + 2) {
                     boolean on = r.key().equals(selected), hv = ui.hover(lx, cy0, lw, cy1 - cy0);
-                    if (on) { ui.rect(lx + 6, yy + 1, lw - 12, rh - 2, 0xF4F4F4F2); ui.rect(lx + 6, yy + 1, 4, rh - 2, acc); }
+                    if (on) { ui.rect(lx + 6, yy + 1, lw - 12, rh - 2, 0xFFE9E6DA); ui.rect(lx + 6, yy + 1, 4, rh - 2, acc); }
                     else if (hv) ui.rect(lx + 6, yy + 1, lw - 12, rh - 2, 0x1AFFFFFF);
-                    else if ((zebra & 1) == 1) ui.rect(lx + 6, yy + 1, lw - 12, rh - 2, 0x07FFFFFF);
+                    else if ((zebra & 1) == 1) ui.rect(lx + 6, yy + 1, lw - 12, rh - 2, 0x101D6688);
                     float ix = lx + 20;
                     if (rowIcon(ui, r, ix, yy + 5, 32, on)) ix += 42;
                     else if (r.icon() != null) { ui.img(r.icon(), ix, yy + 5, 32, on ? 0xFF0C0D0F : r.enabled() ? 0xFFFFFFFF : 0x80FFFFFF); ix += 42; }
@@ -180,7 +179,7 @@ public abstract class ShopFrame implements Screen {
         // the preview
         float px = lx + lw + 24, pw = w - m - px;
         if (clear) { pw = Math.min(440, w * 0.28f); px = w - m - pw; }
-        panel(ui, px, ly, pw, lh, clear ? 0xEC0D0F12 : 0xFF111317);
+        panel(ui, px, ly, pw, lh, clear ? 0xF0151D24 : 0xFF151D24);
         ui.rect(px + 1, ly + 1, pw - 2, 3, acc);
         if (sel != null) {
             try { preview(ui, px, ly, pw, lh, sel); }
@@ -236,9 +235,9 @@ public abstract class ShopFrame implements Screen {
     /** A tab: lit while on, its underline in the shop's accent. */
     private static boolean tab(Ui2D ui, String label, float x, float y, float w, float h, boolean on, int acc) {
         boolean hv = ui.hover(x, y, w, h);
-        if (on) ui.rect(x, y, w, h, 0x24FFFFFF); else if (hv) ui.rect(x, y, w, h, 0x12FFFFFF);
-        if (on) ui.rect(x, y + h - 3, w, 3, acc);
-        ui.flatCentered(on || hv ? ui.menuHover : ui.menu, label, x + w / 2, y + (h - Style.BODY * 1.2f) / 2, Style.BODY, on ? Style.TEXT : hv ? 0xFFDADDE0 : Style.DIM);
+        ui.rect(x, y, w, h, on ? acc : hv ? 0xFF37444E : 0xFF1B232A);
+        float size = Math.min(15, (w - 12) / ui.width(ui.menuHover, label.toUpperCase(), 1));
+        ui.flatCentered(ui.menuHover, label.toUpperCase(), x + w / 2, y + (h - size * 1.2f) / 2, size, on ? 0xFF10161B : 0xFFE9E6DA);
         return ui.clicked(x, y, w, h);
     }
     /** An action button: the main one (the last, nearest Close) filled in the accent, the rest the plain dark kind. */
@@ -273,18 +272,4 @@ public abstract class ShopFrame implements Screen {
     protected void onDone(Action a) {}
 
     // ------------------------------------------------------------------ shared preview pieces
-    /** A labelled statistic bar (0..1), with an optional preview value shown as a lighter extension or a red cut. */
-    protected static void stat(Ui2D ui, String label, float x, float y, float w, float now, float preview) {
-        ui.text(ui.body, label, x, y, 14, Style.DIM);
-        float bx = x + 150, bw = w - 150 - 44;
-        float a = Math.max(0, Math.min(1, now)), b = Math.max(0, Math.min(1, preview));
-        ui.roundRect(bx, y + 4, bw, 10, 3, 0x2CFFFFFF);
-        if (Math.min(a, b) > 0) ui.roundRect(bx, y + 4, Math.max(6, bw * Math.min(a, b)), 10, 3, Style.TEXT);
-        if (b > a) ui.rect(bx + bw * a, y + 4, bw * (b - a), 10, Style.GOOD);
-        else if (a > b) ui.rect(bx + bw * b, y + 4, bw * (a - b), 10, Style.BAD);
-        // tenths marked across the trough, and the figure out of ten beside it
-        for (int i = 1; i < 10; i++) ui.rect(bx + bw * i / 10f, y + 4, 1, 10, 0x500B0C0E);
-        int shown = Math.round(b * 100);
-        ui.right(ui.body, String.valueOf(shown), x + w, y + 1, 13, b > a ? Style.GOOD : a > b ? Style.BAD : Style.TEXT);
-    }
 }

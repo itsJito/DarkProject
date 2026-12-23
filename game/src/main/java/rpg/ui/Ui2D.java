@@ -82,11 +82,18 @@ public final class Ui2D {
     public int texture(java.awt.image.BufferedImage image, boolean keepAlpha) {
         java.nio.ByteBuffer rgba = org.lwjgl.system.MemoryUtil.memAlloc(image.getWidth() * image.getHeight() * 4);
         try {
-            for (int y = 0; y < image.getHeight(); y++) for (int x = 0; x < image.getWidth(); x++) { int c = image.getRGB(x, y); rgba.put((byte) (c >> 16)).put((byte) (c >> 8)).put((byte) c).put((byte) (keepAlpha ? c >>> 24 : 255)); }
+            // a row at a time: a pixel-by-pixel getRGB costs tens of milliseconds on a full-screen picture
+            int[] row = new int[image.getWidth()];
+            for (int y = 0; y < image.getHeight(); y++) {
+                image.getRGB(0, y, row.length, 1, row, 0, row.length);
+                for (int c : row) rgba.put((byte) (c >> 16)).put((byte) (c >> 8)).put((byte) c).put((byte) (keepAlpha ? c >>> 24 : 255));
+            }
             rgba.flip();
             return renderer.texture(astratto.bridge.AstrattoNative.TEX_2D, image.getWidth(), image.getHeight(), 1, 0, rgba);
         } finally { org.lwjgl.system.MemoryUtil.memFree(rgba); }
     }
+    /** A texture from RGBA bytes already packed (a worker can do the packing; only the upload is on this thread). */
+    public int texture(int w, int h, java.nio.ByteBuffer rgba) { return renderer.texture(astratto.bridge.AstrattoNative.TEX_2D, w, h, 1, 0, rgba); }
     public void release(int texture) { if (texture != 0) renderer.release(astratto.bridge.AstrattoNative.RES_TEXTURE, texture); }
 
     /** An empty texture to draw interface into (an offscreen target, API 2.14): w x h pixels, linear filtered. */
@@ -233,8 +240,54 @@ public final class Ui2D {
         } finally { MemoryUtil.memFree(ttf); }
     }
 
-    public void begin(RenderCommands c) { cmd = c; n = 0; tex = -1; }
-    public void end() { flush(); }
+    public void begin(RenderCommands c) { cmd = c; n = 0; tex = -1; if (trace != null) trace.clear(); }
+
+    /** Where everything landed this frame, by who drew it (the checks read it; null in play). */
+    public Trace trace;
+    public static final class Trace {
+        /** A run of text as it was set. */
+        public record Words(String from, String text, float x, float y, float w, float h, float alpha) {}
+        public String from = "";
+        public final java.util.List<Words> words = new java.util.ArrayList<>();
+        /** Left, top, right, bottom of the fills each one drew, letters not counted. */
+        public final java.util.Map<String, float[]> fills = new java.util.LinkedHashMap<>();
+        private boolean letters;
+        public void clear() { from = ""; words.clear(); fills.clear(); }
+        void fill(float[] xy, float a) {
+            if (letters || a < .04f) return;
+            float[] b = fills.computeIfAbsent(from, k -> new float[]{1e9f, 1e9f, -1e9f, -1e9f});
+            for (int i = 0; i < 4; i++) { b[0] = Math.min(b[0], xy[i * 2]); b[1] = Math.min(b[1], xy[i * 2 + 1]); b[2] = Math.max(b[2], xy[i * 2]); b[3] = Math.max(b[3], xy[i * 2 + 1]); }
+        }
+    }
+    public void end() { flush(); feedback(); }
+
+    // ------------------------------------------------------------------ what it sounds like
+    /** Where interface sounds go, and how many have been played so far. */
+    public interface Voice { void cue(String name, boolean device); int count(); }
+    public Voice voice;
+    /** The pointer's locked away for looking about: nothing's being hovered over. */
+    public boolean quiet;
+    /** A handset or a cash machine: it beeps like one. */
+    public boolean device;
+    /** Everything pressable drawn since this was set (the checks). */
+    public java.util.List<float[]> spots;
+    private boolean hit, denied; private int hot, lastHot, heard; private String cue;
+    /** Something was pressed that doesn't go through clicked(). */
+    public void touched() { hit = true; }
+    /** Moved about with the keys. */
+    public void cue(String name) { cue = name; }
+    /** Pressed something that's switched off. */
+    public void denied(float x, float y, float w, float h) { if (spots != null) spots.add(new float[]{x, y, w, h, 0}); if (click && !consumed && hover(x, y, w, h)) denied = true; }
+    /** Whatever got pressed or passed over this frame makes a noise, unless the screen already made a better one. */
+    private void feedback() {
+        int now = quiet ? 0 : hot, was = lastHot; lastHot = now;
+        String s = hit ? "menu_select" : denied ? "menu_error" : cue != null ? cue : now != 0 && now != was ? "list_hover" : null;
+        // keys get read before the frame opens, so this runs from one end() to the next
+        hit = denied = false; hot = 0; cue = null;
+        if (voice == null) return;
+        if (s != null && voice.count() == heard) voice.cue(s, device);
+        heard = voice.count();
+    }
 
     public void flush() {
         if (n > 0 && cmd != null) cmd.quads(tex, v, n);
@@ -255,6 +308,7 @@ public final class Ui2D {
 
     /** A quad from four corners (clockwise from top-left), textured or not. */
     public void quad(int texture, float[] xy, float[] uv, int argb, float mode) {
+        if (trace != null) trace.fill(xy, (argb >>> 24) / 255f * alpha);
         int q = slot(texture);
         for (int i = 0; i < 4; i++) vert(q * 4 + i, xy[i * 2], xy[i * 2 + 1], uv[i * 2], uv[i * 2 + 1], argb, mode);
     }
@@ -338,6 +392,7 @@ public final class Ui2D {
         if (s == null) return 0;
         Face f = face;
         float sc = size / f.bake;
+        if (trace != null) { trace.words.add(new Trace.Words(trace.from, s, x, y, width(s, size), size, (argb >>> 24) / 255f * alpha)); trace.letters = true; }
         try (MemoryStack st = MemoryStack.stackPush()) {
             STBTTAlignedQuad q = STBTTAlignedQuad.malloc(st);
             float[] px = {0}, py = {0};
@@ -349,7 +404,7 @@ public final class Ui2D {
                 if (x1 > x0) quad(f.texture, new float[]{x0, y0, x1, y0, x1, y1, x0, y1}, new float[]{q.s0(), q.t0(), q.s1(), q.t0(), q.s1(), q.t1(), q.s0(), q.t1()}, argb, 1);
             }
             return px[0] * sc;
-        }
+        } finally { if (trace != null) trace.letters = false; }
     }
 
     /** Text with a one-pixel soft shadow under it. */
@@ -410,13 +465,17 @@ public final class Ui2D {
 
     public boolean hover(float x, float y, float w, float h) { return mx >= x && my >= y && mx < x + w && my < y + h; }
 
+    /** Not the big click-anywhere ones, just things you'd point at. */
+    private void over(float x, float y, float w, float h) { if (w * h < 200000 && hover(x, y, w, h)) hot = java.util.Objects.hash(Math.round(x), Math.round(y), Math.round(w)) | 1; }
     /** Whether a left click landed here this frame (and takes it). */
     public boolean clicked(float x, float y, float w, float h) {
-        if (click && !consumed && hover(x, y, w, h)) { consumed = true; return true; }
+        over(x, y, w, h);
+        if (spots != null) spots.add(new float[]{x, y, w, h, 1});
+        if (click && !consumed && hover(x, y, w, h)) { consumed = hit = true; return true; }
         return false;
     }
     public boolean rclicked(float x, float y, float w, float h) {
-        if (rclick && !consumed && hover(x, y, w, h)) { consumed = true; return true; }
+        if (rclick && !consumed && hover(x, y, w, h)) { consumed = hit = true; return true; }
         return false;
     }
 

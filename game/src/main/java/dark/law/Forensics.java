@@ -96,7 +96,12 @@ public final class Forensics {
             case "pistol_ammo" -> "pistol rounds";
             case "magnum_ammo" -> "revolver rounds";
             case "shotgun_shells" -> "shotgun shells";
-            case "rifle_ammo" -> "rifle rounds";
+            case "rifle_ammo" -> "assault rifle rounds";
+            case "smg_ammo" -> "SMG rounds";
+            case "small_rifle_ammo" -> "small rifle rounds";
+            case "tactical_rifle_ammo" -> "tactical rifle rounds";
+            case "sniper_rifle_ammo" -> "sniper rounds";
+            case "machine_gun_ammo" -> "machine gun rounds";
             default -> "rounds";
         };
     }
@@ -119,7 +124,7 @@ public final class Forensics {
 
     // ------------------------------------------------------------------ the stop
     public void update(float dt) {
-        if (open != null) { if (g.ui == null || g.ui.dialog != open) { open = null; release(); } return; }
+        if (open != null) { if (g.ui == null || g.ui.open() != open) { open = null; release(); } return; }
         if (asking != 0) { approach(); return; }
         if (g.time < nextLook) return;
         nextLook = g.time + 1;

@@ -14,7 +14,7 @@ import rpg.item.Items;
 import rpg.skill.Skill;
 
 /**
- * (0.3.5, gamefixes: fishing involves real fish AI) the fish of every water, as stock and as living fish. Each water - a
+ * the fish of every water, as stock and as living fish. Each water - a
  * pond, the stream, the brook, the lake, the reaches of the sea - keeps a stock of each kind that lives in it, which
  * breeds back slowly toward what the water can hold. Near the player that stock swims as real fish: each one wanders,
  * shoals with its own kind, keeps its depth, turns from the banks, startles at a splash or a swimmer, flees a hunter,
@@ -28,7 +28,7 @@ import rpg.skill.Skill;
  * grabs it).
  */
 public final class Fishery {
-    /** (0.4.6) How long (s) a fish presses against something before it takes another way, and how long it keeps to that way. */
+    /** How long (s) a fish presses against something before it takes another way, and how long it keeps to that way. */
     static final float FISH_STUCK = rpg.Tuning.f("fish.stuck", 0.6f), FISH_ESCAPE = rpg.Tuning.f("fish.escape", 1.8f);
     /** One body of water and its stock: the kind of water, its bounds, how many of each kind it holds and can hold. */
     public static final class Water {
@@ -77,7 +77,7 @@ public final class Fishery {
     private final Random rnd = new Random(0x5EA5EAL);
     private long nextId = Fish.ID_BASE + 1;
     /**
-     * (0.3.6, gamefixes: aggressive optimization) the live fish bucketed by GRID-metre cells, rebuilt each frame: a fish's
+     * the live fish bucketed by GRID-metre cells, rebuilt each frame: a fish's
      * neighbours (its shoal, its hunters, what it bumps into) are looked for in the cells about it, not through every fish.
      */
     static final float GRID = 4f;
@@ -134,7 +134,7 @@ public final class Fishery {
     // ------------------------------------------------------------------ lines in the water
     /** A cast at a spot (x, z on the water): drawn fish come to it while its caster keeps at it. */
     public Lure cast(Actor who, Object spot, ItemDef gear, float x, float z) {
-        // (0.4.1) casting again at the same spot with the same gear keeps the line that is out: a fish already drawn to
+        // casting again at the same spot with the same gear keeps the line that is out: a fish already drawn to
         // it lost it to every fresh cast and turned away before it got there
         for (Lure l : lures) if (l.who == who && l.spot == spot && l.gear == gear && l.hooked == null && g.time - l.since < GIVE_UP) return l;
         lures.removeIf(l -> l.who == who);
@@ -215,12 +215,12 @@ public final class Fishery {
     }
 
     /**
-     * (0.3.5) A set net's catch: one fish of a kind a small net takes (and its owner could), out of the water's stock - a
+     * A set net's catch: one fish of a kind a small net takes (and its owner could), out of the water's stock - a
      * live one by the net if the water swims near the player - or null when the net comes up empty.
      */
     public ItemDef netCatch(float x, float z, Actor owner) { return netCatch(x, z, owner, null); }
     /**
-     * (0.3.6) A set net's catch, the spot's own fish first (what the spot is known for, if its water holds any), else
+     * A set net's catch, the spot's own fish first (what the spot is known for, if its water holds any), else
      * any other kind the net and its owner can take; the net's own interval sets how often - no chance of its own.
      */
     public ItemDef netCatch(float x, float z, Actor owner, ItemDef prefer) {
@@ -312,7 +312,7 @@ public final class Fishery {
     private final List<Fish> nearThink = new ArrayList<>(), nearMove = new ArrayList<>(), nearHit = new ArrayList<>();
 
     /**
-     * (0.3.6, gamefixes: fish had no collision) bodies in the water cannot pass through one another: two fish that overlap
+     * bodies in the water cannot pass through one another: two fish that overlap
      * are pushed apart, the lighter the more; a swimmer and a fish likewise - a minnow is brushed aside, a whale shoulders
      * the swimmer out of its way. Each is a capsule along its heading (a swimmer, an upright one round the body).
      */
@@ -392,7 +392,7 @@ public final class Fishery {
     }
 
     /**
-     * (0.3.6, gamefixes: the 'spawn' command did not make fish) a fish of a kind put into the water nearest a point (within
+     * a fish of a kind put into the water nearest a point (within
      * 12 m): one more of the stock of that water (it can hold one more than it did), swimming at once. Null when there is
      * no water there deep enough for it.
      */
@@ -428,7 +428,7 @@ public final class Fishery {
     /** A fish by id among the live ones (null: none). */
     public Fish byId(long id) { for (Fish f : live) if (f.id == id && f.alive) return f; return null; }
 
-    /** (0.3.6) The fish set on someone now: one fighting back against them, or a shark circling them; the nearest. */
+    /** The fish set on someone now: one fighting back against them, or a shark circling them; the nearest. */
     public Fish foeOf(Actor a) {
         Fish best = null; float bd = 20;
         for (Fish f : live) {
@@ -440,7 +440,7 @@ public final class Fishery {
     }
 
     /**
-     * (0.5.1, gamefixes: systems interconnected - the weather, the hour and fishing) how keenly the fish are biting: under
+     * how keenly the fish are biting: under
      * a grey sky or a light rain they come farther to a line, and at dawn and dusk; a storm or a hard frost puts them down.
      */
     public float biting() {
@@ -485,7 +485,7 @@ public final class Fishery {
         if (g.time < f.fleeUntil) return;
         for (float[] a : alarms) if (Math.hypot(a[0] - f.x, a[1] - f.z) < a[2]) { startle(f, a[0], a[1], a[2]); return; }
         if (len < 1.5f) for (Actor a : inWater) {
-            // (0.4.1) the angler at their own line does not scare off the fish coming to it, and someone standing still in
+            // the angler at their own line does not scare off the fish coming to it, and someone standing still in
             // the shallows only startles a fish that comes right up to them: a body's movement is what frightens fish
             if (f.lure != null && f.lure.who == a) continue;
             float d = (float) Math.hypot(a.x - f.x, a.z - f.z), moving = (float) Math.hypot(a.vx, a.vz);
@@ -494,7 +494,7 @@ public final class Fishery {
         }
         for (Fish h : near(f.x, f.z, 6.5f, nearThink)) {
             if (h == f || h.water != f.water || h.kind.preys <= 0 || h.kind.preys * h.length() < len || h.state != Fish.State.HUNT && h.hunger < 0.6f) continue;
-            // (0.4.1) a hunter after this very fish is fled from at a distance; one merely hungry nearby only when it is close
+            // a hunter after this very fish is fled from at a distance; one merely hungry nearby only when it is close
             // (the whole pond's small fish used to scatter from any hungry trout within four metres, so a line rarely took one)
             float reach = h.prey == f ? 4 + h.length() * 0.5f : 1.8f + h.length() * 0.5f;
             if (Math.hypot(h.x - f.x, h.z - f.z) < reach) { startle(f, h.x, h.z, 4); return; }
@@ -631,7 +631,7 @@ public final class Fishery {
             }
             case REST -> speed = f.kind.crawler() ? f.kind.cruise * 0.4f : 0.05f;
             case DEFEND -> {
-                // (0.3.6, gamefixes: whales did not protect themselves) turned on whoever hurt it: at a swimmer it can
+                // turned on whoever hurt it: at a swimmer it can
                 // reach, it comes at them and strikes; one it cannot (on the pier, the bank, a boat) it dives from and leaves
                 Actor foe = g.actor(f.struckBy);
                 if (foe == null || !foe.alive || g.time - f.stateSince > DEFEND_FOR) { f.struckBy = 0; set(f, Fish.State.SWIM, "calmed"); break; }
@@ -651,7 +651,7 @@ public final class Fishery {
         }
         // the heading: toward its target, or its own wandering one
         float want = Float.isNaN(tx) ? f.wantYaw : (float) Math.atan2(-(tx - f.x), -(tz - f.z));
-        // (0.4.6, gamefixes: a fish could stay stuck swimming into a block) one held against the bank or a stone for a
+        // one held against the bank or a stone for a
         // moment takes the clearest open way out for a while, whatever it was after (its target is taken up again after)
         if (g.time < f.escapeUntil) want = f.escapeYaw;
         // the banks: a look ahead; wet one way or another, turn that way
@@ -784,7 +784,7 @@ public final class Fishery {
         if (f.hp <= 0) die(f, a);
     }
 
-    /** (0.3.6) How long a great fish keeps up a fight (s), and how far off it will come at a swimmer who hurt it (m). */
+    /** How long a great fish keeps up a fight (s), and how far off it will come at a swimmer who hurt it (m). */
     static final double DEFEND_FOR = 30;
     static final float DEFEND_RANGE = 14;
 
@@ -807,16 +807,16 @@ public final class Fishery {
         if (foe == g.player) g.chat.add("The " + f.kind.title.toLowerCase() + " strikes you with its " + f.kind.weapon() + "!", rpg.Chat.Kind.WARN);
     }
 
-    /** (0.3.6) Taken out of the water without a trace (the console's 'remove'): out of its stock too. */
+    /** Taken out of the water without a trace (the console's 'remove'): out of its stock too. */
     public void discard(Fish f) {
         if (!f.alive) return;
         f.water.stock[f.kind.ordinal()] = Math.max(0, f.water.stock[f.kind.ordinal()] - 1);
         remove(f);
     }
 
-    /** (0.3.6, gamefixes: the 'slay' command did not work on fish) killed outright, as a death by any blow. */
+    /** killed outright, as a death by any blow. */
     /**
-     * (0.3.7) Charged water reaches a fish (a live wire in the water, a lightning strike): hurt by it, the death laid to
+     * Charged water reaches a fish (a live wire in the water, a lightning strike): hurt by it, the death laid to
      * whoever sent the charge; what lives through it is stunned where it swims.
      */
     public void shocked(Fish f, Actor by, float potential) {

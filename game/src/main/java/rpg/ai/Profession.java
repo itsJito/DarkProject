@@ -12,7 +12,7 @@ public enum Profession {
     DEEP_WATER_FISHERMAN("Deep-Water Fisherman", Npc.Role.FISHERMAN, Skill.FISHING),
     SHELLFISH_GATHERER("Shellfish Gatherer", Npc.Role.FISHERMAN, Skill.FISHING),
     LAKE_NET_FISHERMAN("Lake Net Fisherman", Npc.Role.FISHERMAN, Skill.FISHING),
-    CARPENTER("Carpenter", Npc.Role.CRAFTSMAN, Skill.CONSTRUCTION),
+    CARPENTER("Carpenter", Npc.Role.TRADESPERSON, Skill.CONSTRUCTION),
     CROP_FARMER("Crop Farmer", Npc.Role.FARMER, Skill.HARVESTING),
     ORCHARD_KEEPER("Orchard Keeper", Npc.Role.FARMER, Skill.HARVESTING),
     SHEPHERD("Shepherd", Npc.Role.FARMER, Skill.HUNTING);

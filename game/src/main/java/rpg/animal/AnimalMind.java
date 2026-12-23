@@ -18,7 +18,7 @@ import rpg.item.Items;
  * agent. Species and stage only change the numbers and which options are open.
  */
 final class AnimalMind {
-    /** (0.4.9) How long after its keeper is struck a companion goes for the one who did it (s). */
+    /** How long after its keeper is struck a companion goes for the one who did it (s). */
     static final float COMPANION_GUARD = rpg.Tuning.f("animals.companionGuard", 8f);
     static final int A_IDLE = 0, A_WANDER = 1, A_GOTO = 2, A_RUN = 3, A_APPROACH = 4, A_FLEE = 5, A_HOLD = 6, ACTIONS = 7;
 
@@ -33,7 +33,7 @@ final class AnimalMind {
     /** How much an actor worries this animal (0: not at all): its enemies, strangers, whoever hurt it. */
     float threatWeight(Animal a, Actor t) {
         if (t == a || !t.alive || t.dummy) return 0;
-        // (0.3.6) tamed to them: never a threat - not even after a blow (it shies and cries out, and bears it)
+        // tamed to them: never a threat - not even after a blow (it shies and cries out, and bears it)
         if (a.tamedTo(t.id)) return 0;
         if (a.cs.lastAttacker == t.id && g.time - a.cs.lastHurt < 20) return 2f;
         if (t instanceof Animal o) {
@@ -45,7 +45,7 @@ final class AnimalMind {
         }
         // people
         if (a.owner == t.id || a.trustOf(t.id) > 0.5f) return 0;
-        // (0.3.1) a horse lets a calm person come to it with feed held out (or once it has been gentled):
+        // a horse lets a calm person come to it with feed held out (or once it has been gentled):
         // walking or creeping up, not running at it
         if (rpg.mount.Riding.mountable(a) && !(t instanceof Player p0 && (p0.sprinting || p0.charging))
                 && (Animals.feedFor(a, t) != null || a.tame > 0.1f || a.saddledBy == t.id)) return 0;
@@ -63,7 +63,7 @@ final class AnimalMind {
         float worstScore = 0;
         float reach = Math.max(18, a.species.wary * 2.2f);
         for (Actor t : g.actors()) {
-            if (Math.abs(t.x - a.x) > reach || Math.abs(t.z - a.z) > reach) continue;   // (0.5.0, optimisation) far off: nothing to weigh
+            if (Math.abs(t.x - a.x) > reach || Math.abs(t.z - a.z) > reach) continue;   // far off: nothing to weigh
             if (t == g.player && g.notarget()) continue;
             float w = threatWeight(a, t);
             if (w <= 0) continue;
@@ -71,7 +71,7 @@ final class AnimalMind {
             if (d > reach) continue;
             float e = g.ai.stealth.exposure(a, sys.acuity(a), t);
             if (d < 1.8f) e = Math.max(e, 0.6f);                                   // brushed against: felt and smelt
-            // (0.5.1, gamefixes: systems interconnected - the wind and the hunt) a wild animal downwind of someone smells
+            // a wild animal downwind of someone smells
             // them before it sees them: the stronger the wind straight from them to it, the farther; upwind, only close
             if (!a.species.domestic) e = Math.max(e, scent(a, t, d));
             if (a.cs.lastAttacker == t.id && g.time - a.cs.lastHurt < 6) e = Math.max(e, 1);
@@ -112,7 +112,7 @@ final class AnimalMind {
     static final float DOG_REACH = rpg.Tuning.f("animals.dogReach", 14f), DOG_ALARM = rpg.Tuning.f("animals.dogAlarm", 22f), DOG_EVERY = rpg.Tuning.f("animals.dogEvery", 2.4f),
             DOG_SETTLE = rpg.Tuning.f("animals.dogSettle", 20f);
     /**
-     * (0.5.1) Whether a dog has a stranger to bark at: the player within its reach, in a town (not the wild), creeping or
+     * Whether a dog has a stranger to bark at: the player within its reach, in a town (not the wild), creeping or
      * about at night, not one its household knows (threatWeight), and seen, smelt or close. Barking, it faces them and
      * gives tongue every couple of seconds, each bark a noise that the people round it hear (Stealth.hear: towards
      * Investigating at most, placed roughly) - the dog does the sentry's work, and stops when they are gone.
@@ -136,7 +136,7 @@ final class AnimalMind {
     }
 
     static final float FIRE_KEEP = rpg.Tuning.f("animals.fireKeep", 7f), FIRE_WARD = rpg.Tuning.f("animals.fireWard", 3.5f);
-    /** (0.5.1) Whether someone is warded by fire from the wild: a lit torch in hand, or standing by a burning fire. */
+    /** Whether someone is warded by fire from the wild: a lit torch in hand, or standing by a burning fire. */
     public boolean fireWard(Actor t) {
         if (t == null || !t.alive) return false;
         if (t.torchLit && t.torchInHand()) return true;
@@ -144,7 +144,7 @@ final class AnimalMind {
         return false;
     }
 
-    /** (0.5.1) What reaches a wild animal of someone on the wind (0 nothing): downwind and near, a strong scent. */
+    /** What reaches a wild animal of someone on the wind (0 nothing): downwind and near, a strong scent. */
     float scent(Animal a, Actor t, float d) {
         var w = g.timeSystem == null ? null : g.timeSystem.weather;
         if (w == null || d < 0.5f) return 0;
@@ -189,7 +189,7 @@ final class AnimalMind {
         boolean night = hour >= 21 || hour < 6;
         Animal mother = a.mother != 0 && sys.byId(a.mother) instanceof Animal m && m.alive ? m : null;
 
-        // (0.3.2) held by the bridle (a saddle going on): it stands and is steadied, fighting it less the longer it is held
+        // held by the bridle (a saddle going on): it stands and is steadied, fighting it less the longer it is held
         if (g.time < a.heldUntil && g.actor(a.heldBy) instanceof Actor holder && holder.alive && a.distTo(holder) < 3.5f) {
             a.fear = Math.max(0, a.fear - 0.09f);
             a.threat = 0;
@@ -204,7 +204,7 @@ final class AnimalMind {
             boolean hurt = a.cs.lastAttacker == threat.id && g.time - a.cs.lastHurt < 15;
             boolean young = sys.youngNear(a, 9) && sp.defends || sp == Species.BROWN_BEAR && sys.youngNear(a, 12);
             boolean stands = !a.baby && (sp == Species.HORSE ? hurt && sys.couldWin(a, threat) : sp.flight <= 0 || young || hurt && sys.couldWin(a, threat));
-            // (0.4.4, gamefixes: cows auto-aggroed players) a farm beast never squares up to a person who has done it and its
+            // a farm beast never squares up to a person who has done it and its
             // young no harm - someone walking past the herd is shied from, not charged; only a blow (to it, or to its calf)
             // is fought back against
             boolean person = !(threat instanceof Animal);
@@ -213,7 +213,7 @@ final class AnimalMind {
             boolean wronged = hurt || sys.youngHurtBy(a, threat, 20) || sp == Species.DOG && ownerHurtBy(a, threat);
             if (stands && sp.domestic && person && !wronged) stands = false;
             boolean calmDog = sp == Species.DOG && person && !wronged;
-            // (0.5.1, gamefixes: systems interconnected - fire and the wild) a wild beast does not come at a flame: someone
+            // a wild beast does not come at a flame: someone
             // with a lit torch in hand, or by a fire, is kept off - backed away from close, watched from out past the light -
             // unless they have struck it or come at its young (a cornered or hurt beast fights whatever is in its face)
             boolean warded = stands && !hurt && !young && !a.owned() && a.tamedBy == 0 && (sp.predator() || sp == Species.BROWN_BEAR) && fireWard(threat);
@@ -229,11 +229,11 @@ final class AnimalMind {
             else if (d < Math.max(sp.flight, 1.2f) * 2.5f || a.fear > 0.7f || hurt) s.add(new Score(Goal.FLEE, 0.95f, threat.id, "fleeing " + threat.name));
             else s.add(new Score(Goal.ALERT, 0.8f, threat.id, "uneasy: " + threat.name + String.format(" %.0f m off", d)));
         }
-        // (0.5.1, gamefixes: systems interconnected - the animals and stealth) a town's dog that catches a stranger creeping
+        // a town's dog that catches a stranger creeping
         // about, or about in the streets by night, stands and barks at them - and the street hears it (bark)
         if (sp == Species.DOG && !a.baby && !a.companion && a.tamedBy != g.player.id && (threat == null || threat == g.player) && bark(a, night))
             s.add(new Score(Goal.ALERT, 0.86f, g.player.id, "barking at " + g.player.name));
-        // (0.5.1, gamefixes: systems interconnected - the weather and the animals) a lightning strike close by: it bolts
+        // a lightning strike close by: it bolts
         if (g.time < a.boltUntil && !a.baby) s.add(new Score(Goal.BOLT, 0.97f, 0, "bolting from the lightning"));
         else if (g.time < a.boltUntil && mother != null) s.add(new Score(Goal.FLEE, 0.97f, mother.id, "frightened by the thunder; running to its mother"));
         // (2) urgent needs
@@ -246,7 +246,7 @@ final class AnimalMind {
             else if (prey != null) s.add(new Score(Goal.HUNT, 0.5f + a.hunger * 0.35f, prey.id, "hungry; hunting a " + prey.kind().toLowerCase() + String.format(" %.0f m off", a.distTo(prey))));
             else if (sp.diet != Species.Diet.HUNTER) s.add(new Score(Goal.GRAZE, 0.45f + a.hunger * 0.3f, 0, String.format("hungry (%.0f%%); %s", a.hunger * 100, sys.troughFor(a) != null ? "to the trough" : "foraging")));
         }
-        // (0.4.9) a companion guards the one it follows: whoever (whatever) has just struck them is gone for - a dog with
+        // a companion guards the one it follows: whoever (whatever) has just struck them is gone for - a dog with
         // all it has, a cat only at something no bigger than itself (else it hisses and keeps its distance)
         if (a.companion && !a.baby && g.actor(a.tamedBy) instanceof Actor keeperNow && keeperNow.alive) {
             Actor foe = keeperNow.cs.lastAttacker != 0 && g.time - keeperNow.cs.lastHurt < COMPANION_GUARD ? g.actor(keeperNow.cs.lastAttacker) : null;
@@ -259,7 +259,7 @@ final class AnimalMind {
             float near = sp == Species.DOG ? 3.2f : 5.5f;
             if (a.command != Animal.Command.STAY && a.distTo(keeperNow) > near) s.add(new Score(Goal.SEEK, a.distTo(keeperNow) > 25 ? 0.86f : 0.69f, keeperNow.id, "keeping by " + keeperNow.name));
         }
-        // (0.3.4) what its keeper told it: come along (close behind, and quickly if left far back), or stay where it was put
+        // what its keeper told it: come along (close behind, and quickly if left far back), or stay where it was put
         Actor keeper = a.command != Animal.Command.NONE ? g.actor(a.commandBy) : null;
         if (keeper != null && keeper.alive && !a.baby) {
             boolean outWalking = keeper instanceof rpg.ai.Npc && keeper.id == a.owner && !a.working
@@ -338,7 +338,7 @@ final class AnimalMind {
         }
         Animal lead = sys.groupLead(a);
         if (lead != null && a.distTo(lead) > spacing(a)) s.add(new Score(Goal.FOLLOW, 0.42f, lead.id, "keeping with the " + groupWord(sp)));
-        // (0.5.1, gamefixes: systems interconnected - the weather and the animals) caught out in a downpour, a snowstorm or
+        // caught out in a downpour, a snowstorm or
         // hail: the herd and the flock make for cover - a tree, an overhang, a roof - or, with none near, bunch close and
         // stand it out rump to the wind; the small wild things lie up in their dens; the hunters go on as they were
         float foul = stormOn(a);
@@ -375,7 +375,7 @@ final class AnimalMind {
         a.menacing = (a.goal == Goal.DEFEND || a.goal == Goal.WARN || a.goal == Goal.HUNT) && o != null && !(o instanceof Animal);
     }
 
-    /** (0.5.1) How foul the weather is on an animal out under the sky (0 sheltered): the rain, snow or hail, and the wind with it. */
+    /** How foul the weather is on an animal out under the sky (0 sheltered): the rain, snow or hail, and the wind with it. */
     float stormOn(Animal a) {
         var w = g.timeSystem.weather;
         float wet = Math.max(w.rain, Math.max(w.snow * 1.2f, w.hail * 1.6f));
@@ -388,7 +388,7 @@ final class AnimalMind {
         return w.hail > Math.max(w.rain, w.snow) ? "hail" : w.snow > w.rain ? "snow" : "rain";
     }
     /**
-     * (0.5.1) A lightning strike at (x, z): every animal close enough to see the flash and hear the crack startles -
+     * A lightning strike at (x, z): every animal close enough to see the flash and hear the crack startles -
      * the nearer, the more surely and the longer it bolts (a horse rears first); a sleeping one, under cover, less.
      */
     public void lightning(float x, float z) {
@@ -542,7 +542,8 @@ final class AnimalMind {
             }
             case FOLLOW, SEEK -> {
                 if (o == null || !o.alive) { a.nextThink = 0; break; }
-                boolean pet = o instanceof rpg.ai.Npc && o.id == a.owner && a.command == Animal.Command.FOLLOW;
+                // the player's own dog or cat walks at their side like anyone's, instead of plodding along nine metres back before it bothers to run
+                boolean pet = o.id == a.owner && a.command == Animal.Command.FOLLOW;
                 float off = pet ? .85f : a.goal == Goal.SEEK ? 2.2f : a.baby && o.id == a.mother ? 1.2f : spacing(a) * 0.4f;   // (young keep at their mother's side)
                 double ang = (a.id * 2.399) % (2 * Math.PI);
                 float tx = o.x + (float) Math.cos(ang) * off, tz = o.z + (float) Math.sin(ang) * off;
@@ -600,7 +601,7 @@ final class AnimalMind {
         boolean stalk = a.goal == Goal.HUNT && d > 5 && !(t instanceof Animal p && p.fear > 0.5f);
         a.sneaking = stalk;
         float pounce = Math.min(1.2f, (float) Math.hypot(a.vx, a.vz) * 0.22f);
-        // (0.5.2, gamefixes: a fox stood still for a quarter of a minute with the kit it hunted a few metres off) the rush goes
+        // the rush goes
         // to where its quarry was last in sight, and a kit gone behind brush left it standing at that spot: a chase that has
         // not gained ground in a second and a half runs a routed way to where the quarry is now (it has the scent) a while
         if (g.time - a.chaseSeen > 1) { a.chaseX = a.x; a.chaseZ = a.z; a.chaseSince = g.time; a.chaseRouteUntil = -1; }
@@ -611,7 +612,7 @@ final class AnimalMind {
         else if (d > reach * 0.9f + pounce && g.time < a.chaseRouteUntil) sys.goTo(a, t.x, t.z, true, reach * 0.9f);
         else if (d > reach * 0.9f + pounce) sys.desire(a, A_APPROACH);
         else {
-            // (0.5.0) quarry on the run is bitten on the run: a hunter that stopped to strike lost it in the wind-up
+            // quarry on the run is bitten on the run: a hunter that stopped to strike lost it in the wind-up
             boolean fleeing = Math.hypot(t.vx, t.vz) > 1.0f && d > a.radius + t.radius + 0.1f;
             sys.desire(a, fleeing ? A_APPROACH : A_HOLD);
             float face = Math.abs(Actor.wrap(a.wantYaw - a.yaw));

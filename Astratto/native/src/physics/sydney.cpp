@@ -749,6 +749,13 @@ void SydneyCharacter::hit(int point, float dx, float dy, float dz, float impulse
     const V3 d(dx / l, dy / l, dz / l);
     const int seg = Ragdoll::pointPart(point);
     r.strike(seg, r.pointWorld(point), d * impulse, 6.0f);
+    // the blow that killed it usually lands the same tick, after the word that it's dead
+    if (state == DEAD && limpT_ < 0.03f && impulse > 0.5f) {
+        death_ = point == rd::HEAD_P ? D_SWITCHED_OFF : D_STRUCK;
+        // a leg shot from under it is the one that goes
+        if (point >= rd::LH && point <= rd::LA) weakLeg_ = 0;
+        else if (point >= rd::RH && point <= rd::RA) weakLeg_ = 1;
+    }
     wound = point;
     settled = 0;
     const float tough = std::max(0.2f, traits.toughness);
@@ -763,7 +770,21 @@ void SydneyCharacter::hit(int point, float dx, float dy, float dz, float impulse
 
 void SydneyCharacter::die() {
     alive = false;
-    if (state != DEAD) { releaseGrips(); go(DEAD); limpT_ = 0; outcome = NONE; }
+    if (state != DEAD) {
+        const bool wasUp = state == STAND || state == STEP;
+        releaseGrips(); go(DEAD); limpT_ = 0; outcome = NONE;
+        const V3 c = body->com();
+        uint32_t k = static_cast<uint32_t>(static_cast<int>(std::floor(c.x * 1024))) * 73856093u ^ static_cast<uint32_t>(static_cast<int>(std::floor(c.z * 1024))) * 19349663u ^ static_cast<uint32_t>(static_cast<int>(std::floor(c.y * 8192))) * 83492791u;
+        auto roll = [&k]() { k ^= k << 13; k ^= k >> 17; k ^= k << 5; return static_cast<float>(k & 0xFFFF) / 65535.0f; };
+        if (k == 0) k = 1;
+        roll(); roll();
+        death_ = hitDelay_ > 0 ? (wound == rd::HEAD_P ? D_SWITCHED_OFF : D_STRUCK) : D_SINK;
+        // the leg with the weight on it holds a moment longer than the other
+        const float l = body->body(L_FOOT).groundPoints > 0 ? 1.0f : 0.0f, rr = body->body(R_FOOT).groundPoints > 0 ? 1.0f : 0.0f;
+        weakLeg_ = l != rr ? (l > rr ? 1 : 0) : roll() < 0.5f ? 0 : 1;
+        legLag_ = wasUp ? 0.07f + 0.13f * roll() : 0;
+        slump_ = -0.25f + 0.85f * roll(); lean_ = 0.45f * (roll() - 0.5f); turn_ = 0.6f * (roll() - 0.5f);
+    }
     // Release may already have detached the driver; no future drive step can finish the death fade then.
     if (body->driver != this) release();
 }
@@ -783,7 +804,11 @@ void SydneyCharacter::release() {
             joint->dampLo[axis] = 0; joint->dampHi[axis] = 0; joint->Pdamp[axis] = 0;
         }
     }
-    if (!alive) outcome = DEAD_OUTCOME;
+    if (!alive) {
+        outcome = DEAD_OUTCOME;
+        // meat, not bearings: with nobody driving, the joints and the flesh round them eat the swing
+        for (int p = 0; p < PARTS; p++) { impulsis::Body& b = body->body(p); b.linDamp = 0.12f; b.angDamp = 2.2f; }
+    }
     body->live = false;
     body->driver = nullptr;
 }
@@ -890,7 +915,8 @@ void SydneyCharacter::coordinate(const VoxelWorld* w, float h) {
             break;
         }
         case DEAD:
-            if (limpT_ >= cfg.deathFade) outcome = DEAD_OUTCOME;
+            // not let go of until it's lying down: see limpGoals
+            if (limpT_ >= cfg.deathFade && (s.tilt > 1.25f || limpT_ > 4.0f)) outcome = DEAD_OUTCOME;
             break;
     }
 
@@ -1235,7 +1261,11 @@ void SydneyCharacter::fallGoals(const VoxelWorld* w, float h) {
     // how long until it is on the ground (the centre of mass falling to a third of its height)
     const float drop = std::max(0.0f, s.height - s.standHeight * 0.35f), vy = -s.comV.y;
     const float ttc = drop > 0 ? (-vy + std::sqrt(std::max(0.0f, vy * vy + 2 * r.gravity * drop))) / r.gravity : 0;
-    braceT_ += h;
+    // Keep each elbow yielding across brief gaps in the contact manifold.
+    for (int side = 0; side < 2; ++side) {
+        bool loaded = r.body(FORE[side]).groundPoints > 0 || r.body(TORSO).groundPoints > 0;
+        armYield_[side] = loaded ? cfg.yieldTime : std::max(0.f, armYield_[side] - h);
+    }
     // a ledge within reach: grab it
     bool toLedge[2] = {false, false};
     if (w != nullptr && alive && (armL || armR) && s.comV.y < -0.5f) {
@@ -1278,8 +1308,7 @@ void SydneyCharacter::fallGoals(const VoxelWorld* w, float h) {
                     break;
                 }
             }
-            const bool touching = r.body(FORE[side]).groundPoints > 0;
-            const bool landed = touching || r.body(TORSO).groundPoints > 0;
+            const bool landed = armYield_[side] > 0;
             if (!landed) setReach(side, handAt, 6.0f, 380 * b * weight);
             setJoint(ARM[side][0], ahead > -0.2f ? 1.2f : -0.6f, 0, 0.35f * m, 0.3f * b * weight, 0, landed ? 0.1f : 0.6f * stiff);
             setJoint(ARM[side][1], landed ? .95f : .32f + .55f*(1-weight), 0, 0, .35f*b, landed ? 1.0f : 0.0f, landed ? .05f : .5f*stiff);
@@ -1297,6 +1326,7 @@ void SydneyCharacter::fallGoals(const VoxelWorld* w, float h) {
         const float o0 = cpg[0].out(), o1 = cpg[1].out();
         for (int side = 0; side < 2; side++) {
             const float m = MIRROR[side], o = side == 0 ? o0 : o1;
+            if (toLedge[side] || armYield_[side] > 0) continue;
             setJoint(ARM[side][0], 1.2f + 1.0f * o, 0, (0.9f + 0.4f * o) * m, 0.45f);
             setJoint(ARM[side][1], 0.6f + 0.5f * std::fabs(o), 0, 0, 0.4f);
             setJoint(LEG[side][0], 0.6f + 0.7f * o, 0, 0, 0.45f);
@@ -1570,20 +1600,46 @@ void SydneyCharacter::getUpGoals(const VoxelWorld* w, float h) {
 }
 
 void SydneyCharacter::limpGoals(float h) {
-    // dying is the loss of postural control, not a slow letting-go: the legs give at once (no stance, no balance, no
-    // gravity compensation, no stretch reflex - those are what read as a dead body still trying to catch itself), and
-    // only the trunk and neck keep a little tone for a moment, so the body folds at the knees and goes down rather than
-    // falling stiff like a plank
+    // dying is the loss of postural control, not a slow letting-go (a dead body that looks like it's catching itself reads
+    // as bollocks) - but it doesn't leave both legs on the same millisecond either. One knee goes, the other holds a
+    // beat, and the body turns and folds over the one that went. Through the brain: everything at once. Bled out: it sinks.
     limpT_ += h;
-    const float fade = std::max(0.05f, cfg.deathFade), u = limpT_ / fade;
-    const float trunk = std::max(0.0f, 1 - u) * 0.3f;
-    for (int f = 0; f < 2; f++) { setJoint(LEG[f][0], 0, 0, 0, 0, 0); setJoint(LEG[f][1], 0, 0, 0, 0, 0); setJoint(LEG[f][2], 0, 0, 0, 0, 0); }
-    setJoint(SPINE, 0, 0, 0, trunk * cfg.deathPosture * 2);
-    setJoint(NECK, 0, 0, 0, trunk);
+    const bool off = death_ == D_SWITCHED_OFF, sink = death_ == D_SINK;
+    const float slow = sink ? 2.2f : 1.0f, lag = off ? 0.02f : legLag_ * slow;
+    // once it's over, it's over: nothing pushes a corpse back up off the deck
+    if (limpT_ > 0.05f && (s.tilt > 0.75f || s.height < s.standHeight * 0.5f)) limpT_ = std::max(limpT_, cfg.deathFade * 0.75f);
+    const bool gone = (limpT_ >= cfg.deathFade * 0.75f && !sink) || s.tilt > 0.75f || s.height < s.standHeight * 0.5f;
+    const float fade = std::max(0.05f, cfg.deathFade) * (off ? 0.5f : 1.0f), u = limpT_ / fade;
+    const float trunk = std::max(0.0f, 1 - u) * (off ? 0.08f : 0.34f);
+    for (int f = 0; f < 2; f++) {
+        // the weak one has half as long to live
+        const float mine = f == weakLeg_ ? lag * (sink ? 0.45f : 0.12f) : lag;
+        const float left = !gone && mine > 1e-3f ? std::max(0.0f, 1 - limpT_ / mine) : 0.0f, hold = 0.75f * std::sqrt(left);
+        if (slump_ > 0.12f) {
+            // over the toes, then onto the knees: the ankles give forward first and the rest follows them down
+            const float tip = gone ? 0.0f : 1.1f * std::max(0.0f, 1 - limpT_ / (0.3f * std::min(slow, 1.5f))) * (off ? 0.6f : 1.0f);
+            setJoint(LEG[f][0], 0.1f, 0, 0, std::max(hold, tip * 0.6f), 0); setJoint(LEG[f][1], -0.3f, 0, 0, std::max(hold, tip * 0.6f), 0);
+            setJoint(LEG[f][2], 0.6f, 0, 0, std::max(hold, tip), 0);
+        } else {
+            setJoint(LEG[f][0], 0.12f, 0, 0, hold, 0); setJoint(LEG[f][1], -0.2f, 0, 0, hold, 0); setJoint(LEG[f][2], 0, 0, 0, hold * 0.6f, 0);
+        }
+    }
+    setJoint(SPINE, -slump_, turn_, lean_, trunk * std::max(0.5f, cfg.deathPosture * 2));
+    setJoint(NECK, slump_ > 0 ? -0.6f : 0.3f, turn_, lean_, trunk * 0.7f);
     relaxArms(trunk * 0.3f);
-    g_.tone = std::max(0.0f, 1 - u) * 0.6f;
+    g_.tone = std::max(0.0f, 1 - u) * (off ? 0.3f : 0.7f);
     g_.reflex = 0;
     g_.gravityComp = false;
+    if (u >= 0.6f && s.tilt < 1.25f) {
+        // the dead don't squat. whatever way the trunk already leans, it goes on over
+        impulsis::Body& chest = body->body(TORSO);
+        V3 way(chest.R.col(1).x, 0, chest.R.col(1).z);
+        if (hlen(way) < 0.05f) way = chest.R.col(0) * (weakLeg_ == 0 ? -1.0f : 1.0f);
+        way.y = 0;
+        const float l = std::max(1e-4f, hlen(way));
+        chest.w += V3(way.z / l, 0, -way.x / l) * (5.0f * h);
+        for (int p = 0; p < PARTS; p++) body->body(p).angDamp = 1.2f;
+    }
 }
 
 }  // namespace astratto

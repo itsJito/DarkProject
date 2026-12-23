@@ -14,7 +14,7 @@ public final class ItemDef {
 
     public final String id, name;
     public boolean stackable;
-    /** (0.5.0) A quest's own thing (a document, a keepsake, a relic): one of it in the world, never sold to a shop as stock. */
+    /** A quest's own thing (a document, a keepsake, a relic): one of it in the world, never sold to a shop as stock. */
     public boolean questItem;
     /** Jewellery: the colour of its stone (0: none). */
     public int gemColor;
@@ -32,7 +32,7 @@ public final class ItemDef {
     public float strengthBonus, attackBonus;
     /** The charges a stack is made with (a lighter's fuel, a magazine's rounds). */
     public int maxCharges;
-    /** (0.3.4) Levels of Strength lent for a while by drinking it (ale). */
+    /** Levels of Strength lent for a while by drinking it (ale). */
     public int strengthBoost;
     public DamageType damageType = DamageType.NONE;
     /** Food: HP restored. */
@@ -42,13 +42,13 @@ public final class ItemDef {
     /** The shape a plain drop is modelled as (LootModels: "pelt", "fang" ...), null for everything else. */
     public String look;
     /**
-     * (0.4.5) A garment's look (data/apparel.json via Apparel): the shape it is drawn with and its colours, read by
+     * A garment's look (data/apparel.json via Apparel): the shape it is drawn with and its colours, read by
      * rpg.render.Garments on the body and as the item itself. Null for everything else.
      */
     public java.util.Map<String, Object> wear;
-    /** (0.4.5) The outfit a garment belongs to (Apparel's id), or null. */
+    /** The outfit a garment belongs to (Apparel's id), or null. */
     public String outfit;
-    /** (0.4.5) Every skill level it asks to be worn, where more than one (the Rogue outfit's Agility and Thieving). */
+    /** Every skill level it asks to be worn, where more than one (the Rogue outfit's Agility and Thieving). */
     public java.util.Map<Skill, Integer> reqs = java.util.Map.of();
     /** Every requirement: the extra ones, else the one. */
     public java.util.Map<Skill, Integer> requirements() { return !reqs.isEmpty() ? reqs : reqSkill == null ? java.util.Map.of() : java.util.Map.of(reqSkill, reqLevel); }
@@ -69,7 +69,7 @@ public final class ItemDef {
     public boolean equippable() { return slot != null; }
     /** A weapon held in both hands (a greatsword, a battleaxe), as bows and staffs always are. */
     public boolean twoHand;
-    /** (DarkProject) A firearm's handling for the rig: grip 0 not a gun, 1 handgun (carried in one hand, aimed with two), 2 long gun; action how it reloads (GUN_*). */
+    /** A firearm's handling for the rig: grip 0 not a gun, 1 handgun (carried in one hand, aimed with two), 2 long gun; action how it reloads (GUN_*). */
     public int gunGrip, gunAction;
     public static final int GUN_MAGAZINE_PISTOL = 1, GUN_CYLINDER = 2, GUN_MAGAZINE_LONG = 3, GUN_SHELLS = 4, GUN_BOLT = 5, GUN_BELT = 6;
     /** A thrown weapon's kind (dart, knife, tomahawk, javelin); null for anything else. */
@@ -92,14 +92,4 @@ public final class ItemDef {
 
     @Override public String toString() { return name; }
 
-    /**
-     * (0.5.0) Takes another definition's look and use (its slot, family, stats, the look it is drawn with) for a unique
-     * piece made of it: the Fool's Mantle a cloak like any cloak, in its own colour and name.
-     */
-    public void copyFrom(ItemDef o) {
-        for (java.lang.reflect.Field f : ItemDef.class.getFields()) {
-            if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) || java.lang.reflect.Modifier.isFinal(f.getModifiers())) continue;
-            try { f.set(this, f.get(o)); } catch (IllegalAccessException ignored) { }
-        }
-    }
 }

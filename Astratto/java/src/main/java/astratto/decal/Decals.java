@@ -333,6 +333,17 @@ public final class Decals {
         dynWash[slot] = lift > 0 && ny > 0.3f && src != null && src.skyLight((int) Math.floor(x), (int) Math.floor(y + 0.5f), (int) Math.floor(z)) >= 13 ? lift : 0;
         dynCell[slot] = cell((int) Math.floor(x - nx * 0.1f), (int) Math.floor(y - ny * 0.1f), (int) Math.floor(z - nz * 0.1f));
         float[][] c4 = {{-1, -1, 0, 1}, {1, -1, 1, 1}, {1, 1, 1, 0}, {-1, 1, 0, 0}};
+        if (Math.abs(ny) < 0.01f) {
+            // on a wall b runs down it: the picture's top goes at the top, and nothing hangs off the edge of the block
+            boolean own = kind == DecalAtlas.GLASS_WEB;   // a crack stops at the edge of its pane
+            float l0 = room(x, y, z, nx, nz, -tx, 0, -tz, hs, own), l1 = room(x, y, z, nx, nz, tx, 0, tz, hs, own);
+            float up = room(x, y, z, nx, nz, 0, 1, 0, hs, own), down = room(x, y, z, nx, nz, 0, -1, 0, hs, own);
+            float sy = by < 0 ? -1 : 1, lo = sy < 0 ? -up : -down, hi = sy < 0 ? down : up;
+            for (float[] c : c4) {
+                c[0] = c[0] < 0 ? -l0 : l1; c[1] = c[1] < 0 ? lo : hi;
+                c[2] = 0.5f + c[0] * 0.5f; c[3] = 0.5f - c[1] * sy * 0.5f;
+            }
+        }
         int[] order = {0, 1, 2, 0, 2, 3};
         int o = slot * 6 * VF;
         for (int k : order) {
@@ -340,6 +351,15 @@ public final class Decals {
             dyn[o++] = cx + (tx * c[0] + bx * c[1]) * hs; dyn[o++] = cy + (ty * c[0] + by * c[1]) * hs; dyn[o++] = cz + (tz * c[0] + bz * c[1]) * hs;
             dyn[o++] = c[2]; dyn[o++] = c[3]; dyn[o++] = lay; dyn[o++] = r; dyn[o++] = g; dyn[o++] = b; dyn[o++] = alpha;
         }
+    }
+
+    /** How much of a wall mark's half-size fits one way (0..1) before the face it is on ends: a corner, a gap, a missing block. */
+    private float room(float x, float y, float z, float nx, float nz, float dx, float dy, float dz, float hs, boolean own) {
+        if (src == null || Math.max(Math.abs(nx), Math.abs(nz)) < 0.99f) return 1;
+        int bx = (int) Math.floor(x - nx * 0.1f), by = (int) Math.floor(y), bz = (int) Math.floor(z - nz * 0.1f);
+        float to = Math.abs(dx) > 0.5f ? (dx > 0 ? bx + 1 - x : x - bx) : Math.abs(dz) > 0.5f ? (dz > 0 ? bz + 1 - z : z - bz) : dy > 0 ? by + 1 - y : y - by;
+        if (to >= hs || !own && !src.open(bx + Math.round(dx), by + Math.round(dy), bz + Math.round(dz))) return 1;
+        return Math.max(0, to) / hs;
     }
 
     public int dynamicCount() { int n = 0; for (int i = 0; i < MAX_DYNAMIC; i++) if (dynLife[i] > 0 && time - dynBorn[i] < dynLife[i]) n++; return n; }

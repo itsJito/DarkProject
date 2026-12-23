@@ -21,7 +21,7 @@ import rpg.item.Items;
 import rpg.ui.Dialog;
 
 /**
- * (0.5.0, gamefixes: the Hunting skill) The player's dealings with animals, read from {@code data/creatures.json}:
+ * The player's dealings with animals, read from {@code data/creatures.json}:
  * tracking, killing, live capture, taming, training and field dressing. Killing an animal pays Hunting XP by its kind;
  * so do a first capture of an individual, a first taming of it, each command it learns, and butchering a carcass.
  * Repeated petting, an empty trap and releasing and retaming the same animal pay nothing. Every species can be tamed at
@@ -234,7 +234,7 @@ public final class Creatures {
         }
         return n;
     }
-    /** (0.5.0) Why this animal may not take a creature slot of theirs now (taken from a stable), or null. */
+    /** Why this animal may not take a creature slot of theirs now (taken from a stable), or null. */
     public String slotRefusalFor(Actor who, Animal a) { return slotRefusal(who, slots(a.species), a.id); }
     private String slotRefusal(Actor who, int cost, long except) {
         int used = slotsUsed(who, except), most = slotsMost();

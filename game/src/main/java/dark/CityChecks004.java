@@ -258,6 +258,13 @@ final class CityChecks004 {
      * no open case against them, nobody fighting them, the gun holstered, at the plaza in daylight.
      */
     static void fresh() {
+        // Release held inputs left by the previous scenario before spawning a new participant.
+        var input=g.controller.in;
+        input.clearEdges();
+        input.forward=input.strafe=0;
+        input.sprint=input.sneak=input.jumpHeld=input.guardHeld=input.mainDown=input.offDown=input.interactHeld=false;
+        c.cover.cancel("scenario reset");
+        c.klasp.aimHeld=false;
         if (g.death.active) { for (int i = 0; i < 60 * 8 && !g.death.choosing(); i++) t.frames(1); g.death.proceed(); t.frames(20); }
         if (!g.player.alive) { var p = g.player; p.alive = true; p.diedAt = -1; p.restore(); p.cs.cancel(); p.cs.lastAttacker = 0; if (g.gore != null) g.gore.healed(p); }
         // these sections start a free resident: a sentence or an escape left over from the jail sections is ended the
@@ -388,9 +395,9 @@ final class CityChecks004 {
             }
             t.need("the tactical team wear their issue as five garments: tactical shirt, cargo trousers, boots, helmet and a ballistic vest", swat);
             Npc town = npc("townOfficer"), city = npc("officer");
-            t.need("the town's officers wear their own department's uniform, unlike the city's navy (" + sku(town, "top") + " / " + sku(city, "top") + ")",
+            t.need("the town's officers wear their own department's uniform, told apart from the city's by trousers and cap (" + sku(town, "top") + " / " + sku(city, "top") + ", hats " + sku(town, "hat") + " " + town.look.hat + " / " + sku(city, "hat") + " " + city.look.hat + ")",
                     sku(town, "top").equals("town_police_shirt") && sku(town, "hat").equals("town_police_cap") && sku(city, "top").equals("law_enforcement_shirt")
-                            && town.look.topColor != city.look.topColor && town.look.hat == rpg.actor.Appearance.HAT_TOWN && city.look.hat == rpg.actor.Appearance.HAT_POLICE);
+                            && town.look.bottomColor != city.look.bottomColor && town.look.hat == rpg.actor.Appearance.HAT_TOWN && city.look.hat == rpg.actor.Appearance.HAT_POLICE);
             // the pinstripe outfit: four separate lines on the clothing store's shelf, bought and worn one by one
             java.util.Map<String, dark.life.Wardrobe.Garment> was = new java.util.LinkedHashMap<>();
             for (String sl : dark.life.Wardrobe.SLOTS) if (w.worn(sl) != null) was.put(sl, w.worn(sl));
@@ -720,7 +727,7 @@ final class CityChecks004 {
                 k.press(positive);
                 t.need("screen owns input before the next tick" + tag, k.executed == before);
                 k.update(0);
-                if (g.ui.dialog != null) CityChecks.close();
+                if (g.ui.open() != null) CityChecks.close();
                 g.ui.win = rpg.ui.Hud.Win.NONE;
                 k.update(0);
                 t.need("held aim cannot leak through a closed screen" + tag, !k.targeting && k.locked == null);
@@ -765,13 +772,13 @@ final class CityChecks004 {
         t.need("only an accepted introduction supplies a new nickname", java.util.Objects.equals(expectedName, c.reportName(grace, c.me)));
         k.social.load(k.social.save());
         t.need("the introduction outcome survives a social history reload", java.util.Objects.equals(expectedName, c.reportName(grace, c.me)));
-        t.need("K06 a greeting is answered in the world, not in a menu (" + k.social.last + ")", g.ui.dialog == null && k.social.last.contains("greet"));
+        t.need("K06 a greeting is answered in the world, not in a menu (" + k.social.last + ")", g.ui.open() == null && k.social.last.contains("greet"));
         t.frames(90);
         var pos = k.bound(dark.klasp.Klasp.Slot.POSITIVE);
         t.need("K06 once greeted, the positive action is Talk", pos != null && pos.id().equals("talk"));
         k.press(dark.klasp.Klasp.Slot.POSITIVE); t.frames(2);
-        t.need("Talk while locked on opens the conversation (" + k.social.last + ")", g.ui.dialog != null);
-        t.need("dialogue clears the active KLASP rows", !k.targeting && k.locked == null && k.socialActions.isEmpty());
+        t.need("Talk while locked on opens the conversation (" + k.social.last + ")", g.ui.open() != null);
+        t.need("the conversation takes the KLASP rows: its replies and nothing else", !k.socialActions.isEmpty() && k.socialActions.stream().allMatch(a -> a.id().startsWith("reply:")));
         t.shot("city-41-klasp-talk");
         CityChecks.close();
         // antagonize, then provoke: a warm resident takes offence; Defuse calms it
@@ -798,12 +805,15 @@ final class CityChecks004 {
         k.press(dark.klasp.Klasp.Slot.NEGATIVE); t.frames(2);
         String a = k.social.last;
         k.aimHeld = false; t.frames(2);
+        CityChecks.atWork("medic");   // at their post, not wedged behind whatever they were seeing to
         faceNpc(medic, 2.2f); k.aimHeld = true; t.frames(4);
         boolean lockedMedic = k.locked == medic;
+        if (!lockedMedic) System.out.printf("    (diag) medic at %.1f,%.1f, player %.1f,%.1f, locked %s, sight %s%n", medic.x, medic.z, g.player.x, g.player.z, k.locked == null ? "nobody" : k.locked.name,
+                g.vox.sight(g.player.x, g.player.eyeY(), g.player.z, medic.x, medic.eyeY(), medic.z));
         k.press(dark.klasp.Klasp.Slot.NEGATIVE); t.frames(2);
         String b = k.social.last;
         k.aimHeld = false; t.frames(2);
-        t.need("K06 responses depend on the person (" + a + " / " + b + ")", lockedContact && lockedMedic && b.contains("defused") && !a.substring(a.indexOf("->") + 1).equals(b.substring(b.indexOf("->") + 1)));
+        t.need("K06 responses depend on the person (" + a + " / " + b + ", contact locked " + lockedContact + ", medic locked " + lockedMedic + ", " + medic.goal + " " + medic.routine.doing + " " + String.format("%.1f m", medic.distTo(g.player)) + ")", lockedContact && lockedMedic && b.contains("defused") && !a.substring(a.indexOf("->") + 1).equals(b.substring(b.indexOf("->") + 1)));
         // K02: a door and a loose item show direct prompts and work without aim
         relax();
         Door door = null;
@@ -819,10 +829,23 @@ final class CityChecks004 {
             t.need("K02 F opens it", door.open);
         }
         // a loose item: the pickup glyph and F takes it
-        float fx = g.player.x - (float) Math.sin(g.player.yaw) * 1.0f, fz = g.player.z - (float) Math.cos(g.player.yaw) * 1.0f;
         relax();
-        g.teleport(g.player, 228.5f, dark.world.DevCity.FLOOR, 246.5f); g.controller.snapTo(0); t.frames(3);
-        fx = g.player.x; fz = g.player.z - 1.1f;
+        int floorY=dark.world.DevCity.FLOOR;
+        int pickupX=0, pickupZ=0;
+        boolean found=false;
+        search: for(int radius=0;radius<=8;radius++) {
+            for(int dx=-radius;dx<=radius;dx++) for(int dz=-radius;dz<=radius;dz++) {
+                if(Math.max(Math.abs(dx),Math.abs(dz))!=radius) continue;
+                int x=228+dx,z=246+dz;
+                if(!clearApproach(x,floorY,z) || !clearApproach(x,floorY,z-1)) continue;
+                pickupX=x; pickupZ=z; found=true; break search;
+            }
+        }
+        t.need("clear floor for the pickup and the player",found);
+        if(!found) return;
+        g.teleport(g.player,pickupX+.5f,floorY,pickupZ+.5f);
+        g.controller.snapTo(0); t.frames(3);
+        float fx=g.player.x, fz=g.player.z-1.1f;
         ItemStack chips = new ItemStack(CityItems.CHIPS, 1, c.me, false, 0);
         g.state.mint(CityItems.CHIPS, 1);
         var dropped = g.objects.drop(chips, fx, dark.world.DevCity.FLOOR + 0.1f, fz);
@@ -862,6 +885,15 @@ final class CityChecks004 {
         k.aimHeld = false; relax();
     }
 
+    /** A clear voxel can still contain a prop with its own collision shape. */
+    private static boolean clearApproach(int x,int floor,int z) {
+        if(!g.vox.solid(x,floor-1,z) || g.vox.solid(x,floor,z) || g.vox.solid(x,floor+1,z)) return false;
+        for(var f:g.objects.furniture) {
+            if(f.floor==floor && x>=f.x0 && x<=f.x1 && z>=f.z0 && z<=f.z1) return false;
+        }
+        return true;
+    }
+
     /** Nothing is used through glass (gamefixes): an item behind a window is neither a candidate nor taken. */
     static void klaspGlass() {
         t.section("004 KLASP and glass");
@@ -874,8 +906,8 @@ final class CityChecks004 {
             int b = g.vox.view().block(x, f + 1, z);
             if (b != rpg.world.Blocks.GLASS && b != rpg.world.Blocks.WHITE_GLASS && b != rpg.world.Blocks.LIGHT_BLUE_GLASS && b != rpg.world.Blocks.STAINED_GLASS) continue;
             for (int[] d : new int[][]{{1, 0}, {0, 1}}) {
-                boolean clearA = !g.vox.solid(x + d[0], f, z + d[1]) && !g.vox.solid(x + d[0], f + 1, z + d[1]) && g.vox.solid(x + d[0], f - 1, z + d[1]);
-                boolean clearB = !g.vox.solid(x - d[0], f, z - d[1]) && !g.vox.solid(x - d[0], f + 1, z - d[1]) && g.vox.solid(x - d[0], f - 1, z - d[1]);
+                boolean clearA=clearApproach(x+d[0],f,z+d[1]);
+                boolean clearB=clearApproach(x-d[0],f,z-d[1]);
                 if (clearA && clearB) { win = new int[]{x, z, d[0], d[1]}; break outer; }
             }
         }
@@ -894,6 +926,15 @@ final class CityChecks004 {
         k.press(dark.klasp.Klasp.Slot.POSITIVE); t.frames(4);
         t.need("an item behind glass is not offered (no prompt, no glyph)", !candidate && !glyph);
         t.need("an item behind glass is not taken", g.player.count(CityItems.SODA) == before);
+        relax();
+        g.teleport(g.player,wx+win[2]*.93f,f,wz+win[3]*.93f);
+        g.player.yaw=(float)Math.atan2(win[2],win[3]);
+        g.controller.snapTo(g.player.yaw);
+        t.frames(8);
+        t.need("the player can punch toward a pane",c.melee.attack(g.player,false,g.player.yaw,0,0));
+        t.frames(48);
+        t.need("knuckle contact breaks the window",!rpg.world.Blocks.glass(g.vox.block(win[0],f+1,win[1])));
+        t.shot("glass-punch19");
     }
 
     // ------------------------------------------------------------------ building security (B06)
@@ -964,7 +1005,7 @@ final class CityChecks004 {
             float[] st = inside(f, "store");
             t.at(st[0], f.floor, st[1], (float) Math.atan2(-(f.x - st[0]), -(f.z - st[1])));
             g.controller.camPitch = -0.15f; t.frames(8);
-            t.need("the footage computer offers Review footage (KLASP direct)", c.klasp.direct == f && !c.klasp.directActions.isEmpty() && c.klasp.directActions.get(0).label().contains("footage"));
+            t.need("the footage computer offers Review (KLASP direct)", c.klasp.direct == f && !c.klasp.directActions.isEmpty() && c.klasp.directActions.get(0).label().equals("Review"));
             t.shot("city-45-footage-computer");
         }
         // capture: a theft at the register is recorded by the camera that covers it, and the store's alarm goes off
@@ -1232,9 +1273,16 @@ final class CityChecks004 {
         float[] court = dark.world.DevCity.place("court").point("hangout");
         int ox = (int) Math.floor(court[0]), oz = (int) Math.floor(court[2]);
         clearArea(ox - 8, oz - 14, ox + 8, oz + 4);
-        long serial = gun().origin;
-        c.loadout.draw(byOrigin(serial)); t.frames(30);
-        ItemStack gun = c.loadout.drawn();
+        // Let the player recover from earlier collisions before attempting the draw.
+        t.at(ox+.5f,CF,oz+1.2f,0);
+        for(int i=0; i<180 && (g.player.reacting || g.player.ragdoll!=0); i++) t.frames(1);
+        ItemStack issued=gun();
+        String reason=c.loadout.draw(issued);
+        t.frames(30);
+        ItemStack gun=c.loadout.drawn();
+        t.need("cover shooter retained the issued firearm"+(reason==null?"":" ("+reason+")"),
+                gun!=null && issued!=null && gun.origin==issued.origin);
+        if(gun==null || issued==null || gun.origin!=issued.origin) return;
         // 1: a single block one high - low cover, aimed fire over it hits a man beyond
         g.setBlock(ox, CF, oz - 2, rpg.world.Blocks.STONE);
         Npc target = holdTarget(ox + 0.5f, oz - 11.5f);
@@ -1531,9 +1579,24 @@ final class CityChecks004 {
             if (!ok) t.frames(1);
         }
         t.frames(2);
+        // on the victim, not the bloody crowd
+        for (Npc o : g.npcs) if (o != v && o != sg && o.alive && o.loaded && Math.hypot(o.x - v.x, o.z - v.z) < 9) g.teleport(o, v.x + 22, CF, v.z + 14);
+        // the fog's a ring round the player: leave them on the far side of town and all you photograph is fog
+        System.out.printf("    (gore) the player was %.0f m off%n", g.player.distTo(v));
+        g.teleport(g.player, v.x + 6, CF, v.z + .5f);
+        // from a side that isn't inside a fucking wall
+        t.drawAll = true;
+        for (int k = 0; k < 16; k++) {
+            float ang = 2.45f + k * .3927f, rx = v.x + (float) Math.sin(ang) * 2.7f, rz = v.z + (float) Math.cos(ang) * 2.7f;
+            g.reviewCam = new float[]{rx, CF + 1.7f, rz, v.x, CF + .9f, v.z};
+            if (!g.vox.solid((int) Math.floor(rx), (int) Math.floor(CF + 1.7f), (int) Math.floor(rz)) && g.vox.sight(rx, CF + 1.7f, rz, v.x, CF + 1.2f, v.z)) break;
+        }
+        System.out.printf("    (gore) victim at %.1f %.1f %.1f, floor %d, camera %.1f %.1f%n", v.x, v.y, v.z, CF, g.reviewCam[0], g.reviewCam[2]);
+        t.frames(3);
         t.shot("city-57-gore-destroyed");
         t.frames(8);
         t.shot("city-58-gore-after");
+        t.frames(70); t.shot("city-58-gore-down"); g.reviewCam = null; t.drawAll = false;
         System.out.printf("    (scenario) point-blank shotgun: target %s, head lost %s, destroyed %d, detached %d%n", v.alive ? "alive" : "dead", G.lost(v, rpg.combat.Gore.Part.HEAD), G.obliterated - obl1, (G.severs - sev2) - (G.obliterated - obl1));
         t.need("a point-blank shotgun blast to the head destroys it", G.obliterated > obl1 && G.lost(v, rpg.combat.Gore.Part.HEAD));
         // put back as they were

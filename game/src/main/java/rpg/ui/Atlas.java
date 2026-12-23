@@ -25,7 +25,7 @@ public final class Atlas {
             "Achery_Icon", "Agility_Icon", "Attack_Icon", "Construction_Icon", "Cooking_Icon", "Crafting_Icon", "Defense_Icon",
             "Firemaking_Icon", "Fishing_Icon", "Harvesting_Icon", "Health_Icon", "Mining_Icon",
             "Smithing_Icon", "Strength_Icon", "Thieving_Icon", "Woodcutting_Icon", "Boss_Icon", "XP_Icon",
-            // (0.5.2) the 0.5.0 skills' icons: never listed, so Hunting showed an empty plate in the skills tab
+            // the 0.5.0 skills' icons: never listed, so Hunting showed an empty plate in the skills tab
             "Hunting_Icon",
             "Inventory_Icon_UI", "Skills_icon_UI", "Worn_Equipment_icon_UI", "questionmark_UI",
             // the menu redesign's (gamefixes): the tab icons and the equipment slots' stone plates

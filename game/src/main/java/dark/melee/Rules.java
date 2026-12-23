@@ -21,7 +21,6 @@ public final class Rules {
         Fam(float w, float a, float r, float reach, float health, float balance, float stamina) {
             this.windup = w; this.active = a; this.recovery = r; this.reach = reach; this.health = health; this.balance = balance; this.stamina = stamina;
         }
-        public float total() { return windup + active + recovery; }
         /** Push or slap. No damage, just starts shit. */
         public boolean opener() { return this == PUSH || this == SLAP; }
     }

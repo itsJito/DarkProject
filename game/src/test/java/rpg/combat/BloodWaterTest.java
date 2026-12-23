@@ -9,6 +9,36 @@ import rpg.world.Fluids;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BloodWaterTest {
+    @Test void slimArmOutletFollowsVisibleCrossSection() {
+        var body = rpg.actor.Body.FEMALE;
+        var raw = new Gore.Opening(Gore.Part.ARM_L, 9, .24f, .18f, -.12f, .6f);
+        raw.end = 4;
+        var fitted = Gore.fitOutlet(raw, body, 1);
+        assertEquals(body.arm[0] * body.limb * rpg.actor.Body.PX / 2, fitted.side, .00001f);
+        assertEquals(-.5f * fitted.side, fitted.back, .00001f);
+        assertEquals(raw.height, fitted.height);
+        assertEquals(raw.end, fitted.end);
+    }
+
+    @Test void pressureFallsContinuouslyAndDeathStopsStreaming() {
+        double last = 3;
+        for (int i = 1; i <= 150; i++) {
+            double delay = Gore.interval(true, i / 100f);
+            assertTrue(delay <= last + 1e-8 && delay >= .0549);
+            last = delay;
+        }
+        assertTrue(Gore.interval(false, .6f) > 5 * Gore.interval(true, .6f));
+    }
+
+    @Test void runoffDoesNotSpawnMoreRunoff() {
+        var blood = new rpg.actor.Blood();
+        blood.add(1, 3, .5f, .2f, 6, 0);
+        for (int i=1; i<=14; i++) blood.trickle(i);
+        assertEquals(5,blood.marks.size());
+        blood.wash();
+        assertFalse(blood.any());
+    }
+
     private int sample(BloodWater water,int x) {
         ByteBuffer data = ByteBuffer.allocate(16*16*4);
         int at = (8*16+x)*4;
@@ -53,5 +83,22 @@ class BloodWaterTest {
         assertEquals(0,Gore.flow(Gore.Part.TORSO,DamageType.BLUNT,.25f));
         assertTrue(Gore.flow(Gore.Part.TORSO,DamageType.PIERCE,.25f)>.19f);
         assertTrue(Gore.flow(Gore.Part.ARM_L,DamageType.PIERCE,.1f)<.19f);
+    }
+    @Test void grazesDoNotPoolAndDripsConserveVolume() {
+        assertEquals(0,Gore.flow(Gore.Part.ARM_L,DamageType.PIERCE,.03f));
+        assertEquals(0,Gore.flow(Gore.Part.LEG_R,DamageType.SLASH,.05f));
+        for(int count=1;count<=8;count++) {
+            float flow=.72f/count;
+            double interval=Gore.interval(true,flow);
+            assertEquals(.72*.19,Gore.dropVolume(flow,interval)*count/interval,.0001);
+        }
+    }
+
+    @Test void woundRotatesWithTheLimb() {
+        float[] upright={1,2,3, 1,0,0, 0,1,0, 0,0,-1};
+        var o=Gore.anchored(Gore.Part.ARM_R,2,3,upright,1.05f,2.2f,3.04f,.3f);
+        org.junit.jupiter.api.Assertions.assertArrayEquals(new float[]{1.05f,2.2f,3.04f},Gore.onBone(o,upright),.0001f);
+        float[] fallen={4,1,2, 1,0,0, 0,0,1, 0,1,0};
+        org.junit.jupiter.api.Assertions.assertArrayEquals(new float[]{4.05f,.96f,2.2f},Gore.onBone(o,fallen),.0001f);
     }
 }

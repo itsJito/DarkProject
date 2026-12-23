@@ -21,7 +21,7 @@ public final class Duty {
     /** The point, the way to face once there (NaN: look round), and the reason (for the inspector and the trace). */
     public float x, z, faceYaw, y = Float.NaN;
     public final String why;
-    public final boolean run;
+    public boolean run;
     /** Who the duty is about (faced once there): the player, a suspect; 0 for none. */
     public long target;
     public double until, focusUntil, arrivedAt = -1;
@@ -32,6 +32,8 @@ public final class Duty {
     public String call;
     /** How close counts as there (metres; 0: the kind's own): work at a fixture - a panel, a till, a lock - wants it close. */
     public float within;
+    /** How far short they had to stop when there was no way to the point itself (0: they got there). */
+    public float shortBy;
 
     public Duty(Kind kind, long incident, float x, float z, float faceYaw, boolean run, double until, String why) {
         this.kind = kind; this.incident = incident; this.x = x; this.z = z; this.faceYaw = faceYaw; this.run = run; this.until = until; this.why = why;

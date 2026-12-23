@@ -25,12 +25,12 @@ public final class MarketBoard {
     private Dialog page(boolean sale,String title,String detail,ItemStack sample,double deadline,String metric) {
         Dialog d=new Dialog(dealer.name,detail);
         d.npc=market.npc(dealer).id;
-        d.market=new Panel(sale,title,detail,"$"+city.money.pocketOf(city.me)+"   /   POCKET CASH",sample,deadline,metric);
+        d.market=new Panel(sale,title,detail,"$"+city.money.pocketOf(city.me)+"   /   CASH",sample,deadline,metric);
         return d;
     }
     public void browse(boolean sale) {
         String why=market.unavailable(dealer);
-        if(why!=null) { city.notices.critical(why); return; }
+        if(why!=null) { city.notices.refuse(why); return; }
         var d=page(sale,sale?"Order book":"Supply list",sale?"Choose a customer order":"Choose a supplier lot",null,0,
                 market.freeCells()+"   FREE CELLS");
         for(String id:dealer.catalog) {
@@ -41,7 +41,7 @@ public final class MarketBoard {
             String label=c.name()+"    /    "+drug.measure(n)+(sale?" eligible":" in stock")+"    /    $"+(sale?q.sell:q.buy)+" each";
             d.choice(label,()->{
                 if(n==0) {
-                    city.notices.critical(sale?"No payable stock. Check both cash balances and your inventory.":"Sold out.");
+                    city.notices.refuse(sale?"Can't trade: short of cash or stock":"Sold out");
                     browse(sale);
                 } else if(sale) {
                     int amount=1+Math.floorMod(q.index+id.hashCode()+dealer.key.hashCode(),Math.min(5,n));
@@ -49,7 +49,7 @@ public final class MarketBoard {
                 } else packages(q,"Select a package");
             });
         }
-        d.choice(sale?"Switch to buying":"Switch to selling",()->browse(!sale));
+        d.choice(sale?"Buy instead":"Sell instead",()->browse(!sale));
         d.closeChoice("Leave",()->{});
         host.open(d);
     }
@@ -75,7 +75,7 @@ public final class MarketBoard {
         host.open(d);
     }
     private void tray(Quote q,int n,int filled,double deadline) {
-        if(g.time>=deadline) { city.notices.critical("Order expired. No goods moved."); browse(true); return; }
+        if(g.time>=deadline) { city.notices.critical("Order expired"); browse(true); return; }
         if(filled==n) { review(q,n,false); return; }
         var c=market.commodities.get(q.commodity);
         Drug drug=Drug.of(c.def());
@@ -103,7 +103,7 @@ public final class MarketBoard {
             var current=market.preview(dealer,c,n,buying);
             boolean same=current!=null && current.size()==lots.size();
             for(int i=0;same && i<lots.size();i++) same=lots.get(i).sameKind(current.get(i)) && lots.get(i).amount==current.get(i).amount;
-            if(!same || buying && cut!=market.discount(dealer,q,n)) city.notices.critical("Offer changed. Review the new terms.");
+            if(!same || buying && cut!=market.discount(dealer,q,n)) city.notices.critical("Terms changed: check again");
             else {
                 var result=buying?market.buy(dealer,q.id,n,request):market.sell(dealer,q.id,n,request);
                 if(result.ok()) {
@@ -111,7 +111,7 @@ public final class MarketBoard {
                     city.say(result.message());
                     return;
                 }
-                city.notices.critical(result.message());
+                city.notices.refuse(result.message());
             }
             browse(!buying);
         });

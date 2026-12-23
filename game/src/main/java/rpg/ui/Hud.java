@@ -171,7 +171,7 @@ public final class Hud {
     public void openHousehold(String estate) { household = estate; win = Win.HOUSEHOLD; menu = null; go(Scene.WORLD); sound("MenuScreenOpen", 0.4f); }
     public void openTab(int t) { go(t == TAB_MAP ? Scene.MAP : Scene.INVENTORY); }
     /** (0.3.0) Whether a conversation with this NPC is open now (the face shows what they make of the player). */
-    public boolean dialogWith(long npc) { return dialog != null && dialog.npc == npc; }
+    public boolean dialogWith(long npc) { Dialog d = open(); return d != null && d.npc == npc; }
 
     public void dialog(Dialog d) {
         // (0.4.9, gamefixes: some speakers - an encounter's Merrit, a manager's answers - showed no face) a box put up
@@ -182,6 +182,8 @@ public final class Hud {
             for (rpg.ai.Npc n : g.npcs) if (n.alive && n.loaded && n.name.equals(name) && n.distTo(g.player) < 12 && (best == null || n.distTo(g.player) < best.distTo(g.player))) best = n;
             if (best != null) d.npc = best.id;
         }
+        // a resident's conversation is spoken in the world and answered on the prompt keys, never a box over the game
+        if (d != null && g.city != null && g.city.klasp.social.converse(d)) return;
         dialog = d; menu = null;
     }
     private float transition = -1;
@@ -202,8 +204,10 @@ public final class Hud {
     public float arrivalHud() { float t = (float) (now - arriveAt); float k = Math.max(0, Math.min(1, (t - ARRIVE_BLACK1 * 0.7f) / (ARRIVE_HUD1 - ARRIVE_BLACK1 * 0.7f))); return k * k * (3 - 2 * k); }
     public void fadeThen(Runnable action) { if (transition >= 0) return; transition = 0; atBlack = action; closeAll(); }
     public void close() { icons.close(); }
-    public void closeDialog() { dialog = null; }
-    public boolean dialogIs(Dialog d) { return d != null && dialog == d; }
+    public void closeDialog() { dialog = null; if (g.city != null) g.city.klasp.social.hangUp(); }
+    public boolean dialogIs(Dialog d) { return d != null && open() == d; }
+    /** Whatever conversation is up: a box (menus, boards) or a resident talking on the prompt keys. */
+    public Dialog open() { return dialog != null ? dialog : g.city != null ? g.city.klasp.social.conversation() : null; }
     public void continueDialog() {
         long speaker = dialog == null ? 0 : dialog.npc;
         dialog = g.actor(speaker) instanceof rpg.ai.Npc n && n.alive ? g.dialogue.talk(n) : null;
@@ -285,15 +289,16 @@ public final class Hud {
         if (inventory.dragging()) { inventory.cancelDrag(); return true; }
         if (menu != null) { menu = null; return true; }
         if (dialog != null) { dismissDialog(); return true; }
-        if (picking != null) { g.lockpicking.abandon(picking); picking = null; sound("UI_windowclose", 0.5f); return true; }
+        if (picking != null) { deviceSound("UI_windowclose", 0.5f); g.lockpicking.abandon(picking); picking = null; return true; }
         if (win == Win.SCREEN && screen != null && screen.escape()) return true;
-        if (win != Win.NONE && scene == Scene.WORLD) { if (screen != null) screen.onClose(); win = Win.NONE; screen = null; sound("UI_windowclose", 0.5f); return true; }
+        if (win != Win.NONE && scene == Scene.WORLD) { sound("UI_windowclose", 0.5f); if (screen != null) screen.onClose(); win = Win.NONE; screen = null; return true; }
         if (scene != Scene.WORLD) { go(Scene.WORLD); return true; }
         return false;
     }
 
     /** A numbered choice on whatever is open (dialogue options, menu items) from the keyboard. */
     public void choose(int n) {
+        if (dialog == null && g.city != null && g.city.klasp.social.conversation() != null) { g.city.klasp.social.choose(n); return; }
         if (dialog != null && n < dialog.choices.size()) { Dialog d = dialog;
             if (!d.stands(g) && g.actor(d.npc) instanceof rpg.ai.Npc speaker) {
                 dialog = speaker.canTalk(g) && speaker.distTo(g.player)<=6 && g.vox.sight(g.player.x,g.player.eyeY(),g.player.z,speaker.x,speaker.eyeY(),speaker.z) ? g.dialogue.talk(speaker) : null; return;
@@ -304,7 +309,7 @@ public final class Hud {
             if(dialog==null && !d.event && !d.choices.get(n).closes() && !d.pauseMenu && d.npc!=0 && win==Win.NONE && scene==Scene.WORLD && !g.law.inCustody(g.player)
                     && g.actor(d.npc) instanceof rpg.ai.Npc speaker && speaker.alive && speaker.loaded && speaker.distTo(g.player)<4)dialog=g.dialogue.talk(speaker);
             return; }
-        if (menu != null && n < menu.items.size()) { MenuItem it = menu.items.get(n); menu = null; if (it.enabled()) { sound("UI_select", 0.4f); it.action().run(); } else if (it.reason() != null) g.chat.warn(it.reason()); }
+        if (menu != null && n < menu.items.size()) { MenuItem it = menu.items.get(n); menu = null; if (it.enabled()) { sound("UI_select", 0.4f); it.action().run(); } else sound("menu_error", .4f); if (!it.enabled() && it.reason() != null) g.chat.warn(it.reason()); }
     }
 
     public boolean menuOpen() { return menu != null; }
@@ -345,7 +350,7 @@ public final class Hud {
             }
             return;
         }
-        g.chat.warn("You have no " + def.name.toLowerCase() + ".");
+        g.chat.warn("No " + def.name.toLowerCase());
     }
 
     /** Input the window hands over each frame. */
@@ -354,7 +359,8 @@ public final class Hud {
     // ------------------------------------------------------------------ the frame
     public void draw(Ui2D ui, int width, int height, boolean cursorFree, float frameDt) {
         w = width; h = height;
-        this.ui = ui;
+        this.ui = ui; ui.quiet = !cursorFree;
+        ui.device = win == Win.SCREEN && (screen instanceof dark.ui.PhoneScreen || screen instanceof dark.ui.AtmScreen || screen instanceof dark.ui.SecurityScreens.Panel || screen instanceof dark.ui.SecurityScreens.Recorder);
         // the interface keeps its own clock: it fades and blinks on while the world is paused
         dt = Math.max(0, Math.min(0.1f, frameDt));
         now += dt;
@@ -368,7 +374,7 @@ public final class Hud {
                 if(!dialog.stands(g) || g.player.reacting || g.player.restraint!=0 || a.reacting || a.restraint!=0) dismissDialog();
                 else if(dialog.market.deadline()>0 && g.time>=dialog.market.deadline()) {
                     dismissDialog();
-                    g.city.notices.critical("Order expired. No goods moved.");
+                    g.city.notices.critical("Order expired");
                 }
             }
         }
@@ -394,6 +400,13 @@ public final class Hud {
         stackTop(on, at);
         if (scene == Scene.MAP && fragments.containsKey("city.map")) { on.add("city.map"); at.put("city.map", inFrame("city.map", 16, 60)); }
         if (settings.open) on.clear();
+        // Cuffing outlives the world layout change at booking. Keep its own full-screen layer.
+        boolean arrest = g.player.alive && !g.death.active && HudFragments.arrestShowing(this);
+        if (arrest) {
+            on.clear();
+            on.add("arrested");
+            at.put("arrested", Placement.at(Anchor.SCREEN, 0, 0));
+        }
         // dead, the interface steps aside for the death itself (the rest fades out where it was)
         if (win == Win.SCREEN) on.retainAll(java.util.Set.of("console"));
         if (!g.player.alive || g.reviewCam != null) on.retainAll(java.util.Set.of("death", "console"));
@@ -402,7 +415,7 @@ public final class Hud {
         // fading out first (underneath, deaf to the mouse)
         for (Fragment f : fragments.values()) {
             if (on.contains(f.id)) continue;
-            if (win == Win.SCREEN || !g.player.alive || g.reviewCam != null) { f.alpha = 0; continue; }   // a full screen or a death hides the HUD at once
+            if (arrest || win == Win.SCREEN || !g.player.alive || g.reviewCam != null) { f.alpha = 0; continue; }   // a full screen or a death hides the HUD at once
             f.alpha = Math.max(0, f.alpha - dt / f.fadeOut);
             if (f.alpha <= 0.01f || f.last == null) continue;
             ui.click = false; ui.rclick = false;
@@ -443,7 +456,7 @@ public final class Hud {
         if (cursorFree || captures()) cursor(ui);
         if (ui.click && !ui.consumed && menu != null) menu = null;
         if (ui.click && !ui.consumed && scene == Scene.INVENTORY) inventory.filterFocus = false;
-        if (picking != null) LockpickWindow.draw(this, ui, w, h, dt);
+        if (picking != null) { if (ui.trace != null) ui.trace.from = "lock"; LockpickWindow.draw(this, ui, w, h, dt); if (ui.trace != null) ui.trace.from = ""; }
         typed = ""; backspace = false; rotate = false;
         overlays(ui);
         console.draw(ui, w, h, dt);
@@ -455,15 +468,33 @@ public final class Hud {
      * and none paints over another (gamefixes: a level-up and a wanted notice on entering a city covered each other).
      */
     private void stackTop(java.util.Set<String> on, Map<String, Placement> at) {
-        float y = 16;
+        var city = g.city == null ? null : g.city.hud;
+        if (city == null || scene != Scene.WORLD) return;
+        float want = 0;
+        for (String id : TOP_STACK) { Fragment f = stacked(id, on); if (f != null && f.alpha > .01f) want = Math.max(want, f.width()); }
+        float[] c = city.topColumn(want);
+        // jumps while there's nothing there to see, slides when there is
+        float k = want == 0 ? 1 : Math.min(1, dt * 20); topX += (c[0] - topX) * k; topY += (c[1] - topY) * k;
+        float y = topY;
         for (String id : TOP_STACK) {
-            Fragment f = fragments.get(id);
-            if (f == null || !on.contains(id) || f.moved != null) continue;
-            at.put(id, Placement.at(Anchor.TOP, 0, y));
+            Fragment f = stacked(id, on); if (f == null) continue;
+            at.put(id, Placement.at(Anchor.TOP, topX - w / 2f, y));
+            y += (f.height() + 8) * Math.min(1, f.alpha * 1.6f);
+        }
+        // the same along the bottom, going up
+        want = 0; y = 22;
+        for (String id : BOTTOM_STACK) { Fragment f = stacked(id, on); if (f != null && f.alpha > .01f) want = Math.max(want, f.width()); }
+        c[0] = city.bottomColumn(want); bottomX += (c[0] - bottomX) * (want == 0 ? 1 : Math.min(1, dt * 20));
+        for (String id : BOTTOM_STACK) {
+            Fragment f = stacked(id, on); if (f == null) continue;
+            at.put(id, Placement.at(Anchor.BOTTOM, bottomX - w / 2f, y));
             y += (f.height() + 8) * Math.min(1, f.alpha * 1.6f);
         }
     }
-    static final String[] TOP_STACK = {"target"};
+    private Fragment stacked(String id, java.util.Set<String> on) { Fragment f = fragments.get(id); return f == null || !on.contains(id) || f.moved != null ? null : f; }
+    private float topX, topY = 16, bottomX;
+    static final String[] BOTTOM_STACK = {"city.hotbar", "sneak", "city.cover", "city.fight", "city.qte"};
+    static final String[] TOP_STACK = {"city.custody", "city.range", "target", "city.queue"};
 
     /** cl_showfps and cl_showpos: the frame rate, and where you are, top left over everything. */
     /** (0.4.1) The developer display (the devui command). */
@@ -501,9 +532,11 @@ public final class Hud {
         float[] c = f.corner(p, w, h);
         ui.alpha = f.alpha * (f.id.equals("console") || f.id.equals("pause") ? 1 : arrivalHud() * unpaused());
         f.live = live;
+        if (ui.trace != null) ui.trace.from = f.id;
         try { f.draw(ui, c[0], c[1]); }
         catch (RuntimeException e) { addons.fault(f, e); }
         ui.alpha = 1;
+        if (ui.trace != null) ui.trace.from = "";
     }
 
     private void cursor(Ui2D ui) {
@@ -533,16 +566,15 @@ public final class Hud {
 
     private void flushTooltip(Ui2D ui) {
         if (tip == null) return;
-        Ui2D.Face was = ui.use(ui.chat);   // tooltips are set in Arial Narrow
-        try {
-            String[] lines = tip.split("\n");
-            float tw = 0;
-            for (String l : lines) tw = Math.max(tw, ui.width(l, 13));
-            float x = Math.min(w - tw - 16, ui.mx + 14), y = Math.min(h - lines.length * 15 - 12, ui.my + 16);
-            ui.rect(x, y, tw + 12, lines.length * 15 + 8, 0xF0141518);
-            ui.border(x, y, tw + 12, lines.length * 15 + 8, 1, Style.EDGE_HI);
-            for (int i = 0; i < lines.length; i++) ui.text(lines[i], x + 6, y + 4 + i * 15, 13, i == 0 ? Style.TEXT : Style.DIM);
-        } finally { ui.use(was); tip = null; }
+        if (ui.trace != null) ui.trace.from = "tip";
+        var lines = new ArrayList<String>(); int heads = 0;
+        for (String l : tip.split("\n")) { lines.addAll(Cue.wrap(ui, lines.isEmpty() ? ui.menu : ui.body, l, 13, 300)); if (heads == 0) heads = lines.size(); }
+        float tw = 0; for (int i = 0; i < lines.size(); i++) tw = Math.max(tw, ui.width(i < heads ? ui.menu : ui.body, lines.get(i), 13));
+        float bw = tw + 26, bh = lines.size() * 17 + 11, x = Math.max(6, Math.min(w - bw - 8, ui.mx + 14)), y = Math.max(6, Math.min(h - bh - 8, ui.my + 16));
+        Cue.slab(ui, x, y, bw, bh, Cue.BLUE);
+        for (int i = 0; i < lines.size(); i++) ui.text(i < heads ? ui.menu : ui.body, lines.get(i), x + 14, y + 5 + i * 17, 13, i < heads ? Cue.TEXT : Cue.MUTED);
+        tip = null;
+        if (ui.trace != null) ui.trace.from = "";
     }
 
     void openMenu(String title, float x, float y, List<MenuItem> items) {
@@ -554,7 +586,13 @@ public final class Hud {
         sound("UIbutton2", 0.4f);
     }
 
-    public void sound(String name, float gain) { if (g.sfx != null) g.sfx.ui(name, gain); }
+    public void deviceSound(String name,float gain) { if(g.sfx!=null) g.sfx.ui(name,gain); }
+    public void sound(String name, float gain) {
+        if (g.sfx==null) return;
+        if(screen instanceof dark.ui.PhoneScreen || screen instanceof dark.ui.AtmScreen ||
+                screen instanceof dark.ui.SecurityScreens.Panel || screen instanceof dark.ui.SecurityScreens.Recorder || picking!=null) deviceSound(name,gain);
+        else g.sfx.menu(name,gain);
+    }
 
     /** UI sounds for what happened (the provided interface sounds, placed where they belong). */
     private void sounds(String type, String detail) {

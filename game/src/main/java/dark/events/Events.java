@@ -208,8 +208,6 @@ public final class Events {
     public String subtitle(Npc n) { Run r = of(n); return r == null ? "" : r.subtitle(); }
     public List<Klasp.Action> actions(Npc n) { Run r = of(n); return r == null ? null : r.actions(n); }
     public boolean perform(Npc n, String action) { Run r = of(n); return r != null && r.perform(n, action); }
-    /** Lawful force against someone threatening the player in an event (a mugger with a knife out). */
-    public boolean threatening(Actor a) { for (Run r : runs) if (!r.done && r.threatens(a)) return true; return false; }
 
     /** A resident taken into custody: what they took from the player in an event goes back (restitution). */
     public long restitution(Npc n) { return mugging.restitution(n); }

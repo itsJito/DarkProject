@@ -18,6 +18,7 @@ import rpg.ai.Npc;
 public final class Phone {
     /** The three devices: name, base price, shell and accent colours. */
     public enum Model {
+        BRICKLE("Brickle", 100, 0xFF50565E, 0xFF2F78BE),
         PANE("Pane Phone", 150, 0xFF1F6FD1, 0xFF1F6FD1),
         KORE("Kore ePhone", 1200, 0xFFE8E6E1, 0xFF0A84FF),
         AURORA("Aurora Phone", 650, 0xFF20252C, 0xFF3DDC97);
@@ -34,11 +35,13 @@ public final class Phone {
      * Aurora's deeper material tones. Each named, so the settings say what it is.
      */
     public static final int[][] KORE_WALLS = {{0xFF2B2F6B, 0xFFE0788A, 0xFFFFB38A, 0xFF7B6CF0}, {0xFF0B3C5D, 0xFF3FA7C9, 0xFF8FE3E8, 0xFF2D6CDF}, {0xFF1A1A1F, 0xFF3A3A44, 0xFF8A8AA0, 0xFF50506A}};
+    public static final int[][] BRICKLE_WALLS = {{0xFF0E2E52, 0xFF5E9BD2, 0xFFBFE2FF, 0xFF3F86C8}, {0xFF23262B, 0xFF8D96A1, 0xFFE8EDF2, 0xFF5B646F}, {0xFF4A0F12, 0xFFD8602E, 0xFFFFD08A, 0xFFB0282A}};
+    public static final String[] BRICKLE_WALL_NAMES = {"Azure", "Steel", "Ember"};
     public static final String[] KORE_WALL_NAMES = {"Dusk", "Lagoon", "Graphite"};
     public static final int[][] AURORA_WALLS = {{0xFF0C2E2A, 0xFF1E6B55, 0xFF5FD3A6, 0xFF2A9D8F}, {0xFF2A1B3D, 0xFF5B3A8C, 0xFFE09BFF, 0xFF8C5BD6}, {0xFF2E1A0E, 0xFF8A4B1E, 0xFFFFC27A, 0xFFE07A3A}};
     public static final String[] AURORA_WALL_NAMES = {"Fern", "Orchid", "Ember"};
-    public static int[][] walls(Model m) { return m == Model.AURORA ? AURORA_WALLS : KORE_WALLS; }
-    public static String wallName(Model m, int i) { String[] n = m == Model.AURORA ? AURORA_WALL_NAMES : KORE_WALL_NAMES; return n[Math.floorMod(i, n.length)]; }
+    public static int[][] walls(Model m) { return m == Model.BRICKLE ? BRICKLE_WALLS : m == Model.AURORA ? AURORA_WALLS : KORE_WALLS; }
+    public static String wallName(Model m, int i) { String[] n = m == Model.BRICKLE ? BRICKLE_WALL_NAMES : m == Model.AURORA ? AURORA_WALL_NAMES : KORE_WALL_NAMES; return n[Math.floorMod(i, n.length)]; }
     public static final String[] RINGTONES = {"Classic", "Pulse", "Chime"};
 
     /** One photograph: a world frame, JPEG bytes kept inside the save (never a loose file). */
@@ -49,6 +52,10 @@ public final class Phone {
         public int accent, wallpaper, ringtone; public boolean dark = true, largeTiles;
         /** Aurora: the widget under the icons instead of over them; gesture navigation instead of the three keys. */
         public boolean widgetBelow, gestures;
+        /** Brickle: whether the buttons beep. */
+        public boolean keyTones = true;
+        /** Brickle: how bright the screen is, 0 to 2. */
+        public int bright = 2;
         public final List<Photo> photos = new ArrayList<>();
         Device(long id, Model model) { this.id = id; this.model = model; accent = model.accent; }
     }
@@ -89,18 +96,24 @@ public final class Phone {
 
     public void dialEmergency(Emergency.Service service, java.util.function.Consumer<String> reply) {
         if (call!=null || blocked()!=null) return;
+        if (service==Emergency.Service.POLICE && city.roles.tight(city.me)) { city.notices.critical("You don't call the police."); return; }
         float x=g.player.x, y=g.player.y, z=g.player.z;
         call=new Call(0,service.label,false,CallState.DIALING,g.time,() -> reply.accept(emergency.dispatch(service,x,y,z)));
         callLog.add(0,"Emergency Services - "+service.label+"  "+g.state.clockText());
     }
 
-    /** The free starter Pane Phone, once per resident (a creation grant, not a purchase). */
+    /** The free starter phone, once per resident (a creation grant, not a purchase). */
     public void grantStarter() {
         if (granted) return;
         granted = true;
-        Device d = new Device(nextId++, Model.PANE);
+        Device d = new Device(nextId++, Model.BRICKLE);
         devices.add(d); active = d.id;
-        g.state.commit("PhoneGranted", city.me, 0, null, 0, Model.PANE.title);
+        g.state.commit("PhoneGranted", city.me, 0, null, 0, Model.BRICKLE.title);
+    }
+    /** What this handset does when somebody wants you. */
+    public String tone(boolean ring) {
+        Device d = device();
+        return d != null && d.model == Model.BRICKLE ? ring ? "brickle.ring" + Math.floorMod(d.ringtone, 3) : "brickle.sms" : ring ? "phone_ring" : "textmessage1";
     }
     public Device device() { for (Device d : devices) if (d.id == active) return d; return devices.isEmpty() ? null : devices.get(0); }
 
@@ -151,7 +164,7 @@ public final class Phone {
     public void message(String key, String from, String body) {
         if (key != null && !delivered.add(key)) return;
         threads.computeIfAbsent(from, k -> new ArrayList<>()).add(new Msg(from, body, g.state.clockText(), false));
-        if (city.hud != null) city.notices.post("Message from " + from, "textmessage1");
+        if (city.hud != null) city.notices.post("Message from " + from, tone(false));
         g.state.commit("MessageReceived", 0, city.me, null, 0, from + ": " + body);
     }
     public int unread() { int n = 0; for (var t : threads.values()) for (Msg m : t) if (!m.read) n++; return n; }
@@ -172,7 +185,7 @@ public final class Phone {
     public void ring(long who, String name, Runnable onAccept) {
         if (call != null) return;
         call = new Call(who, name, true, CallState.RINGING, g.time, onAccept);
-        if (city.hud != null) city.notices.post("Incoming call: " + name, "phone_ring");
+        if (city.hud != null) city.notices.post("Incoming call: " + name, tone(true));
         ringAt = g.time;
     }
     public void accept() {
@@ -199,7 +212,7 @@ public final class Phone {
         } else if (call.state == CallState.RINGING && g.time - ringAt > RING_EVERY && g.time - call.since <= 20) {
             // it keeps ringing until it is answered, declined or missed
             ringAt = g.time;
-            if (g.sfx != null && g.sfx.has("ui.phone_ring")) g.sfx.ui("phone_ring", 0.55f);
+            if (g.sfx != null && g.sfx.has("ui." + tone(true))) g.sfx.ui(tone(true), 0.55f);
         } else if (call.state == CallState.RINGING && g.time - call.since > 20) {
             callLog.add(0, "Missed  " + call.name + "  " + g.state.clockText());
             city.notices.post("Missed call: " + call.name);
@@ -215,6 +228,7 @@ public final class Phone {
         if (d.photos.size() >= PHOTO_SLOTS) return "Gallery full (10/10). Delete a photo first.";
         boolean portrait = frame.getHeight() > frame.getWidth();
         int w = portrait ? 540 : 960, h = portrait ? 960 : 540;
+        if (d.model == Model.BRICKLE) { w = 352; h = Math.round(352f * frame.getHeight() / frame.getWidth()); }   // a third of a megapixel, and proud of it
         var img = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
         var gr = img.createGraphics();
         gr.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
@@ -250,7 +264,7 @@ public final class Phone {
         List<Object> ds = new ArrayList<>();
         for (Device d : devices) {
             Map<String, Object> x = new LinkedHashMap<>();
-            x.put("id", d.id); x.put("model", d.model.name()); x.put("accent", d.accent); x.put("wallpaper", d.wallpaper); x.put("ringtone", d.ringtone); x.put("dark", d.dark); x.put("large", d.largeTiles); x.put("widgetBelow", d.widgetBelow); x.put("gestures", d.gestures);
+            x.put("id", d.id); x.put("model", d.model.name()); x.put("accent", d.accent); x.put("wallpaper", d.wallpaper); x.put("ringtone", d.ringtone); x.put("dark", d.dark); x.put("large", d.largeTiles); x.put("widgetBelow", d.widgetBelow); x.put("gestures", d.gestures); x.put("keyTones", d.keyTones); x.put("bright", d.bright);
             List<Object> ps = new ArrayList<>();
             for (Photo p : d.photos) ps.add(Map.of("id", p.id(), "taken", p.taken(), "w", p.w(), "h", p.h(), "jpeg", Base64.getEncoder().encodeToString(p.jpeg())));
             x.put("photos", ps);
@@ -279,7 +293,7 @@ public final class Phone {
             Device d = new Device(((Number) x.get("id")).longValue(), Model.valueOf((String) x.get("model")));
             d.accent = ((Number) x.getOrDefault("accent", d.model.accent)).intValue(); d.wallpaper = ((Number) x.getOrDefault("wallpaper", 0)).intValue();
             d.ringtone = ((Number) x.getOrDefault("ringtone", 0)).intValue(); d.dark = !Boolean.FALSE.equals(x.get("dark")); d.largeTiles = Boolean.TRUE.equals(x.get("large"));
-            d.widgetBelow = Boolean.TRUE.equals(x.get("widgetBelow")); d.gestures = Boolean.TRUE.equals(x.get("gestures"));
+            d.widgetBelow = Boolean.TRUE.equals(x.get("widgetBelow")); d.gestures = Boolean.TRUE.equals(x.get("gestures")); d.keyTones = !Boolean.FALSE.equals(x.get("keyTones")); d.bright = Math.max(0, Math.min(2, ((Number) x.getOrDefault("bright", 2)).intValue()));
             for (Object po : (List<Object>) x.getOrDefault("photos", List.of())) {
                 var p = (Map<String, Object>) po;
                 try { d.photos.add(new Photo(((Number) p.get("id")).longValue(), (String) p.get("taken"), ((Number) p.get("w")).intValue(), ((Number) p.get("h")).intValue(), Base64.getDecoder().decode((String) p.get("jpeg")))); }

@@ -21,6 +21,7 @@ public final class Military {
     private final List<Npc> posts = new ArrayList<>();
     private final Map<Long,Long> returning = new LinkedHashMap<>();
     private final Set<Long> recalling = new LinkedHashSet<>();
+    public boolean assigned(long unit) { return assignments.containsKey(unit); }
     public boolean returning(long unit) { return returning.containsKey(unit); }
     public boolean recalling(long incident) { return recalling.contains(incident); }
     private final Set<Long> authorizations = new LinkedHashSet<>();
@@ -65,7 +66,7 @@ public final class Military {
             String name = rpg.ai.Names.drawn(id, g.roll(id,1)<0.5);
             Npc n = g.ai.addPerson(id,name,Npc.Role.WORKER,rank,at[0],at[2],id);
             n.loaded = false;
-            n.routine = new Routine("military:"+i,rank,Routine.Schedule.OFFICE,base.id,point,null,"",""); 
+            n.routine = new Routine("military:"+i,rank,Routine.Schedule.OFFICE,base.id,point,null,"",""); n.routine.alone = false;
             n.postX = n.dutyX = n.spawnX = n.homeX = n.routine.postX = at[0];
             n.postZ = n.dutyZ = n.spawnZ = n.homeZ = n.routine.postZ = at[2];
             n.postY = n.homeY = n.y = n.routine.postY = at[1];
@@ -109,6 +110,7 @@ public final class Military {
         if (st != null && draw(RIFLE)) {
             var gun = new rpg.item.ItemStack(def, 1);
             gun.charges = st.magazine();
+            dark.item.Guns.setMod(gun,"light","flashlight");
             gun.origin = g.state.newEntityId();
             if (n.store(gun)) { g.state.mint(def, 1); got.add(RIFLE); } else armory.merge(RIFLE, 1, Integer::sum);
         }
@@ -182,6 +184,14 @@ public final class Military {
                 && switch (in.pursuit) { case PURSUING, CONTAINMENT, SEARCHING -> true; default -> false; };
     }
 
+    /** Only the named suspect of a live deployment is covered by the order. */
+    public boolean authorizedForce(Npc soldier, rpg.actor.Actor target) {
+        if (!soldier.soldier || target != g.player || g.law.inCustody(target)) return false;
+        Long id = assignments.get(soldier.id);
+        var incident = id == null ? null : city.enforcement.incidents.get(id);
+        return incident != null && authorized(incident);
+    }
+
     /** Parallel emergencies share a single roster. An assignment belongs to at most one incident. */
     public void dispatch(Enforcement.Incident top) {
         List<Enforcement.Incident> cases=new ArrayList<>();
@@ -193,7 +203,6 @@ public final class Military {
         boolean changed=!ids.equals(authorizations);
         if (!changed && g.time<nextCheck) return;
         nextCheck=g.time+0.5;
-        contact();
         garrison();
         for (long old:authorizations) if (!ids.contains(old)) {
             lineSide.remove(old); spots.clear();
@@ -212,6 +221,7 @@ public final class Military {
         }
         authorizations.clear();
         authorizations.addAll(ids);
+        contact();
         int count=cases.isEmpty() ? 0 : limit(living());
         int reserved=0;
         List<Npc> ready=new ArrayList<>();
@@ -496,7 +506,7 @@ public final class Military {
 
     // ------------------------------------------------------------------ the garrison
     /**
-     * (gamefixes: the soldiers stood idle on a grid) life on the base for everyone not deployed or returning: two
+     * life on the base for everyone not deployed or returning: two
      * privates keep the gate; four walk the perimeter in pairs, waypoint to waypoint; the General and the Captains hold
      * their posts. Everyone else musters on their own post morning and after lunch, eats in the barracks at noon and at
      * six, and between times works a rotation in forty-minute blocks: drill on their post, a perimeter round, barracks
@@ -508,6 +518,8 @@ public final class Military {
     private final Map<Long,Integer> waypoint = new HashMap<>();
     static final String[] ROTATION = {"drill", "rounds", "barracks", "yard"};
 
+    /** The whole base to this hour's posts at once. */
+    public void muster() { nextGarrison = 0; garrison(); }
     void garrison() {
         if (g.time < nextGarrison) return;
         nextGarrison = g.time + 0.5;

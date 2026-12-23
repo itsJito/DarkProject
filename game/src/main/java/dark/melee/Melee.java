@@ -54,6 +54,8 @@ public final class Melee {
         final Set<Long> struck = new HashSet<>();
         float[] prevStrike;
         float advanceLeft;
+        float releaseX, releaseZ, releaseTime;
+        boolean paneHit;
         boolean wasBlocking;
         /** Balance 0..100. Hits drain it, rest refills it. */
         public float balance = Rules.BALANCE_MAX;
@@ -201,9 +203,9 @@ public final class Melee {
     /** Why no opener, for the prompt. */
     public String openerWhy(Actor a, Actor t) {
         if (openerFor(a, t) != null) return null;
-        if (!handles(a)) return "Your hands aren't free.";
+        if (!handles(a)) return "Hands full";
         float d = t == null ? 99 : (float) Math.hypot(t.x - a.x, t.z - a.z);
-        return d > Rules.Fam.PUSH.reach ? "Too far away." : "No room.";
+        return d > Rules.Fam.PUSH.reach ? "Too far" : "No room";
     }
     /** Throw the opener. */
     public boolean opener(Actor a, Actor t) {
@@ -262,7 +264,7 @@ public final class Melee {
         boolean aligned = t != null && inFront(a, t, (float) Math.atan2(-a.vx, -a.vz), (float) Math.cos(Math.toRadians(35)));
         boolean running = speed >= 3 && aligned && !tDown;
         boolean counter = t != null && f.token(t.id, g.time);
-        boolean flowing = g.time < f.comboUntil && !f.recent.isEmpty();
+        boolean flowing = (g.time < f.comboUntil || f.tech!=null && f.clean) && !f.recent.isEmpty();
         Technique last = flowing ? Techniques.byId(f.recent.peekLast()) : null;
         boolean female = a.look != null && a.look.female;
         Discipline main = p.main();
@@ -296,6 +298,8 @@ public final class Melee {
                     if (d < 0.75f) wt *= tight ? 2.2f : 0.6f;
                 }
                 if (last != null && last.flowsTo.contains(fam)) wt *= 2.6f;
+                if (last==x && !x.leg()) wt*=.14f;
+                if(t!=null && !heavy && d>.82f && x.ideal<.7f) wt*=.25f;
                 if (last != null && last.lead() == x.lead() && !x.leg()) wt *= 0.55f;   // the hands alternate
                 int seen = 0; for (String r : f.recent) if (r.equals(x.id)) seen++;
                 wt *= seen == 0 ? 1 : seen == 1 ? 0.4f : 0.12f;
@@ -334,14 +338,14 @@ public final class Melee {
         Rules.Fam fam = Rules.fam(tech);
         if (a.stamina < fam.stamina) {
             rejected++;
-            if (a == g.player && city.notices != null) city.notices.post("Too tired to strike.");
+            if (a == g.player && city.notices != null) city.notices.refuse("Too tired");
             return false;
         }
         Profile p = profile(a);
         float prof = proficiency(p, tech);
         if (a.cs.blocking) g.combat.setBlock(a, false);   // can't punch through your own gloves
         if ("shell".equals(f.plan)) f.plan = "none";
-        f.tech = tech; f.fam = fam; f.t = 0; f.struck.clear(); f.prevStrike = null;
+        f.tech = tech; f.fam = fam; f.t = 0; f.struck.clear(); f.prevStrike = null; f.paneHit=false;
         f.quality = prof; f.clean = f.blocked = f.missedIt = false;
         // untrained or gassed = slower
         float k = (1.1f - 0.2f * prof) * (a.stamina < 20 ? 1.1f : 1);
@@ -388,6 +392,16 @@ public final class Melee {
             if (!a.alive || a instanceof Npc n && !n.loaded) { clear(a); fighters.remove(a.id); continue; }
             boolean able = handles(a) && !a.reacting && a.ragdoll == 0 && grapple.of(a) == null && !city.consciousness.unconscious(a);
             if (!able && f.tech != null) f.tech = null;
+            if(f.releaseTime>0) {
+                if(!able || f.tech!=null || !a.grounded) f.releaseTime=0;
+                else {
+                    float before=f.releaseTime/.18f;
+                    f.releaseTime=Math.max(0,f.releaseTime-dt);
+                    float after=f.releaseTime/.18f;
+                    float portion=before*before-after*after;
+                    grapple.nudge(a,f.releaseX*portion,f.releaseZ*portion);
+                }
+            }
             balance(f, dt);
             if (a.cs.blocking && !f.wasBlocking) f.guardAt = g.time;
             defend(f);
@@ -395,7 +409,9 @@ public final class Melee {
             if (f.evading(g.time) || f.evLeft > 0) evadeStep(f, dt);
             if (f.tech != null) step(a, f, dt);
             // buffered press fires when free or in the chain window
-            if (f.queued != null && g.time - f.queuedAt > Rules.BUFFER + (f.tech != null ? Rules.CHAIN : 0)) f.queued = null;
+            double keep=Rules.BUFFER+(f.tech==null?0:Rules.CHAIN);
+            if(a==g.player && f.tech!=null && !f.missedIt && !f.blocked) keep+=.095;
+            if (f.queued != null && g.time-f.queuedAt>keep) f.queued=null;
             boolean chainOpen = f.tech != null && f.clean && f.t >= f.length - Rules.CHAIN;
             if (f.queued != null && able && !f.evading(g.time) && (f.tech == null || chainOpen)) {
                 boolean heavy = f.queued; f.queued = null;
@@ -448,15 +464,19 @@ public final class Melee {
         }
         // step in, not through them or walls
         if (f.advanceLeft > 0 && f.t > f.W * 0.4f && f.t - dt < f.W + f.A) {
-            float m = Math.min(4.5f * dt, f.advanceLeft * Math.min(1, dt / Math.max(0.05f, f.W * 0.6f + f.A)));
+            // Budget the step against remaining time so the foot reaches its plant at contact.
+            float remaining=Math.max(dt,f.W+f.A*.8f-f.t+dt);
+            float m = Math.min(4.2f*dt, f.advanceLeft*dt/remaining);
             if (t != null) {
                 float clearance = torso == null ? Math.max(a.radius + t.radius, x.near - x.advance) : a.radius + 0.15f;
                 m = Math.min(m, Math.max(0, (float) Math.hypot(tx - a.x, tz - a.z) - clearance));
             }
             float fx = (float) -Math.sin(a.yaw), fz = (float) -Math.cos(a.yaw);
             float nx = a.x + fx * m, nz = a.z + fz * m;
-            if (m > 0 && a.grounded && g.vox.navigation.validPoint(nx, a.y, nz, door -> false)) g.nudge(a, nx, nz);
-            f.advanceLeft -= m;
+            if (m > 0 && a.grounded && g.vox.navigation.validPoint(nx, a.y, nz, door -> false)) {
+                g.nudge(a,nx,nz);
+                f.advanceLeft-=m;
+            }
         }
         Pose.eval(x, s, f.pose);
         execution(f);
@@ -469,6 +489,23 @@ public final class Melee {
             float[] now = strikePoint(a, f);
             float[] from = f.prevStrike != null ? f.prevStrike : now;
             float dx = now[0] - from[0], dy = now[1] - from[1], dz = now[2] - from[2], len = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+            // A fast fist may already have crossed a thin pane at the first active sample.
+            // Check the first obstacle from the chest to the knuckles. Stop this blow at the glass.
+            if (f.paneHit) return;
+            if (g.glass!=null && f.struck.isEmpty() && !f.fam.opener()) {
+                float chest=a.y+a.height*.69f;
+                float sx=now[0]-a.x,sy=now[1]-chest,sz=now[2]-a.z;
+                float reach=(float)Math.sqrt(sx*sx+sy*sy+sz*sz);
+                if (reach>.12f && reach<a.height) {
+                    var pane=g.vox.ray(a.x,chest,a.z,sx,sy,sz,reach+.085f,false);
+                    if(pane.hit && rpg.world.Blocks.glass(pane.block)) {
+                        g.glass.shatter(pane.bx,pane.by,pane.bz,pane.x,pane.y,pane.z,sx,sy,sz,f.tech.leg()?1.25f:1f,a);
+                        f.paneHit=true;
+                        f.prevStrike=now;
+                        return;
+                    }
+                }
+            }
             if (len > 1e-4f) for (Actor v : g.actors()) {
                 if (v == a || !v.alive || f.struck.contains(v.id) || v instanceof rpg.animal.Animal && v != t) continue;
                 if (Math.hypot(v.x - a.x, v.z - a.z) > 2.6f) continue;
@@ -483,7 +520,7 @@ public final class Melee {
             f.prevStrike = now;
         } else if (f.t > f.W + f.A + LAG && f.prevStrike != null) {
             // whiffed
-            if (f.struck.isEmpty()) { missed++; whiffed.merge(f.tech.id, 1, Integer::sum); f.missedIt = true; f.length += Rules.MISS_PENALTY; f.comboUntil = 0; }
+            if (f.struck.isEmpty() && !f.paneHit) { missed++; whiffed.merge(f.tech.id, 1, Integer::sum); f.missedIt = true; f.length += Rules.MISS_PENALTY; f.comboUntil = 0; }
             f.prevStrike = null;
         }
         if (f.t >= f.length) {

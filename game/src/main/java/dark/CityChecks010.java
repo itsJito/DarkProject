@@ -373,6 +373,7 @@ final class CityChecks010 {
                 menu.draw(ui, w, h, 1 / 30f, step == 3, false, false, step == 1, false);
             });
         }
+        menu.free(t.ui);
         t.need("a stationary pointer cannot undo keyboard selection", menu.choice == rpg.ui.TitleScreen.Choice.QUIT);
     }
 
@@ -420,11 +421,11 @@ final class CityChecks010 {
         boolean fantasy = labels.stream().anyMatch(l -> l.contains("Heard anything interesting") || l.contains("Any advice") || l.contains("Come with me"));
         t.need("no leftover choices from the old dialogue", !fantasy);
         float before = c.relations.of(n.id, c.me);
-        d.choices.stream().filter(ch -> ch.label().contains("(insult)")).findFirst().orElseThrow().action().run();
+        d.choices.stream().filter(ch -> ch.label().equals("Insult")).findFirst().orElseThrow().action().run();
         t.frames(5);
         t.need("an insult lowers their regard and draws a reply (" + String.format("%.2f -> %.2f", before, c.relations.of(n.id, c.me)) + ", \"" + n.speech + "\")",
                 c.relations.of(n.id, c.me) < before && n.speech != null);
-        d.choices.stream().filter(ch -> ch.label().equals("How are you doing?")).findFirst().orElseThrow().action().run();
+        d.choices.stream().filter(ch -> ch.label().equals("Chat")).findFirst().orElseThrow().action().run();
         t.need("small talk works without a routine", true);
         standDown(n);
     }

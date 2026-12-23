@@ -24,39 +24,39 @@ public enum Species {
     DUCK("Duck", "Duckling", 0.4f, 0.7f, 0.5f, Plan.BIRD, 0.8f, 2.8f, Diet.FORAGER, Group.FLOCK, 3, 7, true, false),
     COW("Cow", "Calf", 0.9f, 1.4f, 0.5f, Plan.QUAD, 1.0f, 4.2f, Diet.GRAZER, Group.HERD, 2, 6, true, false),
     SHEEP("Sheep", "Lamb", 0.9f, 1.3f, 0.5f, Plan.QUAD, 1.0f, 4.4f, Diet.GRAZER, Group.FLOCK, 3, 8, true, false),
-    DOG("Dog", "Puppy", 0.7f, 0.9f, 0.5f, Plan.QUAD, 1.5f, 6.0f, Diet.SCAVENGER, Group.SOLO, 1, 3, true, false),
-    CAT("Cat", "Kitten", 0.5f, 0.6f, 0.5f, Plan.QUAD, 1.0f, 5.0f, Diet.SCAVENGER, Group.SOLO, 1, 1, true, true),
-    /** (0.3.4, gamefixes) the Deer: a light, long-legged grazer of the woods - wary, quick to bolt, the bears' and wolves' prey; a buck carries antlers. */
+    DOG("Dog", "Puppy", 0.7f, 0.9f, 0.5f, Plan.QUAD, 1.5f, 9.5f, Diet.SCAVENGER, Group.SOLO, 1, 3, true, false),
+    CAT("Cat", "Kitten", 0.5f, 0.6f, 0.5f, Plan.QUAD, 1.0f, 8.5f, Diet.SCAVENGER, Group.SOLO, 1, 1, true, true),
+    /** the Deer: a light, long-legged grazer of the woods - wary, quick to bolt, the bears' and wolves' prey; a buck carries antlers. */
     DEER("Deer", "Fawn", 0.8f, 1.45f, 0.5f, Plan.QUAD, 1.4f, 7.0f, Diet.GRAZER, Group.HERD, 2, 5, false, false),
     /**
-     * (0.4.7, gamefixes: new animals that fly) the Crow: a glossy black corvid of the fields, woods and towns, in small
+     * the Crow: a glossy black corvid of the fields, woods and towns, in small
      * noisy flocks - quick to lift and wheel off cawing, back down to peck once the fright has passed; a scavenger first,
      * at any carcass it can find.
      */
     CROW("Crow", "Fledgling", 0.35f, 0.45f, 0.5f, Plan.BIRD, 0.8f, 2.4f, Diet.SCAVENGER, Group.FLOCK, 3, 7, false, false),
-    /** (0.4.7) the Pigeon: a grey town bird of the squares and the rooftops, in flocks that clatter up together and settle on the eaves. */
+    /** the Pigeon: a grey town bird of the squares and the rooftops, in flocks that clatter up together and settle on the eaves. */
     PIGEON("Pigeon", "Squab", 0.3f, 0.4f, 0.5f, Plan.BIRD, 0.7f, 2.0f, Diet.FORAGER, Group.FLOCK, 4, 9, false, false),
     /**
-     * (0.4.7) the Vulture: a great dark bird of the open country with a bare head on a long neck, that circles high on
+     * the Vulture: a great dark bird of the open country with a bare head on a long neck, that circles high on
      * the warm air for hours and comes down to the dead.
      */
     VULTURE("Vulture", "Chick", 0.75f, 0.85f, 0.5f, Plan.BIRD, 0.6f, 2.2f, Diet.SCAVENGER, Group.FAMILY, 1, 3, false, false),
-    // (0.5.0, gamefixes: new animals for the ecosystem) the hills' goat, the north's moose, the plains' bison, the marsh's
+    // the hills' goat, the north's moose, the plains' bison, the marsh's
     // snake and alligator: each a part of the wild's food web, and each a Hunting skill's quarry, capture and tame
-    /** (0.5.0) the Goat: a sure-footed, curious grazer of the hills and crags, in small herds; a billy carries curved horns and a beard. */
+    /** the Goat: a sure-footed, curious grazer of the hills and crags, in small herds; a billy carries curved horns and a beard. */
     GOAT("Goat", "Kid", 0.7f, 1.0f, 0.5f, Plan.QUAD, 1.1f, 5.4f, Diet.GRAZER, Group.HERD, 2, 6, false, false),
-    /** (0.5.0) the Moose: the tallest beast of the woods - long-legged, humped at the shoulder, a bull broad-antlered; solitary and short-tempered. */
+    /** the Moose: the tallest beast of the woods - long-legged, humped at the shoulder, a bull broad-antlered; solitary and short-tempered. */
     MOOSE("Moose", "Calf", 1.4f, 2.15f, 0.5f, Plan.QUAD, 1.3f, 6.6f, Diet.GRAZER, Group.SOLO, 1, 2, false, false),
-    /** (0.5.0) the Bison: a massive, shaggy-fronted grazer of the open plains in herds; it stands its ground and charges. A white coat is rare. */
+    /** the Bison: a massive, shaggy-fronted grazer of the open plains in herds; it stands its ground and charges. A white coat is rare. */
     BISON("Bison", "Calf", 1.3f, 1.85f, 0.5f, Plan.QUAD, 1.1f, 6.0f, Diet.GRAZER, Group.HERD, 3, 7, false, false),
-    /** (0.5.0) the Snake: a long, low hunter of the grass and the marsh; it strikes with venom and slips away. */
+    /** the Snake: a long, low hunter of the grass and the marsh; it strikes with venom and slips away. */
     SNAKE("Snake", "Hatchling", 0.4f, 0.25f, 0.5f, Plan.SERPENT, 0.6f, 1.9f, Diet.HUNTER, Group.SOLO, 1, 1, false, true),
-    /** (0.5.0) the Alligator: an armoured ambusher of the marsh and the river's edge, slow on land, sudden at the water. */
+    /** the Alligator: an armoured ambusher of the marsh and the river's edge, slow on land, sudden at the water. */
     ALLIGATOR("Alligator", "Hatchling", 0.95f, 0.6f, 0.4f, Plan.QUAD, 0.7f, 3.4f, Diet.HUNTER, Group.SOLO, 1, 2, false, true);
 
     /** Body plan: how the model is built and how it walks. */
     public enum Plan { QUAD, BIRD, HOPPER,
-        /** (0.5.0) no legs: a long body in segments that winds as it goes (the snake). */
+        /** no legs: a long body in segments that winds as it goes (the snake). */
         SERPENT }
     /** What it eats: grass and browse, scraps and seeds, other animals, or a little of everything. */
     public enum Diet { GRAZER, FORAGER, HUNTER, OMNIVORE, SCAVENGER }
@@ -112,17 +112,17 @@ public enum Species {
      * cool off; the rest only cross water when it is the way.
      */
     public float wades;
-    /** (0.3.9) Whether it can be broken in and ridden (a saddle fits it, the Riding rules carry it). */
+    /** Whether it can be broken in and ridden (a saddle fits it, the Riding rules carry it). */
     public boolean mount;
-    /** (0.3.4) Whether it swims: crosses deep water, held up at the surface (a duck sits on any water). */
+    /** Whether it swims: crosses deep water, held up at the surface (a duck sits on any water). */
     public boolean swims;
     /**
-     * (0.3.6, gamefixes: deer sprinted through water) how fast it swims (m/s): a body afloat goes no faster than this, and
+     * how fast it swims (m/s): a body afloat goes no faster than this, and
      * one wading no faster than a walk and a half - whatever its legs would manage on land.
      */
     public float swim;
     /**
-     * (0.4.7) A flier: it takes to the air when frightened or going any distance, cruises 'cruise' metres over the ground
+     * A flier: it takes to the air when frightened or going any distance, cruises 'cruise' metres over the ground
      * at 'airspeed' m/s, a soarer circling on the warm air most of the day; a rooster settles high (a roof's ridge, a
      * tree's crown) rather than on the ground.
      */
@@ -180,12 +180,12 @@ public enum Species {
         CAT.prey.addAll(EnumSet.of(RABBIT));
         DEER.skills(6, 8, 6, 14, 30).weapon("kick", 4, 34, 0.55f, DamageType.BLUNT).senses(1.45f, 1.8f, 18, 11).breeds(1200, 1, 2, 4320, 2880).yields(4, 1, true, 0).sounds(null, "animal.deer", "animal.deer.hurt", "animal.deer.hurt");
         DEER.wades = 0.12f;
-        // (0.4.7) the birds that fly: wary, quick to lift, light to the hand
+        // the birds that fly: wary, quick to lift, light to the hand
         CROW.skills(2, 2, 2, 4, 24).weapon("peck", 1, 2, 0.3f, DamageType.PIERCE).senses(1.5f, 1.6f, 9, 7).breeds(600, 3, 5, 1440, 1440).yields(1, 0, false, 4).sounds("animal.crow", "animal.crow", "animal.crow", "animal.crow");
         PIGEON.skills(1, 1, 1, 3, 20).weapon("peck", 1, 2, 0.3f, DamageType.PIERCE).senses(1.3f, 1.3f, 5, 4).breeds(480, 2, 2, 1080, 960).yields(1, 0, false, 3).sounds("animal.pigeon", "animal.pigeon", "animal.pigeon", "animal.pigeon");
         VULTURE.skills(8, 6, 6, 12, 16).weapon("beak", 3, 8, 0.45f, DamageType.SLASH).senses(1.7f, 1.0f, 14, 10).breeds(1440, 1, 1, 4320, 2880).yields(2, 0, false, 8).sounds("animal.vulture", "animal.vulture", "animal.vulture", "animal.vulture");
         for (Species s : new Species[]{CROW, PIGEON, VULTURE}) { s.flies = true; }
-        // (0.5.0) the new animals
+        // the new animals
         GOAT.skills(7, 9, 7, 14, 30).weapon("butt", 4, 40, 0.5f, DamageType.BLUNT).senses(1.3f, 1.3f, 8, 5).breeds(600, 1, 2, 2160, 1440).yields(3, 1, false, 0).sounds("animal.goat", "animal.goat", "animal.goat", "animal.goat");
         MOOSE.skills(24, 36, 22, 50, 14).weapon("kick", 10, 95, 0.8f, DamageType.BLUNT).senses(1.0f, 1.6f, 10, 0).breeds(1440, 1, 1, 5760, 2880).yields(9, 3, true, 0).sounds("animal.moose", "animal.moose", "animal.moose", "animal.moose");
         MOOSE.defends = true;

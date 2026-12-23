@@ -100,6 +100,8 @@ public final class Enforcement {
         public double lastContact = -1, searchUntil = -1;
         public float lastX, lastZ;
         public boolean newsDone;
+        /** Seconds its report has been held for the detective (starts again on a load). */
+        transient float canvassUntil;
         /** The authorized response tier (6.7) and the peak it has reached (never lowered; 6.3). */
         public int tier, peak;
         /** Tier kept as red heat after the search ends. 0 = none. */
@@ -109,6 +111,8 @@ public final class Enforcement {
         /** Whether a confirmed contact happened before the current search (pre-contact investigation vs lost contact). */
         public boolean hadContact;
         public long victim;
+        /** Done to a copper. Kept here: the copper might not be around later to ask. */
+        public boolean badge;
         public long commodityFine;
         /** Officers who have been told of the case (dispatch communication; nobody else recognises from it). */
         public final Set<Long> informed = new LinkedHashSet<>();
@@ -121,6 +125,8 @@ public final class Enforcement {
         /** What each person responsible wore at the time, slot by slot (the garment's line, "" for nothing): what anyone who
          * saw them could describe. Read only through a sighted report, never directly by enforcement. */
         final Map<Long, Map<String, String>> outfit = new LinkedHashMap<>();
+        /** What the rest of them looked like at the time: skin, build, hair, shoes. A haircut afterwards doesn't rewrite history. */
+        final Map<Long, Map<String, String>> seen = new LinkedHashMap<>();
         Incident(long id, double minutes, int district, String kind, int severity, long truth, float x, float z) { this.id = id; this.minutes = minutes; this.district = district; this.kind = kind; this.severity = severity; this.truth = truth; this.x = x; this.z = z; }
         public long truthForDebug() { return truth; }
     }
@@ -146,9 +152,13 @@ public final class Enforcement {
     /** One investigation task: its officer, its progress. */
     public static final class Task {
         public final String kind; public float progress; public long officer;
+        /** Where the work is done, when it isn't the scene itself (a trail's end). NaN: at the scene. */
+        public float x = Float.NaN, z = Float.NaN;
         private float bestDistance=Float.POSITIVE_INFINITY;
         private double advancedAt;
         Task(String kind) { this.kind = kind; }
+        float tx(Incident in) { return Float.isNaN(x) ? in.x : x; }
+        float tz(Incident in) { return Float.isNaN(z) ? in.z : z; }
         public boolean done() { return progress >= 1; }
     }
     /** A case-linked perimeter (6.1): a world-space record, never a circle on the player's hidden position. */
@@ -232,8 +242,8 @@ public final class Enforcement {
             default -> new float[]{(DevCity.BORDER + DevCity.CITY1) / 2f, (mid + DevCity.CITY1) / 2};
         };
     }
-    /** A police officer (on the department's roster, or a lawman by role). */
-    public boolean isOfficer(long id) { return g.actor(id) instanceof rpg.ai.Npc n && (n.role == rpg.ai.Npc.Role.GUARD || n.role == rpg.ai.Npc.Role.LAWMAN); }
+    /** A police officer (on the department's roster, or a officer by role). */
+    public boolean isOfficer(long id) { return g.actor(id) instanceof rpg.ai.Npc n && (n.role == rpg.ai.Npc.Role.GUARD || n.role == rpg.ai.Npc.Role.OFFICER); }
 
     // ------------------------------------------------------------------ incidents and reports
     /** An offence happened (Law.crime): the incident on record, undiscovered until someone reports it. A spree is one incident. */
@@ -251,21 +261,16 @@ public final class Enforcement {
         Incident in = incidents.get(id);
         if (in != null) {
             // a spree that carries on somewhere else is still seen by the cameras there, and trips that building's alarm
-            if (culprit != null) { in.outfit.putIfAbsent(culprit.id, outfitOf(culprit)); security(in, kind, culprit, x, z); }
+            if (culprit != null) { in.outfit.putIfAbsent(culprit.id, outfitOf(culprit)); in.seen.putIfAbsent(culprit.id, looksOf(culprit)); security(in, kind, culprit, x, z); }
             return in;
         }
         CityLaw.Offence o = city.law.offence(kind);
         int severity = Math.max(1, o.custody() > 0 ? 1 + o.custody() / 2 + (kind.equals("ASSAULT") || kind.equals("ARMED_ASSAULT") || kind.equals("MURDER") ? 1 : 0) : 1);
         in = new Incident(id, g.state.minutes, district(x, z), kind, severity, culprit == null ? 0 : culprit.id, x, z);
         in.tier = Math.max(1, Math.min(MAX_STARS, o.tier()));
-        // tiers 5 and 6 (6.7): a new severe armed threat by someone already at tier 4+ (multiple victims or response units)
-        if (culprit != null && in.tier >= 4) for (Incident other : incidents.values()) {
-            Link ol = other.links.get(culprit.id);
-            if (ol != null && !ol.cleared && other.pursuit != Pursuit.RESOLVED && other.peak >= 4 && ol.stage.ordinal() >= Stage.SUSPECTED.ordinal()) in.tier = Math.max(in.tier, Math.min(MAX_STARS, other.peak + 1));
-        }
         incidents.put(id, in);
         if (culprit != null) {
-            in.outfit.put(culprit.id, outfitOf(culprit));
+            in.outfit.put(culprit.id, outfitOf(culprit)); in.seen.put(culprit.id, looksOf(culprit));
             // every operational camera that sees the person responsible records them on its building's tape;
             // the investigation knows which tapes to pull, not what is on them until they are reviewed
             security(in, kind, culprit, x, z);
@@ -295,6 +300,7 @@ public final class Enforcement {
         String attribute = attrs.get("clothing");
         Incident in = incidents.get(incidentId);
         if (in == null) return false;
+        if (source.startsWith("witness:") && source.substring(8).matches("\\d+") && city.roles.tight(Long.parseLong(source.substring(8)))) { reportsRejected++; return false; }
         // a case closed unidentified for this person cannot be reopened by a late report, a copied tape or a reload
         if (suspect != 0 && closed.contains(incidentId + "#" + suspect)) { reportsRejected++; return false; }
         if (!provenance.add(source + "@" + incidentId + "#" + suspect)) { reportsRejected++; return false; }
@@ -316,7 +322,10 @@ public final class Enforcement {
             for (var e : attrs.entrySet()) if (e.getValue() != null && !e.getValue().isBlank() && !(masked && e.getKey().equals("appearance"))) l.desc.put(e.getKey(), e.getValue());
             // someone who saw them (a witness, an officer, a camera) can describe what they wore, slot by slot; a mask hides the face
             if (worn != null && (source.startsWith("witness:") || source.startsWith("officer:") || source.startsWith("camera:") || source.startsWith("jail:")))
+            {
                 for (var e : worn.entrySet()) if (!e.getValue().isEmpty()) l.desc.put("slot:" + e.getKey(), e.getValue());
+                in.seen.getOrDefault(suspect, Map.of()).forEach(l.desc::put);
+            }
             if (source.startsWith("witness:") || source.startsWith("officer:")) for (long a : in.associates) l.desc.put("associate", String.valueOf(a));
             restage(in, l);
         }
@@ -425,7 +434,7 @@ public final class Enforcement {
         // the player is the one wanted: a case they are not (or no longer) linked to is reported against them again
         var link = in.links.get(city.me);
         if (link == null || link.cleared) { Long o = Residents.IDS.get("officer"); reportWith(in.id, "officer:" + (o == null ? 0 : o), city.me, Map.of("appearance", appearanceOf(g.player)), 0.95f, 1f); }
-        in.tier = Math.max(in.tier, stars); in.peak = Math.max(in.peak, stars); in.stars = stars;
+        in.tier = stars; in.peak = Math.max(in.peak, stars); in.stars = stars; rungs.remove(city.me);
         in.pursuit = Pursuit.PURSUING; in.hadContact = true; in.lastContact = g.time; in.lastX = g.player.x; in.lastZ = g.player.z;
         in.searchUntil = g.time + budget(in);
         log("developer: wanted level set to " + stars + " (incident " + in.id + ")");
@@ -476,7 +485,7 @@ public final class Enforcement {
             notoriety("warrant:" + w.id, in.severity, 0);
             g.state.commit("WarrantIssued", 0, l.suspect, DevCity.CITY, in.id, "warrant " + w.id + " (" + off.label() + ")");
             log("warrant " + w.id + " issued for " + legal(l.suspect) + ": " + off.label());
-            if (l.suspect == city.me) { city.notices.critical("A warrant has been issued for your arrest (" + off.label() + ")."); city.wantedCue(); }
+            if (l.suspect == city.me) { city.notices.critical("Warrant issued: " + off.label()); city.wantedCue(); }
         } else {
             g.state.commit("CitationIssued", 0, l.suspect, DevCity.CITY, in.id, off.label() + " $" + fine);
             log("citation for " + legal(l.suspect) + ": " + off.label() + ", $" + fine);
@@ -492,7 +501,7 @@ public final class Enforcement {
         Link named = null; for (Link l : in.links.values()) if (!l.cleared && l.stage.ordinal() >= Stage.CONFIRMED.ordinal()) named = l;
         if (named != null) notoriety("news:" + in.id, 0, in.severity);
         String line = department(in.district) + " News: police are investigating " + city.law.offence(in.kind).label() + " in " + districtName(in.district) + ". The Gunstore is closed for two hours.";
-        city.notices.post(line);
+        city.notices.post("Gunstore closed: two hours, police order");
         notices.add(line);
         g.state.commit("NewsReport", 0, 0, DevCity.CITY, in.id, line);
     }
@@ -684,6 +693,9 @@ public final class Enforcement {
         heatAt = now;
         restrictions.values().removeIf(until -> now >= until);
         for (Perimeter pm : perimeters) if (pm.active() && now >= pm.expires) pm.status = "EXPIRED";
+        tally();
+        followShots();
+        ladder();
         investigate(dt);
         controlScenes();
         if (city.law.state == CityLaw.State.INCARCERATED) { dispatch(); return; }
@@ -703,7 +715,8 @@ public final class Enforcement {
                 continue;
             }
             int target = target(in, l);
-            if (target > in.peak) { in.peak = target; g.state.commit("ResponseAuthorized", 0, city.me, DevCity.CITY, in.id, "tier " + target); restrict(in, target); }
+            if (target > in.peak) { in.peak = target; g.state.commit("ResponseAuthorized", 0, city.me, DevCity.CITY, in.id, "tier " + target); restrict(in, target);
+                if (in.pursuit == Pursuit.SEARCHING) in.searchUntil = Math.max(in.searchUntil, g.time + budget(in)); }   // worse than they thought: they look for longer
             Npc who = recognised(in, l, dt);
             boolean contact = who != null;
             if (contact) {
@@ -738,10 +751,179 @@ public final class Enforcement {
         for (var e : awareness.entrySet()) if (e.getValue().stage == Awareness.RECOGNIZED && seer != null && seer.id == e.getKey()) e.getValue().stage = Awareness.ENGAGED;
         dispatch();
     }
+    /** Where somebody's got to: the level, and when they reached it on the town's clock. */
+    private static final class Rung { int tier; double minutes; }
+    private final Map<Long, Rung> rungs = new java.util.HashMap<>();
+    private double nextLadder;
+    private static int rule(String k, int or) { return (int) Data.lng(Data.obj(Data.obj("enforcement"), "ladder"), k, or); }
+    private final int several = rule("several", 3), many = rule("many", 5), police = rule("police", 3);
+
+    private double nextTally, nextShots;
+    /** Bodies put against a name since the start, and how often a shot's turned a search round. For the checks. */
+    public int tallied, turned;
+    static final double SAME_RUN = 20;   // town minutes between one and the next before it stops being the same night's work
+    /**
+     * Somebody gets shot, somebody rings it in, then they die. The dead one's a case of its own and nobody'd put the two
+     * together, so a man could drop ten people in front of half the force and be wanted for the first two. Now a body the
+     * police can see, or one that's been called in, is a killing they know about; and if they're already after whoever did
+     * it for shooting that same person, or for the last lot round the corner, it goes on the bill.
+     */
+    void tally() {
+        if (nextTally > g.time + 3) nextTally = 0;
+        if (g.time < nextTally) return;
+        nextTally = g.time + 1;
+        for (Incident in : new ArrayList<>(incidents.values())) {
+            if (!in.kind.equals("MURDER") || in.victim == 0 || in.pursuit == Pursuit.RESOLVED || g.state.minutes - in.minutes > SAME_RUN * 3) continue;
+            if (!(g.actor(in.victim) instanceof Npc v) || v.alive) continue;
+            if (!in.discovered) {
+                String by = null;
+                for (Npc n : g.npcs) if (n.watch() && n.alive && n.loaded && n.ragdoll == 0 && !n.asleep() && n.distTo(v) < 18
+                        && g.vox.sight(n.x, n.eyeY(), n.z, v.x, v.y + .4f, v.z)) { by = "scene:" + n.id; break; }
+                var b = city.remains.bodies.get(v.id);
+                if (by == null && b != null && b.phase != dark.life.Remains.Phase.LYING) by = "scene:called";
+                if (by == null || !reportWith(in.id, by, 0, Map.of(), .9f, 1f)) continue;
+            }
+            Link had = in.links.get(in.truth);
+            if (in.truth == 0 || had != null && (had.cleared || had.stage.ordinal() >= Stage.SUSPECTED.ordinal())) continue;
+            // only what they've already got: a name (or a face) for something violent, close by and not long before
+            Incident from = null; float sure = 0;
+            for (Incident o : incidents.values()) {
+                if (o == in || !o.discovered || o.pursuit == Pursuit.RESOLVED || !(o.kind.equals("ARMED_ASSAULT") || o.kind.equals("MURDER") || o.kind.equals("GUNFIRE"))) continue;
+                Link l = o.links.get(in.truth);
+                if (l == null || l.cleared || l.stage.ordinal() < Stage.SUSPECTED.ordinal()) continue;
+                boolean same = o.victim == in.victim, near = Math.hypot(o.x - in.x, o.z - in.z) < 70 && Math.abs(o.minutes - in.minutes) < SAME_RUN;
+                float c = l.confidence() * (same ? 1 : .92f);
+                if ((same || near) && c > sure) { sure = c; from = o; }
+            }
+            if (from != null && reportWith(in.id, "pattern:" + from.id, in.truth, Map.of(), sure, 1f)) {
+                tallied++;
+                Npc near = null;
+                for (Npc n : g.npcs) if (n.watch() && n.alive && n.loaded && n.ragdoll == 0 && !n.asleep() && n.speech == null && n.distTo(v) < 18 && (near == null || n.distTo(v) < near.distTo(v))) near = n;
+                if (near != null) {
+                    String who = v.name.split(" ")[0];
+                    radio(near, from.victim == in.victim ? pickLine(near, who + " didn't make it. It's a murder now.", "Dispatch, the one we called in is dead. Upgrade it.", who + "'s gone. Whoever did this just caught a murder charge.")
+                            : pickLine(near, "Same shooter. Has to be.", "That's another one on the same guy. Add it to the list.", "Dispatch, one more dead. Same gun, same street."));
+                }
+            }
+        }
+    }
+
+    /**
+     * Shots are the best clue there is. Anyone in uniform who can hear them stops minding tape or guarding an empty corner
+     * and goes, and a search that was looking in the wrong street moves to the right one.
+     */
+    void followShots() {
+        if (nextShots > g.time + 3) nextShots = 0;
+        if (g.time < nextShots) return;
+        nextShots = g.time + .7;
+        for (Incident in : incidents.values()) {
+            if (in.pursuit != Pursuit.SEARCHING || in.lastContact < 0) continue;
+            double[] s = city.firearms.lastShot(in.lastX, in.lastZ, 110, 3);
+            if (s == null || Math.hypot(s[0] - in.lastX, s[1] - in.lastZ) < 6 || g.npcs.stream().noneMatch(n -> hears(n, s))) continue;
+            in.lastX = (float) s[0]; in.lastZ = (float) s[1];
+            in.searchUntil = Math.max(in.searchUntil, g.time + budget(in));
+            perimeter(in, "SEARCH", in.lastX, in.lastZ, 18 + in.stars * 6, g.state.minutes + 45);
+            turned++;
+        }
+        int going = 0;
+        for (Npc n : g.npcs) {
+            if (!n.watch() || n.role != Npc.Role.GUARD && n.role != Npc.Role.OFFICER || !n.alive || !n.loaded || n.fightTarget != 0 || n.fearOf != 0 || n.restraint != 0 || city.raids.on(n)) continue;
+            double[] s = city.firearms.lastShot(n.x, n.z, 65, 4);
+            if (s == null || !hears(n, s) || !trouble(s)) continue;
+            var d = n.duty;
+            if (d != null && d.kind != rpg.ai.Duty.Kind.SCENE && d.kind != rpg.ai.Duty.Kind.CORDON && d.kind != rpg.ai.Duty.Kind.RESPOND) continue;
+            if (n.hunt != null && (n.hunt.backup || g.time - n.hunt.clueAt < 4 && Math.hypot(n.hunt.x - s[0], n.hunt.z - s[1]) < 12)) continue;
+            // you know roughly where it came from, not which paving slab
+            float off = n.distTo((float) s[0], (float) s[1]) * .07f, a = Math.floorMod(n.id * 37, 628) / 100f;
+            long who = assigned.containsKey(n.id) && incidents.get(assigned.get(n.id)) != null ? city.me : 0;
+            var h = new rpg.ai.Hunt(who, "shots fired", (float) s[0] + (float) Math.cos(a) * off, (float) s[1] + (float) Math.sin(a) * off, g.time, 45);
+            boolean told = n.hunt == null || !"shots fired".equals(n.hunt.why);
+            n.duty = null; n.hunt = h; n.nextThink = 0; n.shotsTill = g.time + 12;
+            // it goes over the radio: shots, roughly there, no idea who
+            if (told) for (Incident in : new ArrayList<>(incidents.values())) if (!in.discovered && in.kind.equals("GUNFIRE") && g.state.minutes - in.minutes < 3 && Math.hypot(in.x - s[0], in.z - s[1]) < 30) reportWith(in.id, "scene:" + n.id, 0, Map.of(), .9f, 1f);
+            if (told && going++ < 2) radio(n, pickLine(n, "Shots fired! Moving!", "That's close. Leave the tape, come on!", "Still shooting! I'm going in."));
+        }
+    }
+    /** On shift, and the shift's inside the tape: nobody gets nicked for stacking shelves. */
+    private boolean worksHere(float x, float z, float r) {
+        var job = city.tasks.active;
+        if (job == null || job.def.role() == null || !job.def.role().legitimateWork()) return false;
+        float[] at = city.tasks.waypoint();
+        return at != null && Math.hypot(at[0] - x, at[2] - z) < r + 4;
+    }
+    private boolean hears(Npc n, double[] s) { return n.watch() && n.alive && n.loaded && !n.asleep() && n.ragdoll == 0 && n.distTo((float) s[0], (float) s[1]) < (s.length > 4 ? Math.min(65, s[4]) : 65); }
+    /** Somebody's already been hurt or shot at round here, or it's going on too long to be a car. The range doesn't count. */
+    private boolean trouble(double[] s) {
+        var at = DevCity.placeAt((float) s[0], (float) s[1]);
+        if (at != null && at.id.equals("range")) return false;
+        if (!rpg.world.Places.OUTSIDE.equals(rpg.world.Places.jurisdiction((float) s[0], (float) s[1])) && city.firearms.shotsNear((float) s[0], (float) s[1], 20, 8) >= 3) return true;
+        for (Incident in : incidents.values()) if (in.discovered && in.pursuit != Pursuit.RESOLVED && g.state.minutes - in.minutes < SAME_RUN && Math.hypot(in.x - s[0], in.z - s[1]) < 90
+                && (in.kind.equals("ARMED_ASSAULT") || in.kind.equals("MURDER") || in.kind.equals("GUNFIRE"))) return true;
+        return false;
+    }
+
+    /** What one job's worth by itself: what it was, who it was done to and where. */
+    int worth(Incident in) {
+        int t = Math.max(1, city.law.offence(in.kind).tier());
+        if (in.badge) t = Math.max(t, in.kind.equals("MURDER") ? 3 : in.kind.equals("ASSAULT") || in.kind.equals("ARMED_ASSAULT") ? 2 : 1);
+        DevCity.Place p = in.kind.equals("THEFT") || in.kind.equals("ROBBERY") ? DevCity.placeAt(in.x, in.z) : null;
+        if (p != null && in.kind.equals("ROBBERY") && p == dark.world.DevCity.placeOrNull("bank")) t = Math.max(t, 3);
+        if (p != null && p.id.equals("military")) t = Math.max(t, 4);
+        return t;
+    }
+    /** What a run of it comes to, taken together: a pile of bodies is worth more than any one of them. */
+    private int grade(List<Incident> acts) {
+        int t = 0, rounds = 0;
+        Set<Long> dead = new java.util.HashSet<>(), deadPolice = new java.util.HashSet<>(), shotAt = new java.util.HashSet<>();
+        for (Incident in : acts) {
+            t = Math.max(t, worth(in));
+            if (in.kind.equals("MURDER")) (in.badge ? deadPolice : dead).add(in.victim == 0 ? -in.id : in.victim);
+            if (in.kind.equals("ARMED_ASSAULT") && in.badge) { shotAt.add(in.victim); rounds++; }
+        }
+        if (dead.size() >= several || shotAt.size() >= 2 || rounds >= 3) t = Math.max(t, 3);
+        if (deadPolice.size() >= police || dead.size() >= many) t = Math.max(t, 4);
+        return t;
+    }
+    /**
+     * The whole picture, from what the police know about. Two to four go by what's been done. Five and six don't come from
+     * time, or running, or more people ringing in about the same thing: only from doing something that bad all over again.
+     * It never comes down here.
+     */
+    void ladder() {
+        if (nextLadder > g.time + 2) nextLadder = 0;   // (a load put the clock back)
+        if (g.time < nextLadder) return;
+        nextLadder = g.time + .5;
+        Map<Long, List<Incident>> by = new java.util.HashMap<>();
+        for (Incident in : incidents.values()) {
+            if (in.victim != 0 && !in.badge && g.actor(in.victim) instanceof Npc v && v.watch()) in.badge = true;
+            if (!in.discovered || in.pursuit == Pursuit.RESOLVED || in.pursuit == Pursuit.DORMANT && in.retained == 0) continue;
+            for (Link l : in.links.values()) if (l.suspect != 0 && !l.cleared && l.stage.ordinal() >= Stage.SUSPECTED.ordinal()) by.computeIfAbsent(l.suspect, k -> new ArrayList<>()).add(in);
+        }
+        rungs.keySet().retainAll(by.keySet());
+        for (var e : by.entrySet()) {
+            Incident top = null; int want = Math.max(1, grade(e.getValue()));
+            for (Incident in : e.getValue()) if (top == null || in.tier > top.tier || in.tier == top.tier && in.minutes >= top.minutes) top = in;
+            want = Math.max(want, top.tier);
+            Rung r = rungs.computeIfAbsent(e.getKey(), k -> new Rung());
+            if (r.tier >= 4 && r.tier < MAX_STARS && want <= r.tier) {
+                List<Incident> since = new ArrayList<>();
+                for (Incident in : e.getValue()) if (in.minutes > r.minutes) since.add(in);
+                // a bomb going off with SWAT already in the street is as bad as it gets
+                if (grade(since) >= 4 || since.stream().anyMatch(in -> in.kind.equals("EXPLOSION"))) want = r.tier + 1;
+            }
+            if (want > r.tier) { r.tier = want; r.minutes = g.state.minutes; }
+            boolean up = want > top.tier;
+            if (up) { top.tier = want; log("response to " + g.nameOf(e.getKey()) + " raised to " + want + " over " + e.getValue().size() + " incident(s)"); }
+            // news travels while they're still looking: a search goes up a level without having to find them first
+            Link mine = e.getKey() == city.me ? top.links.get(city.me) : null;
+            if (mine != null && top.pursuit == Pursuit.SEARCHING) top.stars = Math.max(top.stars, target(top, mine));
+        }
+    }
+
     /** The authorized response for a case (6.7): the incident's tier once the person is a supported suspect; a fine-only case stays an inquiry. */
     int target(Incident in, Link l) {
         boolean custody = city.law.offence(in.kind).custody() > 0;
-        if (!custody) return 1;
+        if (!custody && in.tier <= 1) return 1;
         if (l.stage.ordinal() < Stage.CONFIRMED.ordinal()) return Math.min(in.tier, 2);
         // Confirmation establishes identity. Only escalation changes the offence tier.
         return in.tier;
@@ -757,6 +939,10 @@ public final class Enforcement {
     public long closedUnidentified;
 
     /** What someone wears now in each identifier slot (the garment's line, "" for nothing). */
+    Map<String, String> looksOf(Actor a) {
+        Map<String, String> m = new LinkedHashMap<>(); var sh = a == g.player ? city.wardrobe.worn("shoes") : null;
+        Dispatch.looks(a.look, !outfitOf(a).getOrDefault("mask", "").isEmpty(), sh == null ? "" : sh.sku, m); return m;
+    }
     Map<String, String> outfitOf(Actor a) {
         Map<String, String> m = new LinkedHashMap<>();
         for (String sl : ID_SLOTS) {
@@ -778,7 +964,7 @@ public final class Enforcement {
         Link l = in.links.get(suspect);
         if (l == null || l.stage.ordinal() >= Stage.CONFIRMED.ordinal() || !closed.add(in.id + "#" + suspect)) return;
         in.links.remove(suspect);
-        in.outfit.remove(suspect);
+        in.outfit.remove(suspect); in.seen.remove(suspect);
         if (suspect == city.me) {
             in.associates.clear(); in.footage.clear(); in.informed.clear();
             in.stars = 0; in.hadContact = false;
@@ -796,7 +982,7 @@ public final class Enforcement {
         closedUnidentified++;
         log("incident " + in.id + " closed unidentified: " + why);
         g.state.commit("CaseClosedUnidentified", 0, 0, DevCity.CITY, in.id, city.law.offence(in.kind).label() + " in " + districtName(in.district));
-        if (suspect == city.me && !named(suspect)) city.notices.post("The police have stopped looking. They never put a name to it.");
+        if (suspect == city.me && !named(suspect)) city.notices.post("Search over: they never got your name");
     }
 
     /** One identifier row for the HUD: its label, and UNKNOWN (police don't have it), MATCH (it is on you now) or CLEAR. */
@@ -912,7 +1098,7 @@ public final class Enforcement {
     Npc recognised(Incident in, Link l, float dt) {
         Npc best = null;
         for (Npc n : g.npcs) {
-            if (!n.alive || !n.loaded || (n.role != Npc.Role.GUARD && n.role != Npc.Role.LAWMAN) || g.law.inCustody(n)) continue;
+            if (!n.alive || !n.loaded || (n.role != Npc.Role.GUARD && n.role != Npc.Role.OFFICER) || g.law.inCustody(n)) continue;
             Aware aw = awareness.computeIfAbsent(n.id, k -> new Aware());
             boolean sees = !g.notarget() && n.distTo(g.player) < contactRange && g.ai.canSee(n,g.player);
             // a case officers were told of reaches whoever is on duty in the department (the dispatcher's broadcast)
@@ -1027,7 +1213,7 @@ public final class Enforcement {
             if (pm.charged || in.kind.equals("OBSTRUCTION") || g.notarget() || !g.player.alive
                     || g.law.inCustody(g.player) || in.victim == city.me || activelyPursued()
                     || link != null && !link.cleared && link.stage.ordinal() >= Stage.SUSPECTED.ordinal()
-                    || !g.ai.canSee(officer, g.player)) continue;
+                    || worksHere(pm.x, pm.z, pm.r) || !g.ai.canSee(officer, g.player)) continue;
             officer.duty.faceYaw = (float)Math.atan2(officer.x - g.player.x, officer.z - g.player.z);
             officer.duty.focusUntil = g.time + 1.2;
             if (d < distance) { nearest = pm; speaker = officer; distance = d; }
@@ -1044,7 +1230,7 @@ public final class Enforcement {
         String line = nearest.warnings == warningLimit ? "Final warning. Leave the scene or face arrest for obstruction."
                 : nearest.warnings == 1 ? "Police investigation. Please step outside the scene." : "Move back. You're obstructing the investigation.";
         g.ai.say(speaker, line);
-        city.notices.sceneWarning(line);
+        city.notices.sceneWarning(nearest.warnings == warningLimit ? "Last warning: step back" : "Police scene: step back");
         g.state.commit("SceneWarning", speaker.id, city.me, DevCity.CITY, nearest.incident, line);
     }
 
@@ -1084,11 +1270,30 @@ public final class Enforcement {
         g.state.commit("SceneConference", lead.id, other.id, DevCity.CITY, in.id, ask + " / " + answer);
     }
 
+    /** Poking about after a noise with nobody to find: a body on the pavement outranks that. */
+    private boolean idleSearch(Npc n,long incident) {
+        Incident in=incidents.get(incident);
+        return n.hunt!=null && n.hunt.target==0 && !n.hunt.backup && in!=null && in.victim!=0 && in.severity>=2;
+    }
     private boolean fitForScene(Npc n,long incident) {
-        return n.alive && n.watch() && !g.law.inCustody(n) && !assigned.containsKey(n.id) && n.ragdoll==0
-                && n.fightTarget==0 && n.hunt==null && n.goal!=rpg.ai.Brain.Goal.AID
+        return n.alive && n.watch() && !g.law.inCustody(n) && !city.narcotics.holds(n.id) && !assigned.containsKey(n.id) && n.ragdoll==0
+                && n.fightTarget==0 && (n.hunt==null || idleSearch(n,incident)) && n.goal!=rpg.ai.Brain.Goal.AID
+                && g.law.homicide.workedBy(n.id)==null
                 && (n.duty==null || n.duty.incident==incident &&
                     (n.duty.kind==rpg.ai.Duty.Kind.SCENE || n.duty.kind==rpg.ai.Duty.Kind.RESPOND));
+    }
+
+    /** What each patrol officer is up to instead of taking this scene (checks and debugging). */
+    public String staffing(long incident) {
+        List<String> out = new ArrayList<>();
+        for (String key : rosters.getOrDefault("patrol", List.of())) {
+            Long id = Residents.IDS.get(key);
+            if (id == null || !(g.actor(id) instanceof Npc n)) { out.add(key + " missing"); continue; }
+            out.add(n.name.split(" ")[0] + " " + (!n.alive ? "dead" : busy(id) ? "on another scene" : assigned.containsKey(id) ? "assigned " + assigned.get(id) : g.law.inCustody(n) ? "held" : n.ragdoll != 0 ? "down"
+                    : n.fightTarget != 0 ? "fighting " + g.nameOf(n.fightTarget) : n.hunt != null ? "hunting " + g.nameOf(n.hunt.target) + String.format(" for %.0f s", g.time - n.hunt.startedAt)
+                    : n.goal == rpg.ai.Brain.Goal.AID ? "helping someone" : g.law.homicide.workedBy(id) != null ? "on a murder" : n.duty != null && n.duty.incident != incident ? "on " + n.duty.kind + " for " + n.duty.incident : "free"));
+        }
+        return String.join(", ", out);
     }
 
     /** Prefer the officer already responding, then local patrols by travel distance. */
@@ -1174,6 +1379,12 @@ public final class Enforcement {
         }
         if (g.time<pm.nextStatement) return;
         var memory=account(chosen,in.id);
+        if (city.roles.tight(chosen.id)) {
+            memory.withheld=true;
+            g.ai.reply(chosen,"I didn't see nothing.");
+            pm.nextStatement=g.time+2; pm.interviewing=0;
+            return;
+        }
         g.law.report(chosen,memory,lead);
         if (memory.reported) {
             g.ai.reply(chosen,"I saw it. I'll tell you what I remember.");
@@ -1187,6 +1398,7 @@ public final class Enforcement {
         int moved = 0;
         for (Npc n : g.npcs) {
             if (!n.loaded || !n.alive || n.watch() || n.id == in.victim || n.duty != null || n.id==pm.interviewing || n.hunt != null
+                    || city.ems.out(n)   // shooing the bloody paramedics off, brilliant policing
                     || n.fightTarget != 0 || n.asleep() || n.ragdoll != 0 || g.law.inCustody(n)
                     || n.goal == rpg.ai.Brain.Goal.AID || n.goal == rpg.ai.Brain.Goal.FLEE
                     || n.goal == rpg.ai.Brain.Goal.FIGHT || n == city.klasp.locked) continue;
@@ -1215,6 +1427,17 @@ public final class Enforcement {
         return moved;
     }
 
+    /** Somebody's already working another case on the same patch of ground; this one's theirs to get to next. */
+    private boolean covered(Incident in, List<Incident> open) {
+        for (Incident o : open) {
+            if (o == in || Math.hypot(o.x-in.x, o.z-in.z) > SAME_SCENE || Math.abs(o.minutes-in.minutes) > 60) continue;
+            for (Task x : o.tasks) if (!x.done()) { if (x.officer != 0) return true; break; }
+        }
+        return false;
+    }
+    /** How far apart two incidents can be and still be one scene to work (m). */
+    static final float SAME_SCENE = rpg.Tuning.f("enforcement.sameScene", 25);
+
     void investigate(float dt) {
         for (Long id:new ArrayList<>(posts.keySet())) if (!busy(id) && g.actor(id) instanceof Npc n) release(n);
         // the most serious, most recent cases are staffed first; the rest wait for a free officer
@@ -1228,11 +1451,13 @@ public final class Enforcement {
                 long previous=t.officer;
                 if (previous!=0 && g.actor(previous) instanceof Npc old) release(old);
                 t.officer=0;
+                // one address, one investigator: six bodies in a yard don't need the whole county stood round them
+                if (covered(in,open)) continue;
                 Npc next=nearestPatrol(in,previous);
                 if (next!=null) {
                     t.officer=next.id;
                     t.bestDistance=Float.POSITIVE_INFINITY;
-                    send(next,in.x,in.z);
+                    send(next,t.tx(in),t.tz(in));
                     if (previous!=0) {
                         radio(next,"Taking over the investigation.");
                         g.state.commit("InvestigatorChanged",previous,next.id,DevCity.CITY,in.id,t.kind);
@@ -1242,8 +1467,14 @@ public final class Enforcement {
             }
             Npc o = (Npc) g.actor(t.officer);
             // near the scene, or unloaded (the work then progresses abstractly at half speed, still consuming the officer's time)
-            float distance=(float)Math.hypot(o.x-in.x,o.z-in.z);
-            if(o.loaded && distance>=7) {
+            float distance=(float)Math.hypot(o.x-t.tx(in),o.z-t.tz(in));
+            // the paperwork gets done wherever they are; everything else is done at the place itself
+            if(o.loaded && distance>=7 && !t.kind.equals("Prepare the report")) {
+                // a changed post alone moves nobody once the tape is down: walk them there
+                if(o.duty==null) {
+                    o.duty=new rpg.ai.Duty(rpg.ai.Duty.Kind.SCENE,in.id,t.tx(in)+1.5f,t.tz(in)+1.5f,0,true,g.time+10,"going back to the scene");
+                    o.nextThink=0;
+                }
                 if(distance<t.bestDistance-1) {
                     t.bestDistance=distance;
                     t.advancedAt=g.time;
@@ -1254,26 +1485,47 @@ public final class Enforcement {
                             || o.duty.kind==rpg.ai.Duty.Kind.RESPOND)) o.duty=null;
                     t.officer=0;
                     var relief=nearestPatrol(in,o.id);
-                    if(relief!=null) { t.officer=relief.id; send(relief,in.x,in.z); }
+                    if(relief!=null) { t.officer=relief.id; send(relief,t.tx(in),t.tz(in)); }
                     t.bestDistance=Float.POSITIVE_INFINITY;
                     g.state.commit("InvestigationRouteBlocked",o.id,t.officer,DevCity.CITY,in.id,t.kind);
                 }
                 continue;
             }
             t.bestDistance=Float.POSITIVE_INFINITY;
+            // the report waits for the detective still knocking on doors (up to a point: the paperwork has to go in)
+            var murder = t.kind.equals("Prepare the report") && in.victim != 0 ? g.law.homicide.of(in.victim) : null;
+            if (murder != null && murder.incident == in.id && murder.open() && (in.canvassUntil += dt) < CANVASS_WAIT) continue;
             t.progress += dt / (o.loaded ? 12f : 24f);
             if (!t.done()) continue;
             finishTask(in, t);
             Task next = null;
             for (Task x : in.tasks) if (!x.done()) { next = x; break; }
             if (next == null || !investigating(in)) release(o);
-            else next.officer = o.id;
+            else { next.officer = o.id; if (!Float.isNaN(next.x)) send(o, next.x, next.z); }
         }
     }
     public boolean busy(long officer) { for (Incident in : incidents.values()) if (investigating(in)) for (Task t : in.tasks) if (!t.done() && t.officer == officer) return true; return false; }
     /** An investigation still being worked: discovered, unresolved, and not yet archived (a day old with no progress left to make). */
+    /** How long a case's report is held for its detective (s). */
+    static final float CANVASS_WAIT = rpg.Tuning.f("homicide.canvassWait", 300);
+    /** Who an incident's own evidence points at with nobody's word in it, and how strongly. */
+    public Map<Long, Float> physical(long incident) {
+        Map<Long, Float> out = new LinkedHashMap<>();
+        Incident in = incidents.get(incident);
+        if (in == null) return out;
+        for (Link l : in.links.values()) {
+            if (l.cleared) continue;
+            float miss = 1;
+            for (var s : l.sources.entrySet()) if (!s.getKey().startsWith("witness:") && !s.getKey().startsWith("detective:") && !s.getKey().startsWith("anonymous:")) miss *= 1 - Math.max(0, Math.min(1, s.getValue()));
+            if (miss < 1) out.put(l.suspect, 1 - miss);
+        }
+        return out;
+    }
+    /** Police are on it right now (the street gathers to watch). */
+    public boolean working(Incident in) { return investigating(in); }
     boolean investigating(Incident in) { return in.discovered && in.tasks.stream().anyMatch(task -> !task.done()) && in.pursuit != Pursuit.RESOLVED && g.state.minutes - in.minutes < 1440 && in.links.values().stream().noneMatch(l -> l.cleared && in.links.size() == 1); }
     void send(Npc n, float x, float z) {
+        if (n.hunt!=null && n.hunt.target==0) { n.hunt=null; if (n.goal==rpg.ai.Brain.Goal.SEARCH) n.goal=rpg.ai.Brain.Goal.IDLE; }
         posts.putIfAbsent(n.id, new float[]{n.postX, n.postZ, n.postY});
         n.postX = x + 1.5f; n.postZ = z + 1.5f; n.postY = DevCity.FLOOR;
         if (n.routine != null) { n.routine.postX = n.postX; n.routine.postZ = n.postZ; n.routine.postY = n.postY; }
@@ -1290,6 +1542,11 @@ public final class Enforcement {
         log(t.kind.toLowerCase() + " done for incident " + in.id + " by " + g.nameOf(t.officer));
         g.state.commit("InvestigationTask", t.officer, 0, DevCity.CITY, in.id, t.kind);
         switch (t.kind) {
+            // a killing gets a detective of its own: the body read, the neighbours asked, a name or a cold file
+            case "Assess the scene" -> {
+                if (in.kind.equals("MURDER") && in.victim != 0 && g.actor(in.victim) instanceof Npc dead && !dead.alive)
+                    g.law.homicide.open(in.victim, DevCity.jurisdiction(in.x, in.z), in.x, in.z, g.nameOf(t.officer) + " called for a detective.", in.id);
+            }
             // Witness statements enter through the physical interview while the task is active.
             case "Review recordings" -> {
                 // the tapes still holding the clip are collected (a camera source, counted once); an erased or taped-over
@@ -1305,16 +1562,37 @@ public final class Enforcement {
                 // (dark.law.Leads) prints, someone else's blood, the victim's call records - said aloud at the scene
                 String noted = city.leads.examine(in, t.officer);
                 if (noted != null && g.actor(t.officer) instanceof Npc o) radio(o, noted);
+                // a bloody trail out of the scene gets walked to where it runs out, before the report is written
+                float[] end = city.leads.trailEnd(in.id);
+                if (end != null && in.tasks.stream().noneMatch(x -> x.kind.equals("Follow the trail"))) {
+                    Task follow = new Task("Follow the trail"); follow.x = end[0]; follow.z = end[1];
+                    int at = 0; while (at < in.tasks.size() && !in.tasks.get(at).kind.equals("Prepare the report")) at++;
+                    in.tasks.add(at, follow);
+                }
+            }
+            case "Follow the trail" -> {
+                if (g.actor(t.officer) instanceof Npc o) {
+                    Npc fits = city.leads.wearer(in, o);
+                    if (fits != null && reportWith(in.id, "officer:trail", fits.id, Map.of(), 0.5f, 0.85f)) {
+                        radio(o, "Shoes on " + fits.name + " match the prints from the scene. Going to have a word.");
+                        g.state.commit("LeadRecorded", o.id, fits.id, DevCity.CITY, in.id, "footwear match at the trail's end");
+                    } else radio(o, "Trail goes cold here. Nobody I can put to those prints.");
+                }
             }
             case "Prepare the report" -> {
                 boolean named = in.links.values().stream().anyMatch(x -> !x.cleared && x.stage.ordinal() >= Stage.PERSON_OF_INTEREST.ordinal());
                 if (!named && in.pursuit == Pursuit.INVESTIGATING) { in.pursuit = Pursuit.DORMANT; log("incident " + in.id + " closed unresolved (no suspect identified)"); }
                 // a description that never became a legal identity, with nothing left to work: closed unidentified
-                for (Link x : new ArrayList<>(in.links.values())) if (!x.cleared && x.stage.ordinal() < Stage.CONFIRMED.ordinal() && in.pursuit != Pursuit.SEARCHING && in.pursuit != Pursuit.PURSUING && in.pursuit != Pursuit.CONTAINMENT) closeUnidentified(in, x.suspect, "the investigation ended without an identification");
+                for (Link x : new ArrayList<>(in.links.values())) if (!x.cleared && x.stage.ordinal() < Stage.CONFIRMED.ordinal() && !charged(in, x.suspect) && in.pursuit != Pursuit.SEARCHING && in.pursuit != Pursuit.PURSUING && in.pursuit != Pursuit.CONTAINMENT) closeUnidentified(in, x.suspect, "the investigation ended without an identification");
                 endPerimeters(in, "SCENE", "CLEARED"); endPerimeters(in, "INVESTIGATION", "CONCLUDED");
             }
             default -> { }
         }
+    }
+    /** The detective put a name to it: filing the paperwork doesn't let them off. */
+    private boolean charged(Incident in, long suspect) {
+        var hc = in.victim == 0 ? null : g.law.homicide.of(in.victim);
+        return hc != null && hc.incident == in.id && hc.stage == rpg.law.Homicide.Stage.CLOSED && hc.suspect == suspect;
     }
     private static long parseOr(String s, long def) { try { return Long.parseLong(s); } catch (NumberFormatException e) { return def; } }
     /** An offence's name in words (an alarm's display, a recording's label). */
@@ -1342,12 +1620,12 @@ public final class Enforcement {
         // the hospital, the General Store and the ATM stay open: an essential route always remains
         for (String s : shut) restrictions.merge(s, until, Math::max);
         String line = department(in.district) + " News: " + (tier >= 6 ? "a statewide emergency" : "a regional emergency") + " is under way in " + districtName(in.district) + ". Some shops are closed; the hospital and General Store stay open.";
-        city.notices.post(line); notices.add(line);
+        city.notices.post((tier >= 6 ? "State emergency: " : "Emergency: ") + "some shops closed"); notices.add(line);
         g.state.commit("Restriction", 0, 0, DevCity.CITY, in.id, line);
     }
 
     /**
-     * One dispatcher (6.6): finite patrol, tactical and reserve rosters. Tier 2 sends one patrol unit, tier 3 the patrol,
+     * One dispatcher (6.6): finite patrol, tactical and reserve rosters. Tier 1 sends one patrol unit, tier 2 three, tier 3 all of them,
      * tier 4 adds the tactical squad, tier 5 part of the reserve, tier 6 all of it - each from where it is (the tactical squad
      * from the station, the reserve from the prison muster), routed normally; losses are not replaced.
      */
@@ -1360,7 +1638,8 @@ public final class Enforcement {
         command.keySet().removeIf(id -> !incidents.containsKey(id) || incidents.get(id).stars < 5);
         int tier = top == null ? 0 : top.stars;
         List<Long> patrol = new ArrayList<>(), tactical = new ArrayList<>(), reserve = new ArrayList<>();
-        if (tier >= 2) { List<Long> p = units("patrol", top); patrol.addAll(p.subList(0, Math.min(p.size(), tier == 2 ? 1 : tier == 3 ? 3 : p.size()))); }
+        // one star's a copper and a word. three and up, everybody who's got a car
+        if (tier >= 1) { List<Long> p = units("patrol", top); patrol.addAll(p.subList(0, Math.min(p.size(), tier == 1 ? 1 : tier == 2 ? 3 : p.size()))); }
         // SWAT needs real contact at 4+ or a team asking. a body on the floor isn't that.
         if (tier >= 4 && top.hadContact || top != null && top.tacticalRequested) {
             // a five-member SWAT team at each station: the team nearest the incident deploys; a statewide emergency calls both
@@ -1383,7 +1662,8 @@ public final class Enforcement {
         // suspect was last seen in (4.1.8.4.2), room by room, before joining the search
         List<Long> searchers = new ArrayList<>(), cordon = new ArrayList<>();
         DevCity.Place building = searching && (tier >= 4 || !tactical.isEmpty()) ? buildingAt(top.lastX, top.lastZ) : null;
-        for (long u : patrol) (searchers.size() < 2 || !searching ? searchers : cordon).add(u);
+        // (somebody running at the noise isn't going back to stand on a corner)
+        for (long u : patrol) (searchers.size() < 2 || !searching || g.actor(u) instanceof Npc n && g.time < n.shotsTill ? searchers : cordon).add(u);
         Sweep current=sweeps.get(top.id);
         // (Command) the senior force on scene takes the building: soldiers clearing it (Military.assign) hand SWAT the
         // perimeter; with no tactical team, two patrol officers search it their own way (knock and announce, in pairs)
@@ -1423,7 +1703,11 @@ public final class Enforcement {
             }
         }
         if (building==null || current!=null && current.done && current.place.equals(building.id)) searchers.addAll(tactical);
-        cordon.addAll(reserve);
+        // in a chase the county's in it with everybody else, or shutting the roads
+        List<Long> off = new ArrayList<>(patrol); off.addAll(reserve);
+        Set<Long> blocking = searching ? Set.of() : city.roadblocks.assign(top, off);
+        (searching ? cordon : searchers).addAll(reserve);
+        searchers.removeAll(blocking);
         if (searching && cordon.size() < 2 && searchers.size() > 3) cordon.add(searchers.remove(searchers.size() - 1));
         float ring = searchRing(top);
         for (long u : want) {
@@ -1433,6 +1717,7 @@ public final class Enforcement {
             top.informed.add(u);
             if (n.duty != null && n.duty.kind == rpg.ai.Duty.Kind.RESPOND) n.duty = null;   // the call is now a pursuit
             if(n.duty!=null && n.duty.kind==rpg.ai.Duty.Kind.STANDOFF) continue;
+            if (blocking.contains(u)) continue;
             if (patrolPair.contains(u)) continue;   // searching the building (sweep, below)
             if (searchers.contains(u)) {
                 if (n.duty != null) n.duty = null;
@@ -1600,9 +1885,9 @@ public final class Enforcement {
             boolean all = true;
             for (int i = 0; i < team.size(); i++) {
                 Npc n = (Npc) g.actor(team.get(i));
-                float ox = (i % 2 == 0 ? -0.8f : 0.8f) * (1 + i / 2), face = (float) Math.atan2(-(b.cx() - door[0]), -(b.cz() - door[1]));
                 if (n.duty == null || n.duty.kind != rpg.ai.Duty.Kind.CLEAR || n.duty.incident!=in.id || !"STACK".equals(n.duty.room) || n.duty.stack != i) {
-                    n.duty = new rpg.ai.Duty(rpg.ai.Duty.Kind.CLEAR, in.id, door[0] + ox * (float) Math.cos(face), door[1] - ox * (float) Math.sin(face), face, true, g.time + 60, "stacking at the " + b.name + " entrance");
+                    float[] at = stackSpot(b, i);
+                    n.duty = new rpg.ai.Duty(rpg.ai.Duty.Kind.CLEAR, in.id, at[0], at[1], at[2], true, g.time + 60, "stacking at the " + b.name + " entrance");
                     n.duty.stack = i; n.duty.room = "STACK"; n.hunt = null; n.nextThink = 0;
                 }
                 if (!n.duty.arrived()) all = false;
@@ -1834,7 +2119,7 @@ public final class Enforcement {
             if (d > 8 || !g.vox.clear(x, y, z, v.x, v.eyeY(), v.z)) continue;
             float k = 1 - d / 8;
             v.cs.staggered = Math.max(v.cs.staggered, 1.2f + 3.0f * k);
-            if (v == g.player) city.notices.critical("Flashbang! You're dazed.");
+            if (v == g.player) city.notices.critical("Flashbang");
         }
     }
     /** A point on the other side of a room from its inspection point, still in the building and standable, else the point. */
@@ -1860,6 +2145,18 @@ public final class Enforcement {
     }
 
     /** A building's way in: its first door's outside cell, or its middle front. */
+    /** Along the outside of the wall, either side of the door. It used to be along the inside of the bricks. {x, z, facing} */
+    float[] stackSpot(DevCity.Place b, int i) {
+        float x = 0, z = 0; int wide = 1;
+        for (var d : b.doors) if (d.cells().length > 0) { wide = d.cells().length; for (int[] c : d.cells()) { x += c[0] + .5f; z += c[1] + .5f; } x /= wide; z /= wide; break; }
+        if (x == 0 && z == 0) { float[] e = entrance(b); x = e[0]; z = e[1]; }
+        float ox = 0, oz = 0;
+        for (int[] o : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
+            if (!b.inside(x + o[0] * 1.6f, z + o[1] * 1.6f) && g.vox.navigation.validPoint(x + o[0] * 1.6f, DevCity.FLOOR, z + o[1] * 1.6f, d -> !d.locked)) { ox = o[0]; oz = o[1]; break; }
+        float along = (i % 2 == 0 ? -1 : 1) * (wide * .5f + .55f + i / 2 * .9f), px = x + ox * 1.1f - oz * along, pz = z + oz * 1.1f + ox * along;
+        if (!g.vox.navigation.validPoint(px, DevCity.FLOOR, pz, d -> !d.locked)) { float[] near = openGround(px, pz, 3); if (near != null && !b.inside(near[0], near[1])) { px = near[0]; pz = near[1]; } }
+        return new float[]{px, pz, (float) Math.atan2(ox, oz)};
+    }
     public float[] entrance(DevCity.Place b) {
         for (var d : b.doors) if (d.cells().length > 0) return new float[]{d.cells()[0][0] + 0.5f, d.cells()[0][1] + 0.5f};
         return new float[]{b.cx(), b.z1 + 1.5f};
@@ -1956,7 +2253,7 @@ public final class Enforcement {
         List<Long> l = new ArrayList<>();
         for (String k : rosters.getOrDefault(roster, List.of())) {
             Long id = Residents.IDS.get(k);
-            if (id == null || !(g.actor(id) instanceof Npc n) || !n.alive || g.law.inCustody(n)) continue;
+            if (id == null || !(g.actor(id) instanceof Npc n) || !n.alive || g.law.inCustody(n) || city.narcotics.holds(id)) continue;
             if (n.ragdoll!=0 || city.recovery.isDowned(n) || n.goal==rpg.ai.Brain.Goal.AID
                     || n.duty!=null && (n.duty.kind==rpg.ai.Duty.Kind.STANDOFF
                     || n.duty.kind==rpg.ai.Duty.Kind.FOLLOW_UP)) continue;
@@ -2083,11 +2380,14 @@ public final class Enforcement {
     static String sourceWord(String s) {
         if (s.startsWith("officer:")) return "an officer's own observation";
         if (s.startsWith("witness:")) return "a witness report";
+        if (s.startsWith("detective:")) return "a detective's findings";
         if (s.startsWith("anonymous:")) return "an anonymous report";
         if (s.startsWith("jail:")) return "the jail's records";
         if (s.startsWith("evidence:")) return "discovered evidence";
         if (s.startsWith("alibi:")) return "an alibi";
         if (s.startsWith("lab:")) return "a laboratory match";
+        if (s.startsWith("scene:")) return "a body at the scene";
+        if (s.startsWith("pattern:")) return "the same shooter, minutes apart";
         if (s.startsWith("records:")) return "phone records";
         if (s.startsWith("property:")) return "recovered stolen property";
         if (s.startsWith("bank:")) return "bank records";
@@ -2120,9 +2420,10 @@ public final class Enforcement {
             Map<String, Object> ex = new LinkedHashMap<>();
             ex.put("tier", in.tier); ex.put("peak", in.peak); ex.put("retained", in.retained); ex.put("heatUntil", in.heatUntil); ex.put("contact", in.hadContact); ex.put("victim", in.victim); ex.put("commodityFine",in.commodityFine);
             ex.put("informed", new ArrayList<>(in.informed)); ex.put("associates", new ArrayList<>(in.associates));
-            List<Object> ts = new ArrayList<>(); for (Task t : in.tasks) ts.add(List.of(t.kind, (double) t.progress, t.officer)); ex.put("tasks", ts);
+            List<Object> ts = new ArrayList<>(); for (Task t : in.tasks) ts.add(Float.isNaN(t.x) ? List.of(t.kind, (double) t.progress, t.officer) : List.of(t.kind, (double) t.progress, t.officer, (double) t.x, (double) t.z)); ex.put("tasks", ts);
             List<Object> fs = new ArrayList<>(); for (String[] f : in.footage) fs.add(List.of(f)); ex.put("footage", fs);
             Map<String, Object> ou = new LinkedHashMap<>(); in.outfit.forEach((k, v) -> ou.put(String.valueOf(k), new LinkedHashMap<>(v))); ex.put("outfit", ou);
+            Map<String, Object> sn = new LinkedHashMap<>(); in.seen.forEach((k, v) -> sn.put(String.valueOf(k), new LinkedHashMap<>(v))); ex.put("seen", sn);
             ins.add(List.of(in.id, in.minutes, in.district, in.kind, in.severity, in.truth, in.x, in.z, in.discovered, reps, links, in.pursuit.name(), in.stars, in.lastX, in.lastZ, in.newsDone, ex));
         }
         m.put("incidents", ins);
@@ -2177,9 +2478,10 @@ public final class Enforcement {
                 in.tier = (int) Data.lng(ex, "tier", 1); in.peak = (int) Data.lng(ex, "peak", 0); in.retained = (int) Data.lng(ex, "retained", 0); in.heatUntil = Data.num(ex, "heatUntil", -1); in.hadContact = Data.bool(ex, "contact", false); in.victim = Data.lng(ex, "victim", 0); in.commodityFine=Data.lng(ex,"commodityFine",0);
                 for (Object x : (List<Object>) ex.getOrDefault("informed", List.of())) in.informed.add(n(x));
                 for (Object x : (List<Object>) ex.getOrDefault("associates", List.of())) in.associates.add(n(x));
-                for (Object x : (List<Object>) ex.getOrDefault("tasks", List.of())) { List<Object> t = (List<Object>) x; Task tk = new Task((String) t.get(0)); tk.progress = (float) d(t.get(1)); tk.officer = n(t.get(2)); in.tasks.add(tk); }
+                for (Object x : (List<Object>) ex.getOrDefault("tasks", List.of())) { List<Object> t = (List<Object>) x; Task tk = new Task((String) t.get(0)); tk.progress = (float) d(t.get(1)); tk.officer = n(t.get(2)); if (t.size() > 4) { tk.x = (float) d(t.get(3)); tk.z = (float) d(t.get(4)); } in.tasks.add(tk); }
                 for (Object x : (List<Object>) ex.getOrDefault("footage", List.of())) { List<Object> f = (List<Object>) x; in.footage.add(f.stream().map(String::valueOf).toArray(String[]::new)); }
                 ((Map<String, Object>) ex.getOrDefault("outfit", Map.of())).forEach((k, v) -> { Map<String, String> w = new LinkedHashMap<>(); ((Map<String, Object>) v).forEach((a, b) -> w.put(a, String.valueOf(b))); in.outfit.put(Long.parseLong(k), w); });
+                ((Map<String, Object>) ex.getOrDefault("seen", Map.of())).forEach((k, v) -> { Map<String, String> w = new LinkedHashMap<>(); ((Map<String, Object>) v).forEach((a, b) -> w.put(a, String.valueOf(b))); in.seen.put(Long.parseLong(k), w); });
             } else in.tier = Math.max(1, city.law.offence(in.kind).tier());
             // transient contact is not saved: a reload re-evaluates from what officers know
             if (in.pursuit == Pursuit.PURSUING || in.pursuit == Pursuit.CONTAINMENT) { in.pursuit = Pursuit.SEARCHING; }

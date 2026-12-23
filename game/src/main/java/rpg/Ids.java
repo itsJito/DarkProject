@@ -8,12 +8,10 @@ public final class Ids {
     private Ids() {}
 
     public static final long PLAYER = 1;
-    /** The precinct's sergeant and its patrol officer: the city's two authored lawmen. */
+    /** The precinct's sergeant and its patrol officer: the city's two authored officers. */
     public static final long SERGEANT = 502, OFFICER = 503;
     /** The city's residents, numbered from here in the order the census lists them. */
     public static final long CITY_PEOPLE = 700;
-    /** Fixtures built in code (rather than the city's own band) are numbered from here in the order they are built. */
-    public static final long FIXTURES = 100;
     /** Ids made in play start here. */
     public static final long DYNAMIC = 1000;
     /**

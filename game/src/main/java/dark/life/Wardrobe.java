@@ -40,9 +40,30 @@ public final class Wardrobe {
         public String name; public final Map<String, Long> slots = new LinkedHashMap<>();
         public Outfit(String name) { this.name = name; }
     }
+    /** How somebody who saw it would put it: the colour (and a swatch of it), what it is, what it looks like from over there, the state of it, and whether it comes in twos. */
+    public record Look(String color, int swatch, String type, String seen, String mark, boolean pair) {
+        /** "a scuffed brown leather biker jacket", or "a brown leather jacket" off somebody who wasn't sure. */
+        public String words(boolean sure, boolean mark) {
+            String w = (sure && mark && !this.mark.isEmpty() ? this.mark + " " : "") + color + " " + (sure ? type : seen);
+            return pair ? w : ("aeiou".indexOf(w.charAt(0)) >= 0 ? "an " : "a ") + w;
+        }
+    }
+    /** What a garment looked like, by what it's sold as or what it was handed out as. Null: nobody could tell you. */
+    public Look lookOf(String sku) { Look l = issuedLooks.get(sku); if (l != null) return l; Stock s = shop.get(sku); return s == null || s.line == null ? null : looks.get(s.line.id()); }
+    public final Map<Integer, Look> looks = new LinkedHashMap<>();
+    private final Map<String, Look> issuedLooks = new LinkedHashMap<>();
+    private static Look look(Map<String, Object> d) { return new Look(Data.str(d, "color", "dark"), Integer.parseInt(Data.str(d, "swatch", "888888"), 16), Data.str(d, "type", "clothes"), Data.str(d, "seen", "clothes"), Data.str(d, "mark", ""), Data.bool(d, "pair", false)); }
+    /** One garment in the catalog: its id for life, what it's called, where it sits in the market, the sticker. */
+    public record Line(int id, String name, String tier, long price, String brand, String sub) {
+        public String code() { return String.format("CL-%05d", id); }
+        /** The dear shiny stuff: one on the shelf, not five. */
+        public boolean fine() { return tier.equals("T3") && id >= 70000 && id < 90000; }
+    }
+    /** Paid for and on the van. sku "" is the salon's supplies. */
+    public record Delivery(String sku, int qty, long cost, double due) {}
     /** A garment line on the clothing store's shelf. */
     public static final class Stock {
-        public final String sku, name, slot; public final int index, color; public final long price; public int qty;
+        public final String sku, name, slot; public final int index, color; public final long price; public int qty; public Line line;
         Stock(String sku, String name, String slot, int index, int color, long price, int qty) { this.sku = sku; this.name = name; this.slot = slot; this.index = index; this.color = color; this.price = price; this.qty = qty; }
     }
 
@@ -52,7 +73,60 @@ public final class Wardrobe {
     public final List<Outfit> outfits = new ArrayList<>();
     public final Map<String, Stock> shop = new LinkedHashMap<>();
     public int salonSupply;
+    /** Everything there is to wear by id, whether or not anybody's drawn it yet. */
+    public final Map<Integer, Line> catalog = new LinkedHashMap<>();
+    public final List<Delivery> orders = new ArrayList<>();
+    private int below = 3, upTo = 5, scarce = 1, salonTo = 12;
+    private long salonUnit = 6;
+    private double margin = .28;
+    private static Map<String, Object> clothing() {
+        try (var in = Wardrobe.class.getResourceAsStream("/data/clothing.json")) {
+            if (in == null) throw new IllegalStateException("data/clothing.json is missing");
+            return astratto.util.Json.parseObject(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+        } catch (java.io.IOException e) { throw new IllegalStateException("data/clothing.json: " + e.getMessage(), e); }
+    }
+    private int most(Stock s) { return s.line != null && s.line.fine() ? scarce : upTo; }
+    /** What the shop pays for one. */
+    public long wholesale(Stock s) { return Math.max(1, Math.round(s.price * (1 - margin))); }
+
+    /** Whatever's running low gets ordered, cheapest first, as long as the till covers it. Nothing turns up unpaid. */
+    public int restock(double now) {
+        int placed = 0;
+        if (salonSupply + coming("") <= salonTo / 3 && order("", salonTo - salonSupply - coming(""), salonUnit, "salon supplies", now)) placed++;
+        List<Stock> low = new ArrayList<>();
+        for (Stock s : shop.values()) if (s.qty + coming(s.sku) < Math.min(below, most(s))) low.add(s);
+        low.sort(java.util.Comparator.comparingLong(s -> s.price));
+        for (Stock s : low) if (order(s.sku, most(s) - s.qty - coming(s.sku), wholesale(s), s.name, now)) placed++;
+        return placed;
+    }
+    private int coming(String sku) { int n = 0; for (Delivery d : orders) if (d.sku.equals(sku)) n += d.qty; return n; }
+    private boolean order(String sku, int n, long each, String what, double now) {
+        // can't run to the lot: get what it can
+        // and the wages come first
+        n = (int) Math.min(n, (city.ledger.balance(salonAccount) - PAYROLL) / each);
+        if (n <= 0) return false;
+        long cost = each * n;
+        if (!city.ledger.transfer(salonAccount, "biz:supplier", cost, "import order: " + n + " " + what, city.ledger.newEvent())) return false;
+        if (!city.ledger.transfer("biz:supplier", "ext:imports", Math.round(cost * dark.econ.Stores.IMPORT_SHARE), "outside supplier: " + n + " " + what, city.ledger.newEvent())) {
+            city.ledger.transfer("biz:supplier", salonAccount, cost, "order refunded", city.ledger.newEvent());
+            return false;
+        }
+        orders.add(new Delivery(sku, n, cost, now + dark.econ.Stores.DELIVERY_MINUTES));
+        return true;
+    }
+    /** What's due goes on the shelf. */
+    public void deliver(double now) {
+        for (Delivery d : List.copyOf(orders)) {
+            if (d.due > now) continue;
+            orders.remove(d);
+            Stock s = shop.get(d.sku);
+            if (d.sku.isEmpty()) salonSupply += d.qty; else if (s != null) s.qty += d.qty;
+            g.state.commit("ImportDelivered", 0, 0, dark.world.DevCity.CITY, 0, d.qty + " " + (s == null ? "salon supplies" : s.name) + " to the clothing store ($" + d.cost + ")");
+        }
+    }
     public final String salonAccount;
+    /** Three days of the stylist. Not to be spent on trousers. */
+    private static final long PAYROLL = 500;
     public static final int OUTFIT_SLOTS = 10;
     private long nextId = 1;
 
@@ -64,12 +138,29 @@ public final class Wardrobe {
     /** The clothing store's stock. A new resident owns no clothes: they start in the base underwear. */
     public void init() {
         shop.clear();
-        for (Map<String, Object> d : Data.list(Data.root(), "garments"))
-            shop.put(Data.str(d, "sku", "?"), new Stock(Data.str(d, "sku", "?"), Data.str(d, "name", "?"), Data.str(d, "slot", "top"), (int) Data.lng(d, "index", 0), (int) Data.lng(d, "color", 0), Data.lng(d, "price", 25), (int) Data.lng(d, "qty", 1)));
+        catalog.clear(); orders.clear(); looks.clear(); issuedLooks.clear();
+        Map<String, Object> cl = clothing();
+        for (Map<String, Object> d : Data.list(cl, "catalog")) {
+            Line l = new Line((int) Data.lng(d, "id", 0), Data.str(d, "name", "?"), Data.str(d, "tier", "T1"), Data.lng(d, "price", 0), Data.str(d, "brand", "BR-000"), Data.str(d, "sub", "Base"));
+            catalog.put(l.id, l);
+            if (Data.obj(d, "look").isEmpty()) throw new IllegalStateException(l.code() + " has no look: nobody could describe it");
+            looks.put(l.id, look(Data.obj(d, "look")));
+        }
+        for (Map<String, Object> d : Data.list(cl, "issued")) issuedLooks.put(Data.str(d, "sku", ""), look(d));
+        below = (int) Data.lng(cl, "restockBelow", 3); upTo = (int) Data.lng(cl, "restockTo", 5); scarce = (int) Data.lng(cl, "scarceTo", 1);
+        margin = Data.num(cl, "margin", .28); salonTo = (int) Data.lng(cl, "salonTo", 12); salonUnit = Data.lng(cl, "salonUnit", 6);
+        for (Map<String, Object> d : Data.list(Data.root(), "garments")) {
+            Line l = catalog.get((int) Data.lng(d, "id", 0));
+            if (l == null) throw new IllegalStateException(Data.str(d, "sku", "?") + " isn't in the clothing catalog");
+            Stock st = new Stock(Data.str(d, "sku", "?"), l.name, Data.str(d, "slot", "top"), (int) Data.lng(d, "index", 0), (int) Data.lng(d, "color", 0), l.price, 0);
+            st.line = l; st.qty = Math.min((int) Data.lng(d, "qty", 5), most(st));
+            shop.put(st.sku, st);
+        }
         salonSupply = (int) Data.lng(Data.obj("salon"), "supply", 12);
         for (Map<String, Object> d : Data.list(Data.root(), "issuedGarments"))
             issuedDefs.put(Data.str(d, "sku", "?"), new Stock(Data.str(d, "sku", "?"), Data.str(d, "name", "?"), Data.str(d, "slot", "top"), (int) Data.lng(d, "index", 0), (int) Data.lng(d, "color", 0), 0, 0));
-        for (Stock st : shop.values()) dark.item.CityItems.garment(st.sku, st.name, Appearance.color(st.color));
+        // worth what it sells for, so the pawn shop isn't giving a tenner for a waistcoat
+        for (Stock st : shop.values()) dark.item.CityItems.garment(st.sku, st.name, Appearance.color(st.color)).value = (int) st.price;
         for (Stock st : issuedDefs.values()) dark.item.CityItems.garment(st.sku, st.name, Appearance.color(st.color));
         rpg.objects.Corpse.clothes = new rpg.objects.Corpse.Clothes() {
             @Override public List<String> worn(Rpg gg, rpg.ai.Npc n) { Map<String, Garment> on = people.get(n.id); return on == null ? List.of() : new ArrayList<>(on.keySet()); }
@@ -231,6 +322,8 @@ public final class Wardrobe {
     private final Map<Long,Map<String,String>> heldLooks=new LinkedHashMap<>();
     private final Map<String,Long> beforeBooking=new LinkedHashMap<>();
 
+    /** What somebody has on, slot to garment (a copy). */
+    public Map<String,String> outfit(long id) { return lines(people.getOrDefault(id,Map.of())); }
     private static Map<String,String> lines(Map<String,Garment> on) {
         Map<String,String> saved=new LinkedHashMap<>();
         on.forEach((slot,gm)->saved.put(slot,gm.armour() && gm.condition<100?gm.sku+"@"+gm.condition:gm.sku));
@@ -305,9 +398,9 @@ public final class Wardrobe {
 
     /** Where clothes may be changed: an authorised wardrobe (a home the resident has access to) or a fitting room. */
     public String changeRefusal() {
-        if (g.law.inCustody(g.player)) return "You cannot change clothes in custody.";
-        if (!g.player.alive) return "You cannot change now.";
-        if (g.player.cs.busy() || g.time - g.player.cs.lastHurt < 6) return "Not in the middle of a fight.";
+        if (g.law.inCustody(g.player)) return "In custody";
+        if (!g.player.alive) return "Not now";
+        if (g.player.cs.busy() || g.time - g.player.cs.lastHurt < 6) return "Not in a fight";
         return null;
     }
 
@@ -338,9 +431,9 @@ public final class Wardrobe {
     /** Buys a garment off the store's shelf (real stock; once; Pocket Cash or Checking by the routing rule). */
     public String buy(String sku, boolean andWear) {
         Stock s = shop.get(sku);
-        if (s == null) return "Not sold here.";
+        if (s == null) return "Not sold here";
         if (s.qty <= 0) return s.name + " is sold out.";
-        if (!clothingStaffed()) return "Nobody is at the counter.";
+        if (!clothingStaffed()) return "Nobody serving";
         var out = city.money.retail(city.me, salonAccount, s.price, s.name, city.ledger.newEvent());
         if (!out.ok()) return out.message();
         s.qty--;
@@ -417,9 +510,14 @@ public final class Wardrobe {
         Map<String, Object> st = new LinkedHashMap<>(); for (Stock s : shop.values()) st.put(s.sku, s.qty);
         m.put("shop", st);
         m.put("supply", salonSupply);
+        m.put("orders", orders.stream().map(d -> (Object) List.of(d.sku, d.qty, d.cost, d.due)).toList());
         m.put("next", nextId);
         Map<String, Object> ppl = new LinkedHashMap<>();
-        people.forEach((id,on)->ppl.put(String.valueOf(id),lines(on)));
+        people.forEach((id,on)->{
+            var issued=g.baseline==null?null:g.baseline.person(id);
+            var now=lines(on);
+            if(issued==null || !now.equals(issued.outfit())) ppl.put(String.valueOf(id),now);
+        });
         Map<String,Object> held=new LinkedHashMap<>();
         heldLooks.forEach((id,on)->held.put(String.valueOf(id),new LinkedHashMap<>(on)));
         m.put("heldLooks",held);
@@ -434,7 +532,7 @@ public final class Wardrobe {
         garments.clear(); outfits.clear();
         for (Object o : (List<Object>) m.get("garments")) {
             List<Object> l = (List<Object>) o;
-            Garment gm = new Garment(((Number) l.get(0)).longValue(), (String) l.get(1), (String) l.get(2), (String) l.get(3), ((Number) l.get(4)).intValue(), ((Number) l.get(5)).intValue(), (String) l.get(6));
+            Garment gm = new Garment(((Number) l.get(0)).longValue(), (String) l.get(1), shop.containsKey((String) l.get(1)) ? shop.get((String) l.get(1)).name : (String) l.get(2), (String) l.get(3), ((Number) l.get(4)).intValue(), ((Number) l.get(5)).intValue(), (String) l.get(6));
             gm.worn = (Boolean) l.get(7);
             if (l.size() > 8) gm.condition = ((Number) l.get(8)).floatValue();
             garments.add(gm);
@@ -447,6 +545,8 @@ public final class Wardrobe {
         }
         ((Map<String, Object>) m.getOrDefault("shop", Map.of())).forEach((k, v) -> { Stock s = shop.get(k); if (s != null) s.qty = ((Number) v).intValue(); });
         salonSupply = (int) Data.lng(m, "supply", salonSupply);
+        orders.clear();
+        for (Object o : (List<Object>) m.getOrDefault("orders", List.of())) { List<Object> l = (List<Object>) o; orders.add(new Delivery((String) l.get(0), ((Number) l.get(1)).intValue(), ((Number) l.get(2)).longValue(), ((Number) l.get(3)).doubleValue())); }
         nextId = Data.lng(m, "next", nextId);
         apply();
         underUniform.clear();
@@ -459,8 +559,14 @@ public final class Wardrobe {
             ((Map<String,Object>)value).forEach((slot,sku)->saved.put(slot,String.valueOf(sku)));
             heldLooks.put(Long.parseLong(id),saved);
         });
-        // the residents' equipment as saved (a confiscated or returned garment stays off them)
-        ((Map<String, Object>) m.getOrDefault("people", Map.of())).forEach((k, v) -> {
+        // nobody in the save means they're in what they were issued. Anyone who isn't gets changed back
+        Map<String, Object> changed = (Map<String, Object>) m.getOrDefault("people", Map.of());
+        for (rpg.ai.Npc n : g.npcs) {
+            var issued = g.baseline.person(n.id);
+            if (issued != null && !changed.containsKey(String.valueOf(n.id)) && !outfit(n.id).equals(issued.outfit())) dress(n, issued.outfit());
+        }
+        // the rest as saved (a confiscated or returned garment stays off them)
+        changed.forEach((k, v) -> {
             if (!(g.actor(Long.parseLong(k)) instanceof rpg.ai.Npc n)) return;
             Map<String, String> on = new LinkedHashMap<>();
             ((Map<String, Object>) v).forEach((slot, sku) -> on.put(slot, String.valueOf(sku)));

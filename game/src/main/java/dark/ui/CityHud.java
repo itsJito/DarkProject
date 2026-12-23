@@ -4,6 +4,7 @@ import dark.City;
 import dark.item.CityItems;
 import dark.world.DevCity;
 import rpg.Rpg;
+import rpg.ui.Cue;
 import rpg.ui.Fragment;
 import rpg.ui.Hud;
 import rpg.ui.Style;
@@ -45,10 +46,11 @@ public final class CityHud {
         hud.addFragment(h.new CoverStatus(), "hud", Fragment.Placement.at(Fragment.Anchor.BOTTOM, 0, 108));
         hud.addFragment(h.new QtePrompt(), "hud", Fragment.Placement.at(Fragment.Anchor.BOTTOM, 0, 170));
         hud.addFragment(h.new FightBars(), "hud", Fragment.Placement.at(Fragment.Anchor.BOTTOM, 0, 120));
-        hud.addFragment(h.new Prompts(), "hud", Fragment.Placement.at(Fragment.Anchor.BOTTOM_RIGHT, 16, 84));
+        hud.addFragment(h.prompts = h.new Prompts(), "hud", Fragment.Placement.at(Fragment.Anchor.BOTTOM_RIGHT, 16, 84));
         hud.addFragment(h.new Glyphs(), "world", Fragment.Placement.at(Fragment.Anchor.SCREEN, 0, 0));
         hud.addFragment(h.new Queue(), "hud", Fragment.Placement.at(Fragment.Anchor.TOP, 0, 100));
-        hud.addFragment(h.new Needs(), "vitals", Fragment.Placement.at(Fragment.Anchor.TOP_LEFT, 16, 80));
+        hud.addFragment(h.radio = new DispatchCard(g), "hud", Fragment.Placement.at(Fragment.Anchor.TOP_LEFT, 24, 20));
+        hud.addFragment(h.new Needs(), "vitals", Fragment.Placement.at(Fragment.Anchor.TOP_LEFT, 24, 20));
         hud.addFragment(h.new Custody(), "vitals", Fragment.Placement.at(Fragment.Anchor.TOP, 0, 18));
         hud.addFragment(h.new Signs(), "world", Fragment.Placement.at(Fragment.Anchor.SCREEN, 0, 0));
         hud.addFragment(h.new Laser(), "world", Fragment.Placement.at(Fragment.Anchor.SCREEN, 0, 0));
@@ -75,9 +77,35 @@ public final class CityHud {
         return Math.max(status == null ? 1 : status.shown, city.loadout.drawn() != null ? 1 : 0);
     }
     /** How far the task panel rises: the weapon block's height (with a gap) as far as it shows. */
-    public float liftOverWeapon() { return weaponShown() * (Weapon.ICON_H + 58 + 14); }
+    public float liftOverWeapon() { return weaponShown() > .01f ? Weapon.ICON_H + weaponText() + 14 : 0; }
+    float weaponText() { return Math.max(58, 4 + ts(22) + 8 + ts(16) + 4); }
     /** How far the KLASP prompts rise: over the weapon, and the task panel's space when no task is showing is given back. */
-    public float liftForPrompts() { return liftOverWeapon() - (task == null ? 0 : (1 - task.alpha) * 68); }
+    public float liftForPrompts() { return liftOverWeapon() - 68 + (task == null ? 0 : task.alpha * (task.height() + 12)); }
+    /** Panels down the right side grow with the text, but never past the middle of a small window. */
+    float side(float w) { return Math.min(ts(w), Math.max(200, hud.w * .36f)); }
+
+    /** Where the top middle column goes: its centre, its top and how wide it may be. */
+    float[] top;
+    /** Between the radio and the stars if it fits, under the radio if it doesn't. */
+    public float[] topColumn(float want) {
+        boolean talking = radio != null && (radio.alpha > 0 || radio.active());
+        float left = talking ? 24 + radio.width() + 14 : 16, right = hud.w - 24 - corner() - 14, y = 16;
+        if (right - left < want && talking) { left = 16; y = 20 + radio.height() + 14; }
+        want = Math.min(want, right - left);
+        return top = new float[]{Math.max(left + want / 2, Math.min(right - want / 2, hud.w / 2f)), y, want};
+    }
+    /** How far the top right corner reaches in. */
+    private float corner() {
+        float w = status == null ? 0 : status.reach;
+        if (stars != null && (stars.alpha > 0 || stars.active())) w = Math.max(w, stars.width());
+        return w;
+    }
+    /** The bottom middle column: its centre, clear of the map and the prompts. */
+    public float bottomColumn(float want) {
+        float left = 24 + 192 + 12, right = hud.w - 16 - (prompts != null && prompts.alpha > 0 || task != null && task.alpha > 0 ? side(320) + 12 : 0);
+        return right - left < want ? (left + right) / 2 : Math.max(left + want / 2, Math.min(right - want / 2, hud.w / 2f));
+    }
+    Prompts prompts;
     public boolean moneyShown() { return g.time - city.notices.lastMoneyAt < 6 || moneyRequested; }
     public boolean moneyRequested;
 
@@ -128,10 +156,13 @@ public final class CityHud {
                 lx -= ui.right(ui.money, (delta > 0 ? "+" : "-") + "$" + String.format("%,d", Math.abs(delta)), lx, yy + 8 + 5 * (float)Math.exp(-10 * age), ts(18), delta > 0 ? 0xFFB8F0B0 : 0xFFFF9A8A) + 12;
                 ui.alpha = alpha;
             }
-            if (label != null) ui.right(ui.body, label, lx, yy + 9, ts(14), Style.DIM);
+            if (label != null) lx -= ui.right(ui.body, label, lx, yy + 9, ts(14), Style.DIM);
+            edge = Math.max(edge, sx - lx);
             return yy + 36;
         }
         float shown;
+        /** How far in from the right it's drawn, this frame and settled. */
+        float edge, reach;
         @Override public float width() { return 330; }
         @Override public float height() { return 210; }
         boolean critical() { return g.player.alive && g.player.hp < g.player.maxHp() * 0.25f; }
@@ -157,8 +188,10 @@ public final class CityHud {
             int m = (int) Math.floor(g.state.hourOfDay() * 60) % 1440;
             String clock = String.format("%02d:%02d", m / 60, m % 60), day = g.state.weekdayName().toUpperCase();
             float cw = ui.right(ui.money, clock, sx, y, ts(30), Style.TEXT);
-            ui.right(ui.body, day, sx - cw - 12, y + 10, ts(16), Style.DIM);
+            edge = cw + 12 + ui.right(ui.body, day, sx - cw - 12, y + 10, ts(16), Style.DIM);
             float a = ui.alpha * shown;
+            if (a > .01f) edge = Math.max(edge, 236);
+            if (a <= .01f) settle();
             if (a <= 0.01f) return;
             float was = ui.alpha; ui.alpha = a;
             float yy = y + 44, bw = 200;
@@ -189,7 +222,9 @@ public final class CityHud {
             if (expanded || checkingLine.target != chkNow || g.time - checkingLine.at < 6 || moneyRequested || hud.screen != null)
                 moneyLine(ui, sx, yy, chkNow, Style.CHECKING, expanded ? "Checking" : null, checkingLine);
             ui.alpha = was;
+            settle();
         }
+        private void settle() { reach = edge > reach ? edge : reach + (edge - reach) * .1f; }
         void heart(Ui2D ui, float cx, float cy, float r, int col) {
             ui.disc(cx - r * 0.5f, cy - r * 0.25f, r * 0.58f, col);
             ui.disc(cx + r * 0.5f, cy - r * 0.25f, r * 0.58f, col);
@@ -206,7 +241,7 @@ public final class CityHud {
         Weapon() { super("city.weapon"); }
         static final float ICON_W = 132, ICON_H = 56;
         @Override public float width() { return ICON_W + 8; }
-        @Override public float height() { return ICON_H + 58; }
+        @Override public float height() { return ICON_H + weaponText(); }
         @Override public void draw(Ui2D ui, float x, float y) {
             var gun = city.loadout.drawn();
             float a = ui.alpha * Math.max(status == null ? 1 : status.shown, gun != null ? 1 : 0);
@@ -225,8 +260,8 @@ public final class CityHud {
                 // loaded / reserve in the heavy face (the thin italic vanished over bright skies and foliage)
                 float rw = ui.right(ui.money, String.valueOf(reserve), right, ry, ts(22), 0xFFC8CCD0);
                 ui.right(ui.money, gun.charges + " /", right - rw - 6, ry, ts(22), gun.charges == 0 ? 0xFFFF7A6A : 0xFFFFFFFF);
-                if (gun.charges == 0) ui.right(ui.prompt, reserve > 0 ? "RELOAD" : "EMPTY", right, ry + 30, ts(16), 0xFFFF7A6A);
-                else if (city.firearms.reloading()) ui.right(ui.prompt, "RELOADING", right, ry + 30, ts(16), Style.DIM);
+                if (gun.charges == 0) ui.right(ui.prompt, reserve > 0 ? "RELOAD" : "EMPTY", right, ry + ts(22) + 8, ts(16), 0xFFFF7A6A);
+                else if (city.firearms.reloading()) ui.right(ui.prompt, "RELOADING", right, ry + ts(22) + 8, ts(16), Style.DIM);
             }
             ui.alpha = was;
         }
@@ -352,9 +387,9 @@ public final class CityHud {
 
         /** Why nothing can be drawn now (null: free to switch). */
         String blocked() {
-            if (!g.player.alive) return "You're down";
+            if (!g.player.alive) return "Down";
             if (g.law.inCustody(g.player)) return "Restrained";
-            if (g.player.reacting) return "Can't switch now";
+            if (g.player.reacting) return "Not now";
             return null;
         }
         String owner(rpg.item.ItemStack s) {
@@ -364,74 +399,74 @@ public final class CityHud {
             var slots = wheelItems();
             var drawn = g.player.eq.get(rpg.item.ItemDef.Slot.MAIN);
             String block = blocked();
-            float inner = 46;
-            ui.disc(cx, cy, r + 6, 0xE0101215);
+            final int pink = 0xFFFF719D, mint = 0xFF75E7C5, white = 0xFFFFFAF2;
+            float inner = 63, scale = Math.min(1, r / 212);
+            float type = Math.min(ts(1), 1.12f) * scale;
+            ui.disc(cx, cy, r + 9, 0x8603080F);
+            ui.disc(cx, cy, r + 4, 0xFA0A0D15);
+            double arc = 2 * Math.PI / slices();
             for (int i = 0; i < slices(); i++) {
-                double arc = 2 * Math.PI / slices(), a0 = -Math.PI / 2 + (i - 0.5) * arc, a1 = a0 + arc;
+                double mid = -Math.PI / 2 + i * arc, lo = mid - arc/2 + .012, hi = mid + arc/2 - .012;
                 var s = slots.get(i);
                 boolean lit = i == hovered, here = i == FISTS ? drawn == null : s != null && s == drawn;
-                ui.sector(cx, cy, inner, r, a0 + 0.02, a1 - 0.02, lit ? 0xF8343A42 : 0xF41A1D21);
-                ui.sector(cx, cy, r - 3, r, a0 + 0.02, a1 - 0.02, lit ? 0xFF7DB9E8 : here ? 0xFF6FBF73 : 0xFF3A3F46);
-                double am = (a0 + a1) / 2;
-                float ix = cx + (float) Math.cos(am) * (inner + r) / 2, iy = cy + (float) Math.sin(am) * (inner + r) / 2;
-                ui.flatCentered(KIND[i], ix, iy - 30, ts(10), Style.DIM);
-                if (i == FISTS) { ui.imgFit("weapon_unarmed", ix - 21, iy - 16, 42, 36, Style.TEXT); continue; }
-                if (s == null) { ui.flatCentered("Empty", ix, iy - 8, ts(12), Style.FAINT); continue; }
-                float sz = lit ? 38 : 32;
-                String icon = i >= MELEE ? CityItems.meleeIcon(s.def) : CityItems.icon(s.def);
-                ui.imgFit(icon, ix - 29, iy - sz / 2 - 2, 58, sz, block == null ? Style.TEXT : Style.FAINT);
-                if (i >= MELEE) { ui.flatCentered("x" + s.amount, ix, iy + 19, ts(11), Style.TEXT); continue; }
-                var st = CityItems.GUNS.get(s.def.id);
-                int reserve = st.ammo() == null ? 0 : g.player.count(st.ammo());
-                ui.flatCentered(s.charges + " / " + reserve, ix, iy + 20, ts(11), s.charges == 0 ? 0xFFFF7A6A : 0xFFE8E0C8);
-                if (here) ui.flatCentered("In hand", ix, iy + 34, ts(9), 0xFF6FBF73);
+                int accent = lit ? pink : here ? mint : 0xFF414956;
+                ui.sector(cx, cy, inner, r, lo, hi, lit ? 0xFF562A41 : here ? 0xFF193336 : s == null ? 0xFF161B25 : 0xFF242B37);
+                ui.sector(cx, cy, r - (lit ? 6 : 3), r, lo, hi, accent);
+                if (lit || here) ui.sector(cx, cy, inner, inner + 3, lo, hi, here ? mint : pink);
+                float dist = inner + (r - inner) * .55f;
+                float ix = cx + (float)Math.cos(mid)*dist, iy = cy + (float)Math.sin(mid)*dist;
+                ui.flatCentered(KIND[i].toUpperCase(java.util.Locale.ROOT), ix, iy-42*scale, 11*type, lit ? white : here ? mint : 0xFFB4BCCA);
+                if (s == null && i != FISTS) {
+                    ui.ring(ix,iy,12*scale,1.5f,accent);
+                    ui.line(ix-5*scale,iy,ix+5*scale,iy,2,Style.DIM);
+                    ui.flatCentered("Empty",ix,iy+21*scale,12*type,Style.DIM);
+                    continue;
+                }
+                String icon = i == FISTS ? "weapon_unarmed" : i >= MELEE ? CityItems.meleeIcon(s.def) : CityItems.icon(s.def);
+                float w = (lit ? 91 : 80)*scale, h = (lit ? 49 : 43)*scale;
+                ui.imgFit(icon,ix-w/2,iy-h/2-3,w,h,block == null ? white : Style.FAINT);
+                String line = here ? "IN HAND" : i == FISTS ? "" : "x" + s.amount;
+                int color = here ? mint : white;
+                if (i < MELEE) {
+                    var st = CityItems.GUNS.get(s.def.id);
+                    int reserve = st.ammo() == null ? 0 : g.player.count(st.ammo());
+                    line = s.charges + " / " + reserve;
+                    if (s.charges == 0) color = 0xFFFF9278;
+                    float fill = Math.min(1, (float)s.charges / Math.max(1,dark.item.Guns.magazine(s)));
+                    ui.rect(ix-25*scale,iy+39*scale,50*scale,2,0xFF49515D);
+                    if (fill > 0) ui.rect(ix-25*scale,iy+39*scale,50*scale*fill,2,lit ? pink : color);
+                }
+                ui.flatCentered(line,ix,iy+21*scale,13*type,color);
             }
-            // the hub: the slot under the pointer in words, or what letting go now would do
-            ui.disc(cx, cy, inner - 4, 0xF0101215);
-            ui.ring(cx, cy, inner - 4, 2, 0xFF3A3F46);
             var pick = hovered >= 0 ? slots.get(hovered) : null;
-            ui.flatCentered(hovered < 0 ? "Cancel" : pick == null ? "Fists" : "Draw", cx, cy - 7, ts(12), pick != null ? Style.TEXT : Style.DIM);
+            boolean gun = pick != null && hovered < MELEE;
             String key = g.ui.settings.values.label(rpg.Preferences.Action.WEAPON_WHEEL);
-            float by = cy + r + 14;
-            if (pick != null) {
-                ui.centered(pick.def.name + (hovered < MELEE ? "  -  " + owner(pick) : "  /  Scroll to cycle"), cx, by, ts(13), Style.TEXT);
-                by += 18;
-            }
             String drop = g.ui.settings.values.label(rpg.Preferences.Action.DROP);
-            String hint = block != null ? block : hovered < 0 ? "Release to cancel"
-                    : pick == null ? "Release " + key + " for bare hands"
-                    : "Release " + key + " to equip" + (hovered < MELEE ? "    " + drop + " to drop" : "");
-            ui.centered(hint, cx, by, ts(12), block != null ? 0xFFFF7A6A : Style.DIM);
-            // what else is carried: a short read-only list beside the wheel (the full pack is the inventory)
-            java.util.Map<String, Integer> pack = new java.util.LinkedHashMap<>();
-            for (var grid : g.player.grids()) for (var it : grid.stacks()) if (!CityItems.firearm(it.def)) pack.merge(it.def.name, it.amount, Integer::sum);
-            float px = cx + r + 30, py = cy - r + 10, pw = 190;
-            int rows = Math.min(8, pack.size());
-            ui.rect(px, py, pw, 30 + Math.max(1, rows) * 18, 0xD01A1D21);
-            ui.text("Carried", px + 10, py + 6, ts(12), Style.ACCENT);
-            int n = 0;
-            for (var e : pack.entrySet()) {
-                if (n == rows) break;
-                String line = e.getKey() + (e.getValue() > 1 ? "  x" + e.getValue() : "");
-                if (line.length() > 26) line = line.substring(0, 25) + "...";
-                ui.text(line, px + 10, py + 28 + n * 18, ts(11), Style.TEXT);
-                n++;
-            }
-            if (pack.isEmpty()) ui.text("Nothing else", px + 10, py + 28, ts(11), Style.FAINT);
-            else if (pack.size() > rows) ui.text("+" + (pack.size() - rows) + " more (inventory)", px + 10, py + 28 + (rows - 1) * 18 + 18, ts(10), Style.DIM);
+            ui.disc(cx, cy, inner-5, 0xFF111520);
+            ui.ring(cx, cy, inner-6, 1.5f, 0xFF444957);
+            ui.flatCentered(block != null ? "LOCKED" : hovered < 0 ? "CANCEL" : pick == null ? "FISTS" : "EQUIP",cx,cy-17,15*type,white);
+            ui.flatCentered("Release " + key,cx,cy+5,12*type,pink);
+            float by = cy + r + 17, width = Math.min(384,hud.w-20);
+            ui.rect(cx-width/2,by,width,66,0xF30D111B);
+            ui.rect(cx-34,by,68,3,pink);
+            String name = hovered < 0 ? "Weapons" : pick == null ? "Unarmed" : pick.def.name;
+            String detail = block != null ? block : hovered < 0 ? "Move to select" : gun ? owner(pick) + "    /    " + drop + "  Drop"
+                    : pick == null ? "Bare hands" : "Scroll to cycle";
+            ui.flatCentered(name,cx,by+9,20*type,white);
+            ui.flatCentered(detail,cx,by+37,14*type,block == null ? Style.DIM : pink);
         }
         @Override public void drop(int slice) {
             if (slice < 0 || slice >= MELEE) return;
             var s = city.loadout.slots().get(slice);
             if (s == null) return;
             String why = city.loadout.dropFromWheel(s);
-            if (why != null) city.notices.critical(why); else hud.sound("UI_select", 0.3f);
+            if (why != null) city.notices.refuse(why); else hud.deviceSound("UI_select", 0.3f);
         }
         @Override public void pick(int slice) {
             if (slice < 0 || slice >= slices()) return;
             var s = wheelItems().get(slice);
             String block = blocked();
-            if (block != null) { city.notices.critical(block + ": you can't switch weapons."); return; }
+            if (block != null) { city.notices.refuse(block); return; }
             if (s == null || slice >= MELEE) {
                 city.loadout.holsterHand();
                 if (s != null) {
@@ -443,119 +478,124 @@ public final class CityHud {
                 }
                 else if (g.player.main() != null) {
                     var result = g.items.unequip(g.player, rpg.item.ItemDef.Slot.MAIN);
-                    if (result.rejected()) city.notices.critical(result.reason());
+                    if (result.rejected()) city.notices.refuse(result.reason());
                 }
                 return;
             }
             if (s == city.loadout.drawn()) return;
             String why = city.loadout.draw(s);
-            if (why != null) city.notices.critical(why);
-            else hud.sound("UI_select", 0.4f);
+            if (why != null) city.notices.refuse(why);
+            else hud.deviceSound("UI_select", 0.4f);
         }
     }
 
+    /** The job you're on: what it is, how far along, what's next and how far off it is. */
     final class Task extends Fragment {
-        Task() { super("city.task"); }
+        Task() { super("city.task"); fadeIn = .18f; fadeOut = .2f; }
         @Override protected boolean active() { return g.player.alive && city.tasks.active != null; }
-        @Override public float width() { return 300; }
-        @Override public float height() { return 56; }
+        @Override public float width() { return side(280); }
+        @Override public float height() { return ts(54); }
+        String title = "", step = "", label = "", far = ""; float done = -1;
         @Override public void draw(Ui2D ui, float x, float y) {
             var a = city.tasks.active;
-            if (a == null) return;   // fading out after the task ended
+            if (a != null) {
+                title = a.def.title(); step = Math.min(a.step + 1, a.def.steps().size()) + "/" + a.def.steps().size();
+                label = city.tasks.label() == null ? "" : city.tasks.label();
+                float[] wp = city.tasks.waypoint(); far = wp == null ? "" : String.format("%.0f m", Math.hypot(wp[0] - g.player.x, wp[2] - g.player.z));
+                var s = a.current(); done = s != null && s.seconds() > 0 ? a.timer / s.seconds() : -1;
+            }
             y -= liftOverWeapon();   // above the weapon block
-            ui.rect(x, y, width(), height(), 0xD01A1D21);
-            ui.rect(x, y, width(), 3, 0xFF7DB9E8);
-            ui.text(a.def.title() + "  (" + Math.min(a.step + 1, a.def.steps().size()) + "/" + a.def.steps().size() + ")", x + 10, y + 7, ts(13), Style.ACCENT);
-            String label = city.tasks.label() == null ? "" : city.tasks.label();
-            float[] wp = city.tasks.waypoint();
-            if (wp != null) label += String.format("  -  %.0f m", Math.hypot(wp[0] - g.player.x, wp[2] - g.player.z));
-            if (label.length() > 46) label = label.substring(0, 46) + "...";
-            ui.text(label, x + 10, y + 29, ts(11), Style.TEXT);
-            var s = a.current();
-            if (s != null && s.seconds() > 0) ui.rect(x + 10, y + 47, (width() - 20) * Math.min(1, a.timer / s.seconds()), 3, 0xFF6FBF73);
+            float w = width(), h = height(), head = ts(25), pad = 14;
+            Cue.slab(ui, x, y, w, h, Cue.BLUE); Cue.head(ui, x, y, w, head);
+            float sw = ui.right(ui.menu, step, x + w - 10, y + ts(6), ts(12), Cue.MUTED);
+            Cue.line(ui, ui.menu, title, x + pad, y + ts(5), ts(14), w - pad - sw - 20, Cue.TEXT);
+            float fw = far.isEmpty() ? 0 : ui.right(ui.body, far, x + w - 10, y + head + ts(7), ts(13), Cue.BLUE) + 10;
+            Cue.line(ui, ui.body, label, x + pad, y + head + ts(7), ts(13), w - pad - 10 - fw, Cue.TEXT);
+            if (done >= 0) Cue.bar(ui, x + 4, y + h - 3, w - 4, 3, done, Cue.GREEN);
         }
     }
 
-    /** The notification queue, top centre: up to three, newest last, each wrapped to at most two lines (never cut off). */
+    /** What the game's telling you, top middle, worst first. Bold is what, plain is the rest. */
     final class Queue extends Fragment {
-        Queue() { super("city.queue"); }
-        static final float MAX_W = 600;
-        @Override protected boolean active() { return !city.notices.queue.isEmpty(); }
-        @Override public float width() { return MAX_W; }
-        @Override public float height() { return 120; }
+        Queue() { super("city.queue"); fadeIn = .01f; fadeOut = .01f; }
+        double drawn = -1;
+        @Override protected boolean active() { return !city.notices.showing().isEmpty(); }
+        @Override public float width() { return Math.min(ts(400), hud.w - 32); }
+        @Override public float height() { return ts(28); }
         @Override public void draw(Ui2D ui, float x, float y) {
-            int i = 0; float ty = y, size = ts(13);
-            for (var n : city.notices.queue) {
-                if (i++ >= 3) break;
-                java.util.List<String> lines = lines(ui, n.text(), MAX_W - 48, size);
-                float tw = 0; for (String l : lines) tw = Math.max(tw, ui.width(l, size));
-                float bw = tw + 40, bh = 10 + lines.size() * size * 1.3f, tx = x + (MAX_W - bw) / 2;
-                ui.rect(tx, ty, bw, bh, 0xD81A1D21);
-                int col = n.kind() == Notices.Kind.CRITICAL ? 0xFFFF7A5A : n.kind() == Notices.Kind.MONEY ? 0xFF8FD890 : 0xFF7DB9E8;
-                ui.rect(tx, ty, 3, bh, col);
-                // the kind's mark: a bar for money, a triangle for critical, a dot for information
-                float my = ty + 5 + size * 0.65f;
-                if (n.kind() == Notices.Kind.CRITICAL) { ui.tri(tx + 11, my + 6, tx + 17, my - 6, tx + 23, my + 6, col); }
-                else if (n.kind() == Notices.Kind.MONEY) ui.rect(tx + 12, my - 6, 9, 12, col);
-                else ui.disc(tx + 17, my, 4, col);
-                for (int k = 0; k < lines.size(); k++) ui.text(lines.get(k), tx + 30, ty + 5 + k * size * 1.3f, size, Style.TEXT);
-                ty += bh + 5;
+            boolean calm = hud.settings != null && hud.settings.values.reducedMotion;
+            float dt = (float) Math.clamp(hud.now - drawn, 0, .1), a = ui.alpha, at = 0, size = ts(14), step = ts(18), room = top == null ? width() : Math.min(width(), top[2]);
+            drawn = hud.now;
+            for (var n : city.notices.showing()) {
+                int hue = switch (n.kind()) { case CRITICAL -> Cue.RED; case NO -> Cue.AMBER; case MONEY -> n.text().startsWith("-") ? Cue.AMBER : Cue.GREEN; case INFO -> Cue.BLUE; };
+                int split = n.kind() == Notices.Kind.MONEY ? n.text().indexOf(' ') : n.text().indexOf(": ");
+                String count = n.times() > 1 ? "x" + n.times() : ""; float side = count.isEmpty() ? 0 : ui.width(ui.menu, count, size) + 12, icon = ts(30);
+                // set word by word, bold up to the colon
+                var words = n.text().split(" "); var px = new float[words.length]; var row = new int[words.length]; var bold = new boolean[words.length];
+                float cx = 0, wide = 0, max = room - icon - 14 - side, gap = ui.width(ui.body, " ", size); int rows = 0, seen = 0;
+                for (int i = 0; i < words.length; i++) {
+                    bold[i] = split >= 0 && seen <= split; seen += words[i].length() + 1;
+                    if (bold[i] && words[i].endsWith(":")) words[i] = words[i].substring(0, words[i].length() - 1);
+                    float ww = ui.width(bold[i] ? ui.menu : ui.body, words[i], size);
+                    if (cx > 0 && cx + ww > max) { rows++; cx = 0; }
+                    px[i] = cx; row[i] = rows; wide = Math.max(wide, cx + ww); cx += ww + gap + (bold[i] && i + 1 < words.length && seen > split ? 3 : 0);
+                }
+                float w = icon + wide + side + 14, h = (rows + 1) * step + ts(10), tx = x + (width() - w) / 2;
+                n.show = Math.min(1, n.show + dt / .16f);
+                float in = calm ? 1 : 1 - (1 - n.show) * (1 - n.show), out = Math.min(1, n.left() / .22f);
+                // the pile closes up by itself when one goes
+                n.y = Float.isNaN(n.y) || calm ? at : n.y + (at - n.y) * Math.min(1, dt * 16);
+                float ty = y + n.y - (1 - in) * 10;
+                ui.alpha = a * in * out;
+                Cue.slab(ui, tx, ty, w, h, hue);
+                float my = ty + h / 2, mx = tx + 4 + (icon - 4) / 2, r = ts(6.5f);
+                switch (n.kind()) { case CRITICAL -> Cue.alert(ui, mx, my, r, hue); case NO -> Cue.no(ui, mx, my, r, hue); case INFO -> Cue.info(ui, mx, my, r, hue); case MONEY -> ui.text(ui.money, "$", mx - ui.width(ui.money, "$", ts(16)) / 2, my - ts(9.5f), ts(16), hue); }
+                for (int i = 0; i < words.length; i++) ui.text(bold[i] ? ui.menu : ui.body, words[i], tx + icon + px[i], ty + ts(5.5f) + row[i] * step, size, bold[i] && n.kind() == Notices.Kind.MONEY ? hue : bold[i] || split < 0 ? Cue.TEXT : 0xFFC9D3DE);
+                if (!count.isEmpty()) ui.right(ui.menu, count, tx + w - 10, ty + (h - size * 1.2f) / 2, size, Cue.MUTED);
+                at += h + 6;
             }
-        }
-        java.util.List<String> lines(Ui2D ui, String s, float maxW, float size) {
-            java.util.List<String> out = new java.util.ArrayList<>();
-            StringBuilder line = new StringBuilder();
-            for (String w : s.split(" ")) {
-                String t = line.length() == 0 ? w : line + " " + w;
-                if (ui.width(t, size) > maxW && line.length() > 0) { out.add(line.toString()); line = new StringBuilder(w); }
-                else line = new StringBuilder(t);
-            }
-            out.add(line.toString());
-            if (out.size() > 2) { String rest = String.join(" ", out.subList(1, out.size())); out = new java.util.ArrayList<>(java.util.List.of(out.get(0), rest)); }
-            return out;
+            ui.alpha = a;
         }
     }
 
-    /** Needs, upper left under the vitals, only once critical: a small chip per need, a word and a dot. */
+    private DispatchCard radio;
+    /** Only what's gone critical, top left: a word each. */
     final class Needs extends Fragment {
         Needs() { super("city.needs"); }
         @Override protected boolean active() { var n = city.needs; return g.player.alive && (n.hunger >= n.critical || n.rest >= n.critical || n.fatigue >= n.critical); }
         @Override public float width() { return 300; }
-        @Override public float height() { return 24; }
+        @Override public float height() { return ts(24); }
+        float under;
         @Override public void draw(Ui2D ui, float x, float y) {
+            float to = radio != null && radio.alpha > 0 ? radio.height() + 14 : 0;   // the radio has this corner first
+            under = to > under ? to : under + (to - under) * .2f; y += under;
             var n = city.needs;
-            String[] words = {"Hungry", "Tired", "Worn out"};
+            String[] words = {"Hungry", "Sleepy", "Worn out"};
             float[] v = {n.hunger, n.rest, n.fatigue};
-            float xx = x;
             for (int i = 0; i < 3; i++) {
                 if (v[i] < n.critical) continue;
-                float w = ui.width(words[i], ts(12)) + 26;
-                ui.rect(xx, y, w, 22, 0xC01A1D21);
-                ui.disc(xx + 10, y + 11, 4, 0xFFFF9A5A);
-                ui.text(words[i], xx + 18, y + 3, ts(12), 0xFFFFC08A);
-                xx += w + 6;
+                float w = ui.width(ui.menu, words[i], ts(13)) + 26;
+                Cue.slab(ui, x, y, w, ts(24), Cue.AMBER);
+                ui.text(ui.menu, words[i], x + 15, y + ts(4.5f), ts(13), Cue.TEXT);
+                x += w + 8;
             }
         }
     }
 
-    /** In custody: where, the time left, and one short line on what the routine allows right now. */
+    /** Doing time: where, how long, and whether the door's open. */
     final class Custody extends Fragment {
-        Custody() { super("city.custody"); }
+        Custody() { super("city.custody"); fadeIn = .2f; fadeOut = .25f; }
         @Override protected boolean active() { return city.law.state == dark.law.CityLaw.State.INCARCERATED; }
-        @Override public float width() { return 380; }
-        @Override public float height() { return 52; }
+        @Override public float width() { return ts(230); }
+        @Override public float height() { return ts(50); }
         @Override public void draw(Ui2D ui, float x, float y) {
             int s = (int) Math.ceil(city.law.sentenceLeft);
-            boolean prison = city.law.facility.equals("prison");
-            String title = (prison ? "STATE PRISON" : "COUNTY JAIL"), time = String.format("%d:%02d", s / 60, s % 60);
-            String hint = city.law.block.lightsOut() ? "Lights out - cells locked" : "Cells open - mess, yard, bunk";
-            float tw = ui.width(ui.money, title + "   " + time, ts(18)), hw = ui.width(hint, ts(13));
-            float w = Math.max(tw, hw) + 32, bx = x + (width() - w) / 2;
-            ui.rect(bx, y, w, height(), 0xF0141619);   // near-opaque: it sits over lit ceilings
-            ui.rect(bx, y, w, 3, 0xFFE0B040);
-            float cx = x + width() / 2;
-            ui.centered(ui.money, title + "   " + time, cx, y + 7, ts(18), Style.TEXT);
-            ui.flatCentered(hint, cx, y + 31, ts(13), 0xFFC8CCD0);
+            boolean shut = city.law.block.lightsOut();
+            float w = width(), head = ts(26);
+            Cue.slab(ui, x, y, w, height(), Cue.AMBER); Cue.head(ui, x, y, w, head);
+            float tw = ui.right(ui.menu, String.format("%d:%02d", s / 60, s % 60), x + w - 12, y + ts(4.5f), ts(16), Cue.AMBER);
+            Cue.line(ui, ui.menu, city.law.facility.equals("prison") ? "State Prison" : "County Jail", x + 14, y + ts(5), ts(14), w - tw - 36, Cue.TEXT);
+            ui.text(ui.body, shut ? "Lights out" : "Cells open", x + 14, y + head + ts(4), ts(13), shut ? Cue.MUTED : Cue.GREEN);
         }
     }
 
@@ -577,7 +617,8 @@ public final class CityHud {
         @Override public void draw(Ui2D ui, float x, float y) {
             if (hud.dialog != null) return;
             String t = shown.isEmpty() ? "" : Character.toUpperCase(shown.charAt(0)) + shown.substring(1);
-            ui.shadow(ui.location, t, x, y, ts(28), Style.TEXT);
+            float z = Math.min(ts(28), ts(28) * (Math.min(width(), hud.w - 48)) / Math.max(1, ui.width(ui.location, t, ts(28))));
+            ui.shadow(ui.location, t, x, y + ts(28) - z, z, Style.TEXT);
         }
     }
 
@@ -627,22 +668,22 @@ public final class CityHud {
         @Override public void draw(Ui2D ui, float x, float y) {
             var bar = city.hotbar;
             boolean inv = hud.scene == Hud.Scene.INVENTORY;
-            ui.roundRect(x, y, width(), height(), 10, Style.fade(0xC80C0E11, alpha));
+            ui.rect(x + 3, y + 4, width(), height(), 0x50000000); ui.rect(x, y, width(), height(), Cue.INK);
             for (int k = 0; k < dark.Hotbar.SLOTS; k++) {
                 float sx = x + 8 + k * (S + GAP), sy = y + 8;
                 var s = bar.get(k);
                 float flash = (float) Math.max(0, 1 - (g.time - bar.usedAt[k]) / 0.35);
                 boolean hov = inv && live && ui.hover(sx, sy, S, S);
-                ui.roundRect(sx, sy, S, S, 6, Style.fade(hov ? 0xF0262B32 : 0xE0181B20, alpha));
-                if (flash > 0) ui.roundRect(sx, sy, S, S, 6, Style.fade(0xFFFFFFFF, alpha * 0.35f * flash));
-                ui.border(sx, sy, S, S, 1, Style.fade(s != null ? 0xFF3E4650 : 0xFF2A2F36, alpha));
+                ui.rect(sx, sy, S, S, hov ? 0xF0263140 : 0xE0141D28);
+                if (flash > 0) ui.rect(sx, sy, S, S, Style.fade(Cue.BLUE, 0.4f * flash));
+                ui.border(sx, sy, S, S, 1, s != null ? 0xFF3A4A5C : 0xFF222D3A);
                 if (s != null) {
-                    hud.itemIcon(ui, s, sx + 6, sy + 6, S - 12, S - 12, alpha);
-                    if (s.amount > 1) { String n = String.valueOf(s.amount); ui.shadow(n, sx + S - 5 - ui.width(n, ts(11)), sy + S - 17, ts(11), Style.fade(Style.TEXT, alpha)); }
+                    hud.itemIcon(ui, s, sx + 6, sy + 6, S - 12, S - 12, 1);
+                    if (s.amount > 1) { String n = String.valueOf(s.amount); ui.shadow(ui.menu, n, sx + S - 5 - ui.width(ui.menu, n, 12), sy + S - 18, 12, Cue.TEXT); }
                 }
-                ui.text(String.valueOf(k + 1), sx + 5, sy + 3, ts(10), Style.fade(s != null ? 0xFFE8E0C8 : 0xFF6A717A, alpha));
+                ui.text(ui.menu, String.valueOf(k + 1), sx + 5, sy + 3, 11, s != null ? Cue.TEXT : Cue.OFF);
                 if (hov) {
-                    hud.tooltip(s != null ? s.def.name + "\nKey " + (k + 1) + "; right-click to clear" : "Empty: right-click an item in your pack and choose Assign to hotbar");
+                    hud.tooltip(s != null ? s.def.name + "\nRight-click: clear" : "Empty slot");
                     if (s != null && ui.rclicked(sx, sy, S, S)) { bar.clear(k); hud.sound("UIbutton2", 0.3f); }
                 }
             }
@@ -662,59 +703,48 @@ public final class CityHud {
      * A quick-time event: what it is, the key (the KLASP positive key, F unless rebound) pulsing with each press, the meter
      * against its threshold and the time left in the window.
      */
-    /** Fistfight: stamina and balance, plus escape progress when held. */
+    /** Fistfight: wind and balance, and how close you are to getting loose when somebody's got you. */
     final class FightBars extends Fragment {
-        FightBars() { super("city.fight"); fadeIn = 0.1f; fadeOut = 0.5f; }
+        FightBars() { super("city.fight"); fadeIn = 0.1f; fadeOut = 0.35f; }
         @Override protected boolean active() { return g.player.alive && city.klasp.qte.current == null && city.melee.inFight(g.player); }
-        @Override public float width() { return 220; }
-        @Override public float height() { return 40; }
+        private boolean held() { var grip = city.melee.grapple.of(g.player); return grip != null && grip.held == g.player; }
+        @Override public float width() { return ts(230); }
+        @Override public float height() { return ts(held() ? 56 : 40); }
         @Override public void draw(Ui2D ui, float x, float y) {
             var p = g.player;
-            float st = Math.max(0, Math.min(1, p.stamina / Math.max(1, p.maxStamina())));
-            float bal = city.melee.balance(p) / dark.melee.Rules.BALANCE_MAX;
-            var grip = city.melee.grapple.of(p);
-            var font = ui.use(ui.prompt);
-            try {
-                bar(ui, x, y, "Stamina", st, st < 0.2f ? 0xFFE0573C : 0xFF6FBF73);
-                bar(ui, x, y + 14, "Balance", bal, bal < 0.3f ? 0xFFE0A23C : 0xFF7DB9E8);
-                if (grip != null && grip.held == p) bar(ui, x, y + 28, "Escape", Math.min(1, grip.loose), 0xFFE0573C);
-            } finally { ui.use(font); }
+            float st = p.stamina / Math.max(1, p.maxStamina()), bal = city.melee.balance(p) / dark.melee.Rules.BALANCE_MAX;
+            Cue.slab(ui, x, y, width(), height(), held() ? Cue.RED : Cue.BLUE);
+            bar(ui, x, y + ts(5), "Stamina", st, st < 0.2f ? Cue.RED : Cue.GREEN);
+            bar(ui, x, y + ts(21), "Balance", bal, bal < 0.3f ? Cue.AMBER : Cue.BLUE);
+            if (held()) bar(ui, x, y + ts(37), "Escape", Math.min(1, city.melee.grapple.of(p).loose), Cue.RED);
         }
-        private void bar(Ui2D ui, float x, float y, String label, float v, int color) {
-            ui.text(label, x, y - 1, ts(10), Style.fade(Style.DIM, alpha));
-            float bx = x + 58, bw = width() - 58;
-            ui.roundRect(bx, y + 2, bw, 7, 3, Style.fade(0xC02A2F36, alpha));
-            ui.roundRect(bx, y + 2, Math.max(3, bw * v), 7, 3, Style.fade(color, alpha));
+        private void bar(Ui2D ui, float x, float y, String label, float v, int hue) {
+            ui.text(ui.menu, label, x + 13, y, ts(12), Cue.TEXT);
+            Cue.bar(ui, x + 13 + ts(62), y + ts(4), width() - ts(62) - 25, ts(7), v, hue);
         }
     }
 
+    /** Mash it: the key jumps with every press, the meter's how you're doing, the thin line's how long you've got. */
     final class QtePrompt extends Fragment {
         QtePrompt() { super("city.qte"); fadeIn = 0.06f; fadeOut = 0.2f; }
         @Override protected boolean active() { return g.player.alive && city.klasp.qte.current != null; }
-        @Override public float width() { return 360; }
-        @Override public float height() { return 70; }
+        @Override public float width() { return ts(290); }
+        @Override public float height() { return ts(60); }
+        private dark.klasp.Qte.Event e;
         @Override public void draw(Ui2D ui, float x, float y) {
-            var e = city.klasp.qte.current;
+            if (city.klasp.qte.current != null) e = city.klasp.qte.current;
             if (e == null) return;
-            var font = ui.use(ui.prompt);
-            try {
-                float w = width(), h = height();
-                ui.roundRect(x, y, w, h, 8, Style.fade(Style.CARD, alpha));
-                ui.rect(x + 8, y + 10, 3, h - 20, Style.fade(0xFFE0573C, alpha));
-                // the key: bigger for a moment after each press
-                double since = 9; for (double t : e.recent) since = Math.min(since, g.time - t);
-                float pop = since < 0.12 ? 1.18f - (float) since * 1.5f : 1;
-                float ks = 40 * pop;
-                keyCap(ui, keyOf(dark.klasp.Klasp.Slot.POSITIVE), x + 22 + (40 - ks) / 2, y + (h - ks) / 2, ks, alpha, true);
-                float tx = x + 76;
-                ui.text(e.prompt, tx, y + 10, ts(14), Style.fade(Style.TEXT, alpha));
-                ui.text(e.done ? (e.succeeded ? "Broke free" : "Subdued") : "Mash to struggle", tx + ui.width(e.prompt, ts(14)) + 10, y + 12, ts(11), Style.fade(Style.DIM, alpha));
-                float bw = w - (tx - x) - 16, by = y + 38;
-                ui.roundRect(tx, by, bw, 12, 4, Style.fade(0xFF2A2F36, alpha));
-                ui.roundRect(tx, by, Math.max(4, bw * e.progress()), 12, 4, Style.fade(e.done && !e.succeeded ? 0xFF8A9099 : 0xFFE0573C, alpha));
-                float left = (float) Math.max(0, Math.min(1, (e.closes - g.time) / (e.closes - e.opened)));
-                ui.rect(tx, by + 16, bw * left, 3, Style.fade(Style.ACCENT, alpha));
-            } finally { ui.use(font); }
+            float w = width(), h = height();
+            int hue = !e.done ? Cue.RED : e.succeeded ? Cue.GREEN : Cue.MUTED;
+            Cue.slab(ui, x, y, w, h, hue);
+            double since = 9; for (double t : e.recent) since = Math.min(since, g.time - t);
+            float box = ts(38), ks = box * (e.done || since >= 0.12 ? 1 : 1.14f - (float) since * 1.15f);
+            keyCap(ui, keyOf(dark.klasp.Klasp.Slot.POSITIVE), x + ts(16) + (box - ks) / 2, y + (h - ks) / 2, ks, 1, !e.done);
+            float tx = x + ts(16) + box + ts(14), bw = x + w - ts(14) - tx;
+            ui.text(ui.menu, e.done ? e.succeeded ? "Broke free" : "Held down" : e.prompt, tx, y + ts(10), ts(16), Cue.TEXT);
+            if (!e.done) ui.right(ui.body, "Mash", x + w - ts(14), y + ts(12), ts(13), Cue.MUTED);
+            Cue.bar(ui, tx, y + ts(35), bw, ts(9), e.progress(), hue);
+            if (!e.done) ui.rect(tx, y + ts(49), bw * (float) Math.clamp((e.closes - g.time) / (e.closes - e.opened), 0, 1), 2, 0xB0EFF3F8);
         }
     }
 
@@ -724,138 +754,116 @@ public final class CityHud {
         @Override protected boolean active() {
             return g.player.alive && !hud.modal() && (city.cover.active() || city.cover.approach != null);
         }
-        @Override public float width() { return 320; }
-        @Override public float height() { return 36; }
+        @Override public float width() { return ts(240); }
+        @Override public float height() { return ts(32); }
         @Override public void draw(Ui2D ui, float x, float y) {
             if (!active()) return;
             var spot = city.cover.spot;
-            String label = spot == null ? "Moving to cover" : spot.low() ? "Low cover" : "In cover";
-            String exit = spot == null ? "Cancel" : "Leave";
+            String label = spot == null ? "Taking cover" : spot.low() ? "Low cover" : "In cover", exit = spot == null ? "Cancel" : "Leave";
             String key = hud.settings.values.label(rpg.Preferences.Action.COVER);
-            var font = ui.use(ui.prompt);
-            try {
-                float size = ts(13);
-                float stateWidth = ui.width(label, size);
-                float keyWidth = Math.max(24, ui.width(key, ts(11)) + 14);
-                float w = 52 + stateWidth + keyWidth + ui.width(exit, size);
-                x += (width() - w) * 0.5f;
-                ui.roundRect(x, y, w, height(), 6, Style.fade(Style.CARD, alpha));
-                ui.rect(x + 6, y + 8, 3, 20, Style.fade(Style.ACCENT, alpha));
-                float baseline = y + (height() - size) * 0.5f;
-                ui.text(label, x + 16, baseline, size, Style.fade(Style.TEXT, alpha));
-                float kx = x + 30 + stateWidth;
-                ui.roundRect(kx, y + 6, keyWidth, 24, 4, Style.fade(0xFFE7ECEF, alpha));
-                ui.centered(key, kx + keyWidth / 2, y + (36 - ts(11)) / 2, ts(11), Style.fade(0xFF172331, alpha));
-                ui.text(exit, kx + keyWidth + 8, baseline, size, Style.fade(Style.DIM, alpha));
-            } finally { ui.use(font); }
+            float size = ts(14), cap = ts(21), lw = ui.width(ui.menu, label, size), kw = KeyGlyphs.width(key, cap), w = 14 + lw + 20 + kw + 8 + ui.width(ui.body, exit, size) + 14, ty = y + ts(7);
+            x += (width() - w) * 0.5f;
+            Cue.slab(ui, x, y, w, height(), Cue.BLUE);
+            ui.text(ui.menu, label, x + 14, ty, size, Cue.TEXT);
+            KeyGlyphs.draw(ui, key, x + 34 + lw, y + (height() - cap) / 2, cap, 1, true);
+            ui.text(ui.body, exit, x + 42 + lw + kw, ty, size, Cue.MUTED);
         }
     }
 
-    /**
-     * KLASP's prompt panel, lower right above the task: the target's name or what can be seen of them, and
-     * its actions by key. A direct candidate shows a compact prompt; a locked resident the larger group (positive,
-     * negative, special); an action that cannot be taken stays listed, dimmed, with its reason.
-     */
+    /** What you can do to whatever's in front of you: who or what it is, then a key and a word each. What you can't do is dimmed, with why. */
     final class Prompts extends Fragment {
-        Prompts() { super("city.klasp"); fadeIn = 0.1f; fadeOut = 0.18f; }
-        String title = ""; String sub = ""; int accent = 0xFF7DB9E8;
+        private rpg.objects.Corpse loot;
+        Prompts() { super("city.klasp"); fadeIn = 0.1f; fadeOut = 0.14f; }
+        String title = "", sub = ""; int accent = Cue.BLUE;
         final java.util.List<dark.klasp.Klasp.Action> rows = new java.util.ArrayList<>();
         @Override protected boolean active() {
             var k = city.klasp;
             return hud.scene == Hud.Scene.WORLD && g.player.alive && !hud.modal() && (k.targeting || !k.directActions.isEmpty() || !k.armedActions.isEmpty() || !k.eventActions.isEmpty());
         }
-        @Override public float width() { return 300; }
-        @Override public float height() { return 40 + 30 * 3; }
+        @Override public float width() { return side(320); }
+        @Override public float height() { return 130; }
         /** What to show now (kept as it was while fading out). */
         void refresh() {
             var k = city.klasp;
-            rows.clear();
-            if(g.player.smoking!=null) {
-                var s=g.player.smoking;
-                title=s.pack.name;
-                sub=(s.age<s.DRAW?"Opening pack":s.age<s.LIGHT?"Lighting":s.pulling?"Smoking":"Ready")
-                        +"  /  "+s.left+" left  /  "+Math.round(100*s.inhaled/s.BURN)+"%";
-                accent=0xff000000 | s.pack.color;
+            rows.clear(); loot = null; title = sub = "";
+            if (g.player.smoking != null) {
+                var s = g.player.smoking;
+                title = s.pack.name; sub = s.left + " left"; accent = 0xff000000 | s.pack.color;
                 rows.addAll(k.directActions);
             }
-            else if (!k.armedActions.isEmpty() && k.aimedAt != null) { title = k.nameOf(k.aimedAt); sub = wanted(k.aimedAt, "At gunpoint"); accent = 0xFFE0573C; rows.addAll(k.armedActions); }
+            else if (!k.armedActions.isEmpty() && k.aimedAt != null) { title = k.nameOf(k.aimedAt); sub = wanted(k.aimedAt, "At gunpoint"); accent = Cue.RED; rows.addAll(k.armedActions); }
             else if (!k.eventActions.isEmpty() && k.confronted != null && (!k.targeting || k.locked == null || k.locked == k.confronted)) {
-                title = k.nameOf(k.confronted); sub = city.events.subtitle(k.confronted); accent = 0xFFE0573C; rows.addAll(k.eventActions);
+                title = k.nameOf(k.confronted); sub = city.events.subtitle(k.confronted); accent = Cue.RED; rows.addAll(k.eventActions);
             }
             else if (k.targeting) {
-                if (k.locked == null) { title = "Looking for someone"; sub = "Face a person to target them"; accent = 0xFF8A9099; }
+                if (k.locked == null) { title = "Nobody there"; accent = Cue.MUTED; }
                 else {
-                    title = k.nameOf(k.locked);
-                    var kind = city.relations.kind(k.locked.id);
-                    sub = k.social.heated(k.locked) ? "Annoyed with you" : kind == dark.social.Relations.Kind.STRANGER ? (k.locked.knowsPlayer ? "Acquaintance" : "Stranger") : kind.name().charAt(0) + kind.name().substring(1).toLowerCase().replace('_', ' ');
-                    accent = k.social.heated(k.locked) ? 0xFFE0A23C : 0xFF7DB9E8;
-                    sub = wanted(k.locked, sub);
+                    boolean cross = k.social.heated(k.locked); var kind = city.relations.kind(k.locked.id);
+                    title = k.nameOf(k.locked); accent = cross ? Cue.AMBER : Cue.BLUE;
+                    sub = wanted(k.locked, cross ? "Annoyed" : kind == dark.social.Relations.Kind.STRANGER ? (k.locked.knowsPlayer ? "Acquaintance" : "Stranger") : kind.name().charAt(0) + kind.name().substring(1).toLowerCase().replace('_', ' '));
                     rows.addAll(k.socialActions);
                     // the opener the attack button will throw, shown before it's pressed
                     String op = k.openerPreview();
-                    rows.add(new dark.klasp.Klasp.Action(dark.klasp.Klasp.Slot.ATTACK, "opener", op == null ? "Attack" : op, op != null,
-                            op == null ? city.melee.openerWhy(g.player, k.locked) : null));
+                    rows.add(new dark.klasp.Klasp.Action(dark.klasp.Klasp.Slot.ATTACK, "opener", op == null ? "Attack" : op, op != null, op == null ? city.melee.openerWhy(g.player, k.locked) : null));
                 }
-            } else if (!k.directActions.isEmpty() && k.direct != null) { title = k.nameOf(k.direct); sub = ""; accent = 0xFF6FBF73; rows.addAll(k.directActions); }
+            } else if (!k.directActions.isEmpty() && k.direct != null) {
+                title = k.nameOf(k.direct); accent = Cue.GREEN; rows.addAll(k.directActions);
+                boolean theft = false; for (var r : rows) theft |= r.label().endsWith(THEFT);
+                if (k.direct instanceof rpg.objects.Corpse body) { loot = body; theft = body.isTheft(g.player); if (body.empty(g) && city.money.pocketOf(body.body) <= 0) { sub = "Empty"; theft = false; } }
+                if (theft) { sub = "Theft"; accent = Cue.AMBER; }
+            }
         }
+        private static final String THEFT = " (theft)";
         /** (dark.law.Records) a police employee sees a resident's wanted level and warrant in the prompt. */
         private String wanted(rpg.ai.Npc n, String otherwise) {
             int s = city.records.starsShown(n);
-            if (s <= 0) return otherwise;
-            return "Wanted: " + s + (s == 1 ? " star" : " stars") + (city.records.hasWarrant(n.id) ? ", warrant" : "");
+            return s <= 0 ? otherwise : (city.records.hasWarrant(n.id) ? "Warrant " : "Wanted ") + s;
         }
-        private String fitPrompt(Ui2D ui, String text, float size, float available) {
-            if (ui.width(text, size) <= available) return text;
-            int end = text.length();
-            while (end > 0 && ui.width(text.substring(0, end) + "...", size) > available)
-                end = text.offsetByCodePoints(end, -1);
-            return text.substring(0, end) + "...";
+        private String word(dark.klasp.Klasp.Action r) { return r.label().endsWith(THEFT) ? r.label().substring(0, r.label().length() - THEFT.length()) : r.label(); }
+        /** A body: tap for the cash, hold for the rest. */
+        private void lootRow(Ui2D ui, float x, float y, float w, float h) {
+            String[] verbs = {"Tap", "Hold"}, acts = {"Cash", "Loot"}; float each = (w - 6) / 2, size = ts(13);
+            for (int i = 0; i < 2; i++) {
+                float left = x + i * (each + 6), k = Math.min(1, (each - 20) / (ui.width(ui.body, verbs[i], size) + 6 + ui.width(ui.menu, acts[i], size))) * size;
+                ui.rect(left, y, each, h, 0xB0223040);
+                if (i == 1) ui.rect(left, y, each * city.klasp.searchProgress(loot), h, 0xFF3F6E96);
+                ui.text(ui.body, verbs[i], left + 7, y + (h - k * 1.2f) / 2, k, Cue.MUTED);
+                ui.right(ui.menu, acts[i], left + each - 7, y + (h - k * 1.2f) / 2, k, Cue.TEXT);
+            }
         }
         @Override public void draw(Ui2D ui, float x, float y) {
-            if (hud.modal() || city.klasp.restricted()) {
-                rows.clear();
-                title = "";
-                return;
-            }
+            if (hud.modal() || city.klasp.restricted()) { rows.clear(); title = ""; return; }
             if (active()) refresh();
             if (title.isEmpty()) return;
             y -= liftForPrompts();   // above the weapon block and the task panel, never over the rounds
-            float a = alpha, rowH = 30, head = sub.isEmpty() ? 30 : 42;
-            var face = ui.use(ui.prompt);
-            float w = Math.max(ui.width(title, ts(14)), ui.width(sub, ts(10))) + 34;
-            for (var r : rows) w = Math.max(w, 48 + ui.width(r.label(), ts(13)) + (r.enabled() || r.reason() == null ? 0 : 30 + ui.width(r.reason(), ts(10))));
-            ui.use(face);
-            // A locked conversation keeps the same width across cooldown and service changes.
-            w = city.klasp.targeting ? width() : Math.min(width(), Math.max(170, w));
-            x += width() - w;   // right-aligned with the task panel
-            float h = head + rows.size() * rowH + (rows.isEmpty() ? 0 : 8);
-            float detail = ts(10) + 5;
-            for (var r : rows) if (!r.enabled() && r.reason() != null) h += detail;
-            float top = y + height() - h;   // grows upward from the task panel
-            var was = ui.use(ui.prompt);
-            try {
-                ui.roundRect(x, top, w, h, 8, Style.fade(0xE0101318, a));
-                ui.roundRect(x, top, 4, h, 2, Style.fade(accent, a));
-                String name = fitPrompt(ui, title, ts(14), w - 30);
-                ui.text(name, x + 16, top + 8, ts(14), Style.fade(0xFFF2EEE4, a));
-                if (!sub.isEmpty()) ui.text(fitPrompt(ui, sub, ts(10), w - 30), x + 16, top + 25, ts(10), Style.fade(0xFF9AA1AA, a));
-                float ry = top + head;
-                for (var r : rows) {
-                    float kw = keyCap(ui, keyOf(r.slot()), x + 14, ry + 1, 24, a, r.enabled());
-                    String label = fitPrompt(ui, r.label(), ts(13), w - kw - 34);
-                    ui.text(label, x + 22 + kw, ry + 5, ts(13), Style.fade(r.enabled() ? 0xFFE8E2D4 : 0xFF6E747C, a));
-                    if (!r.enabled() && r.reason() != null) {
-                        // unavailable: a struck-through circle before what it needs (a tool's own mark when it is a tool)
-                        float ix = x + 22 + kw + 6, iy = ry + 24 + ts(10) * 0.55f, ir = ts(10) * 0.45f;
-                        ui.ring(ix, iy, ir, 1.6f, Style.fade(0xFFEFA88F, a));
-                        ui.line(ix - ir * 0.7f, iy + ir * 0.7f, ix + ir * 0.7f, iy - ir * 0.7f, 1.6f, Style.fade(0xFFEFA88F, a));
-                        String why = fitPrompt(ui, r.reason(), ts(10), w - kw - 34 - ir * 2 - 6);
-                        ui.text(why, ix + ir + 6, ry + 24, ts(10), Style.fade(0xFFEFA88F, a));
-                        ry += detail;
-                    }
-                    ry += rowH;
+            float big = ts(15), text = ts(14), small = ts(12), row = ts(27), cap = ts(22), pad = 14, head = ts(28);
+            float keys = cap; for (var r : rows) keys = Math.max(keys, KeyGlyphs.width(g.ui.settings.values.label(keyOf(r.slot())), cap));
+            float tx = pad + keys + 9, w = ui.width(ui.menu, title, big) + (sub.isEmpty() ? 0 : 18 + ui.width(ui.body, sub, small)) + pad + 12;
+            for (var r : rows) w = Math.max(w, tx + ui.width(ui.menu, word(r), text) + (r.enabled() || r.reason() == null ? 0 : 30 + small + ui.width(ui.body, r.reason(), small)) + 12);
+            // locked on, it holds one width while the actions come and go
+            w = Math.min(width(), Math.max(ts(loot != null || city.klasp.targeting && city.klasp.locked != null ? 230 : 150), w));
+            // a why that won't fit beside its action goes under it
+            float h = head + (rows.isEmpty() ? 0 : rows.size() * row + 8); var under = new boolean[rows.size()];
+            for (int i = 0; i < rows.size(); i++) { var r = rows.get(i); under[i] = !r.enabled() && r.reason() != null && tx + ui.width(ui.menu, word(r), text) + 30 + small + ui.width(ui.body, r.reason(), small) * .8f + 12 > w; if (under[i]) h += ts(17); }
+            x += width() - w; float up = y + height() - h;   // hangs off the right edge, grows upward
+            Cue.slab(ui, x, up, w, h, accent); Cue.head(ui, x, up, w, head);
+            float sw = sub.isEmpty() ? 0 : Cue.right(ui, ui.body, sub, x + w - 10, up + ts(8), small, w * .5f, sub.equals("Stranger") || accent == Cue.GREEN ? Cue.MUTED : accent) + 12;
+            Cue.line(ui, ui.menu, title, x + pad, up + ts(5.5f), big, w - pad - 10 - sw, rows.isEmpty() ? Cue.MUTED : Cue.TEXT);
+            float ry = up + head + 4;
+            for (int i = 0; i < rows.size(); i++) {
+                var r = rows.get(i); float cy = ry + (row - cap) / 2, ty = ry + (row - text * 1.2f) / 2;
+                keyCap(ui, keyOf(r.slot()), x + pad, cy, cap, 1, r.enabled());
+                if (loot != null && r.id().equals("open") && r.enabled()) { lootRow(ui, x + tx, cy, w - tx - 10, cap); ry += row; continue; }
+                float lw = Cue.line(ui, ui.menu, word(r), x + tx, ty, text, w - tx - 12, r.enabled() ? Cue.TEXT : Cue.OFF);
+                if (!r.enabled() && r.reason() != null) {
+                    float room = under[i] ? w - tx - 16 - small : w - tx - lw - 28 - small, rw = Math.min(room, ui.width(ui.body, r.reason(), Cue.size(ui, ui.body, r.reason(), small, room)));
+                    float wy = under[i] ? ry + row - ts(2) : ry + (row - small * 1.2f) / 2, wx = under[i] ? x + tx + small + 4 : x + w - 12 - rw;
+                    Cue.no(ui, wx - small * .5f - 4, wy + small * .6f, small * .42f, Cue.AMBER);
+                    Cue.line(ui, ui.body, r.reason(), wx, wy, small, room, Cue.AMBER);
+                    if (under[i]) ry += ts(17);
                 }
-            } finally { ui.use(was); }
+                ry += row;
+            }
         }
     }
 
@@ -878,17 +886,18 @@ public final class CityHud {
                 for (var gi : k.glyphItems()) {
                     if (!gfx.project(gi.x, gi.y + 0.32f, gi.z, s)) continue;
                     float d = (float) Math.hypot(gi.x - g.player.x, gi.z - g.player.z);
-                    float a = alpha * Math.min(1, (5.5f - d) / 1.5f);
+                    float a = Math.clamp((5.5f - d) / 1.5f, 0, 1);
                     if (gi == k.direct && !k.directActions.isEmpty()) {
                         var act = k.directActions.get(0);
-                        String label = gi.label();
-                        if (label.length() > 24) label = label.substring(0, 23) + "...";
-                        float tw = ui.width(label, ts(11)), capW = KeyGlyphs.width(g.ui.settings.values.label(rpg.Preferences.Action.INTERACT), 20);
-                        float bw = capW + tw + 16, bx = s[0] - bw / 2, by = s[1] - 40;
-                        ui.roundRect(bx, by, bw, 26, 6, Style.fade(0xD8101318, a));
-                        keyCap(ui, rpg.Preferences.Action.INTERACT, bx + 3, by + 3, 20, a, act.enabled());
-                        ui.text(label, bx + capW + 9, by + 6, ts(11), Style.fade(act.enabled() ? 0xFFF2EEE4 : 0xFF8A9099, a));
-                        ui.line(s[0], by + 26, s[0], s[1] - 6, 1.2f, Style.fade(0x90F2EEE4, a));
+                        float cap = ts(20), size = ts(13), h = ts(28), cw = KeyGlyphs.width(g.ui.settings.values.label(rpg.Preferences.Action.INTERACT), cap), room = ts(200), z = Cue.size(ui, ui.menu, gi.label(), size, room);
+                        String label = Cue.cut(ui, ui.menu, gi.label(), z, room);
+                        float bw = 10 + cw + 8 + ui.width(ui.menu, label, z) + 12, bx = Math.max(8, Math.min(hud.w - bw - 8, s[0] - bw / 2)), by = s[1] - 16 - h;
+                        ui.alpha *= a;
+                        Cue.slab(ui, bx, by, bw, h, act.enabled() ? Cue.GREEN : Cue.MUTED);
+                        keyCap(ui, rpg.Preferences.Action.INTERACT, bx + 10, by + (h - cap) / 2, cap, 1, act.enabled());
+                        ui.text(ui.menu, label, bx + 18 + cw, by + (h - z * 1.2f) / 2, z, act.enabled() ? Cue.TEXT : Cue.OFF);
+                        ui.alpha /= Math.max(.001f, a);
+                        ui.line(s[0], by + h, s[0], s[1] - 6, 1.2f, Style.fade(0x90F2EEE4, a));
                         ui.disc(s[0], s[1], 4.5f, Style.fade(0xFFF2EEE4, a));
                     } else {
                         ui.ring(s[0], s[1], 6, 1.6f, Style.fade(0xC8F2EEE4, a * 0.85f));
@@ -924,19 +933,21 @@ public final class CityHud {
         }
     }
 
-    /** Range training's clock and count, centred at the top while a session runs. */
+    /** The range: hits, the clock, the score. */
     final class Range extends Fragment {
         Range() { super("city.range"); }
         @Override protected boolean active() { return city.range.active && hud.scene == Hud.Scene.WORLD; }
-        @Override public float width() { return 360; }
-        @Override public float height() { return 70; }
+        @Override public float width() { return ts(230); }
+        @Override public float height() { return ts(62); }
         @Override public void draw(Ui2D ui, float x, float y) {
             var r = city.range;
-            int left = (int) Math.ceil(r.timeLeft());
-            ui.shadow(ui.body, "RANGE TRAINING", x + width() / 2 - ui.width(ui.body, "RANGE TRAINING", ts(13)) / 2, y, ts(13), Style.DIM);
-            String line = r.hits + " / " + dark.combat.RangeTraining.HITS + "     " + left / 60 + ":" + String.format("%02d", left % 60);
-            ui.shadow(ui.money, line, x + width() / 2 - ui.width(ui.money, line, ts(30)) / 2, y + 20, ts(30), left <= 10 ? Style.BAD : Style.TEXT);
-            ui.shadow(ui.body, "Score " + r.score, x + width() / 2 - ui.width(ui.body, "Score " + r.score, ts(13)) / 2, y + 56, ts(13), Style.FAINT);
+            int left = (int) Math.ceil(r.timeLeft()), hue = left <= 10 ? Cue.RED : Cue.BLUE;
+            float w = width(), head = ts(24);
+            Cue.slab(ui, x, y, w, height(), hue); Cue.head(ui, x, y, w, head);
+            ui.text(ui.menu, "Range", x + 14, y + ts(4.5f), ts(13), Cue.TEXT);
+            ui.right(ui.body, r.score + " pts", x + w - 12, y + ts(4.5f), ts(13), Cue.MUTED);
+            ui.text(ui.menu, r.hits + "/" + dark.combat.RangeTraining.HITS, x + 14, y + head + ts(6), ts(20), Cue.TEXT);
+            ui.right(ui.menu, left / 60 + ":" + String.format("%02d", left % 60), x + w - 12, y + head + ts(6), ts(20), hue);
         }
     }
 }

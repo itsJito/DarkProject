@@ -75,7 +75,7 @@ final class InventoryPanel extends Fragment {
     @Override public void draw(Ui2D ui, float x, float y) {
         Rpg g = hud.g;
         Player p = g.player;
-        if (hovered != null && (lastHovered == null || hovered.def != lastHovered.def) && hud.now - hoverSoundAt > 0.15) { hud.sound("UI_hover", 0.18f); hoverSoundAt = hud.now; }
+        if (hovered != null && (lastHovered == null || hovered.def != lastHovered.def) && hud.now - hoverSoundAt > 0.15) { hud.sound("list_hover", 0.18f); hoverSoundAt = hud.now; }
         lastHovered = hovered;
         hovered = null;
         // the carried grid as large as the panel's height allows; beside it the name filter, the bags and what just came in.
@@ -174,7 +174,7 @@ final class InventoryPanel extends Fragment {
                 hovered = s;
                 // (0.4.6, gamefixes: items could not be turned) R over an item - pointed at, or pressed and not yet dragged
                 // - turns it where it lies, if there is room for it turned there (or at another corner of its own space)
-                if (hud.rotate && s.footprint().gw != s.footprint().gh) { if (turnInPlace(inv, i)) hud.sound("UIbutton2", 0.25f); else hud.g.chat.warn("There is no room to turn the " + s.def.name.toLowerCase() + " there."); hud.rotate = false; }
+                if (hud.rotate && s.footprint().gw != s.footprint().gh) { if (turnInPlace(inv, i)) hud.sound("UIbutton2", 0.25f); else hud.g.chat.warn("No room to turn"); hud.rotate = false; }
                 ui.border(ix, iy, iw, ih, 1, Style.EDGE_HI);
                 hud.tooltip(hud.describe(s) + hint(src));
                 if (ui.click && !ui.consumed) { ui.consumed = true; pressSource = src; pressGrid = inv; pressSlot = i; pressX = ui.mx; pressY = ui.my; }
@@ -270,7 +270,7 @@ final class InventoryPanel extends Fragment {
             int gi = g.player.grids().indexOf(inv);
             if (hud.win == Hud.Win.CONTAINER) items.add(new Hud.MenuItem("Deposit " + s.def.name, true, null, () -> g.interact.request(g.player, hud.container, "deposit:" + gi + ":" + slot)));
             for (Option op : g.items.options(g.player, inv, slot)) items.add(new Hud.MenuItem(op.label() + " " + s.def.name, op.enabled(), op.reason(), () -> g.items.perform(g.player, inv, slot, op.id())));
-            { String no = g.city.hotbar.refusal(s); items.add(new Hud.MenuItem("Assign to hotbar", no == null, no, () -> { String why = g.city.hotbar.assignFirstFree(s); if (why != null) g.city.notices.critical(why); })); }
+            { String no = g.city.hotbar.refusal(s); items.add(new Hud.MenuItem("Assign to hotbar", no == null, no, () -> { String why = g.city.hotbar.assignFirstFree(s); if (why != null) g.city.notices.refuse(why); })); }
         }
         hud.openMenu(s.def.name, ui.mx, ui.my, items);
     }
@@ -287,7 +287,7 @@ final class InventoryPanel extends Fragment {
         }
         // rearranging within what is carried (or within the open container)
         if (!landing(d, to, c[0], c[1])) { hud.sound("UIbutton2", 0.25f); return; }
-        if (to == d.grid && to.fits(d.stack.footprint(), c[0], c[1], d.turned, d.slot)) { to.move(d.slot, c[0], c[1], d.turned); hud.sound("inventory_moveitem", 0.4f); return; }
+        if (to == d.grid && to.fits(d.stack.footprint(), c[0], c[1], d.turned, d.slot)) { to.move(d.slot, c[0], c[1], d.turned); hud.sound("place_inventory", 0.4f); return; }
         ItemStack taken = d.grid.take(d.slot, d.stack.amount);
         if (taken == null) return;
         if (!to.putAt(taken, Math.max(0, c[0]), Math.max(0, c[1]), d.turned) && !d.grid.add(taken)) g.objects.drop(taken, g.player.x, g.player.y + 0.05f, g.player.z);
@@ -299,7 +299,7 @@ final class InventoryPanel extends Fragment {
         if (d.source != Source.PLAYER) return;
         ItemDef def = d.stack.def;
         Slot to = where == Slot.OFF && ItemActions.offHandable(def) ? Slot.OFF : def.slot;
-        if (to != where) { g.chat.warn("That doesn't go there."); return; }
+        if (to != where) { g.chat.warn("Wrong slot"); return; }
         Result r = g.items.equip(g.player, d.grid, d.slot, where, g.state.newRequestId());
         if (r.rejected() && r.reason() != null) g.chat.warn(r.reason());
         else hud.sound("UI_Trading_ItemSelect", 0.4f);
@@ -327,7 +327,7 @@ final class InventoryPanel extends Fragment {
         nextZones.clear();
         if (!ui.down && drag == null) pressSlot = -1;
         if (drag == null) return;
-        if (hud.rotate) { drag.turned = !drag.turned; hud.sound("UIbutton2", 0.25f); }
+        if (hud.rotate) { drag.turned = !drag.turned; hud.sound("inventory_moveitem", 0.25f); }
         float[] at = hud.spots.get(drag.grid);
         float dcs = at == null ? carriedCs : at[2];
         float iw = drag.fw() * dcs, ih = drag.fh() * dcs;

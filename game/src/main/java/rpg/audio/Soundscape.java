@@ -2,12 +2,9 @@ package rpg.audio;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import rpg.Rpg;
 import rpg.world.Places;
-import rpg.world.WorldMap;
 
 /**
  * (0.4.2, gamefixes: configure the game's audio to each region, situation and context instead of playing them all
@@ -34,13 +31,12 @@ public final class Soundscape {
         data = m;
     }
 
-    /** (0.4.7) A section of the audio data (the weather beds'). */
+    /** A section of the audio data (the weather beds'). */
     public Map<String, Object> section(String key) { return map(data, key); }
 
     /** What the place sounds like: the kinds of ground the ambience knows. */
     public enum Place { TOWN, FARMLAND, WOOD, OPEN, BARREN, COAST, INDOORS, UNDERGROUND }
 
-    public String region() { return region; }
 
     // ------------------------------------------------------------------ the ambience
     /** The place as the ambience hears it. */
@@ -87,11 +83,5 @@ public final class Soundscape {
     }
     @SuppressWarnings("unchecked")
     private static Map<String, Object> map(Map<String, Object> m, String k) { return m.get(k) instanceof Map<?, ?> o ? (Map<String, Object>) o : Map.of(); }
-    private static List<String> strings(Map<String, Object> m, String k) {
-        if (!(m.get(k) instanceof List<?> l)) return List.of();
-        List<String> out = new ArrayList<>();
-        for (Object o : l) out.add(String.valueOf(o));
-        return out;
-    }
     private static float num(Map<String, Object> m, String k, float def) { return m.get(k) instanceof Number n ? n.floatValue() : def; }
 }

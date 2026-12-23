@@ -20,7 +20,7 @@ public final class WaterContacts {
     public WaterContacts(Rpg g){this.g=g;}
     public void update() {
         budget=16;
-        // (0.3.5, gamefixes: water did not answer whoever was in it) bodies are read as the actors they are - a swimmer
+        // bodies are read as the actors they are - a swimmer
         // is posed by its own physics, so its mover reads still - from where they really go, with their own girth;
         // a swimmer leaves a bow wave and a wake, a stroke throws up spray, someone treading water rings the surface
         skip.clear();
@@ -80,7 +80,7 @@ public final class WaterContacts {
                 g.chemistry.disturb(ax,surface,az,Math.max(0.6f,radius*1.5f+energy*0.12f),Math.min(10,strength+energy*0.5f),true);
                 if(g.fx!=null && energy>0.6f)g.fx.splash(ax,surface,az,energy,Math.max(0.15f,radius));
                 if(g.sfx!=null && energy>0.4f)g.sfx.play("splash",ax,surface,az,Math.min(1f,0.25f+energy*0.09f),Math.max(0.7f,1.15f-energy*0.04f-radius*0.2f),18+energy*3);
-                // (0.3.5) the fish there scatter from it
+                // the fish there scatter from it
                 if(g.fishery!=null && energy>0.3f)g.fishery.alarm(ax,az,2.5f+energy*0.8f);
             }
             else {

@@ -9,6 +9,11 @@ uniform vec4 uShelf;              // depth at the land's edge, slope out to sea,
 uniform vec4 uSurf;               // significant wave height (m), the swell's wavenumber, surf strength, period (s)
 float shelfDepth(float d) { return d >= 0.0 ? min(uShelf.x + d * uShelf.y, 400.0) : uShelf.x + d * uShelf.z; }
 vec2 shoreNormal(vec2 p) {
+    if (uCoastalField != 0) {
+        vec2 delta = vec2(2,0);
+        vec2 slope = vec2(seaShore(p+delta)-seaShore(p-delta),seaShore(p+delta.yx)-seaShore(p-delta.yx));
+        return dot(slope,slope) > 1e-6 ? normalize(slope) : vec2(1,0);
+    }
     vec4 e = vec4(uLand.x - p.x, p.x - uLand.z, uLand.y - p.y, p.y - uLand.w);
     float m = max(max(e.x, e.y), max(e.z, e.w));
     return m == e.x ? vec2(-1, 0) : m == e.y ? vec2(1, 0) : m == e.z ? vec2(0, -1) : vec2(0, 1);

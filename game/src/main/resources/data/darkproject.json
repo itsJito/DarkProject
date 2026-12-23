@@ -31,25 +31,8 @@
     "purchaseThreshold": 1000,
     "startPocket": 100,
     "startChecking": 0,
-    "checkingTiers": [
-      [
-        0,
-        25000
-      ],
-      [
-        25000,
-        100000
-      ],
-      [
-        150000,
-        500000
-      ],
-      [
-        750000,
-        2000000
-      ]
-    ],
-    "savingsUnlockChecking": 5000,
+    "checkingFee": 50,
+    "savingsOpening": 500,
     "deathFee": 100,
     "arrestFee": 150
   },
@@ -76,6 +59,8 @@
     "critical": 0.8
   },
   "accounts": [
+    { "id": "biz:jeweler", "label": "Fool's Fortune", "start": 4000 },
+    { "id": "biz:vending", "label": "Paradise Vending", "start": 600 },
     {
       "id": "gov:treasury",
       "label": "Government treasury",
@@ -85,6 +70,11 @@
       "id": "biz:store",
       "label": "General Store",
       "start": 4000
+    },
+    {
+      "id": "biz:bank",
+      "label": "Island Trust",
+      "start": 5000
     },
     {
       "id": "biz:gunstore",
@@ -135,6 +125,21 @@
       "id": "org:mafia",
       "label": "Mafia treasury",
       "start": 12000
+    },
+    {
+      "id": "org:demonios",
+      "label": "Los Demonios treasury",
+      "start": 4000
+    },
+    {
+      "id": "org:yakuza",
+      "label": "Yakuza treasury",
+      "start": 9000
+    },
+    {
+      "id": "org:kinfolk",
+      "label": "Kinfolk Nation treasury",
+      "start": 4000
     },
     {
       "id": "org:union",
@@ -205,6 +210,63 @@
           "cost": 3,
           "qty": 4
         }
+      ]
+    },
+    "jeweler": {
+      "account": "biz:jeweler",
+      "supplier": "biz:supplier",
+      "restockBelow": 1,
+      "restockTo": 2,
+      "stock": [
+        { "sku": "gold_ring", "price": 210, "cost": 120, "qty": 3 },
+        { "sku": "sapphire_ring", "price": 340, "cost": 190, "qty": 2 },
+        { "sku": "ruby_ring", "price": 480, "cost": 270, "qty": 1 },
+        { "sku": "gold_necklace", "price": 290, "cost": 160, "qty": 3 },
+        { "sku": "emerald_necklace", "price": 420, "cost": 240, "qty": 2 },
+        { "sku": "ruby_necklace", "price": 560, "cost": 320, "qty": 1 },
+        { "sku": "gold_amulet", "price": 320, "cost": 180, "qty": 2 },
+        { "sku": "sapphire_amulet", "price": 450, "cost": 250, "qty": 1 },
+        { "sku": "diamond_ring", "price": 1200, "cost": 700, "qty": 1 },
+        { "sku": "diamond_necklace", "price": 1450, "cost": 820, "qty": 1 }
+      ]
+    },
+    "vend_hospital": {
+      "account": "biz:vending",
+      "supplier": "biz:supplier",
+      "restockBelow": 2,
+      "restockTo": 8,
+      "stock": [
+        { "sku": "soda", "price": 3, "cost": 1, "qty": 8 },
+        { "sku": "chips", "price": 3, "cost": 1, "qty": 8 },
+        { "sku": "donut", "price": 3, "cost": 1, "qty": 6 },
+        { "sku": "coffee", "price": 4, "cost": 2, "qty": 6 },
+        { "sku": "sandwich", "price": 8, "cost": 4, "qty": 5 }
+      ]
+    },
+    "vend_union": {
+      "account": "biz:vending",
+      "supplier": "biz:supplier",
+      "restockBelow": 2,
+      "restockTo": 8,
+      "stock": [
+        { "sku": "soda", "price": 3, "cost": 1, "qty": 8 },
+        { "sku": "chips", "price": 3, "cost": 1, "qty": 8 },
+        { "sku": "donut", "price": 3, "cost": 1, "qty": 6 },
+        { "sku": "coffee", "price": 4, "cost": 2, "qty": 6 },
+        { "sku": "sandwich", "price": 8, "cost": 4, "qty": 5 }
+      ]
+    },
+    "vend_police": {
+      "account": "biz:vending",
+      "supplier": "biz:supplier",
+      "restockBelow": 2,
+      "restockTo": 8,
+      "stock": [
+        { "sku": "soda", "price": 3, "cost": 1, "qty": 8 },
+        { "sku": "chips", "price": 3, "cost": 1, "qty": 8 },
+        { "sku": "donut", "price": 3, "cost": 1, "qty": 6 },
+        { "sku": "coffee", "price": 4, "cost": 2, "qty": 6 },
+        { "sku": "sandwich", "price": 8, "cost": 4, "qty": 5 }
       ]
     },
     "diner": {
@@ -428,6 +490,36 @@
           "qty": 20
         },
         {
+          "sku": "smg_ammo",
+          "price": 25,
+          "cost": 12,
+          "qty": 20
+        },
+        {
+          "sku": "small_rifle_ammo",
+          "price": 30,
+          "cost": 15,
+          "qty": 20
+        },
+        {
+          "sku": "tactical_rifle_ammo",
+          "price": 40,
+          "cost": 20,
+          "qty": 20
+        },
+        {
+          "sku": "sniper_rifle_ammo",
+          "price": 50,
+          "cost": 25,
+          "qty": 20
+        },
+        {
+          "sku": "machine_gun_ammo",
+          "price": 45,
+          "cost": 22,
+          "qty": 20
+        },
+        {
           "sku": "att_reddot",
           "price": 250,
           "cost": 150,
@@ -449,6 +541,168 @@
           "sku": "att_laser",
           "price": 300,
           "cost": 180,
+          "qty": 3
+        },
+        {
+          "sku": "att_long_barrel",
+          "price": 350,
+          "cost": 210,
+          "qty": 3
+        },
+        {
+          "sku": "att_short_barrel",
+          "price": 300,
+          "cost": 180,
+          "qty": 3
+        },
+        {
+          "sku": "att_tac_frame",
+          "price": 280,
+          "cost": 168,
+          "qty": 3
+        },
+        {
+          "sku": "att_ported_slide",
+          "price": 320,
+          "cost": 192,
+          "qty": 3
+        },
+        {
+          "sku": "att_light_slide",
+          "price": 260,
+          "cost": 156,
+          "qty": 3
+        },
+        {
+          "sku": "att_flared_magwell",
+          "price": 180,
+          "cost": 108,
+          "qty": 3
+        },
+        {
+          "sku": "att_tac_handguard",
+          "price": 300,
+          "cost": 180,
+          "qty": 3
+        },
+        {
+          "sku": "att_rubber_grip",
+          "price": 120,
+          "cost": 72,
+          "qty": 3
+        },
+        {
+          "sku": "att_ergo_grip",
+          "price": 160,
+          "cost": 96,
+          "qty": 3
+        },
+        {
+          "sku": "att_vertical_grip",
+          "price": 220,
+          "cost": 132,
+          "qty": 3
+        },
+        {
+          "sku": "att_angled_grip",
+          "price": 220,
+          "cost": 132,
+          "qty": 3
+        },
+        {
+          "sku": "att_padded_stock",
+          "price": 240,
+          "cost": 144,
+          "qty": 3
+        },
+        {
+          "sku": "att_folding_stock",
+          "price": 260,
+          "cost": 156,
+          "qty": 3
+        },
+        {
+          "sku": "att_match_irons",
+          "price": 150,
+          "cost": 90,
+          "qty": 3
+        },
+        {
+          "sku": "att_holo",
+          "price": 400,
+          "cost": 240,
+          "qty": 3
+        },
+        {
+          "sku": "att_prism",
+          "price": 520,
+          "cost": 312,
+          "qty": 3
+        },
+        {
+          "sku": "att_hp_scope",
+          "price": 900,
+          "cost": 540,
+          "qty": 3
+        },
+        {
+          "sku": "att_flashlight",
+          "price": 300,
+          "cost": 180,
+          "qty": 3
+        },
+        {
+          "sku": "att_ext_mag",
+          "price": 300,
+          "cost": 180,
+          "qty": 3
+        },
+        {
+          "sku": "att_drum_mag",
+          "price": 650,
+          "cost": 390,
+          "qty": 3
+        },
+        {
+          "sku": "att_tube_ext",
+          "price": 260,
+          "cost": 156,
+          "qty": 3
+        },
+        {
+          "sku": "att_shell_saddle",
+          "price": 140,
+          "cost": 84,
+          "qty": 3
+        },
+        {
+          "sku": "att_compensator",
+          "price": 350,
+          "cost": 210,
+          "qty": 3
+        },
+        {
+          "sku": "att_choke",
+          "price": 450,
+          "cost": 270,
+          "qty": 3
+        },
+        {
+          "sku": "att_comp_trigger",
+          "price": 300,
+          "cost": 180,
+          "qty": 3
+        },
+        {
+          "sku": "att_match_bolt",
+          "price": 380,
+          "cost": 228,
+          "qty": 3
+        },
+        {
+          "sku": "att_heavy_bolt",
+          "price": 420,
+          "cost": 252,
           "qty": 3
         },
         {
@@ -517,6 +771,17 @@
     }
   },
   "issuedGarments": [
+    {"sku": "yakuza_jacket", "name": "Slate suit jacket", "slot": "outer", "index": 1, "color": 21},
+    {"sku": "yakuza_jacket_ink", "name": "Ink-blue suit jacket", "slot": "outer", "index": 1, "color": 9},
+    {"sku": "yakuza_shirt", "name": "Black dress shirt", "slot": "top", "index": 5, "color": 23},
+    {"sku": "demonios_hoodie", "name": "Yellow hoodie", "slot": "top", "index": 16, "color": 2},
+    {"sku": "demonios_tee", "name": "Yellow tee", "slot": "top", "index": 0, "color": 2},
+    {"sku": "demonios_cap", "name": "Yellow cap", "slot": "hat", "index": 1, "color": 2},
+    {"sku": "demonios_bandana", "name": "Yellow bandana", "slot": "mask", "index": 2, "color": 2},
+    {"sku": "kinfolk_hoodie", "name": "Dark purple hoodie", "slot": "top", "index": 16, "color": 28},
+    {"sku": "kinfolk_tee", "name": "Dark purple tee", "slot": "top", "index": 0, "color": 28},
+    {"sku": "kinfolk_cap", "name": "Dark purple cap", "slot": "hat", "index": 1, "color": 28},
+    {"sku": "kinfolk_bandana", "name": "Dark purple bandana", "slot": "mask", "index": 2, "color": 28},
     {"sku": "puerto_police_shirt", "name": "Rockstone Police duty shirt", "slot": "top", "index": 20, "color": 25},
     {"sku": "avista_police_shirt", "name": "Suerte Police duty shirt", "slot": "top", "index": 20, "color": 26},
     {"sku": "palmera_police_shirt", "name": "Ventura Police duty shirt", "slot": "top", "index": 20, "color": 27},
@@ -663,457 +928,62 @@
       "color": 21
     }
   ],
+  "_garments": "What the shop has a model for. Names and prices are in clothing.json.",
   "garments": [
-    {
-      "sku": "pinstripe_jacket_charcoal",
-      "name": "Charcoal pinstripe jacket",
-      "slot": "outer",
-      "index": 1,
-      "color": 23,
-      "price": 380,
-      "qty": 2
-    },
-    {
-      "sku": "pinstripe_trousers_charcoal",
-      "name": "Charcoal pinstripe trousers",
-      "slot": "legs",
-      "index": 20,
-      "color": 23,
-      "price": 190,
-      "qty": 2
-    },
-    {
-      "sku": "pinstripe_jacket_navy",
-      "name": "Navy pinstripe jacket",
-      "slot": "outer",
-      "index": 1,
-      "color": 9,
-      "price": 380,
-      "qty": 2
-    },
-    {
-      "sku": "pinstripe_trousers_navy",
-      "name": "Navy pinstripe trousers",
-      "slot": "legs",
-      "index": 20,
-      "color": 9,
-      "price": 190,
-      "qty": 2
-    },
-    {
-      "sku": "dress_shirt_white",
-      "name": "White dress shirt",
-      "slot": "top",
-      "index": 5,
-      "color": 22,
-      "price": 70,
-      "qty": 3
-    },
-    {
-      "sku": "oxfords_black",
-      "name": "Black oxford shoes",
-      "slot": "shoes",
-      "index": 11,
-      "color": 23,
-      "price": 150,
-      "qty": 2
-    },
-    {
-      "sku": "tee_white",
-      "name": "White tee",
-      "slot": "top",
-      "index": 0,
-      "color": 22,
-      "price": 25,
-      "qty": 4
-    },
-    {
-      "sku": "tee_red",
-      "name": "Red tee",
-      "slot": "top",
-      "index": 0,
-      "color": 0,
-      "price": 25,
-      "qty": 4
-    },
-    {
-      "sku": "hoodie_grey",
-      "name": "Grey hoodie",
-      "slot": "top",
-      "index": 16,
-      "color": 21,
-      "price": 55,
-      "qty": 3
-    },
-    {
-      "sku": "hoodie_black",
-      "name": "Black hoodie",
-      "slot": "top",
-      "index": 16,
-      "color": 23,
-      "price": 55,
-      "qty": 3
-    },
-    {
-      "sku": "shirt_blue",
-      "name": "Blue button shirt",
-      "slot": "top",
-      "index": 5,
-      "color": 8,
-      "price": 45,
-      "qty": 3
-    },
-    {
-      "sku": "polo_green",
-      "name": "Green polo",
-      "slot": "top",
-      "index": 1,
-      "color": 4,
-      "price": 40,
-      "qty": 3
-    },
-    {
-      "sku": "jacket_leather",
-      "name": "Leather jacket",
-      "slot": "top",
-      "index": 8,
-      "color": 16,
-      "price": 320,
-      "qty": 2
-    },
-    {
-      "sku": "coat_camel",
-      "name": "Camel overcoat",
-      "slot": "top",
-      "index": 11,
-      "color": 19,
-      "price": 280,
-      "qty": 2
-    },
-    {
-      "sku": "suit_vest",
-      "name": "Tailored waistcoat",
-      "slot": "top",
-      "index": 9,
-      "color": 23,
-      "price": 1150,
-      "qty": 1
-    },
-    {
-      "sku": "jeans_blue",
-      "name": "Blue jeans",
-      "slot": "legs",
-      "index": 0,
-      "color": 9,
-      "price": 40,
-      "qty": 4
-    },
-    {
-      "sku": "jeans_black",
-      "name": "Black jeans",
-      "slot": "legs",
-      "index": 0,
-      "color": 23,
-      "price": 40,
-      "qty": 4
-    },
-    {
-      "sku": "chinos_tan",
-      "name": "Tan chinos",
-      "slot": "legs",
-      "index": 1,
-      "color": 19,
-      "price": 45,
-      "qty": 3
-    },
-    {
-      "sku": "joggers_grey",
-      "name": "Grey joggers",
-      "slot": "legs",
-      "index": 3,
-      "color": 21,
-      "price": 35,
-      "qty": 3
-    },
-    {
-      "sku": "shorts_navy",
-      "name": "Navy shorts",
-      "slot": "legs",
-      "index": 4,
-      "color": 9,
-      "price": 30,
-      "qty": 3
-    },
-    {
-      "sku": "suit_trousers",
-      "name": "Tailored suit trousers",
-      "slot": "legs",
-      "index": 1,
-      "color": 23,
-      "price": 380,
-      "qty": 1
-    },
-    {
-      "sku": "sneakers_white",
-      "name": "White sneakers",
-      "slot": "shoes",
-      "index": 8,
-      "color": 22,
-      "price": 55,
-      "qty": 4
-    },
-    {
-      "sku": "sneakers_red",
-      "name": "Red sneakers",
-      "slot": "shoes",
-      "index": 8,
-      "color": 0,
-      "price": 60,
-      "qty": 3
-    },
-    {
-      "sku": "boots_brown",
-      "name": "Brown boots",
-      "slot": "shoes",
-      "index": 10,
-      "color": 16,
-      "price": 65,
-      "qty": 3
-    },
-    {
-      "sku": "loafers_black",
-      "name": "Black loafers",
-      "slot": "shoes",
-      "index": 9,
-      "color": 23,
-      "price": 150,
-      "qty": 2
-    },
-    {
-      "sku": "cap_black",
-      "name": "Black cap",
-      "slot": "hat",
-      "index": 1,
-      "color": 23,
-      "price": 25,
-      "qty": 4
-    },
-    {
-      "sku": "balaclava",
-      "name": "Balaclava",
-      "slot": "mask",
-      "index": 1,
-      "color": 23,
-      "price": 18,
-      "qty": 3
-    },
-    {
-      "sku": "bandana",
-      "name": "Bandana",
-      "slot": "mask",
-      "index": 2,
-      "color": 0,
-      "price": 8,
-      "qty": 4
-    },
-    {
-      "sku": "shades",
-      "name": "Sunglasses",
-      "slot": "eyes",
-      "index": 1,
-      "color": 23,
-      "price": 45,
-      "qty": 4
-    },
-    {
-      "sku": "gold_chain",
-      "name": "Gold chain",
-      "slot": "neck",
-      "index": 1,
-      "color": 18,
-      "price": 180,
-      "qty": 2
-    },
-    {
-      "sku": "y2k_candy",
-      "name": "Candy Velour Zip Hoodie",
-      "slot": "top",
-      "index": 23,
-      "color": 13,
-      "price": 60,
-      "qty": 3
-    },
-    {
-      "sku": "y2k_mixtape",
-      "name": "Mixtape Ringer Tee",
-      "slot": "top",
-      "index": 24,
-      "color": 22,
-      "price": 28,
-      "qty": 3
-    },
-    {
-      "sku": "y2k_varsity",
-      "name": "Varsity Tipped Polo",
-      "slot": "top",
-      "index": 25,
-      "color": 4,
-      "price": 38,
-      "qty": 3
-    },
-    {
-      "sku": "y2k_overtime",
-      "name": "Overtime 07 Jersey",
-      "slot": "top",
-      "index": 26,
-      "color": 0,
-      "price": 45,
-      "qty": 3
-    },
-    {
-      "sku": "y2k_static",
-      "name": "Static Stripe Henley",
-      "slot": "top",
-      "index": 27,
-      "color": 23,
-      "price": 36,
-      "qty": 3
-    },
-    {
-      "sku": "y2k_backstage",
-      "name": "Backstage Layered Tee",
-      "slot": "top",
-      "index": 28,
-      "color": 9,
-      "price": 34,
-      "qty": 3
-    },
-    {
-      "sku": "y2k_sunburst",
-      "name": "Sunburst Baby Tee",
-      "slot": "top",
-      "index": 29,
-      "color": 11,
-      "price": 25,
-      "qty": 3
-    },
-    {
-      "sku": "y2k_boardwalk",
-      "name": "Boardwalk Plaid Shirt",
-      "slot": "top",
-      "index": 30,
-      "color": 6,
-      "price": 42,
-      "qty": 3
-    },
-    {
-      "sku": "y2k_candy_pants",
-      "name": "Candy Velour Track Pants",
-      "slot": "legs",
-      "index": 22,
-      "color": 13,
-      "price": 48,
-      "qty": 3
-    },
-    {
-      "sku": "y2k_afterparty",
-      "name": "Afterparty Bootcut Jeans",
-      "slot": "legs",
-      "index": 23,
-      "color": 9,
-      "price": 54,
-      "qty": 3
-    },
-    {
-      "sku": "y2k_freight",
-      "name": "Freight Cargo Shorts",
-      "slot": "legs",
-      "index": 24,
-      "color": 5,
-      "price": 39,
-      "qty": 3
-    },
-    {
-      "sku": "y2k_halfpipe",
-      "name": "Halfpipe Baggy Jeans",
-      "slot": "legs",
-      "index": 25,
-      "color": 8,
-      "price": 52,
-      "qty": 3
-    },
-    {
-      "sku": "y2k_feedback",
-      "name": "Feedback Skinny Jeans",
-      "slot": "legs",
-      "index": 26,
-      "color": 23,
-      "price": 46,
-      "qty": 3
-    },
-    {
-      "sku": "y2k_tour",
-      "name": "Tour Distressed Jeans",
-      "slot": "legs",
-      "index": 27,
-      "color": 8,
-      "price": 55,
-      "qty": 3
-    },
-    {
-      "sku": "y2k_seaside",
-      "name": "Seaside Cuffed Capris",
-      "slot": "legs",
-      "index": 28,
-      "color": 20,
-      "price": 35,
-      "qty": 3
-    },
-    {
-      "sku": "y2k_lodge",
-      "name": "Lodge Fleece Boots",
-      "slot": "shoes",
-      "index": 20,
-      "color": 19,
-      "price": 65,
-      "qty": 3
-    },
-    {
-      "sku": "y2k_court",
-      "name": "Court Two-Tone High-Tops",
-      "slot": "shoes",
-      "index": 21,
-      "color": 22,
-      "price": 58,
-      "qty": 3
-    },
-    {
-      "sku": "y2k_checker",
-      "name": "Checker Slip-Ons",
-      "slot": "shoes",
-      "index": 22,
-      "color": 23,
-      "price": 34,
-      "qty": 3
-    },
-    {
-      "sku": "y2k_kickflip",
-      "name": "Kickflip Skate Shoes",
-      "slot": "shoes",
-      "index": 23,
-      "color": 21,
-      "price": 49,
-      "qty": 3
-    },
-    {
-      "sku": "y2k_replay",
-      "name": "Replay Canvas Sneakers",
-      "slot": "shoes",
-      "index": 24,
-      "color": 0,
-      "price": 38,
-      "qty": 3
-    }
+    { "sku": "worn_tee_white", "id": 10001, "slot": "top", "index": 31, "color": 22, "qty": 5 },
+    { "sku": "worn_tee_orange", "id": 10002, "slot": "top", "index": 31, "color": 1, "qty": 5 },
+    { "sku": "worn_track_shorts", "id": 20001, "slot": "legs", "index": 29, "color": 21, "qty": 5 },
+    { "sku": "worn_runners", "id": 30001, "slot": "shoes", "index": 25, "color": 22, "qty": 5 },
+    { "sku": "pinstripe_jacket_charcoal", "id": 10051, "slot": "outer", "index": 1, "color": 23, "qty": 5 },
+    { "sku": "pinstripe_trousers_charcoal", "id": 20043, "slot": "legs", "index": 20, "color": 23, "qty": 5 },
+    { "sku": "pinstripe_jacket_navy", "id": 10052, "slot": "outer", "index": 1, "color": 9, "qty": 5 },
+    { "sku": "pinstripe_trousers_navy", "id": 20044, "slot": "legs", "index": 20, "color": 9, "qty": 5 },
+    { "sku": "dress_shirt_white", "id": 10047, "slot": "top", "index": 5, "color": 22, "qty": 5 },
+    { "sku": "oxfords_black", "id": 30040, "slot": "shoes", "index": 11, "color": 23, "qty": 5 },
+    { "sku": "tee_white", "id": 10035, "slot": "top", "index": 0, "color": 22, "qty": 5 },
+    { "sku": "tee_red", "id": 10033, "slot": "top", "index": 0, "color": 0, "qty": 5 },
+    { "sku": "hoodie_grey", "id": 10045, "slot": "top", "index": 16, "color": 21, "qty": 5 },
+    { "sku": "hoodie_black", "id": 10044, "slot": "top", "index": 16, "color": 23, "qty": 5 },
+    { "sku": "shirt_blue", "id": 10042, "slot": "top", "index": 5, "color": 8, "qty": 5 },
+    { "sku": "polo_green", "id": 10040, "slot": "top", "index": 1, "color": 4, "qty": 5 },
+    { "sku": "jacket_leather", "id": 10049, "slot": "top", "index": 8, "color": 16, "qty": 5 },
+    { "sku": "coat_camel", "id": 10048, "slot": "top", "index": 11, "color": 19, "qty": 5 },
+    { "sku": "suit_vest", "id": 10050, "slot": "top", "index": 9, "color": 23, "qty": 5 },
+    { "sku": "jeans_blue", "id": 20036, "slot": "legs", "index": 0, "color": 9, "qty": 5 },
+    { "sku": "jeans_black", "id": 20035, "slot": "legs", "index": 0, "color": 23, "qty": 5 },
+    { "sku": "chinos_tan", "id": 20037, "slot": "legs", "index": 1, "color": 19, "qty": 5 },
+    { "sku": "joggers_grey", "id": 20032, "slot": "legs", "index": 3, "color": 21, "qty": 5 },
+    { "sku": "shorts_navy", "id": 20031, "slot": "legs", "index": 4, "color": 9, "qty": 5 },
+    { "sku": "suit_trousers", "id": 20045, "slot": "legs", "index": 1, "color": 23, "qty": 5 },
+    { "sku": "sneakers_white", "id": 30034, "slot": "shoes", "index": 8, "color": 22, "qty": 5 },
+    { "sku": "sneakers_red", "id": 30036, "slot": "shoes", "index": 8, "color": 0, "qty": 5 },
+    { "sku": "boots_brown", "id": 30037, "slot": "shoes", "index": 10, "color": 16, "qty": 5 },
+    { "sku": "loafers_black", "id": 30039, "slot": "shoes", "index": 9, "color": 23, "qty": 5 },
+    { "sku": "cap_black", "id": 40014, "slot": "hat", "index": 1, "color": 23, "qty": 5 },
+    { "sku": "balaclava", "id": 50004, "slot": "mask", "index": 1, "color": 23, "qty": 5 },
+    { "sku": "bandana", "id": 50003, "slot": "mask", "index": 2, "color": 0, "qty": 5 },
+    { "sku": "shades", "id": 60010, "slot": "eyes", "index": 1, "color": 23, "qty": 5 },
+    { "sku": "gold_chain", "id": 70007, "slot": "neck", "index": 1, "color": 18, "qty": 5 },
+    { "sku": "y2k_candy", "id": 10046, "slot": "top", "index": 23, "color": 13, "qty": 5 },
+    { "sku": "y2k_mixtape", "id": 10036, "slot": "top", "index": 24, "color": 22, "qty": 5 },
+    { "sku": "y2k_varsity", "id": 10039, "slot": "top", "index": 25, "color": 4, "qty": 5 },
+    { "sku": "y2k_overtime", "id": 10043, "slot": "top", "index": 26, "color": 0, "qty": 5 },
+    { "sku": "y2k_static", "id": 10038, "slot": "top", "index": 27, "color": 23, "qty": 5 },
+    { "sku": "y2k_backstage", "id": 10037, "slot": "top", "index": 28, "color": 9, "qty": 5 },
+    { "sku": "y2k_sunburst", "id": 10034, "slot": "top", "index": 29, "color": 11, "qty": 5 },
+    { "sku": "y2k_boardwalk", "id": 10041, "slot": "top", "index": 30, "color": 6, "qty": 5 },
+    { "sku": "y2k_candy_pants", "id": 20039, "slot": "legs", "index": 22, "color": 13, "qty": 5 },
+    { "sku": "y2k_afterparty", "id": 20041, "slot": "legs", "index": 23, "color": 9, "qty": 5 },
+    { "sku": "y2k_freight", "id": 20034, "slot": "legs", "index": 24, "color": 5, "qty": 5 },
+    { "sku": "y2k_halfpipe", "id": 20040, "slot": "legs", "index": 25, "color": 8, "qty": 5 },
+    { "sku": "y2k_feedback", "id": 20038, "slot": "legs", "index": 26, "color": 23, "qty": 5 },
+    { "sku": "y2k_tour", "id": 20042, "slot": "legs", "index": 27, "color": 8, "qty": 5 },
+    { "sku": "y2k_seaside", "id": 20033, "slot": "legs", "index": 28, "color": 20, "qty": 5 },
+    { "sku": "y2k_lodge", "id": 30038, "slot": "shoes", "index": 20, "color": 19, "qty": 5 },
+    { "sku": "y2k_court", "id": 30035, "slot": "shoes", "index": 21, "color": 22, "qty": 5 },
+    { "sku": "y2k_checker", "id": 30031, "slot": "shoes", "index": 22, "color": 23, "qty": 5 },
+    { "sku": "y2k_kickflip", "id": 30033, "slot": "shoes", "index": 23, "color": 21, "qty": 5 },
+    { "sku": "y2k_replay", "id": 30032, "slot": "shoes", "index": 24, "color": 0, "qty": 5 }
   ],
   "starterGarments": {
     "tops": [
@@ -1263,9 +1133,9 @@
   },
   "property": {
     "rentPerCycle": 180,
-    "cycleDays": 3,
+    "cycleDays": 7,
     "graceDays": 1,
-    "leasePerCycle": 600,
+    "leasePerCycle": 700,
     "units": [
       "unit_a",
       "unit_b",
@@ -1281,6 +1151,7 @@
     },
     "_rents": "Units let on their own terms: the top-floor studio, Apartment 3A, is $100 a week.",
     "rents": {
+      "unit_d": { "rent": 300, "cycleDays": 7 },
       "unit_e": { "rent": 100, "cycleDays": 7 }
     },
     "billCycleDays": 7,
@@ -1288,11 +1159,11 @@
     "billComponents": ["Electricity", "Water", "Waste", "Routine upkeep", "Property service charge"],
     "billPayees": ["biz:utility", "biz:utility", "gov:treasury", "biz:landlord", "gov:treasury"],
     "lotClasses": {
-      "small_dwelling": [19, 12, 7, 35, 9],
-      "standard_residence": [28, 19, 12, 70, 11],
-      "large_residence": [58, 35, 23, 140, 36],
-      "standard_commercial": [82, 47, 23, 233, 35],
-      "large_commercial": [163, 82, 47, 373, 82]
+      "small_dwelling": [10, 7, 4, 19, 5],
+      "standard_residence": [18, 12, 7, 40, 8],
+      "large_residence": [36, 22, 12, 85, 20],
+      "standard_commercial": [42, 24, 14, 120, 20],
+      "large_commercial": [80, 45, 25, 210, 40]
     }
   },
   "pay": {
@@ -1333,17 +1204,23 @@
         "fine": 0,
         "custody": 10,
         "label": "intentional lethal attack",
-        "tier": 4
+        "tier": 2
+      },
+      "CONTRACT": {
+        "fine": 750,
+        "custody": 5,
+        "label": "arranging a killing",
+        "tier": 2
       },
       "VANDALISM": {
-        "fine": 100,
+        "fine": 150,
         "custody": 0,
         "label": "criminal damage"
       },
       "OBSTRUCTION": {
-        "fine": 0,
-        "custody": 1,
-        "tier": 2,
+        "fine": 200,
+        "custody": 3,
+        "tier": 1,
         "label": "obstructing a crime scene"
       },
       "FINE_DEFAULT": {
@@ -1353,14 +1230,15 @@
         "label": "refusing to pay an outstanding fine"
       },
       "TRESPASS": {
-        "fine": 60,
+        "fine": 100,
         "custody": 0,
         "label": "trespass"
       },
       "LOCKPICKING": {
-        "fine": 100,
-        "custody": 0,
-        "label": "breaking and entering"
+        "fine": 400,
+        "custody": 3,
+        "tier": 2,
+        "label": "burglary"
       },
       "ESCAPE": {
         "fine": 0,
@@ -1385,15 +1263,27 @@
         "label": "dealing contraband"
       },
       "BRANDISHING": {
-        "fine": 120,
+        "fine": 300,
         "custody": 0,
         "label": "brandishing a firearm"
       },
       "ARMED_ASSAULT": {
-        "fine": 0,
-        "custody": 10,
+        "fine": 750,
+        "custody": 6,
         "label": "armed assault",
-        "tier": 4
+        "tier": 2
+      },
+      "GUNFIRE": {
+        "fine": 250,
+        "custody": 0,
+        "label": "firing a gun in public",
+        "tier": 1
+      },
+      "EXPLOSION": {
+        "fine": 900,
+        "custody": 6,
+        "label": "setting off an explosive",
+        "tier": 2
       },
       "SERIOUS_VIOLENCE": {
         "fine": 0,
@@ -1402,7 +1292,7 @@
         "tier": 3
       },
       "ROBBERY": {
-        "fine": 600,
+        "fine": 900,
         "custody": 6,
         "label": "robbery",
         "tier": 2
@@ -1419,7 +1309,19 @@
     "laborCredit": 120,
     "jailClock": 48
   },
+  "fightStyles": {
+    "_about": "How each kind of person fights with a gun. spread: aim (1 = as the gun is, lower is tighter). cover: how readily they take cover under fire (0-1). flank: how willing they are to go round the side when the squad calls it (0-1). flee: how early they break off and run, from their own wounds and from losing their crew (0 never, 1 at the first scratch). suppress: how readily they hold and fire so others can move (0-1).",
+    "swat":     {"spread": 0.70, "cover": 0.95, "flank": 0.85, "flee": 0.05, "suppress": 0.90},
+    "military": {"spread": 0.75, "cover": 0.90, "flank": 0.90, "flee": 0.05, "suppress": 0.95},
+    "patrol":   {"spread": 0.90, "cover": 0.90, "flank": 0.45, "flee": 0.15, "suppress": 0.60},
+    "family":   {"spread": 1.15, "cover": 0.60, "flank": 0.65, "flee": 0.35, "suppress": 0.40},
+    "gang":     {"spread": 1.25, "cover": 0.55, "flank": 0.45, "flee": 0.45, "suppress": 0.35},
+    "yakuza":   {"spread": 0.95, "cover": 0.80, "flank": 0.75, "flee": 0.15, "suppress": 0.30},
+    "street":   {"spread": 1.35, "cover": 0.40, "flank": 0.30, "flee": 0.60, "suppress": 0.20},
+    "citizen":  {"spread": 1.60, "cover": 0.80, "flank": 0.05, "flee": 0.90, "suppress": 0.05}
+  },
   "enforcement": {
+    "ladder": {"_doc": "How many dead is several and how many is many, and how many dead police is several. Five and six each take something new that would have been worth four by itself, done after the last level was reached.", "several": 3, "many": 5, "police": 3},
     "_doc": "GDD 6.1 (fictional, data-driven): identification thresholds on combined independent-source confidence, contact range (blocks), search budget (active seconds), Heat decay, rosters and entry points (6.6), recognition thresholds with hysteresis and channel weights. Security cameras, recorders and alarms are the \"security\" section (GDD 2.5.4).",
     "personOfInterest": 0.2,
     "suspected": 0.45,
@@ -1504,7 +1406,9 @@
       "MURDER",
       "TRESPASS",
       "LOCKPICKING",
-      "BRANDISHING"
+      "BRANDISHING",
+      "GUNFIRE",
+      "EXPLOSION"
     ],
     "buildings": [
       {
@@ -1608,6 +1512,16 @@
           "stock"
         ],
         "recorder": "desk"
+      },
+      {
+        "place": "jeweler",
+        "alarm": true,
+        "cctv": true,
+        "level": "high",
+        "watch": [
+          "customer"
+        ],
+        "recorder": "clerk"
       }
     ]
   },
@@ -1838,7 +1752,7 @@
       "key": "sergeant",
       "name": "Ellen Park",
       "female": true,
-      "npc": "LAWMAN",
+      "npc": "OFFICER",
       "role": "LAW_ENFORCEMENT",
       "rank": 4,
       "title": "Police Chief",
@@ -1919,7 +1833,7 @@
       "key": "medic",
       "name": "Nadia Okafor",
       "female": true,
-      "npc": "HEALER",
+      "npc": "MEDIC",
       "role": "MEDICAL_RESPONDER",
       "rank": 2,
       "title": "Lead medic",
@@ -1934,7 +1848,7 @@
       "key": "gangLeader",
       "name": "Dee Brooks",
       "female": false,
-      "npc": "VILLAGER",
+      "npc": "CITIZEN",
       "role": "INDEPENDENT_CRIMINAL",
       "rank": 1,
       "title": "Street hustler",
@@ -1949,7 +1863,7 @@
       "key": "gangMember",
       "name": "Tasha Reed",
       "female": true,
-      "npc": "VILLAGER",
+      "npc": "CITIZEN",
       "role": "INDEPENDENT_CRIMINAL",
       "rank": 0,
       "title": "Street dealer",
@@ -1985,7 +1899,7 @@
       "key": "mafiaMember",
       "name": "Sal Russo",
       "female": false,
-      "npc": "VILLAGER",
+      "npc": "CITIZEN",
       "role": "MAFIA",
       "rank": 1,
       "title": "Maître d'",
@@ -2069,7 +1983,7 @@
       "pet": "DOG",
       "name": "Omar Haddad",
       "female": false,
-      "npc": "VILLAGER",
+      "npc": "CITIZEN",
       "role": "CIVILIAN",
       "rank": 0,
       "title": "Resident",
@@ -2085,7 +1999,7 @@
       "pet": "CAT",
       "name": "Grace Bell",
       "female": true,
-      "npc": "VILLAGER",
+      "npc": "CITIZEN",
       "role": "CIVILIAN",
       "rank": 0,
       "title": "Retiree",
@@ -2100,7 +2014,7 @@
       "key": "theo",
       "name": "Theo Grant",
       "female": false,
-      "npc": "VILLAGER",
+      "npc": "CITIZEN",
       "role": "CIVILIAN",
       "rank": 0,
       "title": "Construction Worker",
@@ -2116,7 +2030,7 @@
       "key": "lena",
       "name": "Lena Novak",
       "female": true,
-      "npc": "VILLAGER",
+      "npc": "CITIZEN",
       "role": "CIVILIAN",
       "rank": 0,
       "title": "Resident",
@@ -2147,7 +2061,7 @@
       "key": "unionSteward",
       "name": "Mika Sato",
       "female": true,
-      "npc": "VILLAGER",
+      "npc": "CITIZEN",
       "role": "UNION",
       "rank": 1,
       "title": "Shop Steward",
@@ -2390,7 +2304,7 @@
       "key": "mafiaSoldier",
       "name": "Nico Romano",
       "female": false,
-      "npc": "VILLAGER",
+      "npc": "CITIZEN",
       "role": "MAFIA",
       "rank": 1,
       "title": "Doorman",
@@ -2405,7 +2319,7 @@
       "key": "mafiaSoldier2",
       "name": "Frank Esposito",
       "female": false,
-      "npc": "VILLAGER",
+      "npc": "CITIZEN",
       "role": "MAFIA",
       "rank": 1,
       "title": "Bartender",
@@ -2420,7 +2334,7 @@
       "key": "mafiaAssociate",
       "name": "Joey Marino",
       "female": false,
-      "npc": "VILLAGER",
+      "npc": "CITIZEN",
       "role": "MAFIA",
       "rank": 0,
       "title": "Waiter",
@@ -2450,7 +2364,7 @@
       "key": "mafiaAssociate3",
       "name": "Lucia Ricci",
       "female": true,
-      "npc": "VILLAGER",
+      "npc": "CITIZEN",
       "role": "MAFIA",
       "rank": 0,
       "title": "Card dealer",
@@ -2567,7 +2481,7 @@
       "key": "inez",
       "name": "Inez Vega",
       "female": true,
-      "npc": "VILLAGER",
+      "npc": "CITIZEN",
       "role": "CIVILIAN",
       "rank": 0,
       "title": "Street Photographer",
@@ -2577,7 +2491,262 @@
       "checking": 350,
       "trait": "nosy",
       "ambition": "photograph every neighbourhood"
-    }
+    },
+    {
+      "key": "demoniosPalabrero",
+      "name": "Mateo Vargas",
+      "female": false,
+      "npc": "CITIZEN",
+      "role": "DEMONIOS",
+      "rank": 2,
+      "title": "Demonios palabrero",
+      "post": "park_6_1:gather",
+      "schedule": "late",
+      "pocket": 500,
+      "checking": 1000,
+      "trait": "proud",
+      "ambition": "run the whole county one day",
+      "wear": [
+        "demonios_hoodie",
+        "jeans_black",
+        "sneakers_white",
+        "gold_chain"
+      ]
+    },
+    {
+      "key": "demoniosHomeboy",
+      "name": "Héctor Salazar",
+      "female": false,
+      "npc": "CITIZEN",
+      "role": "DEMONIOS",
+      "rank": 1,
+      "title": "Demonios homeboy",
+      "post": "park_6_1:walk0",
+      "schedule": "late",
+      "pocket": 180,
+      "checking": 360,
+      "trait": "restless",
+      "ambition": "get his cousin out of prison",
+      "wear": [
+        "demonios_tee",
+        "jeans_black",
+        "boots_brown",
+        "demonios_cap"
+      ]
+    },
+    {
+      "key": "demoniosHomeboy2",
+      "name": "Marisol Rivera",
+      "female": true,
+      "npc": "CITIZEN",
+      "role": "DEMONIOS",
+      "rank": 1,
+      "title": "Demonios homegirl",
+      "post": "park_6_1:walk1",
+      "schedule": "late",
+      "pocket": 220,
+      "checking": 440,
+      "trait": "cheerful",
+      "ambition": "open a music bar",
+      "wear": [
+        "demonios_tee",
+        "jeans_blue",
+        "sneakers_white"
+      ]
+    },
+    {
+      "key": "demoniosChequeo",
+      "name": "Emiliano Cruz",
+      "female": false,
+      "npc": "CITIZEN",
+      "role": "DEMONIOS",
+      "rank": 0,
+      "title": "Demonios chequeo",
+      "post": "park_6_1:walk2",
+      "schedule": "late",
+      "pocket": 60,
+      "checking": 120,
+      "trait": "eager",
+      "ambition": "get jumped in",
+      "wear": [
+        "demonios_hoodie",
+        "joggers_grey",
+        "sneakers_white",
+        "demonios_cap"
+      ]
+    },
+    {
+      "key": "demoniosChequeo2",
+      "name": "Andrés Navarro",
+      "female": false,
+      "npc": "CITIZEN",
+      "role": "DEMONIOS",
+      "rank": 0,
+      "title": "Demonios chequeo",
+      "post": "park_6_1:gather",
+      "schedule": "late",
+      "pocket": 70,
+      "checking": 140,
+      "trait": "quiet",
+      "ambition": "keep his little brother out of it",
+      "wear": [
+        "demonios_tee",
+        "jeans_black",
+        "sneakers_white"
+      ]
+    },
+    {
+      "key": "kinfolkShotcaller",
+      "name": "Darius Mitchell",
+      "female": false,
+      "npc": "CITIZEN",
+      "role": "KINFOLK",
+      "rank": 2,
+      "title": "Kinfolk shotcaller",
+      "post": "court:view",
+      "schedule": "late",
+      "pocket": 520,
+      "checking": 1040,
+      "trait": "patient",
+      "ambition": "buy back the block",
+      "wear": [
+        "kinfolk_hoodie",
+        "jeans_black",
+        "sneakers_white",
+        "gold_chain"
+      ]
+    },
+    {
+      "key": "kinfolkYg",
+      "name": "Terrence Brooks",
+      "female": false,
+      "npc": "CITIZEN",
+      "role": "KINFOLK",
+      "rank": 1,
+      "title": "Kinfolk YG",
+      "post": "court:chat0",
+      "schedule": "late",
+      "pocket": 190,
+      "checking": 380,
+      "trait": "proud",
+      "ambition": "keep the court open",
+      "wear": [
+        "kinfolk_tee",
+        "jeans_black",
+        "boots_brown",
+        "kinfolk_cap"
+      ]
+    },
+    {
+      "key": "kinfolkYg2",
+      "name": "Imani Carter",
+      "female": true,
+      "npc": "CITIZEN",
+      "role": "KINFOLK",
+      "rank": 1,
+      "title": "Kinfolk YG",
+      "post": "court:chat1",
+      "schedule": "late",
+      "pocket": 210,
+      "checking": 420,
+      "trait": "talkative",
+      "ambition": "run the cookouts",
+      "wear": [
+        "kinfolk_hoodie",
+        "jeans_blue",
+        "sneakers_white"
+      ]
+    },
+    {
+      "key": "kinfolkBg",
+      "name": "Jalen Wright",
+      "female": false,
+      "npc": "CITIZEN",
+      "role": "KINFOLK",
+      "rank": 0,
+      "title": "Kinfolk BG",
+      "post": "court:focus",
+      "schedule": "late",
+      "pocket": 55,
+      "checking": 110,
+      "trait": "restless",
+      "ambition": "go pro, or go paid",
+      "wear": [
+        "kinfolk_tee",
+        "joggers_grey",
+        "sneakers_white",
+        "kinfolk_cap"
+      ]
+    },
+    {
+      "key": "kinfolkBg2",
+      "name": "Quincy Harris",
+      "female": false,
+      "npc": "CITIZEN",
+      "role": "KINFOLK",
+      "rank": 0,
+      "title": "Kinfolk BG",
+      "post": "court:pause",
+      "schedule": "late",
+      "pocket": 80,
+      "checking": 160,
+      "trait": "calm",
+      "ambition": "pay for night school",
+      "wear": [
+        "kinfolk_hoodie",
+        "jeans_black",
+        "sneakers_white"
+      ]
+    },
+    {
+      "key": "teller",
+      "name": "Walter Nash",
+      "female": false,
+      "npc": "MERCHANT",
+      "role": "SERVICE_WORKER",
+      "rank": 1,
+      "title": "Bank teller",
+      "post": "bank:teller",
+      "schedule": "bank",
+      "pocket": 90,
+      "checking": 1600,
+      "trait": "patient",
+      "ambition": "a till that balances first time"
+    },
+    {
+      "key": "jeweler",
+      "name": "Inez Calder",
+      "female": true,
+      "npc": "MERCHANT",
+      "role": "SERVICE_WORKER",
+      "rank": 1,
+      "title": "Jeweler",
+      "post": "jeweler:clerk",
+      "schedule": "shop",
+      "pocket": 120,
+      "checking": 2100,
+      "trait": "sharp",
+      "ambition": "one honest customer a week"
+    },
+    {"key": "yakuzaLieutenant", "name": "Hiroshi Takahashi", "female": false, "npc": "CITIZEN", "role": "YAKUZA", "rank": 2, "title": "Yakuza lieutenant", "post": "compound_yakuza:p0", "schedule": "late", "pocket": 600, "checking": 1800, "trait": "disciplined", "ambition": "answer to nobody but the Oyabun", "wear": ["dress_shirt_white", "yakuza_jacket_ink", "pinstripe_trousers_navy", "oxfords_black"]},
+    {"key": "yakuzaMember", "name": "Kenji Mori", "female": false, "npc": "CITIZEN", "role": "YAKUZA", "rank": 1, "title": "Yakuza member", "post": "compound_yakuza:p1", "schedule": "late", "pocket": 260, "checking": 700, "trait": "calm", "ambition": "a floor of his own to run", "wear": ["yakuza_shirt", "yakuza_jacket", "suit_trousers", "oxfords_black"]},
+    {"key": "yakuzaMember2", "name": "Sayaka Inoue", "female": true, "npc": "CITIZEN", "role": "YAKUZA", "rank": 1, "title": "Yakuza member", "post": "compound_yakuza:p2", "schedule": "construction", "pocket": 260, "checking": 900, "trait": "careful", "ambition": "the cleanest books in the city", "wear": ["yakuza_shirt", "suit_trousers", "loafers_black", "shades"]},
+    {"key": "yakuzaAssociate", "name": "Ryo Shimizu", "female": false, "npc": "CITIZEN", "role": "YAKUZA", "rank": 0, "title": "Yakuza associate", "post": "compound_yakuza:p3", "schedule": "construction", "pocket": 120, "checking": 300, "trait": "hardworking", "ambition": "be asked to sit down at the table", "wear": ["suit_vest", "suit_trousers", "oxfords_black"]},
+    {"key": "yakuzaAssociate2", "name": "Mei Kobayashi", "female": true, "npc": "CITIZEN", "role": "YAKUZA", "rank": 0, "title": "Yakuza associate", "post": "compound_yakuza:p4", "schedule": "late", "pocket": 120, "checking": 320, "trait": "patient", "ambition": "buy her mother a house", "wear": ["yakuza_shirt", "yakuza_jacket_ink", "pinstripe_trousers_navy", "loafers_black"]},
+    {"key": "yakuzaAssociate3", "name": "Daichi Abe", "female": false, "npc": "CITIZEN", "role": "YAKUZA", "rank": 0, "title": "Yakuza associate", "post": "compound_yakuza:p5", "schedule": "street", "pocket": 120, "checking": 260, "trait": "quiet", "ambition": "pay back what he owes", "wear": ["yakuza_shirt", "yakuza_jacket", "suit_trousers", "loafers_black", "shades"]},
+    {"key": "demoniosWarehouse", "name": "Rafael Mendoza", "female": false, "npc": "CITIZEN", "role": "DEMONIOS", "rank": 1, "title": "Demonios homeboy", "post": "compound_demonios:p0", "schedule": "late", "pocket": 150, "checking": 280, "trait": "stern", "ambition": "never lose a single box", "wear": ["demonios_hoodie", "jeans_black", "sneakers_white"]},
+    {"key": "demoniosWarehouse2", "name": "Natalia Cruz", "female": true, "npc": "CITIZEN", "role": "DEMONIOS", "rank": 1, "title": "Demonios homegirl", "post": "compound_demonios:p1", "schedule": "construction", "pocket": 150, "checking": 280, "trait": "sharp", "ambition": "get the count right every night", "wear": ["demonios_tee", "jeans_blue", "boots_brown", "demonios_cap"]},
+    {"key": "demoniosWarehouse3", "name": "Julio Navarro", "female": false, "npc": "CITIZEN", "role": "DEMONIOS", "rank": 0, "title": "Demonios chequeo", "post": "compound_demonios:p2", "schedule": "construction", "pocket": 150, "checking": 280, "trait": "restless", "ambition": "get jumped up to homeboy", "wear": ["demonios_tee", "joggers_grey", "sneakers_white", "gold_chain"]},
+    {"key": "demoniosWarehouse4", "name": "Santiago Medina", "female": false, "npc": "CITIZEN", "role": "DEMONIOS", "rank": 0, "title": "Demonios chequeo", "post": "compound_demonios:p3", "schedule": "street", "pocket": 150, "checking": 280, "trait": "loyal", "ambition": "make the palabrero proud", "wear": ["demonios_hoodie", "jeans_black", "boots_brown"]},
+    {"key": "kinfolkClub", "name": "Terrence Walker", "female": false, "npc": "CITIZEN", "role": "KINFOLK", "rank": 1, "title": "Kinfolk YG", "post": "compound_kinfolk:p0", "schedule": "late", "pocket": 150, "checking": 280, "trait": "easygoing", "ambition": "keep the peace between the sets", "wear": ["kinfolk_hoodie", "jeans_black", "sneakers_white"]},
+    {"key": "kinfolkClub2", "name": "Simone Carter", "female": true, "npc": "CITIZEN", "role": "KINFOLK", "rank": 1, "title": "Kinfolk YG", "post": "compound_kinfolk:p1", "schedule": "late", "pocket": 150, "checking": 280, "trait": "warm", "ambition": "a cookout every single Sunday", "wear": ["kinfolk_tee", "jeans_blue", "boots_brown", "kinfolk_cap"]},
+    {"key": "kinfolkClub3", "name": "Quincy Lewis", "female": false, "npc": "CITIZEN", "role": "KINFOLK", "rank": 0, "title": "Kinfolk BG", "post": "compound_kinfolk:p2", "schedule": "construction", "pocket": 150, "checking": 280, "trait": "loyal", "ambition": "earn a seat at the table", "wear": ["kinfolk_tee", "joggers_grey", "sneakers_white", "gold_chain"]},
+    {"key": "kinfolkClub4", "name": "Jada Robinson", "female": true, "npc": "CITIZEN", "role": "KINFOLK", "rank": 0, "title": "Kinfolk BG", "post": "compound_kinfolk:p3", "schedule": "street", "pocket": 150, "checking": 280, "trait": "proud", "ambition": "put her little brother through college", "wear": ["kinfolk_hoodie", "jeans_black", "boots_brown"]},
+    {"key": "kinfolkClub5", "name": "Andre Jefferson", "female": false, "npc": "CITIZEN", "role": "KINFOLK", "rank": 1, "title": "Kinfolk YG", "post": "compound_kinfolk:p4", "schedule": "late", "pocket": 150, "checking": 280, "trait": "stern", "ambition": "keep the door and keep it quiet", "wear": ["kinfolk_hoodie", "jeans_black", "boots_brown", "kinfolk_cap"]},
+    {"key": "kinfolkClub6", "name": "Keisha Coleman", "female": true, "npc": "CITIZEN", "role": "KINFOLK", "rank": 1, "title": "Kinfolk YG", "post": "compound_kinfolk:p5", "schedule": "late", "pocket": 150, "checking": 280, "trait": "sharp", "ambition": "own the bar, not just run it", "wear": ["kinfolk_tee", "jeans_black", "sneakers_white"]},
+    {"key": "kinfolkClub7", "name": "Tyrell Banks", "female": false, "npc": "CITIZEN", "role": "KINFOLK", "rank": 0, "title": "Kinfolk BG", "post": "compound_kinfolk:p6", "schedule": "street", "pocket": 150, "checking": 280, "trait": "restless", "ambition": "get off the couch and on the team", "wear": ["kinfolk_tee", "jeans_blue", "sneakers_white", "kinfolk_cap"]},
+    {"key": "kinfolkClub8", "name": "Deshawn Price", "female": false, "npc": "CITIZEN", "role": "KINFOLK", "rank": 0, "title": "Kinfolk BG", "post": "compound_kinfolk:p7", "schedule": "late", "pocket": 150, "checking": 280, "trait": "quiet", "ambition": "a car that starts first time", "wear": ["kinfolk_hoodie", "joggers_grey", "sneakers_white"]},
+    {"key": "kinfolkCorner", "name": "Marcus Tate", "female": false, "npc": "CITIZEN", "role": "KINFOLK", "rank": 0, "title": "Kinfolk BG", "post": "compound_kinfolk:corner", "schedule": "late", "pocket": 60, "checking": 280, "trait": "talkative", "ambition": "never stand on a corner again", "wear": ["kinfolk_hoodie", "jeans_black", "sneakers_white", "kinfolk_cap"]}
   ],
   "roles": {
     "CIVILIAN": {
@@ -2815,6 +2984,51 @@
           "territory"
         ]
       ]
+    },
+    "DEMONIOS": {
+      "ranks": [
+        "Chequeo",
+        "Homeboy",
+        "Palabrero",
+        "Ranflero",
+        "Corona"
+      ],
+      "org": "demonios",
+      "perms": [
+        [],
+        [],
+        ["recruit", "command"],
+        ["recruit", "command", "recommend"],
+        ["recruit", "command", "recommend"]
+      ]
+    },
+    "YAKUZA": {
+      "ranks": ["Associate", "Member", "Lieutenant", "Wakagashira", "Oyabun"],
+      "org": "yakuza",
+      "perms": [
+        [],
+        [],
+        ["recruit", "command"],
+        ["recruit", "command", "recommend"],
+        ["recruit", "command", "recommend"]
+      ]
+    },
+    "KINFOLK": {
+      "ranks": [
+        "BG",
+        "YG",
+        "Shotcaller",
+        "General",
+        "OG"
+      ],
+      "org": "kinfolk",
+      "perms": [
+        [],
+        [],
+        ["recruit", "command"],
+        ["recruit", "command", "recommend"],
+        ["recruit", "command", "recommend"]
+      ]
     }
   },
   "orgs": [
@@ -2925,6 +3139,55 @@
         "mafiaAssociate3"
       ],
       "affiliation": "restaurant",
+      "slots": [
+        99,
+        99,
+        2,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "demonios",
+      "name": "Los Demonios",
+      "template": "DEMONIOS",
+      "treasury": "org:demonios",
+      "leader": "demoniosPalabrero",
+      "members": [
+        "demoniosHomeboy",
+        "demoniosHomeboy2",
+        "demoniosChequeo",
+        "demoniosChequeo2", "demoniosWarehouse", "demoniosWarehouse2", "demoniosWarehouse3", "demoniosWarehouse4"
+      ],
+      "slots": [
+        99,
+        99,
+        2,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "yakuza",
+      "name": "Yakuza",
+      "template": "YAKUZA",
+      "treasury": "org:yakuza",
+      "leader": "yakuzaLieutenant",
+      "members": ["yakuzaMember", "yakuzaMember2", "yakuzaAssociate", "yakuzaAssociate2", "yakuzaAssociate3"],
+      "slots": [99, 99, 2, 1, 1]
+    },
+    {
+      "id": "kinfolk",
+      "name": "Kinfolk Nation",
+      "template": "KINFOLK",
+      "treasury": "org:kinfolk",
+      "leader": "kinfolkShotcaller",
+      "members": [
+        "kinfolkYg",
+        "kinfolkYg2",
+        "kinfolkBg",
+        "kinfolkBg2", "kinfolkClub", "kinfolkClub2", "kinfolkClub3", "kinfolkClub4", "kinfolkClub5", "kinfolkClub6", "kinfolkClub7", "kinfolkClub8", "kinfolkCorner"
+      ],
       "slots": [
         99,
         99,
@@ -3785,6 +4048,7 @@
     "longGuns": 2
   },
   "incompatible": [
+    ["LAW_ENFORCEMENT", "YAKUZA"], ["MAFIA", "YAKUZA"], ["DEMONIOS", "YAKUZA"], ["KINFOLK", "YAKUZA"],
     [
       "LAW_ENFORCEMENT",
       "UNION"
@@ -3792,6 +4056,26 @@
     [
       "LAW_ENFORCEMENT",
       "MAFIA"
+    ],
+    [
+      "LAW_ENFORCEMENT",
+      "DEMONIOS"
+    ],
+    [
+      "LAW_ENFORCEMENT",
+      "KINFOLK"
+    ],
+    [
+      "MAFIA",
+      "DEMONIOS"
+    ],
+    [
+      "MAFIA",
+      "KINFOLK"
+    ],
+    [
+      "DEMONIOS",
+      "KINFOLK"
     ],
     [
       "LAW_ENFORCEMENT",

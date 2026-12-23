@@ -40,12 +40,12 @@ public final class CellBlock {
             callIn = GRACE;
             Npc guard = guard();
             if (guard != null && g.ai != null) g.ai.say(guard, "Lights out! Everyone back in their cells.");
-            law.city.notices.post("Lights out. Get back to your cell.");
+            law.city.notices.post("Lights out: back to your cell");
         }
         if (callIn >= 0) {
             if (!held) callIn = -1;
             else if (inOwnCell()) callIn = -1;
-            else if ((callIn -= dt) <= 0) { callIn = -1; Custody.placeInCell(g, law, law.cell); law.city.notices.post("The guard walks you back to your cell."); }
+            else if ((callIn -= dt) <= 0) { callIn = -1; Custody.placeInCell(g, law, law.cell); law.city.notices.post("Returned to your cell"); }
             if (callIn >= 0) return;   // the doors stay open until everyone is in
         }
         if (locked != null && locked == lock) return;
@@ -63,7 +63,7 @@ public final class CellBlock {
                 if (open) d.setOpen(g, true, g.player, g.state.newRequestId());
                 else { d.open = false; d.apply(g); }
             }
-        if (opened && held) law.city.notices.post("The cell doors are open.");
+        if (opened && held) law.city.notices.post("Cells open");
     }
 
     /** Re-reads the doors next update (after a load, a booking or a release). */
@@ -77,7 +77,7 @@ public final class CellBlock {
     private boolean npcHeld(String place, int cell) { return law.city.arrests.npcHeld(place, cell); }
     private Npc guard() {
         var place = law.facilityPlace();
-        for (Npc n : g.npcs) if (n.alive && (n.role == Npc.Role.GUARD || n.role == Npc.Role.LAWMAN) && place.inside(n.x, n.z)) return n;
+        for (Npc n : g.npcs) if (n.alive && (n.role == Npc.Role.GUARD || n.role == Npc.Role.OFFICER) && place.inside(n.x, n.z)) return n;
         return null;
     }
 }

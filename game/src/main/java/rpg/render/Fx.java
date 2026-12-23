@@ -13,8 +13,10 @@ import java.util.Random;
 public final class Fx {
     static final class P {
         float x, y, z, vx, vy, vz, size, r, g, b, a, life, age, gravity, drag, seed;
+        /** How lit the spot it's in is; under zero until it's been looked up. */
+        float lit = -1;
         int kind;
-        /** (0.5.1) a drop of water: it lands without a stain. */
+        /** a drop of water: it lands without a stain. */
         boolean water;
     }
     public record Floating(String text, float x, float y, float z, int color, double born, float rise) {
@@ -28,12 +30,27 @@ public final class Fx {
     public final List<Floating> floating = new ArrayList<>();
     final Random rnd = new Random(5);
     public float shake;
+    /** Brief lights (muzzle flashes, sparks off steel): the renderer lights the live ones. */
+    public final astratto.fx.LightPulses lights = new astratto.fx.LightPulses();
     public double now;
     private float[] data = new float[12 * 1024];
 
-    /** (0.3.0) Where the ground is under a point (the game sets it): liquid drops land there and leave a splat. */
+    /** Where the ground is under a point (the game sets it): liquid drops land there and leave a splat. */
     public interface Ground { float below(float x, float y, float z); }
     public Ground ground;
+    /** How much light falls at a point, 0..1. Blood isn't a goddamn glowstick: in the dark it's dark. */
+    public interface Light { float at(float x, float y, float z); }
+    public Light light;
+    private int frame;
+    /** Drops, puddles and mist take the light of where they are; the rest of the kinds make their own or are over in a blink. */
+    private float lit(P p, int i) {
+        // smoke and dust take the light they're in: a puff off a gun at midnight isn't a bloody snowball. Anything
+        // brighter than white is a flame, and lights itself
+        boolean murk = p.kind == 1 && p.r <= 1.05f && p.g <= 1.05f;
+        if (light == null || !murk && (p.kind < 8 || p.kind > 10)) return 1;
+        if (p.lit < 0 || ((i + frame) & 15) == 0) p.lit = Math.max(0.08f, light.at(p.x, p.y + 0.1f, p.z));
+        return p.lit;
+    }
     private int splats;
     /** Blood's colour in flight and once it lies: a deep red, darker when it has dried. */
     static final float BR = 0.32f, BG = 0.012f, BB = 0.016f;
@@ -48,7 +65,7 @@ public final class Fx {
             float k = (float) Math.exp(-p.drag * dt);
             p.vx *= k; p.vy *= k; p.vz *= k;
             p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-            // (0.3.0, gamefixes: blood should look better and more fluid) a drop that meets the ground bursts into a splat
+            // a drop that meets the ground bursts into a splat
             if (p.kind == 9 && p.vy < 0 && ground != null) {
                 float gy = ground.below(p.x, p.y + 0.3f, p.z);
                 if (Float.isFinite(gy) && p.y <= gy + 0.01f) {
@@ -67,15 +84,17 @@ public final class Fx {
     /** The live particles as the renderer's 12-float records; returns the count. */
     public int pack() {
         int n = Math.min(ps.size(), 1024);
+        frame++;
         if (data.length < n * 12) data = new float[n * 12];
         for (int i = 0; i < n; i++) {
             P p = ps.get(i);
             float t = p.age / p.life;
             int o = i * 12;
             data[o] = p.x; data[o + 1] = p.y; data[o + 2] = p.z; data[o + 3] = p.size * (p.kind == 1 ? 1 + t * 1.5f : 1);
-            data[o + 4] = p.r; data[o + 5] = p.g; data[o + 6] = p.b; data[o + 7] = p.a;
+            float l = lit(p, i);
+            data[o + 4] = p.r * l; data[o + 5] = p.g * l; data[o + 6] = p.b * l; data[o + 7] = p.a;
             data[o + 8] = p.seed * 6.28f; data[o + 9] = p.kind; data[o + 10] = t; data[o + 11] = p.seed;
-            // (0.3.0) a liquid drop carries its velocity instead (the shader draws it along it): x in the rotation, y in
+            // a liquid drop carries its velocity instead (the shader draws it along it): x in the rotation, y in
             // the alpha, z in the seed
             if (p.kind == 9) { data[o + 8] = p.vx; data[o + 7] = p.vy; data[o + 11] = p.vz; }
         }
@@ -128,48 +147,70 @@ public final class Fx {
         for (int i = 0; i < n; i++) add(2, x, y, z, s() * 4, rnd.nextFloat() * 4, s() * 4, 0.05f, 6, 4, 1.5f, 1, 0.35f + rnd.nextFloat() * 0.25f, 12, 1);
     }
 
+    /** A spent case thrown out of the ejection port, off to the shooter's right: brass, or a red shotgun hull. */
+    public void casing(float x, float y, float z, float rx, float rz, boolean shell) {
+        float k = 1.5f + rnd.nextFloat() * 0.9f;
+        add(2, x, y, z, rx * k + s() * 0.3f, 1.3f + rnd.nextFloat() * 0.9f, rz * k + s() * 0.3f, shell ? 0.035f : 0.022f,
+                shell ? 0.72f : 0.86f, shell ? 0.14f : 0.66f, shell ? 0.12f : 0.3f, 1, 0.9f + rnd.nextFloat() * 0.5f, 16, 0.5f);
+    }
     /** Wood chips flying from an axe's bite: small square splinters, the colour of fresh wood. */
-    public void chips(float x, float y, float z, int n) {
-        for (int i = 0; i < n; i++) add(2, x, y, z, s() * 3, 1 + rnd.nextFloat() * 2.5f, s() * 3, 0.05f, 0.85f, 0.62f, 0.38f, 1, 0.5f + rnd.nextFloat() * 0.4f, 16, 0.6f);
+    public void chips(float x, float y, float z, int n) { chips(x, y, z, n, 0.85f, 0.62f, 0.38f, 0.05f); }
+    /**
+     * Debris thrown in a cone round (dx, dy, dz): grit that flies and falls, or dust that drifts and hangs. Each bit
+     * leaves at its own speed and angle in the cone, so the spray has a shape rather than a burst.
+     */
+    public void spray(float x, float y, float z, float dx, float dy, float dz, float spread, int n, float speed, int rgb, float size, boolean dust) {
+        float r = ((rgb >> 16) & 255) / 255f, gr = ((rgb >> 8) & 255) / 255f, b = (rgb & 255) / 255f;
+        for (int i = 0; i < n; i++) {
+            float vx = dx + s() * spread, vy = dy + s() * spread, vz = dz + s() * spread;
+            float l = (float) Math.sqrt(vx * vx + vy * vy + vz * vz) + 1e-6f, v = speed * (0.45f + rnd.nextFloat() * 0.9f) / l, k = 0.85f + rnd.nextFloat() * 0.3f;
+            if (dust) add(1, x + s() * 0.05f, y + s() * 0.05f, z + s() * 0.05f, vx * v, vy * v, vz * v, size * (0.5f + rnd.nextFloat() * 0.7f), r * k, gr * k, b * k, 0.24f, 1.2f + rnd.nextFloat() * 1.4f, -0.05f, 2.2f);
+            else add(2, x, y, z, vx * v, vy * v, vz * v, size * (0.6f + rnd.nextFloat() * 0.8f), r * k, gr * k, b * k, 1, 0.45f + rnd.nextFloat() * 0.5f, 16, 0.6f);
+        }
+    }
+    /** Chips of any colour and size: grit off stone, shards off a window. */
+    public void chips(float x, float y, float z, int n, float r, float gr, float b, float size) {
+        for (int i = 0; i < n; i++) { float k = 0.85f + rnd.nextFloat() * 0.3f; add(2, x, y, z, s() * 3, 1 + rnd.nextFloat() * 2.5f, s() * 3, size * (0.6f + rnd.nextFloat() * 0.8f), r * k, gr * k, b * k, 1, 0.5f + rnd.nextFloat() * 0.4f, 16, 0.6f); }
     }
 
     /** Flesh and bone torn apart by a blast or a point-blank charge: dark red chunks thrown hard, falling and bouncing. */
     public void gibs(float x, float y, float z, float dx, float dz, int n) {
         for (int i = 0; i < n; i++) {
             float sp = 2.5f + rnd.nextFloat() * 3.5f, bone = rnd.nextFloat() < 0.18f ? 1 : 0;
-            add(2, x + s() * 0.08f, y + s() * 0.08f, z + s() * 0.08f, dx * sp + s() * 2.6f, 1.2f + rnd.nextFloat() * 3f, dz * sp + s() * 2.6f,
-                    0.06f + rnd.nextFloat() * 0.07f, bone > 0 ? 0.86f : 0.42f + rnd.nextFloat() * 0.12f, bone > 0 ? 0.8f : 0.05f, bone > 0 ? 0.7f : 0.04f, 1, 1.4f + rnd.nextFloat() * 1.2f, 16, 0.5f);
+            // wet, and it doesn't fucking glow
+            add(9, x + s() * 0.08f, y + s() * 0.08f, z + s() * 0.08f, dx * sp + s() * 2.6f, 1.2f + rnd.nextFloat() * 3f, dz * sp + s() * 2.6f,
+                    0.012f + rnd.nextFloat() * 0.016f, bone > 0 ? 0.86f : 0.42f + rnd.nextFloat() * 0.12f, bone > 0 ? 0.8f : 0.05f, bone > 0 ? 0.7f : 0.04f, 1, 1.4f + rnd.nextFloat() * 1.2f, 16, 0.5f);
         }
     }
 
     /**
-     * (0.3.0, gamefixes: blood should look better, more fluid in its splashes) a splash of blood from a blow: a few heavy
+     * a splash of blood from a blow: a few heavy
      * gouts and a spray of smaller drops, each a liquid drop stretched along its flight (it occludes, it does not glow),
      * thinning as they spread; they fall, and where they land they splat.
      */
     public void blood(float x, float y, float z, float dx, float dz) {
-        // (0.3.1, gamefixes: the blood) fine: a few heavier drops and many small ones, thrown hard so they draw out into
+        // fine: a few heavier drops and many small ones, thrown hard so they draw out into
         // streaks - the old drops were the size of cherries and read as red balls
-        for (int i = 0; i < 34; i++) {
-            boolean gout = i < 4;
+        for (int i = 0; i < 10; i++) {
+            boolean gout = i < 2;
             float spread = gout ? 0.7f : 1.5f, speed = gout ? 2.2f : 3.0f + rnd.nextFloat() * 1.8f;
             liquid(x + s() * 0.04f, y + s() * 0.04f, z + s() * 0.04f, dx * speed + s() * spread, 0.5f + rnd.nextFloat() * (gout ? 1.2f : 2.2f), dz * speed + s() * spread,
-                    gout ? 0.022f + rnd.nextFloat() * 0.01f : 0.008f + rnd.nextFloat() * 0.009f, 1.4f + rnd.nextFloat() * 0.6f);
+                    gout ? .012f + rnd.nextFloat()*.006f : .004f + rnd.nextFloat()*.006f, 1.4f + rnd.nextFloat() * 0.6f);
         }
     }
 
     /** A fine mist of blood hanging a moment in the air where a heavy blow landed (soft, occluding, quickly gone). */
     public void bloodMist(float x, float y, float z, float dx, float dz, float amount) {
-        int n = 6 + (int) (amount * 18);
+        int n = Math.min(14,Math.round(amount*14));
         for (int i = 0; i < n; i++) add(8, x + s() * 0.1f, y + s() * 0.1f, z + s() * 0.1f, dx * 1.2f + s() * 0.9f, 0.4f + rnd.nextFloat() * 0.8f, dz * 1.2f + s() * 0.9f, 0.03f + rnd.nextFloat() * 0.02f, BR * 1.1f, BG, BB, 0.55f, 0.35f + rnd.nextFloat() * 0.25f, 3, 0.8f);
     }
 
-    /** An arterial gout: a jet of heavier drops thrown up and out in an arc, joined into a stream by their stretch. */
-    public void spurt(float x, float y, float z, float dx, float dz, float strength) {
-        int n = 12 + (int) (strength * 18);
+    /** One frame of an artery letting go: fine drops close enough together that they draw as a thread, not a string of beads. */
+    public void jet(float x, float y, float z, float dx, float dz, float strength, float dt) {
+        int n = (int) (dt * 420 * (.5f + strength) + rnd.nextFloat());
         for (int i = 0; i < n; i++) {
-            float t = rnd.nextFloat();
-            liquid(x, y, z, dx * (2.2f + t * 2.4f) * strength + s() * 0.25f, (1.6f + t * 1.8f) * strength, dz * (2.2f + t * 2.4f) * strength + s() * 0.25f, 0.014f + t * 0.01f, 1.6f);
+            float back = rnd.nextFloat() * dt, sp = (2.9f + s() * .22f) * strength, vx = dx * sp + s() * .09f, vy = 1.9f * strength + s() * .12f, vz = dz * sp + s() * .09f;
+            liquid(x + vx * back, y + vy * back, z + vz * back, vx, vy, vz, i % 5 == 0 ? .0085f : .004f + rnd.nextFloat() * .0025f, 1.6f);
         }
     }
 
@@ -178,7 +219,7 @@ public final class Fx {
         liquid(x + s() * 0.05f, y, z + s() * 0.05f, s() * 0.06f, -0.4f, s() * 0.06f, 0.011f + rnd.nextFloat() * 0.006f, 2.5f);
     }
 
-    /** (0.5.1, Soak) A drop of water running off wet clothes: pale, falling, gone where it lands. */
+    /** A drop of water running off wet clothes: pale, falling, gone where it lands. */
     public void hydrant(float x,float y,float z,float pressure,float dt) {
         for(int i=0;i<(int)(dt*260+rnd.nextFloat());i++) {
             P p=add(9,x+s()*.07f,y,z+s()*.07f,s()*.84f,(9+rnd.nextFloat()*2)*pressure,s()*.84f,
@@ -208,12 +249,11 @@ public final class Fx {
     }
 
 
-    public void ring(float x, float y, float z, float size, float r, float g, float b) { add(4, x, y + 0.05f, z, 0, 0, 0, size, r, g, b, 1, 0.7f, 0, 0); }
 
     public void trail(float x, float y, float z, float r, float g, float b) { add(2, x, y, z, s() * 0.3f, s() * 0.3f, s() * 0.3f, 0.12f, r, g, b, 1, 0.35f, 0, 2); }
 
     /**
-     * (0.3.1, gamefixes: the environment should visibly answer movement and weather) what a footfall throws up from the
+     * what a footfall throws up from the
      * ground it lands on: a low curl of dust off dry earth or sand (more for a run), a spatter of water off soaked open
      * ground in the rain, a powder of snow where it lies - each in the ground's own colour, hugging the ground and quickly
      * gone. kind 0 dust, 1 wet, 2 snow; force 0..1.
@@ -229,7 +269,7 @@ public final class Fx {
     }
 
     /**
-     * (0.3.7, gamefixes: the Mining overhaul) a rock breaks: a cloud of grey dust billowing out and up from it, and lumps
+     * a rock breaks: a cloud of grey dust billowing out and up from it, and lumps
      * of the rock itself - the ore's colour among the grey - thrown clear and falling.
      */
     public void rockBreak(float x, float y, float z, int oreRgb) {
@@ -244,7 +284,7 @@ public final class Fx {
     }
 
     /**
-     * (0.5.1) A breath on the cold air from a mouth at (x, y, z) facing (fx, fz): a few pale wisps pushed out ahead,
+     * A breath on the cold air from a mouth at (x, y, z) facing (fx, fz): a few pale wisps pushed out ahead,
      * spreading and gone in a second or so; thicker the colder it is, quicker and fuller when the breather is hard at it.
      * It leaves the lips at the breather's own pace (vx, vz) and falls behind as the air slows it.
      */
@@ -303,16 +343,22 @@ public final class Fx {
     }
 
     /** A short warm bloom and a few wisps that drift up at different speeds. */
-    public void shotBloom(float x, float y, float z, int count) {
+    /** (dx, dy, dz): down the barrel. heat: how much of a gun it is, a pistol is 1. */
+    public void shotBloom(float x, float y, float z, float dx, float dy, float dz, float heat, int count) {
         float scale = count > 1 ? 1f : 0.45f;
-        add(1,x,y,z,0,0,0,0.17f*scale,4f,2.1f,0.7f,0.75f*scale,0.055f,0,0);
+        // a star at the end of the barrel and a tongue of it going the way the round went
+        add(6,x+dx*.05f,y+dy*.05f,z+dz*.05f,0,0,0,(.20f+.05f*rnd.nextFloat())*scale*heat,5f,3.1f,1.2f,scale,0.05f,0,0);
+        for (int i=1; i<=(count>1?3:1); i++) {
+            float k=(.07f+.10f*i)*heat;
+            add(6,x+dx*k,y+dy*k,z+dz*k,dx*1.5f,dy*1.5f,dz*1.5f,(.15f-.03f*i)*scale*heat,4.6f,2.3f-.3f*i,.7f,.85f*scale,0.042f,0,0);
+        }
         for (int i=0; i<count; i++)
             add(2,x,y,z,s()*1.7f,s()*1.4f,s()*1.7f,0.018f+rnd.nextFloat()*0.016f,
                     5f,2.4f+rnd.nextFloat(),0.65f,0.9f,0.07f+rnd.nextFloat()*0.09f,3,2);
         float drift=s()*0.24f;
         for (int i=0; i<4; i++)
-            add(1,x+s()*0.05f,y,z+s()*0.05f,drift+s()*0.18f,0.23f+rnd.nextFloat()*0.4f,s()*0.21f,
-                    0.12f+i*0.045f,0.65f,0.66f,0.68f,0.25f*scale,0.34f+i*0.13f,0,1);
+            add(1,x+s()*0.10f,y+s()*0.06f,z+s()*0.10f,drift+s()*0.34f,0.23f+rnd.nextFloat()*0.5f,s()*0.4f,
+                    0.07f+i*0.035f,0.50f,0.51f,0.53f,0.13f*scale,0.40f+i*0.16f,0,1);
     }
 
     public void cigarette(float x,float y,float z,float dx,float dz,boolean breath) {

@@ -6,7 +6,7 @@ import java.util.Map;
 import rpg.Rpg;
 
 /**
- * (0.4.7, gamefixes: every weather polished) The weather heard: looped beds of light and heavy rain, a soft wind and a
+ * The weather heard: looped beds of light and heavy rain, a soft wind and a
  * gale, hail, a blizzard and a sandstorm ({@code data/audio.json} "weather"), each brought up by the part of the weather
  * it belongs to - the rain's strength, the wind's, the hail's, snow and wind together - so a drizzle patters, a storm
  * roars and a clear day is still. Under a roof the beds are heard muffled (the rain on the roof, the wind round the
@@ -51,7 +51,7 @@ public final class WeatherSounds {
     public void update(float dt, Soundscape.Place place) {
         if (g.sfx == null || beds.isEmpty()) return;
         var w = g.timeSystem.weather;
-        // (0.4.8) out of doors the open air's beds; under a roof they are heard through the walls (the mixer dulls them,
+        // out of doors the open air's beds; under a roof they are heard through the walls (the mixer dulls them,
         // VOICE_OUTDOOR) and the rain drums on the roof itself (a "roof" bed, heard only there)
         float where = place == Soundscape.Place.UNDERGROUND ? underground : place == Soundscape.Place.INDOORS ? indoors : 1;
         boolean under = place == Soundscape.Place.INDOORS;
@@ -68,8 +68,6 @@ public final class WeatherSounds {
         }
     }
 
-    /** A bed's level now (for the tests and the console). */
-    public float level(String name) { for (int i = 0; i < beds.size(); i++) if (beds.get(i).name().equals(name)) return level[i]; return 0; }
 
     private static float num(Map<String, Object> m, String k, float def) { return m.get(k) instanceof Number n ? n.floatValue() : def; }
 }

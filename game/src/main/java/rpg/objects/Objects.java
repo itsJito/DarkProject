@@ -6,7 +6,6 @@ import rpg.Ids;
 import rpg.Rpg;
 import rpg.interact.WorldObject;
 import rpg.item.ItemStack;
-import rpg.world.Blocks;
 import rpg.world.Places;
 
 /**
@@ -40,7 +39,7 @@ public final class Objects {
     }
 
     /**
-     * What is in the world (not removed). (0.3.9, optimisation: the stutter) a view over a snapshot of the list taken only
+     * What is in the world (not removed). a view over a snapshot of the list taken only
      * when something is added or taken out, with the removed passed over as it is read: it used to copy the whole list,
      * thousands of things, on every call - several times a frame - and the garbage of it was the collector's pauses. As
      * before, adding to the world while walking it is safe (the walk goes over the snapshot).
@@ -64,7 +63,7 @@ public final class Objects {
     };
     private int nodesAt = Integer.MIN_VALUE, activeAt = -1;
     private final List<WorldObject> active = new ArrayList<>();
-    /** (0.4.5, optimisation) The containers by kind ("grave", "chest" ...), rebuilt only when the world's list changes. */
+    /** The containers by kind ("grave", "chest" ...), rebuilt only when the world's list changes. */
     private final java.util.Map<String, List<Container>> byKind = new java.util.HashMap<>();
     private int kindAt = -1;
     public List<Container> containers(String kind) {
@@ -79,7 +78,7 @@ public final class Objects {
     private double sweptAt;
     public List<WorldObject> everything() { return list; }
     /**
-     * (0.4.0, optimisation: the large map) the things within r of (x, z), from sixteen-metre squares rebuilt when the world's
+     * the things within r of (x, z), from sixteen-metre squares rebuilt when the world's
      * list changes or half a second has passed (things that roll or are carried move between rebuilds by less than a
      * square). Asked every frame for what the player is looking at: it was every object in the world.
      */
@@ -101,7 +100,7 @@ public final class Objects {
     private final java.util.Map<Long, List<WorldObject>> grid = new java.util.HashMap<>();
     private int gridAt = -1;
     private double gridTime;
-    /** (0.4.0) Takes things out of the world's list whole (a far chunk's growth let go; it is grown again on return). */
+    /** Takes things out of the world's list whole (a far chunk's growth let go; it is grown again on return). */
     public void unlist(java.util.Collection<? extends WorldObject> gone) {
         if (gone.isEmpty()) return;
         java.util.Set<WorldObject> set = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
@@ -109,7 +108,7 @@ public final class Objects {
         list.removeIf(set::contains);
     }
     /**
-     * An object by id. (0.3.5, optimization) from an index kept beside the list - rebuilt whenever the list has changed
+     * An object by id. from an index kept beside the list - rebuilt whenever the list has changed
      * size, since things are taken out of it from outside - instead of a walk of every object in the world per call.
      */
     public WorldObject get(long id) {
@@ -159,7 +158,7 @@ public final class Objects {
         }
         return true;
     }
-    /** (DarkProject) A cell door another map's fixtures made (named "<jurisdiction> cell door" for the first cell). */
+    /** A cell door another map's fixtures made (named "<jurisdiction> cell door" for the first cell). */
     public void addJailDoor(Door d) { jailDoors.add(d); }
     /** Hands every door to the voxel world (rays, lines of sight and the local routes): once the map's doors are all placed. */
     public void registerDoors() { g.vox.doors(doors); }
@@ -169,7 +168,7 @@ public final class Objects {
     }
     /** The tree or rock a block belongs to (the trunk or crown, the ore), or null. */
     public Node nodeAt(int bx, int by, int bz) {
-        // (0.4.0, optimisation) looked up in the eight-cell squares round the cell (the woods' thousands of trees)
+        // looked up in the eight-cell squares round the cell (the woods' thousands of trees)
         if (gridded != nodes.size()) {
             nodeGrid.clear();
             for (Node n : nodes) if (n.kind == Node.Kind.TREE || n.kind == Node.Kind.ROCK) nodeGrid.computeIfAbsent(gridKey(n.bx >> 3, n.bz >> 3), k -> new ArrayList<>()).add(n);
@@ -215,7 +214,6 @@ public final class Objects {
         return nearest;
     }
 
-    private void put(Container c, ItemStack s) { if (c.contents.add(s)) g.state.mint(s.def, s.amount); }
 
     /** Drops a stack in the world (it keeps its owner and provenance). */
     public GroundItem drop(ItemStack s, float x, float y, float z) {
@@ -224,6 +222,22 @@ public final class Objects {
             item.rotation=new float[]{0.9238795f,0.3826834f,0,0};
             item.wx=1.5f;item.wz=(Math.floorMod(item.id,7)-3)*0.3f;looseBody(item,true);
         }
+        return item;
+    }
+    /** Let go of: it falls out of the hand it was in, not onto the floor by magic. */
+    public GroundItem dropFrom(rpg.actor.Actor a, ItemStack s, float push) {
+        float fx=-(float)Math.sin(a.yaw),fz=-(float)Math.cos(a.yaw);
+        boolean posed=g.time-a.handAt<.25&&Math.hypot(a.hand[0]-a.x,a.hand[2]-a.z)<1.3&&Math.abs(a.hand[1]-a.y)<2.2;
+        float x=posed?a.hand[0]:a.x+fx*.4f,y=posed?a.hand[1]:a.y+.7f,z=posed?a.hand[2]:a.z+fz*.4f;
+        // out past the toes, not down your own trouser leg
+        float ahead=(x-a.x)*fx+(z-a.z)*fz;
+        if(ahead<.38f){x+=fx*(.38f-ahead);z+=fz*(.38f-ahead);}
+        // never through a wall
+        if(!g.vox.clear(a.x,a.y+1,a.z,x,Math.max(y,a.y+.3f),z)){x=a.x;z=a.z;}
+        GroundItem item=add(new GroundItem(g.state.newEntityId(),s,x,y,z));
+        item.rotation=new float[]{.9238795f,.3826834f,0,0};
+        item.vx=fx*push;item.vz=fz*push;item.vy=push>1?.6f:0;item.wx=1.5f;item.wz=(Math.floorMod(item.id,7)-3)*.3f;
+        looseBody(item,true);
         return item;
     }
     private void looseBody(GroundItem item,boolean lift) {
@@ -288,11 +302,11 @@ public final class Objects {
     }
 
     public void update(float dt) {
-        // (0.4.5, optimisation) regrowth is a matter of game minutes: the thousands of trees, rocks and patches are looked
+        // regrowth is a matter of game minutes: the thousands of trees, rocks and patches are looked
         // at once a game minute, not every tick
         int minute = (int) g.state.minutes;
         if (minute != nodesAt) { nodesAt = minute; for (Node n : nodes) n.update(g); }
-        // (0.4.5, optimisation) the nets and fires kept apart, rebuilt only when the world's list changes (two walks over
+        // the nets and fires kept apart, rebuilt only when the world's list changes (two walks over
         // tens of thousands of things a tick found a handful)
         if (activeAt != list.changes()) {
             active.clear();
@@ -305,7 +319,7 @@ public final class Objects {
         // the burnt-out fires and the picked-up things swept out now and then, not every frame
         if (Math.abs(g.time - sweptAt) > 1.0) { sweptAt = g.time; list.removeIf(o -> o.removed && (o instanceof Fire || (o instanceof GroundItem gi && !Ids.fixture(gi.id)))); }
         doorsForNpcs();
-        // (0.4.4, optimisation: the large map's doors, hundreds more with its interiors) a shut door at rest is followed only
+        // a shut door at rest is followed only
         // when someone is by it (the player, or anyone moving near); the rest wait as they are
         for (Door d : doors) if (!d.idle() || Math.abs(d.x - g.player.x) < 12 && Math.abs(d.z - g.player.z) < 12 || doorsNear.contains(d) && near(d, 3)) d.update(g, g.lastRigids);
         settleAmmo();
@@ -321,7 +335,7 @@ public final class Objects {
         return dd < 0.6 || n.hasGoalPos && (dd < 1.3 || d.side(n.x, n.z) != d.side(bx, bz) || d.side(n.x, n.z) != d.side(n.gx, n.gz) || Math.hypot(n.gx - d.x, n.gz - d.z) < 1.2);
     }
 
-    /** (0.4.4, optimisation) The people moving about, binned by 8-cell squares (built once a tick). */
+    /** The people moving about, binned by 8-cell squares (built once a tick). */
     private final java.util.Map<Long, List<rpg.ai.Npc>> movers = new java.util.HashMap<>();
     private void binMovers() {
         movers.clear();
@@ -341,7 +355,7 @@ public final class Objects {
     private final java.util.Map<Long, Double> openWait = new java.util.HashMap<>();
 
     /** NPCs open unlocked doors on their way through and close them behind them. */
-    /** (0.4.5, optimisation) The doors binned by the same squares (they do not move; rebuilt when doors are added). */
+    /** The doors binned by the same squares (they do not move; rebuilt when doors are added). */
     private final java.util.Map<Long, List<Door>> doorGrid = new java.util.HashMap<>();
     private int doorGridFor = -1;
     /** The doors in the squares round anyone moving this tick, and every door a passer-by left open. */
@@ -367,19 +381,20 @@ public final class Objects {
         binMovers();
         doorsNearMovers();
         for (Door d : doorsNear) {
-            // (0.4.4, optimisation) only those within the squares round the door are asked (every door asked every person)
+            // only those within the squares round the door are asked (every door asked every person)
             nearDoor.clear();
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) { List<rpg.ai.Npc> l = movers.get(bin(d.x + dx * 8, d.z + dz * 8)); if (l != null) nearDoor.addAll(l); }
             if (nearDoor.isEmpty() && !(d.open && d.autoOpened)) continue;
             boolean near = false;
             rpg.ai.Npc by = null;
-            // (0.2.3) near means passing through: in the doorway, or by it with somewhere to be on its far side - someone who
+            // near means passing through: in the doorway, or by it with somewhere to be on its far side - someone who
             // has come through and stopped just inside (a shopkeeper at her counter) no longer holds it open behind her
-            // (0.2.2, pathfinding: muggers pushed at a shut shed door forever) a mugger, a dog, a brute - anything with
+            // a mugger, a dog, a brute - anything with
             // hands - opens an unlocked door too; a beast does not (its routes keep to open ways)
             rpg.ai.Npc atHandle = null;
             for (var n : nearDoor) {
                     if (n.asleep() || n.reacting || g.law.inCustody(n)) continue;
+                if (g.city != null && g.city.raids.shut(n, d)) continue;   // stood next to it on a warrant. Hands off till the word
                 if (passing(d, n)) { near = true; by = n; if (Math.hypot(n.x - d.x, n.z - d.z) < 1.25) atHandle = n; }
             }
             // the door is opened by a hand on it: whoever is coming through steps up within reach first; anyone kept

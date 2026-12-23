@@ -40,7 +40,9 @@ public final class Glass {
      * Breaks the pane at a cell: struck at (px, py, pz) along (dx, dy, dz) with a force (about 1 for a sword's blow).
      * by: who broke it (0-able); for the law.
      */
-    public void shatter(int bx, int by, int bz, float px, float py, float pz, float dx, float dy, float dz, float force, Actor who) {
+    public void shatter(int bx, int by, int bz, float px, float py, float pz, float dx, float dy, float dz, float force, Actor who) { shatter(bx, by, bz, px, py, pz, dx, dy, dz, force, who, true); }
+    /** crime: false for somebody getting out of a place alive. Nobody's nicking them for the window. */
+    public void shatter(int bx, int by, int bz, float px, float py, float pz, float dx, float dy, float dz, float force, Actor who, boolean crime) {
         if (!isGlass(bx, by, bz)) return;
         int pane = g.vox.block(bx, by, bz);
         g.setBlock(bx, by, bz, Blocks.AIR);
@@ -67,11 +69,11 @@ public final class Glass {
         if (g.fx != null) g.fx.sparks(px, py, pz, 6);
         var ev = g.state.commit("GlassBroken", who == null ? 0 : who.id, 0, Places.jurisdiction(px, pz), 0, String.format("pane at (%d, %d, %d)", bx, by, bz));
         // a pane in a building in a jurisdiction belongs to someone: breaking it is a crime
-        if (who != null && !Places.OUTSIDE.equals(Places.jurisdiction(px, pz))) g.law.crime(who, "VANDALISM", 0, 6, null, ev.id());
+        if (crime && who != null && !Places.OUTSIDE.equals(Places.jurisdiction(px, pz))) g.law.crime(who, "VANDALISM", 0, 6, null, ev.id());
     }
 
     /**
-     * (0.3.4, gamefixes: the glass bottle) A thrown bottle breaks where it lands: a spray of small shards, the crash of it,
+     * A thrown bottle breaks where it lands: a spray of small shards, the crash of it,
      * and a noise loud enough to turn heads twenty metres off - heard as coming from where it broke, so those who hear it
      * go to look there, not at whoever threw it. Nobody owns a bottle in the street: it is no crime.
      */

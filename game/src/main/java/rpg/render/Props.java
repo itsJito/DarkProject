@@ -16,91 +16,16 @@ public final class Props {
 
     private static Layer wood(Meshes.Boxes b) { return new Layer(b, 0.82f, 0, 0); }
     private static Layer metal(Meshes.Boxes b) { return new Layer(b, 0.38f, 0.75f, 0); }
-    private static Layer glow(Meshes.Boxes b, float e) { return new Layer(b, 0.9f, 0, e); }
     private static Layer stone(Meshes.Boxes b) { return new Layer(b, 0.92f, 0, 0); }
 
     // ------------------------------------------------------------------ torches, traps, fences, nets
-    /** A wall torch in an iron sconce: the bracket against the wall (at +z), the shaft, the pitch-soaked head. */
-    public static Layer[] torch() {
-        Meshes.Boxes iron = new Meshes.Boxes(), wood = new Meshes.Boxes(), head = new Meshes.Boxes();
-        iron.rgb(0, 0, 0.05f, 0.16f, 0.22f, 0.04f, 0x2E2E32);
-        iron.rgb(0, 0.06f, -0.04f, 0.06f, 0.04f, 0.16f, 0x3A3A40);
-        iron.rgb(0, 0.1f, -0.1f, 0.1f, 0.03f, 0.1f, 0x3A3A40);
-        wood.rgb(0, 0.12f, -0.1f, 0.05f, 0.42f, 0.05f, 0x5A3E22);
-        head.rgb(0, 0.33f, -0.1f, 0.08f, 0.1f, 0.08f, 0x2A1A10);
-        head.rgb(0, 0.38f, -0.1f, 0.06f, 0.04f, 0.06f, 0xF0A030);
-        return new Layer[]{metal(iron), wood(wood), glow(head, 1.2f)};
-    }
 
-    /**
-     * A trap in the floor (gamefixes: traps were invisible until found). Every plate shows to a careful eye: a square
-     * set proud of the floor in darker, newer stone, its seam cut clean, a ring of holes for the spikes or, under a
-     * loose stone, rubble and a crack in the floor beneath the bad roof. Found, it is marked as an adventurer marks one
-     * - a scratched red cross on the plate and chalk round it; disarmed, it is wedged with a wooden peg.
-     * state: 0 hidden, 1 found, 2 disarmed; kind: 0 spikes, 1 falling rock.
-     */
-    public static Layer[] trapPlate(int state, int kind) {
-        Meshes.Boxes b = new Meshes.Boxes(), dark = new Meshes.Boxes(), mark = new Meshes.Boxes(), wood = new Meshes.Boxes();
-        if (kind == 2) {
-            // a hunter's snare: a loop of rope laid flat in the leaves, its tail run to a peg driven in beside it; found,
-            // a strip of red cloth tied to the peg; cut, the loop lies open
-            Meshes.Boxes rope = new Meshes.Boxes(), leaf = new Meshes.Boxes();
-            int n = 12;
-            for (int i = 0; i < n; i++) {
-                if (state == 2 && i < 2) continue;
-                double a = i * Math.PI * 2 / n;
-                rope.rgb((float) Math.cos(a) * 0.22f, 0.012f, (float) Math.sin(a) * 0.22f, 0.07f, 0.02f, 0.07f, 0xB09A6A);
-            }
-            for (int i = 0; i < 4; i++) rope.rgb(0.26f + i * 0.06f, 0.014f, 0, 0.07f, 0.02f, 0.025f, 0xA89062);
-            wood.rgb(0.52f, 0.1f, 0, 0.05f, 0.22f, 0.05f, 0x5A3E22);
-            java.util.Random r = new java.util.Random(7);
-            for (int i = 0; i < 9; i++) leaf.rgb((r.nextFloat() - 0.5f) * 0.6f, 0.02f, (r.nextFloat() - 0.5f) * 0.6f, 0.09f, 0.01f, 0.06f, shadeRgb(0x6A5A2A, 0.8f + r.nextFloat() * 0.4f));
-            if (state >= 1) mark.rgb(0.52f, 0.2f, 0.035f, 0.08f, 0.05f, 0.01f, 0xC02A1E);
-            return new Layer[]{wood(rope), wood(wood), new Layer(leaf, 0.95f, 0, 0), glow(mark, 0.25f)};
-        }
-        boolean wedged = state == 2;
-        dark.rgb(0, 0.006f, 0, 0.7f, 0.012f, 0.7f, 0x1E1C1A);                                  // the clean-cut seam round it
-        b.rgb(0, 0.02f, 0, 0.6f, 0.03f, 0.6f, wedged ? 0x5A5A56 : 0x6A665E);                     // the plate, set proud
-        b.rgb(0, 0.04f, 0, 0.46f, 0.012f, 0.46f, wedged ? 0x4A4A46 : 0x777268);
-        if (kind == 0) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) dark.rgb(x * 0.15f, 0.047f, z * 0.15f, 0.05f, 0.006f, 0.05f, 0x121110);   // the spike holes
-        else {
-            dark.rgb(0.08f, 0.047f, -0.05f, 0.34f, 0.006f, 0.025f, 0x141312); dark.rgb(-0.1f, 0.047f, 0.08f, 0.025f, 0.006f, 0.28f, 0x141312);   // cracked
-            for (int i = 0; i < 5; i++) b.rgb(-0.42f + i * 0.2f, 0.05f, (i % 2 == 0 ? 0.42f : -0.4f), 0.09f, 0.08f, 0.08f, 0x6E6A62);        // fallen grit
-        }
-        if (state >= 1) {
-            // found: a red cross scratched across it, chalk at its corners
-            for (int s2 = -1; s2 <= 1; s2 += 2) for (int i = -3; i <= 3; i++) mark.rgb(i * 0.06f, 0.05f, s2 * i * 0.06f, 0.06f, 0.006f, 0.035f, 0xB02A1E);
-            for (int cx = -1; cx <= 1; cx += 2) for (int cz = -1; cz <= 1; cz += 2) { mark.rgb(cx * 0.4f, 0.014f, cz * 0.34f, 0.16f, 0.006f, 0.03f, 0xE8E4D8); mark.rgb(cx * 0.34f, 0.014f, cz * 0.4f, 0.03f, 0.006f, 0.16f, 0xE8E4D8); }
-        }
-        if (wedged) { wood.rgb(0.2f, 0.06f, 0.2f, 0.18f, 0.06f, 0.07f, 0x6A4A2A); wood.rgb(-0.18f, 0.06f, -0.2f, 0.07f, 0.06f, 0.18f, 0x5E4224); }
-        return new Layer[]{stone(b), new Layer(dark, 1, 0, 0), state >= 1 ? glow(mark, 0.25f) : stone(mark), wood(wood)};
-    }
-    /** The spikes that come up through a sprung plate. */
-    public static Layer[] trapSpikes() {
-        Meshes.Boxes b = new Meshes.Boxes();
-        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) if ((x + z) % 2 == 0) { b.rgb(x * 0.11f, 0.25f, z * 0.11f, 0.035f, 0.5f, 0.035f, 0x8A8C92); b.rgb(x * 0.11f, 0.52f, z * 0.11f, 0.02f, 0.06f, 0.02f, 0xB0B2B8); }
-        return new Layer[]{metal(b)};
-    }
-    /** The rock that falls from a cracked roof. */
-    public static Layer[] trapRocks() {
-        Meshes.Boxes b = new Meshes.Boxes();
-        Random r = new Random(11);
-        for (int i = 0; i < 5; i++) { float s = 0.18f + r.nextFloat() * 0.2f; b.rgb((r.nextFloat() - 0.5f) * 0.5f, r.nextFloat() * 0.3f, (r.nextFloat() - 0.5f) * 0.5f, s, s, s, shadeRgb(0x7A7A74, 0.8f + r.nextFloat() * 0.3f)); }
-        return new Layer[]{stone(b)};
-    }
 
     /** What stands beside a fence cell: 4 lamp, 3 more fence (or bars), 2 a wall it butts against, 0 nothing. */
     public interface FenceSides { int at(int x, int y, int z); }
     /** How charred a fence cell is, 0 .. 1. */
     public interface FenceChar { float at(int x, int y, int z); }
 
-    /**
-     * The fences of one 16 x 16 column of the world as a model (gamefixes: fences were plain blocks). A fence cell is a
-     * squared post with a cap, and split rails - two weathered boards - out to each neighbour that is fence or wall;
-     * a lone cell is a post. Fence stacked on fence (the jail fronts) is iron bars instead: square uprights a hand
-     * apart, banded top and bottom, joined to the bars beside them. Coordinates are from the column's corner.
-     */
-    public static Layer[] fences(int x0, int z0, int y0, int y1, FenceSides sides) { return fences(x0, z0, y0, y1, sides, (x, y, z) -> 0); }
     /** The same with the fire's work on it: each cell's wood darkened toward char by how much of it has burnt. */
     public static Layer[] fences(int x0, int z0, int y0, int y1, FenceSides sides, FenceChar burnt) {
         Meshes.Boxes wood = new Meshes.Boxes(), iron = new Meshes.Boxes();
@@ -203,7 +128,7 @@ public final class Props {
             case TARGET -> new Layer[]{wood(targetStand(w)), new Layer(targetFace(), 0.95f, 0, 0)};
             case HEADSTONE -> new Layer[]{stone(headstone(seed)), new Layer(graveMound(seed), 0.97f, 0, 0)};
             case BENCH -> new Layer[]{wood(bench(w, d))};
-            // (0.3.8) the house furnishings (Furnishings): h is the cells it stands in - a hung piece's room height
+            // the house furnishings (Furnishings): h is the cells it stands in - a hung piece's room height
             case CHAIR -> Furnishings.chair(seed);
             case ARMCHAIR -> Furnishings.armchair(seed);
             case SOFA -> Furnishings.sofa(w, seed);
@@ -249,6 +174,7 @@ public final class Props {
             case CCTV_CAMERA -> Furnishings.cctvCamera(h);
             case FOOTAGE_COMPUTER -> Furnishings.footageComputer();
             case ALARM_PANEL -> Furnishings.alarmPanel();
+            case SAFE, JEWEL_CASE, VENDING, JUKEBOX, DUMBBELLS, FLOOR_LAMP -> new Layer[0];   // SmartModels has these
             case CREMATOR -> Furnishings.crematory(w, d);
             case STREET_LIGHT, LAMP_POST, TRAFFIC_LIGHT, CROSSING_LIGHT, BUS_STOP, HYDRANT, PARKING_METER, STREET_SIGN, NEWS_BOX, PHONE_BOOTH, TRASH_CAN, WHEEL_BIN, DUMPSTER, WOOD_FENCE, GARDEN_FENCE, CHAIN_LINK, METAL_FENCE, ROAD_BARRIER -> StreetModels.make(kind);
         };
@@ -479,7 +405,9 @@ public final class Props {
     }
 
     /** Powder-coated retail shelving with grouped cartons, bottles and cans. */
-    public static Layer[] retailShelves(float w, float d, int h, int seed) {
+    public static Layer[] retailShelves(float w, float d, int h, int seed) { return retailShelves(w, d, h, seed, 4); }
+    /** full: quarters of the stock still on it. */
+    public static Layer[] retailShelves(float w, float d, int h, int seed, int full) {
         Meshes.Boxes frame = new Meshes.Boxes();
         Meshes.Boxes stock = new Meshes.Boxes();
         float width = w - 0.15f, depth = Math.min(0.84f, d - 0.1f), height = Math.min(1.92f, h - 0.06f);
@@ -522,6 +450,7 @@ public final class Props {
                     float z = side * depth * 0.26f;
                     for (int j = 0; j < count; j++) {
                         if (j == count - 1 && (i + tier + seed) % 4 == 0) continue;
+                        if (full < 4 && Math.floorMod(j * 5 + i * 3 + tier * 7 + (side > 0 ? 2 : 0) + seed, 8) >= full * 2) continue;
                         float x = mid + (j + 0.5f - count / 2f) * step;
                         float packDepth = depth * 0.24f;
                         float face = z + side * (packDepth / 2 + 0.003f);
@@ -552,7 +481,7 @@ public final class Props {
         return new Layer[]{new Layer(frame, 0.72f, 0.04f, 0), new Layer(stock, 0.92f, 0, 0)};
     }
 
-    /** (0.3.2) A plain plank bench: a thick seat on two splayed trestle legs with a stretcher between them. */
+    /** A plain plank bench: a thick seat on two splayed trestle legs with a stretcher between them. */
     private static Meshes.Boxes bench(float w, float d) {
         Meshes.Boxes b = new Meshes.Boxes();
         boolean alongX = w >= d;
@@ -691,6 +620,10 @@ public final class Props {
         return b;
     }
 
+    private static int shade(int c, float k) {
+        int r = Math.clamp(Math.round((c >> 16 & 255) * k), 0, 255), g = Math.clamp(Math.round((c >> 8 & 255) * k), 0, 255), bl = Math.clamp(Math.round((c & 255) * k), 0, 255);
+        return r << 16 | g << 8 | bl;
+    }
     static Meshes.Boxes bedFrame() {
         Meshes.Boxes b = new Meshes.Boxes();
         int wood = 0x7E5432, dark = 0x5E3C22;
@@ -712,24 +645,43 @@ public final class Props {
         return b;
     }
 
+    /** Somebody made this bed, badly: quilted squares, a sheet turned back over the top, a pillow with a dent where a head goes. */
     static Meshes.Boxes bedding(int seed) {
         Meshes.Boxes b = new Meshes.Boxes();
-        int[] blankets = {0x7A8AA8, 0xA84A3A, 0x4A7A4A, 0xB8A060, 0x6A4A7A};
-        int blanket = blankets[Math.floorMod(seed, blankets.length)];
+        // cloth, its second colour, the odd square out
+        int[][] sets = {{0x5F7396, 0x8397B5, 0xD9D2BE}, {0x93402F, 0xB2604A, 0xE0CFA8}, {0x4A6E4E, 0x6C8F6A, 0xD8D3B4}, {0x9C8347, 0xBCA468, 0x6E4B33}, {0x57406A, 0x7A618C, 0xCFC3D4}};
+        int[] cloth = sets[Math.floorMod(seed, sets.length)];
+        int pattern = Math.floorMod(seed / sets.length, 3);
+        java.util.Random r = new java.util.Random(seed * 31L + 7);
+        final float top = Furniture.MATTRESS;
         b.span(-0.44f, 0.36f, -0.93f, 0.44f, 0.52f, 0.91f, 0xE8E2D2);                                                 // mattress
-        b.span(-0.46f, 0.4f, -0.95f, 0.46f, Furniture.MATTRESS, 0.32f, blanket);                                       // blanket, turned down
-        b.span(-0.46f, 0.53f, 0.26f, 0.46f, 0.565f, 0.36f, 0xF0ECE0);
-        b.span(-0.32f, 0.52f, 0.5f, 0.32f, 0.63f, 0.86f, 0xF4F2EC);                                                    // pillow
-        for (float z : new float[]{-0.82f, -0.75f, 0.20f}) {
-            float band = z == -0.75f ? 0.015f : 0.036f;
-            b.rgb(0, Furniture.MATTRESS + 0.001f, z, 0.926f, 0.004f, band, 0xD7CFB7);
-            for (int side : new int[]{-1, 1})
-                b.rgb(side * 0.461f, 0.476f, z, 0.004f, 0.151f, band, 0xCDC5AF);
+        for (int side : new int[]{-1, 1}) for (float y : new float[]{.385f, .505f}) b.rgb(side * .442f, y, 0, .008f, .012f, 1.84f, 0xC9BFA6);   // piping
+        b.span(-0.455f, 0.42f, -0.945f, 0.455f, top - .012f, 0.3f, shade(cloth[0], .72f));                            // under the squares: the seams
+        int nx = 6, nz = 8; float x0 = -.46f, z0 = -.95f, w = .92f / nx, d = 1.25f / nz;
+        for (int kx = 0; kx < nx; kx++) for (int kz = 0; kz < nz; kz++) {
+            int which = pattern == 0 ? (kx + kz) % 2 : pattern == 1 ? (kz % 3 == 1 ? 1 : 0) : (kx % 2 == 0 && kz % 2 == 0 ? 2 : (kx + kz) % 2);
+            if (pattern == 0 && (kx * 3 + kz * 5) % 11 == 0) which = 2;
+            int col = shade(cloth[which], .93f + r.nextFloat() * .12f);
+            float puff = r.nextFloat() * .007f, g = .006f, cx = x0 + (kx + .5f) * w, cz = z0 + (kz + .5f) * d;
+            b.rgb(cx, top - .008f, cz, w - g, .016f, d - g, col);
+            b.rgb(cx, top + .003f + puff * .5f, cz, w * .72f, .008f + puff, d * .72f, shade(col, 1.05f));             // stuffed in the middle
         }
-        for (int side : new int[]{-1, 1}) {
-            b.rgb(side * 0.461f, 0.428f, -0.31f, 0.004f, 0.012f, 1.25f, 0xE3DBC8);
-            b.rgb(side * 0.325f, 0.571f, 0.68f, 0.023f, 0.052f, 0.332f, 0xD3CEBF);
+        // over the sides, hanging a bit unevenly
+        for (int side : new int[]{-1, 1}) for (int kz = 0; kz < nz; kz++) {
+            float drop = .13f + r.nextFloat() * .035f, cz = z0 + (kz + .5f) * d;
+            b.rgb(side * .468f, top - drop / 2, cz, .016f, drop, d - .005f, shade(cloth[(kz + (side > 0 ? 1 : 0)) % 2], .86f + r.nextFloat() * .08f));
+            b.rgb(side * .473f, top - drop + .008f, cz, .012f, .014f, d - .002f, shade(cloth[2], .9f));               // hem
         }
+        for (int kx = 0; kx < nx; kx++) b.rgb(x0 + (kx + .5f) * w, top - .075f, -.956f, w - .005f, .15f, .014f, shade(cloth[kx % 2], .82f));
+        // the sheet, turned back, with creases in it
+        b.span(-.465f, top - .012f, .235f, .465f, top + .02f, .375f, 0xEFEADC);
+        for (int k = 0; k < 5; k++) { float cx = -.36f + k * .18f + (r.nextFloat() - .5f) * .06f; b.rgb(cx, top + .0215f, .305f, .022f, .005f, .12f, 0xDDD6C3); b.rgb(cx + .02f, top + .023f, .305f, .014f, .006f, .11f, 0xF8F5EB); }
+        for (int side : new int[]{-1, 1}) b.rgb(side * .47f, top - .055f, .305f, .014f, .13f, .13f, 0xE4DDCA);
+        // pillow: fat in the middle, thin at the seams, dented
+        b.span(-.34f, .52f, .5f, .34f, .585f, .87f, 0xE9E4D6);
+        b.span(-.315f, .535f, .52f, .315f, .625f, .85f, 0xF4F1E8);
+        for (int side : new int[]{-1, 1}) { b.span(side < 0 ? -.27f : .11f, .6f, .56f, side < 0 ? -.11f : .27f, .645f, .81f, 0xF9F7F0); b.rgb(side * .343f, .553f, .685f, .012f, .02f, .35f, shade(cloth[1], 1.05f)); }
+        b.span(-.11f, .6f, .74f, .11f, .64f, .82f, 0xF6F3EA);
         return b;
     }
 
@@ -763,15 +715,13 @@ public final class Props {
     }
 
     // ------------------------------------------------------------------ chests
-    /** (0.4.9) How many chest designs there are. */
+    /** How many chest designs there are. */
     public static final int CHEST_STYLES = 5;
-    /** (0.4.9) The names of the chest designs. */
-    public static final String[] CHEST_NAMES = {"oak strongbox", "domed travelling chest", "noble's chest", "pine trunk", "iron-bound coffer"};
     /** The height of a chest's body (m) - where its lid's hinge sits - and its half depth (the hinge at the back, +z). */
     public static final float CHEST_BODY = 0.5f, CHEST_HALF_D = 0.3f;
 
     /**
-     * (0.4.9, gamefixes: redesign the chest, five kinds of it, rigged so the lids open) a chest's body, front toward -z,
+     * a chest's body, front toward -z,
      * standing on its floor: an oak strongbox strapped in iron; a domed travelling chest in leather with brass at its
      * corners; a noble's chest of dark walnut banded in gold, a carved panel on its front; a plain pine trunk with rope
      * handles; an iron-bound coffer studded and banded, a great padlock. Inside each, a dark lining (the noble's red),
@@ -824,7 +774,7 @@ public final class Props {
         return new Layer[]{wood(wood), metal(metal), wood(cloth)};
     }
 
-    /** (0.4.9) A chest's lid, its hinge at the origin (the body's back top edge), lying forward along -z: flat or domed by the design. */
+    /** A chest's lid, its hinge at the origin (the body's back top edge), lying forward along -z: flat or domed by the design. */
     public static Layer[] chestLid(int style) {
         Meshes.Boxes wood = new Meshes.Boxes(), metal = new Meshes.Boxes(), cloth = new Meshes.Boxes();
         float w = 0.46f, d = CHEST_HALF_D * 2 + 0.02f;
@@ -853,7 +803,7 @@ public final class Props {
         return new Layer[]{wood(wood), metal(metal), wood(cloth)};
     }
 
-    /** (0.4.9) What shows in an open chest that holds something: a heap of goods and a glint of coin. */
+    /** What shows in an open chest that holds something: a heap of goods and a glint of coin. */
     public static Layer[] chestHoard() {
         Meshes.Boxes b = new Meshes.Boxes(), gold = new Meshes.Boxes();
         b.span(-0.3f, 0.1f, -0.16f, -0.02f, 0.26f, 0.16f, 0x8A6A4A);
@@ -877,7 +827,7 @@ public final class Props {
     }
     /** A door leaf from its hinge (at the origin) along +x, one metre wide and as tall as the doorway. */
     /**
-     * (0.2.2, gamefixes) A fence-gate leaf (x 0..1 from the hinge, y up from the ground, a block high): a stile at
+     * A fence-gate leaf (x 0..1 from the hinge, y up from the ground, a block high): a stile at
      * either end, the fence's two weathered rails at its heights, a diagonal brace from the hinge's foot to the latch
      * side's top that keeps it from sagging, and an iron latch and strap hinges.
      */
@@ -898,9 +848,8 @@ public final class Props {
         return new Layer[]{wood(w), metal(m)};
     }
 
-    public static Layer[] doorLeaf(float height, boolean locked) { return doorLeaf(height, locked, false); }
     /**
-     * (0.4.7, gamefixes: double doors did not touch, a gap down the middle) a leaf of a pair runs right to its free edge,
+     * a leaf of a pair runs right to its free edge,
      * with a meeting stile lapped over its partner's, so the two shut flush.
      */
     public static Layer[] doorLeaf(float height, boolean locked, boolean paired) {

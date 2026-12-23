@@ -25,6 +25,8 @@ public final class Ledger {
         long balance;
         Account(String id, String label, long owner, boolean external) { this.id = id; this.label = label; this.owner = owner; this.external = external; }
         public long balance() { return balance; }
+        /** Every dollar that's been through it since the game started. */
+        public transient long turnover;
         @Override public String toString() { return label + " $" + balance; }
     }
 
@@ -74,6 +76,7 @@ public final class Ledger {
                 : a.external && externalOut.getOrDefault(a.id, 0L) > Long.MAX_VALUE - amount ? "external outflow overflow"
                 : b.external && externalIn.getOrDefault(b.id, 0L) > Long.MAX_VALUE - amount ? "external inflow overflow" : null;
         if (why != null) { refused++; lastRefusal = why; return false; }
+        a.turnover += amount; b.turnover += amount;
         if (!a.external) a.balance -= amount; else externalOut.merge(a.id, amount, Long::sum);
         if (!b.external) b.balance += amount; else externalIn.merge(b.id, amount, Long::sum);
         if (event > 0) applied.add(event);
@@ -93,6 +96,9 @@ public final class Ledger {
         for (long v : externalIn.values()) t -= v;
         return t;
     }
+    /** Everything that ever came in from outside, and everything that left. */
+    public long poured() { long t = 0; for (long v : externalOut.values()) t += v; return t; }
+    public long drained() { long t = 0; for (long v : externalIn.values()) t += v; return t; }
     public long externalOut(String id) { return externalOut.getOrDefault(id, 0L); }
     public long externalIn(String id) { return externalIn.getOrDefault(id, 0L); }
     /** Null when every internal balance is non-negative and the internal total equals the net external flow; else what is wrong. */

@@ -37,7 +37,7 @@ public final class Voxels {
 
     public long navigationRevision;
     private boolean navigationPending;
-    // (0.4.0, optimisation: the large map's 4,489 chunks) each chunk's version in an array by its index: the map keyed by
+    // each chunk's version in an array by its index: the map keyed by
     // (cx << 32) ^ cz hashed every chunk of a column of chunks to a handful of buckets (a long's hash folds its halves)
     private long[] chunkVersions;
     private final java.util.BitSet pendingChunks=new java.util.BitSet();
@@ -66,7 +66,7 @@ public final class Voxels {
     private java.util.List<rpg.objects.Door> doors = java.util.List.of();
     public void doors(java.util.List<rpg.objects.Door> doors) { this.doors = doors; navigation.doors(doors); doorGridOf = -1; }
 
-    // (0.4.7, gamefixes: aggressive optimization) the doors by the sixteen-cell square they hang in: every ray and line of
+    // the doors by the sixteen-cell square they hang in: every ray and line of
     // sight in the game tried every door in the world (over a thousand on the large map), thousands of times a frame in a fight
     private final java.util.Map<Long, java.util.List<rpg.objects.Door>> doorGrid = new java.util.HashMap<>();
     private int doorGridOf = -1;
@@ -94,7 +94,7 @@ public final class Voxels {
     public int block(int x, int y, int z) { return v.block(x, y, z); }
     public boolean solid(int x, int y, int z) { return solid[v.block(x, y, z)]; }
     public boolean opaque(int x, int y, int z) { return opaque[v.block(x, y, z)]; }
-    /** (0.3.6) A cell of leaves or a berry bush: solid to a walker, brush that a mount's weight pushes through. */
+    /** A cell of leaves or a berry bush: solid to a walker, brush that a mount's weight pushes through. */
     public boolean leafy(int x, int y, int z) { return leafy[v.block(x, y, z)]; }
     /** Solid, and not brush (what stops a ridden mount). */
     public boolean hard(int x, int y, int z) { int b = v.block(x, y, z); return solid[b] && !leafy[b]; }
@@ -115,7 +115,7 @@ public final class Voxels {
     public Hit ray(float ox, float oy, float oz, float dx, float dy, float dz, float max, boolean stopAtWater, boolean leaves) { return ray(ox, oy, oz, dx, dy, dz, max, stopAtWater, leaves, false); }
 
     /**
-     * (0.4.5, gamefixes: none of the furniture could be broken) The cells a piece of furniture stands on (its invisible
+     * The cells a piece of furniture stands on (its invisible
      * collision): a blade, an arrow  passes into them to meet the piece's own parts (rpg.objects.Wreckage) -
      * the cell's face is not the piece. Null: none.
      */

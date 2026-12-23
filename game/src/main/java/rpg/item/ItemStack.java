@@ -24,10 +24,10 @@ public final class ItemStack {
     public Inventory inner;
     /** Charges left (the Fire staff's); 0 for anything without them. */
     public int charges;
-    /** (0.3.7) How worn a tool is (0 new .. 1 spent): a lockpick's strain, carried between locks until it snaps. */
+    /** How worn a tool is (0 new .. 1 spent): a lockpick's strain, carried between locks until it snaps. */
     public float wear;
     /** A signed bounty scroll names a reported case, its subject and the last location known to the police. */
-    /** (DarkProject) An individual firearm's state: fitted attachments, upgrade level and finish by slot; null when none. */
+    /** An individual firearm's state: fitted attachments, upgrade level and finish by slot; null when none. */
     public java.util.Map<String, String> mods;
     /** A stolen stack merged from several victims: who each unit was taken from, oldest first (null: all the owner's). */
     private LinkedHashMap<Long, Integer> ledger;
@@ -117,7 +117,7 @@ public final class ItemStack {
     public ItemStack copyWhole() { ItemStack s = copy(amount); if (inner != null) s.inner = inner; return s; }
     /** Restores a saved ledger (save data only). */
     public void ledger(LinkedHashMap<Long, Integer> l) { ledger = l != null && l.size() > 1 ? l : null; }
-    /** (0.5.2) Held in a long and clamped: a few of the regalia together are worth more than an int holds. */
+    /** Held in a long and clamped: a few of the regalia together are worth more than an int holds. */
     public int value() { long v = (long) def.value * amount + (inner == null ? 0 : inner.stacks().stream().mapToLong(ItemStack::value).sum()); return (int) Math.min(Integer.MAX_VALUE, v); }
     /** Its weight (kg), with a bag's contents. */
     public float weight() { return def.weight * amount + (inner == null ? 0 : inner.weight()); }

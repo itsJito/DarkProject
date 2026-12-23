@@ -11,8 +11,7 @@ import java.util.Set;
 
 /**
  * A resident's three balances and the rules that govern them: Pocket Cash (physical, hard cap), Checking (the
- * main bank balance, a soft cap that rises with earned income) and Savings (unlimited, protected, unlocked by a
- * milestone). Every movement goes through the {@link Ledger}; this class decides which account a payout or a purchase
+ * main bank balance, no cap, opened at a teller) and Savings (no cap, protected, opened at a teller out of Checking). Every movement goes through the {@link Ledger}; this class decides which account a payout or a purchase
  * uses and how much of it fits, and never silently substitutes one account for another.
  */
 public final class Money {
@@ -48,10 +47,22 @@ public final class Money {
     public final Ledger ledger;
     /** Income and sales tax, the treasury and the public budgets. */
     public final Tax tax;
-    public final long pocketMax, threshold, savingsUnlockChecking, deathFee, arrestFee;
-    private final long[][] tiers;
+    public final long pocketMax, threshold, checkingFee, savingsOpening, deathFee, arrestFee;
+    /** Where the fee for opening an account goes. */
+    public static final String BANK = "biz:bank";
     private final Map<Long, Long> earned = new HashMap<>();
-    private final Set<Long> savingsOpen = new HashSet<>(), rented = new HashSet<>();
+    private final Set<Long> savingsOpen = new HashSet<>();
+    /** Residents who never walked into the bank: no Checking to pay from or into. */
+    private final Set<Long> unopened = new HashSet<>();
+    /** What the player pays with when there is a choice; null lets the till work it out (Checking if it covers it, else cash). */
+    public Route payWith;
+    /** A fee they couldn't cover. It sits here until they pay it: no interest, nothing taken behind their back. */
+    public static final class Debt {
+        public final long id, resident, amount; public final String to, reason; public final double minute; public long paid;
+        Debt(long id, long resident, String to, long amount, String reason, double minute) { this.id = id; this.resident = resident; this.to = to; this.amount = amount; this.reason = reason; this.minute = minute; }
+        public long owed() { return amount - paid; }
+    }
+    public final List<Debt> debts = new ArrayList<>();
     public final List<Claim> claims = new ArrayList<>();
     /** Told of every change to a resident's balances (the HUD's money events). */
     public java.util.function.Consumer<String> notice = s -> {};
@@ -65,11 +76,8 @@ public final class Money {
         this.tax = new Tax(ledger);
         var m = Data.obj("money");
         pocketMax = Data.lng(m, "pocketMax", 10000); threshold = Data.lng(m, "purchaseThreshold", 1000);
-        savingsUnlockChecking = Data.lng(m, "savingsUnlockChecking", 5000);
+        checkingFee = Data.lng(m, "checkingFee", 50); savingsOpening = Data.lng(m, "savingsOpening", 500);
         deathFee = Data.lng(m, "deathFee", 100); arrestFee = Data.lng(m, "arrestFee", 150);
-        List<Object> t = Data.raw(m, "checkingTiers");
-        tiers = new long[t.size()][];
-        for (int i = 0; i < t.size(); i++) { List<?> row = (List<?>) t.get(i); tiers[i] = new long[]{((Number) row.get(0)).longValue(), ((Number) row.get(1)).longValue()}; }
     }
 
     public static String pocket(long r) { return "res:" + r + ":pocket"; }
@@ -87,20 +95,11 @@ public final class Money {
     public long savingsOf(long r) { return ledger.balance(savings(r)); }
     public long earned(long r) { return earned.getOrDefault(r, 0L); }
     public boolean savingsUnlocked(long r) { return savingsOpen.contains(r); }
-    /** The first residential rental done (one of the Savings milestone's two conditions). */
-    public void rentedOnce(long r) { rented.add(r); checkSavings(r); }
-    public boolean hasRented(long r) { return rented.contains(r); }
-    /** Checking's soft cap now: the highest tier whose earned-income gate the resident has passed. */
-    public long checkingCap(long r) { long cap = tiers[0][1]; long e = earned(r); for (long[] t : tiers) if (e >= t[0]) cap = t[1]; return cap; }
-    public long finalCheckingCap() { return tiers[tiers.length - 1][1]; }
-    public long tierGate(int i) { return tiers[Math.max(0, Math.min(tiers.length - 1, i))][0]; }
-
-    private void checkSavings(long r) {
-        if (!savingsOpen.contains(r) && rented.contains(r) && checkingOf(r) >= savingsUnlockChecking) {
-            savingsOpen.add(r);
-            if (r == playerId) notice.accept("Savings unlocked: protected long-term storage is now open at any ATM.");
-        }
-    }
+    public boolean checkingOpen(long r) { return !unopened.contains(r); }
+    /** Somebody new in town, no bank account yet. */
+    public void newcomer(long r) { unopened.add(r); }
+    /** The checks only: the player has an account already. */
+    public void openForChecks() { unopened.remove(playerId); }
 
     // ------------------------------------------------------------------ income
     /**
@@ -111,7 +110,7 @@ public final class Money {
         if (amount <= 0) return Outcome.no("Nothing to pay.");
         if (event > 0 && ledger.applied(event)) return Outcome.no("That payment was already made.");
         String to = route == Route.POCKET ? pocket(r) : checking(r);
-        long room = route == Route.POCKET ? pocketMax - pocketOf(r) : Math.max(0, checkingCap(r) - checkingOf(r));
+        long room = room(r, route);
         long credit = Math.min(amount, Math.max(0, room));
         if (!ledger.has(source)) return Outcome.no("No such payer.");
         Ledger.Account src = ledger.get(source);
@@ -120,15 +119,15 @@ public final class Money {
         if (earnedIncome && credit > 0) earned.merge(r, credit, Long::sum);
         long left = amount - credit;
         if (left > 0) claims.add(new Claim(r, source, left, route, reason, event));
-        checkSavings(r);
-        String acct = route == Route.POCKET ? "Pocket Cash" : "Checking";
-        String msg = left > 0 ? "+$" + credit + " " + acct + " (" + reason + "). $" + left + " could not fit (" + acct + " " + (route == Route.POCKET ? "holds at most $" + pocketMax : "is at its $" + checkingCap(r) + " limit") + ") and waits at the payer."
+        String acct = route == Route.POCKET ? "Cash" : "Checking";
+        String msg = left > 0 ? "+$" + credit + " " + acct + " (" + reason + "). $" + left + " could not fit (" + acct + " " + (route == Route.POCKET ? "holds at most $" + pocketMax : "isn't open yet: see the teller") + ") and waits at the payer."
                 : "+$" + credit + " " + acct + " (" + reason + ")";
         if (r == playerId) notice.accept(msg);
         return new Outcome(true, credit, left, to, msg);
     }
 
-    private long room(long r, Route route) { return route == Route.POCKET ? pocketMax - pocketOf(r) : Math.max(0, checkingCap(r) - checkingOf(r)); }
+    /** How much more an account can take: cash fills up, Checking only has to exist. */
+    public long room(long r, Route route) { return route == Route.POCKET ? pocketMax - pocketOf(r) : checkingOpen(r) ? Long.MAX_VALUE / 4 : 0; }
 
     /**
      * Pays a legitimate wage: the employer funds the gross, the worker receives the gross less 6% income tax
@@ -143,7 +142,7 @@ public final class Money {
         long[] got = settle(c, event);
         if (c.amount > 0) claims.add(c);
         receipt(r, reason, base, gross, got, c.amount);
-        String acct = route == Route.POCKET ? "Pocket Cash" : "Checking";
+        String acct = route == Route.POCKET ? "Cash" : "Checking";
         String msg = got[0] == 0 ? ledger.get(employer).label + " could not pay your wage ($" + gross + " gross): it is owed to you."
                 : "+$" + got[2] + " " + acct + " (" + reason + ": $" + got[0] + " gross, $" + got[1] + " tax)" + (c.amount > 0 ? ". $" + c.amount + " gross is still owed by " + ledger.get(employer).label + "." : "");
         if (r == playerId) notice.accept(msg);
@@ -175,7 +174,6 @@ public final class Money {
         c.amount -= x; c.settled += x; c.taxed += due;
         if (c.resident == playerId) taxWithheld += due;
         earned.merge(c.resident, x, Long::sum);   // settled gross counts once toward earned income
-        checkSavings(c.resident);
         return new long[]{x, due, net};
     }
     /** Settles a resident's wage claims owed by one employer (a business paying the wages it owes); returns the gross settled. */
@@ -203,8 +201,7 @@ public final class Money {
         for (Claim c : new ArrayList<>(claims)) {
             if (c.resident != r) continue;
             if (c.wage) { long[] s = settle(c, 0); got += s[2]; if (s[0] > 0) receipt(r, c.reason + " (owed wage)", c.base, s[0] + c.amount, s, c.amount); if (c.amount <= 0) claims.remove(c); continue; }
-            long room = c.route == Route.POCKET ? pocketMax - pocketOf(r) : Math.max(0, checkingCap(r) - checkingOf(r));
-            long take = Math.min(room, c.amount);
+            long take = Math.min(room(r, c.route), c.amount);
             if (take <= 0) continue;
             Ledger.Account src = ledger.get(c.source);
             if (src == null || !src.external && src.balance() < take) continue;
@@ -213,61 +210,103 @@ public final class Money {
             c.amount -= take; got += take;
             if (c.amount <= 0) claims.remove(c);
         }
-        if (got > 0 && r == playerId) notice.accept("+$" + got + " collected from payments that were waiting for room.");
-        checkSavings(r);
+        if (got > 0 && r == playerId) notice.accept("+$" + got + " Back pay");
         return got;
     }
     public long claimsOf(long r) { long t = 0; for (Claim c : claims) if (c.resident == r) t += c.amount; return t; }
 
     // ------------------------------------------------------------------ spending
-    /** Which account a personal purchase of this total uses: Pocket Cash below the threshold, Checking at or above it. */
-    public Route routeFor(long total) { return total >= threshold ? Route.CHECKING : Route.POCKET; }
+    /** Which account the player's purchase of this total comes out of. */
+    public Route routeFor(long total) { return routeFor(playerId, total); }
+    /** Checking at or above the threshold, always; under it cash, unless they said Checking or there isn't enough cash and Checking has it. */
+    public Route routeFor(long r, long total) {
+        if (total >= threshold) return Route.CHECKING;
+        if (r == playerId && payWith != null) return payWith;
+        return pocketOf(r) < total && checkingOpen(r) && checkingOf(r) >= total ? Route.CHECKING : Route.POCKET;
+    }
+    public String payLabel() { return payWith == Route.CHECKING ? "Checking" : "Cash"; }
+    /** Cash or Checking (once there is one). */
+    public void nextPay() { payWith = payWith != Route.CHECKING && checkingOpen(playerId) ? Route.CHECKING : null; }
 
-    /** A personal purchase: the whole total from the routed account to the seller, or nothing (no substitution). */
-    public Outcome purchase(long r, String seller, long total, String what, long event) {
-        if (total <= 0) return Outcome.no("Nothing to pay.");
-        Route route = routeFor(total);
-        String from = route == Route.POCKET ? pocket(r) : checking(r);
-        long have = ledger.balance(from);
-        String acct = route == Route.POCKET ? "Pocket Cash" : "Checking";
-        if (have < total) {
-            String other = route == Route.POCKET ? "Purchases under $" + threshold + " use Pocket Cash: withdraw at an ATM first." : "Purchases of $" + threshold + " or more use Checking: deposit at an ATM first.";
-            return Outcome.no("Not enough " + acct + " for " + what + " ($" + total + "; you have $" + have + "). " + other);
-        }
-        if (!ledger.transfer(from, seller, total, "purchase: " + what, event)) return Outcome.no(ledger.lastRefusal);
-        String msg = "-$" + total + " " + acct + " for " + what + " ($" + ledger.balance(from) + " left)";
-        if (r == playerId) notice.accept(msg);
-        return new Outcome(true, total, 0, from, msg);
+    /** Why this purchase can't be paid, or null. Never tries the other account. */
+    private String broke(long r, Route route, long total, long tax, String what) {
+        if (route == Route.CHECKING && !checkingOpen(r)) return "Needs a Checking account";
+        long have = route == Route.POCKET ? pocketOf(r) : checkingOf(r);
+        if (have >= total) return null;
+        return "Not enough " + (route == Route.POCKET ? "Cash" : "Checking") + ": $" + total + (tax > 0 ? " with tax" : "");
     }
 
+    /** A personal purchase: the whole total from the one account to the seller, or nothing (no substitution). */
+    public Outcome purchase(long r, String seller, long total, String what, long event) { return spend(r, seller, total, 0, what, event); }
     /**
      * A lawful retail purchase: 3% sales tax added to the subtotal, the payment account chosen by the final
      * total, the seller paid the subtotal and the treasury the tax - all of it, or nothing.
      */
-    public Outcome retail(long r, String seller, long subtotal, String what, long event) {
+    public Outcome retail(long r, String seller, long subtotal, String what, long event) { return spend(r, seller, subtotal, tax.sales(subtotal), what, event); }
+
+    /** Told about every purchase once it's gone through. */
+    public interface Paid { void by(long buyer, String seller, boolean card); }
+    public Paid paid = (r, seller, card) -> {};
+    /** Somebody took cash out. */
+    public java.util.function.LongConsumer drew = r -> {};
+
+    /** A fine or the like: the city doesn't take a fistful of notes for it, and there's no change given either. */
+    public Outcome official(long r, String to, long total, String what, long event) {
+        if (total <= 0) return Outcome.no("Nothing to pay.");
+        if (!checkingOpen(r)) return Outcome.no(NO_CHECKING);
+        return spend(r, Route.CHECKING, to, total, 0, what, event);
+    }
+
+    private Outcome spend(long r, String seller, long subtotal, long t, String what, long event) { return spend(r, routeFor(r, subtotal + t), seller, subtotal, t, what, event); }
+    private Outcome spend(long r, Route route, String seller, long subtotal, long t, String what, long event) {
         if (subtotal <= 0) return Outcome.no("Nothing to pay.");
-        long t = tax.sales(subtotal), total = subtotal + t;
-        Route route = routeFor(total);
+        long total = subtotal + t;
+        String why = broke(r, route, total, t, what);
+        if (why != null) return Outcome.no(why);
         String from = route == Route.POCKET ? pocket(r) : checking(r);
-        long have = ledger.balance(from);
-        String acct = route == Route.POCKET ? "Pocket Cash" : "Checking";
-        if (have < total) {
-            String other = route == Route.POCKET ? "Purchases under $" + threshold + " use Pocket Cash: withdraw at an ATM first." : "Purchases of $" + threshold + " or more use Checking: deposit at an ATM first.";
-            return Outcome.no("Not enough " + acct + " for " + what + " ($" + total + " with $" + t + " tax; you have $" + have + "). " + other);
-        }
         if (!ledger.transfer(from, seller, subtotal, "purchase: " + what, event)) return Outcome.no(ledger.lastRefusal);
         if (t > 0) { ledger.transfer(from, Tax.TREASURY, t, "sales tax: " + what, ledger.newEvent()); tax.collected("sales", what, subtotal, t); if (r == playerId) salesTaxPaid += t; }
-        String msg = "-$" + total + " " + acct + " for " + what + " ($" + subtotal + " + $" + t + " tax, $" + ledger.balance(from) + " left)";
+        paid.by(r, seller, route == Route.CHECKING);
+        String msg = "-$" + total + " " + (route == Route.POCKET ? "Cash" : "Checking") + " for " + what + " (" + (t > 0 ? "$" + subtotal + " + $" + t + " tax, " : "") + "$" + ledger.balance(from) + " left)";
         if (r == playerId) notice.accept(msg);
         return new Outcome(true, total, 0, from, msg);
     }
 
-    /** A fee charged to Checking (death recovery, arrest): what is there, never below zero, never from Savings. */
+    /** A fee charged to Checking (a fine off a resident): what is there, never below zero, never from Savings. */
     public long fee(long r, String to, long amount, String reason, long event) {
         long take = Math.min(amount, checkingOf(r));
         if (take > 0) ledger.transfer(checking(r), to, take, reason, event);
         return take;
     }
+    /** A fee that doesn't go away (death recovery, arrest): Checking covers what it can now, the rest is owed. Returns what was paid. */
+    public long charge(long r, String to, long amount, String reason, long event) {
+        long take = fee(r, to, amount, reason, event);
+        if (take < amount) {
+            Debt d = new Debt(event, r, to, amount, reason, ledger.clock.getAsDouble());
+            d.paid = take; debts.add(d);
+            if (r == playerId) notice.accept("-$" + d.owed() + " Owed: " + reason);
+        }
+        return take;
+    }
+    public long owes(long r) { long t = 0; for (Debt d : debts) if (d.resident == r) t += d.owed(); return t; }
+    /** Pays off unpaid fees from Checking, oldest first. */
+    public Outcome payDebts(long r, long amount) {
+        long left = Math.min(amount, owes(r));
+        if (left <= 0) return Outcome.no("Nothing owed");
+        if (!checkingOpen(r)) return Outcome.no("Needs a Checking account");
+        if (checkingOf(r) < left) return Outcome.no("Checking holds $" + checkingOf(r) + ".");
+        long moved = left;
+        for (Debt d : new ArrayList<>(debts)) {
+            if (d.resident != r || left <= 0) continue;
+            long part = Math.min(left, d.owed());
+            if (!ledger.transfer(checking(r), d.to, part, "paid off: " + d.reason, ledger.newEvent())) return Outcome.no(ledger.lastRefusal);
+            if (d.to.equals(Tax.TREASURY)) tax.fine(part);
+            d.paid += part; left -= part;
+            if (d.owed() <= 0) debts.remove(d);
+        }
+        return new Outcome(true, moved, 0, checking(r), "Paid $" + moved + " in fees. " + (owes(r) > 0 ? "$" + owes(r) + " still owed." : "Nothing left to pay."));
+    }
+
     /**
      * Cash handed over from one pocket to another (a mugging paid off, a toll, a tip): what the giver has, no more. A
      * stranger with no account of their own in the ledger takes it off the books (to the street's external account).
@@ -286,44 +325,61 @@ public final class Money {
         return all;
     }
 
-    // ------------------------------------------------------------------ the ATM
+    // ------------------------------------------------------------------ the bank
+    private static final String NO_CHECKING = "You have no Checking account. Open one with the teller at the bank.";
+
+    /** At the teller: $50 cash, and there it is, empty. Wages that were waiting for it land straight away. */
+    public Outcome openChecking(long r) {
+        if (checkingOpen(r)) return Outcome.no("Already open");
+        if (pocketOf(r) < checkingFee) return Outcome.no("Not enough Cash: $" + checkingFee);
+        ledger.open(BANK, "Island Trust", 0);
+        if (!ledger.transfer(pocket(r), BANK, checkingFee, "Checking opened", ledger.newEvent())) return Outcome.no(ledger.lastRefusal);
+        unopened.remove(r);
+        collectClaims(r);
+        return new Outcome(true, checkingFee, 0, checking(r), "Checking is open. -$" + checkingFee + " Cash.");
+    }
+    /** At the teller: the first $500 goes over from Checking. */
+    public Outcome openSavings(long r) {
+        if (savingsUnlocked(r)) return Outcome.no("Already open");
+        if (!checkingOpen(r)) return Outcome.no(NO_CHECKING);
+        if (checkingOf(r) < savingsOpening) return Outcome.no("Not enough Checking: $" + savingsOpening);
+        if (!ledger.transfer(checking(r), savings(r), savingsOpening, "Savings opened", ledger.newEvent())) return Outcome.no(ledger.lastRefusal);
+        savingsOpen.add(r);
+        return new Outcome(true, savingsOpening, 0, savings(r), "Savings is open with $" + savingsOpening + " in it.");
+    }
     public Outcome deposit(long r, long amount) {
+        if (!checkingOpen(r)) return Outcome.no(NO_CHECKING);
         if (amount <= 0) return Outcome.no("Enter an amount.");
         if (pocketOf(r) < amount) return Outcome.no("You only carry $" + pocketOf(r) + ".");
-        long room = Math.max(0, checkingCap(r) - checkingOf(r));
-        if (amount > room) return Outcome.no("Checking is limited to $" + checkingCap(r) + ": you can deposit at most $" + room + ".");
-        ledger.transfer(pocket(r), checking(r), amount, "ATM deposit", ledger.newEvent());
-        checkSavings(r);
+        ledger.transfer(pocket(r), checking(r), amount, "cash deposit", ledger.newEvent());
         if (deposited != null) deposited.accept(r, amount);
         return new Outcome(true, amount, 0, checking(r), "Deposited $" + amount + " into Checking.");
     }
     public Outcome withdraw(long r, long amount) {
+        if (!checkingOpen(r)) return Outcome.no(NO_CHECKING);
         if (amount <= 0) return Outcome.no("Enter an amount.");
         if (checkingOf(r) < amount) return Outcome.no("Checking holds $" + checkingOf(r) + ".");
         long room = pocketMax - pocketOf(r);
-        if (amount > room) return Outcome.no("You can carry at most $" + pocketMax + " in cash: you can withdraw at most $" + room + ".");
-        ledger.transfer(checking(r), pocket(r), amount, "ATM withdrawal", ledger.newEvent());
+        if (amount > room) return Outcome.no("Too much to carry: $" + room + " at most");
+        ledger.transfer(checking(r), pocket(r), amount, "cash withdrawal", ledger.newEvent());
+        drew.accept(r);
         return new Outcome(true, amount, 0, pocket(r), "Withdrew $" + amount + " in cash.");
     }
     public Outcome toSavings(long r, long amount) {
-        if (!savingsUnlocked(r)) return Outcome.no("Savings opens after your first home rental and a Checking balance of $" + savingsUnlockChecking + ".");
+        if (!savingsUnlocked(r)) return Outcome.no("No Savings account");
         if (amount <= 0) return Outcome.no("Enter an amount.");
         if (checkingOf(r) < amount) return Outcome.no("Checking holds $" + checkingOf(r) + ".");
         ledger.transfer(checking(r), savings(r), amount, "to Savings", ledger.newEvent());
         return new Outcome(true, amount, 0, savings(r), "Moved $" + amount + " into Savings.");
     }
+    /** Only over the counter: the machines don't do this one. */
     public Outcome fromSavings(long r, long amount) {
-        if (!savingsUnlocked(r)) return Outcome.no("Savings is not open yet.");
+        if (!savingsUnlocked(r)) return Outcome.no("No Savings account");
         if (amount <= 0) return Outcome.no("Enter an amount.");
         if (savingsOf(r) < amount) return Outcome.no("Savings holds $" + savingsOf(r) + ".");
-        long room = Math.max(0, checkingCap(r) - checkingOf(r));
-        if (amount > room) return Outcome.no("Checking is limited to $" + checkingCap(r) + ": you can move at most $" + room + " out of Savings now.");
         ledger.transfer(savings(r), checking(r), amount, "from Savings", ledger.newEvent());
         return new Outcome(true, amount, 0, checking(r), "Moved $" + amount + " from Savings into Checking.");
     }
-
-    /** A developer fixture: seeds earned income (to test the Checking tiers) - never used by play. */
-    public void fixtureEarned(long r, long amount) { earned.put(r, amount); checkSavings(r); }
 
     // ------------------------------------------------------------------ persistence
     public Map<String, Object> save() {
@@ -331,7 +387,11 @@ public final class Money {
         Map<String, Object> e = new LinkedHashMap<>(); earned.forEach((k, v) -> e.put(String.valueOf(k), v));
         m.put("earned", e);
         m.put("savings", new ArrayList<>(savingsOpen));
-        m.put("rented", new ArrayList<>(rented));
+        m.put("unopened", new ArrayList<>(unopened));
+        if (payWith != null) m.put("payWith", payWith.name());
+        List<Object> dl = new ArrayList<>();
+        for (Debt d : debts) dl.add(List.of(d.id, d.resident, d.to, d.amount, d.reason, d.minute, d.paid));
+        m.put("debts", dl);
         List<Object> cl = new ArrayList<>();
         for (Claim c : claims) cl.add(List.of(c.resident, c.source, c.amount, c.route.name(), c.reason, c.event, c.wage, c.settled, c.taxed, c.base));
         m.put("claims", cl);
@@ -344,10 +404,16 @@ public final class Money {
     }
     @SuppressWarnings("unchecked")
     public void load(Map<String, Object> m) {
-        earned.clear(); savingsOpen.clear(); rented.clear(); claims.clear();
+        earned.clear(); savingsOpen.clear(); unopened.clear(); claims.clear(); debts.clear();
+        payWith = m.get("payWith") instanceof String w ? Route.valueOf(w) : null;
         ((Map<String, Object>) m.getOrDefault("earned", Map.of())).forEach((k, v) -> earned.put(Long.parseLong(k), ((Number) v).longValue()));
         for (Object o : (List<Object>) m.getOrDefault("savings", List.of())) savingsOpen.add(((Number) o).longValue());
-        for (Object o : (List<Object>) m.getOrDefault("rented", List.of())) rented.add(((Number) o).longValue());
+        for (Object o : (List<Object>) m.getOrDefault("unopened", List.of())) unopened.add(((Number) o).longValue());   // an older save has none: they keep the account they had
+        for (Object o : (List<Object>) m.getOrDefault("debts", List.of())) {
+            List<Object> l = (List<Object>) o;
+            Debt d = new Debt(((Number) l.get(0)).longValue(), ((Number) l.get(1)).longValue(), (String) l.get(2), ((Number) l.get(3)).longValue(), (String) l.get(4), ((Number) l.get(5)).doubleValue());
+            d.paid = ((Number) l.get(6)).longValue(); debts.add(d);
+        }
         for (Object o : (List<Object>) m.getOrDefault("claims", List.of())) {
             List<Object> l = (List<Object>) o;
             Claim c = new Claim(((Number) l.get(0)).longValue(), (String) l.get(1), ((Number) l.get(2)).longValue(), Route.valueOf((String) l.get(3)), (String) l.get(4), ((Number) l.get(5)).longValue());

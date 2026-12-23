@@ -40,13 +40,5 @@ public final class XpTable {
         return lo;
     }
 
-    /** Share of the way from this level to the next (1 at 100). */
-    public static double progress(long xp) {
-        int l = levelFor(xp);
-        if (l >= MAX_LEVEL) return 1;
-        return (xp - THRESHOLD[l]) / (double) (THRESHOLD[l + 1] - THRESHOLD[l]);
-    }
 
-    /** A copy of the stored thresholds (index = level). */
-    public static long[] thresholds() { return THRESHOLD.clone(); }
 }

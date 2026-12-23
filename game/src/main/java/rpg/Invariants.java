@@ -14,7 +14,6 @@ import rpg.item.ItemStack;
 import rpg.objects.Container;
 import rpg.objects.Fixtures;
 import rpg.objects.GroundItem;
-import rpg.skill.Skill;
 import rpg.state.DomainEvent;
 
 /**
@@ -29,7 +28,9 @@ public final class Invariants {
     /** (offender @ jurisdiction) pairs that a valid report reached. */
     private final java.util.Set<String> reported = new java.util.HashSet<>();
     public final List<String> lastReport = new ArrayList<>();
-    public int checksRun, lastFailures;
+    public int checksRun;
+    /** Where every stack was at the last check, so a missing one can be traced to whoever had it. */
+    public IdentityHashMap<ItemStack, String> places = new IdentityHashMap<>();
 
     public Invariants(Rpg g) {
         this.g = g;
@@ -77,6 +78,7 @@ public final class Invariants {
         }
         // (the city's shops keep counted stock, dark.econ.Stores: a unit becomes an item only when it leaves the shelf)
         for (CombatSystem.Projectile p : g.combat.projectiles) at.accept(p.ammo, "arrow in flight");
+        places = seen;
         Map<String, Long> ledger = g.state.ledger();
         java.util.Set<String> ids = new java.util.HashSet<>(ledger.keySet());
         ids.addAll(counted.keySet());
@@ -116,7 +118,6 @@ public final class Invariants {
         lastReport.clear();
         for (String s : ok) lastReport.add("[ ok ] " + s);
         for (String s : fail) lastReport.add("[FAIL] " + s);
-        lastFailures = fail.size();
         g.state.commit("InvariantsChecked", 0, 0, null, 0, fail.isEmpty() ? "all passed" : fail.size() + " failures");
         return fail;
     }

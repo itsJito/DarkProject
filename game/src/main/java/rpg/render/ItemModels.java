@@ -9,7 +9,6 @@ import rpg.item.ItemDef.Family;
 import rpg.item.ItemDef.Slot;
 import rpg.item.Items;
 import rpg.item.Tier;
-import rpg.skill.Skill;
 
 /**
  * Every item's own voxel model (gamefixes: every item individually modelled; the same model in the hand, on the ground
@@ -32,11 +31,16 @@ public final class ItemModels {
     public record Model(VoxModel vox, float gx, float gy, float gz) {}
 
     private static final Map<String, Model> CACHE = new ConcurrentHashMap<>();
-    /** (DarkProject) The game layer's firearm descriptions (dark.item.Guns): a gun, or one gun's look with its attachments and finish. */
+    /** The game layer's firearm descriptions (dark.item.Guns): a gun, or one gun's look with its attachments and finish. */
     public static java.util.function.Function<ItemDef, GunModels.Spec> gunSpec;
-    /** (DarkProject) The game layer's own models for its items (the street weapons); null from it: the catalogue's. */
+    /** The game layer's own models for its items (the street weapons); null from it: the catalogue's. */
     public static java.util.function.Function<ItemDef, Model> custom;
 
+    /** A gun with its action part-way open (phase 1-3 of 3), cached like any model; phase 0 is the gun as it sits. */
+    public static Model phased(ItemDef d, int phase) {
+        if (phase <= 0 || gunSpec == null) return of(d);
+        return CACHE.computeIfAbsent(d.id + "#" + phase, k -> { GunModels.Spec sp = gunSpec.apply(d); return sp == null ? of(d) : phase >= 4 ? GunModels.reloading(sp, phase) : GunModels.build(sp, phase / 3f); });
+    }
     public static Model of(ItemDef d) {
         return CACHE.computeIfAbsent(d.id, k -> fine(d));
     }
@@ -50,7 +54,7 @@ public final class ItemModels {
         if (custom != null) { Model own = custom.apply(d); if (own != null) return own; }
         // wooden gear keeps the wood designs (planked shield, a wooden blade)
         Tier t = d.tier == Tier.WOODEN ? null : d.tier;
-        // (0.4.5) an outfit's piece: built from its look (Garments)
+        // an outfit's piece: built from its look (Garments)
         if (d.wear != null) return HiResItems.doubled(Garments.model(d));
         if (HiResItems.bottled(d)) return HiResItems.bottle(d);
         switch (d.family) {
@@ -626,7 +630,7 @@ public final class ItemModels {
     }
 
     /**
-     * (0.3.5) A catch, raw or cooked, in its kind's colours and build: a fish lying on its side (a long thin eel, a
+     * A catch, raw or cooked, in its kind's colours and build: a fish lying on its side (a long thin eel, a
      * deep-bodied tuna, a billfish with its bill), a lobster, a squid with its arms, a starfish, a steak of whale; cooked,
      * the skin browned over.
      */
@@ -814,7 +818,7 @@ public final class ItemModels {
         return new Model(m, 4.5f, 0.5f, 4.5f);
     }
 
-    /** (0.3.2) An apple: round, red blushed over yellow-green at the shoulder, a short stalk and a leaf. */
+    /** An apple: round, red blushed over yellow-green at the shoulder, a short stalk and a leaf. */
     private static Model apple() {
         VoxModel m = new VoxModel(11, 13, 11);
         int red = mat(0xC8302A), deep = mat(0x9A2020), blush = mat(0xD8A040);
@@ -830,7 +834,7 @@ public final class ItemModels {
         return new Model(m, 5.5f, 0.5f, 5.5f);
     }
 
-    /** (0.3.2) A carrot: a long orange taper with growth rings, its feathery green top. */
+    /** A carrot: a long orange taper with growth rings, its feathery green top. */
     private static Model carrot() {
         VoxModel m = new VoxModel(7, 24, 7);
         int orange = mat(0xE87A22), ring = mat(0xC85E16);
@@ -846,7 +850,7 @@ public final class ItemModels {
         return new Model(m, 3.5f, 0.5f, 3.5f);
     }
 
-    /** (0.3.2) A cabbage: a tight pale-green heart wrapped in broad, veined darker leaves. */
+    /** A cabbage: a tight pale-green heart wrapped in broad, veined darker leaves. */
     private static Model cabbage() {
         VoxModel m = new VoxModel(15, 13, 15);
         int heart = mat(0xB8D88A), leaf = mat(0x6A9A44), vein = mat(0xD0E8B0), outer = mat(0x4E7E34);
@@ -860,7 +864,7 @@ public final class ItemModels {
         return new Model(m, 7.5f, 0.5f, 7.5f);
     }
 
-    /** (0.3.2) Seed in a twist of paper: a small folded packet, its seed showing at the top. */
+    /** Seed in a twist of paper: a small folded packet, its seed showing at the top. */
     private static Model seedTwist(ItemDef d) {
         VoxModel m = new VoxModel(7, 9, 5);
         int paper = mat(0xD8C8A0), fold = mat(0xB8A880), seed = mat(d.id.startsWith("carrot") ? 0xC8A060 : 0x5A4030);
@@ -870,7 +874,7 @@ public final class ItemModels {
         return new Model(m, 3.5f, 0.5f, 2.5f);
     }
 
-    /** (0.3.2) A bowl of stew: a turned wooden bowl, brown broth, orange and green pieces in it, steam's worth of shine. */
+    /** A bowl of stew: a turned wooden bowl, brown broth, orange and green pieces in it, steam's worth of shine. */
     private static Model stew() {
         VoxModel m = new VoxModel(15, 8, 15);
         int wood = mat(0x8A5E34), rim = mat(0xA87444), broth = mat(0x8A5A22), carrot = mat(0xE87A22), green = mat(0x6A9A44);
@@ -886,7 +890,7 @@ public final class ItemModels {
         return new Model(m, 7.5f, 0.5f, 7.5f);
     }
 
-    /** (0.3.2) A tankard: staved wood bound with iron, a handle, filled near the brim (amber cider, brown ale with a head). */
+    /** A tankard: staved wood bound with iron, a handle, filled near the brim (amber cider, brown ale with a head). */
     private static Model mug(ItemDef d) {
         VoxModel m = new VoxModel(13, 13, 10);
         int wood = mat(0x8A6038), hoop = metal(0x5A5A60);

@@ -8,10 +8,9 @@ import rpg.actor.Actor;
 import rpg.interact.Result;
 import rpg.item.ItemDef;
 import rpg.item.Items;
-import rpg.skill.Skill;
 
 /**
- * (0.3.9, gamefixes: recruitable NPC allies, the squad commands) The player's companions: people of the world - an officer
+ * The player's companions: people of the world - an officer
  * who thinks well of them, a bandit or a brute paid to, a hunter who knows the wilds - who join the player and go where
  * the player goes, up to four at a time. A companion is still themselves: they fight their own way, flee when it is
  * hopeless, and speak for themselves; what changes is whose side they are on and what they are told.
@@ -112,7 +111,7 @@ public final class Companions {
         if (n.companionOf == 0 || !n.alive) return;
         if (o == Order.ATTACK && (!(g.actor(target) instanceof Actor t) || !t.alive || allied(n, t))) return;
         n.order = o; n.orderX = x; n.orderZ = z; n.orderTarget = o == Order.ATTACK ? target : 0;
-        // (0.5.0, gamefixes: companions got stuck on orders) a place pointed at in a wall, a tree, the side of a cliff or
+        // a place pointed at in a wall, a tree, the side of a cliff or
         // the middle of a table is taken as the nearest ground there to stand on - else the order was walked at for ever
         if (o == Order.HOLD || o == Order.MOVE || o == Order.COVER) { float[] st = standable(n, x, z); n.orderX = st[0]; n.orderZ = st[1]; x = st[0]; z = st[1]; }
         if (o == Order.COVER) { float[] c = cover(n, x, z); n.orderX = c[0]; n.orderZ = c[1]; }
@@ -216,7 +215,7 @@ public final class Companions {
     }
 
     /**
-     * (0.3.9) The leader rides: a companion takes a spare mount of the leader's (or their own) - saddled, broken in, not
+     * The leader rides: a companion takes a spare mount of the leader's (or their own) - saddled, broken in, not
      * ridden, close by - and rides with them; the leader on foot again, they get down too. True while seeing to it.
      */
     boolean mountUp(Npc n, Actor leader) {
@@ -269,12 +268,12 @@ public final class Companions {
         }
     }
 
-    /** (0.5.0) How far behind (m) a companion who has found no way to the leader may be before catching up out of sight. */
+    /** How far behind (m) a companion who has found no way to the leader may be before catching up out of sight. */
     static final float CATCH_UP = rpg.Tuning.f("companions.catchUp", 28f);
     static final double CATCH_UP_STALL = rpg.Tuning.f("companions.catchUpStall", 10f);
 
     /**
-     * (0.5.0, gamefixes: companion AI could get stuck) a companion left far behind with no way found to the leader (a
+     * a companion left far behind with no way found to the leader (a
      * river the leader swam, a cliff climbed, a wall vaulted) and out of the leader's sight comes on by its own way - set
      * down a few steps behind the leader where there is ground, as if it had found the long way round. Never in sight.
      */
@@ -305,7 +304,7 @@ public final class Companions {
         return g.vox.sight(p.x, p.eyeY(), p.z, x, y + 1.5f, z);
     }
 
-    /** (0.5.0) The nearest ground to stand on at a place pointed to (the place itself where it has some). */
+    /** The nearest ground to stand on at a place pointed to (the place itself where it has some). */
     float[] standable(Npc n, float x, float z) {
         Actor leader = g.actor(n.companionOf);
         float level = leader != null ? leader.y : n.y;

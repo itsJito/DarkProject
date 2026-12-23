@@ -26,7 +26,58 @@ public final class CharacterCreator {
     /** The figure's turn (radians), set only by the player. */
     public float turn;
     /** 0 the whole figure, 1 in on the face (eased toward what the open tab is about). */
-    public float focusAmount, zoom;
+    public float focusAmount = 1, zoom;
+    public java.awt.image.BufferedImage portrait;
+    private static final int OCEAN = 0xFF113F50, GOLD = 0xFFFFB85F, PAPER = 0xFFFFF3D9;
+
+    public static java.awt.Rectangle photo(int w, int h) {
+        int height = Math.max(1, (int) Math.min(h * .52f, w * .43f));
+        int width = Math.max(1, (int) (height * .80f));
+        return new java.awt.Rectangle((int) (w * .70f) - width / 2, (h - height) / 2, width, height);
+    }
+
+    private static void fit(Ui2D ui, Ui2D.Face face, String text, float x, float y, float width, float size, int color) {
+        ui.text(face, text, x, y, Math.min(size, width / Math.max(.001f, ui.width(face, text, 1))), color);
+    }
+
+    private void license(Ui2D ui, int w, int h) {
+        var p = photo(w, h);
+        float cx = w * .70f, left = w * .46f, width = w * .48f;
+        int navy = 0xFF0D202B;
+        ui.rect(0, 0, w, p.y, navy);
+        ui.rect(0, p.y + p.height, w, h - p.y - p.height, navy);
+        ui.rect(0, p.y, p.x, p.height, navy);
+        ui.rect(p.x + p.width, p.y, w - p.x - p.width, p.height, navy);
+        float top = h * .075f, bottom = h * .89f;
+        ui.rect(left, top, width, p.y - top, PAPER);
+        ui.rect(left, p.y, p.x - left, p.height, PAPER);
+        ui.rect(p.x + p.width, p.y, left + width - p.x - p.width, p.height, PAPER);
+        ui.rect(left, p.y + p.height, width, bottom - p.y - p.height, PAPER);
+        int[] colors = {0xFFE76758, GOLD, 0xFFE7CF5D, 0xFF46AA9E, 0xFF387790};
+        for (int i = 0; i < colors.length; i++) {
+            ui.rect(left, top + i * 3, width, 3, colors[i]);
+            ui.rect(left + i * width * .2f, bottom - 5, width * .2f, 5, colors[i]);
+        }
+        ui.flatCentered(ui.splash, "STATE OF PARADISO", cx, top + h * .035f, Math.min(w * .035f, h * .056f), OCEAN);
+        ui.flatCentered(ui.menu, "D R I V E R ' S    L I C E N S E", cx, top + h * .108f, Math.min(18, h * .021f), OCEAN);
+        ui.border(p.x - 3, p.y - 3, p.width + 6, p.height + 6, 3, OCEAN);
+        float flank = p.x - left;
+        for (int i = 0; i < 5; i++) {
+            float radius = flank * (.39f - .056f * i);
+            ui.ring(left + flank / 2, h * .50f, radius, Math.max(2, flank * .045f), colors[i]);
+        }
+        ui.rect(left, h * .5f, flank - 4, flank * .41f, PAPER);
+        for (int i = 0; i < 3; i++) ui.rect(left + flank * (.1f + i * .08f), h * .50f + 7 * i, flank * (.8f - i * .16f), 3, OCEAN);
+        float right = p.x + p.width + flank * .12f;
+        fit(ui, ui.menu, "EYES", right, h * .42f, flank * .78f, 13, OCEAN);
+        fit(ui, ui.mission, Appearance.EYE_NAMES[look.eyeColor], right, h * .42f + 18, flank * .78f, 19, OCEAN);
+        fit(ui, ui.menu, "SEX", right, h * .53f, flank * .78f, 13, OCEAN);
+        fit(ui, ui.mission, look.female ? "F" : "M", right, h * .53f + 18, flank * .78f, 19, OCEAN);
+        String name = (last().isBlank() ? "LAST" : last().toUpperCase()) + ", " + (first().isBlank() ? "FIRST" : first().toUpperCase());
+        ui.flatCentered(ui.mission, name, cx, h * .775f, Math.min(h * .041f, width * .89f / ui.width(ui.mission, name, 1)), OCEAN);
+        ui.flatCentered(ui.menu, done ? "PHOTO CAPTURED" : "LIVE PREVIEW", cx, h * .835f, 14, OCEAN);
+    }
+
     private boolean dragging;
     private float lastMx;
     private String warning;
@@ -78,31 +129,32 @@ public final class CharacterCreator {
 
     public void draw(Ui2D ui, int w, int h, Keys k) {
         ui.consumed = false;
-        float pw = Math.min(480, w * 0.36f), px = 56, py = 70, ph = h - 140;
+        license(ui, w, h);
+        float pw = w * .39f, px = w * .035f, py = h * .075f, ph = h * .815f;
         // the figure: dragged anywhere right of the panel, or the turn buttons
-        if (ui.click && ui.mx > px + pw + 20) { dragging = true; lastMx = ui.mx; }
-        if (!ui.down) dragging = false;
+        if (!done && ui.click && ui.mx > px + pw + 20) { dragging = true; lastMx = ui.mx; }
+        if (!ui.down || done) dragging = false;
         if (dragging) { turn += (ui.mx - lastMx) * 0.012f; lastMx = ui.mx; }
-        if (ui.scroll != 0 && ui.mx > px + pw) zoom = Math.max(0, Math.min(1, zoom + (float) ui.scroll * 0.12f));
-        float want = tab == 2 || tab == 3 ? 1 : 0;
+        if (!done && ui.scroll != 0 && ui.mx > px + pw) zoom = Math.max(0, Math.min(1, zoom + (float) ui.scroll * 0.12f));
+        float want = tab == 1 ? 0 : 1;
         focusAmount += (want - focusAmount) * 0.12f;
 
-        // the panel
-        ui.rect(px, py, pw, ph, 0xE00C0D0F);
-        ui.rect(px, py, pw, 4, Style.ACCENT);
-        ui.text(ui.mission, "CREATE CHARACTER", px + 28, py + 26, 30, Style.TEXT);
-        ui.text(ui.legal, "Every look choice is free now. Later changes cost money in town.", px + 28, py + 66, 14, Style.DIM);
+        ui.rect(px, py, pw, ph, 0xFF152F3D);
+        ui.rect(px, py, pw, 4, GOLD);
+        fit(ui, ui.menu, "PARADISO    /    DMV", px + 28, py + 16, pw - 56, 14, GOLD);
+        fit(ui, ui.splash, "License application", px + 28, py + 38, pw - 56, 32, PAPER);
         float tw = (pw - 56) / TABS.length;
-        for (int i = 0; i < TABS.length; i++) if (Style.tab(ui, TABS[i], px + 28 + i * tw, py + 96, tw - 4, 36, tab == i) && tab != i) { tab = i; row = 0; tabClick(); }
-        if (k.tab()) { if (tab == 0) focus = (focus + 1) % 3; else { tab = (tab + 1) % TABS.length; row = 0; } tabClick(); }
+        for (int i = 0; i < TABS.length; i++) if (Style.tab(ui, TABS[i], px + 28 + i * tw, py + 85, tw - 4, 36, tab == i) && tab != i) { tab = i; row = 0; tabClick(); }
+        if (k.tab()) { if (tab == 0 && focus < 2) focus++; else { tab = (tab + 1) % TABS.length; row = 0; } tabClick(); }
 
-        float y = py + 156;
+        float y = py + 136;
         if (tab == 0) {
             if (k.typed() != null) for (char c : k.typed()) {
                 StringBuilder f = fields[focus];
-                if (f.length() < MAX && (Character.isLetter(c) || c == ' ' || c == '-' || c == '\'')) { f.append(c); warning = null; }
+                if (f.length() < MAX && (Character.isLetter(c) || c == ' ' || c == '-' || c == '\'')) { f.append(c); warning = null; ui.cue("click_list"); } else ui.cue("menu_error");
             }
-            if (k.backspace() && fields[focus].length() > 0) fields[focus].setLength(fields[focus].length() - 1);
+            if (k.backspace() && fields[focus].length() > 0) { fields[focus].setLength(fields[focus].length() - 1); ui.cue("click_list"); }
+            if (k.up() || k.down()) ui.cue("list_hover");
             if (k.up()) focus = (focus + 2) % 3;
             if (k.down()) focus = (focus + 1) % 3;
             boolean blink = (System.currentTimeMillis() / 500) % 2 == 0;
@@ -116,19 +168,20 @@ public final class CharacterCreator {
                 String text = fields[i].toString();
                 ui.text(text, px + 40, fy + 9, 20, Style.TEXT);
                 if (on && blink) ui.rect(px + 41 + ui.width(text, 20), fy + 9, 2, 24, Style.TEXT);
-                ui.text(ui.legal, HINTS[i], px + 28, fy + 50, 13, Style.FAINT);
-                y += 106;
+                if (ph >= 530) fit(ui, ui.body, HINTS[i], px + 28, fy + 46, fw, 13, Style.DIM);
+                y += Math.min(106, (ph - 234) / 3);
             }
         } else {
             var list = choices();
             if (row >= list.size()) row = Math.max(0, list.size() - 1);
+            if (k.up() || k.down()) ui.cue("list_hover");
             if (k.up()) row = (row + list.size() - 1) % Math.max(1, list.size());
             if (k.down()) row = (row + 1) % Math.max(1, list.size());
             for (int i = 0; i < list.size(); i++) {
                 Choice c = list.get(i);
                 boolean on = row == i;
-                float rw = pw - 56, rh = 58;
-                if (ui.hover(px + 28, y, rw, rh) && ui.click) row = i;
+                float rw = pw - 56, rh = Math.min(62, (ph - 234) / 4 - 8);
+                if (ui.hover(px + 28, y, rw, rh) && ui.click) { row = i; ui.touched(); }
                 ui.rect(px + 28, y, rw, rh, on ? 0x30FFFFFF : 0x12FFFFFF);
                 if (on) ui.rect(px + 28, y, 3, rh, Style.ACCENT);
                 ui.text(c.label().toUpperCase(), px + 42, y + 8, 12, on ? Style.ACCENT : Style.DIM);
@@ -144,26 +197,26 @@ public final class CharacterCreator {
                 y += rh + 8;
             }
         }
-        if (warning != null) ui.text(warning, px + 28, py + ph - 116, 14, Style.BAD);
+        if (warning != null) ui.text(warning, px + 28, py + ph - 96, 14, Style.BAD);
 
         // the buttons
         float by = py + ph - 76, bw = (pw - 68) / 2;
-        if (Style.button(ui, "Cancel", px + 28, by, bw, 48, true)) { cancelled = true; click(); }
-        boolean create = Style.button(ui, "Create", px + 40 + bw, by, bw, 48, true) || k.enter() && (tab != 0 || focus == 2);
-        if (k.enter() && tab == 0 && focus < 2) focus++;
+        if (Style.button(ui, "Cancel", px + 28, by, bw, 48, true)) { cancelled = true; if (sound != null) sound.accept("cancel"); }
+        boolean create = Style.button(ui, "Take photo", px + 40 + bw, by, bw, 48, true) || k.enter() && (tab != 0 || focus == 2);
+        if (k.enter() && tab == 0 && focus < 2) { focus++; ui.cue("list_hover"); }
         if (create) {
             String why = invalid();
-            if (why != null) { warning = why; tab = 0; for (int i = 0; i < 3; i++) if (fields[i].toString().trim().isEmpty()) { focus = i; break; } }
+            if (why != null) { warning = why; tab = 0; if (sound != null) sound.accept("menu_error"); for (int i = 0; i < 3; i++) if (fields[i].toString().trim().isEmpty()) { focus = i; break; } }
             else { done = true; if (sound != null) sound.accept("NewProfileButton"); }
         }
 
-        // turning the figure by hand
-        float cx = px + pw + (w - px - pw) / 2f;
-        if (Style.button(ui, "< Turn", cx - 150, h - 96, 130, 40, true)) turn -= 0.6f;
-        if (Style.button(ui, "Turn >", cx + 20, h - 96, 130, 40, true)) turn += 0.6f;
-        ui.centered(ui.legal, "Drag the figure to turn it. Scroll to zoom.", cx, h - 44, 14, Style.DIM);
-        ui.text(ui.legal, "Tab next   Enter create   Esc cancel", px, h - 44, 14, Style.FAINT);
-        cursor(ui);
+        float cx = w * .70f;
+        float foot = h * .915f;
+        if (Style.button(ui, "<", cx - 166, foot, 48, 34, true)) turn -= .6f;
+        if (Style.button(ui, ">", cx + 118, foot, 48, 34, true)) turn += .6f;
+        ui.flatCentered(ui.menu, "Drag to turn  /  Scroll to zoom", cx, foot + 8, 14, PAPER);
+        fit(ui, ui.body, "Tab to advance    /    Esc to cancel", px, foot + 8, pw, 15, PAPER);
+        if (!done) cursor(ui);
     }
 
     private boolean arrow(Ui2D ui, float x, float y, boolean right) {

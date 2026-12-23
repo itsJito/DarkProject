@@ -6,7 +6,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * (0.5.1, gamefixes: systems interconnected - the weather, the body and its exertion) Breath seen on the cold air. Out
+ * Breath seen on the cold air. Out
  * under the sky when the air is near freezing (or snow is falling), everyone close by - the player, the townsfolk, the
  * horses and the cattle - breathes out a small pale cloud now and then: slow and even at rest, quick and heavy when
  * running or winded. A warm room, a mild day or the dead show none. Only drawn near the eye.
@@ -30,8 +30,6 @@ public final class Breath {
         return Math.max(byTemp, Math.min(1, w.snow * 1.5f + w.hail * 0.5f));
     }
 
-    /** (the gallery's) Someone's next breath now. */
-    public void due(long id) { next.put(id, g.time); }
 
     public void update(float dt) {
         if (g.fx == null || g.player == null) return;

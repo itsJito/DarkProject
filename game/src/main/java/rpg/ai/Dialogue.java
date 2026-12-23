@@ -25,18 +25,18 @@ public final class Dialogue {
         var memory = rpg.law.WitnessInfluence.pending(g, n);
         Dialog d = new Dialog(n.name, "I saw what happened. Why should I keep it from the police?"); d.npc = n.id; d.standoff = true;
         if (memory != null) {
-            d.choice("Please don't report me.", () -> appeal(n, "witness_persuade"));
-            d.choice("Keep quiet, or you'll regret it.", () -> appeal(n, "witness_threaten"));
+            d.choice("Plead", () -> appeal(n, "witness_persuade"));
+            d.choice("Threaten", () -> appeal(n, "witness_threaten"));
             int price = rpg.law.WitnessInfluence.price(g, memory);
-            d.choice("Would $" + price + " persuade you to keep quiet?", () -> appeal(n, "witness_bribe"));
+            d.choice("Bribe $" + price, () -> appeal(n, "witness_bribe"));
         }
-        d.closeChoice("Never mind.", () -> { }); return d;
+        d.closeChoice("Never mind", () -> { }); return d;
     }
 
     private void appeal(Npc n, String method) {
         var result = rpg.law.WitnessInfluence.attempt(g, n, g.player, method, g.state.newRequestId());
         Dialog response = new Dialog(n.name, result.reason()); response.npc = n.id; response.standoff = true;
-        response.closeChoice("Leave.", () -> { }); g.ui.dialog(response);
+        response.closeChoice("Leave", () -> { }); g.ui.dialog(response);
     }
 
     private String pick(Npc n, String... lines) { return lines[Math.floorMod(n.conversations + (int) n.id + (int) (g.state.minutes / 1440), lines.length)]; }
@@ -45,11 +45,11 @@ public final class Dialogue {
     private String calling(Npc n) {
         return switch (n.role) {
             case MERCHANT -> pick(n, "Slow day. Could be worse.", "Stock came in this morning. Half of it's wrong, as usual.", "Customers all morning, and not one of them buying.");
-            case LAWMAN -> pick(n, "Quiet shift so far. Let's keep it that way.", "Paperwork's the real job. The rest is driving around.", "Another double. I've forgotten what my couch looks like.");
+            case OFFICER -> pick(n, "Quiet shift so far. Let's keep it that way.", "Paperwork's the real job. The rest is driving around.", "Another double. I've forgotten what my couch looks like.");
             case GUARD -> pick(n, "Long shift.", "Nothing to report. That's how I like it.", "Coffee's the only thing keeping me upright.");
             case WORKER -> pick(n, "Orders are orders.", "Hurry up and wait. Same as always.", "Can't say much. You know how it is.");
-            case HEALER -> pick(n, "Three calls back to back. I haven't sat down since noon.", "Rough night on shift. Don't ask.", "Drink some water today. Doctor's orders.");
-            case BEGGAR -> pick(n, "Cold one last night.", "People walk right past. Like I'm not here.", "Shelter was full again.");
+            case MEDIC -> pick(n, "Three calls back to back. I haven't sat down since noon.", "Rough night on shift. Don't ask.", "Drink some water today. Doctor's orders.");
+            case VAGRANT -> pick(n, "Cold one last night.", "People walk right past. Like I'm not here.", "Shelter was full again.");
             case MUGGER -> pick(n, "Mind your own business.", "What are you looking at?", "Keep walking.");
             case CONTACT -> pick(n, "Keep your voice down.", "Not here. Too many ears.", "You didn't see me today.");
             default -> pick(n, "Same old, same old.", "Can't complain. Well, I could.", "Just trying to get through the week.", "Rent's due again. Where does it go?");
@@ -80,7 +80,7 @@ public final class Dialogue {
      * weather, their work, the day.
      */
     public String smallTalk(Npc n, Npc other) {
-        for (Memory m : n.memories) if (m.crime() && m.subject != other.id) return pick(n, "Did you hear? " + g.nameOf(m.subject) + " - " + rpg.law.Law.crimeWord(m.kind) + "!", "Word is " + g.nameOf(m.subject) + " did it. The " + rpg.law.Law.crimeWord(m.kind) + ".", "You heard about " + g.nameOf(m.subject) + "?");
+        for (Memory m : n.memories) if (m.crime() && m.subject != other.id && m.victim != other.id) return g.ai.rumors.line(n, m);
         String weather = weatherTalk(n);
         if (weather != null && (n.id + other.id) % 2 == 0) return weather;
         return switch ((int) Math.floorMod(n.id * 31 + other.id + (long) (g.state.minutes / 30), 5)) {

@@ -7,13 +7,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** (0.3.0, gamefixes) The Weekly System: the engine calendar and its use by the game's clock. */
 class WeeklySystemTest {
-    @Test void itStartsOnSundayTheFifthOfMarch500AtEight() {
+    @Test void itStartsOnSundayTheThirdOfJune2007AtEight() {
         Calendar c = new Calendar();
-        assertEquals(500, c.year()); assertEquals(3, c.month()); assertEquals(5, c.day());
+        assertEquals(2007, c.year()); assertEquals(6, c.month()); assertEquals(3, c.day());
         assertEquals(8, c.hour()); assertEquals(0, c.minute()); assertEquals(0, c.weekday());
         WorldState s = new WorldState();
         assertEquals("Sunday", s.weekdayName());
-        assertEquals("Sunday, March 5, 500", s.dateText());
+        assertEquals("Sunday, June 3, 2007", s.dateText());
     }
 
     @Test void theWeekdayTurnsOverAtMidnightAndTheMonthAtItsEnd() {
@@ -21,10 +21,10 @@ class WeeklySystemTest {
         c.advance(16 * 60 - 1);                     // 23:59 Sunday
         assertEquals(0, c.weekday()); assertEquals(23, c.hour()); assertEquals(59, c.minute());
         c.advance(1);
-        assertEquals(1, c.weekday()); assertEquals(6, c.day()); assertEquals(0, c.hour());
-        c.advance(26 * 1440);                       // March 6 + 26 days = April 1
-        assertEquals(4, c.month()); assertEquals(1, c.day());
-        assertEquals((1 + 26) % 7, c.weekday());
+        assertEquals(1, c.weekday()); assertEquals(4, c.day()); assertEquals(0, c.hour());
+        c.advance(27 * 1440);                       // June 4 + 27 days = July 1
+        assertEquals(7, c.month()); assertEquals(1, c.day());
+        assertEquals((1 + 27) % 7, c.weekday());
         // setting the total recomputes every field from the epoch: the same answer
         Calendar d = new Calendar(); d.setTotal(c.totalMinutes());
         assertEquals(c.toString(), d.toString());
@@ -53,9 +53,9 @@ class WeeklySystemTest {
         assertEquals(20, c.hour()); assertEquals(0, c.minute());
         assertEquals(Calendar.Mode.RUNNING, c.mode());
         assertTrue(c.totalMinutes() > before);
-        c.set(501, 1, 1, 6, 30);
-        assertEquals(501, c.year()); assertEquals(1, c.month()); assertEquals(1, c.day()); assertEquals(6, c.hour()); assertEquals(30, c.minute());
-        assertThrows(IllegalArgumentException.class, () -> c.set(499, 1, 1, 0, 0));
+        c.set(2008, 1, 1, 6, 30);
+        assertEquals(2008, c.year()); assertEquals(1, c.month()); assertEquals(1, c.day()); assertEquals(6, c.hour()); assertEquals(30, c.minute());
+        assertThrows(IllegalArgumentException.class, () -> c.set(2006, 1, 1, 0, 0));
     }
 
     @Test void theWorldsMinutesAndTheCalendarStayInStep() {

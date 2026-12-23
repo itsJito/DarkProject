@@ -16,7 +16,7 @@ public final class Fire extends WorldObject {
     public double outAt;
     private double emitAt;
     private boolean attributed = true, marked;
-    /** (0.5.1) The clock last seen (game minutes) and how long a downpour has been beating on the fire (s). */
+    /** The clock last seen (game minutes) and how long a downpour has been beating on the fire (s). */
     private double lastMinutes = -1;
     private float drench;
     /** Extra minutes of burning a full rain takes off each minute; the seconds of a downpour that put a fire out. */
@@ -46,7 +46,7 @@ public final class Fire extends WorldObject {
             if (g.fx != null) g.fx.puff(x, y, z);
             return;
         }
-        // (0.5.1, gamefixes: systems interconnected - weather and fire) a fire under the open sky burns down faster in
+        // a fire under the open sky burns down faster in
         // the rain and is put out by a downpour that keeps on; under a roof or an overhang it burns as it would
         var w = g.timeSystem == null ? null : g.timeSystem.weather;
         float rain = w == null ? 0 : Math.max(w.rain, w.snow * 0.5f);
@@ -66,7 +66,7 @@ public final class Fire extends WorldObject {
 
 
     @Override public String label() { return "Fire"; }
-    @Override public List<Option> options(Rpg g, Actor a) { return List.of(Option.on("stamp", "Stamp out", 5, 1.8f)); }
+    @Override public List<Option> options(Rpg g, Actor a) { return List.of(Option.on("stamp", "Stamp", 5, 1.8f)); }
     /** Stamping a fire out: it is out at once, a puff of smoke and ash, the hazard cell cleared on the next tick. */
     @Override public Result perform(Rpg g, Actor a, String action, long req) {
         if (!action.equals("stamp") || removed) return Result.no("You can't do that.");

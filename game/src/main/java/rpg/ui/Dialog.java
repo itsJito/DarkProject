@@ -17,10 +17,10 @@ public final class Dialog {
     public dark.MarketBoard.Panel market;
     /** Spoken in a standoff (the police halting someone wanted): the speaker is squared up to the player, not free to chat, and the replies still stand. */
     public boolean standoff;
-    /** (0.4.9) An encounter's own words: once answered, the speaker's everyday talk is not opened after it. */
+    /** An encounter's own words: once answered, the speaker's everyday talk is not opened after it. */
     public boolean event;
     /**
-     * (0.3.3, gamefixes: the police asked about the same small fine over and over) what a box closed without a reply
+     * what a box closed without a reply
      * means - Escape, or walking off: a halting officer's fine put off is that answer, not a question left hanging.
      */
     public Runnable dismissed;
@@ -39,7 +39,7 @@ public final class Dialog {
         // an encounter's question is put from where its speaker stands (a highwayman calling from the road): it stands
         // while both live and are in earshot
         if (event) return g.player.alive && speaker.alive && speaker.distTo(g.player) < 30;
-        // (0.3.5) a conversation lasts while the two are within speaking distance: a few steps, and on the same level
+        // a conversation lasts while the two are within speaking distance: a few steps, and on the same level
         if(!g.player.alive || !speaker.alive || !speaker.loaded || speaker.distTo(g.player)>4.5f || Math.abs(speaker.y-g.player.y)>2.2f
                 || !g.vox.sight(g.player.x,g.player.eyeY(),g.player.z,speaker.x,speaker.eyeY(),speaker.z))return false;
         return standoff || speaker.canTalk(g) && !speaker.shunning(g, g.player) && (employment == null || employment == speaker.employmentState());

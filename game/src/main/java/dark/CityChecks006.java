@@ -17,7 +17,7 @@ final class CityChecks006 {
         CityChecks004.fresh(); robberyNoSale();
     }
 
-    /** (gamefixes) The holster key puts a melee weapon away and takes it out again. */
+    /** The holster key puts a melee weapon away and takes it out again. */
     static void meleeHolster() {
         t.section("006 melee holster");
         var p = g.player;
@@ -33,7 +33,7 @@ final class CityChecks006 {
         p.eq.set(ItemDef.Slot.MAIN, null);
     }
 
-    /** (gamefixes) A robbed store will not sell to the robber, and nothing is sold at gunpoint. */
+    /** A robbed store will not sell to the robber, and nothing is sold at gunpoint. */
     static void robberyNoSale() {
         t.section("006 no sale after robbery");
         var s = c.stores.get("store");

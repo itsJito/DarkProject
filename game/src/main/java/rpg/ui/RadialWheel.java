@@ -7,7 +7,7 @@ package rpg.ui;
  * selector the wheel does not open.
  */
 public final class RadialWheel extends Fragment {
-    static final float R = 168, INNER = 46, DEAD = 30;
+    static final float R = 222, INNER = 63, DEAD = 30;
     /** Open in play (the key held). */
     public boolean open;
     /** The pointer, from the wheel's centre (moved by the mouse's own motion; the cursor may be locked). */
@@ -36,11 +36,14 @@ public final class RadialWheel extends Fragment {
         if (open && delta != 0) selector.cycle(slice(px, py, DEAD, selector.slices()), delta > 0 ? -1 : 1);
     }
 
-    public void openInPlay() { if (open || selector == null) return; open = true; px = py = 0; openedAt = hud.now; hud.sound("UI_hover", 0.3f); }
+    public void openInPlay() { if (open || selector == null) return; open = true; px = py = 0; openedAt = hud.now; hud.deviceSound("UI_hover", 0.3f); }
     /** The mouse moved while the wheel is open (pixels). */
     public void pointer(float dx, float dy) {
         if (!open) return;
+        int prior = slice(px, py, DEAD, selector.slices());
         px += dx; py += dy;
+        int next = slice(px, py, DEAD, selector.slices());
+        if (next >= 0 && next != prior) hud.deviceSound("UI_hover", .18f);
         float l = (float) Math.hypot(px, py);
         if (l > R) { px *= R / l; py *= R / l; }
     }
@@ -73,12 +76,12 @@ public final class RadialWheel extends Fragment {
         float cx = x + width() / 2, cy = y + height() / 2;
         float grow = Math.min(1, (float) (hud.now - openedAt) / 0.1f);
         int hovered = slice(px, py, DEAD, selector.slices());
-        ui.rect(0, 0, hud.w, hud.h, Style.fade(0x70000000, grow));
-        selector.draw(ui, cx, cy, R * (0.85f + 0.15f * grow), hovered, grow);
+        ui.rect(0, 0, hud.w, hud.h, Style.fade(0x98040810, grow));
+        selector.draw(ui, cx, cy, Math.min(R, Math.min(hud.w * .46f, hud.h * .365f)) * (1 - .08f * (1-grow) * (1-grow)), hovered, grow);
         if (hovered >= 0) {
             // the pointer's direction: a notch on the hub's rim
             float l = Math.max(1, (float) Math.hypot(px, py));
-            ui.line(cx + px / l * (INNER - 6), cy + py / l * (INNER - 6), cx + px / l * (INNER + 6), cy + py / l * (INNER + 6), 3, 0xFF7DB9E8);
+            ui.line(cx + px / l * (INNER - 6), cy + py / l * (INNER - 6), cx + px / l * (INNER + 6), cy + py / l * (INNER + 6), 3, 0xFFFF709B);
         }
     }
 }

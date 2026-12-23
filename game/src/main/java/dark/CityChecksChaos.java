@@ -36,6 +36,52 @@ final class CityChecksChaos {
 
     enum Kind { GUNMEN_IN_CROWD, GROUP_ON_OFFICER, ROBBERY_AND_SHOOTING, WANTED_PLAYER_AND_GUNMAN }
 
+    /** Guns in trained hands: aimed at the runner, not ahead of them; held for anyone in the line; three rounds to a burst. CITY_ONLY=gunlines. */
+    static void gunlines() {
+        t.section("Guns: aim, line of fire and bursts");
+        CityChecks.daytime();
+        CityChecks004.fresh();
+        g.ui.console.core.set("ai_disabled", "1");
+        Npc cop = null, mark = null, other = null;
+        try {
+            float[] at = CityChecks005.clearSpot(g.player.x, g.player.z, 3, 12);
+            float x = at[0], z = at[1];
+            g.teleport(g.player, x + 2.5f, DevCity.FLOOR, z + 11);
+            for (Npc n : g.npcs) if (n.alive && Math.abs(n.x - x) < 5 && Math.abs(n.z - z) < 30) { float[] out = CityChecks005.clearSpot(x + 50, z, 1, 1); g.teleport(n, out[0], DevCity.FLOOR, out[1]); }
+            cop = dark.ai.People.make(g, dark.ai.People.Kind.SWAT, x, z + 9, 0);
+            mark = dark.ai.People.make(g, dark.ai.People.Kind.BERSERKER, x, z - 5, 0);
+            other = dark.ai.People.make(g, dark.ai.People.Kind.CIVILIAN, x + 2, z - 1, 0);
+            t.frames(20);
+            cop.eq.set(rpg.item.ItemDef.Slot.MAIN, new rpg.item.ItemStack(rpg.item.Items.find("burst_rifle"), 1));
+            var gun = cop.eq.get(rpg.item.ItemDef.Slot.MAIN); gun.charges = 20;
+            cop.fightTarget = mark.id; cop.cs.reload = 0; cop.cs.aim = 1; cop.sheathed = false;
+            mark.vx = 5;
+            float[] aim = g.combat.leadAim(cop, mark, mark.chestY());
+            mark.vx = 0;
+            float off = (float) Math.abs(Math.tan(aim[0] - Math.atan2(-(mark.x - cop.x), -(mark.z - cop.z)))) * cop.distTo(mark);
+            t.need("a gun is aimed at someone running, not metres ahead of them (" + off + " m off)", off < 0.4f);
+            float straight = (float) Math.atan2(-(mark.x - cop.x), -(mark.z - cop.z));
+            g.teleport(other, (cop.x + mark.x) / 2, DevCity.FLOOR, (cop.z + mark.z) / 2); t.frames(5);
+            t.need("the shot is held while somebody stands in the line", !c.firearms.fire(cop, straight, 0) && gun.charges == 20);
+            g.teleport(other, x + 3, DevCity.FLOOR, z + 9); t.frames(5);
+            cop.cs.reload = 0;
+            cop.sheathed = false; cop.sheatheAt = -999;
+            var blocker = c.firearms.unsafeShot(cop, mark);
+            t.need("it goes once they're clear" + (blocker == null ? "" : " (" + blocker.name + " at " + Math.round(blocker.x) + "," + Math.round(blocker.z) + ")"), c.firearms.fire(cop, straight, 0.3f));
+            // the burst in a civilian's hands: an officer with nobody to shoot puts the gun away halfway through
+            t.frames(60);
+            other.eq.set(rpg.item.ItemDef.Slot.MAIN, new rpg.item.ItemStack(rpg.item.Items.find("burst_rifle"), 1));
+            gun = other.eq.get(rpg.item.ItemDef.Slot.MAIN); gun.charges = 20; other.cs.reload = 0; other.sheathed = false; other.sheatheAt = -999;
+            c.firearms.fire(other, 0, 0.5f);
+            t.frames(150);
+            t.need("a burst is three rounds (" + (20 - gun.charges) + ")", gun.charges == 17);
+        } finally {
+            g.ui.console.core.set("ai_disabled", "0");
+            // a berserker left standing in town ruined every section after this one
+            for (Npc n : new Npc[]{cop, mark, other}) if (n != null) g.ai.discard(n);
+        }
+    }
+
     static void chaos() {
         t.section("Chaos: random scenes against the police, SWAT and Military");
         int rounds = Integer.parseInt(System.getenv().getOrDefault("CITY_CHAOS_ROUNDS", CityChecks.QUICK ? "2" : "6"));
@@ -144,6 +190,7 @@ final class CityChecksChaos {
             boolean firing = false;
             for (Npc m : shooters) if (m.alive && c.policeArms.firedRecently(m)) firing = true;
             for (Npc n : g.npcs) {
+                if (!n.alive || c.consciousness.unconscious(n)) lastMove.remove(n.id);   // lying there dead isn't being stuck
                 if (!(n.watch() || n.soldier) || !n.alive || !n.loaded || n.distTo(p[0], p[1]) > 120 || g.law.inCustody(n)) continue;
                 lawful.add(n.id);
                 // stuck: sent somewhere, not there, not moving
@@ -151,7 +198,7 @@ final class CityChecksChaos {
                     float[] lm = lastMove.get(n.id);
                     if (lm == null || Math.hypot(n.x - lm[0], n.z - lm[1]) > 0.5f) lastMove.put(n.id, new float[]{n.x, n.z, (float) (g.time - start)});
                     else if (g.time - start - lm[2] > 25 && seen.add("st" + n.id + n.duty.kind))
-                        broken.get("stuck").add(String.format("seed %d: %s at (%.0f, %.0f) on %s '%s' (%s)", seed, n.name, n.x, n.z, n.duty.kind, n.duty.why, n.lastOutcome));
+                        broken.get("stuck").add(String.format("seed %d: %s at (%.1f, %.1f, %.1f) on %s '%s' (%s) bound for %.1f, %.1f, %.1f; goal %s, legs %s, fails %d, paused %.0f s, seat %d, work %b, speed %.1f, hp %.0f, busy %b, fight %d", seed, n.name, n.x, n.y, n.z, n.duty.kind, n.duty.why, n.lastOutcome, n.duty.x, n.duty.y, n.duty.z, n.goal, n.legs == null ? "none" : n.legAt + "/" + n.legs.length, n.failStreak, Math.max(0, n.navPauseUntil - g.time), n.seatFurniture, g.interact.of(n) != null, Math.hypot(n.vx, n.vz), (float) n.hp, n.cs.busy(), n.fightTarget));
                 } else lastMove.remove(n.id);
                 // idle within 30 m of someone shooting
                 boolean near = false;

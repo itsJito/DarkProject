@@ -670,6 +670,8 @@ public final class Animals {
     public Habitat habitatAt(float x, float z) { for (Habitat h : habitats) if (h.contains(x, z)) return h; return null; }
 
     // ------------------------------------------------------------------ steering
+    /** Every animal stops where it is. */
+    public void holdAll() { for (Animal a : animals) if (a.alive) desire(a, AnimalMind.A_HOLD); }
     void desire(Animal a, int action) {
         if (a.agent == 0) return;
         for (int i = 0; i < AnimalMind.ACTIONS; i++) {
@@ -692,7 +694,9 @@ public final class Animals {
         // searched again, a second at a time, all day) a goal given up on stays given up for a while: the beast stands
         // and its mind finds something else to want, rather than the search being run again and again
         if (!Float.isNaN(a.giveUpX) && g.time < a.giveUpUntil && Math.hypot(a.giveUpX - x, a.giveUpZ - z) < GIVE_UP_NEAR) { desire(a, AnimalMind.A_HOLD); return false; }
-        if (!a.routed || Math.hypot(a.rx - x, a.rz - z) > 0.4) {
+        // a goal that moves (an owner on the run) is re-routed once it's shifted by a good share of the way left, not every
+        // 40 cm: twenty fresh routes a second kept a dog at a standstill while its owner sprinted off
+        if (!a.routed || Math.hypot(a.rx - x, a.rz - z) > Math.max(0.4, 0.15 * Math.hypot(a.x - x, a.z - z))) {
             a.rx = x; a.rz = z; a.routed = true;
             g.game.commands().agentGoal(a.agent, x, rpg.world.Ground.at(x, z), z);
         }
@@ -755,6 +759,10 @@ public final class Animals {
             if (g.time >= due) { mind.sense(a, (float) Math.min(beat + 0.3f, g.time - due + beat)); a.nextSenseAt = g.time + beat; }
             if (g.time >= a.nextThink) { mind.think(a); thinks++; }
             if (a.goal != Goal.HUNT) a.sneaking = false;
+            if(g.city!=null && g.city.klasp!=null && g.city.klasp.greeting(a) && !a.cs.busy()) {
+                a.wantYaw=(float)Math.atan2(a.x-g.player.x,a.z-g.player.z);
+                desire(a,AnimalMind.A_HOLD); face(a,dt); continue;
+            }
             // spent: an exhausted animal can only manage its young's pace until it recovers
             // lamed (a leg taken off, Gore): no faster than a young one; with too few legs left, it cannot go anywhere
             float legs = g.gore != null ? g.gore.legs(a) : 1;
@@ -1019,7 +1027,7 @@ public final class Animals {
         int spawned = 0;
         float px = g.player.x, pz = g.player.z;
         // (a beast someone fled, or the police is out after, stays in the world: folded away, the warning and the hunt
-        // after it were lost - a villager dropped the bear she ran from the moment it went back into the wood's count)
+        // after it were lost - a resident dropped the bear she ran from the moment it went back into the wood's count)
         java.util.Set<Long> wanted = new java.util.HashSet<>();
         for (rpg.ai.Npc n : g.npcs) { if (n.fearOf != 0) wanted.add(n.fearOf); if (n.hunt != null && n.hunt.target != 0) wanted.add(n.hunt.target); }
         for (Animal a : new ArrayList<>(animals)) {
@@ -1290,13 +1298,13 @@ public final class Animals {
         switch (action) {
             // (0.5.0, gamefixes: the Hunting skill) any animal can be tamed now, at its Hunting level, once it trusts the hand
             case "befriend" -> {
-                if (Math.hypot(who.x - a.x, who.z - a.z) > g.cfg.interactRange + a.radius) return Result.no("You're too far away.");
+                if (Math.hypot(who.x - a.x, who.z - a.z) > g.cfg.interactRange + a.radius) return Result.no("Too far");
                 Result r = g.creatures.tame(a, who, req);
                 if (!r.rejected()) sound(a, a.species.idleSound, 0.7f);
                 return r;
             }
             case "capture" -> {
-                if (Math.hypot(who.x - a.x, who.z - a.z) > g.cfg.interactRange + a.radius) return Result.no("You're too far away.");
+                if (Math.hypot(who.x - a.x, who.z - a.z) > g.cfg.interactRange + a.radius) return Result.no("Too far");
                 return g.creatures.capture(a, who, req);
             }
             case "release" -> {
@@ -1306,8 +1314,22 @@ public final class Animals {
                 if (who == g.player) g.chat.say("You send the " + a.kind().toLowerCase() + " on its way. It looks back once.");
                 return Result.ok();
             }
+            case "scold" -> {
+                if(!a.approachable() || a.distTo(who)>1.55f || Math.abs(who.y-a.y)>.85f ||
+                        !g.vox.clear(who.x,who.eyeY(),who.z,a.x,a.ay(),a.z)) return Result.no("Out of reach");
+                if(g.time-a.lastScold<1.5) return Result.no("Not yet");
+                a.lastScold=g.time;
+                a.trust.computeIfPresent(who.id,(id,trust)->Math.max(0,trust-.06f));
+                a.fear=Math.min(1,a.fear+(a.answersTo(who)?.12f:.28f));
+                a.threatX=who.x; a.threatZ=who.z;
+                a.wantYaw=(float)Math.atan2(who.x-a.x,who.z-a.z);
+                a.nextThink=0;
+                g.state.commit(req,"AnimalScolded",who.id,a.id,rpg.world.Places.jurisdiction(a.x,a.z),0,a.kind());
+                sound(a,a.species.idleSound,.38f);
+                return Result.ok();
+            }
             case "pet" -> {
-                if (Math.hypot(who.x - a.x, who.z - a.z) > g.cfg.interactRange + a.radius) return Result.no("You're too far away.");
+                if (Math.hypot(who.x - a.x, who.z - a.z) > g.cfg.interactRange + a.radius) return Result.no("Too far");
                 if (!a.alive) return Result.no("It's dead.");
                 if (a.goal == Goal.FLEE || a.goal == Goal.DEFEND || a.goal == Goal.WARN) return Result.no("It's too agitated.");
                 if (!a.species.domestic && a.trustOf(who.id) <= 0.3f) return Result.no("It won't let you near enough.");
@@ -1315,6 +1337,7 @@ public final class Animals {
                 double last = a.pettedAt.getOrDefault(who.id, -1e9);
                 if (g.time - last > 20) a.trust.merge(who.id, 0.08f, (x, y) -> Math.min(1, x + y));
                 a.pettedAt.put(who.id, g.time);
+                a.lastPet=g.time;
                 gentle(a, who, 0.03f);
                 a.fear = Math.max(0, a.fear - 0.3f);
                 a.wantYaw = (float) Math.atan2(-(who.x - a.x), -(who.z - a.z));
@@ -1326,7 +1349,7 @@ public final class Animals {
             case "feed" -> {
                 ItemDef food = feedFor(a, who);
                 if (food == null) return Result.no("You have nothing it would eat.");
-                if (Math.hypot(who.x - a.x, who.z - a.z) > g.cfg.interactRange + a.radius) return Result.no("You're too far away.");
+                if (Math.hypot(who.x - a.x, who.z - a.z) > g.cfg.interactRange + a.radius) return Result.no("Too far");
                 who.takeItems(food, 1);
                 g.state.burn(food, 1);
                 a.hunger = Math.max(0, a.hunger - 0.5f);
@@ -1345,7 +1368,7 @@ public final class Animals {
                 if (a.species != Species.COW || !a.female || a.baby || !a.alive) return Result.no("You can't milk that.");
                 if (!who.has(Items.BUCKET, 1)) return Result.no("You need an empty bucket.");
                 if (g.state.minutes - a.lastMilked <= MILK_REFILL) return Result.no("She has been milked recently.");
-                if (Math.hypot(who.x - a.x, who.z - a.z) > g.cfg.interactRange + a.radius) return Result.no("You're too far away.");
+                if (Math.hypot(who.x - a.x, who.z - a.z) > g.cfg.interactRange + a.radius) return Result.no("Too far");
                 g.interact.begin(new Work(who, a, "milk", "Milking", 2.2f, false, g.time, () -> milkNow(a, who, req)));
                 return Result.started();
             }
@@ -1353,14 +1376,14 @@ public final class Animals {
                 if (a.species != Species.SHEEP || a.baby || !a.alive) return Result.no("You can't shear that.");
                 if (!who.has(Items.SHEARS, 1) && who.main() != Items.SHEARS) return Result.no("You need shears.");
                 if (g.state.minutes - a.lastShorn <= FLEECE_REGROW) return Result.no("It was shorn not long ago.");
-                if (Math.hypot(who.x - a.x, who.z - a.z) > g.cfg.interactRange + a.radius) return Result.no("You're too far away.");
+                if (Math.hypot(who.x - a.x, who.z - a.z) > g.cfg.interactRange + a.radius) return Result.no("Too far");
                 g.interact.begin(new Work(who, a, "shear", "Shearing", 3.2f, false, g.time, () -> shearNow(a, who, req)));
                 return Result.started();
             }
             case "butcher" -> {
                 if (!a.carcass() || a.butchered) return Result.no("Nothing left to take.");
                 if (blade(who) == null) return Result.no("You need a knife or a blade.");
-                if (Math.hypot(who.x - a.x, who.z - a.z) > g.cfg.interactRange + a.radius) return Result.no("You're too far away.");
+                if (Math.hypot(who.x - a.x, who.z - a.z) > g.cfg.interactRange + a.radius) return Result.no("Too far");
                 g.interact.begin(new Work(who, a, "butcher", "Butchering", 2.4f + a.species.meat * 0.25f, false, g.time, () -> butcherNow(a, who, req)));
                 return Result.started();
             }

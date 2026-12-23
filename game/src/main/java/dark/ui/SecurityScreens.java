@@ -20,7 +20,7 @@ public final class SecurityScreens {
 
     static final int CARD = 0xF4101317, EDGE = 0x22FFFFFF, OK = 0xFF6FCF7A, WARN = 0xFFE8B24A, BAD = 0xFFE5574A, DIMMED = 0xFF7D848D;
 
-    static void sound(Rpg g, boolean ok) { if (g.ui != null) g.ui.sound(ok ? "UI_select" : "UI_windowclose", 0.5f); }
+    static void sound(Rpg g, boolean ok) { if (g.ui != null) g.ui.deviceSound(ok ? "UI_select" : "UI_windowclose", 0.5f); }
     /** A small status chip: a coloured dot and its word in a rounded well. */
     static float chip(Ui2D ui, String word, float x, float y, int color) {
         float w = ui.width(ui.menu, word, 12) + 30;
@@ -47,7 +47,7 @@ public final class SecurityScreens {
             if (b.hasCctv) l.add(new String[]{"cctv", b.cctvOn ? "Switch the cameras off" : "Switch the cameras on", b.cctvOn ? "0" : "1"});
             return l;
         }
-        void ask(String[] c) { pending = c[0]; pendingOn = c[2].equals("1"); if (g.ui != null) g.ui.sound("UIbutton2", 0.4f); }
+        void ask(String[] c) { pending = c[0]; pendingOn = c[2].equals("1"); if (g.ui != null) g.ui.deviceSound("UIbutton2", 0.4f); }
         void confirm() {
             if (pending == null) return;
             String why = city.security.set(g.player, b, pending, pendingOn);
@@ -117,7 +117,7 @@ public final class SecurityScreens {
                 String q = switch (pending) { case "silence" -> "Silence the alert?"; case "alarm" -> pendingOn ? "Arm the alarm?" : "Disarm the alarm?"; default -> pendingOn ? "Switch the cameras on?" : "Switch the cameras off?"; };
                 ui.text(ui.menu, q, cx + 16, ry + 16, 15, 0xFFF4D79A);
                 if (Style.button(ui, "Confirm", cx + iw - 236, ry + 7, 112, 36, true)) confirm();
-                if (Style.button(ui, "Cancel", cx + iw - 116, ry + 7, 108, 36, true)) { pending = null; if (g.ui != null) g.ui.sound("UI_windowclose", 0.4f); }
+                if (Style.button(ui, "Cancel", cx + iw - 116, ry + 7, 108, 36, true)) { pending = null; if (g.ui != null) g.ui.deviceSound("UI_windowclose", 0.4f); }
                 ry += 56;
             }
             // the footer: the result, the access note, the way out
@@ -194,7 +194,7 @@ public final class SecurityScreens {
             return day + " " + String.format("%02d:%02d", m / 60, m % 60);
         }
         void erase(Security.Record r) {
-            if (!confirmErase) { confirmErase = true; message = "Erase this clip? Press Erase again to confirm."; messageOk = true; messageAt = now; if (g.ui != null) g.ui.sound("UIbutton2", 0.4f); return; }
+            if (!confirmErase) { confirmErase = true; message = "Erase this clip? Press Erase again to confirm."; messageOk = true; messageAt = now; if (g.ui != null) g.ui.deviceSound("UIbutton2", 0.4f); return; }
             confirmErase = false;
             boolean known = r.state == Security.RecState.DELIVERED || r.state == Security.RecState.ACQUIRED;
             String why = city.security.delete(g.player, b, r.id, seenRevision);
@@ -247,7 +247,7 @@ public final class SecurityScreens {
                     ui.text(ui.menu, c.cameraLabel, lx + 52, yy + 4, 14, col);
                     ui.text(ui.body, time(c.minutes) + "   " + dark.law.Enforcement.offenceWord(city, c.kind).toUpperCase(), lx + 52, yy + 22, 12, on ? 0xFF33404E : gone ? 0x50FFFFFF : 0xB0FFFFFF);
                     ui.right(ui.menu, status(c), lx + lw - 10, yy + 13, 11, on ? 0xFF33404E : gone ? 0x60FF8A7A : c.state == Security.RecState.AVAILABLE ? 0xC08BEFA8 : 0xC0F4D79A);
-                    if (ui.clicked(lx, yy, lw, rowH - 4) && !on) { selected = c.id; confirmErase = false; message = ""; if (g.ui != null) g.ui.sound("click_list", 0.4f); }
+                    if (ui.clicked(lx, yy, lw, rowH - 4) && !on) { selected = c.id; confirmErase = false; message = ""; if (g.ui != null) g.ui.deviceSound("click_list", 0.4f); }
                 }
                 yy += rowH; n--;
             }

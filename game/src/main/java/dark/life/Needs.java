@@ -48,11 +48,11 @@ public final class Needs {
     }
 
     private void warn() {
-        if (hunger >= critical && !hungerWarned) { hungerWarned = true; city.notices.critical("Very hungry. Get food."); }
+        if (hunger >= critical && !hungerWarned) { hungerWarned = true; city.notices.critical("Starving: eat something"); }
         if (hunger < critical - 0.1f) hungerWarned = false;
-        if (rest >= critical && !restWarned) { restWarned = true; city.notices.critical("You are exhausted and need sleep. A rented room's bed restores rest."); }
+        if (rest >= critical && !restWarned) { restWarned = true; city.notices.critical("Exhausted: get some sleep"); }
         if (rest < critical - 0.1f) restWarned = false;
-        if (fatigue >= critical && !fatigueWarned) { fatigueWarned = true; city.notices.critical("You are worn out. Stop and catch your breath."); }
+        if (fatigue >= critical && !fatigueWarned) { fatigueWarned = true; city.notices.critical("Worn out: catch your breath"); }
         if (fatigue < critical - 0.2f) fatigueWarned = false;
     }
 

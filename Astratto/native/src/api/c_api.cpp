@@ -380,6 +380,15 @@ int32_t astratto_render_mesh(astratto_renderer* renderer, const float* vertices,
     });
 }
 
+int32_t astratto_render_surface(astratto_renderer* renderer, const astratto_surface_desc* desc, uint32_t* out) {
+    return rguarded(renderer, [&](astratto::Renderer& r) -> int32_t {
+        if (desc == nullptr || desc->struct_size < sizeof(astratto_surface_desc) || out == nullptr) {
+            r.fail("bad indexed surface description"); return ASTRATTO_ERR_ARGUMENT;
+        }
+        return r.surface(*desc, out);
+    });
+}
+
 int32_t astratto_render_layer_mesh(astratto_renderer* renderer, uint32_t kind, const float* vertices, uint32_t vertex_count, uint32_t* out) {
     return rguarded(renderer, [&](astratto::Renderer& r) -> int32_t {
         if (out == nullptr) { r.fail("nowhere to put the mesh"); return ASTRATTO_ERR_ARGUMENT; }

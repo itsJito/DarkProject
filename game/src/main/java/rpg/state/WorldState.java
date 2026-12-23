@@ -61,7 +61,7 @@ public final class WorldState {
     }
 
     /**
-     * The last n events, oldest first. (0.3.9, optimisation) walked back from the newest: it copied the whole log (six
+     * The last n events, oldest first. walked back from the newest: it copied the whole log (six
      * hundred) every frame for the interface's few.
      */
     public List<DomainEvent> recent(int n) {
@@ -72,11 +72,16 @@ public final class WorldState {
         return java.util.Arrays.asList(out);
     }
     public List<DomainEvent> all() { return new ArrayList<>(log); }
-    public DomainEvent event(long id) { for (DomainEvent e : log) if (e.id() == id) return e; return null; }
 
     // ------------------------------------------------------------------ the item ledger
     public void mint(ItemDef d, int n) { ledger.merge(d.id, (long) n, Long::sum); }
     public void burn(ItemDef d, int n) { ledger.merge(d.id, (long) -n, Long::sum); }
+    /** A bag and every last thing in it. Burning just the bag loses whatever's inside. */
+    public void burnWhole(rpg.item.ItemStack s) {
+        if (s == null || s.def.natural) return;
+        if (s.inner != null) for (rpg.item.ItemStack in : s.inner.stacks()) burnWhole(in);
+        burn(s.def, s.amount);
+    }
     public long ledger(String itemId) { return ledger.getOrDefault(itemId, 0L); }
     public Map<String, Long> ledger() { return new HashMap<>(ledger); }
     public void loadLedger(Map<String, Long> l) { ledger.clear(); ledger.putAll(l); }
@@ -86,7 +91,7 @@ public final class WorldState {
     public double hourOfDay() { return (minutes % 1440) / 60.0; }
 
     /**
-     * (0.3.0, gamefixes: the Weekly System) the engine's calendar, kept on the same clock as {@link #minutes}: minutes
+     * the engine's calendar, kept on the same clock as {@link #minutes}: minutes
      * is what every system reads; the calendar is the date, the weekday and the rate the clock runs at. A direct change
      * of minutes (a sleep, a skip, a load, the debug clock) is taken up by the calendar the next time it is read.
      */
@@ -116,7 +121,7 @@ public final class WorldState {
     // ------------------------------------------------------------------ persistence
     public long[] counters() { return new long[]{revision, tick, nextEntity, nextEvent, nextRequest, eventsTotal}; }
     public void loadCounters(long[] c) { revision = c[0]; tick = c[1]; nextEntity = c[2]; nextEvent = c[3]; nextRequest = c[4]; eventsTotal = c[5];
-        // (0.5.0) requests made after that save never happened now: their ids come round again and must not read as done
+        // requests made after that save never happened now: their ids come round again and must not read as done
         committedRequests.removeIf(id -> id >= nextRequest); }
     public void loadLog(List<DomainEvent> events) { log.clear(); log.addAll(events); }
 }

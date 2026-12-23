@@ -11,7 +11,7 @@ import rpg.item.ItemDef;
 import rpg.item.ItemStack;
 
 /**
- * (0.3.5, gamefixes: lawmen's interrogations and investigations) what a witness actually took in of a culprit, kept with
+ * what a witness actually took in of a culprit, kept with
  * their account of the crime, and how a suspect measures up against it when the police questions them. Each piece is only
  * what could be seen from where the witness stood: the weapon in the culprit's hand, what they wore on their body and on
  * their head (or the colour of their hair, bare-headed), blood on them, whether they were hurt in it, their build, and -

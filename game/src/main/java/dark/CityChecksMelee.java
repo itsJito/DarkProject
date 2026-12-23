@@ -32,6 +32,15 @@ final class CityChecksMelee {
         g.teleport(p, spot[0], DevCity.FLOOR, spot[1]); g.controller.snapTo(0);
         p.yaw = 0; p.sheathed = false;
         if (partner == null || !partner.alive) partner = dark.ai.People.make(g, dark.ai.People.Kind.CIVILIAN, spot[0], spot[1] - gap, 0);
+        // whoever wandered in stands there like a post once the AI's off, shoving both fighters sideways
+        if (g.animals != null) for (var a : g.animals.all()) if (a.alive && Math.hypot(a.x - spot[0], a.z - spot[1]) < 5) {
+            float[] out = CityChecks005.clearSpot(spot[0] - 14, spot[1] + 14, 1, 1);
+            g.teleport(a, out[0], DevCity.FLOOR, out[1]);
+        }
+        for (Npc n : g.npcs) if (n != partner && n.alive && Math.hypot(n.x - spot[0], n.z - spot[1]) < 5) {
+            float[] out = CityChecks005.clearSpot(spot[0] + 14, spot[1] + 14, 1, 1);
+            g.teleport(n, out[0], DevCity.FLOOR, out[1]);
+        }
         partner.duty = null; partner.hunt = null; g.ai.calm(partner);
         g.teleport(partner, spot[0], DevCity.FLOOR, spot[1] - gap);
         partner.yaw = (float) Math.PI; partner.wantYaw = partner.yaw;
@@ -39,6 +48,13 @@ final class CityChecksMelee {
         g.reviewCam = new float[]{spot[0] + 3.2f, DevCity.FLOOR + 1.5f, spot[1] - gap / 2, spot[0], DevCity.FLOOR + 1.1f, spot[1] - gap / 2};
     }
 
+    /** Who got shoved off their mark, and everything close enough to have done it. */
+    private static void jostled(float gap, float ideal) {
+        StringBuilder near = new StringBuilder();
+        for (Npc n : g.npcs) if (n != partner && Math.hypot(n.x - ring[0], n.z - ring[1]) < 3) near.append(String.format(" %s (%.1f,%.1f alive %b loaded %b ragdoll %d)", n.name, n.x, n.z, n.alive, n.loaded, n.ragdoll));
+        if (g.animals != null) for (var a : g.animals.all()) if (Math.hypot(a.x - ring[0], a.z - ring[1]) < 3) near.append(String.format(" %s (%.1f,%.1f alive %b)", a.species, a.x, a.z, a.alive));
+        System.out.printf("    (diag) gap %.2f for %.2f; ring %.2f,%.2f player %.2f,%.2f partner %.2f,%.2f; near:%s%n", gap, ideal, ring[0], ring[1], g.player.x, g.player.z, partner.x, partner.z, near);
+    }
     /** The limits a striker is held to: a fast, snapping action, so a high pop allowance, but clean of walls and joints. */
     static MotionQa.Limits striker() { return new MotionQa.Limits().pop(1400).clip(0.02f).torso(0.03f).life(0.1f); }
     /** The one struck: reeling or knocked off their feet (lying gets the takedown's allowances). */
@@ -123,7 +139,7 @@ final class CityChecksMelee {
                 grade(tv, faults);
                 boolean hit = m.landed.getOrDefault(x.id, 0) > landed0;
                 System.out.printf("    (reach) %-16s gap %.2f  reach %.2f  closest to their centre %.2f  ideal %.2f  %s%n", x.id, gap, reach, closest, x.ideal, hit ? "landed" : "MISSED");
-                if (!hit) missedTech.add(x.id);
+                if (!hit) { missedTech.add(x.id); jostled(gap, x.ideal); }
                 partner.unconsciousUntil = -1;
                 for (int i = 0; i < 60 * 6 && partner.ragdoll != 0; i++) t.frames(1);
             }
@@ -434,8 +450,9 @@ final class CityChecksMelee {
         partner.duty = new rpg.ai.Duty(rpg.ai.Duty.Kind.STANDOFF, 0, partner.x, partner.z,
                 partner.yaw, false, g.time + 2, "waiting for the blow");
         t.frames(12);
-        partner.remember(new rpg.ai.Memory("ASSAULT", 4242, partner.id, "City", g.state.minutes - 30, 1, "witnessed", 0, 0, "a recent thing"), 24);
-        partner.remember(new rpg.ai.Memory("THEFT", 4243, partner.id, "City", g.state.minutes - 600, 1, "witnessed", 0, 0, "an old thing"), 24);
+        long recentSubject=CityChecks.npc("grace").id, oldSubject=CityChecks.npc("omar").id;
+        partner.remember(new rpg.ai.Memory("ASSAULT", recentSubject, partner.id, "City", g.state.minutes - 30, 1, "witnessed", 0, 0, "a recent thing"), 24);
+        partner.remember(new rpg.ai.Memory("THEFT", oldSubject, partner.id, "City", g.state.minutes - 600, 1, "witnessed", 0, 0, "an old thing"), 24);
         t.need("someone standing is CONSCIOUS", k.state(partner) == dark.life.Consciousness.State.CONSCIOUS);
         partner.hp = 0.6f;
         long ko0 = k.knockouts;
@@ -455,7 +472,7 @@ final class CityChecksMelee {
         t.need("the finishing punch knocks out, not kills", partner.alive && k.state(partner) == dark.life.Consciousness.State.UNCONSCIOUS);
         t.need("out cold, the body is down (ragdoll held)", partner.ragdoll != 0 && partner.unconsciousUntil > g.time);
         t.need("out cold, they see nothing", !g.ai.canSee(partner, g.player));
-        boolean recent = partner.memories.stream().anyMatch(m -> m.subject == 4242), old = partner.memories.stream().anyMatch(m -> m.subject == 4243);
+        boolean recent = partner.memories.stream().anyMatch(m -> m.subject == recentSubject && "a recent thing".equals(m.detail)), old = partner.memories.stream().anyMatch(m -> m.subject == oldSubject && "an old thing".equals(m.detail));
         t.need("the last two hours are forgotten, older memories kept", !recent && old);
         // still down well past an ordinary fall
         t.frames(60 * 8);
@@ -470,9 +487,12 @@ final class CityChecksMelee {
         partner.hp = partner.maxHp() * dark.combat.Ballistics.FIST * 0.4f;
         k.knockOut(partner, g.player, 0.5f, 0, -1);
         t.frames(30);
+        partner.hp = Math.min(partner.hp, partner.maxHp() * dark.combat.Ballistics.FIST * 0.4f);   // the fall tops them up to 1
+        float beforeStomp = partner.hp;
+        t.need("the second fall leaves the partner unconscious and vulnerable", k.unconscious(partner) && partner.cs.iframes <= 0);
         g.combat.resolve(g.player, partner, 5, 5, rpg.item.ItemDef.DamageType.BLUNT, null, partner.x, partner.y + 0.3f, partner.z, "stomp", false);
         t.frames(10);
-        t.need("a blow on someone out cold goes through (DEAD)", k.state(partner) == dark.life.Consciousness.State.DEAD);
+        t.need("a blow on someone out cold goes through (DEAD), HP " + beforeStomp + " -> " + partner.hp + " / " + partner.maxHp(), k.state(partner) == dark.life.Consciousness.State.DEAD);
         partner = null;
     }
 
@@ -546,7 +566,8 @@ final class CityChecksMelee {
         // tools are kept through death and arrest, but out of reach in custody
         p.hp = 0; g.combat.bleedOutNow(p);
         t.frames(30);
-        if (!p.alive && g.ui != null) { c.recovery.playerProceed(); }
+        if (g.death.active) g.death.proceed();
+        else if (!p.alive) c.recovery.playerProceed();
         t.frames(30);
         t.need("the lockpick is kept through death", tools.owns(p, dark.tools.Tools.Tool.LOCKPICK));
         g.law.arrest(p, DevCity.CITY, null);

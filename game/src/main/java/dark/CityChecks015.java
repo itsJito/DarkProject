@@ -79,7 +79,8 @@ final class CityChecks015 {
         System.out.printf("    (dry) %d guns, trigger down %d frames, notices waiting %d, broke %s%n", dark.item.CityItems.GUNS.size(), pulls, c.notices.queue.size(), broke);
         t.need("no gun breaks on an empty magazine " + broke, broke.isEmpty());
         t.need("an empty gun fires nothing", c.firearms.shots == shots0);
-        t.need("the out-of-rounds notice doesn't pile up (" + c.notices.queue.size() + ")", c.notices.queue.size() <= 4);
+        long emptyNotices=c.notices.queue.stream().filter(note->note.text().startsWith("Out of rounds:")).count();
+        t.need("only one ammunition warning at a time ("+emptyNotices+")",emptyNotices<=1);
     }
 
     /** Standing next to somebody's dog isn't a crime. Kicking it is. */
@@ -168,13 +169,13 @@ final class CityChecks015 {
     }
     private static boolean refuse(Npc o) {
         for (int i = 0; i < 60 * 12; i++) {
-            if (t.hud.dialog != null && t.hud.dialog.standoff) break;
+            if (t.hud.open() != null && t.hud.open().standoff) break;
             if (i % 60 == 0) { g.teleport(o, g.player.x + 1.3f, DevCity.FLOOR, g.player.z); o.yaw = o.wantYaw = (float) Math.atan2(-(g.player.x - o.x), 0); }
             if (g.law.halt(o, g.player) == null) t.frames(1);
         }
-        var d = t.hud.dialog;
+        var d = t.hud.open();
         if (d == null) return false;
-        for (var ch : new ArrayList<>(d.choices)) if (ch.label().startsWith("Not now") || ch.label().startsWith("I'm not paying")) { g.ui.closeDialog(); ch.action().run(); return true; }
+        for (var ch : new ArrayList<>(d.choices)) if (ch.label().startsWith("Not now") || ch.label().startsWith("Refuse")) { g.ui.closeDialog(); ch.action().run(); return true; }
         return false;
     }
 
@@ -192,7 +193,7 @@ final class CityChecks015 {
         t.need("the wanted level and the heat are gone", c.enforcement.hud()[0] == 0 && c.enforcement.phase() == Enforcement.Phase.NONE);
         t.need("the fine isn't", c.enforcement.bounty(c.me) - owed0 == 100);
         boolean nagged = false;
-        for (int i = 0; i < 60 * 15; i++) { t.frames(1); if (t.hud.dialog != null && t.hud.dialog.standoff || o.fightTarget == g.player.id || c.arrests.busy()) nagged = true; }
+        for (int i = 0; i < 60 * 15; i++) { t.frames(1); if (t.hud.open() != null && t.hud.open().standoff || o.fightTarget == g.player.id || c.arrests.busy()) nagged = true; }
         t.need("nobody comes back about that one", !nagged && c.enforcement.hud()[0] == 0);
         var saved = c.save(); var street = g.law.save();
         g.law.load(street); c.load(saved); t.frames(5);
@@ -221,7 +222,7 @@ final class CityChecks015 {
             float[] spot = CityChecks005.clearSpot(armed ? DevCity.spawnX : base.cx(), armed ? DevCity.spawnZ : base.cz() + 70, 5, 5);
             t.at(spot[0], DevCity.FLOOR, spot[1], 0);
             if (armed) CityChecks005.arm("pistol");
-            else g.player.eq.set(rpg.item.ItemDef.Slot.MAIN, null);
+            else c.loadout.holsterHand();
             g.ui.console.god = true;   // the police kill the tester long before the army's crossed town. that's their job, not this check's
             c.enforcement.devWanted(6);
             t.frames(90);
@@ -236,6 +237,11 @@ final class CityChecks015 {
                     break;
                 }
                 g.player.hp = g.player.maxHp(); g.player.stamina = 100;
+                if (armed && i % 120 == 0 && !dark.item.CityItems.firearm(g.player.main())) {
+                    // the police got here first and took it off him. the army's owed a man with a gun
+                    System.out.printf("    (military) %.0fs: the gun's gone (holding %s, sheathed %s, drawn %s, restraint %d); another one%n", g.time - start, g.player.main() == null ? "nothing" : g.player.main().id, g.player.sheathed, c.loadout.drawn() != null, g.player.restraint);
+                    g.player.restraint = 0; CityChecks005.arm("pistol");
+                }
                 if (armed && i % 120 == 0) { var gun = c.loadout.drawn(); if (gun != null) { gun.charges = 3; g.player.cs.reload = 0; c.firearms.fire(g.player, g.controller.camYaw, 1.2f); } }
                 if (c.arrests.busy()) c.arrests.reset();
                 t.frames(1);

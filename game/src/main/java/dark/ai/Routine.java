@@ -6,7 +6,7 @@ package dark.ai;
  * are on now. The brain's reactive layer (danger, crime, the law) is unchanged; this is what fills the rest of the day.
  */
 public final class Routine {
-    public enum Schedule { CONSTRUCTION, SHOP, OFFICE, POLICE, PATROL, CLINIC, LATE, STREET, IDLE }
+    public enum Schedule { CONSTRUCTION, SHOP, OFFICE, POLICE, PATROL, CLINIC, LATE, STREET, IDLE, BANK }
     public enum Activity { WORK, EAT, LEISURE, SOCIAL, SLEEP, HOME, ERRAND }
 
     public final String key, title, trait, ambition;
@@ -20,11 +20,15 @@ public final class Routine {
     /** The store or business that employs them (wages), if any. */
     public final String employer;
     /** The home place id (a residence or an apartment unit). */
-    public String home;
+    public String home, bedName="Bed";
     /** An ambient visitor's category (LOCAL, TOURIST, VAGRANT), or null for a resident. */
     public String visitor;
     public rpg.animal.Species pet;
     public double nextWalk;
+    /** When a smoker starts gasping for the next one. */
+    public double nextSmoke;
+    /** Had a drink last break: this one's for reading. */
+    public boolean drank;
     public Activity activity = Activity.HOME;
     public String doing = "";
     /** Where the current errand leads, and when it was taken up. */
@@ -32,6 +36,8 @@ public final class Routine {
     public double since;
     /** A meal being bought: the store and what. */
     public String mealStore, mealSku;
+    /** The shelf they're having a look at on the way to the counter (0: none, -1: seen enough). */
+    public transient long mealShelf; public transient double mealShelfTill;
     /** Time the current meal route began failing, so an inaccessible shop cannot pin the errand indefinitely. */
     public double mealTravelSince = Double.NaN;
     /** When they last were paid for a shift (game day) and the shift minutes worked today. */
@@ -57,17 +63,40 @@ public final class Routine {
     /** Beats taken (for the checks). */
     public int beats;
     public double lastSnack = -100;
+    /** Food in hand until then, and how close the last walk to it got (so only getting nowhere counts as getting nowhere). */
+    public double eatingUntil = -1;
+    public float mealNearest = Float.MAX_VALUE;
+    /** 0 to 1, theirs for life: how early they turn up and how late they hang on. Without it the whole town moved like a bloody drill squad. */
+    private final double early, late;
 
     public Routine(String key, String title, Schedule schedule, String postPlace, String postPoint, String employer, String trait, String ambition) {
         this.key = key; this.title = title; this.schedule = schedule; this.postPlace = postPlace; this.postPoint = postPoint; this.employer = employer; this.trait = trait; this.ambition = ambition;
+        long h = key.hashCode() * 0x9E3779B97F4A7C15L; h ^= h >>> 29; h *= 0xBF58476D1CE4E5B9L;
+        early = (h >>> 40 & 1023) / 1023.0; late = (h >>> 52 & 1023) / 1023.0;
+        drank = (h >>> 33 & 1) == 0;
     }
+
+    /** The errand under way, dropped: who they are and where they work and live stays. */
+    public void forget() {
+        activity = Activity.HOME; doing = beat = ""; goX = beatX = Float.NaN; beatUntil = beatSince = -1; beatSeat = 0;
+        mealStore = mealSku = null; mealTravelSince = Double.NaN; leisureSpot = leisureDay = -1; detourUntil = 0; eatingUntil = -1; mealNearest = Float.MAX_VALUE; zoneSince = 0; lastSnack = -100;
+    }
+
+    /** Today's number, by the town clock. */
+    public static int today;
+    /** The only one who can do the job: no days off, poor sod. And one of a pair of watches (0: works the whole day). */
+    public boolean alone = true; public int watch;
+    /** Two days off in seven, back to back, not everybody's at once. Nobody skives on the very first day. */
+    public boolean rests(int day) { if (alone || visitor != null || schedule == Schedule.IDLE || day <= 0) return false; int k = Math.floorMod(day + (int) (early * 1023) % 7, 7); return k < 2; }
 
     /** The working hours of a schedule: {start, end} in hours of the day. */
     public double[] hours() {
+        if (watch != 0) return watch == 1 ? new double[]{7, 13.4} : new double[]{12.6, 19};
         return switch (schedule) {
             case CONSTRUCTION -> new double[]{7, 19};
             case SHOP -> new double[]{8, 18};
-            case OFFICE -> new double[]{9, 19};
+            case OFFICE -> new double[]{9, 17};
+            case BANK -> new double[]{9, 17};
             case POLICE, PATROL -> new double[]{7, 19};
             case CLINIC -> new double[]{7, 19};
             case LATE -> new double[]{12, 23};
@@ -75,10 +104,14 @@ public final class Routine {
             case IDLE -> new double[]{10, 16};
         };
     }
-    public boolean onShift(double hour) { double[] h = hours(); return hour >= h[0] && hour < h[1]; }
+    /** At work: in by the posted hour and not gone before the end of it. The slack only ever adds, so a shop's never left empty. */
+    public boolean onShift(double hour) { if (rests(today)) return false; double[] h = hours(); return hour >= h[0] - early * 0.6 && hour < Math.min(24, h[1] + late * 0.6); }
+    /** On the clock for real: idling in a park keeps hours too, but nobody's paying for it. */
+    public boolean working(double hour) { return schedule != Schedule.IDLE && onShift(hour); }
     /** Bedtime: the hours they sleep (a little later for the night owls). */
     public boolean bedtime(double hour) {
         double sleep = schedule == Schedule.LATE || schedule == Schedule.STREET ? 1 : 23, wake = schedule == Schedule.LATE || schedule == Schedule.STREET ? 9 : 6.5;
+        sleep += late * 0.8 - 0.1; wake -= 0.15 + early * 0.6;   // up before the earliest anyone clocks in
         return sleep > wake ? hour >= sleep || hour < wake : hour >= sleep && hour < wake;
     }
 }

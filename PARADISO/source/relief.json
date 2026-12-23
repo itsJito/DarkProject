@@ -1,0 +1,14 @@
+{
+  "author": "Shadow",
+  "build": "0.0.2.1",
+  "seed": 270830,
+  "summit_relief_m": 43.0,
+  "foothill_relief_m": 14.5,
+  "lowland_relief_m": 4.5,
+  "summit_gully_depth_m": 27.0,
+  "ridge_erosion_m": 6.0,
+  "beach_slope": 0.094,
+  "shelf_slope": 0.090,
+  "channel_bank_m": 0.39,
+  "intertidal_roughness_m": 0.12
+}

@@ -23,19 +23,50 @@ public final class Residents {
 
     public static long id(String key) { Long id = IDS.get(key); if (id == null) throw new IllegalArgumentException("no resident " + key); return id; }
 
+    /** Posts with nobody to cover them. Take the clerk away and the shop's shut. */
+    static final java.util.Set<String> SOLO = java.util.Set.of("clerk", "aisle", "cook", "teller", "medic", "dispatcher", "landlord", "deskOfficer", "guard", "intakeGuard", "host", "contact", "corner");
+    record Address(DevCity.Place place,String point) {}
+    static final List<Address> beds=new java.util.ArrayList<>(), jobs=new java.util.ArrayList<>();
+
+    static void house(Npc n,Routine r,int index) {
+        if(index<0 || index>=beds.size()) return;
+        Address address=beds.get(index);
+        r.home=address.place.id;
+        r.bedName="Bed"+address.point.substring(3);
+        float[] at=address.place.point(address.point);
+        n.homeX=at[0]; n.homeY=at[1]; n.homeZ=at[2];
+        var door=dark.world.CityFixtures.DOORS.get(r.home+"/Front door");
+        if(door!=null && !door.keeps(n.id)) {
+            if(door.owner==0) door.owner=n.id;
+            else door.keepers.add(n.id);
+        }
+        var bed=dark.world.CityFixtures.FURNITURE.get(r.home+"/"+r.bedName);
+        if(bed!=null) { bed.owner=n.id; bed.name=n.name.split(" ")[0]+"'s bed"; }
+    }
+
     public static void roster(Rpg g, AiSystem ai) {
         IDS.clear();
         int previousNames=g.profile==null ? 0 : g.profile.officerNames.size();
         List<Map<String, Object>> people = Data.list(Data.root(), "residents");
-        List<DevCity.Place> homes = DevCity.of(DevCity.Use.HOME);
-        int i = 0;
+        beds.clear();
+        jobs.clear();
+        for(var place:DevCity.PLACES) {
+            if(place.use==DevCity.Use.HOME) {
+                for(var point:place.points.keySet()) if(point.startsWith("bed")) beds.add(new Address(place,point));
+            } else if(place.use==DevCity.Use.SHOP || place.use==DevCity.Use.OFFICE) {
+                for(var point:place.points.keySet()) if(point.startsWith("desk") || point.startsWith("stock"))
+                    jobs.add(new Address(place,point));
+            }
+        }
+        int i = 0, duty = 0;
         for (Map<String, Object> p : people) {
+            g.loadingStep();
             String key = Data.str(p, "key", "r" + i);
             long id = key.equals("sergeant") ? Ids.SERGEANT : key.equals("officer") ? Ids.OFFICER : Ids.CITY_PEOPLE + i;
             String[] post = Data.str(p, "post", "plaza:gather").split(":");
             DevCity.Place place = DevCity.place(post[0]);
             float[] at = place.point(post[1]);
-            Npc.Role role = Npc.Role.valueOf(Data.str(p, "npc", "VILLAGER"));
+            Npc.Role role = Npc.Role.parse(Data.str(p, "npc", "CITIZEN"), Npc.Role.CITIZEN);
             boolean generated = Data.bool(p,"generateOfficer",false) && (g.profile==null || g.profile.populationSeed!=0);
             long seed=generated ? People.identitySeed(g,g.profile==null ? id : key.hashCode()) : 3000+i*37L;
             boolean female = generated ? g.roll(seed,7)<.10 : Data.bool(p,"female",false);
@@ -54,28 +85,30 @@ public final class Residents {
             if (n.look.female != female) { n.look = rpg.actor.Appearance.of(AiSystem.group(role), seed, female); n.fitBody(); }
             if ("MAFIA".equals(Data.str(p,"role","")) && (g.profile==null || g.profile.populationSeed!=0))
                 FamilyStyle.style(n.look,People.identitySeed(g,id));
+            var gang = dark.role.Roles.Role.parse(Data.str(p,"role",""));
+            if (gang == dark.role.Roles.Role.YAKUZA) YakuzaStyle.style(n.look, People.identitySeed(g,id));
+            if (gang != null && gang.gang()) GangStyle.face(gang, n.look, People.identitySeed(g,id));
             Routine r = new Routine(key, Data.str(p, "title", "Resident"), Routine.Schedule.valueOf(Data.str(p, "schedule", "idle").toUpperCase()),
                     post[0], post[1], Data.str(p, "employer", null), Data.str(p, "trait", ""), Data.str(p, "ambition", ""));
             r.postX = at[0]; r.postY = at[1]; r.postZ = at[2];
+            r.alone = SOLO.contains(post[1]);
+            if (post[1].equals("duty")) r.watch = 1 + (duty++ & 1);   // two watches, so there's somebody in all day and nobody does twelve hours
             if (p.containsKey("pet")) r.pet = rpg.animal.Species.valueOf(Data.str(p,"pet",""));
             n.postX = at[0]; n.postZ = at[2]; n.postY = at[1];
             n.dutyX = at[0]; n.dutyZ = at[2];
             // a home of their own: a residence near the centre (a bed and a door that is theirs)
-            DevCity.Place home = homes.isEmpty() ? null : homes.get(i % homes.size());
-            if (home != null && home.has("bed")) {
-                float[] bed = home.point("bed");
-                n.homeX = bed[0]; n.homeZ = bed[2]; n.homeY = bed[1];
-                r.home = home.id;
-            }
+            house(n,r,i);
             n.spawnX = at[0]; n.spawnZ = at[2];
             n.homeJurisdiction = Data.str(p, "jurisdiction", DevCity.CITY);
             n.pickpocketLevel = 5;
             n.routine = r;
             n.gaitStyle = style(p, role);
             IDS.put(key, id);
+            // one in four smokes, same ones every time. before this nobody with a name had a fag in the whole bloody town
+            if (Math.floorMod(key.hashCode() * 31 >>> 7, 4) == 0) g.give(n, dark.item.CityItems.PACKS.get(Math.floorMod(key.hashCode(), dark.item.CityItems.PACKS.size())), 1);
             // the police carry a baton to make an arrest (tactical and reserve officers are trained harder); nobody else goes armed
             // beyond what their trade gives them
-            if (role == Npc.Role.GUARD || role == Npc.Role.LAWMAN) {
+            if (role == Npc.Role.GUARD || role == Npc.Role.OFFICER) {
                 int lv = key.startsWith("tactical") ? 45 : key.startsWith("reserve") ? 40 : 30;
                 n.skills.setLevel(rpg.skill.Skill.ATTACK, lv); n.skills.setLevel(rpg.skill.Skill.STRENGTH, lv - 5); n.skills.setLevel(rpg.skill.Skill.DEFENSE, lv); n.skills.setLevel(rpg.skill.Skill.HEALTH, lv);
                 var club = dark.item.CityItems.NIGHTSTICK;
@@ -98,8 +131,12 @@ public final class Residents {
         String key = Data.str(p, "key", ""), fac = Data.str(p, "role", ""), post = Data.str(p, "post", "");
         boolean tactical = Data.raw(Data.obj(Data.obj(Data.root(), "enforcement"), "rosters"), "tactical").contains(key);
         if (tactical) return rpg.actor.Gait.Style.SWAT;
-        if (role == Npc.Role.GUARD || role == Npc.Role.LAWMAN || fac.equals("LAW_ENFORCEMENT")) return rpg.actor.Gait.Style.POLICE;
-        if (fac.equals("MAFIA") || fac.equals("INDEPENDENT_CRIMINAL")) return rpg.actor.Gait.Style.THUG;
+        if (role == Npc.Role.GUARD || role == Npc.Role.OFFICER || fac.equals("LAW_ENFORCEMENT")) return rpg.actor.Gait.Style.POLICE;
+        if (fac.equals("MAFIA")) return rpg.actor.Gait.Style.MAFIA;
+        if (fac.equals("YAKUZA")) return rpg.actor.Gait.Style.YAKUZA;
+        if (fac.equals("DEMONIOS")) return rpg.actor.Gait.Style.DEMONIOS;
+        if (fac.equals("KINFOLK")) return rpg.actor.Gait.Style.KINFOLK;
+        if (fac.equals("INDEPENDENT_CRIMINAL")) return rpg.actor.Gait.Style.THUG;
         if (fac.equals("SERVICE_WORKER") || post.endsWith(":clerk") || post.endsWith(":aisle") || post.endsWith(":cook")) return rpg.actor.Gait.Style.CLERK;
         return rpg.actor.Gait.Style.CIVILIAN;
     }
@@ -124,14 +161,14 @@ public final class Residents {
             Map<String, String> on = new java.util.LinkedHashMap<>();
             List<Object> given = Data.raw(p, "wear");
             if (!given.isEmpty()) for (Object o : given) { String sku = String.valueOf(o); var s = w.shop.containsKey(sku) ? w.shop.get(sku) : w.issuedDefs.get(sku); if (s != null) on.put(s.slot, sku); }
-            else if (n.role == Npc.Role.GUARD || n.role == Npc.Role.LAWMAN || "LAW_ENFORCEMENT".equals(Data.str(p, "role", ""))) {
+            else if (n.role == Npc.Role.GUARD || n.role == Npc.Role.OFFICER || "LAW_ENFORCEMENT".equals(Data.str(p, "role", ""))) {
                 // each department its own issue: the city's navy, the town's brown and tan, and the city's
                 // tactical team in charcoal with helmet and ballistic vest
                 on.put("shoes", "loafers_black");
                 boolean tactical = Data.raw(Data.obj(Data.obj(Data.root(), "enforcement"), "rosters"), "tactical").contains(key);
                 uniform(w, tactical ? "swat_" : People.policePrefix(n.homeJurisdiction), on);
             }
-            else if (n.role == Npc.Role.HEALER || "MEDICAL_RESPONDER".equals(Data.str(p, "role", ""))) { on.put("shoes", "sneakers_white"); uniform(w, "medical_responder_", on); }
+            else if (n.role == Npc.Role.MEDIC || "MEDICAL_RESPONDER".equals(Data.str(p, "role", ""))) { on.put("shoes", "sneakers_white"); uniform(w, "medical_responder_", on); }
             else { on.put("top", tops[i % tops.length]); on.put("legs", legs[(i * 3) % legs.length]); on.put("shoes", shoes[(i * 5) % shoes.length]); }
             w.dress(n, on);
             n.fitBody();

@@ -63,7 +63,7 @@ public final class Loadout {
         Container h = existingHolster();
         if (h == null) return List.of();
         List<ItemDef> l = new ArrayList<>(2);
-        for (ItemStack s : h.contents.stacks()) if (CityItems.gunClass(s.def) == CityItems.Gun.LONG_GUN) l.add(dark.item.Guns.visual(s));
+        for (ItemStack s : h.contents.stacks()) if (s != a.stowing(g.time) && CityItems.gunClass(s.def) == CityItems.Gun.LONG_GUN) l.add(dark.item.Guns.visual(s));
         return l;
     }
     /** Top up the registered locker without changing the four carried slots. */
@@ -121,15 +121,15 @@ public final class Loadout {
     public String room(ItemDef d) {
         CityItems.Gun k = CityItems.gunClass(d);
         if (k == null) return null;
-        if (carried().size() >= handguns + longGuns) return "You already carry four firearms.";
-        if (k == CityItems.Gun.HANDGUN && count(k) >= handguns) return "You can carry only " + handguns + " handguns. Store one in a locker first.";
-        if (k == CityItems.Gun.LONG_GUN && count(k) >= longGuns) return "You can carry only " + longGuns + " long guns. Store one in a locker first.";
+        if (carried().size() >= handguns + longGuns) return "Four guns already";
+        if (k == CityItems.Gun.HANDGUN && count(k) >= handguns) return "Only " + handguns + " handguns";
+        if (k == CityItems.Gun.LONG_GUN && count(k) >= longGuns) return "Only " + longGuns + " long guns";
         return null;
     }
     /** Takes a gun into the holster, enforcing the limit; false (and nothing moved) if there is no room. */
     public boolean carry(ItemStack s) {
         String why = room(s.def);
-        if (why != null) { refusals++; city.notices.critical(why); return false; }
+        if (why != null) { refusals++; city.notices.refuse(why); return false; }
         if (!holster().contents.add(s)) { refusals++; return false; }
         return true;
     }
@@ -144,7 +144,7 @@ public final class Loadout {
         registry.put(serial, "gunstore");
         if (room(d) == null && holster().contents.add(s)) return s;
         gunstoreLocker().contents.add(s);
-        city.notices.post("Your " + d.name + " is in your Gunstore Locker (you're carrying as many as you can).");
+        city.notices.post(d.name + ": sent to your locker");
         return s;
     }
 
@@ -168,7 +168,7 @@ public final class Loadout {
     }
     /** Puts a gun in its wheel slot, swapping out (and dropping) a gun of the same class when the class is full. */
     public void slot(ItemStack s) {
-        if (room(s.def) == null && holster().contents.add(s)) { city.notices.post(s.def.name + " added to your weapons."); return; }
+        if (room(s.def) == null && holster().contents.add(s)) { city.notices.post("New weapon: " + s.def.name); return; }
         CityItems.Gun kind = CityItems.gunClass(s.def);
         ItemStack out = drawn() != null && CityItems.gunClass(drawn().def) == kind ? drawn() : null;
         if (out == null) for (ItemStack c : slots()) if (c != null && CityItems.gunClass(c.def) == kind) out = c;
@@ -180,7 +180,7 @@ public final class Loadout {
         g.objects.drop(out, g.player.x + fx * 0.7f, g.player.y + 0.6f, g.player.z + fz * 0.7f);
         g.state.commit("GunDropped", city.me, out.origin, DevCity.CITY, 0, out.def.name + " replaced by " + s.def.name);
         if (inHand) g.player.eq.set(ItemDef.Slot.MAIN, s); else holster().contents.add(s);
-        city.notices.post(s.def.name + " replaces your " + out.def.name + ".");
+        city.notices.post("Swapped: " + out.def.name + " for " + s.def.name);
     }
 
     // ------------------------------------------------------------------ drawing and the four-slot selector
@@ -195,21 +195,25 @@ public final class Loadout {
     }
     /** Draws a carried gun into the hand (what was there goes back to the holster or the pack). */
     public String draw(ItemStack s) {
-        if (s == null) return "That slot is empty.";
-        if (g.law.inCustody(g.player)) return "Not while in custody.";
-        if (!g.player.alive || g.player.reacting) return "You can't now.";
+        if (s == null) return "Empty slot";
+        if (g.law.inCustody(g.player)) return "In custody";
+        if (!g.player.alive || g.player.reacting) return "Not now";
         ItemStack hand = g.player.eq.get(ItemDef.Slot.MAIN);
         if (hand == s) return null;
+        boolean wasOut = g.player.inHand(g.time);
         int i = indexIn(holster(), s);
-        if (i < 0) return "That gun isn't in your holster.";
+        if (i < 0) return "Not holstered";
         holster().contents.set(i, null);
         if (hand != null) { g.player.eq.set(ItemDef.Slot.MAIN, null); if (CityItems.firearm(hand.def) ? !holster().contents.add(hand) : !g.player.store(hand)) g.objects.drop(hand, g.player.x, g.player.y, g.player.z); }
         g.player.eq.set(ItemDef.Slot.MAIN, s);
         // (gamefixes) a gun is aimed with both hands: whatever was in the off hand goes back into the pack, and stays there
         stowOffHand(g.player);
+        g.player.stowingGun = null;
         lastDrawnOrigin = s.origin;
+        boolean traded = hand != null && wasOut;
         // drawn from the selector: out in the hand now (the draw is quick; a recent holstering never leaves it put away)
-        if (g.player.sheathed && !g.combat.sheathe(g.player, false)) { g.player.sheathed = false; g.player.sheatheAt = g.time; g.ai.arms.shown(g.player, rpg.ai.Arms.Kind.DRAW); }
+        if (traded) { g.player.swapTo(g.time, hand); g.ai.arms.shown(g.player, rpg.ai.Arms.Kind.DRAW); }
+        else if (g.player.sheathed && !g.combat.sheathe(g.player, false)) { g.player.sheathed = false; g.player.sheatheAt = g.time; g.ai.arms.shown(g.player, rpg.ai.Arms.Kind.DRAW); }
         if (g.sfx != null) g.sfx.play("gun.draw", g.player.x, g.player.eyeY(), g.player.z, 0.5f, 1f, 12);
         g.state.commit("GunDrawn", city.me, s.origin, DevCity.CITY, 0, s.def.name);
         return null;
@@ -224,7 +228,8 @@ public final class Loadout {
         if (hand == null || !CityItems.firearm(hand.def)) return;
         city.firearms.interruptReload(p);
         p.eq.set(ItemDef.Slot.MAIN, null);
-        if (!holster().contents.add(hand)) g.objects.drop(hand, p.x, p.y, p.z);
+        p.stowingGun = holster().contents.add(hand) ? hand : null;
+        if (p.stowingGun == null) g.objects.drop(hand, p.x, p.y, p.z);
         p.sheathed = true; p.sheatheAt = g.time; p.cs.aim = 0; p.cs.draw = 0;
         if (g.sfx != null) g.sfx.play("sheathe", p.x, p.y + 1.0f, p.z, 0.45f);
         g.state.commit("GunHolstered", city.me, hand.origin, DevCity.CITY, 0, hand.def.name);
@@ -250,7 +255,9 @@ public final class Loadout {
         String name = hand != null ? hand.def.name : null;
         if (hand != null && !hand.def.natural && !CityItems.firearm(hand.def)) {
             p.eq.set(ItemDef.Slot.MAIN, null);
-            if (!p.store(hand)) g.objects.drop(hand, p.x, p.y, p.z);
+            boolean out = p.inHand(g.time);
+            if (!p.store(hand)) { g.objects.drop(hand, p.x, p.y, p.z); p.stowingGun = null; }
+            else p.stowingGun = out ? hand : null;
         }
         String off = stowOffHand(p);
         if (name == null) name = off;
@@ -268,6 +275,11 @@ public final class Loadout {
         return off.def.name;
     }
     static int indexIn(Container c, ItemStack s) { for (int i = 0; i < c.contents.size(); i++) if (c.contents.get(i) == s) return i; return -1; }
+    /** Choose the next explicit draw without showing a weapon to the clerk. */
+    public void selectHolstered(ItemStack gun) {
+        if (indexIn(holster(), gun) >= 0) lastDrawnOrigin = gun.origin;
+    }
+
     /** The gun last drawn, if it is still carried in the holster (what an explicit draw from social focus brings out). */
     public ItemStack lastDrawn() {
         for (ItemStack s : holster().contents.stacks()) if (s != null && s.origin == lastDrawnOrigin) return s;
@@ -281,8 +293,8 @@ public final class Loadout {
     public String store(ItemStack s, Container locker) {
         if (s == drawn()) holsterHand();
         int i = indexIn(holster(), s);
-        if (i < 0) return "You don't carry that.";
-        if (!locker.contents.canAdd(s)) return "The locker is full.";
+        if (i < 0) return "Not carried";
+        if (!locker.contents.canAdd(s)) return "Locker full";
         holster().contents.set(i, null);
         locker.contents.add(s);
         if (owns(city.me, s)) registry.put(s.origin, locker == gunstoreLocker() ? "gunstore" : "personal");
@@ -292,7 +304,7 @@ public final class Loadout {
         String why = room(s.def);
         if (why != null) return why;
         int i = indexIn(locker, s);
-        if (i < 0) return "It's not in this locker.";
+        if (i < 0) return "Not in here";
         locker.contents.set(i, null);
         holster().contents.add(s);
         return null;
@@ -308,14 +320,14 @@ public final class Loadout {
     /** Role-issued equipment (the police's duty pistol): the organisation's, never the player's, recalled on leaving. */
     public void issue(long who, dark.role.Roles.Role role) {
         if (who != city.me || role != dark.role.Roles.Role.LAW_ENFORCEMENT) return;
-        if (room(CityItems.PISTOL) != null) { city.notices.post("Your duty pistol waits at the station: you're carrying too many guns."); return; }
+        if (room(CityItems.PISTOL) != null) { city.notices.post("Duty pistol: held at the station, holster's full"); return; }
         long serial = g.state.newEntityId();
         ItemStack s = new ItemStack(CityItems.PISTOL, 1, 0, false, serial);
         s.charges = 12;
         g.state.mint(CityItems.PISTOL, 1);
         issued.put(serial, role.name());
         holster().contents.add(s);
-        city.notices.post("Issued a duty pistol.");
+        city.notices.post("Issued: duty pistol");
         // the nightstick: the department's too, carried in the pack
         long baton = g.state.newEntityId();
         ItemStack n = new ItemStack(CityItems.NIGHTSTICK, 1, 0, false, baton);
@@ -392,9 +404,9 @@ public final class Loadout {
      */
     public String dropFromWheel(ItemStack s) {
         Player p = g.player;
-        if (s == null) return "That slot is empty.";
-        if (!p.alive || g.law.inCustody(p)) return "You can't now.";
-        if (p.reacting) return "Not while you're reacting.";
+        if (s == null) return "Empty slot";
+        if (!p.alive || g.law.inCustody(p)) return "Not now";
+        if (p.reacting) return "Not now";
         if (dropping != null) return null;
         if (s != drawn()) {
             String why = draw(s);
@@ -415,15 +427,17 @@ public final class Loadout {
         dropping = null; dropAt = -1;
         p.eq.set(ItemDef.Slot.MAIN, null);
         p.sheathed = true; p.sheatheAt = g.time; p.cs.aim = 0; p.cs.draw = 0;
-        float x = p.x + (float) Math.sin(p.yaw) * 0.8f, z = p.z + (float) Math.cos(p.yaw) * 0.8f;
-        g.objects.drop(s, x, g.vox.groundY(x, p.y + 1, z) + 0.05f, z);
+        var fell = g.objects.dropFrom(p, s, 1.8f);
+        float x = fell.x, z = fell.z;
         if (g.sfx != null) g.sfx.play("gun.drop", x, p.y + 0.2f, z, 0.6f, 1f, 14);
         if (owns(city.me, s)) dropped.put(s.origin, new Dropped(s.origin, s.def.name, x, z, g.time));
         g.state.commit("GunDropped", city.me, s.origin, DevCity.CITY, 0, s.def.name + " knocked away: " + why);
-        city.notices.post("Your " + s.def.name + " is knocked out of your hand.");
+        city.policeArms.weaponDown(p,false);
+        city.notices.post("Disarmed: " + s.def.name);
     }
     private void dropTick() {
         g.player.gunDrop = dropping();
+        if (g.player.stowingGun != null && g.player.stowing(g.time) == null) g.player.stowingGun = null;
         if (dropping == null) return;
         Player p = g.player;
         if (!p.alive || g.law.inCustody(p) || drawn() != dropping) { dropping = null; dropAt = -1; return; }
@@ -432,13 +446,13 @@ public final class Loadout {
         city.firearms.interruptReload(p);
         p.eq.set(ItemDef.Slot.MAIN, null);
         p.sheathed = true; p.sheatheAt = g.time; p.cs.aim = 0; p.cs.draw = 0;
-        float fx = (float) -Math.sin(p.yaw) * 0.6f, fz = (float) -Math.cos(p.yaw) * 0.6f;
-        float x = p.x + fx, z = p.z + fz;
-        g.objects.drop(s, x, g.vox.groundY(x, p.y + 1, z) + 0.05f, z);
+        var fell = g.objects.dropFrom(p, s, 0.5f);
+        float x = fell.x, z = fell.z;
         if (g.sfx != null) g.sfx.play("gun.drop", x, p.y + 0.2f, z, 0.6f, 1f, 14);
         if (owns(city.me, s)) dropped.put(s.origin, new Dropped(s.origin, s.def.name, x, z, g.time));
         g.state.commit("GunDropped", city.me, s.origin, DevCity.CITY, 0, s.def.name + " dropped from the selector");
-        city.notices.post("You drop your " + s.def.name + ".");
+        city.policeArms.weaponDown(p,true);
+        city.notices.post("Dropped: " + s.def.name);
     }
     /**
      * Opening the registered weapons locker reclaims the owned guns dropped in the world: the same instance, still lying
@@ -451,7 +465,7 @@ public final class Loadout {
             Dropped d = it.next();
             rpg.objects.GroundItem lying = null;
             for (var o : g.objects.all()) if (o instanceof rpg.objects.GroundItem gi && gi.exists() && gi.stack.origin == d.origin() && gi.stack.owner == city.me) { lying = gi; break; }
-            if (lying == null) { it.remove(); city.notices.post("Your " + d.name() + " is no longer where you left it."); continue; }
+            if (lying == null) { it.remove(); city.notices.post("Gone: " + d.name()); continue; }
             String home = registry.get(d.origin());
             Container target = "personal".equals(home) && personalLocker() != null ? personalLocker() : gunstoreLocker();
             if (target != locker || !locker.contents.canAdd(lying.stack)) continue;

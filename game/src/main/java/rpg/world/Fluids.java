@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * (0.3.4, gamefixes: a new water system) Water as volumes, read live from the voxels so that anything that changes a
+ * Water as volumes, read live from the voxels so that anything that changes a
  * block (a bucket, a fire put out, the new map's own lakes) is water at once with nothing to rebuild.
  *
  * <p>A water cell is filled to a height: the topmost cell of a column holds water to {@link #TOP} of its height (the
@@ -30,7 +30,7 @@ public final class Fluids {
 
     public Fluids(Voxels vox) { this.vox = vox; }
 
-    /** (0.4.5) The water's motion everywhere (FlowField): set once the map's water is known. */
+    /** The water's motion everywhere (FlowField): set once the map's water is known. */
     public FlowField field;
 
     public void current(int x0, int z0, int x1, int z1, float dx, float dz, float speed) {
@@ -138,7 +138,7 @@ public final class Fluids {
     }
 
     /**
-     * (0.3.4) Where to stand to dip something in water near a place: the nearest cell a body can stand in with water
+     * Where to stand to dip something in water near a place: the nearest cell a body can stand in with water
      * within arm's reach (beside it, or a step below - a well, a pond's edge, a brook), within a radius; or null.
      */
     public float[] edge(float x, float z, int y, int radius) {
@@ -167,7 +167,7 @@ public final class Fluids {
     public float[] flow(float x, float y, float z) {
         float[] out = new float[2];
         if (field == null || !in(x, y, z) && !in(x, y - 0.5f, z)) return out;
-        // (0.4.5) from the field (eased between columns), strongest at the surface and slack along the bed
+        // from the field (eased between columns), strongest at the surface and slack along the bed
         field.sample(x, z, out);
         float s = surface(x, y, z);
         float near = Float.isNaN(s) ? 1 : Math.max(0.35f, 1 - Math.max(0, s - y) * 0.35f);

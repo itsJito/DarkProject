@@ -56,6 +56,7 @@ public final class Mugging implements Events.Kind {
     }
 
     @Override public String held(Events ev) {
+        if (g.notarget()) return "nobody there";
         if (cash() < minCash) return "nothing worth taking";
         if (!outdoors()) return "indoors";
         if (!g.player.grounded) return "not on the street";
@@ -124,7 +125,7 @@ public final class Mugging implements Events.Kind {
         Long o = owed.remove(s.id);
         if (o == null || o <= 0) return 0;
         long back = city.money.hand(s.id, city.me, o, "returned by the police (restitution)", city.ledger.newEvent());
-        if (back > 0) city.notices.post("The police recovered $" + back + " of the cash " + s.name + " took from you.");
+        if (back > 0) city.notices.post("Police returned $" + back);
         return back;
     }
 
@@ -170,7 +171,7 @@ public final class Mugging implements Events.Kind {
         @Override public long npc() { return m.id; }
         @Override public boolean involves(Npc n) { return n == m; }
         @Override public Npc presenting() { return phase.equals("demand") ? m : null; }
-        @Override public String subtitle() { return phase.equals("demand") ? "Demanding your cash" : phase.equals("approach") ? "Coming your way" : ""; }
+        @Override public String subtitle() { return phase.equals("demand") ? "Mugger" : phase.equals("approach") ? "Approaching" : ""; }
         @Override public boolean threatens(Actor a) { return a == m && (phase.equals("demand") || phase.equals("approach") && m.distTo(g.player) < 6 || phase.equals("fight")); }
         @Override public String detail() { return m.name + (took > 0 ? ", $" + took + " taken" : demanded > 0 ? ", $" + demanded + " demanded" : "") + (reason.isEmpty() ? "" : "; " + reason); }
         public Npc mugger() { return m; }
@@ -195,6 +196,7 @@ public final class Mugging implements Events.Kind {
             if (!m.alive) { end(city.recovery.isDowned(m) ? "mugger down" : "mugger killed"); return; }
             if (g.law.inCustody(m)) { end("mugger arrested"); return; }
             if (!g.player.alive) { leave("the mark went down", false); }
+            if (g.notarget()) { end("lost sight of them"); return; }
             float d = m.distTo(g.player);
             boolean hit = m.cs.lastAttacker == g.player.id && g.time - m.cs.lastHurt < 1.5;
             boolean gun = city.loadout.drawn() != null && !g.player.sheathed && dark.item.CityItems.firearm(g.player.main());
@@ -233,7 +235,7 @@ public final class Mugging implements Events.Kind {
                     if (handAt < 0 && t >= Robbery.OFFER) { handAt = g.time; Robbery.offer(g, g.player, m); }
                     if (took == 0 && t >= Robbery.MEET) {
                         took = Robbery.pass(city, g.player, m, "handed over to a mugger");
-                        if (took > 0) { city.notices.post("You handed over $" + took + "."); owed.merge(m.id, took, Long::sum); }
+                        if (took > 0) { city.notices.post("Handed over $" + took); owed.merge(m.id, took, Long::sum); }
                         lastWith.put(m.id, "paid");
                     }
                     if (t >= Robbery.DONE) { say(pick("Smart.", "Pleasure doing business.", "Don't follow me.")); leave("paid", true); }
@@ -261,7 +263,7 @@ public final class Mugging implements Events.Kind {
             String again = "paid".equals(lastWith.get(m.id)) ? "You again. You know how this goes - " : "refused".equals(lastWith.get(m.id)) ? "Remember me? This time, " : "";
             say(again + pick("your cash. All of it. Now.", "wallet. Hand it over - all of it.", "empty your pockets. Every dollar."));
             if (g.sfx != null) g.sfx.ui("text_popup", 0.5f);
-            city.notices.critical("A mugger is demanding your cash. Hand it over or refuse.");
+            city.notices.critical("Mugged: pay or refuse");
             record();
         }
         void record() {
@@ -275,7 +277,7 @@ public final class Mugging implements Events.Kind {
             if (!phase.equals("demand")) return List.of();
             List<Klasp.Action> l = new ArrayList<>();
             long c = cash();
-            l.add(new Klasp.Action(Klasp.Slot.POSITIVE, "mugging.comply", c > 0 ? "Hand over $" + c : "Show empty pockets", true, null));
+            l.add(new Klasp.Action(Klasp.Slot.POSITIVE, "mugging.comply", c > 0 ? "Pay $" + c : "I'm broke", true, null));
             l.add(new Klasp.Action(Klasp.Slot.NEGATIVE, "mugging.refuse", "Refuse", true, null));
             return l;
         }

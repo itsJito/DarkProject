@@ -31,6 +31,9 @@ public final class CityAcceptance {
         hud = new Hud(g, gfx);
         g.ui = hud;
         c = g.city;
+        // the older checks have an account and pay cash for the small stuff; CityChecksBank starts from nothing
+        c.money.openForChecks(); c.money.payWith = dark.econ.Money.Route.POCKET;
+        c.smart.instant = true;   // CityChecksSmart turns the hands back on
         motion = new MotionQa(g);
         gfx.findLamps(g.vox);
         gfx.preload(g.npcs); gfx.preload(List.of(g.player));
@@ -113,10 +116,14 @@ public final class CityAcceptance {
     static final boolean LEAK_WATCH = System.getenv("LEAK_WATCH") != null;
     private long leakTick;
     private java.util.Set<String> watched = new java.util.HashSet<>();
+    private java.util.IdentityHashMap<rpg.item.ItemStack, String> watchedPlaces = new java.util.IdentityHashMap<>();
     void leakWatch() {
         java.util.Set<String> now = new java.util.HashSet<>();
+        var were = watchedPlaces;
         for (String f : g.invariants.check(false)) if (f.startsWith("item conservation")) now.add(f);
+        watchedPlaces = g.invariants.places;
         if (!now.equals(watched)) {
+            for (var e : were.entrySet()) if (!watchedPlaces.containsKey(e.getKey()) && now.stream().anyMatch(f -> f.startsWith("item conservation: " + e.getKey().def.id + " "))) System.out.println("      gone: " + e.getKey() + ", last at " + e.getValue());
             System.out.printf("    (leakwatch) t %.1f in '%s': %s%n", g.time, lastSection, now);
             var ev = g.state.all();
             for (var e : ev.subList(Math.max(0, ev.size() - 12), ev.size())) System.out.println("      | " + e.line());
@@ -178,7 +185,8 @@ public final class CityAcceptance {
     void draw() { rpg.MainAccess.drawGame(g, gfx, ui, hud, win.width, win.height, 1 / 60f); }
     void shot(String name) {
         if (shots == null) return;
-        draw();
+        // while somebody's joints are on the clock a picture mustn't move them on a step: it reads as a snapped knee
+        rpg.MainAccess.drawGame(g, gfx, ui, hud, win.width, win.height, motion.recording() ? 1e-4f : 1 / 60f);
         rpg.MainAccess.shot(gfx, win.width, win.height, new File(shots, name + ".png"));
     }
     /** A screen of interface alone (a menu before play), drawn over a dark backdrop and captured. */

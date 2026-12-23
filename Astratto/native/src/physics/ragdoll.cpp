@@ -107,6 +107,7 @@ int Ragdoll::pointPart(int p) { return POINT_PART[p]; }
 Ragdoll::Ragdoll(float s) : scale(s) {
     unit = rd::VOX * s;
     space.setRate(syd::STEP, ITERATIONS);
+    space.maxPush = 1.2f; space.maxTurn = 0.8f;
     build();
 }
 
@@ -304,11 +305,14 @@ void Ragdoll::water(const VoxelWorld* w, float h) {
         Body& b = body(p);
         const int bx = static_cast<int>(std::floor(b.p.x)), bz = static_cast<int>(std::floor(b.p.z));
         const int by = static_cast<int>(std::floor(b.p.y));
-        if (!(w->def(bx, by, bz).flags & ASTRATTO_BLOCK_LIQUID) && !(w->def(bx, by - 1, bz).flags & ASTRATTO_BLOCK_LIQUID)) continue;
-        int top = by;
-        if (!(w->def(bx, top, bz).flags & ASTRATTO_BLOCK_LIQUID)) top = by - 1;
-        while (top + 1 < by + 4 && (w->def(bx, top + 1, bz).flags & ASTRATTO_BLOCK_LIQUID)) top++;
-        const float surface = static_cast<float>(top) + 0.9f;
+        float surface = seaSurface;
+        if (bx >= 0 && bz >= 0 && bx < w->sizeX() && bz < w->sizeZ()) {
+            int top = by;
+            if (!(w->def(bx, top, bz).flags & ASTRATTO_BLOCK_LIQUID)) --top;
+            if (!(w->def(bx, top, bz).flags & ASTRATTO_BLOCK_LIQUID)) continue;
+            while (top + 1 < by + 4 && (w->def(bx, top + 1, bz).flags & ASTRATTO_BLOCK_LIQUID)) top++;
+            surface = static_cast<float>(top) + 0.9f;
+        } else if (surface <= 0) continue;
         const float r = std::max(0.06f, 0.09f * scale);
         const float under = std::max(0.0f, std::min(1.0f, (surface - (b.p.y - r)) / (2 * r)));
         if (under <= 0) continue;

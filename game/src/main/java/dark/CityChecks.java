@@ -51,10 +51,11 @@ final class CityChecks {
                     if (name.trim().equals("all008")) { CityChecks008.all(); continue; }   // the 004 sections in order, each from a fresh scene
                     if (name.trim().equals("all010")) { CityChecks010.all(); continue; }
                     if (name.trim().equals("all015")) { CityChecks015.all(); continue; }
+                    if (name.trim().equals("all020")) { CityChecks020.all(); continue; }
                     if (name.trim().equals("allEvents")) { CityChecksEvents.all(); continue; }
                     if (name.trim().equals("allStress")) { CityChecksStress.all(); continue; }
                     if (name.trim().equals("allArrest")) { CityChecksStress.arrestSet(); continue; }
-                    for (Class<?> k : new Class<?>[]{CityChecks.class, CityChecksV12.class, CityChecks004.class, CityChecks005.class, CityChecks006.class, CityChecks008.class, CityChecks010.class, CityChecksEvents.class, CityChecksChaos.class, CityChecksQa.class, CityChecksHeist.class, CityChecksMelee.class, CityChecksStress.class, CityChecks015.class}) { try { m = k.getDeclaredMethod(name.trim()); break; } catch (NoSuchMethodException e) { } }
+                    for (Class<?> k : new Class<?>[]{CityChecks.class, CityChecksReported.class, CityChecksCorner.class, CityChecksMonth.class, CityChecksDispatch.class, CityChecksPrompts.class, CityChecksBrickle.class, CityChecksBreakIn.class, CityChecksContracts.class, CityChecksMoves.class, CityChecksRampage.class, CityChecksSquads.class, CityChecksCompound.class, CityChecksClothes.class, CityChecksUi.class, CityChecksNerve.class, CityChecksRobbery.class, CityChecksBank.class, CityChecksSmart.class, CityChecksV12.class, CityChecks004.class, CityChecks005.class, CityChecks006.class, CityChecks008.class, CityChecks010.class, CityChecksEvents.class, CityChecksChaos.class, CityChecksQa.class, CityChecksHeist.class, CityChecksMelee.class, CityChecksStress.class, CityChecks015.class, CityChecks020.class, CityChecksRaid.class, CityChecksTalk.class, CityChecksBodies.class}) { try { m = k.getDeclaredMethod(name.trim()); break; } catch (NoSuchMethodException e) { } }
                     if (m == null) throw new NoSuchMethodException(name);
                     m.setAccessible(true); m.invoke(null);
                 }
@@ -74,9 +75,11 @@ final class CityChecks {
                 Map.entry("008", CityChecks008::all),
                 Map.entry("010", CityChecks010::core),
                 Map.entry("015", CityChecks015::all),
+                Map.entry("020", CityChecks020::all),
                 Map.entry("events", CityChecksEvents::all),
                 Map.entry("stress", CityChecksStress::all),
                 Map.entry("chaos", CityChecksChaos::chaos),
+                Map.entry("gunlines", CityChecksChaos::gunlines),
                 Map.entry("qa", CityChecksQa::animQa),
                 Map.entry("postFightKlasp", CityChecksMelee::postFightKlasp),
                 Map.entry("fists", CityChecksMelee::fists),
@@ -160,7 +163,7 @@ final class CityChecks {
         t.at(stand[0], f.floor, stand[1], (float) Math.atan2(-(f.x - stand[0]), -(f.z - stand[1])));
         var r = g.interact.request(g.player, f, "svc");
         if (r.rejected()) System.out.println("      [use] " + key + " refused: " + r.reason());
-        return t.hud.dialog;
+        return t.hud.open();
     }
     /** A clear cell beside a piece of furniture to stand in. */
     static float[] beside(Furniture f) {
@@ -173,10 +176,10 @@ final class CityChecks {
     }
     /** Picks the open dialog's first choice whose label contains the text; false if there is none. */
     static boolean pick(String text) {
-        Dialog d = t.hud.dialog;
+        Dialog d = t.hud.open();
         if (d == null) { System.out.println("      [pick] no dialog for \"" + text + "\""); return false; }
         // the choice's own action, as the dialogue box runs it (the box's stand-check is the UI's, not the system's)
-        for (int i = 0; i < d.choices.size(); i++) if (d.choices.get(i).label().contains(text)) { var ch = d.choices.get(i); t.hud.closeDialog(); ch.action().run(); return true; }
+        for (int i = 0; i < d.choices.size(); i++) if (d.choices.get(i).label().contains(text)) { var ch = d.choices.get(i); if (!ch.closes()) d.dismissed = null; t.hud.closeDialog(); ch.action().run(); return true; }
         System.out.println("      [pick] \"" + text + "\" not among " + d.choices.stream().map(Dialog.Choice::label).toList());
         return false;
     }
@@ -191,7 +194,7 @@ final class CityChecks {
         g.controller.snapTo((float) Math.atan2(-(n.x - sx), -(n.z - sz)));
         t.frames(3);
         t.hud.dialog(g.dialogue.talk(n));
-        return t.hud.dialog;
+        return t.hud.open();
     }
     static void close() { t.hud.closeDialog(); }
     /** Stands at one point of a place facing another (for a screenshot of an interior), and lets the prompts settle. */
@@ -240,6 +243,8 @@ final class CityChecks {
             int before = c.tasks.active == null ? -1 : c.tasks.active.step;
             for (int i = 0; i < frames && c.tasks.active != null && c.tasks.active.step == before; i++) { g.game.tick(1 / 60f); if (i % 60 == 0) t.draw(); }
         }
+        if (c.tasks.active != null) { var st = c.tasks.active.current(); Npc to = st == null || st.to() == null ? null : npc(st.to());
+            System.out.println("      [task] stuck on step " + c.tasks.active.step + " of " + c.tasks.active.def.title() + ": " + (st == null ? "none" : st.kind() + " " + st.label()) + (to == null ? "" : "; " + to.name + " " + to.goal + " alive " + to.alive + ", " + Math.round(to.distTo(g.player)) + " m off, " + to.goalReason)); }
         return c.tasks.active == null;
     }
     static long pocket() { return c.money.pocketOf(c.me); }
@@ -326,7 +331,26 @@ final class CityChecks {
         t.need("first name, last name and nickname are all required (blank after trimming is refused)", form.invalid() != null);
         form.fields[0].setLength(0); form.fields[0].append("Sam");
         var noKeys = new dark.ui.CharacterCreator.Keys(java.util.List.of(), false, false, false, false, false, false, false);
-        t.shotUi("city-00a-creator", ui -> form.draw(ui, 1600, 900, noKeys));
+        if (t.shots != null) {
+            var preview = new rpg.render.Gfx.Preview();
+            preview.world = rpg.world.TitleStage.build(g.game.engine());
+            preview.studio = preview.license = true;
+            preview.x = rpg.world.TitleStage.STAND_X;
+            preview.y = rpg.world.Places.FLOOR;
+            preview.z = rpg.world.TitleStage.STAND_Z;
+            int width = t.win.width, height = t.win.height;
+            for (int i = 0; i < 8; i++) {
+                preview.focus = preview.aim = 1;
+                t.gfx.creator(preview, form.look, 0, width, height, 1f / 60, g.time);
+                t.shotUiQuiet(ui -> form.draw(ui, width, height, noKeys));
+            }
+            rpg.MainAccess.shot(t.gfx, width, height, new java.io.File(t.shots, "city-00a-creator.png"));
+            var rect = dark.ui.CharacterCreator.photo(width, height);
+            var photo = rpg.Main.frame(t.gfx, width, height).getSubimage(rect.x, rect.y, rect.width, rect.height);
+            t.need("DMV portrait includes the live character", photo.getRGB(3, 3) != photo.getRGB(rect.width / 2, rect.height / 2));
+            try { javax.imageio.ImageIO.write(photo, "png", new java.io.File(t.shots, "license.png")); }
+            catch (java.io.IOException ex) { throw new IllegalStateException(ex); }
+        }
         float turned = form.turn;
         for (int i = 0; i < 30; i++) t.shotUiQuiet(ui -> form.draw(ui, 1600, 900, noKeys));
         t.need("the creator's figure does not turn on its own", form.turn == turned);
@@ -469,17 +493,17 @@ final class CityChecks {
         t.section("A02 NPC-driven role entry");
         atWork("manager");
         talk("manager");
-        t.need("Dale offers to talk about work", pick("Any work going?"));
+        t.need("Dale offers to talk about work", pick("Any work?"));
         t.need("the opportunity is discovered through dialogue", c.roles.stage(c.me, "store_job") == Roles.Stage.DISCOVERED);
-        talk("manager"); pick("prove myself");
+        talk("manager"); pick("Trial: ");
         t.need("the entry task begins (a trial shift)", c.tasks.active != null && c.tasks.active.def.id().equals("store_trial"));
         t.need("the trial shift is completed in the store", runTask());
         t.need("the role is offered after the entry task", c.roles.stage(c.me, "store_job") == Roles.Stage.OFFERED);
-        talk("manager"); pick("Hear the offer"); pick("I'll pass");
+        talk("manager"); pick("Hear offer"); pick("Decline");
         t.need("declining leaves the resident unaffiliated (Civilian)", c.roles.role(c.me) == Roles.Role.CIVILIAN && c.roles.stage(c.me, "store_job") == Roles.Stage.DECLINED);
         t.need("there is no global role switch: the journal lists offers but cannot change role", c.roles.accept(c.me, "store_job") != null);
-        talk("manager"); pick("Any work going?"); talk("manager"); pick("prove myself"); runTask();
-        talk("manager"); pick("Hear the offer"); pick("I accept");
+        talk("manager"); pick("Any work?"); talk("manager"); pick("Trial: "); runTask();
+        talk("manager"); pick("Hear offer"); pick("Accept");
         t.need("accepting through the giver makes the resident a Service Worker (Employee)", c.roles.has(c.me, Roles.Role.SERVICE_WORKER) && c.roles.rankName(c.me).equals("Employee"));
         close();
     }
@@ -513,7 +537,7 @@ final class CityChecks {
         long keep = pocket();
         c.ledger.transfer(Money.pocket(c.me), "ext:fixture", keep, "test fixture (removed)", c.ledger.newEvent());
         String broke = c.services.buy(store, "soda", 1);
-        t.need("no funds, no sale: the purchase is refused with the reason", broke != null && broke.contains("Not enough Pocket Cash") && store.stock("soda") > 0);
+        t.need("no funds, no sale: the purchase is refused with the reason", broke != null && broke.contains("Not enough Cash") && store.stock("soda") > 0);
         fixture(Money.pocket(c.me), keep);
     }
 
@@ -705,39 +729,29 @@ final class CityChecks {
         var a = c.money.withdraw(c.me, 50);
         t.need("an ATM withdrawal past the $10,000 cash cap fails cleanly and says how much is allowed", !a.ok() && a.message().contains("at most $0"));
         var dep = c.money.deposit(c.me, 9000);
-        t.need("deposits within Checking's limit succeed", dep.ok());
+        t.need("a $9,000 deposit goes in", dep.ok());
         long collected = c.money.collectClaims(c.me);
         t.need("the waiting payout is collected once there is room", collected == 400 && c.money.claimsOf(c.me) == 0);
-        long room = c.money.checkingCap(c.me) - checking();
-        fixture(Money.checking(c.me), Math.max(0, room - 100));
-        var over = c.money.deposit(c.me, 500);
-        t.need("an over-cap deposit is refused with the allowed amount", !over.ok() && over.message().contains("at most $100"));
+        fixture(Money.checking(c.me), 3000000);
+        t.need("Checking has no limit: $500 more goes in on top of three million", c.money.deposit(c.me, 500).ok() && checking() > 3000000);
         drain(Money.checking(c.me)); fixture(Money.checking(c.me), 1200);
         c.money.withdraw(c.me, Math.min(checking(), 9000));
         drain(Money.pocket(c.me)); fixture(Money.pocket(c.me), Math.min(keep, 2000));
     }
     static void a07savings() {
-        t.section("A07 Savings and Checking progression");
-        t.need("Savings starts locked", !c.money.savingsUnlocked(c.me) && !c.money.toSavings(c.me, 10).ok());
-        // the milestone: a first rental (A08 rents for real) and $5,000 in Checking
-        talk("landlord"); pick("rent a room"); pick("Apartment 1A");
+        t.section("A07 Savings");
+        t.need("Savings starts unopened", !c.money.savingsUnlocked(c.me) && !c.money.toSavings(c.me, 10).ok());
+        talk("landlord"); pick("Rent a room"); pick("Apartment 1A");
         fixture(Money.checking(c.me), Math.max(0, 5000 - checking()));
-        c.money.deposit(c.me, 1);
-        t.need("Savings unlocks after the first rental and $5,000 Checking, and stays unlocked", c.money.savingsUnlocked(c.me));
+        t.need("renting and $5,000 in Checking open nothing by themselves", !c.money.savingsUnlocked(c.me));
         long k0 = checking();
-        var in = c.money.toSavings(c.me, 1000); var out = c.money.fromSavings(c.me, 400);
+        t.need("opening Savings moves $500 out of Checking", c.money.openSavings(c.me).ok() && savings() == 500 && checking() == k0 - 500);
+        var in = c.money.toSavings(c.me, 500); var out = c.money.fromSavings(c.me, 400);
         t.need("Checking to Savings and back moves the exact amounts, no fees", in.ok() && out.ok() && savings() == 600 && checking() == k0 - 600);
         long keep = checking(); drain(Money.checking(c.me)); drain(Money.pocket(c.me));
         String r = c.services.buy(c.stores.get("store"), "soda", 1);
         t.need("Savings can't pay for anything directly", r != null && savings() == 600);
         fixture(Money.checking(c.me), keep); fixture(Money.pocket(c.me), 400);
-        t.need("Checking starts limited at $25,000", c.money.checkingCap(c.me) == 25000);
-        long earned = c.money.earned(c.me);
-        c.money.fixtureEarned(c.me, 25000);
-        t.need("$25k earned raises the limit to $100,000", c.money.checkingCap(c.me) == 100000);
-        c.money.fixtureEarned(c.me, 750000);
-        t.need("the final limit is $2,000,000", c.money.checkingCap(c.me) == 2000000 && c.money.finalCheckingCap() == 2000000);
-        c.money.fixtureEarned(c.me, earned);
     }
 
     // ------------------------------------------------------------------ A08 property
@@ -766,7 +780,7 @@ final class CityChecks {
         Npc theo = npc("theo");
         c.relations.nudge(theo.id, c.me, 0.7f, "test fixture");
         talk("theo");
-        boolean invited = pick("move in");
+        boolean invited = pick("Invite home");
         t.need("a willing friend is invited to share the unit (shared access, not ownership)", invited && a.roommates.contains(theo.id) && a.tenant == c.me);
         t.need("the roommate has access; the landlord still owns it", a.access(theo.id) && a.place() != null);
         String rv = c.leases.revoke(a, theo);
@@ -795,11 +809,11 @@ final class CityChecks {
         c.needs.update(5);
         t.need("sprinting builds fatigue, resting eases it", tired > 0 && c.needs.fatigue < tired);
         Npc lena = npc("lena");
-        for (int i = 0; i < 3; i++) { talk("lena"); pick("compliment"); g.time += 50; }
-        g.give(g.player, CityItems.FLOWERS, 1); talk("lena"); pick("flowers");
+        for (int i = 0; i < 3; i++) { talk("lena"); pick("Compliment"); g.time += 50; }
+        g.give(g.player, CityItems.FLOWERS, 1); talk("lena"); pick("Give flowers");
         c.relations.nudge(lena.id, c.me, 0.25f, "test fixture: time spent together");
         t.need("relationships are directional (Lena's regard for you is not yours for her)", c.relations.of(lena.id, c.me) != c.relations.of(c.me, lena.id));
-        talk("lena"); boolean asked = pick("go out");
+        talk("lena"); boolean asked = pick("Ask out");
         t.need("a consensual romance: asked, and Lena says yes because she wants to", asked && c.relations.partner(lena.id));
         int goals = 0; for (Npc n : g.npcs) if (n.alive && n.routine != null && (n.goal == rpg.ai.Brain.Goal.CITY || n.goal == rpg.ai.Brain.Goal.SLEEP || n.goal == rpg.ai.Brain.Goal.PATROL || n.goal == rpg.ai.Brain.Goal.SOCIALIZE)) goals++;
         t.need("residents pursue their own routines and ambitions (" + goals + " busy)", goals >= 10);
@@ -865,6 +879,12 @@ final class CityChecks {
     }
 
     /** The clothes screen: the store's rails and the wardrobe share one screen; selecting previews on the resident for free. */
+    static void dinerMenu() {
+        var screen = new dark.ui.CounterScreen(g, "diner");
+        t.shotUi("diner-menu", ui -> screen.draw(ui, t.win.width, t.win.height, .016f));
+        if (t.shots != null) t.need("the diner previews an item", screen.selected != null);
+    }
+
     static void clothesScreen() {
         t.section("The clothes screen");
         var w = c.wardrobe;
@@ -897,6 +917,14 @@ final class CityChecks {
     // ------------------------------------------------------------------ A17 loadout, A18 death, A27 safehouse
     /** The log-in: its sound, the world up out of black with it, the interface after. */
     static void arrival() {
+        // HUD time advances on rendered frames, even in a reduced-cadence logic run.
+        boolean prior=t.drawAll;
+        t.drawAll=true;
+        try { checkArrivalFade(); }
+        finally { t.drawAll=prior; }
+    }
+
+    private static void checkArrivalFade() {
         if (g.sfx != null) g.sfx.recentUi.clear();
         g.ui.arrive();
         double at = g.ui.now;
@@ -916,14 +944,14 @@ final class CityChecks {
     static void pauseSettingsReturn() {
         t.section("Pause settings return");
         rpg.MainAccess.pause(t.win, g);
-        var pause = g.ui.dialog;
+        var pause = g.ui.open();
         g.ui.choose(1);
-        t.need("Settings takes focus from pause", g.ui.settings.open && g.ui.dialog == null);
+        t.need("Settings takes focus from pause", g.ui.settings.open && g.ui.open() == null);
         g.ui.escape();
-        t.need("Back restores pause on Settings", !g.ui.settings.open && g.ui.dialog == pause
+        t.need("Back restores pause on Settings", !g.ui.settings.open && g.ui.open() == pause
                 && pause != null && pause.focusedChoice == 1 && g.ui.paused());
         g.ui.escape();
-        t.need("Back again resumes play", g.ui.dialog == null && !g.ui.settings.open);
+        t.need("Back again resumes play", g.ui.open() == null && !g.ui.settings.open);
     }
 
     static void pauseReview() {
@@ -936,7 +964,7 @@ final class CityChecks {
             for (int i = 0; i < 600 && g.ui.now - start < 0.3; i++) t.frames(1);
             t.shot("city-pause-opening");
             for (int i = 0; i < 600 && g.ui.now - start < 1.0; i++) t.frames(1);
-            var d = g.ui.dialog;
+            var d = g.ui.open();
             t.need("pause opens with the player name and six controls", d != null && d.pauseMenu
                     && g.player.name.equals(d.text) && d.choices.size() == 6 && d.choices.stream().noneMatch(choice ->
                     choice.label().toLowerCase(java.util.Locale.ROOT).contains("level")));
@@ -1031,6 +1059,191 @@ final class CityChecks {
         g.ui.console.run("givephone unknown", false);
         t.need("invalid model ignored, balances preserved", size == c.phone.devices.size()
                 && cash == c.money.pocketOf(c.me) && bank == c.money.checkingOf(c.me));
+    }
+
+    static void locker19() {
+        t.section("Firearm locker");
+        c.loadout.devStock();
+        var box=c.loadout.gunstoreLocker();
+        c.services.gunLocker(box,"Gunstore Locker");
+        var screen=(dark.ui.LockerScreen)g.ui.screen;
+        t.frames(8); t.shot("locker19");
+        t.need("retrieve firearm",screen.press("Take")==null);
+        var gun=screen.pickedGun();   // the pick follows the gun into its carry slot
+        System.out.println("    (locker) after Take: tab "+screen.tab+", picked "+(gun==null?"none":gun.def.id)+", carried "+c.loadout.carried().stream().map(x->x.def.id).toList()+", slots "+c.loadout.slots().stream().map(x->x==null?"-":x.def.id).toList());
+        t.need("the pick follows the taken gun to its carry slot",screen.tab==1 && gun!=null && c.loadout.carried().contains(gun));
+        screen.selectTab(1);
+        t.frames(6); t.shot("locker-carried19");
+        String refusal=screen.press("Store");
+        t.need("store once with same serial, ammunition and fitted parts "+refusal,refusal==null &&
+                box.contents.stacks().stream().filter(s->s.origin==gun.origin && s.def==gun.def &&
+                s.charges==gun.charges && java.util.Objects.equals(s.mods,gun.mods)).count()==1 &&
+                c.loadout.carried().stream().noneMatch(s->s.origin==gun.origin));
+        g.ui.closeAll();
+    }
+
+    static void afloat19() {
+        t.section("Sydney offshore buoyancy");
+        daytime();
+        float x=-12,z=g.vox.sizeZ()*.5f;
+        var n=npc("grace");
+        t.at(2.5f,DevCity.FLOOR,z,1.57f);
+        t.frames(15);
+        g.teleport(n,x,g.fluids.seaSurface(x,z)+.7f,z);
+        n.posePts=null;
+        g.combat.bleedOut(n,0);
+        t.need("lightly equipped civilian has positive buoyancy",rpg.ai.AiSystem.buoyancy(n)>1);
+        g.reviewCam=new float[]{x+3,DevCity.FLOOR+1,z+2,x,DevCity.FLOOR-.4f,z};
+        try {
+            int near=0;
+            for(int i=0;i<60;i++) {
+                t.frames(6);
+                var rd=g.lastBodies.ragdoll(n.ragdoll);
+                if(i>=30 && rd!=null && g.fluids.ocean((int)Math.floor(rd.comX),(int)Math.floor(rd.comZ))
+                        && Math.abs(rd.comY-g.fluids.seaSurface(rd.comX,rd.comZ))<.35f) near++;
+                if(i==15 || i==59) t.shot("afloat-"+i);
+            }
+            t.need("body follows offshore surface across three seconds ("+near+"/30 samples)",near>=27);
+        } finally { g.reviewCam=null; }
+    }
+
+    static void batons19() {
+        t.section("Baton grips after a service weapon swap");
+        CityChecks004.fresh();
+        daytime();
+        CityChecks004.relax();
+        var p = g.player;
+        var slot = rpg.item.ItemDef.Slot.MAIN;
+        var club = dark.item.CityItems.NIGHTSTICK;
+        var saved = p.eq.get(slot);
+        float[] at = CityChecks005.clearSpot(p.x,p.z,4,4);
+        t.at(at[0], DevCity.FLOOR, at[1], 0);
+        var officer = CityChecksStress.officerNear(p.x+1.4f,p.z);
+        var prior = g.reviewCam;
+        try {
+            officer.yaw = officer.wantYaw = 0;
+            c.policeArms.ready(officer,p);
+            g.combat.sheathe(officer,false);
+            p.eq.set(slot,new rpg.item.ItemStack(club,1));
+            g.state.mint(club,1);
+            g.combat.sheathe(p,false);
+            g.reviewCam = new float[]{p.x+2.3f,p.y+1.1f,p.z-3,p.x+.7f,p.y+.95f,p.z};
+            t.frames(50);
+            g.reviewCam=new float[]{p.x+1.1f,p.y+1.15f,p.z-1.45f,p.x+.18f,p.y+.95f,p.z};
+            t.shot("batons-player19");
+            g.reviewCam=new float[]{officer.x+.95f,officer.y+1.3f,officer.z-2.7f,officer.x,officer.y+.95f,officer.z};
+            t.shot("batons19");
+            t.need("player grips baton", p.main()==club && p.inHand(g.time));
+            t.need("officer grips baton", officer.main()==club && officer.inHand(g.time));
+        } finally {
+            g.reviewCam = prior;
+            if (p.main()==club) g.state.burn(club,1);
+            p.eq.set(slot,saved);
+            g.combat.sheathe(p,true);
+            g.combat.sheathe(officer,true);
+        }
+    }
+
+    static void pet19() {
+        t.section("Pet and scold through KLASP");
+        boolean prior=t.drawAll;
+        t.drawAll=true;
+        try { companionChecks(); } finally { t.drawAll=prior; }
+    }
+
+    private static void companionChecks() {
+        daytime();
+        var p=g.player;
+        var k=c.klasp;
+        var positive=dark.klasp.Klasp.Slot.POSITIVE;
+        var negative=dark.klasp.Klasp.Slot.NEGATIVE;
+        for(var species:new rpg.animal.Species[]{rpg.animal.Species.DOG,rpg.animal.Species.CAT}) {
+            var a=g.animals.spawnNew(species,false,false,p.x,p.z-.88f,null,0,0);
+            try {
+                a.owner=p.id; a.commandBy=p.id; a.stayX=a.x; a.stayZ=a.z;
+                a.command=rpg.animal.Animal.Command.STAY;
+                g.controller.snapTo(0); g.controller.camPitch=-.31f;
+                t.frames(18);
+                t.shot("pet-prompt-"+species);
+                t.need(species+" both gestures offered",k.direct==a && k.bound(positive)!=null &&
+                        k.bound(negative)!=null && k.bound(positive).id().equals("pet") && k.bound(negative).id().equals("scold"));
+                if(k.direct!=a) continue;
+                float before=a.trustOf(p.id);
+                k.press(positive); t.frames(4); g.controller.in.forward=-1; t.frames(12);
+                g.controller.in.forward=0;
+                t.need("stepping away cancels before contact",a.lastPet<0 && a.trustOf(p.id)==before);
+                t.at(a.x,a.y,a.z+.88f,0); g.controller.camPitch=-.31f; t.frames(10);
+                for(var slot:new dark.klasp.Klasp.Slot[]{positive,negative}) {
+                    t.need(species+" starts "+slot,k.direct==a && k.press(slot));
+                    try {
+                        g.reviewCam=new float[]{p.x+2.1f,p.y+1.1f,p.z+.4f,p.x,p.y+.78f,p.z-.48f};
+                        for(int j=1;j<=55;j++) { t.frames(1); if(j%3==1) t.shot("pet-"+species+"-"+slot+"-"+j); }
+                    } finally {g.reviewCam=null;}
+                    if(slot==positive) t.need("pet builds trust",a.lastPet>0 && a.trustOf(p.id)>before);
+                    else t.need("scold changes response",a.lastScold>a.lastPet && a.trustOf(p.id)<before+.08f);
+                }
+            } finally {g.controller.in.forward=0; g.animals.remove(a); t.frames(10);}
+        }
+    }
+
+    static void menuAudio19() {
+        t.section("Menu recording bank");
+        for(String cue:new String[]{"back","button_hover","cancel","click_list","error","list_hover",
+                "move_inventory","place_inventory","select","sub_menu"})
+            t.need(cue+" loaded",g.sfx!=null && g.sfx.has("ui.master."+cue));
+    }
+
+    static void pools19() {
+        t.section("Liquid blood");
+        float x=g.player.x,z=g.player.z-1.5f;
+        g.reviewCam=new float[]{x+1.5f,g.player.y+1.35f,z+1.3f,x,g.player.y,z};
+        try {
+            int before=g.gore.evidence.size();
+            for(int i=0;i<22;i++) {
+                g.gore.pool(x+.12f*(float)Math.sin(i),z+.07f*(float)Math.cos(i),.21f,g.player.id,0);
+                t.frames(6);
+                if(i==0 || i==8 || i==21) t.shot("pool-"+i);
+            }
+            t.need("successive drips coalesce",g.gore.evidence.size()==before+1);
+            g.gore.pool(x,z,.1f,0,0);
+            t.need("different sources retain separate evidence",g.gore.evidence.size()==before+2);
+        } finally { g.reviewCam=null; }
+    }
+
+    static void interiors19() {
+        t.section("Interior modules and residents");
+        var seen=java.util.EnumSet.noneOf(rpg.render.InteriorModel.class);
+        var cells=new java.util.HashSet<String>();
+        int conflicts=0, homes=0;
+        for(var f:g.objects.furniture) {
+            if(f.interior!=null) seen.add(f.interior);
+            if(f.kind==Furniture.Kind.BED && f.owner!=0) homes++;
+            if(f.interior!=null && !cells.add(f.x0+","+f.floor+","+f.z0)) conflicts++;
+        }
+        t.need("all 25 interior models placed",seen.size()==25);
+        t.need("no overlapping modules",conflicts==0);
+        for(int i=0;i<4 && c.population.visitors.values().stream().noneMatch(v->v.active && v.category==dark.ai.Population.Category.LOCAL);i++) c.population.evaluate();
+        int locals=0, jobs=0;
+        for(var v:c.population.visitors.values()) {
+            if(v.archived || v.category!=dark.ai.Population.Category.LOCAL) continue;
+            locals++;
+            if(v.active && g.actor(v.id) instanceof Npc n && n.routine!=null && n.routine.home!=null) {
+                var r=n.routine;
+                var door=CityFixtures.DOORS.get(r.home+"/Front door");
+                var bed=CityFixtures.FURNITURE.get(r.home+"/"+r.bedName);
+                if(door!=null && door.keeps(n.id) && bed!=null && bed.owner==n.id &&
+                        DevCity.place(r.postPlace).has(r.postPoint) && r.onShift(12)) jobs++;
+            }
+        }
+        t.need("assigned beds "+homes+" for "+locals+" locals and "+Residents.IDS.size()+" residents",
+                homes>=Residents.IDS.size()+locals);
+        t.need("active locals have door access, bed ownership and a noon shift "+jobs,
+                jobs>0 && jobs==c.population.visitors.values().stream().filter(v->v.active && v.category==dark.ai.Population.Category.LOCAL).count());
+        var a=DevCity.place("unit_a");
+        t.at(a.x0+4.5f,a.point("spawn")[1],a.z0+5.5f,0);
+        t.frames(12); t.shot("kitchen19");
+        t.at(a.x0+4.5f,a.point("spawn")[1],a.z1-6.5f,(float)Math.PI);
+        t.frames(12); t.shot("office19");
     }
 
     static void wheelReview() {
@@ -1150,43 +1363,74 @@ final class CityChecks {
         t.at("gunstore", "counter", (float) (Math.PI / 2));
         dark.ui.GunstoreScreen screen = new dark.ui.GunstoreScreen(g);
         g.ui.openScreen(screen);
+        t.frames(3);
+        t.shot("city-23-kits");
+        screen.selectTab(2);
         screen.selected = "assault_rifle";
         t.frames(4);
         t.need("the gun counter opens the Gunstore's own screen and it takes the input", g.ui.win == rpg.ui.Hud.Win.SCREEN && g.ui.captures());
         t.shot("city-23a-gunstore-buy");
+        // run on its own the resident may have no pistol yet: buy one over the counter like anybody would
+        if (c.loadout.slots().get(0) == null) {
+            screen.selectTab(1);
+            screen.selected = "pistol";
+            String why = screen.press("Buy & Equip");
+            t.need("Counter equips for the next draw without threatening the clerk (" + why + ")",
+                    why == null && c.loadout.drawn() == null && c.loadout.lastDrawn() != null);
+            screen.selectTab(3);
+            screen.selected = "pistol_ammo";
+            t.frames(3);
+            t.shot("city-23-ammo");
+            t.need("Can buy ammunition immediately after equipping", screen.press("Buy one") == null);
+        }
         ItemStack pistol = c.loadout.slots().get(0);
+        // the gun to compare against: another one carried, or a fresh pistol off the same line
+        ItemStack other = null; for (ItemStack st : c.loadout.carried()) if (st != pistol) other = st;
+        if (other == null) other = new ItemStack(pistol.def, 1);
         // fitting a part: compatible, paid, from stock, recorded on that one gun
         int sup0 = gs.line("att_suppressor").qty; long k0 = c.money.checkingOf(c.me), p0 = c.money.pocketOf(c.me);
         String fit = c.gunsmith.fit(pistol, "suppressor");
-        t.need("a suppressor is fitted to an owned pistol: paid, one taken from stock, on that gun only",
+        t.need("a suppressor is fitted to an owned pistol: paid, one taken from stock, on that gun only (" + fit + ")",
                 fit == null && "suppressor".equals(dark.item.Guns.mod(pistol, "muzzle")) && gs.line("att_suppressor").qty == sup0 - 1
-                && (c.money.checkingOf(c.me) + c.money.pocketOf(c.me)) == k0 + p0 - c.money.tax.total(940) && dark.item.Guns.mod(c.loadout.slots().get(1), "muzzle") == null);
+                && (c.money.checkingOf(c.me) + c.money.pocketOf(c.me)) == k0 + p0 - c.money.tax.total(940) && dark.item.Guns.mod(other, "muzzle") == null);
         t.need("a part a class can't take is refused (no scope on a pistol)", c.gunsmith.fit(pistol, "scope") != null && dark.item.Guns.mod(pistol, "optic") == null);
-        t.need("a suppressed gun is quieter", dark.item.Guns.noise(pistol) < dark.item.Guns.noise(c.loadout.slots().get(1)));
+        t.need("a suppressed gun is quieter", dark.item.Guns.noise(pistol) < dark.item.Guns.noise(other));
         c.gunsmith.fit(pistol, "reddot");
         int dots = g.player.count(dark.item.Guns.partItem("reddot"));
         String off = c.gunsmith.remove(pistol, "optic");
         t.need("a removed part goes back to the pack", off == null && dark.item.Guns.mod(pistol, "optic") == null && g.player.count(dark.item.Guns.partItem("reddot")) == dots + 1);
-        float dmg0 = dark.item.Guns.damage(pistol);
-        String up = c.gunsmith.upgrade(pistol);
-        t.need("the paid upgrade raises that gun's damage", up == null && dark.item.Guns.upgrade(pistol) == 1 && dark.item.Guns.damage(pistol) > dmg0);
+        // a part that needs another comes as one bundle, and goes off as one too
+        long before = c.money.checkingOf(c.me) + c.money.pocketOf(c.me);
+        long quote = c.gunsmith.bundlePrice(pistol, dark.item.Guns.PARTS.get("flashlight"));
+        String lit = c.gunsmith.fit(pistol, "flashlight");
+        t.need("a pistol light is fitted with the tactical frame it needs, paid once (" + lit + ")", lit == null && dark.item.Guns.hasLight(pistol)
+                && "tac_frame".equals(dark.item.Guns.mod(pistol, "frame")) && before - (c.money.checkingOf(c.me) + c.money.pocketOf(c.me)) == c.money.tax.total(quote));
+        String bare = c.gunsmith.remove(pistol, "frame");
+        t.need("taking the frame off takes the light that rides it", bare == null && !dark.item.Guns.hasLight(pistol) && dark.item.Guns.mod(pistol, "frame") == null
+                && g.player.count(dark.item.Guns.partItem("flashlight")) >= 1 && g.player.count(dark.item.Guns.partItem("tac_frame")) >= 1);
+        t.need("a pistol never takes a stock or a foregrip, a shotgun never an optic", !dark.item.Guns.compatible(dark.item.Guns.model("pistol"), dark.item.Guns.PARTS.get("padded_stock"))
+                && !dark.item.Guns.compatible(dark.item.Guns.model("pistol"), dark.item.Guns.PARTS.get("vertical_grip")) && !dark.item.Guns.compatible(dark.item.Guns.model("pump_shotgun"), dark.item.Guns.PARTS.get("reddot"))
+                && dark.item.Guns.slots(dark.item.Guns.model("pump_shotgun")).contains("tube"));
+        float[] card0 = dark.item.Guns.card(dark.item.Guns.model("pistol"), java.util.Map.of());
+        t.need("the card's four bars sit out of ten", card0.length == 4 && java.util.stream.IntStream.range(0, 4).allMatch(i -> card0[i] >= 0 && card0[i] <= 10));
+        fixture(Money.pocket(c.me), 2000);   // the fitting above spent the pocket down: paint is paid like anything else
         int kits = gs.line("paint_kit").qty;
         String paint = c.gunsmith.finish(pistol, "woodland");
-        t.need("a camouflage finish is applied and uses one paint kit", paint == null && "woodland".equals(dark.item.Guns.mod(pistol, "finish")) && gs.line("paint_kit").qty == kits - 1);
+        t.need("a camouflage finish is applied and uses one paint kit (" + paint + ")", paint == null && "woodland".equals(dark.item.Guns.mod(pistol, "finish")) && gs.line("paint_kit").qty == kits - 1);
         ItemStack stray = new ItemStack(rpg.item.Items.find("smg"), 1);
         t.need("a gun that isn't the resident's own can't be modified", c.gunsmith.fit(stray, "laser") != null);
         t.need("the modified gun keeps its look in a save", rpg.item.ItemIO.stack((Object) rpg.item.ItemIO.stack(pistol)).mods.equals(pistol.mods));
-        screen.tab = 2; screen.gun = pistol; screen.selected = "laser:laser";
+        screen.tab = 4; screen.gun = pistol; screen.selected = "light:flashlight";
         t.frames(4);
         t.shot("city-23b-gunstore-modify");
-        screen.tab = 3; screen.selected = "finish:silver";
+        screen.cosmetics = true; screen.selected = "finish:silver";
         t.frames(4);
         t.shot("city-23c-gunstore-finish");
         g.ui.escape(); g.ui.escape();
         t.need("Escape steps back from the gun, then closes the screen", g.ui.win == rpg.ui.Hud.Win.NONE);
         // range training: booked at the counter, ten hits on the range target in a minute, the first pass teaches Focus
         boolean focus0 = c.focus.unlocked;
-        c.loadout.draw(c.loadout.slots().get(1));
+        c.loadout.draw(c.loadout.slots().get(1) != null ? c.loadout.slots().get(1) : c.loadout.slots().get(0));
         String booked = c.range.start();
         t.frames(30);
         t.need("range training starts on the range's shooting line with the clock running", booked == null && c.range.active && DevCity.place("range").inside(g.player.x, g.player.z));
@@ -1222,8 +1466,10 @@ final class CityChecks {
         int bx = (int) Math.floor(cam.cx + cam.fx / fl * along), by = (int) Math.floor(cam.cy + cam.fy / fl * along), bz = (int) Math.floor(cam.cz + cam.fz / fl * along);
         g.setBlock(bx, by, bz, rpg.world.Blocks.PLANKS);
         t.frames(2);
-        c.loadout.draw(pistol);
-        long broken0 = c.firearms.blocksBroken;
+        String drew = String.valueOf(c.loadout.draw(pistol));
+        if (!c.loadout.carried().contains(pistol)) { ItemStack again = null; for (ItemStack st : c.loadout.carried()) if (st.origin == pistol.origin) again = st; if (again != null) { pistol = again; drew = String.valueOf(c.loadout.draw(pistol)); } }
+        System.out.println("    (diag) barricade: draw " + drew + ", in hand " + (g.player.eq.get(rpg.item.ItemDef.Slot.MAIN) == null ? "nothing" : g.player.eq.get(rpg.item.ItemDef.Slot.MAIN).def.id) + ", sheathed " + g.player.sheathed);
+        long broken0 = c.firearms.blocksBroken, wood0 = c.firearms.woodHits, shots0 = c.firearms.shots;
         dark.item.Guns.setMod(pistol, "laser", "laser");
         t.frames(6); t.shot("city-23e-laser");
         float pitch0 = g.controller.camPitch, yaw0 = g.controller.camYaw;  // the aim brought back on target after each kick of recoil
@@ -1233,7 +1479,7 @@ final class CityChecks {
             c.firearms.fire(g.player, g.controller.camYaw, 0);
             t.frames(2);
         }
-        t.need("gunfire breaks a wooden barricade apart (and it's remembered for mending)", g.vox.block(bx, by, bz) == 0 && c.firearms.blocksBroken > broken0);
+        t.need("gunfire breaks a wooden barricade apart (and it's remembered for mending) (" + (c.firearms.shots - shots0) + " shots, " + (c.firearms.woodHits - wood0) + " into wood)", g.vox.block(bx, by, bz) == 0 && c.firearms.blocksBroken > broken0);
         // cover: a tap finds the low wall nearby and the player runs to it; shots from behind it - blind or
         // aimed - leave over its top, so the wall in front is never what they hit
         float cx0 = px + 8, cz0 = pz;
@@ -1317,7 +1563,7 @@ final class CityChecks {
         t.need("room A is designated the safehouse (from inside it)", c.leases.setSafehouse(a) == null && a.id.equals(c.leases.safehouse));
         fixture(Money.pocket(c.me), 400);
         atWork("landlord");
-        talk("landlord"); pick("rent a room"); pick("Apartment 1B");
+        talk("landlord"); pick("Rent a room"); pick("Apartment 1B");
         t.at(b.spawn[0], b.spawn[1], b.spawn[2], 0);
         t.need("switched to room B (one active safehouse)", c.leases.setSafehouse(b) == null && b.id.equals(c.leases.safehouse));
         c.leases.wake = Leases.Wake.SAFEHOUSE;
@@ -1376,16 +1622,17 @@ final class CityChecks {
         t.section("A13 Police authority");
         Npc officer = npc("officer");
         long police0 = c.ledger.balance(dark.econ.Tax.TREASURY), budget0 = c.ledger.balance("pub:police");
-        fixture(Money.pocket(c.me), 300);
+        if (!c.money.checkingOpen(c.me)) { fixture(Money.pocket(c.me), 200); c.money.openChecking(c.me); }
+        fixture(Money.checking(c.me), 300);   // no cash for a fine
         g.teleport(officer, g.player.x + 1.2f, DevCity.FLOOR, g.player.z);
         t.frames(5);
         // the officer who saw it may already have stopped the player; otherwise the stop is made now
-        Dialog stop = t.hud.dialog != null && t.hud.dialog.standoff ? t.hud.dialog : g.law.halt(officer, g.player);
-        if (stop != null && t.hud.dialog != stop) t.hud.dialog(stop);
+        Dialog stop = t.hud.open() != null && t.hud.open().standoff ? t.hud.open() : g.law.halt(officer, g.player);
+        if (stop != null && t.hud.open() != stop) t.hud.dialog(stop);
         t.need("an officer stops the player on the case's grounds and asks for the fine", stop != null && stop.text.contains("fine"));
         if (c.law.casesAgainst(c.me).isEmpty()) return;
         long fine = c.law.casesAgainst(c.me).get(0).fine;
-        boolean paid = pick("Pay the $");
+        boolean paid = pick("Pay $");
         t.need("the fine is paid through the ledger to the government's collection account (not the police budget); the case is settled",
                 paid && c.ledger.balance(dark.econ.Tax.TREASURY) - police0 >= fine && c.ledger.balance("pub:police") <= budget0 && c.law.casesAgainst(c.me).isEmpty());
         // the player as an officer would need grounds: an attempt without them is refused and logged
@@ -1412,6 +1659,7 @@ final class CityChecks {
         for (int i = 0; i < 60 * 8 && c.law.casesAgainst(c.me).isEmpty(); i++) g.game.tick(1 / 60f);
         t.need("the assault becomes a case with custody grounds", !c.law.casesAgainst(c.me).isEmpty() && c.law.casesAgainst(c.me).get(0).custody > 0);
         fixture(Money.pocket(c.me), 250);
+        if (checking() < c.money.arrestFee) fixture(Money.checking(c.me), 500);   // new arrivals are skint, and the fee needs something to bite
         g.give(g.player, CityItems.HOT_GOODS, 1);
         long cash = pocket(); check0 = checking();
         g.law.arrest(g.player, DevCity.CITY, sergeant);
@@ -1459,7 +1707,7 @@ final class CityChecks {
         for (int i = 0; i < 60 * 4 && c.law.hatchWork >= 0; i++) g.game.tick(1 / 60f);
         t.need("a failed attempt keeps custody and adds time (a recorded charge)" + (c.law.failedEscapes == 1 ? "" : " [" + c.law.state + " " + Math.round(before) + "->" + Math.round(c.law.sentenceLeft) + " failed " + c.law.failedEscapes + " hour " + g.state.hourOfDay() + " work " + c.law.hatchWork + "]"), c.law.state == CityLaw.State.INCARCERATED && c.law.sentenceLeft > before && c.law.failedEscapes == 1);
         // the guard elsewhere: the grate worked loose
-        for (Npc n : g.npcs) if (n.role == Npc.Role.GUARD || n.role == Npc.Role.LAWMAN) g.teleport(n, n.routine == null ? n.x : 480, DevCity.FLOOR, 480);
+        for (Npc n : g.npcs) if (n.role == Npc.Role.GUARD || n.role == Npc.Role.OFFICER) g.teleport(n, n.routine == null ? n.x : 480, DevCity.FLOOR, 480);
         g.teleport(g.player, h[0], DevCity.FLOOR, h[2]);
         c.law.startEscape();
         for (int i = 0; i < 60 * 15 && c.law.state == CityLaw.State.INCARCERATED; i++) g.game.tick(1 / 60f);
@@ -1521,8 +1769,8 @@ final class CityChecks {
         // clean slate for the application (records from earlier checks are three game days old after this)
         g.advanceTime(3 * 1440 + 10, "the test lets the record age");
         c.law.cases.removeIf(cs -> !cs.open());
-        talk("medic"); pick("Any work going?"); talk("medic"); pick("prove myself"); runTask();
-        talk("medic"); pick("Hear the offer"); pick("I accept");
+        talk("medic"); pick("Any work?"); talk("medic"); pick("Trial: "); runTask();
+        talk("medic"); pick("Hear offer"); pick("Accept");
         t.need("the clinic's role is entered through its entry task", c.roles.has(c.me, Roles.Role.MEDICAL_RESPONDER));
         Npc victim = npc("theo");
         float[] spot = DevCity.place("plaza").point("gather");
@@ -1547,17 +1795,17 @@ final class CityChecks {
         t.section("A09 Business ownership and control");
         atWork("landlord");
         fixture(Money.checking(c.me), 1500); fixture(Money.pocket(c.me), 900);
-        talk("landlord"); pick("Any work going?"); talk("landlord"); pick("prove myself"); runTask();
-        talk("landlord"); pick("Hear the offer"); pick("I accept");
+        talk("landlord"); pick("Any work?"); talk("landlord"); pick("Trial: "); runTask();
+        talk("landlord"); pick("Hear offer"); pick("Accept");
         t.need("the merchant role is entered with a funded business plan", c.roles.has(c.me, Roles.Role.MERCHANT));
-        talk("landlord"); pick("Lease the vacant storefront");
+        talk("landlord"); pick("Lease storefront");
         var unit = c.leases.unit("commercial");
         t.need("the storefront is leased ($600 from Pocket Cash)", unit.tenant == c.me);
         use("commercial/Shop counter"); pick("Open for business");
         var shop = c.stores.get("storefront");
         t.need("the business's books are opened (management rights)", shop != null && shop.manager == c.me);
         fixture(Money.pocket(c.me), 400);
-        use("commercial/Shop counter"); pick("Put money into");
+        use("commercial/Shop counter"); pick("Invest $200");
         long biz0 = c.ledger.balance("biz:storefront");
         use("commercial/Shop counter"); pick("Order stock"); pick("Order 6 Sandwich");
         t.need("stock is ordered and paid from the business account", c.ledger.balance("biz:storefront") < biz0);
@@ -1686,13 +1934,16 @@ final class CityChecks {
         talk("manager"); pick("Store shift"); runTask();
         long base0 = c.tasks.lastBase, gross0 = c.tasks.lastGross;
         t.need("a non-member's store shift pays the base wage ($" + base0 + " gross)", base0 > 0 && gross0 == base0);
-        talk("unionSteward"); pick("What does the Union do");
+        talk("unionSteward"); pick("The Union");
         t.need("the Union is found through its steward at the hall", c.roles.stage(c.me, "union_intro") == Roles.Stage.DISCOVERED);
         close(); look("union", "meeting", "steward"); t.shot("city-25-union-hall");
-        talk("unionPresident"); pick("prove myself");
+        java.util.function.Consumer<String> why = at -> { var of = c.roles.offers.values().stream().filter(o -> o.role() == U).findFirst().orElse(null);
+            System.out.println("      [union] " + at + ": stage " + (of == null ? "-" : c.roles.stage(c.me, of.id()) + ", " + c.roles.eligibility(c.me, of)) + ", worker " + c.roles.record(c.me, Roles.Role.SERVICE_WORKER) + ", union " + c.roles.record(c.me, U)); };
+        why.accept("before the claim");
+        talk("unionPresident"); pick("Trial: ");
         t.need("the worker-support entry task starts", c.tasks.active != null && c.tasks.active.def.id().equals("union_support"));
         runTask();
-        talk("unionPresident"); pick("Hear the offer"); pick("I accept");
+        why.accept("after the claim"); talk("unionPresident"); pick("Hear offer"); pick("Accept");
         t.need("joined the Union as a Union Member (tier 1), keeping the job", c.roles.has(c.me, U) && c.roles.rankName(c.me, U).equals("Union Member") && c.roles.has(c.me, Roles.Role.SERVICE_WORKER));
         t.need("a Union Member commands nobody", c.roles.command("follow", 0, null) != null);
         // F03: the same work now pays 5% more gross, from the employer
@@ -1706,7 +1957,7 @@ final class CityChecks {
         t.need("Union members on the fixture earn it too (Priya's shift wage is $147, Dale's is $140)", c.roles.unionGross(Residents.id("employee"), 140) == 147 && c.roles.unionGross(Residents.id("manager"), 140) == 140);
         for (int i = 0; i < 3; i++) { talk("unionPresident"); pick("Worker support"); runTask(); }
         t.need("each duty counts once and raises approval (3 duties, approval " + c.roles.approval(c.me, U) + ")", c.roles.record(c.me, U).duties == 3 && c.roles.approval(c.me, U) >= 10);
-        talk("unionPresident"); pick("promotion");
+        talk("unionPresident"); pick("Get promoted");
         t.need("duties alone don't promote: the promotion mission is still needed", c.roles.rankName(c.me, U).equals("Union Member") && c.roles.promotionReady(c.me, U).contains("promotion mission"));
         String[] next = {"Shop Steward", "Business Agent", "Vice President", "Union President"};
         for (int tier = 2; tier <= 5; tier++) {
@@ -1715,12 +1966,12 @@ final class CityChecks {
             while (rec.duties < Roles.DUTIES[tier - 1]) c.roles.dutyDone(c.me, U);
             talk("unionPresident"); boolean offered = pick("Promotion mission"); runTask();
             t.need("tier " + tier + " promotion mission \"" + c.tasks.defs.get("union_milestone" + tier).title() + "\" offered and completed", offered && rec.milestone == tier);
-            talk("unionPresident"); pick("promotion");
+            talk("unionPresident"); pick("Get promoted");
             t.need("promoted to " + next[tier - 2] + " by Mr. Arai (duties, approval, mission and a vacancy)", c.roles.rankName(c.me, U).equals(next[tier - 2]));
             if (tier == 3) {
                 Npc priya = npc("employee");
                 c.relations.nudge(priya.id, c.me, 0.6f - c.relations.of(priya.id, c.me), "test fixture: on good terms");
-                talk("employee"); pick("recruit as helper"); close();
+                talk("employee"); pick("Recruit"); close();
                 t.need("a Business Agent takes on a willing fellow member as a helper", c.roles.org(c.me, U).helper == priya.id);
                 t.need("the helper takes a permitted order (follow)", c.roles.command("follow", 0, null) == null && priya.companionOf == c.me);
                 c.roles.command("dismiss", 0, null);
@@ -1788,9 +2039,9 @@ final class CityChecks {
      */
     static void memberships() {
         t.section("Memberships and compatibility");
-        java.util.List<Roles.Role> factions = java.util.Arrays.stream(Roles.Role.values()).filter(Roles.Role::faction).toList();
-        t.need("exactly three joinable organisations: Law Enforcement, the Union and the Italian Mafia", factions.equals(java.util.List.of(Roles.Role.LAW_ENFORCEMENT, Roles.Role.UNION, Roles.Role.MAFIA)));
-        t.need("the organisation records are the three factions plus the county Sheriff's Office as a second Law Enforcement agency (no obsolete groups)", c.roles.orgs.values().stream().filter(o -> o.template.faction()).map(o -> o.id).sorted().toList().equals(java.util.List.of("mafia", "police", "sheriff", "union")));
+        java.util.List<Roles.Role> factions = java.util.Arrays.stream(Roles.Role.values()).filter(Roles.Role::faction).filter(Roles.Role::joinable).toList();
+        t.need("exactly three organisations the player can join: Law Enforcement, the Union and the Italian Mafia", factions.equals(java.util.List.of(Roles.Role.LAW_ENFORCEMENT, Roles.Role.UNION, Roles.Role.MAFIA)));
+        t.need("the organisation records are the five factions plus the county Sheriff's Office as a second Law Enforcement agency (no obsolete groups)", c.roles.orgs.values().stream().filter(o -> o.template.faction()).map(o -> o.id).sorted().toList().equals(java.util.List.of("demonios", "kinfolk", "mafia", "police", "sheriff", "union")));
         t.need("no obsolete offers or tasks: every offer's giver and every task step's place resolve", c.roles.offers.values().stream().allMatch(o -> Residents.IDS.containsKey(o.giver()))
                 && c.tasks.defs.values().stream().allMatch(d -> d.steps().stream().allMatch(st -> st.at() == null || DevCity.placeOrNull(st.at().split(":")[0]) != null && DevCity.place(st.at().split(":")[0]).has(st.at().split(":")[1]))));
         for (var r : factions) {
@@ -1808,8 +2059,8 @@ final class CityChecks {
         while (c.profile.tierIndex() < 1) c.profile.event("BRIBE", 0, "test: greased a palm");
         c.relations.nudge(Residents.id("mafiaMember"), c.me, 1.5f, "test fixture");
         atWork("mafiaMember"); atWork("mafiaBoss");
-        talk("mafiaMember"); pick("owner around");
-        talk("mafiaBoss"); pick("prove myself"); runTask(); talk("mafiaBoss"); pick("Hear the offer"); pick("I accept");
+        talk("mafiaMember"); pick("The owner?");
+        talk("mafiaBoss"); pick("Trial: "); runTask(); talk("mafiaBoss"); pick("Hear offer"); pick("Accept");
         close(); look("clubhouse", "bar", "boss"); t.shot("city-26-social-club");
         var M = Roles.Role.MAFIA; var U = Roles.Role.UNION;
         t.need("the Union and the Italian Mafia held at once, each with its own rank", c.roles.has(c.me, M) && c.roles.has(c.me, U) && c.roles.rankName(c.me, M).equals("Associate") && c.roles.rankName(c.me, U).equals("Union President"));
@@ -1849,8 +2100,8 @@ final class CityChecks {
         java.util.Set<Roles.Role> entered = new java.util.LinkedHashSet<>();
         for (var r : new Roles.Role[]{Roles.Role.SERVICE_WORKER, Roles.Role.MEDICAL_RESPONDER, Roles.Role.MERCHANT, Roles.Role.UNION, Roles.Role.MAFIA}) if (c.roles.has(c.me, r)) entered.add(r);
         // illicit contracts: Kip's quiet delivery (a job, held alongside the Union and the Family - no enrolment anywhere)
-        talk("grace"); pick("gossip");
-        talk("contact"); pick("prove myself"); runTask(); talk("contact"); pick("Hear the offer"); pick("I accept");
+        talk("grace"); pick("Gossip");
+        talk("contact"); pick("Trial: "); runTask(); talk("contact"); pick("Hear offer"); pick("Accept");
         if (c.roles.has(c.me, Roles.Role.INDEPENDENT_CRIMINAL)) entered.add(Roles.Role.INDEPENDENT_CRIMINAL);
         t.need("taking contract work keeps both memberships and their powers", c.roles.has(c.me, Roles.Role.UNION) && c.roles.can(c.me, Roles.Role.UNION, "command") && c.roles.has(c.me, Roles.Role.MAFIA));
         t.need("contract work is not a membership (no organisation, no rank ladder)", c.roles.org(c.me, Roles.Role.INDEPENDENT_CRIMINAL) == null && !Roles.Role.INDEPENDENT_CRIMINAL.faction());
@@ -1858,19 +2109,22 @@ final class CityChecks {
         c.profile.score = 0; c.law.cases.clear();
         g.advanceTime(3 * 1440 + 10, "the record ages");
         atWork("sergeant");
-        talk("sergeant"); pick("Any work going?");
+        talk("sergeant"); pick("Any work?");
         String refused = c.roles.eligibility(c.me, c.roles.offers.get("police_job"));
         t.need("Law Enforcement is refused alongside the Union, the Mafia and contract work (" + refused + ")", refused != null && refused.contains("Union") && !c.roles.has(c.me, Roles.Role.LAW_ENFORCEMENT));
         c.roles.resign(c.me, Roles.Role.UNION); c.roles.resign(c.me, Roles.Role.MAFIA); c.roles.resign(c.me, Roles.Role.INDEPENDENT_CRIMINAL);
         t.need("resigning returns the organisations' powers and the Union rate, and leaves their history", !c.roles.can(c.me, "command") && !c.roles.unionWage(c.me) && c.roles.history.stream().anyMatch(h -> h.contains("left Union")));
+        t.need("both street gangs exist, with their own ladders and people", String.join(",", c.roles.ranks(Roles.Role.DEMONIOS)).equals("Chequeo,Homeboy,Palabrero,Ranflero,Corona")
+                && String.join(",", c.roles.ranks(Roles.Role.KINFOLK)).equals("BG,YG,Shotcaller,General,OG")
+                && c.roles.crew(Residents.id("demoniosPalabrero")) != null && c.roles.crew(Residents.id("kinfolkShotcaller")) != null);
         t.need("the Union's presidency passed on by succession when the President left", c.roles.orgs.get("union").leader != c.me && c.roles.orgs.get("union").leader != 0);
-        talk("sergeant"); pick("prove myself"); runTask();
-        talk("sergeant"); pick("Hear the offer"); pick("I accept");
+        talk("sergeant"); pick("Trial: "); runTask();
+        talk("sergeant"); pick("Hear offer"); pick("Accept");
         if (c.roles.has(c.me, Roles.Role.LAW_ENFORCEMENT)) entered.add(Roles.Role.LAW_ENFORCEMENT);
         t.need("all three organisations and every job entered through world offers (" + entered.size() + "/7)", entered.size() == 7);
         t.need("a Cadet holds no arrest power", c.roles.rankName(c.me, Roles.Role.LAW_ENFORCEMENT).equals("Cadet") && !c.roles.can(c.me, "arrest"));
         t.need("lawful employment is kept alongside the police", c.roles.has(c.me, Roles.Role.SERVICE_WORKER) || c.roles.has(c.me, Roles.Role.MEDICAL_RESPONDER) || c.roles.has(c.me, Roles.Role.MERCHANT));
-        t.need("every job and organisation has a duty", java.util.Arrays.stream(Roles.Role.values()).filter(r -> r != Roles.Role.CIVILIAN && r != Roles.Role.MERCHANT).allMatch(r -> !c.tasks.duties(r).isEmpty()));
+        t.need("every job and organisation has a duty", java.util.Arrays.stream(Roles.Role.values()).filter(r -> r.joinable() && r != Roles.Role.CIVILIAN && r != Roles.Role.MERCHANT).allMatch(r -> !c.tasks.duties(r).isEmpty()));
         t.need("the police issue a duty pistol (recalled on leaving)", c.loadout.carried().stream().anyMatch(s -> c.loadout.issued.containsKey(s.origin)));
         g.law.crime(g.player, "VANDALISM", 0, 0, null, g.state.newRequestId());
         t.need("a crime does not enrol anyone or end the membership", c.roles.has(c.me, Roles.Role.LAW_ENFORCEMENT) && !c.roles.has(c.me, Roles.Role.MAFIA));
@@ -1989,7 +2243,8 @@ final class CityChecks {
     static void a29phone() {
         t.section("A29b Phone");
         var ph = c.phone;
-        t.need("a free starter Pane Phone was issued (once)", ph.granted && ph.devices.size() >= 1 && ph.devices.get(0).model == dark.phone.Phone.Model.PANE);
+        t.need("a free starter Brickle was issued (once)", ph.granted && ph.devices.size() >= 1 && ph.devices.get(0).model == dark.phone.Phone.Model.BRICKLE);
+        ph.grant(dark.phone.Phone.Model.PANE); java.util.Collections.swap(ph.devices, 0, ph.devices.size() - 1);   // the flip has its own check
         t.need("the phone opens on Up Arrow by default", g.ui.settings.values.keys.get(rpg.Preferences.Action.PHONE) == org.lwjgl.glfw.GLFW.GLFW_KEY_UP);
         g.player.cs.lastHurt = -99;
         // a real event sends a message: an opportunity heard of
@@ -1997,13 +2252,16 @@ final class CityChecks {
         for (var o : c.roles.offers.values()) if (c.roles.stage(c.me, o.id()) == null) { fresh = o.id(); break; }
         int unread0 = ph.unread();
         if (fresh != null) c.roles.discover(c.me, fresh, "the test hears of it");
-        t.need("an opportunity heard of arrives as a message (unread)", fresh == null || ph.unread() == unread0 + 1);
+        t.need("work heard of from a stranger goes in the journal, not a text out of nowhere", fresh == null || ph.unread() == unread0 && c.roles.stage(c.me, fresh) == Roles.Stage.DISCOVERED);
+        // a real sender who has the number: the property manager about a bill
+        ph.message("bills:a29", ph.residentName("landlord", "Property manager"), "Bills for your unit are due on the 1st.");
+        t.need("a message from a known sender arrives unread", ph.unread() == unread0 + 1);
         c.services.phone();
         // the opening, frame by frame on threes (1, 4, 7 ...): the device rises into the lower right over 300 ms
         for (int f = 1; f <= 22; f++) { g.game.tick(1 / 60f); t.draw(); if (f % 3 == 1) t.shot("city-27z-phone-open-f" + (f < 10 ? "0" : "") + f); }
         t.frames(30);
         var screen = g.ui.screen instanceof dark.ui.PhoneScreen ps ? ps : null;
-        t.need("the phone comes out as a device in the hand (its own screen, not a dialog)", screen != null && g.ui.dialog == null);
+        t.need("the phone comes out as a device in the hand (its own screen, not a dialog)", screen != null && g.ui.open() == null);
         if (screen == null) return;
         t.shot("city-27a-phone-pane");
         screen.nav(1, 0, false, false);   // the arrows move the focus to Messages
@@ -2039,6 +2297,9 @@ final class CityChecks {
         screen.nav(0, 0, true, false); t.frames(6); screen.nav(0, 0, true, false); t.frames(6);
         t.shot("city-27e2-phone-delete-confirm");
         boolean asked = dev.photos.size() == dark.phone.Phone.PHOTO_SLOTS;
+        screen.nav(0,0,false,true);
+        screen.nav(0,0,true,false);
+        t.need("Back cancels deletion and leaves the photo open",dev.photos.size()==dark.phone.Phone.PHOTO_SLOTS);
         screen.nav(0, 0, true, false); t.frames(6);
         boolean gone = dev.photos.size() == dark.phone.Phone.PHOTO_SLOTS - 1 && dev.photos.stream().noneMatch(x -> x.id() == first);
         screen.nav(0, 0, false, true); screen.nav(0, -1, false, false); screen.nav(0, 0, true, false); t.frames(6);

@@ -1,0 +1,529 @@
+{
+  "_doc": "What dispatch says. {crime} {loc} {dept} {who} {wear} {armed} {name} {dir} {star} get filled in from the case, and only from the case.",
+  "open": {
+    "low": [
+      "Any available unit,",
+      "{dept} dispatch to any unit in the area,",
+      "Units in {district},",
+      "Dispatch to patrol,",
+      "Patrol units, copy a call,",
+      "Any unit near {district}, please respond,",
+      "Dispatch, one for you,",
+      "Radio to any available patrol,"
+    ],
+    "mid": [
+      "Attention all units,",
+      "All units in {district},",
+      "{dept} dispatch, all units,",
+      "Attention all patrol units,",
+      "All units, stand by to copy,",
+      "Calling all units near {district},",
+      "All available units, priority call,",
+      "Units responding, be advised,"
+    ],
+    "high": [
+      "Attention all units, this is a priority one broadcast,",
+      "All units, all units,",
+      "Emergency traffic only, all units,",
+      "All {dept} units, drop what you're doing,",
+      "Clear the channel. All units,",
+      "Priority one, city-wide,",
+      "All stations, all units,"
+    ]
+  },
+  "report": {
+    "witness": [
+      "we have reports of {crime} {loc}.",
+      "caller reports {crime} {loc}.",
+      "we're getting calls about {crime} {loc}.",
+      "a witness is reporting {crime} {loc}.",
+      "we have a citizen on the line reporting {crime} {loc}.",
+      "multiple details coming in on {crime} {loc}.",
+      "respond to {crime} {loc}."
+    ],
+    "officer": [
+      "officer reports {crime} {loc}.",
+      "one of our own witnessed {crime} {loc}.",
+      "unit on scene confirms {crime} {loc}.",
+      "officer calling in {crime} {loc}.",
+      "we have an officer-witnessed call, {crime} {loc}."
+    ],
+    "camera": [
+      "cameras picked up {crime} {loc}.",
+      "surveillance shows {crime} {loc}.",
+      "security footage confirms {crime} {loc}.",
+      "we have video of {crime} {loc}."
+    ]
+  },
+  "suspect": [
+    "Suspect is {who}, {wear}.",
+    "Suspect described as {who}, {wear}.",
+    "Be on the lookout for {who}, {wear}.",
+    "Looking for {who}, {wear}.",
+    "We're looking for {who}, last seen {wear}.",
+    "Witness describes {who}, {wear}.",
+    "Description is {who}, {wear}.",
+    "Stop and hold {who}, {wear}.",
+    "Suspect: {who}, {wear}.",
+    "Subject is {who}, {wear}.",
+    "You're looking for {who}, {wear}.",
+    "Caller says it's {who}, {wear}."
+  ],
+  "nowear": [
+    "Suspect is {who}. No clothing description.",
+    "Looking for {who}, nothing further on clothing.",
+    "Description is {who}, that's all we have."
+  ],
+  "unknown": [
+    "No suspect description at this time.",
+    "No description on the suspect.",
+    "Suspect unknown. Use caution and talk to witnesses.",
+    "Nothing on the suspect yet. Canvass the area.",
+    "Suspect description to follow."
+  ],
+  "wear": [
+    "wearing {top} with {legs}",
+    "in {top} and {legs}",
+    "dressed in {top} and {legs}",
+    "wearing {top} over {legs}",
+    "wearing {top}, {legs}",
+    "in {top}, {legs} below",
+    "last seen in {top} and {legs}"
+  ],
+  "wearOne": [
+    "wearing {one}",
+    "in {one}",
+    "dressed in {one}"
+  ],
+  "extra": [
+    ", and {x}",
+    ", plus {x}",
+    " and {x}"
+  ],
+  "masked": [
+    " Face covered with {mask}.",
+    " Suspect is masked, {mask}.",
+    " Suspect has {mask} on.",
+    " Wearing {mask}, no facial description."
+  ],
+  "armedAs": [
+    "Suspect is armed with {weapon}.",
+    "Weapon seen: {weapon}. Approach with caution.",
+    "Be advised, suspect has {weapon}.",
+    "Consider armed, {weapon} reported.",
+    "Suspect was seen with {weapon}. Do not approach alone.",
+    "Suspect may be armed, witness saw {weapon}."
+  ],
+  "badge": [
+    "Officer involved. Use extreme caution.",
+    "One of ours is hurt. Watch yourselves.",
+    "This one went after an officer."
+  ],
+  "close": {
+    "low": [
+      "Respond when able.",
+      "Check the area and advise.",
+      "Handle and report back.",
+      "Take a look and let us know.",
+      "Code two, no lights.",
+      "Who's taking it?"
+    ],
+    "mid": [
+      "Units responding, advise.",
+      "Code three.",
+      "Start heading that way.",
+      "Set up a perimeter.",
+      "Backup is rolling.",
+      "Lights and sirens."
+    ],
+    "high": [
+      "Tactical is being notified.",
+      "All units respond, code three.",
+      "Lock down the area.",
+      "Nobody goes in alone.",
+      "Supervisor en route.",
+      "Do not lose them."
+    ]
+  },
+  "update": [
+    "Update on the {crime:bare} {loc}:",
+    "Additional on that {crime:bare}:",
+    "All units, more on the {crime:bare} {loc}:",
+    "Stand by for an updated description:",
+    "New information from the scene:",
+    "Correction on that last description:"
+  ],
+  "changed": [
+    "Suspect has changed clothes, now {wear}.",
+    "Be advised, suspect is now {wear}.",
+    "Disregard the earlier outfit. Suspect is now {wear}.",
+    "New look on the suspect, {wear}."
+  ],
+  "adds": [
+    "Suspect also seen {wear}.",
+    "Suspect now described as {who}, {wear}.",
+    "Add to the description: {wear}.",
+    "Witnesses add the suspect was {wear}."
+  ],
+  "named": [
+    "Suspect has been identified as {name}.",
+    "We have a name: {name}.",
+    "Positive ID on the suspect, {name}.",
+    "Run {name} for warrants. That's our suspect.",
+    "Suspect's name is {name}, all units copy."
+  ],
+  "contact": [
+    "Officer has eyes on the suspect {near}. All units converge.",
+    "Suspect spotted {near}. Move in.",
+    "We have contact {near}. Units assist.",
+    "Visual on the suspect {near}. Close it down.",
+    "Officer in pursuit {near}. Clear the air."
+  ],
+  "lost": [
+    "We've lost visual. Last seen {near}{dir}. Search the area.",
+    "Suspect is in the wind, last seen {near}{dir}.",
+    "Units, visual lost {near}{dir}. Check alleys and doorways.",
+    "No eyes on the suspect. Last known {near}{dir}. Spread out.",
+    "Suspect broke contact {near}{dir}. Hold the perimeter."
+  ],
+  "raise": {
+    "2": [
+      "Upgrading this call. Send additional units.",
+      "Situation is escalating, more units to {district}.",
+      "This is now a priority call. Backup requested."
+    ],
+    "3": [
+      "All units respond. Suspect is dangerous.",
+      "This is now a city-wide pursuit.",
+      "Every available unit to {district}. Use caution."
+    ],
+    "4": [
+      "SWAT is authorized and rolling.",
+      "Tactical team activated. Patrol, hold the perimeter.",
+      "SWAT is en route. Contain, don't engage."
+    ],
+    "5": [
+      "County-wide alert. Reserve units are being called in.",
+      "All off-duty personnel report in. This is a regional emergency.",
+      "Shut the district down. Reserves are mobilizing."
+    ],
+    "6": [
+      "State of emergency. The military has been authorized.",
+      "All units, military support is inbound. Clear civilians out.",
+      "This is beyond us now. Military is taking the lead."
+    ]
+  },
+  "clear": [
+    "All units, stand down. Resume patrol.",
+    "Search is called off. Keep the description handy.",
+    "Code four. Return to normal duty.",
+    "Units clear the area. We'll keep the case open.",
+    "Cancel the search. Suspect not located."
+  ],
+  "custody": [
+    "Suspect in custody. Code four, good work.",
+    "We have one in custody. All units stand down.",
+    "Code four, suspect detained. Resume patrol."
+  ],
+  "crimes": {
+    "THEFT": [
+      "a theft",
+      "a shoplifting",
+      "a larceny in progress",
+      "somebody stealing"
+    ],
+    "ASSAULT": [
+      "an assault",
+      "a fight",
+      "a battery",
+      "someone being attacked"
+    ],
+    "MURDER": [
+      "a homicide",
+      "a killing",
+      "a possible murder",
+      "a one-eighty-seven"
+    ],
+    "CONTRACT": [
+      "a murder for hire",
+      "somebody arranging a killing",
+      "conspiracy to commit murder"
+    ],
+    "VANDALISM": [
+      "vandalism",
+      "property damage",
+      "somebody smashing things up",
+      "criminal damage"
+    ],
+    "OBSTRUCTION": [
+      "someone interfering with a crime scene",
+      "an obstruction",
+      "a subject refusing to leave a scene"
+    ],
+    "FINE_DEFAULT": [
+      "an unpaid fine",
+      "a subject with outstanding fines",
+      "a wanted subject, failure to pay"
+    ],
+    "TRESPASS": [
+      "a trespasser",
+      "a break-in, nothing taken",
+      "someone where they shouldn't be",
+      "a prowler"
+    ],
+    "LOCKPICKING": [
+      "a burglary",
+      "a break-in",
+      "someone forcing a lock",
+      "a burglary in progress"
+    ],
+    "ESCAPE": [
+      "an escaped prisoner",
+      "a fugitive on the loose",
+      "an escape from custody",
+      "a prisoner on foot"
+    ],
+    "DISORDERLY": [
+      "a disturbance",
+      "disorderly conduct",
+      "a subject causing trouble",
+      "a public nuisance"
+    ],
+    "POSSESSION": [
+      "a drug possession",
+      "a subject carrying narcotics",
+      "suspected narcotics"
+    ],
+    "DEALING": [
+      "a drug deal",
+      "narcotics being sold",
+      "a hand-to-hand drug sale",
+      "a dealer working the corner"
+    ],
+    "BRANDISHING": [
+      "a person with a gun",
+      "someone waving a firearm",
+      "a brandishing",
+      "a man-with-a-gun call"
+    ],
+    "ARMED_ASSAULT": [
+      "an armed assault",
+      "an assault with a deadly weapon",
+      "a shooting",
+      "an armed attack"
+    ],
+    "GUNFIRE": [
+      "shots fired",
+      "gunfire",
+      "a discharge of a firearm",
+      "multiple shots heard"
+    ],
+    "EXPLOSION": [
+      "an explosion",
+      "a detonation",
+      "a bombing",
+      "an explosive going off"
+    ],
+    "SERIOUS_VIOLENCE": [
+      "a violent attack",
+      "multiple people hurt",
+      "a serious assault",
+      "a violent rampage"
+    ],
+    "ROBBERY": [
+      "a robbery",
+      "a hold-up",
+      "a robbery in progress",
+      "a two-eleven"
+    ],
+    "ROBBERY+": [
+      "an armed robbery",
+      "a stick-up",
+      "a robbery at gunpoint",
+      "a two-eleven, armed"
+    ],
+    "MURDER+": [
+      "a fatal shooting",
+      "an armed homicide",
+      "a shooting with one dead"
+    ],
+    "*": [
+      "an incident",
+      "a disturbance",
+      "a suspicious person"
+    ]
+  },
+  "beats": {
+    "THEFT": [
+      "Suspect left without paying.",
+      "Goods still on them.",
+      "Suspect walked out with merchandise.",
+      "Store wants to press charges."
+    ],
+    "ASSAULT": [
+      "Victim's shaken up.",
+      "Suspect is still aggressive.",
+      "Suspect may be on foot nearby.",
+      "Medics may be needed."
+    ],
+    "MURDER": [
+      "One victim down.",
+      "Victim is not responding.",
+      "Medics are en route, scene is not secure.",
+      "Homicide's been notified."
+    ],
+    "CONTRACT": [
+      "Caller overheard the whole conversation.",
+      "Homicide wants to talk to them.",
+      "Intended target is unknown."
+    ],
+    "VANDALISM": [
+      "Damage is ongoing.",
+      "Owner is on scene.",
+      "Suspect breaking property as we speak."
+    ],
+    "OBSTRUCTION": [
+      "Suspect was told to leave and didn't.",
+      "Scene integrity is at risk."
+    ],
+    "FINE_DEFAULT": [
+      "Suspect refused to pay.",
+      "Bring them in to settle up."
+    ],
+    "TRESPASS": [
+      "Owner wants them removed.",
+      "Suspect was told to stay out.",
+      "Possible casing the place."
+    ],
+    "LOCKPICKING": [
+      "Lock's been forced.",
+      "Suspect may still be inside.",
+      "Check the back door."
+    ],
+    "ESCAPE": [
+      "Suspect has nothing to lose.",
+      "Check vehicles, sheds and alleys.",
+      "Prison is on lockdown.",
+      "Suspect may be looking for a change of clothes."
+    ],
+    "DISORDERLY": [
+      "Suspect is making a scene.",
+      "Crowd's gathering.",
+      "Use your judgment."
+    ],
+    "POSSESSION": [
+      "Suspect may try to dump it.",
+      "Search on contact."
+    ],
+    "DEALING": [
+      "Watch for a hand-off.",
+      "Suspect may be carrying cash and product.",
+      "Lookouts possible."
+    ],
+    "BRANDISHING": [
+      "No shots fired yet.",
+      "People are scattering.",
+      "Weapon was in plain view."
+    ],
+    "ARMED_ASSAULT": [
+      "Victim's been hit.",
+      "Expect resistance.",
+      "Keep civilians back."
+    ],
+    "GUNFIRE": [
+      "Callers heard several shots.",
+      "No word on injuries.",
+      "Unknown target."
+    ],
+    "EXPLOSION": [
+      "Possible secondary device.",
+      "Fire and debris on scene.",
+      "Keep a wide distance."
+    ],
+    "SERIOUS_VIOLENCE": [
+      "Several victims.",
+      "Suspect is not stopping.",
+      "Medics are staging."
+    ],
+    "ROBBERY": [
+      "Suspect fled with cash.",
+      "Clerk is shaken but talking.",
+      "Suspect took off on foot.",
+      "Alarm may still be sounding."
+    ]
+  },
+  "remarks": {
+    "bright": [
+      "Shouldn't be hard to spot.",
+      "You'll see that color a block away.",
+      "That'll stand out in a crowd."
+    ],
+    "dark": [
+      "Dark clothing, check the shadows.",
+      "All dark, easy to miss at night."
+    ],
+    "hood": [
+      "Hood may be up.",
+      "Face may be hidden by the hood."
+    ],
+    "suit": [
+      "Dressed like a businessman, don't be fooled.",
+      "Well dressed. Doesn't look the part.",
+      "Suspect will blend in downtown."
+    ],
+    "ragged": [
+      "Clothes are in rough shape.",
+      "Suspect's clothes are worn out."
+    ],
+    "jersey": [
+      "Look for the jersey.",
+      "Jersey's the giveaway."
+    ],
+    "dress": [
+      "Not dressed for running.",
+      "May have trouble on foot in that."
+    ],
+    "shorts": [
+      "Bare legs, check for scrapes."
+    ],
+    "bare": [
+      "Suspect is barely dressed.",
+      "Suspect is half naked. You can't miss them."
+    ],
+    "loud": [
+      "That print's hard to miss.",
+      "Loud print, ask anyone who passed by."
+    ],
+    "heels": [
+      "Heels, they won't get far.",
+      "Listen for heels."
+    ],
+    "boots": [
+      "Heavy boots, look for prints."
+    ],
+    "bandana": [
+      "Bandana could come off any time."
+    ],
+    "fullmask": [
+      "Mask covers the whole face.",
+      "No chance of a facial ID."
+    ],
+    "hat": [
+      "Hat's pulled low.",
+      "Hat's easy to ditch, don't rely on it."
+    ],
+    "shades": [
+      "Eyes covered."
+    ],
+    "long": [
+      "Long hair, that's your tell.",
+      "Look for the hair."
+    ],
+    "bald": [
+      "Shaved head."
+    ],
+    "beard": [
+      "Look for the beard."
+    ]
+  }
+}

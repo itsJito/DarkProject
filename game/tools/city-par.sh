@@ -19,6 +19,7 @@
 set -u
 cd "$(dirname "$0")/.."
 mode=${1:-shards}; shift || true
+. tools/one-game.sh; one_game; trap free_game EXIT; trap 'free_game; exit 130' INT TERM
 ./gradlew cityLauncher --offline -q || exit 1
 mapfile -t L < build/city-launch.txt
 JAVA="${L[0]}"; read -r -a JVM <<< "${L[1]}"; CP="${L[2]}"
@@ -64,8 +65,8 @@ watch_host() {
     if [ "$f" -lt "${KILL_FREE_MB:-2500}" ]; then echo "host down to $f MB free: stopping the run" | tee -a "$LOAD"; kill "$@" 2>/dev/null; fi
   done
 }
-trap '[ -n "${watcher:-}" ] && kill $watcher 2>/dev/null' EXIT
-trap 'kill $(jobs -rp) 2>/dev/null; rm -rf "$snap"; exit 130' INT TERM
+trap '[ -n "${watcher:-}" ] && kill $watcher 2>/dev/null; free_game' EXIT
+trap 'kill $(jobs -rp) 2>/dev/null; rm -rf "$snap"; free_game; exit 130' INT TERM
 start=$(date +%s)
 pids=()
 for spec in "${specs[@]}"; do

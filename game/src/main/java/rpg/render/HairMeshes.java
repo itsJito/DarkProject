@@ -14,7 +14,7 @@ public final class HairMeshes {
     private static final float TOP = 0.5f, BROW = 0.12f, EAR_TOP = 0.0f, EAR_BOTTOM = -0.25f, JAW = -0.5f;
 
     /**
-     * (0.4.9, gamefixes: polish the character creator's assets - beards and moustaches were flat slabs) facial hair laid as
+     * facial hair laid as
      * strands a sixteenth of the head wide: each its own shade (a lighter tip, darker roots between), the lower ones ending
      * raggedly a fraction short or long, so a beard reads as hair rather than a block.
      */
@@ -371,7 +371,7 @@ public final class HairMeshes {
             case 5 -> { fullBeard(b, 3 * U, 0.96f); moustache(b, 0.36f, 1.4f * U, 0.98f); }       // Full Beard
             case 6 -> {                                             // Full Goatee: moustache joined round the mouth to the chin
                 moustache(b, 0.3f, 1.4f * U, 0.98f);
-                // (gamefixes: facial hair read as a box round the mouth) the ring lies close to the face, the chin a little fuller
+                // the ring lies close to the face, the chin a little fuller
                 strands(b, -0.3f, -0.4f, f - U, -0.22f, -0.24f, f, 0.96f); strands(b, 0.22f, -0.4f, f - U, 0.3f, -0.24f, f, 0.96f);
                 strands(b, -0.3f, JAW - 3 * U, f - 1.4f * U, 0.3f, -0.4f, f + 0.08f, 0.95f);
             }

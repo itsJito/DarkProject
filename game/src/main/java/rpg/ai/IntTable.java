@@ -1,7 +1,7 @@
 package rpg.ai;
 
 /**
- * (0.4.0, optimisation: the large map's 4,489 chunks) A set of ints, or a map of int to int, by open addressing: no boxing,
+ * A set of ints, or a map of int to int, by open addressing: no boxing,
  * no entry objects. The routing graph's chunks held every standable cell and its zone in HashSet&lt;Integer&gt; and
  * HashMap&lt;Integer, Integer&gt; - three milliseconds and a third of a kilobyte of garbage per chunk built, fourteen
  * seconds and 150 MB for the whole world. Keys must not be {@link #EMPTY}.

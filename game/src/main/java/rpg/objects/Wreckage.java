@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * (0.3.8, gamefixes: most if not all the reusable furniture destructible) A furnishing is built of parts - legs, a top,
+ * A furnishing is built of parts - legs, a top,
  * a drawer front, a cushion, a candle, a canopy - and a blow lands on the part it meets, as it is modelled. Each part
  * takes what its material and its size allow (cloth and thin wood little, a stout post or iron or stone a great deal);
  * a part that gives is knocked off and flies as a piece of its own, and enough of the thing gone and the rest comes
@@ -70,7 +70,7 @@ public final class Wreckage {
 
     public Wreckage(Rpg g) { this.g = g; g.vox.furnitureCells = this::occupied; }
 
-    /** (0.4.5) The cells the standing, breakable furniture occupies (its collision), kept as pieces come and go. */
+    /** The cells the standing, breakable furniture occupies (its collision), kept as pieces come and go. */
     private final java.util.HashSet<Long> cells = new java.util.HashSet<>();
     private int cellsFor = -1, cellsWrecked = -1;
     /** Whether a cell is a breakable piece of furniture's own (a blow passes into it to meet the piece). */
@@ -96,9 +96,33 @@ public final class Wreckage {
     /** The model a piece is drawn with (the renderer's own, so a blow meets what is seen). */
     public static synchronized Props.Layer[] model(Furniture f) {
         float w = f.facing % 2 == 0 ? f.width() : f.depth(), d = f.facing % 2 == 0 ? f.depth() : f.width();
-        int seed = seed(f);
-        String key = f.kind + ":" + w + "x" + d + "x" + f.h + ":" + seed;
-        return MODELS.computeIfAbsent(key, k -> Props.furniture(f.kind, w, d, f.h, seed));
+        return MODELS.computeIfAbsent(modelKey(f), k -> {
+            if (f.interior != null && f.interior != rpg.render.InteriorModel.FRIDGE) return f.interior.build();
+            Props.Layer[] smart = rpg.render.SmartModels.of(f, w, d);
+            if (smart != null) return smart;
+            return switch (special(f)) {
+                case "atm" -> Props.atm();
+                case "register" -> Props.cashRegister(w);
+                case "store counter" -> Props.storeCounter(w, d);
+                case "store shelves" -> Props.retailShelves(w, d, f.h, seed(f));
+                default -> Props.furniture(f.kind, w, d, f.h, seed(f));
+            };
+        });
+    }
+
+    private static String special(Furniture f) {
+        String name = f.name == null ? "" : f.name.toLowerCase(java.util.Locale.ROOT);
+        if (name.contains("register") || name.contains("till")) return "register";
+        return switch (name) {
+            case "atm", "store counter", "store shelves" -> name;
+            default -> "";
+        };
+    }
+
+    public static String modelKey(Furniture f) {
+        float w = f.facing % 2 == 0 ? f.width() : f.depth();
+        float d = f.facing % 2 == 0 ? f.depth() : f.width();
+        return f.kind + ":" + f.interior + ":" + special(f) + ":" + w + "x" + d + "x" + f.h + ":" + seed(f) + (f.state == 0 ? "" : "s" + f.state) + rpg.render.SmartModels.kind(f);
     }
     /** The seed a piece's look is varied by (as the renderer chooses it). */
     public static int seed(Furniture f) {
@@ -106,11 +130,12 @@ public final class Wreckage {
             case BED, BOOKCASE, HEADSTONE, PAINTING, RUG, FOURPOSTER, ARMCHAIR, SOFA, PLANTER, SHELVES, WINE_RACK, CUPBOARD, WEAPON_RACK -> true;
             default -> false;
         };
-        return own ? (int) (f.id % 6) : 0;
+        return (own ? (int) (f.id % 6) : 0) + (f.plain ? rpg.render.Furnishings.PLAIN : 0)
+                + (f.laid ? rpg.render.Furnishings.LAID + (int)(f.id % 4) : 0);
     }
     static synchronized Part[] parts(Furniture f) {
         float w = f.facing % 2 == 0 ? f.width() : f.depth(), d = f.facing % 2 == 0 ? f.depth() : f.width();
-        String key = f.kind + ":" + w + "x" + d + "x" + f.h + ":" + seed(f);
+        String key = modelKey(f);
         return PARTS.computeIfAbsent(key, k -> {
             List<Part> out = new ArrayList<>();
             Props.Layer[] ls = model(f);
@@ -161,7 +186,7 @@ public final class Wreckage {
     public Object[] ray(float ox, float oy, float oz, float dx, float dy, float dz, float limit) {
         Object[] best = null;
         float bestT = limit;
-        // (0.4.7, gamefixes: aggressive optimization) only the furniture about the line: every swing of every fighter tried
+        // only the furniture about the line: every swing of every fighter tried
         // every piece in the world (thousands on the large map) every frame of the swing
         float len = (float) Math.sqrt(dx * dx + dy * dy + dz * dz), reach = len < 1e-6f ? 0 : limit / len;
         for (rpg.interact.WorldObject near : g.objects.near(ox + dx * reach * 0.5f, oz + dz * reach * 0.5f, limit * 0.5f + 3)) {
@@ -242,7 +267,7 @@ public final class Wreckage {
     /** What of a cell (m³) the parts still standing must fill for it to stay solid: a few legs or a rail do not. */
     static final float CELL_HELD = 0.015f;
     /**
-     * (gamefixes: destroyed models still had collision as if intact) What is left of a piece decides its cells: a cell
+     * What is left of a piece decides its cells: a cell
      * whose parts are all knocked off (or that holds no more than a leg or two) is open to walk and shoot through,
      * where it stayed solid as the whole piece until the last of it came down.
      */
@@ -451,7 +476,7 @@ public final class Wreckage {
     }
 
     /**
-     * (0.4.6, gamefixes: reset all destruction on reloading, sleeping, dying or using the landmark) every broken piece of
+     * every broken piece of
      * furniture whole again where it stood - a chandelier back on its chain, its candles lit - and the splinters gone.
      * Returns how many were mended.
      */

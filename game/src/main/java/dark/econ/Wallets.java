@@ -35,9 +35,10 @@ public final class Wallets {
         long lo, hi;
         Roles.Role role = city.roles.role(n.id);
         String title = n.title == null ? "" : n.title.toLowerCase(Locale.ROOT);
-        if (n.role == Npc.Role.BEGGAR || title.contains("vagrant")) { lo = 0; hi = 8; }
+        if (n.role == Npc.Role.VAGRANT || title.contains("vagrant")) { lo = 0; hi = 8; }
         else if (title.contains("tourist") || n.routine != null && n.routine.visitor != null && title.contains("visitor")) { lo = 60; hi = 260; }
-        else if (role == Roles.Role.MAFIA) { lo = 150; hi = 600; }
+        else if (role == Roles.Role.MAFIA || role == Roles.Role.YAKUZA) { lo = 150; hi = 600; }
+        else if (role.gang()) { lo = 40; hi = 320; }
         else if (role == Roles.Role.INDEPENDENT_CRIMINAL || n.role == Npc.Role.MUGGER || n.role == Npc.Role.THUG) { lo = 20; hi = 180; }
         else if (n.watch()) { lo = 30; hi = 110; }
         else if (n.soldier) { lo = 20; hi = 80; }

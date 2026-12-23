@@ -68,6 +68,8 @@ public final class Rpg implements GameModule {
     public final PlayerDeath death = new PlayerDeath(this);
     /** A fixed review camera (eye x, y, z, then the point looked at) for acceptance screenshots; null in play. */
     public float[] reviewCam;
+    /** Trying something on: nobody else gets in the mirror. */
+    public boolean fitting;
     public rpg.actor.Traversal traversal;
     public rpg.actor.Ladders ladders;
     public rpg.actor.BodyCarry carrying;
@@ -126,6 +128,8 @@ public final class Rpg implements GameModule {
     public java.nio.file.Path savePath() { return profile != null ? profile.save() : SaveSystem.slot("slot1"); }
     public Invariants invariants;
     private boolean worldReady;
+    /** The world as built: what a save is measured against (SaveSystem). */
+    public WorldBaseline baseline;
     public double time;
     /** The last tick's length (seconds of the world's clock). */
     public double lastDt = 1 / 60.0;
@@ -151,6 +155,10 @@ public final class Rpg implements GameModule {
         player.skills.setLevel(rpg.skill.Skill.HEALTH, 10);
     }
 
+    /** Main-thread yield points while building or restoring a session. Never advances simulation time. */
+    Runnable loadingFrame;
+    public void loadingStep() { if (loadingFrame != null) loadingFrame.run(); }
+
     @Override public void init(GameContext ctx) {
         vox = new Voxels(ctx.view());
         fluids = new rpg.world.Fluids(vox);
@@ -158,6 +166,7 @@ public final class Rpg implements GameModule {
         fluids.field = rpg.world.FlowField.of(fluids.currents(), map.sizeX, map.sizeZ);
         fx = new Fx();
         fx.ground = (x, y, z) -> vox.groundY(x, y, z);
+        fx.light = (x, y, z) -> ai == null || ai.stealth == null ? 1 : ai.stealth.light(x, y, z);
         sfx = Sfx.shared(game);
         sfx.ground = a -> vox.block((int) Math.floor(a.x), (int) Math.floor(a.y - 0.05f), (int) Math.floor(a.z));
         // a step in shallow water splashes; open ground the snow has settled on crunches
@@ -218,21 +227,31 @@ public final class Rpg implements GameModule {
         player.body = ctx.reserve(AstrattoNative.KIND_MOVER);
         ctx.commands().moverCreate(player.body, player.x, player.y + 0.05f, player.z, player.radius, player.height, 0.6f, 0, player.height * rpg.actor.Body.CROUCH_HEIGHT);
         player.restore();
+        loadingStep();
         city = new dark.City(this);
+        loadingStep();
         fishery = new rpg.fishing.Fishery(this);
         controller.snapTo(map.spawnYaw);
         // the city's doors, furniture and service points, where the map laid them out
         dark.world.CityFixtures.build(this);
+        loadingStep();
         ai.init();
+        loadingStep();
         animals = new rpg.animal.Animals(this);
         repairs.clear(); // Fixture placement is construction, not damage.
         breath = new rpg.actor.Breath(this);
         soak = new rpg.actor.Soak(this);
         flies = new rpg.objects.Flies(this);
+        loadingStep();
         city.init();
+        loadingStep();
         animals.init();
         city.life.scenarios.seedPets();
         worldReady=true;
+        loadingStep();
+        baseline = WorldBaseline.of(this);
+        loadingStep();
+        city.population.repopulate(new dark.ai.Whereabouts(this, city));   // a town with people in it from the first second, not a ghost town that fills up
         state.commit("SessionStarted", player.id, 0, null, 0, player.name + " on " + map.title);
         chat.add("Welcome to DevCity. Tab frees the mouse for menus; Up Arrow opens your phone. F5 saves; F6 loads.", Chat.Kind.GAME);
     }
@@ -245,7 +264,7 @@ public final class Rpg implements GameModule {
         state.mint(s.def, s.amount);
         if (a.store(s)) return;
         objects.drop(s, a.x, a.y + 0.05f, a.z);
-        if (a == player) chat.warn("No room for the " + s.def.name.toLowerCase() + ": it drops at your feet.");
+        if (a == player) chat.warn("No room: " + s.def.name + " dropped");
     }
 
     public void give(Actor a, rpg.item.ItemDef d, int n) { grant(a, new ItemStack(d, n)); }
@@ -309,7 +328,11 @@ public final class Rpg implements GameModule {
         if (PROF) mark(4);
         gore.update(dt);
         if (PROF) mark(5);
-        if (!aiDisabled()) { repairs.update(); ai.update(dt); city.life.scenarios.update(dt); riding.update(dt); animals.update(dt); riding.landings(); }
+        // frozen means standing still. switching the minds off used to leave everyone strolling on to wherever they'd last been told
+        boolean frozen = aiDisabled();
+        if (frozen && !wasFrozen) { ai.holdAll(); animals.holdAll(); }
+        wasFrozen = frozen;
+        if (!frozen) { repairs.update(); ai.update(dt); city.life.scenarios.update(dt); city.life.onlookers.update(dt); city.life.habits.update(); city.life.motives.update(); city.life.space.update(); city.life.wary.update(); riding.update(dt); animals.update(dt); riding.landings(); }
         if (PROF) mark(6);
         carrying.update();
         if (PROF) mark(7);
@@ -474,6 +497,7 @@ public final class Rpg implements GameModule {
 
     public boolean notarget() { return ui != null && ui.console.invisible; }
     /** The console's ai_disabled: every mind is frozen. */
+    private boolean wasFrozen;
     public boolean aiDisabled() { return ui != null && ui.console.on("ai_disabled"); }
 
     /** Who a stolen stack was taken from, by name ("Mara and Cole"). */
@@ -507,11 +531,14 @@ public final class Rpg implements GameModule {
         if(worldReady && !plannedEdits && repairs!=null && before!=id && !rpg.world.Blocks.objectCell(before) && before!=rpg.world.Blocks.DOOR && before!=rpg.world.Blocks.LOCKED_DOOR
                 && (id==rpg.world.Blocks.AIR || rpg.world.Blocks.charred(id) || rpg.world.Blocks.dual(before) && id==rpg.world.Blocks.survivorOf(before)))repairs.broken(x,y,z,before,"damage");
         vox.edited(x,y,z,before,id);
+        if (worldReady && before != id && (before == rpg.world.Blocks.LAMP || id == rpg.world.Blocks.LAMP)) lampEdits.add(new int[]{x, y, z, id});
         game.commands().blockSet(x, y, z, id); mapDirty = true; mapColumns.add(x << 16 | (z & 0xFFFF));
         if (chemistry != null && (id == rpg.world.Blocks.AIR || id == rpg.world.Blocks.EMBERS || id == rpg.world.Blocks.WATER)) chemistry.cleared(x, y, z);
     }
     /** (0.5.0) Set while planned work changes the world (a house's rooms raised or taken down): the repairs keep no record of it. */
     public boolean plannedEdits;
+    /** Lamps put up or knocked down since the renderer last looked: {x, y, z, block}. */
+    public final java.util.List<int[]> lampEdits = new ArrayList<>();
     /** The map columns edited since the minimap last looked (x << 16 | z); a whole redraw when mapDirty is set without them. */
     public final java.util.Set<Integer> mapColumns = new java.util.HashSet<>();
 
@@ -537,7 +564,7 @@ public final class Rpg implements GameModule {
      * a spatter off soaked open ground in the rain, a powder of snow where it lies (see Fx.footfall).
      */
     public void footfall(Actor a, float force) {
-        if (fx == null || a == null || !a.grounded || Math.hypot(a.x - player.x, a.z - player.z) > 32) return;
+        if (fx == null || a == null || a == player && notarget() || !a.grounded || Math.hypot(a.x - player.x, a.z - player.z) > 32) return;
         int bx = (int) Math.floor(a.x), by = (int) Math.floor(a.y - 0.05f), bz = (int) Math.floor(a.z);
         int below = vox.block(bx, by, bz);
         var w = timeSystem.weather;
@@ -584,7 +611,8 @@ public final class Rpg implements GameModule {
     }
 
     // ------------------------------------------------------------------ death and time
-    public void onKilled(Actor v, Actor killer, long cause) {
+    public void onKilled(Actor v, Actor killer, long cause) { onKilled(v, killer, cause, null); }
+    public void onKilled(Actor v, Actor killer, long cause, rpg.combat.CombatSystem.Pellet pellet) {
         falling.reset(v);
         if (traversal != null) traversal.cancel(v);
         if (ladders != null) ladders.cancel(v);
@@ -595,7 +623,7 @@ public final class Rpg implements GameModule {
         if (v instanceof Npc n && (n.routine != null || city.apprehension != null && city.apprehension.cases.containsKey(n.id))) city.recovery.npcDown(n, killer);
         if (v instanceof Npc n) {
             if (scripted) System.out.printf("      [npc death] %s (%s) killed by %s at (%.1f, %.1f), t %.1f, cause event %d%n", n.name, n.role, killer == null ? "?" : killer.name, n.x, n.z, time, cause);
-            ai.onKilled(n, killer);
+            ai.onKilled(n, killer, pellet);
         }
         if (v == player) {
             if (scripted) System.out.printf("      [death] the player was killed by %s at (%.1f, %.1f), t %.1f%n", killer == null ? "?" : killer.name, player.x, player.z, time);
@@ -607,7 +635,7 @@ public final class Rpg implements GameModule {
             interact.cancel(player, "died");
             // the death is seen through (gamefixes): the body falls, the camera finds the killer, the world goes grey;
             // the recovery begins only when the player chooses to go on
-            death.start(killer);
+            death.start(killer, pellet);
             state.commit("PlayerDeath", killer == null ? 0 : killer.id, player.id, Places.jurisdiction(player.x, player.z), cause,
                     Places.OUTSIDE.equals(Places.jurisdiction(player.x, player.z)) ? "OUTSIDE_CITY" : "INSIDE_CITY " + Places.jurisdiction(player.x, player.z));
         }
@@ -628,14 +656,19 @@ public final class Rpg implements GameModule {
 
     /** Skips game time (waiting, sentences, the debug clock): the catch-up coordinator. */
     public void advanceTime(double minutes, String why) {
-        state.minutes += minutes;
+        boolean lived = city != null && city.elapsed != null && minutes >= dark.ai.Elapsed.SHORTEST;
+        if (lived) city.elapsed.run(minutes); else state.minutes += minutes;
         // the needs follow the clock: sleep restores rest, any other skip grows hunger and tiredness
         if (why.contains("sleep") || why.contains("bunk")) city.needs.slept(minutes); else city.needs.passed(minutes);
         state.commit("TimeAdvanced", player.id, 0, null, 0, String.format("+%.0f min (%s) -> %s", minutes, why, state.clockText()));
         for (Npc n : npcs) {
+            if (lived) { n.nextThink = 0; continue; }
             n.hunger = Math.min(1, n.hunger + (float) minutes / 900f);   // the same rate as in play: full in fifteen hours
+            // long enough to get hungry is long enough to have eaten, and not all at the same bloody minute
+            if (minutes >= 60 && n.hunger > 0.55f) n.hunger = (float) (roll(n.id, (long) state.minutes) * 0.65);
             n.nextThink = 0;
         }
+        if (minutes >= 60 && (why.contains("sle") || why.contains("night"))) city.morning();
         if (animals != null) animals.catchUp(minutes);
         // the hours passed turn the weather over as
         // they would have, and the sky woken to is the new one at once - not the old fading out over a minute

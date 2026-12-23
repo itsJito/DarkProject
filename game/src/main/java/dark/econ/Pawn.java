@@ -59,7 +59,7 @@ public final class Pawn {
         if (s == null || s.amount <= 0) return "Nothing to appraise.";
         ItemDef d = s.def;
         if (CityItems.firearm(d)) return "Firearms go through the gun counter.";
-        if (d == CityItems.GRENADE || d == CityItems.STICKY_BOMB || d == CityItems.PISTOL_AMMO || d == CityItems.MAGNUM_AMMO || d == CityItems.SHOTGUN_SHELLS || d == CityItems.RIFLE_AMMO) return "The store won't deal in that.";
+        if (d == CityItems.GRENADE || d == CityItems.STICKY_BOMB || CityItems.AMMO.contains(d.id)) return "The store won't deal in that.";
         if (city.market.commodities.containsKey(d.id)) return "The store won't touch that.";
         if (d.questItem || d.natural) return "Not something the store buys.";
         if (s.stolen || s.owner != 0 && s.owner != city.me) return "The store won't buy what isn't yours.";
@@ -97,8 +97,8 @@ public final class Pawn {
         if (shelfCount() + 1 > SHELF && find(s.def.id, q.condition) == null) return "The store has no room for more used stock.";
         long have = city.ledger.balance(account());
         if (have < q.offer) return "The store can't afford it right now ($" + have + " in the till).";
-        long room = route == Money.Route.POCKET ? city.money.pocketMax - city.money.pocketOf(city.me) : Math.max(0, city.money.checkingCap(city.me) - city.money.checkingOf(city.me));
-        if (room < q.offer) return (route == Money.Route.POCKET ? "Pocket Cash" : "Checking") + " has no room for $" + q.offer + ".";
+        long room = city.money.room(city.me, route);
+        if (room < q.offer) return route == Money.Route.POCKET ? "You can't carry another $" + q.offer + "." : "You have no Checking account to pay it into.";
         String what = (s.amount > 1 ? s.amount + " " : "") + s.def.name;
         var out = city.money.pay(account(), city.me, q.offer, route, "sold " + what + " to the store", city.ledger.newEvent(), false);
         if (!out.ok()) return out.message();

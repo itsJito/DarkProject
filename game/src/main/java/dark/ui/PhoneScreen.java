@@ -26,9 +26,25 @@ public final class PhoneScreen implements Screen {
     static final float LW = 360, LH = 640;
     static final double OPEN = 0.30, CLOSE = 0.25;
 
-    private final Rpg g;
-    private final City city;
-    private final Hud hud;
+    final Rpg g;
+    final City city;
+    final Hud hud;
+    /** The flip phone does its own drawing and has its own buttons. */
+    private Brickle flip;
+    private boolean brick() { return dev() != null && dev().model == Phone.Model.BRICKLE; }
+    Brickle flip() { if (flip == null) flip = new Brickle(this); return flip; }
+    /** The same press, in the handset's own voice. */
+    private void snd(String name, float gain) {
+        if (!brick()) { hud.deviceSound(name, gain); return; }
+        switch (name) { case "UIbutton1" -> flip().sound("brickle.select", .5f); case "UIbutton2" -> flip().sound("brickle.back", .5f); case "click_list", "menu_tab_switch" -> flip().sound("brickle.nav", .5f); case "UI_select" -> flip().sound("brickle.shutter", .7f); default -> { } }
+    }
+    /** A key on the handset, by name. */
+    public void press(String key) { flip().key(key); }
+    public String typed() { return flip().dialled; }
+    void clearTargets() { targets.clear(); }
+    void aim(int i, float x, float y, float w, float h) { target(i, x, y, w, h); }
+    void touch(float x, float y) { for (Target t : targets) if (x >= t.x && x < t.x + t.w && y >= t.y && y < t.y + t.h) { top().focus = t.index; nav(0, 0, true, false); return; } }
+    void emergency() { openApp("contacts"); top().rows.get(0).action().run(); }
     /** The navigation stack: each view is a list page (or home, a gallery, a call, the viewfinder). */
     private final List<View> stack = new ArrayList<>();
     private double openedAt, closingAt = -1, viewAt;
@@ -61,15 +77,15 @@ public final class PhoneScreen implements Screen {
 
     Phone.Device dev() { return city.phone.device(); }
     View top() { return stack.get(stack.size() - 1); }
-    void push(View v) { stack.add(v); viewAt = hud.now; hud.sound("UIbutton1", 0.3f); }
+    void push(View v) { stack.add(v); viewAt = hud.now; snd("UIbutton1", 0.3f); }
     void pop() {
         if (top().kind == Kind.CAMERA) leaveCamera();
-        if (stack.size() > 1) { stack.remove(stack.size() - 1); viewAt = hud.now; hud.sound("UIbutton2", 0.3f); if (top().refresh != null) top().refresh.run(); }
-        else close();
+        if (stack.size() > 1) { stack.remove(stack.size() - 1); viewAt = hud.now; snd("UIbutton2", 0.3f); if (top().refresh != null) top().refresh.run(); }
+        else if (!brick() || !flip().back()) close();
     }
-    public boolean atHome() { return stack.size() == 1; }
+    public boolean atHome() { return stack.size() == 1 && (flip == null || !brick() || !flip.menu && flip.dialled.isEmpty()); }
     void home() { if (top().kind == Kind.CAMERA) leaveCamera(); while (stack.size() > 1) stack.remove(stack.size() - 1); viewAt = hud.now; }
-    void close() { if (closingAt < 0) { closingAt = hud.now; hud.sound("UI_windowclose", 0.4f); } }
+    void close() { if (closingAt < 0) { closingAt = hud.now; snd("UI_windowclose", 0.4f); } }
 
     @Override public boolean closed() { return done || dev() == null; }
     @Override public boolean escape() { if (top().kind == Kind.CAMERA) { pop(); return true; } return false; }
@@ -78,20 +94,27 @@ public final class PhoneScreen implements Screen {
     @Override public boolean worldActive() { return true; }
     @Override public void onClose() {
         if (top().kind == Kind.CAMERA) leaveCamera();
-        g.player.phoneUp = 0;
+        g.player.phoneUp = 0; g.player.phoneFlip = false;
         city.services.sink = null;
         releaseTextures();
         if (city.hud != null) city.hud.moneyRequested = false;
     }
 
     // ------------------------------------------------------------------ input
+    private static String ok(int dx, int dy, boolean confirm) { return confirm ? "ok" : dx < 0 ? "left" : dx > 0 ? "right" : dy < 0 ? "up" : "down"; }
     @Override public boolean nav(int dx, int dy, boolean confirm, boolean back) {
         if (closingAt >= 0) return true;
         View v = top();
-        if (back) { pop(); return true; }
+        if (brick()) { if (back) flip().press("clear"); else flip().press(ok(dx, dy, confirm)); }
+        if (back) {
+            if (v.kind == Kind.PHOTO && v.confirming) v.confirming = false;
+            else pop();
+            return true;
+        }
         switch (v.kind) {
             case HOME -> {
-                int cols = dev().model == Phone.Model.PANE ? 2 : dev().model == Phone.Model.KORE ? 3 : 3;
+                if (brick()) return flip().nav(v, dx, dy, confirm);
+                int cols = dev().model == Phone.Model.PANE ? (dev().largeTiles ? 1 : 2) : 3;
                 int n = Phone.APPS.length;
                 if (dx != 0) v.focus = Math.floorMod(v.focus + dx, n);
                 if (dy != 0) {
@@ -110,17 +133,16 @@ public final class PhoneScreen implements Screen {
             }
             case PHOTO -> {
                 // deleting asks first: Enter, then Enter again; Backspace cancels the question before leaving
-                if (back && v.confirming) { v.confirming = false; return true; }
                 if (confirm && v.photo != null) {
-                    if (!v.confirming) { v.confirming = true; hud.sound("UIbutton2", 0.3f); }
+                    if (!v.confirming) { v.confirming = true; snd("UIbutton2", 0.3f); }
                     else { city.phone.delete(dev(), v.photo); city.notices.post("Photo deleted."); pop(); }
                 }
             }
             default -> {
-                int n = v.rows.size() + (v.kind == Kind.GALLERY ? 0 : 0);
-                if (v.kind == Kind.GALLERY) { n = dev().photos.size(); if (dx != 0) v.focus = Math.floorMod(v.focus + dx, Math.max(1, n)); if (dy != 0) v.focus = Math.max(0, Math.min(n - 1, v.focus + dy * 3)); if (confirm && n > 0) push(photoView(dev().photos.get(v.focus))); return true; }
-                if (n > 0 && dy != 0) { v.focus = Math.floorMod(v.focus + dy, n); hud.sound("click_list", 0.3f); }
-                if (dx != 0 && v.tab >= 0 && v.refresh != null && "tabs".equals(v.text)) { v.tab = Math.floorMod(v.tab + dx, TOWN_TABS.length); v.refresh.run(); hud.sound("menu_tab_switch", 0.45f); }
+                int n = v.rows.size();
+                if (v.kind == Kind.GALLERY) { n = dev().photos.size(); if (dx != 0) v.focus = Math.floorMod(v.focus + dx, Math.max(1, n)); if (dy != 0) v.focus = Math.max(0, Math.min(n - 1, v.focus + dy * (brick() ? 1 : 3))); if (confirm && n > 0) push(photoView(dev().photos.get(v.focus))); return true; }
+                if (n > 0 && dy != 0) { v.focus = Math.floorMod(v.focus + dy, n); snd("click_list", 0.3f); }
+                if (dx != 0 && v.tab >= 0 && v.refresh != null && "tabs".equals(v.text)) { v.tab = Math.floorMod(v.tab + dx, TOWN_TABS.length); v.refresh.run(); snd("menu_tab_switch", 0.45f); }
                 if (confirm && n > 0) { Row r = v.rows.get(Math.min(v.focus, n - 1)); if (r.action() != null) r.action().run(); }
             }
         }
@@ -345,7 +367,7 @@ public final class PhoneScreen implements Screen {
         return v;
     }
 
-    static final String[] TOWN_TABS = {"Opportunities", "Missions", "Finances", "Character", "Legal", "Market", "Duty"};
+    public static final String[] TOWN_TABS = {"Opportunities", "Missions", "Finances", "Character", "Legal", "Market", "Duty"};
     View town(int tab) {
         View v = new View(Kind.LIST, label(dev().model, "town"));
         v.text = "tabs"; v.tab = tab;
@@ -365,7 +387,12 @@ public final class PhoneScreen implements Screen {
             Dialog d = city.services.capture(open);
             if (d == null) { v.rows.add(new Row("Nothing here yet", null, 0, null)); return; }
             v.rows.add(new Row(d.text == null || d.text.isEmpty() ? t : d.text, null, 0, null));
-            for (var c : d.choices) if (!c.label().equals("Back") && !c.label().equals("Close")) v.rows.add(new Row(c.label(), null, 0, c.action()));
+            for (var c : d.choices) if (!c.label().equals("Back") && !c.label().equals("Close")) {
+                String l = c.label(), sub = null;
+                // small screen: what happened first, when underneath
+                if (brick()) { var m = java.util.regex.Pattern.compile("^(\\w+ \\d+:\\d+) \\(Day \\d+\\)\\s+(.+)$", java.util.regex.Pattern.DOTALL).matcher(l); if (m.matches()) { sub = m.group(1); l = m.group(2); } l = l.replace('\n', ' '); }
+                v.rows.add(new Row(l, sub, 0, c.action()));
+            }
             if (v.rows.size() > 1) v.focus = 1;
         };
         v.refresh.run();
@@ -379,6 +406,13 @@ public final class PhoneScreen implements Screen {
             var d = dev();
             v.rows.add(new Row(d.model.title, "Device #" + d.id + "  -  " + d.photos.size() + "/" + Phone.PHOTO_SLOTS + " photos", 0, null));
             switch (d.model) {
+                case BRICKLE -> {
+                    v.rows.add(new Row("Wallpaper", Phone.wallName(d.model, d.wallpaper), 0, () -> { d.wallpaper = (d.wallpaper + 1) % Phone.walls(d.model).length; v.refresh.run(); }));
+                    v.rows.add(new Row("Ringtone", Phone.RINGTONES[d.ringtone], 0, () -> { d.ringtone = (d.ringtone + 1) % Phone.RINGTONES.length; v.refresh.run(); hud.deviceSound("brickle.ring" + d.ringtone, .5f); }));
+                    v.rows.add(new Row("Key tones", d.keyTones ? "On" : "Off", 0, () -> { d.keyTones = !d.keyTones; v.refresh.run(); }));
+                    v.rows.add(new Row("Text size", d.largeTiles ? "Large" : "Normal", 0, () -> { d.largeTiles = !d.largeTiles; v.refresh.run(); }));
+                    v.rows.add(new Row("Brightness", new String[]{"Low", "Medium", "High"}[d.bright], 0, () -> { d.bright = (d.bright + 1) % 3; v.refresh.run(); }));
+                }
                 case PANE -> {
                     v.rows.add(new Row("Accent colour", "Change", 0, () -> { d.accent = next(Phone.ACCENTS, d.accent); v.refresh.run(); }));
                     v.rows.add(new Row("Tile size", d.largeTiles ? "Large" : "Standard", 0, () -> { d.largeTiles = !d.largeTiles; v.refresh.run(); }));
@@ -439,10 +473,12 @@ public final class PhoneScreen implements Screen {
         Phone.Device d = dev();
         if (d.photos.size() >= Phone.PHOTO_SLOTS) { city.notices.critical("Gallery full (10/10). Delete a photo first."); return; }
         rpg.Main.capture = img -> {
+            // what was on the little display is what you get
+            if (brick()) { float[] q = flip().hole; int iw = img.getWidth(), ih = img.getHeight(), x = Math.round(q[0] * iw), y = Math.round(q[1] * ih); img = img.getSubimage(x, y, Math.min(iw - x, Math.round(q[2] * iw)), Math.min(ih - y, Math.round(q[3] * ih))); }
             String why = city.phone.store(img);
             if (why != null) city.notices.critical(why); else city.notices.post("Photo saved (" + dev().photos.size() + "/" + Phone.PHOTO_SLOTS + ")");
         };
-        hud.sound("UI_select", 0.6f);
+        snd("UI_select", 0.6f);
     }
 
     // ------------------------------------------------------------------ drawing
@@ -468,6 +504,9 @@ public final class PhoneScreen implements Screen {
         }
         if (city.phone.call == null && top().kind == Kind.CALL) pop();
         if (top().kind == Kind.CAMERA) { g.player.phoneUp = 1; drawViewfinder(ui, w, h); return; }
+        if (brick() && city.phone.call != null && closingAt < 0 && top().kind != Kind.CALL) push(callView());   // it takes the whole screen, there isn't much of it
+        if (brick()) { if (!flip().draw(ui, w, h, openedAt, closingAt)) { done = true; g.player.phoneUp = 0; return; } if (closingAt < 0) flip().mouse(ui); return; }
+        g.player.phoneFlip = false;
         double t = hud.now - openedAt;
         float k = closingAt >= 0 ? 1 - (float) Math.min(1, (hud.now - closingAt) / CLOSE) : (float) Math.min(1, t / OPEN);
         if (closingAt >= 0 && k <= 0) { done = true; g.player.phoneUp = 0; return; }
@@ -517,6 +556,7 @@ public final class PhoneScreen implements Screen {
     /** The four corners moved by (dx, dy). */
     private static float[] shifted(float[] f, float dx, float dy) { float[] o = f.clone(); for (int i = 0; i < 4; i++) { o[i * 2] += dx; o[i * 2 + 1] += dy; } return o; }
     void releaseTextures() {
+        if (flip != null && drawnWith != null) flip.release(drawnWith);
         if (drawnWith != null) { for (int t : thumbs.values()) drawnWith.release(t); if (deviceTex != 0) drawnWith.release(deviceTex); if (screenTex != 0) drawnWith.release(screenTex); }
         thumbs.clear(); deviceTex = 0; screenTex = 0;
     }
@@ -527,14 +567,15 @@ public final class PhoneScreen implements Screen {
         if (uv == null) return;
         float mx = ui.mx, my = ui.my;
         ui.mx = uv[0] * TEX_W; ui.my = uv[1] * TEX_H;
-        try { mouse(ui, PAD + 14 * TS, PAD + 44 * TS, TS); } finally { ui.mx = mx; ui.my = my; }
-        ui.consumed = true;
+        try { tap(ui.mx-PAD-14*TS,ui.my-PAD-44*TS); } finally { ui.mx = mx; ui.my = my; }
+        ui.consumed = true; ui.touched();
     }
 
     void drawShell(Ui2D ui, float x, float y, float w, float h, float s) {
         Phone.Device d = dev();
         int shell = d.model.shell;
         switch (d.model) {
+            case BRICKLE -> { }
             case PANE -> {   // angular coloured shell, square corners, hardware Back / Home / Search keys
                 ui.rect(x - 3, y - 3, w + 6, h + 6, 0xA0000000);
                 ui.rect(x, y, w, h, shell);
@@ -569,8 +610,9 @@ public final class PhoneScreen implements Screen {
     }
 
     void drawScreen(Ui2D ui, float x, float y, float s, Phone.Device d) {
+        targets.clear();
         float W = LW * s, H = LH * s;
-        int bg = switch (d.model) { case PANE -> 0xFF000000; case KORE -> d.dark ? 0xFF000000 : 0xFFF2F2F7; case AURORA -> 0xFF101318; };
+        int bg = switch (d.model) { case BRICKLE, PANE -> 0xFF000000; case KORE -> d.dark ? 0xFF000000 : 0xFFF2F2F7; case AURORA -> 0xFF101318; };
         boolean wallpaper = top().kind == Kind.HOME && d.model != Phone.Model.PANE;
         if (wallpaper) wallpaper(ui, x, y, W, H, d);
         else ui.rect(x, y, W, H, bg);
@@ -586,6 +628,7 @@ public final class PhoneScreen implements Screen {
         View v = top();
         // a view slides in from the side (Pane: panorama; Kore: push; Aurora: sheet rising)
         float slide = (float) Math.max(0, 1 - (hud.now - viewAt) / 0.15);
+        slide *= slide;
         float ox = d.model == Phone.Model.AURORA ? 0 : slide * 40 * s, oy = d.model == Phone.Model.AURORA ? slide * 40 * s : 0;
         switch (v.kind) {
             case HOME -> home(ui, x, top, W, H - 32 * s, s, d, fg);
@@ -599,7 +642,7 @@ public final class PhoneScreen implements Screen {
         if (c != null && c.state == Phone.CallState.RINGING && v.kind != Kind.CALL) {
             ui.roundRect(x + 8 * s, y + 34 * s, W - 16 * s, 46 * s, 10 * s, 0xF02A2E34);
             ui.text(ui.body, "Incoming call", x + 18 * s, y + 39 * s, 11 * s, 0xFF9AA0A8);
-            ui.text(ui.body, c.name, x + 18 * s, y + 55 * s, 15 * s, 0xFFF4F4F4);
+            ui.text(ui.body, c.name, x + 18 * s, y + 55 * s, fit(ui,ui.body,c.name,15*s,W-36*s), 0xFFF4F4F4);
         }
     }
 
@@ -649,6 +692,7 @@ public final class PhoneScreen implements Screen {
     void home(Ui2D ui, float x, float y, float W, float H, float s, Phone.Device d, int fg) {
         View v = top();
         switch (d.model) {
+            case BRICKLE -> { }
             case PANE -> {
                 // live tiles, two columns, the first and fourth wide (large tiles: all wide)
                 // the tiles' height fitted to the screen: two wide strips (all six when large) and the square pairs
@@ -664,13 +708,19 @@ public final class PhoneScreen implements Screen {
                     if (wide && col == 1) { col = 0; yy += th + pad; }
                     float tw = wide ? W - pad * 2 : cw, tx = x + pad + (wide ? 0 : col * (cw + pad)), tile = wide ? th * 0.62f : th;
                     int c = i == 3 ? appColour(a) : d.accent;
+                    target(i,tx,yy,tw,tile);
                     ui.rect(tx, yy, tw, tile, c);
+                    ui.rect(tx, yy, tw, tile*.48f, 0x0FFFFFFF);
+                    ui.rect(tx, yy+tile-27*s, tw, 27*s, 0x26000000);
                     if (v.focus == i) ui.border(tx - 2, yy - 2, tw + 4, tile + 4, 3 * s, 0xFFFFFFFF);
                     glyph(ui, a, tx + 14 * s, yy + 12 * s, 26 * s, 0xFFFFFFFF);
                     ui.text(ui.body, label(d.model, a), tx + 10 * s, yy + tile - 22 * s, 13 * s, 0xFFFFFFFF);
                     // live data on the tile
                     String live = live(a);
-                    if (live != null) ui.text(ui.mission, live, tx + tw - ui.width(ui.mission, live, 24 * s) - 10 * s, yy + 10 * s, 24 * s, 0xFFFFFFFF);
+                    if (live != null) {
+                        float size=fit(ui,ui.mission,live,24*s,tw-58*s);
+                        ui.text(ui.mission,live,tx+tw-ui.width(ui.mission,live,size)-10*s,yy+10*s,size,0xFFFFFFFF);
+                    }
                     if (wide) yy += tile + pad; else if (++col == 2) { col = 0; yy += tile + pad; }
                 }
             }
@@ -687,6 +737,7 @@ public final class PhoneScreen implements Screen {
                     String a = Phone.APPS[i];
                     float ix = x + gapX + (i % 3) * (icon + gapX), iy = gy + (i / 3) * (icon + 40 * s);
                     if (v.focus == i) ui.roundRect(ix - 5 * s, iy - 5 * s, icon + 10 * s, icon + 10 * s, 18 * s, 0x70FFFFFF);
+                    target(i,ix,iy,icon,icon+23*s);
                     koreIcon(ui, a, ix, iy, icon, s);
                     ui.flatCentered(ui.body, label(d.model, a), ix + icon / 2 + 1, iy + icon + 7 * s, 12 * s, 0x60000000);
                     ui.flatCentered(ui.body, label(d.model, a), ix + icon / 2, iy + icon + 6 * s, 12 * s, 0xFFFFFFFF);
@@ -714,6 +765,7 @@ public final class PhoneScreen implements Screen {
                     String a = Phone.APPS[i];
                     float ix = x + gapX + (i % 3) * (icon + gapX), iy = gy + (i / 3) * (icon + 42 * s);
                     if (v.focus == i) ui.disc(ix + icon / 2, iy + icon / 2, icon * 0.62f, (d.accent & 0xFFFFFF) | 0x80000000);
+                    target(i,ix,iy,icon,icon+23*s);
                     auroraIcon(ui, a, ix, iy, icon, d);
                     ui.flatCentered(ui.body, label(d.model, a), ix + icon / 2, iy + icon + 6 * s, 12 * s, 0xFFFFFFFF);
                     int b = badge(a);
@@ -747,14 +799,15 @@ public final class PhoneScreen implements Screen {
         float pad = 16 * s, yy = y + 6 * s;
         // the title: Pane's huge lowercase panorama heading, Kore's bold large title, Aurora's app bar
         switch (d.model) {
+            case BRICKLE -> { }
             case PANE -> {
                 String title = v.title.toLowerCase(java.util.Locale.ROOT);
                 float size = 40*s * Math.min(1, (W-2*pad)/Math.max(1,ui.width(ui.location,title,40*s)));
                 ui.text(ui.location, title, x+pad-4*s, yy-6*s+(40*s-size)*0.5f, size, fg);
                 yy += 50*s;
             }
-            case KORE -> { ui.text(ui.mission, v.title, x + pad, yy, 28 * s, fg); yy += 42 * s; }
-            case AURORA -> { ui.rect(x, y, W, 48 * s, (d.accent & 0xFFFFFF) | 0x40000000); ui.text(ui.menu, v.title, x + pad, yy + 6 * s, 20 * s, fg); yy += 54 * s; }
+            case KORE -> { ui.text(ui.mission, v.title, x + pad, yy, fit(ui,ui.mission,v.title,28*s,W-2*pad), fg); yy += 42 * s; }
+            case AURORA -> { ui.rect(x, y, W, 48 * s, (d.accent & 0xFFFFFF) | 0x40000000); ui.text(ui.menu, v.title, x + pad, yy + 6 * s, fit(ui,ui.menu,v.title,20*s,W-2*pad), fg); yy += 54 * s; }
         }
         if ("tabs".equals(v.text)) {
             // the town portal's tabs: a strip, Left / Right to move between them
@@ -791,10 +844,12 @@ public final class PhoneScreen implements Screen {
         int first = Math.max(0, Math.min(v.focus - visible + 1, v.rows.size() - visible));
         if (v.focus < first) first = v.focus;
         for (int i = first; i < v.rows.size() && yy + rowH <= bottom + 1; i++) {
+            target(i,x,yy,W,rowH);
             Row r = v.rows.get(i);
             boolean on = i == v.focus;
             if (on) {
                 switch (d.model) {
+                    case BRICKLE -> { }
                     case PANE -> ui.rect(x + 6 * s, yy, 4 * s, rowH - 8 * s, d.accent);
                     case KORE -> ui.roundRect(x + 8 * s, yy - 2 * s, W - 16 * s, rowH - 4 * s, 10 * s, light ? 0x14000000 : 0x26FFFFFF);
                     case AURORA -> ui.roundRect(x + 8 * s, yy - 2 * s, W - 16 * s, rowH - 4 * s, 22 * s, (d.accent & 0xFFFFFF) | 0x38000000);
@@ -829,7 +884,7 @@ public final class PhoneScreen implements Screen {
             }
             if (r.badge() > 0) { ui.disc(x + W - pad - 8 * s, yy + 20 * s, 10 * s, d.model == Phone.Model.KORE ? 0xFFFF3B30 : d.accent); ui.flatCentered(ui.body, String.valueOf(r.badge()), x + W - pad - 8 * s, yy + 12 * s, 12 * s, 0xFFFFFFFF); }
             else if (r.action() != null && d.model == Phone.Model.KORE) ui.text(ui.body, ">", x + W - pad - 8 * s, yy + 12 * s, 16 * s, dim);
-            if (d.model == Phone.Model.KORE && !on) ui.rect(x + pad + 4 * s + inset, yy + rowH - 5 * s, W - pad * 2, 1, light ? 0x18000000 : 0x18FFFFFF);
+            if (d.model == Phone.Model.KORE && !on) ui.rect(x + pad + 4 * s + inset, yy + rowH - 5 * s, W - pad * 2 - inset - 4*s, 1, light ? 0x18000000 : 0x18FFFFFF);
             yy += rowH;
         }
         if (v.rows.size() > visible) {
@@ -847,14 +902,15 @@ public final class PhoneScreen implements Screen {
         for (int i = 0; i < Phone.PHOTO_SLOTS; i++) {
             float cx = x + 16 * s + (i % 3) * (cell + 8 * s), cy = gy + (i / 3) * (cell + 8 * s);
             if (i < d.photos.size()) {
+                target(i,cx,cy,cell,cell);
                 int tex = thumb(ui, d.photos.get(i));
                 ui.rect(cx, cy, cell, cell, 0xFF202428);
                 if (tex != 0) { var p = d.photos.get(i); float a = p.w() / (float) p.h(); float u = a > 1 ? (1 - 1 / a) / 2 : 0, vv = a < 1 ? (1 - a) / 2 : 0; ui.rectTex(tex, cx, cy, cell, cell, u, vv, 1 - u, 1 - vv, 0xFFFFFFFF); }
                 if (i == v.focus) ui.border(cx - 2, cy - 2, cell + 4, cell + 4, 3 * s, d.accent | 0xFF000000);
                 ui.text(ui.body, String.valueOf(i + 1), cx + 4 * s, cy + 2 * s, 11 * s, 0xE0FFFFFF);
             } else {
-                ui.border(cx, cy, cell, cell, 1, 0x30FFFFFF);
-                ui.flatCentered(ui.body, String.valueOf(i + 1), cx + cell / 2, cy + cell / 2 - 7 * s, 12 * s, 0x50FFFFFF);
+                ui.border(cx, cy, cell, cell, s, (dim & 0xFFFFFF) | 0x70000000);
+                ui.flatCentered(ui.body, String.valueOf(i + 1), cx + cell / 2, cy + cell / 2 - 7 * s, 12 * s, dim);
             }
         }
         if (d.photos.isEmpty()) ui.flatCentered(ui.body, "No photos yet", x + W / 2, gy + cell * 4 + 30 * s, 13 * s, dim);
@@ -883,6 +939,7 @@ public final class PhoneScreen implements Screen {
         if (c == null) return;
         String state = switch (c.state) { case RINGING -> "Incoming call"; case DIALING -> "Calling..."; case CONNECTED -> "Connected  " + (int) (g.time - c.since) + "s"; };
         switch (d.model) {
+            case BRICKLE -> { }
             case PANE -> {
                 ui.rect(x, y, W, H, d.accent);
                 ui.text(ui.location, state.toLowerCase(), x + 16 * s, y + 20 * s, 18 * s, 0xD0FFFFFF);
@@ -892,14 +949,14 @@ public final class PhoneScreen implements Screen {
                 ui.rect(x, y, W, H, 0xFF1C1C1E);
                 ui.disc(x + W / 2, y + 120 * s, 50 * s, 0xFF3A3A3C);
                 ui.centered(ui.mission, c.name.substring(0, 1), x + W / 2, y + 98 * s, 40 * s, 0xFFFFFFFF);
-                ui.centered(ui.body, c.name, x + W / 2, y + 190 * s, 24 * s, 0xFFFFFFFF);
+                ui.centered(ui.body, c.name, x + W / 2, y + 190 * s, fit(ui,ui.body,c.name,24*s,W-30*s), 0xFFFFFFFF);
                 ui.centered(ui.body, state, x + W / 2, y + 224 * s, 14 * s, 0xFF9A9AA0);
             }
             case AURORA -> {
                 ui.rect(x, y, W, H, 0xFF0E1A16);
                 ui.roundRect(x + 14 * s, y + 40 * s, W - 28 * s, 140 * s, 24 * s, 0xFF1C2A25);
                 ui.text(ui.body, state, x + 30 * s, y + 56 * s, 14 * s, d.accent | 0xFF000000);
-                ui.text(ui.body, c.name, x + 30 * s, y + 84 * s, 24 * s, 0xFFFFFFFF);
+                ui.text(ui.body, c.name, x + 30 * s, y + 84 * s, fit(ui,ui.body,c.name,24*s,W-60*s), 0xFFFFFFFF);
             }
         }
         float by = y + H - 110 * s;
@@ -907,11 +964,15 @@ public final class PhoneScreen implements Screen {
             String[] opts = {"Answer", "Decline"}; int[] cols = {0xFF34C759, 0xFFFF3B30};
             for (int i = 0; i < 2; i++) {
                 float bx = x + W * (i == 0 ? 0.28f : 0.72f);
+                float half=d.model==Phone.Model.PANE ? 60*s : 30*s;
+                target(i,bx-half,by-10*s,2*half,60*s);
                 if (d.model == Phone.Model.PANE) { ui.rect(bx - 60 * s, by - 10 * s, 120 * s, 60 * s, cols[i]); if (v.focus == i) ui.border(bx - 62 * s, by - 12 * s, 124 * s, 64 * s, 3 * s, 0xFFFFFFFF); ui.centered(ui.body, opts[i].toLowerCase(), bx, by + 10 * s, 16 * s, 0xFFFFFFFF); }
                 else { ui.disc(bx, by + 20 * s, 30 * s, cols[i]); if (v.focus == i) ui.ring(bx, by + 20 * s, 35 * s, 3 * s, 0xFFFFFFFF); ui.centered(ui.body, opts[i], bx, by + 58 * s, 13 * s, 0xFFFFFFFF); }
             }
         } else {
             float bx = x + W / 2;
+            float half=d.model==Phone.Model.PANE ? 80*s : 30*s;
+            target(0,bx-half,by-10*s,2*half,60*s);
             if (d.model == Phone.Model.PANE) { ui.rect(bx - 80 * s, by - 10 * s, 160 * s, 60 * s, 0xFFE51400); ui.border(bx - 82 * s, by - 12 * s, 164 * s, 64 * s, 3 * s, 0xFFFFFFFF); ui.centered(ui.body, "end call", bx, by + 10 * s, 16 * s, 0xFFFFFFFF); }
             else { ui.disc(bx, by + 20 * s, 30 * s, 0xFFFF3B30); ui.ring(bx, by + 20 * s, 35 * s, 3 * s, 0xFFFFFFFF); ui.centered(ui.body, "End", bx, by + 58 * s, 13 * s, 0xFFFFFFFF); }
         }
@@ -921,6 +982,8 @@ public final class PhoneScreen implements Screen {
     void drawViewfinder(Ui2D ui, int w, int h) {
         Phone.Device d = dev();
         g.player.phoneUp = 1; g.player.phoneShell = d.model.shell & 0xFFFFFF;
+        hud.cameraZoom = zoom;
+        if (brick()) { flip().viewfinder(ui, w, h, zoom, selfie); if (rpg.Main.capture != null) shotAt = g.time; return; }
         int c = 0xC0FFFFFF; float m = 60, L = 40;
         ui.line(m, m, m + L, m, 3, c); ui.line(m, m, m, m + L, 3, c);
         ui.line(w - m, m, w - m - L, m, 3, c); ui.line(w - m, m, w - m, m + L, 3, c);
@@ -928,6 +991,7 @@ public final class PhoneScreen implements Screen {
         ui.line(w - m, h - m, w - m - L, h - m, 3, c); ui.line(w - m, h - m, w - m, h - m - L, 3, c);
         float cx = w / 2f, by = h - 110;
         switch (d.model) {
+            case BRICKLE -> { }
             case PANE -> { ui.rect(cx - 36, by - 36, 72, 72, 0xFFFFFFFF); ui.rect(cx - 30, by - 30, 60, 60, 0xFF000000); ui.rect(cx - 24, by - 24, 48, 48, 0xFFFFFFFF); }
             case KORE -> { ui.disc(cx, by, 38, 0xFFFFFFFF); ui.disc(cx, by, 33, 0xFF000000); ui.disc(cx, by, 29, 0xFFFFFFFF); ui.flatCentered(ui.body, "PHOTO", cx, by - 70, 16, 0xFFFFD60A); }
             case AURORA -> { ui.disc(cx, by, 36, 0xFFFFFFFF); ui.disc(cx, by, 30, d.accent); ui.flatCentered(ui.body, "Photo    Portrait    Night", cx, by - 70, 15, 0xE0FFFFFF); }
@@ -943,14 +1007,23 @@ public final class PhoneScreen implements Screen {
     private double shotAt = -9;
 
     // ------------------------------------------------------------------ the mouse
-    void mouse(Ui2D ui, float sx, float sy, float s) {
-        if (!ui.click || ui.consumed) return;
-        View v = top();
-        if (v.kind == Kind.LIST || v.kind == Kind.DRAWER) {
-            // rows start under the title; clicking a row focuses and opens it
-            float rowH = 50 * s, y0 = sy + 32 * s + 6 * s + 50 * s + ("tabs".equals(v.text) ? 30 * s : 0);
-            int i = (int) Math.floor((ui.my - y0) / rowH);
-            if (ui.mx >= sx && ui.mx <= sx + LW * s && i >= 0 && i < v.rows.size()) { ui.consumed = true; v.focus = i; nav(0, 0, true, false); }
+    private record Target(int index,float x,float y,float w,float h) {}
+    private final List<Target> targets=new ArrayList<>();
+    private void target(int index,float x,float y,float w,float h) {
+        targets.add(new Target(index,x,y,w,h));
+    }
+    static float fit(Ui2D ui,Ui2D.Face face,String text,float size,float width) {
+        return size*Math.min(1,width/Math.max(1,ui.width(face,text,size)));
+    }
+    private void tap(float x,float y) {
+        if(x<0 || y<0 || x>=SCREEN_W || y>=SCREEN_H || closingAt>=0) return;
+        if(city.phone.call!=null && city.phone.call.state==Phone.CallState.RINGING &&
+                top().kind!=Kind.CALL && y>=34*TS && y<80*TS) return;
+        for(Target t:targets) {
+            if(x<t.x || x>=t.x+t.w || y<t.y || y>=t.y+t.h) continue;
+            top().focus=t.index;
+            nav(0,0,true,false);
+            return;
         }
     }
 

@@ -67,6 +67,7 @@ public:
     float gravity = 22.0f;                     // m/s^2: the physics service's ragdoll gravity
     // 2.10: how the body takes to water - lift as a share of its weight when a part is wholly under (0: it sinks, as
     // before; above 1 it comes up and floats), and the drag water puts on each part (per second)
+    float seaSurface = 0;  // sampled offshore, zero disables
     float buoyancy = 0.0f, waterDrag = 2.4f;
     float unit;                                // metres per rig voxel for this body
     float scale;
@@ -186,7 +187,8 @@ struct SydneyConfig {
     int maxSteps = 8;
     float stepWidth = 0.05f, shiftTime = 0.03f, landBrake = 1.0f, hipStrategy = 0.3f, pelvisGain = 1.85f, rootMode = 0, spineStiff = 1.5f, hipRollKeep = 0.72f, rollTwist = 1.0f;   // (not in the API's profile)
     float fallTilt = 55, fallHeight = 0.55f, lostReach = 1.1f, recoverSettle = 0.45f;
-    float fallStrength = 0.35f, brace = 0.85f, downStrength = 0.1f, downMin = 0.6f, downPerForce = 0.015f, downMax = 2.4f;
+    float yieldTime = .065f;
+    float fallStrength = 0.35f, brace = 0.859f, downStrength = 0.1f, downMin = 0.6f, downPerForce = 0.015f, downMax = 2.4f;
     bool holdWound = true;
     float holdForce = 60;
     float getUpTime = 2.6f, getUpStrength = 1.35f, getUpTimeout = 2.4f;
@@ -320,7 +322,13 @@ private:
     float shiftT_ = 0;                         // >= 0 while the weight is being moved onto the stance foot
     float inside_ = 0;                         // how long the capture point has been back inside the feet
     impulsis::V3 stepFrom_, stepTo_;
-    float getUpT_ = 0, getUpPhaseT_ = 0, flailT_ = 0, limpT_ = 0, hangT_ = 0, writheT_ = 0, breathT_ = 0, braceT_ = 0;
+    float getUpT_ = 0, getUpPhaseT_ = 0, flailT_ = 0, limpT_ = 0, hangT_ = 0, writheT_ = 0, breathT_ = 0;
+    float armYield_[2] = {};
+    // how this one dies: settled at the moment of death from where and how the body stood, so a replay dies the same way
+    enum Death { D_SINK, D_STRUCK, D_SWITCHED_OFF };
+    Death death_ = D_SINK;
+    int weakLeg_ = 0;
+    float legLag_ = 0, slump_ = 0, lean_ = 0, turn_ = 0;
     int getUpPhase_ = 0;
     float steady_ = 0;                         // just risen: seconds of steadying support left (see SydneyCharacter::assist)
     float rollSide_ = 1;
@@ -347,7 +355,7 @@ private:
     /** How much quicker everything happens than on Earth: a body falls in sqrt(9.81 / g) of the time, and a nervous
      *  system that keeps it up must act as much sooner (its servos and its steps are paced by this). */
     float pace() const { return std::sqrt(std::max(1.0f, body->gravity) / 9.81f); }
-    void go(State st) { state = st; t = 0; }
+    void go(State st) { state = st; t = 0; if (st == FALL) armYield_[0] = armYield_[1] = 0; }
     void fallNow() { falls++; quiet = 0; settled = 0; if (outcome == RECOVERED) outcome = NONE; releaseGrips(); go(FALL); }
     void sense(const VoxelWorld* w);
     void proprioception(float h);

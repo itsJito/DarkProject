@@ -58,7 +58,22 @@ public final class CombatSystem {
     /** A floating combat word or number - not shown under a game's own damage model (no RPG damage numbers over heads). */
     private void floater(String text, float x, float y, float z, int color) { if (damageModel == null && g.fx != null) g.fx.text(text, x, y, z, color); }
 
+    /** A firearm's round (it carries its gun and no arrow), when the bullet-strike recordings are loaded. */
+    private boolean bullet(Projectile p) {
+        return p != null && p.ammo == null && p.weapon != null && dark.item.CityItems.firearm(p.weapon.def) && g.sfx != null && g.sfx.has("impact.flesh");
+    }
+    public record Pellet(float x, float y, float z, float dx, float dy, float dz, float impulse) {
+        /** Nothing hit them: they just ran out. */
+        public static final Pellet NONE = new Pellet(0, 0, 0, 0, 0, 0, 0);
+        public void apply(rpg.Rpg game, Actor actor, long body) {
+            if (impulse <= 0) return;
+            int point = game.reactions.pointNear(actor, x, y, z);
+            game.game.commands().ragdollHit(body, point, dx, dy, dz, impulse, 0);
+        }
+    }
+
     public static final class Projectile {
+        public Pellet pellet;
         public long id, rigid;
         public Actor owner;
         public float x, y, z, vx, vy, vz, gravity, life, potential, impact;
@@ -137,7 +152,7 @@ public final class CombatSystem {
         a.armsUsedAt = g.time;
         if (!a.alive || a.cs.busy() || a.cs.blocking) return false;
         float cost = move == Move.HEAVY ? g.cfg.staminaHeavy : g.cfg.staminaLight;
-        if (a.stamina < cost * 0.5f) { if (a == g.player) g.chat.add("You're too tired to attack.", Chat.Kind.WARN); return false; }
+        if (a.stamina < cost * 0.5f) { if (a == g.player) g.chat.warn("Too tired"); return false; }
         a.stamina = Math.max(0, a.stamina - cost);
         a.cs.regenDelay = 0.9f;
         ItemDef w = offHand ? a.off() : a.main();
@@ -231,7 +246,7 @@ public final class CombatSystem {
     }
 
     /** Whether the hands are ready to fight with what they hold: drawn, and not in the middle of drawing it. */
-    public boolean armsReady(Actor a) { return !(a.sheathed && a.sheathable()) && g.time - a.sheatheAt >= a.sheatheTime(); }
+    public boolean armsReady(Actor a) { return !a.lifting(g.time) && !(a.signing(g.time) && a.main() != null && a.main().gunGrip != 0) && !(a.sheathed && a.sheathable()) && g.time - a.sheatheAt >= a.sheatheTime(); }
 
     /** Whether the weapon or shield is out, in hand, where people can see it (an empty hand is no weapon). */
     public boolean drawn(Actor a) {
@@ -250,7 +265,7 @@ public final class CombatSystem {
     public boolean dodge(Actor a, float dx, float dz) {
         if (g.carrying.busy(a) || g.traversal.busy(a)) return false;
         if (!a.alive || a.reacting || a.cs.staggered > 0 || a.cs.dodgeT > 0 || a.cs.phase == Phase.ACTIVE) return false;
-        if (a.stamina < g.cfg.staminaDodge) { if (a == g.player) g.chat.add("You're too tired to dodge.", Chat.Kind.WARN); return false; }
+        if (a.stamina < g.cfg.staminaDodge) { if (a == g.player) g.chat.warn("Too tired"); return false; }
         float l = (float) Math.hypot(dx, dz);
         if (l < 1e-3f) { dx = (float) Math.sin(a.yaw); dz = (float) Math.cos(a.yaw); l = 1; }
         a.stamina -= g.cfg.staminaDodge;
@@ -298,6 +313,12 @@ public final class CombatSystem {
      */
     public float[] leadAim(Actor a, Actor t, float aimY) {
         ItemDef w = a.main();
+        // a bullet's there the moment it's fired. leading it like a damn arrow put rounds metres ahead of anyone running,
+        // into whoever was standing there. the eye trails a runner a touch instead, so running still helps
+        if (dark.item.CityItems.firearm(w)) {
+            float dx = t.x - t.vx * EYE_LAG - a.x, dz = t.z - t.vz * EYE_LAG - a.z;
+            return new float[]{(float) Math.atan2(-dx, -dz), (float) Math.atan2(aimY - a.eyeY(), Math.max(0.05, Math.hypot(dx, dz))), 0};
+        }
         boolean bolt = w != null && w.family == Family.CROSSBOW;
         float speed = bolt ? BOLT_SPEED : bowSpeed(1), gravity = bolt ? BOLT_GRAVITY : ARROW_GRAVITY;
         float ox = a.x, oy = a.eyeY() - 0.1f, oz = a.z;
@@ -313,6 +334,8 @@ public final class CombatSystem {
         float pitch = (float) Math.atan2(ty - oy + 0.5f * gravity * time * time, flat);
         return new float[]{yaw, pitch, time};
     }
+    /** How far behind a moving target a gunman's aim trails (s). */
+    static final float EYE_LAG = 0.05f;
     static float bowSpeed(float draw) { return 18 + 34 * Math.max(0.35f, Math.min(1, draw)); }
 
     /**
@@ -1056,6 +1079,7 @@ public final class CombatSystem {
         return l > 1e-3f && (fx * dx + fz * dz) / l < -0.5f;
     }
 
+    private static boolean vn(Actor v) { return v instanceof rpg.ai.Npc; }
     /** Contact made: guard and parry, mitigation, HP damage, impact and stagger, feedback, XP, events. */
     public void resolve(Actor a, Actor v, float potential, float impact, DamageType type, Projectile proj, float px, float py, float pz, String how, boolean behind) {
         if (!a.alive) { environmentalDamage(v, Math.max(0, Math.round(potential)), how); return; }
@@ -1133,7 +1157,10 @@ public final class CombatSystem {
         // already out cold is not knocked out again: blows on it go through.
         boolean fists = proj == null && type == DamageType.BLUNT && !(a instanceof rpg.ai.Npc brawler && brawler.berserk) && (a.main() == null || !a.inHand(g.time));
         boolean knockout = fists && g.city != null && g.city.consciousness.wouldKnockOut(a, v, damageModel != null ? Math.max(dmg, 0) : dealt, (py - v.y) / Math.max(0.3f, v.height) > 0.8f);
-        if (knockout || proj == null && type == DamageType.BLUNT && a instanceof rpg.ai.Npc officer && officer.watch() && !g.city.policeArms.lethal(v)) {
+        // the next punch of a combo used to land on somebody already out cold and kill them. residents aren't out to murder
+        // anyone over a shove. the player can still be that much of a bastard
+        boolean alreadyOut = fists && a instanceof rpg.ai.Npc && g.city != null && g.city.consciousness.unconscious(v);
+        if (knockout || alreadyOut || proj == null && type == DamageType.BLUNT && a instanceof rpg.ai.Npc officer && officer.watch() && !g.city.policeArms.lethal(v)) {
             dealt = Math.min(dealt, Math.max(0, (int) Math.ceil(v.hp) - 1));
             dmg = Math.min(dmg, Math.max(0, v.hp - 1));
         }
@@ -1182,7 +1209,9 @@ public final class CombatSystem {
             boolean heavy = potential > 30 * CombatMath.HP_SCALE;
             ItemDef weapon = a.cs.offHand ? a.off() : a.main();
             boolean fist = weapon == null || weapon.family == Family.SHIELD || weapon.natural && type == DamageType.BLUNT;
-            String key = proj != null && proj.ammo != null ? (v.eq.armor() > 20 ? "arrow.metal" : "arrow.flesh") : proj != null ? "hit" : rpg.audio.Sfx.hitOf(type, fist, heavy);
+            // a round into a body is its own sound: the wet slap of flesh taking it, or plate stopping it - not an arrow, not a punch
+            String key = bullet(proj) ? (v.eq.armor() > 20 ? "impact.metal" : "impact.flesh")
+                    : proj != null && proj.ammo != null ? (v.eq.armor() > 20 ? "arrow.metal" : "arrow.flesh") : proj != null ? "hit" : rpg.audio.Sfx.hitOf(type, fist, heavy);
             g.sfx.play(key, px, py, pz, heavy ? 0.9f : 0.75f);
             // a heavy blow is felt as well as heard: the body's thump under the cut
             if (heavy && !fist && proj == null) g.sfx.play("heavyhit", px, py, pz, 0.45f);
@@ -1196,14 +1225,18 @@ public final class CombatSystem {
         if (g.law != null) g.law.onHit(a, v, ev.id());
         // the wound itself: blood, stains, and a part taken off by a heavy enough cut (Gore)
         if (g.gore != null && dealt > 0) {
-            boolean deadly = v.hp <= 0 && !v.dummy && !(g.law != null && a instanceof rpg.ai.Npc ln && (ln.role == rpg.ai.Npc.Role.GUARD || ln.role == rpg.ai.Npc.Role.LAWMAN) && g.law.bounty(v.id, ln.homeJurisdiction) > 0);
+            boolean deadly = v.hp <= 0 && !v.dummy && !(g.law != null && a instanceof rpg.ai.Npc ln && (ln.role == rpg.ai.Npc.Role.GUARD || ln.role == rpg.ai.Npc.Role.OFFICER) && g.law.bounty(v.id, ln.homeJurisdiction) > 0);
             g.gore.tear = proj == null ? 0 : proj.tear;
             g.gore.onHit(a, v, dealt, dmg, type, px, py, pz, -tx / tl, -tz / tl, deadly);
             g.gore.tear = 0;
         }
         // a blow that knocks a person off balance (or lands on one already reeling) moves the body itself: Sydney takes it,
         // by the blow's momentum - how far past their Stability it struck, or a fraction of it on someone already reeling
-        if (v instanceof rpg.ai.Npc vn && vn.alive && v.hp > 0 && g.reactions != null && (stagger || vn.reacting) && !guarding) {
+        // a bullet isn't a shove: a round that clips an arm makes them flinch and carry on, only one that really tears into
+        // them (a fifth of what they've got, near enough: buckshot close, a magnum, a rifle in the chest) knocks them about
+        boolean wounding = proj == null || vn(v) && dealt >= v.maxHp() * 0.18f;
+        if (proj != null && !wounding && v instanceof rpg.ai.Npc fl && fl.alive && dealt > 0) fl.startleK = Math.max(fl.startleK, 0.55f);
+        if (v instanceof rpg.ai.Npc vn && vn.alive && v.hp > 0 && g.reactions != null && ((proj != null ? wounding : stagger) || vn.reacting) && !guarding) {
             // (0.3.3, gamefixes: combat reactions need more polish) a blow just past someone's footing is a stumble they
             // catch with a step or two - a light cut that drew a drop of blood was flooring people for a second and a half;
             // only a blow well past it (half again their Stability and more) carries the momentum to put them down
@@ -1211,14 +1244,19 @@ public final class CombatSystem {
             float J = Math.max(12f, Math.min(170f, 12f + over * (ratio < 1.5f ? 0.75f : 1.45f)));
             MeleeStyle shoved = proj == null ? MeleeStyle.of(a.cs.offHand ? a.off() : a.main()) : null;
             if (shoved != null) J = Math.min(220f, J * shoved.shove());
-            g.reactions.struck(vn, -tx / tl, 0.12f, -tz / tl, J, J * 0.3f, px, py, pz);
+            // a round: thrown by how bad the wound is - a stagger off a chest hit, a real spin off a load of buckshot
+            if (proj != null) J = 40f + 110f * Math.min(1f, dealt / Math.max(1f, v.maxHp()) * 2.5f);
+            if (proj != null && proj.pellet != null) {
+                Pellet p = proj.pellet;
+                g.reactions.struck(vn, p.dx, p.dy, p.dz, p.impulse, 0, px, py, pz);
+            } else g.reactions.struck(vn, -tx / tl, 0.12f, -tz / tl, J, J * 0.3f, px, py, pz);
         }
         // an animal struck: the blow is remembered (a killing one throws the body), and a heavy one fells a big beast
         if (v instanceof rpg.animal.Animal an && g.animals != null && dealt > 0) g.animals.struck(an, -tx / tl, -tz / tl, impact, stagger && v.hp > 0);
         // (dark.law.K9) a police dog struck by the one it holds (or anyone) can be knocked off
         if (v instanceof rpg.animal.Animal dog && g.city != null && v.alive) g.city.k9.struck(dog, a, impact);
         if (knockout && v.alive && v.hp > 0 && v instanceof rpg.ai.Npc out) g.city.consciousness.knockOut(out, a, Math.min(1, impact * 0.01f + dealt / Math.max(1f, v.maxHp())), -tx / tl, -tz / tl);
-        if (v.hp <= 0 && !v.dummy) kill(a, v, ev.id());
+        if (v.hp <= 0 && !v.dummy) kill(a, v, ev.id(), proj == null ? null : proj.pellet);
     }
 
     /** Kills outright, with no blow struck (the console's kill, a fall into the void): nobody is to blame. */
@@ -1226,7 +1264,7 @@ public final class CombatSystem {
         if (!v.alive || v.dummy) return;
         var ev = g.state.commit("Died", v.id, v.id, rpg.world.Places.jurisdiction(v.x, v.z), 0, v.name);
         v.hp = 0;
-        kill(v, v, ev.id());
+        kill(v, v, ev.id(), Pellet.NONE);
     }
 
     /** Someone bled to death: whoever opened the wound killed them (else the last to strike them). */
@@ -1236,7 +1274,7 @@ public final class CombatSystem {
         long by = woundedBy != 0 && woundedBy != v.id ? woundedBy : v.cs.lastAttacker;
         Actor killer = by != 0 ? g.actor(by) : null;
         var ev = g.state.commit("BledOut", killer == null ? 0 : killer.id, v.id, rpg.world.Places.jurisdiction(v.x, v.z), 0, v.name);
-        kill(killer == null ? v : killer, v, ev.id());
+        kill(killer == null ? v : killer, v, ev.id(), Pellet.NONE);
     }
 
     /** Environmental harm commits once without an attack roll, fabricated attacker or combat XP. */
@@ -1245,12 +1283,12 @@ public final class CombatSystem {
         if (victim == g.player && g.ui != null && g.ui.console.god) return;
         int damage = Math.min(amount, (int) Math.ceil(victim.hp)); victim.hp -= damage; victim.cs.lastHurt = g.time; victim.cs.flash = 1;
         var event = g.state.commit("EnvironmentalDamage", 0, victim.id, rpg.world.Places.jurisdiction(victim.x, victim.z), 0, reason + ": " + damage);
-        if (g.fx != null) g.fx.text(String.valueOf(damage), victim.x, victim.y + victim.height, victim.z, 0xFFFF7050);
         if (g.sfx != null && victim.hp > 0 && !(victim instanceof rpg.animal.Animal)) g.sfx.hurtCry(victim, g.time);
         if (victim.hp <= 0) kill(null, victim, event.id());
     }
 
-    private void kill(Actor killer, Actor v, long cause) {
+    private void kill(Actor killer, Actor v, long cause) { kill(killer, v, cause, null); }
+    private void kill(Actor killer, Actor v, long cause, Pellet pellet) {
         if (killer == g.player && v != g.player) lastPlayerKill = g.time;
         v.alive = false;
         shedLodged(v, Integer.MAX_VALUE);
@@ -1266,7 +1304,7 @@ public final class CombatSystem {
         // a person's last cry, on the voice bus, from their own throat's bank (there was never a plain "death" bank, so no
         // human - the player included - made a sound when they died); a creature's cry is its species' (Animals)
         if (g.sfx != null && !(v instanceof rpg.animal.Animal)) g.sfx.deathCry(v);
-        g.onKilled(v, killer, ev.id());
+        g.onKilled(v, killer, ev.id(), pellet);
     }
 
     /**
@@ -1426,7 +1464,7 @@ public final class CombatSystem {
             if (struck.alive) {
                 resolve(p.owner, struck, p.potential, p.impact, p.type, p, qx, qy, qz, p.ammo != null ? p.ammo.def.name.toLowerCase() : "shot", false);
             } else {
-                if (g.sfx != null) g.sfx.play(p.ammo != null ? "arrow.flesh" : "hit", qx, qy, qz, 0.4f);
+                if (g.sfx != null) g.sfx.play(bullet(p) ? "impact.flesh" : p.ammo != null ? "arrow.flesh" : "hit", qx, qy, qz, 0.4f);
                 if (g.gore != null && struck instanceof rpg.ai.Npc body) { float l = Math.max(1e-4f, (float) Math.hypot(sx, sz)); g.gore.corpseHit(p.owner, body, Math.min(1, p.potential * 0.1f), p.type, p.tear, qx, qy, qz, sx / l, sz / l); }
             }
             return;

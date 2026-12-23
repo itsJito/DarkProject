@@ -9,6 +9,8 @@ public final class Config {
     public float interactRange = 3f, inspectRange = 5f, assistCos = 0.97f;
     /** Gaits: brisk walking, a jog (Caps Lock), sprint on Shift, and a deliberate sneak. */
     public float sneakSpeed = 1.45f;
+    /** Everybody else's walk. They used to borrow the player's and power-walk to the bench. */
+    public float npcWalk = 1.5f;
     public float walkSpeed = 2.45f, jogSpeed = 4.6f, runSpeed = 8.2f, jumpSpeed = 7.4f, dodgeSpeed = 9.5f, dodgeTime = 0.28f;
     /** Stamina costs and regeneration. */
     public float staminaLight = 8, staminaHeavy = 18, staminaDodge = 20, staminaSprint = 9, staminaRegen = 22, staminaBlockPerDamage = 0.5f;
@@ -32,7 +34,7 @@ public final class Config {
     /** The camera's lens: motion blur (the share of a frame the shutter is open) and depth of field. Both off unless chosen. */
     public boolean motionBlur = false, depthOfField = false;
     /**
-     * (0.4.0, gamefixes: bloom and depth of field in the settings) The bloom's strength (1: as authored, 0: none) and the
+     * The bloom's strength (1: as authored, 0: none) and the
      * depth of field's mode (0 off, 1 subtle - only the far distance softens, 2 cinematic - a wide aperture, the
      * autofocus racking between near and far); the volumetric light (the fog and sun shafts marched through the air).
      */

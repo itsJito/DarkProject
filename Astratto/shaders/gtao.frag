@@ -39,7 +39,8 @@ void main() {
             float sd = float(side) * 2.0 - 1.0;
             for (int k = 0; k < STEPS; k++) {
                 float st = (float(k) + noiseB) / float(STEPS);
-                vec2 uv = vUV + sd * om * vec2(1.0, uScreen.x / uScreen.y) * rUV * st * st;
+                // uProjScale is vertical, so rUV is measured in screen heights.
+                vec2 uv = vUV + sd * om * vec2(uScreen.y / uScreen.x, 1.0) * rUV * st * st;
                 vec3 sp = viewPos(clamp(uv, vec2(0.001), vec2(0.999)));
                 vec3 dv = sp - P;
                 float l = length(dv);

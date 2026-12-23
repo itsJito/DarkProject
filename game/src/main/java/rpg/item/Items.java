@@ -26,7 +26,7 @@ public final class Items {
         return d;
     }
     public static ItemDef find(String id) { return BY_ID.get(id); }
-    /** (DarkProject) An item another game layer defines (dark.item.CityItems), registered beside the inherited ones. */
+    /** An item another game layer defines (dark.item.CityItems), registered beside the inherited ones. */
     public static ItemDef register(ItemDef d) {
         if (BY_ID.containsKey(d.id)) return BY_ID.get(d.id);
         BY_ID.put(d.id, d);
@@ -73,7 +73,7 @@ public final class Items {
     public static final ItemDef DEADWOOD_LOGS = def("deadwood_logs", "Deadwood logs", 30, 0x9A8C78, "Dry grey logs from a tree long dead. They burn hot and fast.");
     public static final ItemDef CYPRESS_LOGS = def("cypress_logs", "Cypress logs", 38, 0xB08A5C, "Fragrant logs from a tall cypress.");
     /**
-     * (0.5.2) Every wood that burns, by the Firemaking level it takes and the experience a fire of it gives - the old
+     * Every wood that burns, by the Firemaking level it takes and the experience a fire of it gives - the old
      * three were named one by one in the tinderbox's code, so a new wood could not be lit at all.
      */
     public static final java.util.Map<ItemDef, int[]> WOODS = new java.util.LinkedHashMap<>();
@@ -87,7 +87,7 @@ public final class Items {
     public static final ItemDef STONE_BLOCK = def("stone_block", "Quarry stone block", 9, 0x92928A, "Usable masonry cut from a supported quarry face.");
     public static final ItemDef CLAY = def("clay", "Clay", 5, 0x9C7258, "Workable clay from a dry bank.");
     public static final ItemDef CLOTH = def("cloth_roll", "Cloth", 12, 0xB6A78C, "A roll of finished cloth for a tailor's patterns.");
-    // (0.3.5, gamefixes: the textile industry) the fibres and every stage they pass through on their way to cloth:
+    // the fibres and every stage they pass through on their way to cloth:
     // sorted, washed and carded; spun; woven; fulled; dyed; finished
     public static final ItemDef SHEARS = tool("shears", "Shears", 90, 0x9A9AA0, "Wield them to shear a sheep of its fleece.", Skill.HARVESTING);
     public static final ItemDef COTTON = def("cotton", "Cotton", 14, 0xF4F2EC, "Cotton bolls picked from the plant: seed and fibre together.");
@@ -108,7 +108,7 @@ public final class Items {
     public static final ItemDef BRONZE_BAR = def("bronze_bar", "Bronze bar", 12, 0xB0703A, "A bar of bronze.");
     public static final ItemDef IRON_BAR = def("iron_bar", "Iron bar", 28, 0x6E6E72, "A bar of iron.");
     public static final ItemDef STEEL_BAR = def("steel_bar", "Steel bar", 50, 0x9CA4AE, "A bar of steel.");
-    // (0.3.7, gamefixes: the Mining overhaul) the rest of the ladder: what is dug, and the bar it is smelted into (rpg.item.Minerals)
+    // the rest of the ladder: what is dug, and the bar it is smelted into (rpg.item.Minerals)
     public static final ItemDef WROUGHT_IRON_ORE = def("wrought_iron_ore", "Wrought iron ore", 11, 0x6A5E58, "Ore that smelts into soft wrought iron: drawn into rings for chainmail.");
     public static final ItemDef GRANITE_BLOCK = def("granite_block", "Granite block", 60, 0x8A847C, "A block of granite broken from the rock.");
     public static final ItemDef WROUGHT_IRON_BAR = def("wrought_iron_bar", "Wrought iron bar", 20, 0x8A8F96, "A bar of wrought iron.");
@@ -145,21 +145,21 @@ public final class Items {
     public static final ItemDef ARROW_SHAFT = stack("arrow_shaft", "Arrow shaft", 1, 0xA88050, "Needs a head.");
     public static final ItemDef TINDERBOX = def("tinderbox", "Tinderbox", 2, 0x806040, "Lights fires.");
     public static final ItemDef HAMMER = def("hammer", "Hammer", 4, 0x707070, "For smithing and building.");
-    /** (0.3.0, gamefixes) a torch: wielded, lit with the guard button (no tinderbox needed), it lights the way - and sets light to what it strikes. */
+    /** a torch: wielded, lit with the guard button (no tinderbox needed), it lights the way - and sets light to what it strikes. */
     public static final ItemDef TORCH = torch();
-    /** (0.3.0) a saddle: put on a tamed horse, it can be steered - and it carries saddlebags. */
+    /** a saddle: put on a tamed horse, it can be steered - and it carries saddlebags. */
     public static final ItemDef SADDLE = def("saddle", "Saddle", 60, 0x6A3E22, "A leather riding saddle with saddlebags. Put it on a tamed horse to ride it properly.");
     public static final ItemDef SNARE = def("snare", "Rabbit snare", 12, 0x8D7852, "A reusable snare for real wildlife crossings.");
     public static final ItemDef KNIFE = def("knife", "Knife", 3, 0xB0B0B8, "For crafting.");
     public static final ItemDef FISHING_ROD = tool("fishing_rod", "Fishing rod", 5, 0x806040, "Wield it and cast at a fishing spot for trout.", Skill.FISHING);
     public static final ItemDef FISHING_NET = tool("small_fishing_net", "Small fishing net", 5, 0xB8A878, "Wield it and cast it at a fishing spot for shrimp.", Skill.FISHING);
     public static final ItemDef CRAB_CAGE = tool("crab_cage", "Crab cage", 12, 0x8A6A44, "Wield it and set it at a fishing spot for crabs.", Skill.FISHING);
-    /** (0.3.5) The gear for the bigger catches (fishing methods): the harpoon for the great fish of the deep, the pot for lobster, and bait for the rod. */
+    /** The gear for the bigger catches (fishing methods): the harpoon for the great fish of the deep, the pot for lobster, and bait for the rod. */
     public static final ItemDef HARPOON = tool("harpoon", "Harpoon", 460, 0x8A8A90, "Wield it at a fishing spot to take the big fish: tuna, swordfish, sharks, eels, marlin and whales.", Skill.FISHING);
     public static final ItemDef LOBSTER_POT = tool("lobster_pot", "Lobster pot", 430, 0x7A5A3A, "Wield it and set it on the sea bed at a fishing spot for lobster.", Skill.FISHING);
     public static final ItemDef FISHING_BAIT = stack("fishing_bait", "Fishing bait", 4, 0x9A7050, "Worms and scraps. On a rod's hook, the fish come to it sooner; one is used for each fish landed.");
     static {
-        // (0.3.5, gamefixes: all the fish added) a raw catch and a cooked dish for every kind of fish there is (the
+        // a raw catch and a cooked dish for every kind of fish there is (the
         // shrimp, crab and trout were already here)
         for (rpg.fishing.FishKind k : rpg.fishing.FishKind.values()) {
             if (k == rpg.fishing.FishKind.STARFISH) { def("starfish", "Starfish", k.value(), k.back, "A starfish from the sea bed. Not for eating; collectors and apothecaries buy them."); continue; }
@@ -181,7 +181,7 @@ public final class Items {
     public static final ItemDef IRON_ARROWS = arrows("iron_arrows", "Iron arrows", 15, 9, 3, 0x6E6E72);
     /** Alcohol and tobacco (content tags for low-Honor corpse loot; their effects are open): an ale warms, a pipe's worth of tobacco is a trade good. */
     /**
-     * (0.3.4, gamefixes: ale and the glass bottle) Ale comes in a stoppered glass bottle: drunk, it lends the drinker five
+     * Ale comes in a stoppered glass bottle: drunk, it lends the drinker five
      * levels of Strength that ebb away over a few minutes (Skills.boost), and leaves the bottle. The diners brew it from
      * barley and hops with a bottle of water; an empty bottle is filled at any water's edge, or thrown - it breaks where
      * it lands, and the crash draws whoever hears it to look.
@@ -195,21 +195,21 @@ public final class Items {
     public static final ItemDef HOPS = stack("hops", "Hops", 4, 0x9AC060, "Green hop cones, bitter and sticky. They flavour ale.");
     public static final ItemDef BARLEY_SEEDS = stack("barley_seeds", "Barley seeds", 2, 0xC8B070, "A twist of barley seed. Sow it in a tilled plot.");
     public static final ItemDef HOP_SEEDS = stack("hop_seeds", "Hop seeds", 3, 0x7A9050, "A twist of hop seed. Sow it in a tilled plot.");
-    /** (0.3.4, gamefixes: the duck and the deer) what they give when butchered: their own meat, a buck's antlers. */
+    /** what they give when butchered: their own meat, a buck's antlers. */
     public static final ItemDef RAW_VENISON = def("raw_venison", "Raw venison", 48, 0xA0342E, "Needs cooking.");
     public static final ItemDef VENISON = food("venison", "Venison", 70, 8, 0x7A3A22);
     public static final ItemDef RAW_DUCK = def("raw_duck", "Raw duck", 30, 0xD88A7A, "Needs cooking.");
     public static final ItemDef ROAST_DUCK = food("roast_duck", "Roast duck", 44, 6, 0xA8622A);
     public static final ItemDef ANTLER = def("antler", "Antler", 60, 0xD8C8A8, "A deer's antler, branched and hard as bone.");
     /**
-     * (0.3.2, gamefixes: apples, carrots and cabbage) what the farms and orchards grow: eaten raw they restore a little,
+     * what the farms and orchards grow: eaten raw they restore a little,
      * fed to a horse they are a treat; the seeds go back into a tilled plot; a kitchen cooks them into a stew
      * and mulls apples into hot cider.
      */
     public static final ItemDef APPLE = food("apple", "Apple", 4, 2, 0xC8302A);
     public static final ItemDef CARROT = food("carrot", "Carrot", 3, 2, 0xE87A22);
     public static final ItemDef CABBAGE = food("cabbage", "Cabbage", 6, 3, 0x7AAA4A);
-    // (0.3.7, gamefixes: the Harvesting overhaul) the rest of the kitchen garden, and the seed for each
+    // the rest of the kitchen garden, and the seed for each
     public static final ItemDef POTATO = food("potato", "Potato", 4, 2, 0xB8955A);
     public static final ItemDef ONION = food("onion", "Onion", 5, 2, 0xC8A04A);
     public static final ItemDef TOMATO = food("tomato", "Tomato", 8, 3, 0xD23A26);
@@ -389,7 +389,7 @@ public final class Items {
                 {"rare_fossil", 2, 3, 7f},
                 {"amethyst_cluster", 1, 2, 0.12f}, {"amethyst", 1, 1, 0.05f}};
         for (Object[] r : table) { ItemDef d = find((String) r[0]); if (d == null) continue; d.gw = (int) r[1]; d.gh = (int) r[2]; d.weight = (float) r[3]; }
-        // (0.3.5) every catch by its size: a sardine one cell by two, a tuna four by two, a shark's side of meat four by three
+        // every catch by its size: a sardine one cell by two, a tuna four by two, a shark's side of meat four by three
         for (rpg.fishing.FishKind k : rpg.fishing.FishKind.values()) {
             if (k == rpg.fishing.FishKind.SHRIMP || k == rpg.fishing.FishKind.CRAB || k == rpg.fishing.FishKind.TROUT) continue;
             int[] c = k.cells();
@@ -452,9 +452,7 @@ public final class Items {
         return d;
     }
 
-    private static String hex(int rgb) { return String.format("%06X", rgb & 0xFFFFFF); }
 
-    public static ItemDef tierItem(Tier t, String kind) { return find(t.name().toLowerCase() + "_" + kind); }
 
     private static void weapon(ItemDef d, Family f, Tier t, int req, float dmg, float impact, float reach, float speed, DamageType type) {
         d.slot = Slot.MAIN; d.family = f; d.tier = t; d.damage = dmg * rpg.combat.CombatMath.HP_SCALE; d.impact = impact; d.reach = reach; d.speed = speed; d.damageType = type;
@@ -491,7 +489,7 @@ public final class Items {
 
 
 
-    // (0.4.5, gamefixes: the clothing update) the outfits' pieces, from data/apparel.json
-    // (0.5.0) the creature skills' things (pelts, remains, binding tools), from their data (rpg.skill.Creatures)
+    // the outfits' pieces, from data/apparel.json
+    // the creature skills' things (pelts, remains, binding tools), from their data (rpg.skill.Creatures)
     static { rpg.skill.Creatures.registerItems(d -> { if (BY_ID.put(d.id, d) != null) throw new IllegalStateException("duplicate item " + d.id); return d; }, BY_ID::get); }
 }

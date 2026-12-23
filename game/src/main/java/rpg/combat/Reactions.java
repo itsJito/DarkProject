@@ -28,7 +28,6 @@ public final class Reactions {
 
     public Reactions(Rpg g) { this.g = g; }
 
-    public boolean reacting(Actor a) { return a.reacting; }
 
 
     /**
@@ -152,7 +151,7 @@ public final class Reactions {
         return best;
     }
 
-    /** (0.4.6) How long (s) a ragdolled body may hang caught off the ground, and stay down at all, before it is got up. */
+    /** How long (s) a ragdolled body may hang caught off the ground, and stay down at all, before it is got up. */
     static final float CAUGHT_LIMIT = rpg.Tuning.f("reactions.caughtLimit", 0.9f), DOWN_LIMIT = rpg.Tuning.f("reactions.downLimit", 6f);
 
     /** After the engine's frame: where each held body is, and whether it is back on its feet. */
@@ -181,10 +180,16 @@ public final class Reactions {
                 // going down hard, the weapon may be knocked from the hand: it falls where the hand was
                 var w = n.eq.get(rpg.item.ItemDef.Slot.MAIN);
                 if (w != null && Math.floorMod(n.id * 7919 + (long) (g.time * 13), 100) < 45) {   // (about half the time; deterministic for a replay)
+                    // it skids out of the hand, clear of the body - under the wrist it was hidden under them and the
+                    // player's F always landed on the body instead
                     float hx = rd.p[RD_R_WRIST * 3], hz = rd.p[RD_R_WRIST * 3 + 2];
-                    n.dropped = g.objects.drop(w, hx, n.y + 0.05f, hz);
+                    float ox = hx - rd.comX, oz = hz - rd.comZ, ol = (float) Math.hypot(ox, oz);
+                    if (ol < 0.05f) { ox = (float) Math.sin(rd.yaw); oz = (float) Math.cos(rd.yaw); ol = 1; }
+                    float skid = 0.7f + Math.floorMod(n.id * 31 + (long) (g.time * 7), 50) / 100f;
+                    float tx = hx + ox / ol * skid, tz = hz + oz / ol * skid;
+                    if (!g.vox.clear(hx, n.y + 0.3f, hz, tx, n.y + 0.3f, tz)) { tx = hx; tz = hz; }
+                    n.dropped = g.objects.drop(w, tx, n.y + 0.05f, tz);
                     n.eq.set(rpg.item.ItemDef.Slot.MAIN, null);
-                    if (g.fx != null) g.fx.text("Disarmed!", n.x, n.y + 2.1f, n.z, 0xFFFFC040);
                 }
             }
             // back: Sydney says so - or, having gone down, they have stood steadily on both feet again for a moment (the
@@ -193,19 +198,19 @@ public final class Reactions {
             float headUp = rd.p[RD_HEAD * 3 + 1] - footY(rd);
             boolean steady = rd.state == SYDNEY_STAND && headUp > n.height * 0.8f && rd.balance < 0.03f;
             n.uprightFor = n.wentDown && steady ? n.uprightFor + (float) g.lastDt : 0;
-            // (0.2.1, gamefixes: ragdolling took too long to stand up from) rising: up off the ground on bent knees, the trunk
+            // rising: up off the ground on bent knees, the trunk
             // over the hips - the figure takes over there and stands the rest of the way itself (Rig's rise), rather
             // than waiting out the physical struggle to full height and a steady stance
             float tx = rd.p[RD_HEAD * 3] - rd.p[RD_PELVIS * 3], tz = rd.p[RD_HEAD * 3 + 2] - rd.p[RD_PELVIS * 3 + 2];
             boolean rising = n.wentDown && rd.state == SYDNEY_GETUP && headUp > n.height * 0.6f && Math.hypot(tx, tz) < 0.3f;
-            // (0.4.4, gamefixes: a body ragdolled into water had no buoyancy, and struggled to stand up on the bed) once a
+            // once a
             // knocked-down body lies in water too deep to stand in, it is not got up: it is handed back at once, where it
             // floats, to the swimming (the player's strokes, or an NPC's float) - it swims, it does not sink and climb
             float pelvisY = rd.p[RD_PELVIS * 3 + 1];
             boolean afloat = g.time - n.reactSince > 0.3 && g.fluids.in(rd.comX, pelvisY, rd.comZ) && g.fluids.depth(rd.comX, pelvisY, rd.comZ) >= rpg.actor.Swimming.FLOAT_DEPTH;
             if (afloat) n.y = Math.max(footY(rd), pelvisY - 0.9f);
             boolean back = rd.outcome == OUTCOME_RECOVERED && rd.state == SYDNEY_STAND || n.uprightFor > 0.15f || rising || afloat;
-            // (0.4.6, gamefixes: a ragdolled body hung on to a block's edge or a ledge for far too long) a body held still off
+            // a body held still off
             // the ground - caught on an edge, wedged on a lip - is let go of after a moment: it is set down on the floor
             // under it (or beside it) and gets up there, rather than dangling until the long limit
             float moved = (float) Math.hypot(rd.comX - n.ragLastX, rd.comZ - n.ragLastZ) + Math.abs(rd.comY - n.ragLastY);
@@ -218,13 +223,16 @@ public final class Reactions {
             back |= caught;
             boolean tooLong = g.time - n.reactSince > DOWN_LIMIT;
             boolean rolling = n.burnSince>=0 && g.time-n.burnSince>=3 && (g.chemistry.state(n.id)&CHEM_BURNING)!=0;
-            boolean shocked = g.time < n.shockUntil || g.time < n.unconsciousUntil;   // shocked, or knocked out: held down
-            if (!rolling && !shocked) g.game.commands().ragdollControl(n.ragdoll, CONTROL_STAY_DOWN, 0);
+            // on one leg you don't get up, however long you lie there
+            boolean legless = g.gore != null && (g.gore.lost(n, Gore.Part.LEG_R) || g.gore.lost(n, Gore.Part.LEG_L));
+            boolean shocked = legless || g.time < n.shockUntil || g.time < n.unconsciousUntil;   // shocked, or knocked out: held down
+            if (legless) g.game.commands().ragdollControl(n.ragdoll, CONTROL_STAY_DOWN, 1);
+            else if (!rolling && !shocked) g.game.commands().ragdollControl(n.ragdoll, CONTROL_STAY_DOWN, 0);
             if (!rolling && !shocked && (back || tooLong || rd.outcome == OUTCOME_STUCK)) {
                 // handed back to the figure, standing where the feet are, facing the way the trunk faces - but never
                 // inside someone else (the body may have reeled into them): stepped out to arm's length
                 float sx = rd.standX, sz = rd.standZ;
-                // (0.2.2, gamefixes: people vanished or jumped mid-fight) the stance is where the body lies, never further
+                // the stance is where the body lies, never further
                 // than a stride from its centre, nor inside a wall - the old hand-back could leap through one
                 float sd = (float) Math.hypot(sx - rd.comX, sz - rd.comZ);
                 if (sd > 0.8f) { sx = rd.comX + (sx - rd.comX) / sd * 0.8f; sz = rd.comZ + (sz - rd.comZ) / sd * 0.8f; }
@@ -238,13 +246,18 @@ public final class Reactions {
                 }
                 n.x = sx; n.z = sz; n.yaw = rd.yaw;
                 if (rising) n.riseAt = g.time;
-                // back on their feet, the weapon knocked from their hand is the first thing they reach for
-                if (n.dropped != null && !n.dropped.removed && n.eq.get(rpg.item.ItemDef.Slot.MAIN) == null && Math.hypot(n.dropped.x - sx, n.dropped.z - sz) < 3.5) {
+                // back on their feet, the weapon knocked from their hand is theirs again only if it's right at their
+                // feet and nobody's stood over it - not snatched back from across the pavement in one frame
+                boolean guarded = false;
+                if (n.dropped != null) for (var o : g.actors()) if (o != n && o.alive && Math.hypot(o.x - n.dropped.x, o.z - n.dropped.z) < 1.2) { guarded = true; break; }
+                if (n.dropped != null && !n.dropped.removed && !guarded && n.eq.get(rpg.item.ItemDef.Slot.MAIN) == null && Math.hypot(n.dropped.x - sx, n.dropped.z - sz) < 1.2) {
                     var w = n.dropped.stack;
-                    n.dropped.removed = true;
+                    n.lift(g.time, n.dropped); n.dropped.vanish(g);
                     n.eq.set(rpg.item.ItemDef.Slot.MAIN, w);
                     g.state.commit("ItemTaken", n.id, n.dropped.id, Places.jurisdiction(sx, sz), 0, w + " picked up again by " + n.name);
                 }
+                // out of reach: they know where it went, and they'll want it back
+                if (n.dropped != null && !n.dropped.removed && n instanceof Npc armed && dark.item.CityItems.firearm(n.dropped.stack.def)) { armed.lostGun = n.dropped; armed.lostGunAt = g.time; }
                 n.dropped = null;
                 if (n.body != 0) g.game.commands().moverPlace(n.body, sx, n.y, sz, 0, 0, 0);
                 g.game.commands().ragdollControl(n.ragdoll, CONTROL_RELEASE, 0);

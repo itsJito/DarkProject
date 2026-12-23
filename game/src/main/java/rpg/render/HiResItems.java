@@ -114,7 +114,7 @@ final class HiResItems {
             int y = y0 + i, left = len - i;
             float w = left > tip ? hw * (1 - 0.12f * i / (float) len) : hw * (left / (float) tip);
             if (k.style() == 9 && left > tip) w += (i % 6 < 3 ? 0.4f : 0);                         // Granite: stepped, hewn
-            // (0.4.6, gamefixes: every tier its own look, not only its colour) Stone knapped to a ragged edge; Bronze cast
+            // Stone knapped to a ragged edge; Bronze cast
             // as a leaf, swelling past the middle; Steel a long, even, tapering blade
             if (k.style() == 0 && left > tip) w += (i % 3 == 0 ? -0.55f : (i % 5 == 1 ? 0.35f : 0));
             if (k.style() == 1 && left > tip) { float f = i / (float) (len - tip); w *= 0.75f + 0.95f * (float) Math.sin(Math.PI * Math.min(1, f * 0.85f + 0.08f)); }
@@ -344,7 +344,7 @@ final class HiResItems {
             }
             default -> {
                 if (edge) return k.guard();
-                // (0.4.5) the plate's surface by its tier's design (ArmourDesign), as it is painted when worn
+                // the plate's surface by its tier's design (ArmourDesign), as it is painted when worn
                 ArmourDesign ad = ArmourDesign.of(t);
                 int b = k.blade(), e = k.edge(), dk = sh(b, 0.7f);
                 int glow = ad.glow() >= 0 ? mat(ad.glow()) : b, accent = ad.accent() >= 0 ? metal(ad.accent()) : e;
@@ -394,7 +394,7 @@ final class HiResItems {
         if (st == Stuff.PLATE) for (int z = 2; z < n - 2; z++) m.set(c, n - 1 - Math.abs(z - c) / 4, z, sh(k.blade(), 1.15f));
         if (style >= 6 && style <= 9) for (int z = 3; z < n - 6; z++) for (int y = 0; y < 4 - Math.abs(z - c + 2) / 3; y++) m.set(c, n + y, z, mat(style == 8 ? 0x2E8A4A : 0xB02020));
         if (k.gem() != 0 && st == Stuff.PLATE) m.set(c, c + 3, n - 1, k.gem());
-        // (0.4.5) the crest of its tier's design
+        // the crest of its tier's design
         if (t != null && st == Stuff.PLATE) {
             ArmourDesign ad = ArmourDesign.of(t);
             switch (ad.crest()) {
@@ -437,7 +437,7 @@ final class HiResItems {
                 m.set(x, y, z, skin(t, k, x, y, z, py < -0.1f && st == Stuff.PLATE));
             }
         }
-        // (0.4.5) the pauldrons' shape of its tier's design
+        // the pauldrons' shape of its tier's design
         if (t != null && st == Stuff.PLATE) {
             ArmourDesign ad = ArmourDesign.of(t);
             for (int sd = 0; sd < 2; sd++) {
@@ -492,12 +492,6 @@ final class HiResItems {
 
 
     // ------------------------------------------------------------------ the skillcapes
-    /** The skill's own icon (the interface's), as pixels, for the emblem; null when it cannot be read. */
-    static java.awt.image.BufferedImage icon(rpg.skill.Skill s) {
-        try (var in = HiResItems.class.getResourceAsStream("/ui/icons/" + rpg.ui.Atlas.skill(s) + ".png")) {
-            return in == null ? null : javax.imageio.ImageIO.read(in);
-        } catch (java.io.IOException e) { return null; }
-    }
 
 
 
@@ -596,7 +590,7 @@ final class HiResItems {
     }
 
     /** A crossbow: a wooden tiller with its stock, a metal prod across the front, the string drawn back to the nut. */
-    /** (0.3.0) A torch: a stout wooden haft, its grip wrapped in cord, and a head of pitch-soaked rags bound round the top, charred at the tip. */
+    /** A torch: a stout wooden haft, its grip wrapped in cord, and a head of pitch-soaked rags bound round the top, charred at the tip. */
     static ItemModels.Model torch(ItemDef d) {
         int w = 10, h = 52, cx = 4, cz = 4;
         VoxModel m = new VoxModel(w, h, w);
@@ -612,32 +606,6 @@ final class HiResItems {
         return new ItemModels.Model(m, cx + 1, 9, cz + 1);
     }
 
-    /** (DarkProject) A compact semi-automatic: a dark slide over the frame, a textured grip raked back, a trigger in its guard. */
-    static ItemModels.Model pistol(ItemDef d) {
-        VoxModel m = new VoxModel(8, 20, 14);
-        int black = mat(0x1E2024), slide = mat(0x2C2F35), edge = mat(0x4A4E56), grip = mat(0x3A3430), gripLight = mat(0x4E4640), steel = mat(0x6A6E76);
-        for (int y = 4; y < 20; y++) for (int x = 2; x <= 5; x++) for (int z = 0; z <= 2; z++) m.set(x, y, z, z == 0 && (x == 2 || x == 5) ? edge : y >= 18 && z == 1 && x >= 3 && x <= 4 ? black : (y % 3 == 0 && y < 9 && x == 5) ? edge : slide);
-        for (int y = 6; y < 18; y++) for (int x = 2; x <= 5; x++) m.set(x, y, 3, black);
-        for (int z = 4; z < 13; z++) { int off = (z - 4) / 3; for (int y = 4 - off; y <= 9 - off; y++) for (int x = 2; x <= 5; x++) if (y >= 0) m.set(x, y, z, (y + z) % 2 == 0 ? grip : gripLight); }
-        for (int y = 10; y <= 14; y++) m.set(3, y, 6, black); for (int y = 10; y <= 14; y++) m.set(4, y, 6, black);
-        for (int z = 4; z <= 6; z++) { m.set(3, 14, z, black); m.set(4, 14, z, black); }
-        m.set(3, 11, 5, steel); m.set(4, 11, 5, steel);
-        m.set(3, 19, 0, steel); m.set(4, 5, 0, steel);
-        return new ItemModels.Model(m, 4, 7, 7);
-    }
-    /** (DarkProject) A bolt-action long gun: a walnut stock and fore-end, a blued receiver and barrel, a scope on top. */
-    static ItemModels.Model rifle(ItemDef d) {
-        VoxModel m = new VoxModel(8, 72, 14);
-        int wood = mat(0x6A4628), wood2 = mat(0x845A34), dark = mat(0x23252A), steel = mat(0x3A3E46), glass = mat(0x7AA0C0), butt = mat(0x2A2420);
-        for (int y = 0; y < 24; y++) { int top = 3 + Math.max(0, (8 - y) / 4), bottom = 6 + Math.max(0, (24 - y) / 5); for (int z = top; z <= Math.min(12, bottom); z++) for (int x = 2; x <= 5; x++) m.set(x, y, z, y < 2 ? butt : (y + z) % 5 == 0 ? wood2 : wood); }
-        for (int y = 22; y < 38; y++) for (int x = 2; x <= 5; x++) for (int z = 2; z <= 5; z++) m.set(x, y, z, z == 2 ? steel : dark);
-        for (int y = 30; y < 54; y++) for (int x = 2; x <= 5; x++) for (int z = 5; z <= 7; z++) m.set(x, y, z, (y + x) % 6 == 0 ? wood2 : wood);
-        for (int y = 38; y < 72; y++) for (int x = 3; x <= 4; x++) for (int z = 3; z <= 4; z++) m.set(x, y, z, dark);
-        for (int y = 26; y < 40; y++) for (int x = 3; x <= 4; x++) for (int z = 0; z <= 1; z++) m.set(x, y, z, y == 26 || y == 39 ? glass : steel);
-        m.set(6, 32, 3, steel); m.set(7, 32, 3, steel); m.set(7, 32, 4, steel);
-        for (int z = 6; z <= 9; z++) m.set(3, 28, z, dark);
-        return new ItemModels.Model(m, 4, 27, 7);
-    }
     static ItemModels.Model crossbow(ItemDef d, Tier t) {
         Kit k = kit(t);
         int w = 44, h = 40, cx = w / 2, cz = 2;
@@ -673,7 +641,7 @@ final class HiResItems {
                 return new ItemModels.Model(m, 8, 10, 5);
             }
             case "sticky" -> {
-                // (DarkProject) a sticky bomb: a brown charge block wrapped in tape, a dark adhesive face, a small red light
+                // a sticky bomb: a brown charge block wrapped in tape, a dark adhesive face, a small red light
                 VoxModel m = new VoxModel(14, 10, 8);
                 int brown = mat(0x6A4A30), tape = mat(0x8A8A82), glue = mat(0x1E1A16), led = mat(0xE02020);
                 for (int x = 0; x < 14; x++) for (int y = 0; y < 8; y++) for (int z = 1; z < 7; z++) m.set(x, y, z, z == 1 ? glue : (x == 3 || x == 10) ? tape : brown);
@@ -681,7 +649,7 @@ final class HiResItems {
                 return new ItemModels.Model(m, 7, 4, 4);
             }
             case "grenade" -> {
-                // (DarkProject) a fragmentation grenade: a ribbed olive body, the spoon down its side, the ring through the top
+                // a fragmentation grenade: a ribbed olive body, the spoon down its side, the ring through the top
                 VoxModel m = new VoxModel(12, 18, 12);
                 int olive = mat(0x4A5A30), dark = mat(0x323C20), steel = ItemModels.metal(0x9A9EA4);
                 for (int y = 0; y < 13; y++) for (int x = 0; x < 12; x++) for (int z = 0; z < 12; z++) {
@@ -723,11 +691,11 @@ final class HiResItems {
         }
     }
 
-    /** (0.3.4) The bottles: ale, the empty glass bottle, a bottle of water. */
+    /** The bottles: ale, the empty glass bottle, a bottle of water. */
     static boolean bottled(ItemDef d) { return d.id.equals("ale") || d.id.equals("glass_bottle") || d.id.equals("bottle_of_water"); }
 
     /**
-     * (0.3.4) A tall glass bottle with a long neck and a cork: ale in brown glass with a paper label and a sealed stopper;
+     * A tall glass bottle with a long neck and a cork: ale in brown glass with a paper label and a sealed stopper;
      * the empty one clear and pale green, light through it; water in clear glass, filled to the shoulder.
      */
     private static ItemModels.Model longBottle(ItemDef d) {

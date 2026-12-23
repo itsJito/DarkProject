@@ -13,7 +13,7 @@ public final class Hunt {
     public long target;
     public long source, lastTrail;
     public float lookYaw;
-    /** (0.3.5) Which way the cover beside the spot being checked lies (0: none), looked into first on arriving. */
+    /** Which way the cover beside the spot being checked lies (0: none), looked into first on arriving. */
     public float coverYaw;
     public String why;
     /** The last known location: where the last clue put them, and when; where the search is centred. */
@@ -29,6 +29,8 @@ public final class Hunt {
     /** How long it is kept up with no new clue (seconds), and whether it was joined from another's. */
     public float patience;
     public boolean joined;
+    /** Running to a partner who's being shot at: comes before errands. */
+    public transient boolean backup;
 
     public Hunt(long target, String why, float x, float z, double now, float patience) {
         this.target = target; this.why = why; this.x = x; this.z = z; this.clueAt = now; this.startedAt = now; this.patience = patience;
@@ -41,7 +43,7 @@ public final class Hunt {
     public float reach = 16, spread = 0.55f;
 
     /** A new clue: the search moves to it (and the spot being checked is dropped if it is now far off). */
-    /** (0.3.1) The height of the last clue (a floor up or down; NaN when not known). */
+    /** The height of the last clue (a floor up or down; NaN when not known). */
     public float y = Float.NaN;
     /** A clue with its height. */
     public void clue(float cx, float cy, float cz, float cvx, float cvz, double now) { clue(cx, cz, cvx, cvz, now); y = cy; }
@@ -54,7 +56,7 @@ public final class Hunt {
 
     public boolean expired(double now) { return now - clueAt > patience; }
 
-    /** (0.3.5) Spots already looked at or found out of reach on this search ({x, z} pairs, the latest eight): not gone to again. */
+    /** Spots already looked at or found out of reach on this search ({x, z} pairs, the latest eight): not gone to again. */
     public final float[] tried = new float[16];
     public int triedN;
     public void tried(float x, float z) { int i = (triedN++ % 8) * 2; tried[i] = x; tried[i + 1] = z; }

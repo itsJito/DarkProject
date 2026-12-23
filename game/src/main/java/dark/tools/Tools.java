@@ -44,13 +44,13 @@ public final class Tools {
     public boolean held(Actor a) { return a == g.player ? city.law.custodial() || g.law.inCustody(a) : g.law.inCustody(a); }
     /** Why a tool cannot be used now (null: it can). */
     public String refusal(Actor a, Tool t) {
-        if (!owns(a, t)) return "Needs a " + t.title.toLowerCase();
-        if (held(a)) return "Your tools are held while you are in custody";
+        if (!owns(a, t)) return "Needs " + t.title.toLowerCase();
+        if (held(a)) return "In custody";
         return null;
     }
     public void give(Actor a, Tool t) {
         if (kits.computeIfAbsent(a.id, k -> EnumSet.noneOf(Tool.class)).add(t) && a == g.player)
-            city.notices.post(t.title + " added to your tools.");
+            city.notices.post("New tool: " + t.title);
     }
     public void take(Actor a, Tool t) { var k = kits.get(a.id); if (k != null) k.remove(t); }
     public List<Tool> kit(Actor a) { var k = kits.get(a.id); return k == null ? List.of() : new ArrayList<>(k); }

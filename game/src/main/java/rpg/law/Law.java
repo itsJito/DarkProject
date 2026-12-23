@@ -21,7 +21,7 @@ import rpg.world.Places;
 
 /**
  * Crime and law (3.8 invariant 3). A crime is committed as an event; only NPCs that actually see it at that
- * moment gain evidence; nothing changes in law until a witness travels to a lawman of the jurisdiction where it
+ * moment gain evidence; nothing changes in law until a witness travels to a officer of the jurisdiction where it
  * happened and reports it - then, and only then, that jurisdiction's bounty rises. Stop the witness and there is no
  * bounty, though the theft still happened.
  *
@@ -69,7 +69,7 @@ public final class Law {
         for(Actor actor:g.actors())if(actor.domain==astratto.ai.AgentDomain.HUMAN && onRoof(actor) && !inCustody(actor)) {
             String jur=Places.jurisdiction(actor.x,actor.z);if(Places.OUTSIDE.equals(jur))continue;
             Npc observer=null;float nearest=25;
-            for(Npc guard:g.npcs)if(guard.alive && guard.loaded && (guard.role==Npc.Role.GUARD || guard.role==Npc.Role.LAWMAN) && guard.homeJurisdiction.equals(jur) && guard.distTo(actor)<nearest && g.ai.canSee(guard,actor)) {observer=guard;nearest=guard.distTo(actor);}
+            for(Npc guard:g.npcs)if(guard.alive && guard.loaded && (guard.role==Npc.Role.GUARD || guard.role==Npc.Role.OFFICER) && guard.homeJurisdiction.equals(jur) && guard.distTo(actor)<nearest && g.ai.canSee(guard,actor)) {observer=guard;nearest=guard.distTo(actor);}
             if(observer==null)continue;
             RoofKey key=new RoofKey(actor.id,jur);RoofWarning warning=roofWarnings.get(key);
             if(warning==null) {
@@ -93,7 +93,7 @@ public final class Law {
             Actor offender=g.actor(entry.getKey());
             if(offender==null || !offender.alive){haltedAt.remove(entry.getKey());continue;}
             for(Npc officer:g.npcs)if(officer.alive && officer.fightTarget==offender.id
-                    && (officer.role==Npc.Role.GUARD || officer.role==Npc.Role.LAWMAN)
+                    && (officer.role==Npc.Role.GUARD || officer.role==Npc.Role.OFFICER)
                     && petty(offender.id,officer.homeJurisdiction) && !resisting(offender.id,officer.homeJurisdiction)
                     && !(officer.cs.lastAttacker==offender.id && g.time-officer.cs.lastHurt<12)) {
                 declineFine(offender,officer);break;
@@ -158,7 +158,7 @@ public final class Law {
     private void clearSlate(Actor a) {
         for (Npc n : g.npcs) {
             if (!n.alive || n.hostileToPlayer) continue;
-            if ((n.role == Npc.Role.GUARD || n.role == Npc.Role.LAWMAN) && bounty(a.id, n.homeJurisdiction) > 0) continue;
+            if ((n.role == Npc.Role.GUARD || n.role == Npc.Role.OFFICER) && bounty(a.id, n.homeJurisdiction) > 0) continue;
             boolean involved = n.fightTarget == a.id || n.cs.lastAttacker == a.id || n.watchTarget == a.id || n.fearOf == a.id
                     || n.hunt != null && n.hunt.target == a.id || n.investigation != null && n.investigation.subject == a.id;
             var known = n.aware.get(a.id);
@@ -194,7 +194,7 @@ public final class Law {
         charges.remove(new Key(a.id, jur));
         confronted.remove(new Key(a.id, jur)); fineAsked.remove(new Key(a.id, jur)); fineAskedAt.remove(new Key(a.id, jur));
         resisting.remove(a.id); haltedAt.remove(a.id);defiance.remove(defianceKey(a.id,jur));
-        if(a==g.player){reminder="";if(g.ui!=null && g.ui.dialog!=null && g.ui.dialog.standoff)g.ui.closeDialog();}
+        if(a==g.player){reminder="";if(g.ui!=null && g.ui.open()!=null && g.ui.open().standoff)g.ui.closeDialog();}
         Set<Actor> stoodDown = new HashSet<>();
         stoodDown.add(a);
         for (Npc n : g.npcs) {
@@ -202,7 +202,7 @@ public final class Law {
                 m.reported = true; m.settled = true;
                 if(m.eventId!=0)reportedCrimes.add(m.eventId);else reportedLegacy.add(m.legacyIncidentKey());
             }
-            if ((n.role != Npc.Role.GUARD && n.role != Npc.Role.LAWMAN) || !jur.equals(n.homeJurisdiction)) continue;
+            if ((n.role != Npc.Role.GUARD && n.role != Npc.Role.OFFICER) || !jur.equals(n.homeJurisdiction)) continue;
             // (gamefixes: after a lie that landed, the whole watch still came after the player) the matter is closed for
             // every officer, not just those on it: what they know of where the player is stays known, marked looked into,
             // so the player standing among them is not a fresh mystery to go and see about
@@ -242,7 +242,7 @@ public final class Law {
     /** Offenders who have walked up to the police of a jurisdiction while wanted there: that watch acts on any bounty. */
     private record Key(long offender, String jurisdiction) {}
     /**
-     * (0.4.6, gamefixes: lawmen said only "there is an accusation against you") what each bounty is for: every charge put
+     * (0.4.6, gamefixes: officers said only "there is an accusation against you") what each bounty is for: every charge put
      * on it, as an officer would read it out - "the killing of Garth at the mill", "breaking out of the city jail" -
      * kept with the bounty and cleared with it.
      */
@@ -340,7 +340,7 @@ public final class Law {
     /** The bounty a murder carries, by who was killed. */
     private static int murderCharge(Actor victim) {
         if (victim instanceof Npc n) {
-            if (n.role == Npc.Role.GUARD || n.role == Npc.Role.LAWMAN) return 500;
+            if (n.role == Npc.Role.GUARD || n.role == Npc.Role.OFFICER) return 500;
         }
         return 400;
     }
@@ -433,9 +433,10 @@ public final class Law {
         if(in!=null && (kind.equals("DEALING") || kind.equals("POSSESSION"))) in.commodityFine=value;
         if (in != null && in.victim == 0 && g.actor(victim) instanceof rpg.ai.Npc) in.victim = victim;
         List<Npc> seen = g.ai.witnesses(culprit);
-        if(kind.equals("DEALING")) seen.removeIf(w->w.id==victim);
+        if(kind.equals("DEALING")) seen.removeIf(w->w.id==victim || g.city.narcotics.watching(w.id));
         if(kind.equals("POSSESSION")) seen.removeIf(w -> w.distTo(culprit)>8);
         Actor affected=g.actor(victim);
+        if (!repeat) g.city.contracts.wronged(culprit, victim, kind, incident, seen);
         // (the one it was done to, with the culprit in sight, knows it was done: a gun pointed at them is no glimpse)
         seen.removeIf(w -> w != affected && (g.ai.stealth.exposure(w,culprit)<=0 || (where!=null
                 // (0.5.0) the place itself, or the culprit at it: a hand in a stall is seen in the thief standing there,
@@ -464,11 +465,12 @@ public final class Law {
             witnessed++;
             String force = "the police";
             String protest=kind.equals("VANDALISM") ? switch(w.role) {
-                case GUARD,LAWMAN -> "Stop damaging that property! That's a report.";
-                case MERCHANT,CRAFTSMAN,WORKER -> "That took work to make! You'll pay for the damage.";
+                case GUARD,OFFICER -> "Stop damaging that property! That's a report.";
+                case MERCHANT,TRADESPERSON,WORKER -> "That took work to make! You'll pay for the damage.";
                 case THIEF,MUGGER,THUG -> "Keep that noise away from me.";
                 default -> "Leave that alone! Someone call " + force + ".";
-            } : kind.equals("THEFT") ? "Thief!" : kind.equals("MURDER") ? "Murder!" : dark.ai.MarketWitness.trade(kind) ? dark.ai.MarketWitness.react(g,w,account) : "Police!";
+            } : g.city != null && g.city.roles.crew(w.id) != null ? w.fightTarget != 0 || rpg.ai.Squads.busy(g, w) ? null : new String[]{"I didn't see nothing.", "Not our problem. Walk."}[(int) Math.floorMod(w.id, 2L)]   // that lot shouting for the police would be a first
+            : kind.equals("THEFT") ? "Thief!" : kind.equals("MURDER") ? "Murder!" : dark.ai.MarketWitness.trade(kind) ? dark.ai.MarketWitness.react(g,w,account) : "Police!";
             w.wantYaw=(float)Math.atan2(-(culprit.x-w.x),-(culprit.z-w.z)); if (protest!=null && (!repeat || w.speech == null)) g.ai.say(w,protest);
             // (0.3.0) a start at it, then fear - or, for the police and the hard, anger
             rpg.render.Faces.startle(g, w, w.combatant() ? rpg.render.Faces.Mood.ANGRY : kind.equals("MURDER") || kind.equals("ASSAULT") ? rpg.render.Faces.Mood.AFRAID : rpg.render.Faces.Mood.DISGUSTED, 4);
@@ -547,11 +549,14 @@ public final class Law {
         // (the law's own force first: an outlaw may always be fought, an officer may strike someone wanted, and nobody
         // has a defence against an officer taking them in on a bounty)
         if (v instanceof Npc outlaw && (outlaw.role == Npc.Role.MUGGER || outlaw.role == Npc.Role.THUG)) return true;
-        if (a instanceof Npc officer && (officer.role == Npc.Role.GUARD || officer.role == Npc.Role.LAWMAN) && bounty(v.id, officer.homeJurisdiction) > 0) return true;
-        if (v instanceof Npc officer && (officer.role == Npc.Role.GUARD || officer.role == Npc.Role.LAWMAN) && bounty(a.id, officer.homeJurisdiction) > 0) return false;
+        if (a instanceof Npc officer && (officer.role == Npc.Role.GUARD || officer.role == Npc.Role.OFFICER) && bounty(v.id, officer.homeJurisdiction) > 0) return true;
+        if (v instanceof Npc officer && (officer.role == Npc.Role.GUARD || officer.role == Npc.Role.OFFICER) && bounty(a.id, officer.homeJurisdiction) > 0) return false;
         // (DarkProject) in the city: an officer's force against a suspect being pursued, or against one who shot at or
         // pointed a gun at the police, is the law's own and no offence
         if (a instanceof Npc cop && cop.watch() && (cop.provokedBy(v.id, g.time) || v == g.player && g.city.enforcement.hud()[0] > 0)) return true;
+        // whoever's shooting it out with the police is fair game to all of them, not just the one they shot at first
+        if (a instanceof Npc cop && cop.watch() && v instanceof Npc s && g.city.apprehension.resisting(s.id) && (g.city.policeArms.lethal(s) || g.city.policeArms.firedRecently(s))) return true;
+        if (a instanceof Npc unit && unit.soldier && g.city.military.authorizedForce(unit, v)) return true;
         double theirs = first(v.id, a.id), mine = first(a.id, v.id);
         if (theirs > -1 || mine > -1) {
             if (mine < 0) return true;
@@ -563,7 +568,7 @@ public final class Law {
             return g.time - a.cs.lastHurt < 4;
         }
         if (v instanceof Npc n && (n.role == Npc.Role.MUGGER || n.role == Npc.Role.THUG)) return true;
-        if (a instanceof Npc officer && (officer.role == Npc.Role.GUARD || officer.role == Npc.Role.LAWMAN) && bounty(v.id, officer.homeJurisdiction) > 0) return true;
+        if (a instanceof Npc officer && (officer.role == Npc.Role.GUARD || officer.role == Npc.Role.OFFICER) && bounty(v.id, officer.homeJurisdiction) > 0) return true;
         return false;
     }
 
@@ -614,25 +619,31 @@ public final class Law {
     public void closeCase(Actor offender, String jurisdiction) { settle(offender, jurisdiction); }
 
     // ------------------------------------------------------------------ reports and bounties
-    /** A witness, in person, tells a lawman. Validated: a real witness, the right jurisdiction, close enough, alive. */
-    public Result report(Npc witness, Memory m, Npc lawman) { return report(witness, m, lawman, false); }
+    /** A witness, in person, tells a officer. Validated: a real witness, the right jurisdiction, close enough, alive. */
+    public Result report(Npc witness, Memory m, Npc officer) { return report(witness, m, officer, false); }
+    private static boolean own(Npc witness, Npc officer) { return witness == officer; }
     /** byPhone: (DarkProject) the witness called it in from where they stand rather than walking it over to the officer. */
-    public Result report(Npc witness, Memory m, Npc lawman, boolean byPhone) {
+    public Result report(Npc witness, Memory m, Npc phoned, boolean byPhone) {
+        // a call goes to dispatch, and dispatch hands it to whoever's ground it is. Nobody hangs up over a district line
+        Npc theirs = byPhone && witness != phoned && !phoned.homeJurisdiction.equals(m.jurisdiction) ? g.ai.officerFor(m.jurisdiction) : null;
+        Npc officer = theirs != null ? theirs : phoned;
         String why = null;
-        if(m.withheld)why="this eyewitness withheld the report";
+        if(!witness.watch() && g.city!=null && g.city.roles.tight(witness.id))why="that lot don't talk to the police";
+        else if(m.withheld)why="this eyewitness withheld the report";
         else if (m.settled) why = "the case has already been settled";
         else if (!m.witnessed()) why = "a rumor is not evidence";
         else if (m.reported) why = "already reported";
         else if(m.relays!=0 || m.witness!=0 && m.witness!=witness.id || !witness.memories.stream().anyMatch(owned->owned==m || owned.sameIncident(m) && owned.witnessed()))why="not this person's eyewitness account";
-        else if(lawman.role!=Npc.Role.LAWMAN && lawman.role!=Npc.Role.GUARD)why="not an officer";
-        else if (!lawman.alive || !witness.alive) why = "someone is dead";
+        else if(officer.role!=Npc.Role.OFFICER && officer.role!=Npc.Role.GUARD)why="not an officer";
+        else if (!officer.alive || !witness.alive) why = "someone is dead";
         // (0.3.9, gamefixes: a crime out in outside the city is carried into town) outside the city have no watch of their own: what is
-        // done there is the business of whichever town's lawman it is brought to
+        // done there is the business of whichever town's officer it is brought to
         // (DarkProject) an officer's own sighting is called in to the department whose ground it is
-        else if (!(witness == lawman) && !lawman.homeJurisdiction.equals(m.jurisdiction) && g.ai.lawmanFor(m.jurisdiction) != null) why = lawman.name + " has no authority in " + m.jurisdiction;
-        else if (!byPhone && (witness.distTo(lawman) > 2.8f || !g.vox.sight(witness.x,witness.eyeY(),witness.z,lawman.x,lawman.eyeY(),lawman.z))) why = "cannot speak to the officer here";
+        else if (!(witness == officer) && !officer.homeJurisdiction.equals(m.jurisdiction) && g.ai.officerFor(m.jurisdiction) != null) why = officer.name + " has no authority in " + m.jurisdiction;
+        else if (!byPhone && (witness.distTo(officer) > 2.8f || !g.vox.sight(witness.x,witness.eyeY(),witness.z,officer.x,officer.eyeY(),officer.z))) why = "cannot speak to the officer here";
         if (why != null) { rejectedReports++; return Result.no(why); }
-        String jur = lawman.homeJurisdiction.equals(m.jurisdiction) || witness == lawman ? m.jurisdiction : lawman.homeJurisdiction;
+        String jur = officer.homeJurisdiction.equals(m.jurisdiction) || witness == officer ? m.jurisdiction : officer.homeJurisdiction;
+        if (m.kind.equals("OFFER") || m.kind.equals("DEALING") && !own(witness, officer) && g.city.narcotics.theirs(m)) { m.reported = true; reports++; g.city.narcotics.tip(witness, m, officer, byPhone); return Result.ok("tip taken"); }
         if (m.subject == 0) {
             // found, not seen done: no one to put a bounty on - the force goes to search where it was found
             m.reported = true;
@@ -641,12 +652,12 @@ public final class Law {
             float fx = found != null ? found.x : witness.x, fz = found != null ? found.z : witness.z;
             // (0.3.9, gamefixes: homicide investigations) a body is a case: one officer is put on it to work it through
             // (the scene, the body, the neighbours); the rest of the police searches round where it was found
-            Homicide.Case murder = m.kind.equals("MURDER") && m.victim != 0 ? homicide.open(m.victim, jur, fx, fz, witness.name + " " + m.detail.replaceFirst("^found", "found") + " and reported it to " + lawman.name + ".") : null;
+            Homicide.Case murder = m.kind.equals("MURDER") && m.victim != 0 ? homicide.open(m.victim, jur, fx, fz, witness.name + " " + m.detail.replaceFirst("^found", "found") + " and reported it to " + officer.name + ".") : null;
             // (0.4.9) a body out in outside the city is noted, not worked: the police keeps to its own ground
             if (!Homicide.civilised(fx, fz)) {
-                g.state.commit("EvidenceReported", witness.id, 0, jur, m.eventId, m.detail + " reported to " + lawman.name + " (in outside the city: noted)");
+                g.state.commit("EvidenceReported", witness.id, 0, jur, m.eventId, m.detail + " reported to " + officer.name + " (in outside the city: noted)");
                 g.ai.say(witness, "I found a body out on the road. Someone's been killed.");
-                g.ai.say(lawman, "Out past the city limits? That's county. I'll log it and pass it on.");
+                g.ai.say(officer, "Out past the city limits? That's county. I'll log it and pass it on.");
                 return Result.ok("noted");
             }
             // (gamefixes: the patrol officer was sent back to the same old scene by every passer-by who found another stain)
@@ -655,27 +666,27 @@ public final class Law {
             boolean known = searched != null && g.time - searched < SCENE_SEARCHED;
             if (m.victim != 0 && !known) scenesSearched.put(m.victim, g.time);
             if (known) {
-                g.state.commit("EvidenceReported", witness.id, 0, jur, m.eventId, m.detail + " reported to " + lawman.name + " (already searched)");
+                g.state.commit("EvidenceReported", witness.id, 0, jur, m.eventId, m.detail + " reported to " + officer.name + " (already searched)");
                 g.ai.say(witness, "I found " + m.detail.replaceFirst("^found ", "") + ". Please send someone.");
-                g.ai.say(lawman, "We know about it. We're on it.");
+                g.ai.say(officer, "We know about it. We're on it.");
                 return Result.ok();
             }
             for (Npc n : g.npcs) if (n.alive && n.loaded && n.role == Npc.Role.GUARD && n.homeJurisdiction.equals(jur) && n.hunt == null && (murder == null || murder.detective != n.id)) {
                 rpg.ai.Hunt h = new rpg.ai.Hunt(0, witness.name + " reported " + m.detail, fx, fz, g.time, 60);
                 n.hunt = h; n.nextThink = 0;
             }
-            g.state.commit("EvidenceReported", witness.id, 0, jur, m.eventId, m.detail + " reported to " + lawman.name);
+            g.state.commit("EvidenceReported", witness.id, 0, jur, m.eventId, m.detail + " reported to " + officer.name);
             g.ai.say(witness, m.detail.contains("body") ? "I found a dead body. Please send someone." : "I found " + m.detail.replaceFirst("^found ", "") + ". Please send someone.");
-            g.ai.say(lawman, "Okay. We'll get a unit out there now.");
+            g.ai.say(officer, "Okay. We'll get a unit out there now.");
             return Result.ok();
         }
         if (!(m.eventId==0?reportedLegacy.add(m.legacyIncidentKey()):reportedCrimes.add(m.eventId))) {
             m.reported = true;
-            if(m.kind.equals("DEALING") || m.kind.equals("POSSESSION")) {
+            if(m.kind.equals("DEALING") || m.kind.equals("POSSESSION") || m.kind.equals("MURDER")) {
                 var incident=g.city.enforcement.incidents.get(m.eventId);
                 if(incident!=null && incident.pursuit!=dark.law.Enforcement.Pursuit.RESOLVED)
-                    g.city.enforcement.reportWith(m.eventId,(witness==lawman?"officer:":"witness:")+witness.id,
-                        m.subject,dark.law.Enforcement.describe(m),Math.max(.3f,m.confidence),witness==lawman?1:.8f);
+                    g.city.enforcement.reportWith(m.eventId,(witness==officer?"officer:":"witness:")+witness.id,
+                        m.subject,dark.law.Enforcement.describe(m),Math.max(.3f,m.confidence),witness==officer?1:.8f);
             }
             g.state.commit("TestimonyAdded", witness.id, m.subject, m.jurisdiction, m.eventId, m.kind + " already reported; " + witness.name + " confirms it");
             return Result.ok("already reported");
@@ -687,15 +698,15 @@ public final class Law {
         addCharge(m.subject, jur, chargeOf(m.kind, m.victim, m.navKnown ? m.navX : witness.x, m.navKnown ? m.navZ : witness.z));
         m.reported = true;
         reports++;
-        var ev = g.state.commit("CrimeReported", witness.id, m.subject, jur, m.eventId, m.kind + " reported to " + lawman.name + "; bounty " + before + " -> " + after);
-        g.city.law.reported(witness, m, lawman, ev.id());
-        g.state.commit("BountyChanged", lawman.id, m.subject, jur, ev.id(), before + " -> " + after);
+        var ev = g.state.commit("CrimeReported", witness.id, m.subject, jur, m.eventId, m.kind + " reported to " + officer.name + "; bounty " + before + " -> " + after);
+        g.city.law.reported(witness, m, officer, ev.id());
+        g.state.commit("BountyChanged", officer.id, m.subject, jur, ev.id(), before + " -> " + after);
         // a named killing on a case already open: the account goes into it
         if (m.kind.equals("MURDER") && m.victim != 0 && homicide.of(m.victim) != null) homicide.of(m.victim).suspects.merge(m.subject, m.confidence, Float::sum);
-        // the lawman's own account, as he would tell it (the record above keeps the numbers)
-        boolean own = witness == lawman;
-        String line = own ? String.format("%s saw %s's %s in person. That puts the bounty on %s at $%d", lawman.name, g.nameOf(m.subject), crimeWord(m.kind), g.nameOf(m.subject), after)
-                : String.format("%s came to %s about %s - %s. That puts the bounty on %s at $%d", witness.name, lawman.name,
+        // the officer's own account, as he would tell it (the record above keeps the numbers)
+        boolean own = witness == officer;
+        String line = own ? String.format("%s saw %s's %s in person. That puts the bounty on %s at $%d", officer.name, g.nameOf(m.subject), crimeWord(m.kind), g.nameOf(m.subject), after)
+                : String.format("%s came to %s about %s - %s. That puts the bounty on %s at $%d", witness.name, officer.name,
                 g.nameOf(m.subject), crimeWord(m.kind), g.nameOf(m.subject), after);
         reportsLog.add(line);
         String spokenName = g.city.reportName(witness, m.subject);
@@ -704,7 +715,11 @@ public final class Law {
             g.ai.say(witness,m.kind.equals("DEALING")?
                 (own?"I saw that exchange. Stay where you are.":"I saw "+who+" trade a packet for cash."):
                 (own?"Keep your hands where I can see them.":"I saw "+who+" handling something suspicious."));
-        } else g.ai.say(witness, "I saw " + (spokenName == null ? "someone" : spokenName) + " - " + m.kind.toLowerCase() + "!");
+        } else {
+            String did = rpg.ai.Rumors.deed(m.kind, m.victim == witness.id ? "me" : m.victim == 0 ? "someone" : g.nameOf(m.victim)), who = spokenName == null ? "Somebody" : spokenName;
+            if (m.victim == witness.id && m.kind.equals("MURDER")) did = "tried to kill me";
+            g.ai.say(witness, did == null ? "It was " + (spokenName == null ? "somebody I didn't know" : spokenName) + ". I saw it." : who + " " + did + (own ? "." : ". I saw it."));
+        }
         // everyone in the jurisdiction's force now knows to look
         for (Npc n : g.npcs) if ((n.role == Npc.Role.GUARD) && n.homeJurisdiction.equals(jur)) n.nextThink = 0;
         return Result.ok();
@@ -712,7 +727,7 @@ public final class Law {
 
     /**
      * (0.3.9) A case closed on a name: the bounty for a killing on them in the case's town, as a witness's report would
-     * put it (the town's lawman's word), and the police told to look for them.
+     * put it (the town's officer's word), and the police told to look for them.
      */
     int chargeFromCase(Homicide.Case c) {
         Actor victim = g.actor(c.victim);
@@ -921,7 +936,7 @@ public final class Law {
             return;
         }
         confronted.remove(new Key(p.id, jur)); haltedAt.remove(p.id);
-        for (Npc n : g.npcs) if ((n.role == Npc.Role.GUARD || n.role == Npc.Role.LAWMAN) && n.homeJurisdiction.equals(guard.homeJurisdiction)) {
+        for (Npc n : g.npcs) if ((n.role == Npc.Role.GUARD || n.role == Npc.Role.OFFICER) && n.homeJurisdiction.equals(guard.homeJurisdiction)) {
             boolean involved=n.fightTarget==p.id || n.hunt!=null && n.hunt.target==p.id;
             if(n.hunt!=null && n.hunt.target==p.id)n.hunt=null;
             if(!involved || n.fightTarget!=0 && n.fightTarget!=p.id)continue;
@@ -954,16 +969,16 @@ public final class Law {
         for (var item : new ArrayList<>(a.inv.stacks())) escrow.contents.add(item);
         a.inv.clear(); g.objects.add(escrow);
         int returned = Property.confiscate(g, escrow.contents);
-        Npc lawman = g.ai.lawmanFor(jur);
+        Npc officer = g.ai.officerFor(jur);
         // the cash side of a booking is the city's (CityLaw.booked: the pocket lost, the fee from checking)
         int bill = b + (int) ((b * 3L + 99) / 100), paid = 0;
         double duration=Math.min(180,30+b/10)+Math.ceil((bill-paid)/10.0);
         // (DarkProject) DevCity's booking: the formal arrest's losses, the sentence in active minutes, custody (dark.law.CityLaw)
         if (a == g.player) duration = 1e9;
-        g.state.commit("PrisonFinePaid",a.id,lawman==null?0:lawman.id,jur,0,"bounty+3%="+bill+" paid="+paid+" shortfall served="+(bill-paid));
+        g.state.commit("PrisonFinePaid",a.id,officer==null?0:officer.id,jur,0,"bounty+3%="+bill+" paid="+paid+" shortfall served="+(bill-paid));
         var cell = rpg.world.Jails.forJurisdiction(jur);
-        float cx = cell != null ? cell.x() : lawman != null ? lawman.postX - 2 : a.x;
-        float cz = cell != null ? cell.z() : lawman != null ? lawman.postZ + 3 : a.z;
+        float cx = cell != null ? cell.x() : officer != null ? officer.postX - 2 : a.x;
+        float cz = cell != null ? cell.z() : officer != null ? officer.postZ + 3 : a.z;
         // (dark.law.Arrests) a resident in the city is cuffed and walked to a cell of their own by the arresting officer
         boolean taken = a instanceof Npc held && g.city.arrests.transport(held, by);
         if (!taken) g.teleport(a, cx, rpg.world.Ground.at(cx, cz), cz);
@@ -992,7 +1007,6 @@ public final class Law {
             g.city.law.booked(by, b, incident.id(), escrow);
         } else if (a instanceof Npc n) {
             n.arrestedUntil = g.state.minutes + duration;
-            g.city.wardrobe.bookResident(n);
             dark.law.Evidence.seize(g,g.city,escrow);
             n.arrestJurisdiction = jur;
             n.goal = rpg.ai.Brain.Goal.HELD;
@@ -1100,7 +1114,7 @@ public final class Law {
      * everything they carried and wore - scaling with the whole bounty, all of it at 500 dollars - before what is left goes to
      * the grave as any death's does (the mortician's buy-back and the grave are untouched; a death with no bounty, or a
      * small one, loses nothing here). Which things go is the luck of the draw, the share counted by worth. Stolen goods
-     * among them go back to their owners; the rest to that jurisdiction's lawman. Returns how many things were taken.
+     * among them go back to their owners; the rest to that jurisdiction's officer. Returns how many things were taken.
      */
     public int forfeitOnDeath(Actor dead) {
         int total = 0; String worst = null; int most = 0;
@@ -1128,12 +1142,12 @@ public final class Law {
             if (!seized.add(h.stack)) g.objects.drop(h.stack, dead.x, rpg.world.Ground.at(dead.x, dead.z) + 0.05f, dead.z);
         }
         int returned = Property.confiscate(g, seized);
-        Npc lawman = g.ai.lawmanFor(worst);
+        Npc officer = g.ai.officerFor(worst);
         for (ItemStack s : new ArrayList<>(seized.stacks())) {
-            s.owner = lawman == null ? 0 : lawman.id;
-            if (lawman == null || !lawman.store(s)) { var evidence = g.objects.custody(); if (!evidence.contents.add(s)) g.objects.drop(s, evidence.x, evidence.y, evidence.z); }
+            s.owner = officer == null ? 0 : officer.id;
+            if (officer == null || !officer.store(s)) { var evidence = g.objects.custody(); if (!evidence.contents.add(s)) g.objects.drop(s, evidence.x, evidence.y, evidence.z); }
         }
-        g.state.commit("BountyForfeit", lawman == null ? 0 : lawman.id, dead.id, worst, 0,
+        g.state.commit("BountyForfeit", officer == null ? 0 : officer.id, dead.id, worst, 0,
                 String.format("bounty $%d: %.0f%% of %d worth seized (%d things, %d stolen returned)", total, share * 100, worth, count, returned));
         if (dead == g.player) g.chat.add(String.format("The police in %s seize %s of what you carried against your bounty of $%d.", worst,
                 share >= 1 ? "everything" : count == 1 ? "one thing" : count + " things", total), Chat.Kind.CRIME);
@@ -1179,5 +1193,5 @@ public final class Law {
         g.state.commit("JusticeSettledByDeath", id, 0, null, 0, "charges closed; personal memories retained");
     }
 
-    public static boolean lawman(Npc n) { return n.id == Ids.SERGEANT || n.id == Ids.OFFICER; }
+    public static boolean officer(Npc n) { return n.id == Ids.SERGEANT || n.id == Ids.OFFICER; }
 }

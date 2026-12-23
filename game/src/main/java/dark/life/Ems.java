@@ -43,7 +43,7 @@ public final class Ems {
     /** How long a crew works on a patient before they come round (s). */
     public static final double TREAT_SECONDS = 6;
     /** How far an officer sees a casualty to call it in (m). */
-    static final float OFFICER_SEES = 30;
+    static final float OFFICER_SEES = 30, WITNESS_SEES = 25;
     static final long STAFF_BASE = rpg.Ids.FIXED + 1_450_000;
 
     public static final class Crew {
@@ -58,6 +58,8 @@ public final class Ems {
         private long stagedFor;
         private long rendezvousPatient;
         private double rendezvousUntil;
+        private long pacedFor;
+        private double paceUntil;
         boolean partnerSpoke;
         long approachPatient;
         double nearbySince;
@@ -70,6 +72,8 @@ public final class Ems {
         public final Set<Long> casualties = new LinkedHashSet<>();
         public boolean called, mass;
         public String calledBy = "";
+        /** When a bystander first laid eyes on a casualty here, and who: nobody phones about what nobody saw. */
+        public double seenAt = -1; public String seenBy = "";
         public long reportingOfficer;
         Scene(long id, float x, float z, double at) { this.id = id; this.x = x; this.z = z; this.openedAt = this.lastAt = at; }
     }
@@ -115,10 +119,10 @@ public final class Ems {
         float ox = point != null && point.equals("medic") ? ((i % 4) - 1.5f) * 1.2f : 0, oz = point != null && point.equals("medic") ? (i / 4 % 2) * 1.4f : 0;
         float x = at[0] + ox, z = (at.length > 2 ? at[2] : at[1]) + oz, y = at.length > 2 ? at[1] : DevCity.FLOOR;
         boolean female = g.roll(id, 1) < 0.5;
-        Npc n = g.ai.addPerson(id, rpg.ai.Names.drawn(id, female), Npc.Role.HEALER, title, x, z, id);
-        if (n.look.female != female) n.look = rpg.actor.Appearance.of(rpg.ai.AiSystem.group(Npc.Role.HEALER), id, female);
+        Npc n = g.ai.addPerson(id, rpg.ai.Names.drawn(id, female), Npc.Role.MEDIC, title, x, z, id);
+        if (n.look.female != female) n.look = rpg.actor.Appearance.of(rpg.ai.AiSystem.group(Npc.Role.MEDIC), id, female);
         n.loaded = false; n.offstage = true;   // streamed in when the player is near, like anyone else
-        n.routine = new Routine("ems:" + i, title, Routine.Schedule.CLINIC, h.id, point == null ? "medic" : point, null, "calm", "");
+        n.routine = new Routine("ems:" + i, title, Routine.Schedule.CLINIC, h.id, point == null ? "medic" : point, null, "calm", ""); n.routine.watch = 1 + (i / 2 & 1);
         n.postX = n.dutyX = n.spawnX = n.homeX = n.routine.postX = x;
         n.postZ = n.dutyZ = n.spawnZ = n.homeZ = n.routine.postZ = z;
         n.postY = n.homeY = n.y = n.routine.postY = y;
@@ -222,7 +226,27 @@ public final class Ems {
         }
         boolean reported = false;
         for (long id : s.casualties) if (city.remains.bodies.get(id) instanceof Remains.Body b && b.phase != Remains.Phase.LYING) reported = true;
-        if (reported || g.time - s.openedAt >= CALL_DELAY) call(s, reported ? "a reported body" : "a caller", null);
+        if (reported) { call(s, "a reported body", null); return; }
+        // a bystander has to actually see somebody down, then take the time to make the call - a body in an alley at
+        // night nobody walks past stays there until somebody does
+        if (s.seenAt < 0) { Npc w = witness(s); if (w != null) { s.seenAt = g.time; s.seenBy = w.name; } }
+        if (s.seenAt >= 0 && g.time - s.seenAt >= CALL_DELAY) call(s, s.seenBy, null);
+    }
+    /** Somebody who'd pick up a phone and can see a casualty: not a casualty, not whoever put them there, not anyone
+     *  still in the fight, not the Family (they don't call anybody), not a crook the player's at war with. */
+    private Npc witness(Scene s) {
+        if ((tick & 3) != 0) return null;
+        for (long id : s.casualties) {
+            if (!(g.actor(id) instanceof Npc v)) continue;
+            for (Npc w : g.npcs) {
+                if (w == v || !w.alive || !w.loaded || w.hostileToPlayer || w.fightTarget != 0 || w.ragdoll != 0 || s.casualties.contains(w.id)) continue;
+                if (w.id == v.cs.lastAttacker || city.recovery.isDowned(w) || w.distTo(v) > WITNESS_SEES || g.law.inCustody(w)) continue;
+                if (city.roles.crew(w.id) != null) continue;
+                if (!g.vox.sight(w.x, w.eyeY(), w.z, v.x, v.y + 0.4f, v.z)) continue;
+                return w;
+            }
+        }
+        return null;
     }
     private void call(Scene s, String by, Npc officer) {
         if (s.called) return;
@@ -254,6 +278,7 @@ public final class Ems {
                 double d = Math.hypot(l.x - s.x, l.z - s.z);
                 if (d < near) { near = d; best = c; }
             }
+            if (best == null && have == 0) best = offTheDead(s);
             if (best == null) break;
             best.scene = s.id;
             have++;
@@ -263,6 +288,42 @@ public final class Ems {
             g.ai.say(l, s.mass ? "Mass casualty. We're rolling." : "Copy, en route.");
             g.state.commit("EmsDispatched", best.lead, 0, DevCity.CITY, s.id, "crew " + (best.index + 1) + " to " + where(s));
         }
+    }
+    /** For checks: which scene has this casualty, and what every crew is up to. */
+    public String describe(Npc v) {
+        StringBuilder sb = new StringBuilder();
+        Scene mine = null;
+        for (Scene s : scenes.values()) if (s.casualties.contains(v.id)) mine = s;
+        sb.append(mine == null ? "in no scene" : "scene " + mine.id + (waiting(mine) ? " waiting" : " not waiting"));
+        sb.append(", downed ").append(city.recovery.downed.containsKey(v.id)).append(", needs a crew ").append(needsCrew(v.id));
+        for (Crew c : crews) {
+            Scene at = scenes.get(c.scene);
+            sb.append(String.format("; crew %d scene %d%s patient %d fit %b hands %b/%b", c.index + 1, c.scene, at != null && waiting(at) ? " (waiting)" : "", c.patient,
+                    g.actor(c.lead) instanceof Npc l && fit(l), city.remains.handsFull(c.lead), city.remains.handsFull(c.partner)));
+        }
+        return sb.toString();
+    }
+    /** Whether someone at a scene can still be saved and nobody is on the way to them. */
+    private boolean waiting(Scene s) {
+        for (long id : s.casualties) if (city.recovery.downed.containsKey(id) && needsCrew(id) && !coming(id)) return true;
+        return false;
+    }
+    /**
+     * Nobody free and someone still breathing: the nearest crew that's only fetching corpses gets pulled off them. People
+     * used to bleed out alone while three crews stood round the dead like a bloody funeral.
+     */
+    private Crew offTheDead(Scene s) {
+        if (!waiting(s)) return null;
+        Crew best = null; double near = Double.MAX_VALUE;
+        for (Crew c : crews) {
+            Scene at = scenes.get(c.scene);
+            if (at == null || at == s || c.patient != 0 || waiting(at)) continue;
+            if (!(g.actor(c.lead) instanceof Npc l) || !fit(l) || city.remains.handsFull(c.lead) || city.remains.handsFull(c.partner)) continue;
+            double d = Math.hypot(l.x - s.x, l.z - s.z);
+            if (d < near) { near = d; best = c; }
+        }
+        if (best != null) { city.remains.callOff(best.lead); city.remains.callOff(best.partner); }
+        return best;
     }
     /** A casualty a crew should see to: the downed the police aren't bringing in and the player isn't answering, and the dead. */
     private boolean needsCrew(long id) {
@@ -330,7 +391,13 @@ public final class Ems {
             }
             if (patient != null) c.patient = patient.id;
         }
-        if (patient != null && city.remains.busy(l.id)) { c.patient = 0; patient = null; }
+        if (patient != null && city.remains.busy(l.id)) {
+            // on the way to a body, and somebody's still breathing ten yards off: the body waits. halfway into the bag, finish it
+            // and with no kit left there's sod all they can do for them, so they might as well carry on
+            var clinic = city.stores.get("clinic");
+            if (clinic == null || clinic.stock("trauma_kit") < 1 || city.remains.handsFull(l.id) || p != null && city.remains.handsFull(p.id)) { c.patient = 0; patient = null; }
+            else { city.remains.callOff(l.id); if (p != null) city.remains.callOff(p.id); l.duty = null; l.nextThink = 0; }
+        }
         if (patient != null) { treat(c, l, p, patient, dt); return; }
         if (l.duty != null && l.duty.kind == Duty.Kind.TREAT && l.duty.incident != 0) { l.duty = null; l.nextThink = 0; }
         // the dead: Remains sends the lead (unitFor); the partner goes with them
@@ -361,8 +428,11 @@ public final class Ems {
         if (!l.loaded) g.ai.reload(l);
         if (city.recovery.hot(patient)) {
             if(c.stagedFor!=patient.id) {
-                c.stagedFor=patient.id;
-                g.ai.say(l,"Shots near the patient. Hold back.");
+                // only counted once it's actually out loud: "Copy, en route" still hanging there swallowed it before
+                String why=city.firearms.shotsNear(patient.x,patient.z,30,20)>0
+                        ?"Shots near the patient. Hold back.":"Police still have a suspect nearby. Wait here.";
+                g.ai.say(l,why);
+                if(why.equals(l.speech)) c.stagedFor=patient.id;
             }
             // (EMS staging) shots fired near the patient lately: the crew holds back on their own side until it is safe
             float dx = l.x - patient.x, dz = l.z - patient.z, dl = (float) Math.max(0.1, Math.hypot(dx, dz));
@@ -375,16 +445,16 @@ public final class Ems {
             follow(p, l, Duty.Kind.TREAT, patient.id, "waiting for the scene to be made safe");
             return;
         }
-        if(c.stagedFor==patient.id) g.ai.say(l,"It's quiet. Let's get to the patient.");
+        if(c.stagedFor==patient.id) g.ai.say(l,"Scene clear. Let's get to the patient.");
         c.stagedFor=0;
         // Close the gap before the last few metres, but never hold up
         // hands-on care or wait indefinitely for an obstructed partner.
         if (p != null && fit(p) && c.careSeconds < 0 && l.distTo(p) > 2.8f
-                && l.distTo(patient) > 3.5f && l.distTo(patient) < 18 && p.distTo(patient) > l.distTo(patient)+1.4f
+                && l.distTo(patient) > 3.0f && l.distTo(patient) < 12 && p.distTo(patient) > l.distTo(patient)+1.4f
                 && (p.duty == null || p.duty.kind == Duty.Kind.TREAT)) {
             if (c.rendezvousPatient != patient.id) {
                 c.rendezvousPatient = patient.id;
-                c.rendezvousUntil = g.time + 8;
+                c.rendezvousUntil = g.time + Math.clamp((p.distTo(l)-2)/2.5, 2, 10);
             }
             if (g.time < c.rendezvousUntil) {
                 if (l.duty == null || l.duty.target != 0 || l.duty.incident != patient.id || !"regrouping".equals(l.duty.why)) {
@@ -462,10 +532,13 @@ public final class Ems {
             l.duty = new Duty(Duty.Kind.TREAT, patient.id, kx, kz, 0, true, g.time + 5, "attending a patient");
             l.duty.within = 0.5f; l.duty.y = patient.y; l.duty.target = patient.id; l.nextThink = 0;
         } else d.until = g.time + 5;
+        // don't leave your partner eating dust: walk till they've caught up, for a while anyway, then run together
+        if (c.pacedFor != patient.id) { c.pacedFor = patient.id; c.paceUntil = g.time + 10; }
+        l.duty.run = !(p != null && fit(p) && !there && g.time < c.paceUntil && l.distTo(p) > 4 && p.distTo(patient) > l.distTo(patient) + 2);
         // the partner to the head, kneeling beyond it facing down the body
         if (p != null && fit(p) && (p.duty == null || p.duty.kind == Duty.Kind.TREAT || p.duty.kind == Duty.Kind.RECOVER_BODY)) {
             // Match the lead's approach until the pair can fan out around the body.
-            if(!there && l.distTo(patient)>4 && p.distTo(l)>2.4f) {
+            if(!there && l.distTo(patient)>12 && p.distTo(l)>2.4f) {
                 follow(p,l,Duty.Kind.TREAT,patient.id,"closing up");
                 return;
             }
@@ -489,7 +562,9 @@ public final class Ems {
                 && body.phase == Remains.Phase.CARRYING;
         boolean enRoute = !"closing up".equals(why) && !transport && l.duty != null && !l.duty.arrived();
         float tx = enRoute ? l.duty.x : l.x, tz = enRoute ? l.duty.z : l.z;
-        float yaw = l.yaw, rx = (float) Math.cos(yaw), rz = (float) -Math.sin(yaw);
+        // Use the direction of travel so a glance to the side cannot reverse the approach.
+        float yaw = enRoute && l.distTo(tx,tz)>2 ? (float)Math.atan2(l.x-tx,l.z-tz) : l.yaw;
+        float rx = (float) Math.cos(yaw), rz = (float) -Math.sin(yaw);
         float fx = tx + rx * 1.1f, fz = tz + rz * 1.1f;
         if (!g.vox.navigation.validPoint(fx, l.y, fz, q -> true)) { fx = tx - rx * 1.1f; fz = tz - rz * 1.1f; }
         if (!g.vox.navigation.validPoint(fx, l.y, fz, q -> true)) { fx = l.x; fz = l.z; }
@@ -505,6 +580,8 @@ public final class Ems {
     private void stand(Crew c, Npc l, Npc p) {
         c.patient = 0;
         c.scene = 0;
+        c.rendezvousPatient=0;
+        c.pacedFor=0;
         c.careSeconds = -1;
         for (Npc n : new Npc[]{l, p}) if (n != null && n.duty != null && !city.remains.busy(n.id)
                 && (n.duty.kind == Duty.Kind.TREAT || n.duty.kind == Duty.Kind.RECOVER_BODY)) {

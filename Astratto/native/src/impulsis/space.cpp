@@ -406,7 +406,7 @@ void Space::prepare(float dt) {
             const V3 vr = A.velocityAt(c.rA) - (B ? B->velocityAt(c.rB) : V3());
             const float vn = dot(vr, c.n);
             // Baumgarte: a share of the overlap is put right each step; a gap may be closed, no more (speculative)
-            c.bias = c.pen > 0 ? BAUMGARTE / dt * std::max(0.0f, c.pen - SLOP) : c.pen / dt;
+            c.bias = c.pen > 0 ? std::min(maxPush, BAUMGARTE / dt * std::max(0.0f, c.pen - SLOP)) : c.pen / dt;
             c.bounce = vn < -RESTITUTION_THRESHOLD ? -m.restitution * vn : 0.0f;
             c.approach = -vn;
         }
@@ -521,8 +521,8 @@ void Space::prepareJoint(Joint& j, float dt) {
     if ((j.flags & ASTRATTO_JOINT_LIMITED) && (j.type == ASTRATTO_JOINT_HINGE || j.type == ASTRATTO_JOINT_SLIDER)) {
         const float margin = j.type == ASTRATTO_JOINT_HINGE ? 0.15f : 0.08f;
         if (std::fabs(j.hi - j.lo) < 1e-4f) { j.limitState = 3; j.limitBias = BAUMGARTE / dt * (j.angle - j.lo); }
-        else if (j.angle < j.lo + margin && (j.angle - j.lo) <= (j.hi - j.angle)) { j.limitState = 1; j.limitBias = j.angle >= j.lo ? (j.angle - j.lo) / dt : BAUMGARTE / dt * (j.angle - j.lo); }
-        else if (j.angle > j.hi - margin) { j.limitState = 2; j.limitBias = j.angle <= j.hi ? (j.angle - j.hi) / dt : BAUMGARTE / dt * (j.angle - j.hi); }
+        else if (j.angle < j.lo + margin && (j.angle - j.lo) <= (j.hi - j.angle)) { j.limitState = 1; j.limitBias = j.angle >= j.lo ? (j.angle - j.lo) / dt : std::max(-maxTurn, BAUMGARTE / dt * (j.angle - j.lo)); }
+        else if (j.angle > j.hi - margin) { j.limitState = 2; j.limitBias = j.angle <= j.hi ? (j.angle - j.hi) / dt : std::min(maxTurn, BAUMGARTE / dt * (j.angle - j.hi)); }
         if (j.limitState == 0) j.Plimit = 0;
     }
     // the cone of a cone-twist: how far B's twist axis has swung from A's
@@ -536,7 +536,7 @@ void Space::prepareJoint(Joint& j, float dt) {
             if (len2(j.swingAxis) < 0.5f) j.swingAxis = j.perpA;
             const float k = dot(j.swingAxis, A.invI * j.swingAxis) + dot(j.swingAxis, B->invI * j.swingAxis);
             j.swingMass = k > 1e-12f ? 1 / k : 0;
-            j.swingBias = swing <= j.lo ? (swing - j.lo) / dt : BAUMGARTE / dt * (swing - j.lo);
+            j.swingBias = swing <= j.lo ? (swing - j.lo) / dt : std::min(maxTurn, BAUMGARTE / dt * (swing - j.lo));
         } else j.Pswing = 0;
         // twist: measured about B's own twist axis
         const V3 pA2 = norm(perA - tB * dot(perA, tB)), pB2 = B->R * j.perpB;
@@ -544,7 +544,7 @@ void Space::prepareJoint(Joint& j, float dt) {
         if ((j.flags & ASTRATTO_JOINT_LIMITED) && std::fabs(j.angle) > j.hi - 0.1f) {
             j.limitState = j.angle > 0 ? 2 : 1;
             const float edge = j.angle > 0 ? j.hi : -j.hi, over = j.angle > 0 ? j.angle - j.hi : -j.hi - j.angle;
-            j.limitBias = over <= 0 ? (j.angle - edge) / dt : BAUMGARTE / dt * (j.angle - edge);
+            j.limitBias = over <= 0 ? (j.angle - edge) / dt : std::clamp(BAUMGARTE / dt * (j.angle - edge), -maxTurn, maxTurn);
             j.ax = tB;
         }
         else j.Plimit = 0;

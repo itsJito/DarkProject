@@ -76,7 +76,7 @@ class Navigation027Test {
         assertEquals(4,arrivals[0]);
     }
     @Test void blockedKnowledgeDecaysAndSurvivesSaveAndNearbyRetelling(){
-        var n=new Npc(777,"Walker",Npc.Role.VILLAGER,"Walker",8,8);n.gx=20;n.goalY=4;n.gz=20;n.legsX=30;n.legsZ=30;
+        var n=new Npc(777,"Walker",Npc.Role.CITIZEN,"Walker",8,8);n.gx=20;n.goalY=4;n.gz=20;n.legsX=30;n.legsZ=30;
         n.routeBook.failed(n,1);n.routeBook.failed(n,4);assertTrue(n.routeBook.penalty(20,4,20,5)>0);
         var restored=new RouteBook();restored.load(n.routeBook.save(5),100);assertTrue(restored.penalty(20,4,20,101)>0);assertEquals(0,restored.penalty(20,4,20,150));
         var listener=new RouteBook();restored.tell(listener,101);assertTrue(listener.penalty(20,4,20,102)>0);assertTrue(listener.routes.stream().allMatch(r->r.confidence==0));

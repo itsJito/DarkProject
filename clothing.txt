@@ -1,0 +1,86 @@
+DARKPROJECT CLOTHING
+54 items, sold at Clothing & Salon. Prices are before 3% sales tax.
+
+TOPS
+  Faded Crew Tee             $5       Faded white crew-neck, stained and ripped
+  Tangerine Tee              $6       Washed-out orange crew-neck, stained
+  Crimson Crew Tee           $18      Plain red crew-neck, short sleeves
+  Classic White Tee          $18      Plain white crew-neck, short sleeves
+  Sunburst Crop Tee          $28      Cropped lavender tee, orange sun on the chest, bare midriff
+  Mixtape Ringer             $29      Fitted white tee, dark trim, red and black cassette-style chest block
+  Classic Green Polo         $36      Fitted green polo, collar, short sleeves
+  Overtime Jersey            $37      Baggy red V-neck jersey, big cream "07" front and back, striped sleeves
+  Static Henley              $39      Fitted black long-sleeve, thin grey stripes, short button placket
+  Backstage Layered Tee      $42      Navy tee over cream long sleeves, orange slash on the chest
+  Boardwalk Plaid            $45      Loose teal plaid button-up, elbow sleeves
+  Varsity Polo               $48      Green polo, cream trim, small cream and gold chest badge
+  Oxford Blue Shirt          $49      Fitted blue button-up, collar, long sleeves
+  Heather Hoodie             $65      Loose grey pullover, hood down the back
+  Midnight Hoodie            $69      Loose black pullover, hood down the back
+  Candy Velour Zip           $74      Pink velour hoodie, cream zip and sleeve stripes
+  Classic Dress Shirt        $79      Fitted white button-up, collar, long sleeves
+  Classic Leather Jacket     $210     Brown leather jacket, collar, long sleeves
+  Camel Overcoat             $285     Tan open-front coat, falls to the hip
+  Tailored Waistcoat         $495     Black buttoned V-neck waistcoat over a shirt
+
+JACKETS (worn over a top)
+  Charcoal Pinstripe Blazer  $420     Charcoal suit jacket, fine pinstripes
+  Navy Pinstripe Blazer      $420     Navy suit jacket, fine pinstripes
+
+BOTTOMS
+  Worn Track Shorts          $5       Light grey gym shorts, stained
+  Classic Navy Shorts        $17      Navy knee-length shorts
+  Heather Joggers            $24      Loose grey sweats, drawstring waist
+  Seaside Capris             $32      Beige cropped trousers, rolled cuffs
+  Black Straight Jeans       $34      Straight black jeans
+  Indigo Straight Jeans      $34      Straight dark blue jeans
+  Tour Distressed Jeans      $39      Blue jeans, tan stitching, ripped and faded knees
+  Freight Cargos             $42      Baggy olive shorts, big side pockets
+  Feedback Skinnies          $46      Skin-tight black jeans, grey stitching
+  Sand Chinos                $48      Slim tan trousers, seamed
+  Candy Velour Pants         $59      Pink velour track pants, cream side stripe, drawstring
+  Afterparty Bootcuts        $64      Navy jeans, tan stitching, flared at the ankle
+  Halfpipe Jeans             $69      Very baggy blue jeans, tan stitching
+  Charcoal Pinstripe Trousers $219     Charcoal suit trousers, pinstripes, pressed crease
+  Navy Pinstripe Trousers    $219     Navy suit trousers, pinstripes, pressed crease
+  Classic Suit Trousers      $295     Slim black trousers, seamed
+
+SHOES
+  Worn Classic Runners       $16      Stained white, pink and blue running shoes
+  Checker Slip-Ons           $25      Black and white checkerboard slip-ons
+  Replay Canvas Lows         $29      Red low canvas shoes, cream sole and toe
+  Classic White Lows         $35      Plain white low lace-ups
+  Crimson Lows               $38      Plain red low lace-ups
+  Kickflip Lows              $49      Grey skate shoes, gum sole, black side stripe
+  Court Highs                $65      White high-tops, red ankle band, navy side patch
+  Classic Work Boots         $69      Brown lace-up ankle work boots
+  Lodge Fleece Boots         $72      Tan mid-calf boots, cream fleece cuff
+  Classic Penny Loafers      $99      Black pointed low shoes
+  Classic Oxfords            $125     Black low lace-up dress shoes
+
+HATS
+  Classic Black Cap          $22      Plain black baseball cap
+
+MASKS
+  Crimson Bandana            $10      Red cloth over the nose and mouth
+  Black Balaclava            $20      Black full-head mask, eyes showing
+
+EYEWEAR
+  Midnight Shades            $29      Black sunglasses
+
+NECK
+  Gold Curb Chain            $225     Gold neck chain
+
+UNIFORMS AND GANG COLORS (45 pieces, issued, not for sale)
+  Los Demonios                 Yellow hoodie, tee, cap, bandana
+  Kinfolk Nation               Dark purple hoodie, tee, cap, bandana
+  Paradise City Police         Light blue duty shirt, navy trousers and peaked cap, black boots
+  Rockstone Police             Navy duty shirt, black trousers, peaked cap, boots
+  Suerte Police                Dark green duty shirt, black trousers, peaked cap, boots
+  Ventura Police               Grey duty shirt, black trousers, peaked cap, boots
+  Town Police                  Light blue duty shirt, brown trousers and cap, black boots
+  SWAT                         All black: tactical shirt, cargo trousers, boots, helmet, ballistic vest
+  Military                     Olive shirt, cargo trousers, helmet, plate carrier, black boots
+  Medics                       White scrubs top and trousers
+  Road crew                    Yellow hard hat, yellow reflective vest
+  Inmates                      Orange jumpsuit top and trousers, grey slip-ons

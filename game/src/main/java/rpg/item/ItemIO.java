@@ -43,7 +43,7 @@ public final class ItemIO {
     }
 
     /** A grid: each item with where it lies. */
-    /** (0.5.0) What is lodged in a body (arrows, bolts, thrown blades): the item and where and how it sits. */
+    /** What is lodged in a body (arrows, bolts, thrown blades): the item and where and how it sits. */
     public static List<Object> lodged(java.util.List<rpg.combat.CombatSystem.Stuck> stuck) {
         List<Object> l = new java.util.ArrayList<>();
         for (var s : stuck) {

@@ -55,7 +55,7 @@ void tune(SydneyConfig& c) {
     const char* e = std::getenv("LAB_CFG");
     if (!e) return;
     struct F { const char* n; float* p; } fields[] = {
-        {"brace", &c.brace}, {"fallStrength", &c.fallStrength}, {"deathFade", &c.deathFade},
+        {"yieldTime", &c.yieldTime}, {"brace", &c.brace}, {"fallStrength", &c.fallStrength}, {"deathFade", &c.deathFade},
         {"stepTime", &c.stepTime}, {"strength", &c.strength}, {"stepReach", &c.stepReach}, {"stepLift", &c.stepLift}, {"stepOvershoot", &c.stepOvershoot}, {"stepThreshold", &c.stepThreshold},
         {"stepWidth", &c.stepWidth}, {"shiftTime", &c.shiftTime}, {"balanceGain", &c.balanceGain}, {"stanceGain", &c.stanceGain}, {"stanceHip", &c.stanceHip},
         {"standPosture", &c.standPosture}, {"lostReach", &c.lostReach}, {"fallTilt", &c.fallTilt}, {"landBrake", &c.landBrake}, {"hipStrategy", &c.hipStrategy}, {"pelvisGain", &c.pelvisGain}, {"rootMode", &c.rootMode}, {"spineStiff", &c.spineStiff}, {"hipRollKeep", &c.hipRollKeep}, {"rollTwist", &c.rollTwist},
@@ -285,13 +285,38 @@ int main(int argc, char** argv) {
         }
         std::printf("  score %.0f\n", score);
     } else if (w == "die") {
-        Sim s(20.5f, FLOOR, 20.5f, 0, true);
+        // LAB_SCENE=wall|stairs|ledge puts something in the way; LAB_SPEED=<m/s> has it running (toward -z) when it's killed
+        const std::string scene = std::getenv("LAB_SCENE") ? std::getenv("LAB_SCENE") : "";
+        makeWorld(scene);
+        const bool stairs = scene == "stairs", ledge = scene == "ledge";
+        Sim s((ledge ? 32.4f : 20.5f) + setting("LAB_SEED", 0, 0, 99) * 0.0131f, FLOOR + (stairs || ledge ? 3.0f : 0.0f), ledge ? 25.5f : stairs ? 21.2f : scene == "wall" ? 20.6f : 20.5f, 0, true);
         s.run(1.0f);
-        s.sy->hit(rd::NECK, 1, 0, 0, 120, 30);
+        const float speed = setting("LAB_SPEED", 0, 0, 7), dl = std::max(1e-4f, std::hypot(dirX, dirZ));
+        if (speed > 0) {
+            SydneyIntent intent; intent.kind = ASTRATTO_INTENT_WALK; intent.z = -1.1f;
+            s.sy->setIntent(intent); s.run(0.42f); s.sy->setIntent(SydneyIntent{});
+            s.body.kickAll(0, 0, -speed - s.body.body(TORSO).v.z);
+        }
+        s.sy->hit(at, dirX / dl, 0, dirZ / dl, impulse, impulse * 0.25f);
         s.sy->die();
         float settledAt = -1;
-        for (int k = 0; k < 900 && settledAt < 0; k++) { s.frame(1.0f / 60); if (s.body.settled) settledAt = s.t; }
+        float up = 0, upAt = 0, sat = 0, minCom = 1e9f; bool finite = true;
+        const V3 before = s.body.com();
+        for (int k = 0; k < 900 && settledAt < 0; k++) {
+            s.frame(1.0f / 60);
+            const V3 c = s.body.com();
+            if (s.body.body(PELVIS).v.y > up) { up = s.body.body(PELVIS).v.y; upAt = s.t; }
+            minCom = std::min(minCom, c.y); sat = std::max(sat, c.y - minCom);
+            finite = finite && std::isfinite(c.x + c.y + c.z);
+            if (s.body.settled) settledAt = s.t;
+        }
         report("died", s);
+        {
+            // which way it went down, how it ended up lying, and whether anything threw it about after
+            const V3 c = s.body.com(), chest = s.body.body(TORSO).R.col(2);
+            std::printf("    SUMMARY settled %.2f up %.2f at %.2f rose %.2f went %.2f %.2f lying %s finite %d\n", settledAt, up, upAt, sat, c.x - before.x, c.z - before.z,
+                        chest.y > 0.5f ? "face-down" : chest.y < -0.5f ? "face-up" : "side", finite ? 1 : 0);
+        }
         float lo = 1e9f, hi = -1e9f;
         for (int i = 0; i < rd::N; i++) { lo = std::min(lo, s.body.y[i]); hi = std::max(hi, s.body.y[i]); }
         std::printf("    settled at %.2f s; points between %.3f and %.3f m over the floor\n", settledAt, lo - FLOOR, hi - FLOOR);

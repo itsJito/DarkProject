@@ -130,15 +130,15 @@ public final class Repairs {
     /** (0.3.9) How many of the damages one knows of are weighed in one think. */
     static final int REPORT_WEIGH = 24;
     public Report reportFor(Npc witness) {
-        if(!witness.alive || !witness.loaded || witness.hostileToPlayer || witness.role==Npc.Role.THIEF)return null;
+        if(!witness.alive || !witness.loaded || witness.hostileToPlayer || witness.role==Npc.Role.THIEF || g.city!=null && g.city.roles.tight(witness.id))return null;
         var seen=known.get(witness.id);if(seen==null)return null;
         // (0.3.9, optimisation: a fire's charred blocks stalled the world for seconds) who could take a report is a short
-        // list - the hands with a hammer and the lawmen - gathered once, not the whole roster for every damaged block;
+        // list - the hands with a hammer and the officers - gathered once, not the whole roster for every damaged block;
         // and a think weighs a bounded number of the damages it knows of
         java.util.List<Npc> pool=new java.util.ArrayList<>();
         for(Npc candidate:g.npcs) {
             if(candidate==witness || !candidate.alive || !candidate.loaded || candidate.hostileToPlayer)continue;
-            if(candidate.role==Npc.Role.LAWMAN || hammer(candidate))pool.add(candidate);
+            if(candidate.role==Npc.Role.OFFICER || hammer(candidate))pool.add(candidate);
         }
         if(pool.isEmpty())return null;
         var mine=reported.getOrDefault(witness.id,java.util.Set.of());
@@ -149,10 +149,10 @@ public final class Repairs {
             if(++weighed>REPORT_WEIGH)break;
             Npc recipient=null;float best=Float.MAX_VALUE;
             for(Npc candidate:pool) {
-                boolean builder=trade(candidate,damage) && hammer(candidate), officer=candidate.role==Npc.Role.LAWMAN && candidate.homeJurisdiction.equals(damage.jurisdiction);
+                boolean builder=trade(candidate,damage) && hammer(candidate), officer=candidate.role==Npc.Role.OFFICER && candidate.homeJurisdiction.equals(damage.jurisdiction);
                 if(!builder && !officer)continue;
-                if(witness.role==Npc.Role.LAWMAN ? !builder : !builder && !officer)continue;
-                if(known.getOrDefault(candidate.id,java.util.Set.of()).contains(key) && (!builder || orders.containsKey(key) && !(witness.role==Npc.Role.LAWMAN && orders.get(key).payer==0)))continue;
+                if(witness.role==Npc.Role.OFFICER ? !builder : !builder && !officer)continue;
+                if(known.getOrDefault(candidate.id,java.util.Set.of()).contains(key) && (!builder || orders.containsKey(key) && !(witness.role==Npc.Role.OFFICER && orders.get(key).payer==0)))continue;
                 float distance=witness.distTo(candidate)+(officer?-30:0)+(candidate.homeJurisdiction.equals(damage.jurisdiction)?0:12);
                 if(candidate.id==witness.damageReportTarget)distance-=100;
                 if(distance<best){best=distance;recipient=candidate;}
@@ -169,7 +169,7 @@ public final class Repairs {
         known.computeIfAbsent(recipient.id,k->new java.util.HashSet<>()).add(damage.key);
         reported.computeIfAbsent(witness.id,k->new java.util.HashSet<>()).add(damage.key);
         if(trade(recipient,damage)) {
-            int fee=damage.glass()?3:damage.timber()?5:6;long payer=witness.role==Npc.Role.LAWMAN?witness.id:0;
+            int fee=damage.glass()?3:damage.timber()?5:6;long payer=witness.role==Npc.Role.OFFICER?witness.id:0;
             var previous=orders.get(damage.key);
             if(previous==null || previous.payer==0 && payer!=0)orders.put(damage.key,new Order(witness.id,recipient.id,payer,payer==0?0:fee));
             g.ai.say(witness,payer==0?"The building's damaged. Can you fix it?":"Can you fix the damage? You'll get paid once it's done.");

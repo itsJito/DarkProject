@@ -39,7 +39,7 @@ public final class Stealth {
     /** One NPC's awareness of one actor: how much, where it last placed them, and when. */
     public static final class Aware {
         public float level, x, z, exposure;
-        /** (0.3.1) The height it was placed at (a floor up or down; NaN when only a direction was heard). */
+        /** The height it was placed at (a floor up or down; NaN when only a direction was heard). */
         public float y = Float.NaN;
         public double seenAt = -99, heardAt = -99, at = -99, changedAt = -99;
         /** When it was looked into and settled (an investigation that found the spot, and them or nobody, there). */
@@ -47,7 +47,7 @@ public final class Stealth {
         /** Blood warrants a bounded conversation, not a permanent warrant or an endlessly renewed watch. */
         public double bloodQuestionUntil = -99, bloodQuestionAgain = -99;
         public float bloodSeen;
-        /** (0.2.2) Until when the blood on them is explained to this NPC (it saw the blow land), and whose blow it was. */
+        /** Until when the blood on them is explained to this NPC (it saw the blow land), and whose blow it was. */
         public double bloodKnownUntil = -99;
         public long bloodBy;
         public Level shown = Level.UNAWARE;
@@ -74,21 +74,51 @@ public final class Stealth {
      */
     public float light(Actor a) {
         float l = light(a.x, a.y + 0.2f, a.z);
-        // (0.3.0) a burning torch lights its bearer up for everyone to see
+        // a burning torch lights its bearer up for everyone to see
         if (a.torchLit && a.torchInHand()) l = Math.max(l, 0.95f);
-        // (0.5.1, gamefixes: systems interconnected - the night watch and stealth) and anyone near a lit torch is lit by
+        // a weapon light shows where its bearer stands, but nowhere near as much as a flame does
+        else if (beamOn(a)) l = Math.max(l, 0.8f);
+        // and anyone near a lit torch is lit by
         // it: a guard's round at night carries its own light, and whoever is close to it is seen by it
         else if (l < 0.7f) for (Actor b : torches()) {
             if (b == a) continue;
             float d = (float) Math.hypot(b.x - a.x, b.z - a.z);
             if (d < TORCH_REACH && Math.abs(b.y - a.y) < 2.5f) l = Math.max(l, 0.75f * (1 - d / TORCH_REACH));
         }
+        // whoever the beam lands on is lit up like a stage, out to its reach, and dimmer the further off it is
+        if (l < 0.85f) for (Actor b : beams()) {
+            if (b == a) continue;
+            float dx = a.x - b.x, dz = a.z - b.z, d = (float) Math.hypot(dx, dz);
+            if (d < 0.5f || d > BEAM_REACH || Math.abs(b.y - a.y) > 3f) continue;
+            float cos = (float) ((dx * -Math.sin(b.yaw) + dz * -Math.cos(b.yaw)) / d);
+            if (cos > BEAM_COS) l = Math.max(l, 0.9f * (1 - 0.6f * d / BEAM_REACH));
+        }
         return l;
     }
-    /** (0.5.1) How far a carried torch lights another (m); and who carries one lit this tick. */
+    /** How far a carried torch lights another (m); and who carries one lit this tick. */
     static final float TORCH_REACH = rpg.Tuning.f("stealth.torchReach", 6f);
     private final java.util.List<Actor> torches = new java.util.ArrayList<>();
     private double torchesAt = Double.NaN;
+    /** A weapon light's reach (m) and the cosine of its half-angle. */
+    static final float BEAM_REACH = rpg.Tuning.f("stealth.beamReach", 18f), BEAM_COS = (float) Math.cos(Math.toRadians(14));
+    /** Whether someone's weapon light is out, on and doing anything: a gun in hand with the light fitted, after dark. */
+    public boolean beamOn(Actor a) {
+        if (a == null || !a.alive || a.sheathed) return false;
+        rpg.item.ItemStack s = a.eq.get(rpg.item.ItemDef.Slot.MAIN);
+        return s != null && dark.item.Guns.hasLight(s) && daylight(g.state.hourOfDay()) < BEAM_DARK;
+    }
+    /** The light at which a weapon light is worth switching on (the renderer draws the beam below it too). */
+    public static final float BEAM_DARK = 0.38f;
+    private final java.util.List<Actor> beams = new java.util.ArrayList<>();
+    private double beamsAt = Double.NaN;
+    private java.util.List<Actor> beams() {
+        if (beamsAt != g.time) {
+            beamsAt = g.time;
+            beams.clear();
+            if (daylight(g.state.hourOfDay()) < BEAM_DARK) for (Actor b : g.actors()) if (beamOn(b)) beams.add(b);
+        }
+        return beams;
+    }
     private java.util.List<Actor> torches() {
         if (torchesAt != g.time) {
             torchesAt = g.time;
@@ -123,27 +153,21 @@ public final class Stealth {
         return Math.min(1, l);
     }
 
-    /** A distracting noise (a thrown bottle, a knock on a wall): heard as someone there - those in earshot go to look at the spot. */
-    public void distract(float x, float y, float z, float radius) {
-        boolean nt = g.notarget();
-        if (nt) return;
-        hear(g.player, x, y, z, radius);
-    }
 
     // ------------------------------------------------------------------ sight
     /** How sharp an NPC's eyes are right now: a guard's are trained, a sleeper's are closed. */
     public float acuity(Npc n) {
         if (n.asleep()) return 0.12f;
-        float base = n.role == Npc.Role.GUARD || n.role == Npc.Role.LAWMAN ? 1.2f : n.combatant() ? 1.1f : 1f;
+        float base = n.role == Npc.Role.GUARD || n.role == Npc.Role.OFFICER ? 1.2f : n.combatant() ? 1.1f : 1f;
         // searching, or still on edge after a search, the eyes are keener
         if (n.hunt != null || g.time < n.vigilantUntil) base *= 1.25f;
-        // (0.5.1, gamefixes: systems interconnected - the law and stealth) the police of a town that has had a killing in the
+        // the police of a town that has had a killing in the
         // last day are on edge: keener eyes on their rounds
         if (onEdge(n)) base *= EDGE;
         return base;
     }
 
-    /** (0.5.1) The light a lightning flash throws on someone out in the open for its instant (0 under a roof, or no flash). */
+    /** The light a lightning flash throws on someone out in the open for its instant (0 under a roof, or no flash). */
     public float flash(Actor a) {
         var sky = g.timeSystem == null ? null : g.timeSystem.weather;
         if (sky == null || sky.lightning <= 0.2f) return 0;
@@ -151,16 +175,16 @@ public final class Stealth {
         return FLASH * Math.min(1, sky.lightning);
     }
 
-    /** (0.5.1) A guard or lawman whose own town has had a killing they know of in the last day. */
+    /** A guard or officer whose own town has had a killing they know of in the last day. */
     public boolean onEdge(Npc n) {
-        if (n.role != Npc.Role.GUARD && n.role != Npc.Role.LAWMAN || n.homeJurisdiction == null) return false;
+        if (n.role != Npc.Role.GUARD && n.role != Npc.Role.OFFICER || n.homeJurisdiction == null) return false;
         for (rpg.ai.Memory m : n.memories) if (m.kind.equals("MURDER") && g.state.minutes - m.minutes < EDGE_MINUTES && n.homeJurisdiction.equals(m.jurisdiction)) return true;
         return false;
     }
     static final float EDGE = rpg.Tuning.f("stealth.onEdge", 1.25f), EDGE_MINUTES = rpg.Tuning.f("stealth.onEdgeMinutes", 1440f);
 
     /**
-     * (0.5.1, gamefixes: systems interconnected - the weather and stealth) how much of a sound carries to a listener out
+     * how much of a sound carries to a listener out
      * under the sky: the hiss of the rain and the wind's noise cover footsteps and a scuffle (a shout or a blow less so);
      * indoors the weather is not heard over.
      */
@@ -174,7 +198,7 @@ public final class Stealth {
         return Math.max(0.35f, 1 - cover);
     }
     /**
-     * (0.5.1) What the weather leaves of a figure at a distance: fog, a downpour and falling snow veil it beyond a few
+     * What the weather leaves of a figure at a distance: fog, a downpour and falling snow veil it beyond a few
      * metres (1 clear).
      */
     public float veil(float d) {
@@ -224,12 +248,12 @@ public final class Stealth {
         for (int i = 0; i < 3; i++) {
             rays++;
             float t = g.vox.seeThrough(n.x, ey, n.z, a.x, a.y + at[i], a.z, GLASS_REACH);
-            // (gamefixes: the AI saw through doors) a shut door is as opaque as the wall it stands in
+            // a shut door is as opaque as the wall it stands in
             if (t > 0 && g.objects.doorBlocks(n.x, ey, n.z, a.x, a.y + at[i], a.z)) t = 0;
             if (t > 0) t *= smoke(n.x, ey, n.z, a.x, a.y + at[i], a.z);
             seen += weight[i] * t;
         }
-        // (0.3.3, gamefixes: NPCs lost sight of anyone right above them) someone up on a ledge, a roof edge or a ladder
+        // someone up on a ledge, a roof edge or a ladder
         // just overhead is hidden from the eye by the very edge they stand on: a person looks up past it - leaning back,
         // a half step away - so the sight lines are tried again from there before they are given up
         if (seen <= 0.01f && a.y > n.y + 1.2f && d < 7 && a.grounded) {
@@ -250,7 +274,7 @@ public final class Stealth {
         if (seen <= 0.01f) return 0;
         float speed = (float) Math.hypot(a.vx, a.vz);
         float stance = low ? 0.42f : 1;
-        // (0.3.0) crouched in tall grass, half hidden again
+        // crouched in tall grass, half hidden again
         if (low && g.foliage != null && g.foliage.tallGrassAt(a.x, a.z)) stance *= 0.6f;
         float motion = speed > 4.5f ? 1.45f : speed > 0.5f ? 1f : 0.75f;
         float lit = Math.max(0.07f, light(a));
@@ -260,7 +284,7 @@ public final class Stealth {
         // past the recognising range a figure is a shape, not a face: less sure the farther it is
         if (d > RECOGNISE) dist *= 1 - 0.4f * Math.min(1, (d - RECOGNISE) / (RANGE - RECOGNISE));
         float e = Math.min(2, seen * cone * stance * motion * lit * dist * acuity * veil(d));
-        // (gamefixes: NPCs missed the player standing right in front of them) within ten blocks, anyone going about
+        // within ten blocks, anyone going about
         // upright in plain view - most of the body in the line of sight, ahead, not in pitch dark - is recognised at once
         if (d <= RECOGNISE && !low && cone == 1 && seen >= 0.55f && lit >= 0.12f && acuity >= 0.9f) e = Math.max(e, CLEAR * 1.6f);
         return e;
@@ -287,7 +311,7 @@ public final class Stealth {
         // Turning the body or a stale perception sample cannot hide a visible opponent during an established fight.
         boolean tracking=n.fightTarget==a.id
                 || n.cs.lastAttacker==a.id && g.time-n.cs.lastHurt<4;
-        // (0.3.0, gamefixes: "where did they go?" with the player in plain view) a foe already being fought is not lost to
+        // a foe already being fought is not lost to
         // the dark or the eye's edge while there is a clear line to them close by: the light only matters further off
         if(tracking) {
             float e=exposure(n,acuity(n),a,true);
@@ -311,7 +335,7 @@ public final class Stealth {
 
     /** Five looks a second per NPC: every actor in reach is weighed, awareness rises with what is seen and fades without. */
     void update(Npc n, float dt) {
-        // (0.2.3, gamefixes: constant stutter) each NPC looks on its own beat - they all used to start on the same frame
+        // each NPC looks on its own beat - they all used to start on the same frame
         // and stay in step, every look in town (each one weighing every actor) landing on one frame in five
         Double at = nextLook.get(n.id);
         if (at == null) { nextLook.put(n.id, g.time + phase(n.id) * 0.2); return; }
@@ -379,6 +403,8 @@ public final class Stealth {
             if (w.level < cap) w.level = Math.min(cap, w.level + gain);
             float err = Math.max(0.6f, d * 0.25f * (1.2f - loud));
             double ang = (g.time * 7.3 + n.id) % (2 * Math.PI);
+            if (loudness >= 1 && g.time - source.gunShotAt < 0.3 && g.city != null)
+                g.city.life.motives.gunfire(n, source, d, x + (float) Math.cos(ang) * err, z + (float) Math.sin(ang) * err);
             if (g.time - w.seenAt > 0.5) { w.x = x + (float) Math.cos(ang) * err; w.y = y; w.z = z + (float) Math.sin(ang) * err; }
             w.heardAt = g.time;
             changed(n, source, w);
@@ -400,14 +426,17 @@ public final class Stealth {
             return;
         }
         if (!(a instanceof Player)) return;
-        switch (now) {
-            case CURIOUS -> n.say("Hm?", g.time + 1.5);
-            case INVESTIGATING -> n.say(n.combatant() ? "Who's there?" : "Is someone there?", g.time + 2.5);
-            case ALERT -> n.say(n.hostileToPlayer ? "There you are!" : n.combatant() ? "I see you." : "Oh! It's you.", g.time + 2.5);
+        // somebody walking about in broad daylight is just somebody walking about. no need to announce it
+        double hour = g.state.hourOfDay();
+        boolean ordinary = !a.sneaking && hour >= 7 && hour < 20 && !n.combatant() && !n.hostileToPlayer;
+        if (!ordinary) switch (now) {
+            case CURIOUS -> { String line = g.ai.fresh(n, "Hm?", "What was that?", "Huh?"); if (line != null) n.say(line, g.time + 1.5); }
+            case INVESTIGATING -> { String line = n.combatant() ? g.ai.fresh(n, "Who's there?", "Somebody there?") : g.ai.fresh(n, "Is someone there?", "Hello?", "Who is that?"); if (line != null) n.say(line, g.time + 2.5); }
+            case ALERT -> { String line = n.hostileToPlayer ? "There you are!" : n.combatant() ? g.ai.fresh(n, "I see you.", "There you are.") : g.ai.fresh(n, "Oh! It's you.", "You made me jump."); if (line != null) n.say(line, g.time + 2.5); }
             default -> { }
         }
         g.state.commit("Awareness", n.id, a.id, Places.jurisdiction(n.x, n.z), 0, now.name());
-        // (0.5.0) the one they dread, seen plainly: they think again now, not when their errand next asks (Dag worked on
+        // the one they dread, seen plainly: they think again now, not when their errand next asks (Dag worked on
         // for seconds with the man he feared walking up to him)
         if (now == Level.ALERT && g.ai.rumors.afraid(n)) n.nextThink = Math.min(n.nextThink, g.time);
     }
@@ -426,7 +455,7 @@ public final class Stealth {
 
     /** What the NPC is most aware of that it cannot place for certain (the one worth looking into), or null. */
     /**
-     * (0.4.9, gamefixes: NPC AI must work fully - an officer spent his morning going to look at the quarrymen) whether
+     * whether
      * someone is creeping about: crouched low and not at a piece of work (a miner bent to the rock, a gardener kneeling at
      * a bed, a watchman over a body are at their work, not stalking anyone).
      */
@@ -458,7 +487,7 @@ public final class Stealth {
             // routines all morning - the thief hid from each guard, crouched, and the guards came to see why, and so on)
             boolean resident = who instanceof Npc person && !person.hostileToPlayer && (!ZonePolicy.outlaw(person) || person.role == Npc.Role.THIEF && !charged);
             if (resident && !creeping(who) && day) continue;
-            // (0.3.9) nor is an outlaw going openly about the wilds by day to anyone but the police: everyone knows where the
+            // nor is an outlaw going openly about the wilds by day to anyone but the police: everyone knows where the
             // camp is, and a hunter does not stop his day to creep up on it every time a bandit crosses a clearing (0.3.8's
             // southern wood took the hunters past the camp, and they spent their mornings looking into the bandits)
             if (who instanceof Npc outlaw && ZonePolicy.outlaw(outlaw) && !n.watch() && !creeping(who) && day && Places.OUTSIDE.equals(Places.jurisdiction(who.x, who.z)) && !charged) continue;
@@ -468,7 +497,7 @@ public final class Stealth {
                     && g.law.bounty(who.id, Places.jurisdiction(who.x, who.z)) <= 0) continue;
             // looked into lately: no mystery again for a while, unless they are creeping about now - and someone known by
             // sight already found creeping about, with nothing known against them, is not a fresh mystery for minutes
-            // (0.3.3, gamefixes: the simulation running dynamically) two minutes, not half of one: a hunter went to look at
+            // two minutes, not half of one: a hunter went to look at
             // the bandit camp's comings and goings over his hunting ground all morning, one glimpse after another
             if (g.time - w.settledAt < 120 && (who == null || !creeping(who))) continue;
             boolean known = who instanceof Npc person && !person.hostileToPlayer;

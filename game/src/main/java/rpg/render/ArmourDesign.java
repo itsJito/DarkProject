@@ -7,7 +7,7 @@ import java.util.Map;
 import rpg.item.Tier;
 
 /**
- * (0.4.5, gamefixes: every equipment tier its own look, by its material) Each armour tier's design from
+ * Each armour tier's design from
  * {@code data/armour.json}: the surface of its plates, its pauldrons, its helm's face and crest, its knees, and (for the
  * tiers that have them) a glowing seam or an accent metal. Skin paints the surface and the helm's face, Gfx builds what
  * stands off the body, HiResItems builds the pieces as things - all from the same design, so a tier reads the same worn

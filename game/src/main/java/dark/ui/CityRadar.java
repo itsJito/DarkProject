@@ -67,6 +67,7 @@ public final class CityRadar {
     static void icon(Ui2D ui, String icon, float x, float y, float size) { ui.img(icon, x, y, size, Style.fade(0xFFFFFFFF, ui.alpha)); }
     /** A place's radar icon, or null when it shows none. */
     static String icon(DevCity.Place p) {
+        if (p == DevCity.placeOrNull("bank")) return "radar_cash";
         return switch (p.use) {
             case STORE, SUPPLIER -> "radar_cash";
             case DINER -> "radar_diner";

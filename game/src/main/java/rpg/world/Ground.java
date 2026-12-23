@@ -1,7 +1,7 @@
 package rpg.world;
 
 /**
- * (0.4.0, gamefixes: the large map) The height of the open ground at a point, for every system that sets something down,
+ * The height of the open ground at a point, for every system that sets something down,
  * looks along the ground or asks what stands on it: a body's feet, a dropped item, a corpse, a goal, a cell to test.
  * On the test map that is its floor everywhere (exactly as the code always had it); on the large map it is the terrain's
  * own height there (a bridge's deck where there is one), so the same systems work on hills, banks and bridges.

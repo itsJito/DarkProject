@@ -12,6 +12,7 @@ out vec4 vCol;
 out vec3 vWorld;
 out vec3 vN;
 out vec3 vCell;
+out vec2 vFabric;
 void main() {
     vec4 w = uModel * vec4(aPos, 1.0);
     // The reserved marker (65538) keeps wall growth rigid without making its shared mesh translucent.
@@ -70,6 +71,9 @@ void main() {
     // The cofactor matrix is that inverse-transpose times the determinant - no division, so a flattened model cannot
     // produce NaNs - and the determinant's sign puts a mirrored model's normals back the right way round.
     mat3 m = mat3(uModel);
+    vec3 local = aPos * vec3(length(m[0]), length(m[1]), length(m[2]));
+    vec3 an = abs(aNormal);
+    vFabric = an.y > max(an.x,an.z) ? local.xz : (an.x > an.z ? local.zy : local.xy);
     mat3 cof = mat3(cross(m[1], m[2]), cross(m[2], m[0]), cross(m[0], m[1]));
     vN = cof * aNormal * (dot(m[0], cof[0]) < 0.0 ? -1.0 : 1.0);
     gl_Position = uPV * w;

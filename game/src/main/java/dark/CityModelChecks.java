@@ -111,9 +111,12 @@ final class CityModelChecks {
     /** Every part the model's class takes, one per slot. */
     static Map<String, String> kit(Guns.Model m) {
         Map<String, String> mods = new HashMap<>();
-        for (String part : new String[]{"scope", "reddot", "suppressor", "laser"}) {
-            Guns.Part pt = Guns.PARTS.get(part);
-            if (pt != null && Guns.compatible(m, pt) && !mods.containsKey(pt.slot())) mods.put(pt.slot(), part);
+        for (String slot : Guns.slots(m)) {
+            var parts = Guns.parts(m, slot);
+            // the showiest part of each slot: a scope over a dot, a suppressor over a compensator
+            Guns.Part pick = parts.get(0);
+            for (Guns.Part p : parts) if (p.id().equals("scope") || p.id().equals("suppressor") || p.id().equals("long_barrel") || p.id().equals("ext_mag")) pick = p;
+            mods.put(slot, pick.id());
         }
         return mods;
     }

@@ -20,7 +20,7 @@ public final class MarketWitness {
         boolean familiar=account.subject==city.me && (city.relations.partner(witness.id)
                 || city.relations.of(witness.id,city.me)>=.45f);
         boolean discreet=city.market.dealerFor(witness)!=null ||
-                city.roles.record(witness.id,dark.role.Roles.Role.MAFIA)!=null;
+                city.roles.crew(witness.id)!=null;
         if(discreet || familiar && temper!=Social.Temper.OFFICIAL) account.withheld=true;
         witness.lookAt=account.subject;
         witness.lookUntil=g.time+(temper==Social.Temper.TIMID?.65:2);

@@ -29,11 +29,11 @@ public final class RuntimeNavigation {
     private static final int[][] DIR = {{1,0},{-1,0},{0,1},{0,-1}};
     public RuntimeNavigation(Voxels vox) { this.vox=vox; }
     /**
-     * (0.3.9, optimisation: the stutter) every chunk's surfaces, zones and exits built up front, as the world is made: they
+     * every chunk's surfaces, zones and exits built up front, as the world is made: they
      * were built the first time anyone planned a way through a chunk - in a fight, a chase, a search - and that frame paid
      * for it (tens of milliseconds). Later edits rebuild only the chunk they touch.
      */
-    /** (0.4.1) The routing graph built up front about a point (the spawn) - the first routes there no longer build it mid-play. */
+    /** The routing graph built up front about a point (the spawn) - the first routes there no longer build it mid-play. */
     public void warmAround(float cx, float cz, int radius) {
         for (int x = Math.max(0, ((int) cx - radius) / 16 * 16); x < Math.min(vox.sizeX(), (int) cx + radius); x += 16)
             for (int z = Math.max(0, ((int) cz - radius) / 16 * 16); z < Math.min(vox.sizeZ(), (int) cz + radius); z += 16) {
@@ -47,7 +47,7 @@ public final class RuntimeNavigation {
             for (int zone : c.members().keySet()) { exits(zone, false); exits(zone, true); }
         }
     }
-    // (0.4.0) eleven bits each for x and z (the large map is 1,072 a side), nine for y; the top bit marks a handle
+    // eleven bits each for x and z (the large map is 1,072 a side), nine for y; the top bit marks a handle
     public static int key(int x,int y,int z) { return x | z<<11 | y<<22; }
     public static int x(int k) { return k&2047; }
     public static int y(int k) { return (k>>>22)&511; }
@@ -71,9 +71,9 @@ public final class RuntimeNavigation {
         int cx=x>>4,cz=z>>4,id=cx<<16|cz;
         long version=vox.chunkVersion(x,z);Chunk old=chunks.get(id);
         if(old!=null && old.version==version)return old;
-        // (0.3.9, optimisation: the stutter) each column read once into an array and judged from it: every cell used to be
+        // each column read once into an array and judged from it: every cell used to be
         // tested with half a dozen lookups of its own (a chunk's rebuild was the long frames of a fight or a search).
-        // (0.4.0) only up to the column's top, the cells in a primitive table, and leaves never a floor: a tree's crown is
+        // only up to the column's top, the cells in a primitive table, and leaves never a floor: a tree's crown is
         // solid to a body but no ground to walk (the large map's woods split every chunk into dozens of zones on their tops)
         int sy=vox.sizeY();int[] col=new int[sy];boolean[] solidAt=new boolean[sy];
         int[] found=new int[256];int count=0;
@@ -83,7 +83,7 @@ public final class RuntimeNavigation {
                 int lim=Math.min(sy-3,top+2);
                 for(int by=0;by<=Math.min(sy-1,lim+2);by++){int b=vox.block(bx,by,bz);col[by]=b;solidAt[by]=(PHYSICS[b].flags & astratto.bridge.AstrattoNative.BLOCK_SOLID)!=0;}
                 for(int by=1;by<=lim;by++) {
-                    // (0.4.0) no floor on what is seen through: furniture, fences, hedges, a tree's leaves (the engine's own rule)
+                    // no floor on what is seen through: furniture, fences, hedges, a tree's leaves (the engine's own rule)
                     boolean under=solidAt[by-1] && (PHYSICS[col[by-1]].flags & astratto.bridge.AstrattoNative.BLOCK_CUTOUT)==0 || Blocks.ladder(col[by]) || Blocks.ladder(col[by-1]);
                     if(!under)continue;
                     if(passIn(col,solidAt,by) && passIn(col,solidAt,by+1)){
@@ -136,7 +136,7 @@ public final class RuntimeNavigation {
             Map<Integer,List<Integer>> walk=new HashMap<>(),ladder=new HashMap<>();
             for(var area:owner.members.entrySet())for(boolean capability:new boolean[]{false,true}) {
                 Set<Integer> destinations=new TreeSet<>();
-                // (0.3.9) from the chunks' own cells (built once), not every neighbour tested afresh
+                // from the chunks' own cells (built once), not every neighbour tested afresh
                 for(int c:area.getValue())for(int next:neighbours(c,capability,false))
                     if(next>=0 && owner.regions.get(next,-1)!=area.getKey().intValue())destinations.add(next);
                 (capability?ladder:walk).put(area.getKey(),List.copyOf(destinations));
@@ -149,13 +149,13 @@ public final class RuntimeNavigation {
         return Math.abs((x(from)>>4)-(x(to)>>4))+Math.abs((z(from)>>4)-(z(to)>>4));
     }
     /**
-     * (0.4.0, optimisation: the large map) the most zones one corridor search may open before it gives the trip up as out of
+     * the most zones one corridor search may open before it gives the trip up as out of
      * reach: on the test map a search never came near it; across 4,489 chunks an unreachable goal searched (and built) the
      * whole world in one frame - thirteen seconds once, in a fight looking for high ground.
      */
     private static final int CORRIDOR_ZONES = rpg.Tuning.i("nav.corridorZones", 1200), CORRIDOR_MARGIN = rpg.Tuning.i("nav.corridorMargin", 64), CORRIDOR_MIN_MARGIN = rpg.Tuning.i("nav.corridorMinMargin", 20);
     /**
-     * (0.4.4, gamefixes: improved NPC pathfinding) the corridor about a trip's ends, close first; if no way is found that
+     * the corridor about a trip's ends, close first; if no way is found that
      * close, once more with the full margin - the only stair up a palace can stand across its court from both ends of a
      * short trip (the people upstairs could not be reached from below it, though the way was there).
      */
@@ -202,7 +202,7 @@ public final class RuntimeNavigation {
         Door door=doors.get(((long)x<<32)|(z&0xffffffffL));return door==null || permission.test(door);
     }
     private int step(int x,int y,int z,boolean climb,boolean raw) {
-        // (0.4.6) a drop is stepped off at the body's own height: head room there first (the engine's search agrees)
+        // a drop is stepped off at the body's own height: head room there first (the engine's search agrees)
         boolean lean=!solid(x,y,z) && !solid(x,y+1,z);
         for(int dy:new int[]{0,1,-1,-2,-3}) {
             int h=y+dy;
@@ -214,7 +214,7 @@ public final class RuntimeNavigation {
     }
     private static float estimate(int a,int b) { return Math.abs(x(a)-x(b))+Math.abs(z(a)-z(b))+.7f*Math.abs(y(a)-y(b)); }
     /**
-     * (0.4.0, optimisation: the hitches of a crowd planning at once) the work route searches may do in one tick (cells
+     * the work route searches may do in one tick (cells
      * opened, a zone counting as twenty cells): once it is spent, those still wanting a route wait the tick out (they
      * stand a moment) instead of every search landing in the same frame. Counted in work, not time, so a run is the
      * same on any machine. Tuning "nav.routeBudget".
@@ -225,7 +225,7 @@ public final class RuntimeNavigation {
     public boolean mayRoute(long tick) { if (tick != budgetTick) { budgetTick = tick; spentWork = 0; } workAt = work(); return spentWork < ROUTE_BUDGET; }
     /** The search just made charged to this tick. */
     public void spent(long tick) { if (tick != budgetTick) { budgetTick = tick; spentWork = 0; } spentWork += work() - workAt; }
-    /** (0.5.2, diagnosis) The cells a walker reaches from a point, up to a count ({x, y, z} each), by the same steps a route takes. */
+    /** The cells a walker reaches from a point, up to a count ({x, y, z} each), by the same steps a route takes. */
     public java.util.List<int[]> reach(float sx,float sy,float sz,int most){
         java.util.List<int[]> out=new java.util.ArrayList<>();
         int start=key((int)Math.floor(sx),Math.round(sy),(int)Math.floor(sz));
@@ -240,7 +240,7 @@ public final class RuntimeNavigation {
         return route(sx,sy,sz,tx,ty,tz,permission,climb,person,book,now,false);
     }
     /**
-     * (0.4.6) fine: the whole way cell by cell, near or not, its turns and changes of level its legs - for a body whose
+     * fine: the whole way cell by cell, near or not, its turns and changes of level its legs - for a body whose
      * own steering could not find the short way (the trip handed over whole as one leg left it standing).
      */
     public int[] route(float sx,float sy,float sz,float tx,float ty,float tz,Predicate<Door> permission,boolean climb,long person,RouteBook book,double now,boolean fine) {
@@ -256,7 +256,7 @@ public final class RuntimeNavigation {
         Set<Integer> corridor=corridor(start,goal,permission,climb,book,now);if(corridor==null){failures++;return null;}
         // Nearby trips need no extra stopping points beside swinging door leaves.
         // Region connectivity still validates permissions and ladder capability first.
-        // (0.4.6) a near trip to another level (up a terrace, a storey) is not handed over whole: the body's own steering
+        // a near trip to another level (up a terrace, a storey) is not handed over whole: the body's own steering
         // crept round such a climb for minutes; its turns and climbs are legs as a far trip's are
         // (gamefixes: NPCs stood around - the police walked into their own office wall twice on every trip to the lockers
         // round it before the way was planned) handed over whole only where nothing but a door stands in the straight way

@@ -42,11 +42,11 @@ public final class BodyCarry {
     }
     public Result begin(Actor carrier, Interactable focus) {
         Actor dead = target(focus);
-        if (dead != null && !lightEnough(dead)) return Result.no("That body is too heavy to lift.");
-        if (dead == null || dead.alive || dead.carriedBy != 0 || holds.containsKey(carrier.id) || !carrier.alive || carrier.cs.busy()) return Result.no("That body cannot be carried now.");
-        if (Math.hypot(focus.ax() - carrier.x, focus.az() - carrier.z) > 2.2f || !g.vox.sight(carrier.x, carrier.eyeY(), carrier.z, focus.ax(), focus.ay() + 0.1f, focus.az())) return Result.no("Move closer to the body.");
-        if(dead instanceof Animal animal && animal.ragdoll==null && !g.animals.ensurePhysical(animal))return Result.no("Wait for a body to settle before lifting another.");
-        if(dead instanceof Npc npc && !g.ai.ensureCorpsePhysical(npc))return Result.no("That body has already been moved.");
+        if (dead != null && !lightEnough(dead)) return Result.no("Too heavy");
+        if (dead == null || dead.alive || dead.carriedBy != 0 || holds.containsKey(carrier.id) || !carrier.alive || carrier.cs.busy()) return Result.no("Not now");
+        if (Math.hypot(focus.ax() - carrier.x, focus.az() - carrier.z) > 2.2f || !g.vox.sight(carrier.x, carrier.eyeY(), carrier.z, focus.ax(), focus.ay() + 0.1f, focus.az())) return Result.no("Too far");
+        if(dead instanceof Animal animal && animal.ragdoll==null && !g.animals.ensurePhysical(animal))return Result.no("Not yet");
+        if(dead instanceof Npc npc && !g.ai.ensureCorpsePhysical(npc))return Result.no("Already moved");
         boolean waiting=dead instanceof Animal animal && (animal.ragdoll==null || g.lastRigids.body(animal.ragdoll.trunk().body())==null)
                 || dead instanceof Npc npc && g.lastBodies.ragdoll(npc.ragdoll)==null;
         if(waiting) {
@@ -57,7 +57,7 @@ public final class BodyCarry {
         h.yaw = carrier.yaw;
         if (dead instanceof Npc npc) {
             Snapshots.Ragdoll pose = g.lastBodies.ragdoll(npc.ragdoll);
-            if (pose == null) return Result.no("Wait for the body to settle.");
+            if (pose == null) return Result.no("Not yet");
             h.start = pose.p.clone(); h.local = new float[h.start.length];
             h.sx = pose.comX; h.sy = pose.comY; h.sz = pose.comZ;
             // The actual skeleton's long axis becomes the cross-body carry axis; no model-specific dimensions.
@@ -74,7 +74,7 @@ public final class BodyCarry {
             g.game.commands().ragdollControl(npc.ragdoll, CONTROL_KINEMATIC, 2);
         } else if (dead instanceof Animal animal && animal.ragdoll != null) {
             var trunk = g.lastRigids.body(animal.ragdoll.trunk().body());
-            if (trunk == null) return Result.no("Wait for the body to settle.");
+            if (trunk == null) return Result.no("Not yet");
             h.sx = trunk.x; h.sy = trunk.y; h.sz = trunk.z;
             for (var part : animal.ragdoll.pieces) {
                 var body = g.lastRigids.body(part.body());
@@ -85,7 +85,7 @@ public final class BodyCarry {
                 boolean held = part == animal.ragdoll.trunk();
                 g.game.commands().rigidSet(body.handle, (held ? RIGID_KINEMATIC : 0) | RIGID_DEBRIS | RIGID_NO_MOVERS, 0.8f, 0.02f, held ? 0 : 1, 0, 0, 0);
             }
-        } else return Result.no("That body is no longer here.");
+        } else return Result.no("Gone");
         carrier.reachX = focus.ax(); carrier.reachY = focus.ay(); carrier.reachZ = focus.az();
         carrier.carryLowerAt = -99;
         holds.put(carrier.id, h); carrier.carryBody = dead.id; carrier.carrySince = g.time; dead.carriedBy = carrier.id;

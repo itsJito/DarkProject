@@ -110,29 +110,28 @@ public final class Leases {
     }
 
     // ------------------------------------------------------------------ renting
-    /** Rents a unit to the resident: the first cycle paid now (Pocket Cash under the threshold), the key handed over. */
+    /** Rents a unit to the resident: the first cycle paid now, the key handed over. */
     public String rent(Unit u) {
-        if (u.owned(city.me)) return "You own " + u.name + ".";
+        if (u.owned(city.me)) return "Already yours";
         if (u.forSale() && u.residential) return u.name + " is for sale, not to let.";
-        if (u.tenant != 0) return u.tenant == city.me ? "You already rent " + u.name + "." : u.name + " is let to someone else.";
+        if (u.tenant != 0) return u.tenant == city.me ? "Already rented" : "Taken";
         if (!u.residential && city.roles.has(city.me, dark.role.Roles.Role.MERCHANT) == false && !city.roles.offerAccepted(city.me, "merchant_lease"))
-            return "The storefront is leased only with a funded business plan. Ask the landlord about becoming a merchant.";
+            return "Merchants only: ask the landlord";
         var out = city.money.purchase(city.me, landlord, u.rent, (u.residential ? "rent, " : "lease, ") + u.name, city.ledger.newEvent());
         if (!out.ok()) return out.message();
         u.tenant = city.me; u.leasedAt = g.state.minutes; u.due = g.state.minutes + u.cycle; u.warned = false;
         if (u.key != null) g.give(g.player, u.key, 1);
         if (u.locker != null) u.locker.owner = city.me;
-        if (u.residential) city.money.rentedOnce(city.me);
         rentPaid += u.rent;
         g.state.commit("LeaseStarted", city.me, 0, DevCity.CITY, 0, u.name + " $" + u.rent + " per " + (int) Math.round(u.cycle / 1440) + " days");
-        city.notices.post("Rented " + u.name + ". The key is in your pack.");
+        city.notices.post("Rented: " + u.name + ", key in your pack");
         return null;
     }
     /** Pays the next cycle's rent ahead (up to one cycle ahead of the due date). */
     public String pay(Unit u) {
-        if (u.owned(city.me)) return "You own " + u.name + ": there is no rent, only its Bills.";
-        if (u.tenant != city.me) return "You don't rent " + u.name + ".";
-        if (u.due - g.state.minutes > u.cycle) return "Rent is paid up to " + clock(u.due) + " already.";
+        if (u.owned(city.me)) return "No rent: it's yours";
+        if (u.tenant != city.me) return "Not your lease";
+        if (u.due - g.state.minutes > u.cycle) return "Paid until " + clock(u.due);
         var out = city.money.purchase(city.me, landlord, u.rent, "rent, " + u.name, city.ledger.newEvent());
         if (!out.ok()) return out.message();
         u.due += u.cycle; u.warned = false; rentPaid += u.rent;
@@ -158,10 +157,10 @@ public final class Leases {
             for (int i = 0; i < u.locker.contents.size(); i++) { ItemStack s = u.locker.contents.get(i); if (s == null) continue; u.locker.contents.set(i, null); if (!reclaim.contents.add(s)) g.objects.drop(s, reclaim.x, reclaim.y, reclaim.z); }
             reclaim.owner = was; u.locker.owner = 0;
         }
-        if (u.id.equals(safehouse)) { safehouse = null; city.notices.critical("Your safehouse at " + u.name + " is gone: you will wake at the hospital."); }
+        if (u.id.equals(safehouse)) { safehouse = null; city.notices.critical("Safehouse lost: " + u.name); }
         evictions++;
         g.state.commit("LeaseEnded", was, 0, DevCity.CITY, 0, u.name + ": " + why);
-        if (was == city.me) city.notices.critical("Your lease on " + u.name + " has ended (" + why + "). Anything in its locker is held by the landlord for you to reclaim.");
+        if (was == city.me) city.notices.critical("Lease ended: " + u.name + ", " + why + ". The landlord has your things");
     }
     private void removeKeys(ItemDef key) {
         int n = g.player.count(key);
@@ -190,8 +189,8 @@ public final class Leases {
         if (u.owner != 0) return u.owned(city.me) ? "You already own " + u.name + "." : u.name + " has been sold.";
         if (u.tenant != 0 && u.tenant != city.me) return u.name + " is let to someone else.";
         if (!u.residential && !city.roles.has(city.me, dark.role.Roles.Role.MERCHANT) && !city.roles.offerAccepted(city.me, "merchant_lease"))
-            return "The storefront's title goes only to someone with a funded business plan. Ask about becoming a merchant.";
-        if (!city.ledger.has(dark.econ.Money.checking(city.me))) return "A title is paid from Checking. Open an account at the bank first.";
+            return "Merchants only: ask the landlord";
+        if (!city.money.checkingOpen(city.me)) return "Needs a Checking account";
         long have = city.money.checkingOf(city.me);
         if (have < u.price) return "The title to " + u.name + " is $" + u.price + ", paid from Checking (you have $" + have + ").";
         long ev = city.ledger.newEvent();
@@ -200,18 +199,16 @@ public final class Leases {
         u.tenant = city.me; u.due = -1; u.warned = false;   // the owner lives there on title, not on a lease
         if (u.key != null && g.player.count(u.key) == 0) g.give(g.player, u.key, 1);
         if (u.locker != null) u.locker.owner = city.me;
-        if (u.residential) city.money.rentedOnce(city.me);
         city.bills.acquired(u);
         g.state.commit("TitleTransferred", city.me, 0, DevCity.CITY, 0, u.name + " $" + u.price + " from " + landlord);
-        city.notices.post("You own " + u.name + ". Its Bills fall due every " + (int) Math.round(city.bills.cycle / 1440) + " days.", "checkpoint");
+        city.notices.post("Bought: " + u.name + ", bills every " + (int) Math.round(city.bills.cycle / 1440) + " days", "checkpoint");
         return null;
     }
     /** Sells the title back to the landlord at the same fixed price (to Checking); what is in the locker stays the seller's to collect. */
     public String sell(Unit u) {
-        if (!u.owned(city.me)) return "You don't own " + u.name + ".";
+        if (!u.owned(city.me)) return "Not yours";
         if (!city.ledger.has(landlord) || city.ledger.balance(landlord) < u.price) return "The landlord can't afford to buy " + u.name + " back right now.";
-        long room = Math.max(0, city.money.checkingCap(city.me) - city.money.checkingOf(city.me));
-        if (room < u.price) return "Your Checking can't take $" + u.price + " more.";
+        if (!city.money.checkingOpen(city.me)) return "Needs a Checking account";
         if (!city.ledger.transfer(landlord, dark.econ.Money.checking(city.me), u.price, "title sale: " + u.name, city.ledger.newEvent())) return city.ledger.lastRefusal;
         city.bills.transferred(u);   // what was billed stays owed; nothing more is billed to the seller
         u.owner = 0;
@@ -229,14 +226,14 @@ public final class Leases {
             for (int i = 0; i < u.locker.contents.size(); i++) { ItemStack s = u.locker.contents.get(i); if (s == null) continue; u.locker.contents.set(i, null); if (!reclaim.contents.add(s)) g.objects.drop(s, reclaim.x, reclaim.y, reclaim.z); }
             reclaim.owner = was; u.locker.owner = 0;
         }
-        if (u.id.equals(safehouse)) { safehouse = null; city.notices.critical("Your safehouse at " + u.name + " is gone: you will wake at the hospital."); }
+        if (u.id.equals(safehouse)) { safehouse = null; city.notices.critical("Safehouse lost: " + u.name); }
     }
 
     // ------------------------------------------------------------------ roommates
     /** Invites a resident to share a unit: they must be willing (a friend who wants a home); access, not ownership. */
     public String invite(Unit u, rpg.ai.Npc n) {
-        if (u.tenant != city.me) return "You don't live at " + u.name + ".";
-        if (!u.residential) return "Nobody lives in a storefront.";
+        if (u.tenant != city.me) return "Not your home";
+        if (!u.residential) return "Not a home";
         if (u.roommates.contains(n.id)) return n.name + " already lives there.";
         if (!city.relations.willingRoommate(n)) return n.name + " isn't ready to move in with you.";
         u.roommates.add(n.id);
@@ -255,11 +252,11 @@ public final class Leases {
 
     // ------------------------------------------------------------------ safehouse
     public String setSafehouse(Unit u) {
-        if (!u.residential) return "A storefront can't be a safehouse.";
-        if (u.tenant != city.me) return "Only a home you rent or own can be your safehouse (a guest key is not enough).";
+        if (!u.residential) return "Homes only";
+        if (u.tenant != city.me) return "Your own home only";
         Unit here = at(g.player.x, g.player.y, g.player.z);
-        if (here != u) return "You need to be inside " + u.name + " to make it your safehouse.";
-        if (u.spawn == null || !spawnClear(u)) return "The spot to wake in at " + u.name + " is blocked.";
+        if (here != u) return "Go inside first";
+        if (u.spawn == null || !spawnClear(u)) return "Bed's blocked";
         safehouse = u.id;
         g.state.commit("SafehouseSet", city.me, 0, DevCity.CITY, 0, u.name);
         return null;
@@ -283,14 +280,14 @@ public final class Leases {
             new Piece("BOOKCASE", "Bookcase", 160), new Piece("SOFA", "Sofa", 350), new Piece("DESK", "Desk", 140)};
     /** Buys a piece of furniture delivered into the unit (the store sells and delivers it; it stands where there is room). */
     public String furnish(Unit u, Piece p) {
-        if (u.tenant != city.me) return "You can only furnish a home you rent or own.";
+        if (u.tenant != city.me) return "Your own home only";
         if (u.furnished.size() >= 4) return u.name + " has no room for more furniture.";
         float[] spot = freeSpot(u);
-        if (spot == null) return "There's no clear floor in " + u.name + ".";
+        if (spot == null) return "No clear floor";
         var out = city.money.retail(city.me, "biz:store", p.price, p.name + " (delivered)", city.ledger.newEvent());
         if (!out.ok()) return out.message();
         int x = (int) spot[0], z = (int) spot[2], floor = (int) spot[1];
-        Furniture f = new Furniture(g.state.newEntityId(), Furniture.Kind.valueOf(p.kind), x, z, x, z, p.kind.equals("BOOKCASE") ? 2 : 1, 0, city.me, false, floor);
+        Furniture f = new Furniture(g.state.newEntityId(), Furniture.Kind.valueOf(p.kind), x, z, x, z, p.kind.equals("BOOKCASE") ? 2 : 1, dark.world.Placing.facing(g, Furniture.Kind.valueOf(p.kind), x, z, floor, p.kind.equals("BOOKCASE") ? 2 : 1), city.me, false, floor);
         f.name = p.name;
         g.objects.add(f); g.objects.furniture.add(f);
         f.place(g, true);
@@ -366,7 +363,7 @@ public final class Leases {
             for (Object o : (List<Object>) d.getOrDefault("furnished", List.of())) {
                 List<Object> l = (List<Object>) o;
                 int x = ((Number) l.get(2)).intValue(), z = ((Number) l.get(3)).intValue(), floor = ((Number) l.get(4)).intValue();
-                Furniture f = new Furniture(g.state.newEntityId(), Furniture.Kind.valueOf((String) l.get(0)), x, z, x, z, l.get(0).equals("BOOKCASE") ? 2 : 1, 0, u.tenant, false, floor);
+                Furniture f = new Furniture(g.state.newEntityId(), Furniture.Kind.valueOf((String) l.get(0)), x, z, x, z, l.get(0).equals("BOOKCASE") ? 2 : 1, dark.world.Placing.facing(g, Furniture.Kind.valueOf((String) l.get(0)), x, z, floor, l.get(0).equals("BOOKCASE") ? 2 : 1), u.tenant, false, floor);
                 f.name = (String) l.get(1);
                 g.objects.add(f); g.objects.furniture.add(f); f.place(g, true); u.furnished.add(f);
             }

@@ -110,6 +110,26 @@ public final class NativeRenderer implements AutoCloseable {
         }
     }
 
+    public static final int TERRAIN = 0, ROCK = 1, WATER = 2, TEXTURED = 3;
+
+    /** An indexed world surface. Components are XYZ, normal, and four material values per vertex.
+     * Both buffers are direct, native order, and copied from their current position. */
+    public int surface(int kind, java.nio.FloatBuffer vertices, java.nio.IntBuffer indices) {
+        live();
+        if (!vertices.isDirect() || !indices.isDirect() || vertices.order() != ByteOrder.nativeOrder()
+                || indices.order() != ByteOrder.nativeOrder() || vertices.remaining() % 10 != 0 || indices.remaining() % 3 != 0)
+            throw new IllegalArgumentException("indexed surface buffers");
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            ByteBuffer d = stack.calloc(32).order(ByteOrder.nativeOrder());
+            d.putInt(0, 32).putInt(4, kind).putInt(8, vertices.remaining() / 10).putInt(12, indices.remaining())
+                    .putLong(16, MemoryUtil.memAddress(vertices)).putLong(24, MemoryUtil.memAddress(indices));
+            java.nio.IntBuffer out = stack.callocInt(1);
+            if (!ok(AstrattoNative.renderSurface(handle, MemoryUtil.memAddress(d), MemoryUtil.memAddress(out))))
+                throw new IllegalArgumentException(lastError);
+            return out.get(0);
+        }
+    }
+
     /** A model mesh: count vertices of 10 floats (position, colour with alpha, normal), three a triangle. Copied. Returns its id, or 0. */
     public int mesh(float[] vertices, int count) {
         live();

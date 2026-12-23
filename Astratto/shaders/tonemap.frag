@@ -51,7 +51,12 @@ void main() {
     // the preset's saturation and contrast, about mid-grey (in display space, where they read as the eye expects)
     float gl = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col = mix(vec3(gl), col, uSaturation);
-    col = clamp((col - 0.5) * uContrast + 0.5, 0.0, 1.0);
+    // Preserve texture in dark wool and the rolloff in bright windows. A linear
+    // contrast boost otherwise clips every channel below the same threshold.
+    vec3 mid = col - 0.5;
+    vec3 shoulder = max(vec3(0.0), 1.0 - 4.0 * mid * mid);
+    col = clamp(col + mid * (uContrast - 1.0) *
+                (uContrast > 1.0 ? shoulder : vec3(1.0)), 0.0, 1.0);
     col = pow(col, vec3(1.0 / 2.2));
     vec2 q = vUV - 0.5;
     float vig = dot(q, q);

@@ -42,6 +42,12 @@ public class Actor {
     public boolean charging;
     /** (0.3.1) Contextual carriage, eased 0..1 by the game: cowering from a blow close by; a hand over the brow in rain. */
     public float cower, rainCover;
+    /** Hands raised open beside the head (a gun on them), and both hands over the face (crying): eased 0..1 toward
+     *  whatever the game last asked for, until the given time. */
+    public float handsUp, sob;
+    /** On a call: the phone held to the ear rather than up in front of the face to be looked at. */
+    public boolean phoneEar;
+    public double handsUpUntil = -99, sobUntil = -99;
     /** (0.5.1) Bowed by a loss (rpg.ai.Grief), eased 0..1: the head down, the shoulders forward, the step slower. */
     public float grief;
     /** (DarkProject) How this person carries themselves on foot (set by the game for their kind of work). */
@@ -83,11 +89,15 @@ public class Actor {
     public boolean ladderLatch;
     /** (0.3.0) A wielded torch: whether it burns, and when it was last being lit (the lighting takes TORCH_LIGHTING seconds). */
     public boolean torchLit;
+    /** A gun with a weapon light carried out and switched on: the night watch's light now, not a fucking torch. */
+    public boolean beamOut;
     /** (0.3.0) The mount this body rides (its id; 0 when on foot). */
     public long riding;
     /** (0.3.0) A reaction on the face (Faces.Mood ordinal, -1 none) until when, since when, and what it turns into after. */
     public int emote = -1, emoteNext = -1;
     public double emoteUntil, emoteSince, emoteNextFor;
+    /** What the face is doing right now, on its way to what it feels (Faces), and when it was last looked at. */
+    public transient float[] face; public transient double faceAt = -99;
     /** In the saddle: the mount's speed (m/s) and its stride's phase, for the rider's lean and rise with the gait. */
     public float rideSpeed, rideGait;
     /** (0.3.6) In the saddle: where the stirrups hang, in the figure's own pixels (x out to each side, y up, z forward negative). */
@@ -171,7 +181,11 @@ public class Actor {
      * a weapon and a shield (or two weapons) are taken one hand after the other - drawing, the off hand's first and the
      * weapon as it comes round; putting away, the weapon first - so a pair takes half as long again as one thing.
      */
-    public float sheatheTime() { return SHEATHE_TIME * (paired() ? 1.5f : 1f); }
+    public float sheatheTime() { return SHEATHE_TIME * (swapping() ? 1.7f : paired() ? 1.5f : 1f); }
+    /** One thing going away and another coming out in the same movement: the old one for the first half, the new one after. */
+    public transient ItemStack swapGun;
+    public transient double swapAt = -999;
+    public boolean swapping() { return swapGun != null && swapAt == sheatheAt && !sheathed; }
     /** A thing in each hand to take out or put away, one after the other (a bow's two hands work it as one). */
     public boolean paired() {
         ItemDef m = main(), o = off();
@@ -192,6 +206,8 @@ public class Actor {
     }
     /** Whether a hand holds its thing now: drawn, or still on its way to or from its place on the body. */
     public boolean inHand(double time, int hand) {
+        // still on its way up off the floor
+        if (hand == 0 && lifting(time) && eq.get(ItemDef.Slot.MAIN) == lifting.stack) return false;
         float s = (float) ((time - sheatheAt) / sheatheTime());
         if (s >= 1) return !sheathed;
         if (s < 0) return sheathed;
@@ -215,6 +231,7 @@ public class Actor {
      * was. The figure's free hand reaches there and comes back while the rest of the body carries on.
      */
     public enum Reach {
+        PET(.24f,.63f,.85f), SCOLD(.16f,.42f,.62f),
         PICKUP(0.22f, 0.32f, 0.60f), HANDLE(0.12f, 0.32f, 0.54f),
         DRAWER_PULL(0.16f, 0.34f, 0.57f), DRAWER_PUSH(0.14f, 0.30f, 0.50f),
         CASH(0.13f, 0.21f, 0.46f), KEYPAD(0.18f, 0.43f, 0.62f), SWITCH(0.19f, 0.28f, 0.49f);
@@ -225,10 +242,67 @@ public class Actor {
             this.end = end;
         }
     }
+    /** Hands busy with something that stays put: how far the body goes in to it. */
+    public enum Use {
+        DOORS(.06f), SINGLE(.08f), SHELF(.16f), RUMMAGE(.24f), LEAN(.2f), TYPE(.1f), WASH(.26f), CURL(0), PRESS(.06f), DIAL(.12f), CARD(.06f), COUNT(0);
+        public final float lean;
+        Use(float lean) { this.lean = lean; }
+        public boolean bothHands() { return this == DOORS || this == RUMMAGE || this == LEAN || this == TYPE || this == WASH || this == COUNT; }
+    }
+    public transient Use use;
+    public transient double useAt = -99, useTill = -99;
+    public transient float useX, useY, useZ;
+    public void use(double now, Use how, float seconds, float x, float y, float z) { use = how; useAt = now; useTill = now + seconds; useX = x; useY = y; useZ = z; }
+    /** Hands off: they come back over the next moment rather than vanish. */
+    public void letGo(double now) { if (use != null && useTill > now + .3) useTill = now + .3; }
+    /** How much of the pose is on, 0..1. */
+    public float using(double now) {
+        if (use == null || now < useAt || now >= useTill) return 0;
+        float in = (float) Math.min(1, (now - useAt) / .22), out = (float) Math.min(1, (useTill - now) / .3), k = Math.min(in, out);
+        return k * k * (3 - 2 * k);
+    }
+    /** Getting through a door that isn't yours: how long the whole thing takes, and when it lands (s). */
+    public enum Entry {
+        KNOCK(1.45f, .26f), RAM(2.2f, 1.16f), SHOT(1.7f, .95f), CHARGE(2.3f, 1.75f);
+        public final float end, contact;
+        Entry(float end, float contact) { this.end = end; this.contact = contact; }
+    }
+    public transient Entry entry;
+    public transient double entryAt = -99;
+    /** Where on the door, and where the ram's nose was last drawn. */
+    public transient float entryX, entryY, entryZ;
+    public final transient float[] ramNose = new float[3];
+    /** The one with the ram on his back, till when. */
+    public transient double ramUntil = -99;
+    public void enter(double now, Entry how, float x, float y, float z) { entry = how; entryAt = now; entryX = x; entryY = y; entryZ = z; }
+    /** Seconds into it, or -1. */
+    public float entryT(double now) { float t = (float) (now - entryAt); return entry == null || t < 0 || t >= entry.end ? -1 : t; }
+    public boolean entering(double now) { return entryT(now) >= 0; }
+    /** A hand on the shoulder of whoever's in front in the stack: how far there, and where. */
+    public transient float brace, braceX, braceY, braceZ;
     /** Temporary presentation of the lot received during a cash handover. */
     public transient rpg.item.ItemStack receivedLot;
     public double grabAt = -99;
     public float grabX, grabY, grabZ;
+    /** What the hand is picking up right now: lying where it was till the fingers close on it, then in the hand. Visual only. */
+    public transient rpg.objects.GroundItem lifting;
+    /** Reaches for a thing on the ground and takes it. Whoever calls this has already decided where it ends up. */
+    public void lift(double now, rpg.objects.GroundItem item) {
+        if (lifting == item && lifting(now)) return;   // already bent over it
+        grab(now, item.x, item.y, item.z);
+        lifting = item;
+        item.liftedUntil = now + Reach.PICKUP.contact;
+    }
+    /** Puts what was in the hand away: it's seen going, instead of blinking out. */
+    public void stow(double now, ItemStack was) {
+        stowingGun = was; sheathed = true; sheatheAt = now; cs.aim = 0; cs.draw = 0;
+    }
+    /** What's equipped now comes out as the old one goes away. */
+    public void swapTo(double now, ItemStack was) {
+        swapGun = was; swapAt = sheatheAt = now; sheathed = false; stowingGun = null; cs.aim = 0; cs.draw = 0;
+    }
+    /** Still bent over it: the hand hasn't come back up yet. */
+    public boolean lifting(double now) { return lifting != null && reachKind == Reach.PICKUP && now - grabAt < Reach.PICKUP.end; }
     /** Live leaf transform for a moving door handle. Visual only. */
     public float[] handlePose;
     public float handleOffset;
@@ -298,11 +372,31 @@ public class Actor {
     public transient dark.life.DrugAction drugAction;
     public transient dark.life.Intoxication intoxication;
     public transient dark.life.Smoking smoking;
-    public transient float phoneUp; public transient int phoneShell = 0x202020;
+    public transient float phoneUp; public transient int phoneShell = 0x202020; public transient boolean phoneFlip;
+    /** Holding the phone up at something worth filming (the onlookers): the scenarios leave the arm be. */
+    public transient boolean filming;
     /** A firearm reload under way for the rig: when it began, how long it runs (0: none) and a shell's beat for shell-by-shell loading. */
     public transient double gunReloadStart; public transient float gunReloadTime, gunReloadBeat;
+    /** When this actor last fired a gun: the rig kicks the muzzle off it and works the pump, bolt or lever after. */
+    public transient double gunShotAt = -99;
+    /** Where the end of the barrel was when they were last drawn, and which way it pointed. Only good for a frame or two. */
+    public transient final float[] muzzle = new float[6];
+    public transient double muzzleAt = -99;
+    /** A hand signal: which, and when it went up. The free hand does it, so nobody shoots till it's back on the gun. */
+    public static final int SIGN_HALT = 0, SIGN_GO = 1, SIGN_POINT = 2;
+    public static final float SIGN_TIME = 1.15f;
+    public transient int signKind; public transient double signAt = -99;
+    public void sign(int kind, double now) { if (now - signAt > SIGN_TIME + .4) { signKind = kind; signAt = now; } }
+    public boolean signing(double now) { return now >= signAt && now - signAt < SIGN_TIME; }
     /** A gun being let go (0..1, the selector's drop). */
     public transient float gunDrop;
+    // Presentation only. The inventory move and threat state change immediately.
+    public transient ItemStack stowingGun;
+    public ItemStack stowing(double now) {
+        if (swapping()) return alive && now >= sheatheAt && now - sheatheAt < sheatheTime() * .5f ? swapGun : null;
+        return alive && sheathed && main() == null && now >= sheatheAt && now - sheatheAt < SHEATHE_TIME * .55
+                ? stowingGun : null;
+    }
     /** How far through its reload (0..1) a firearm is at a time; -1 none. */
     public float gunReloadU(double time) { if (gunReloadTime <= 0) return -1; float u = (float) ((time - gunReloadStart) / gunReloadTime); return u < 0 || u > 1 ? -1 : u; }
     /** Dummies take hits and never die. */

@@ -53,8 +53,8 @@ public final class AiSystem {
         policy = g.game.reserve(KIND_POLICY);
         List<CommandBuffer.Action> acts = new ArrayList<>();
         acts.add(new CommandBuffer.Action(A_IDLE, ACT_IDLE).base(1).consider(IN_FACT0 + A_IDLE, CURVE_LINEAR, 0, 1, 1));
-        acts.add(new CommandBuffer.Action(A_WANDER, ACT_WANDER).base(1).range(6).speed(g.cfg.walkSpeed * 0.8f).consider(IN_FACT0 + A_WANDER, CURVE_LINEAR, 0, 1, 1));
-        acts.add(new CommandBuffer.Action(A_GOTO, ACT_MOVE_TO_GOAL).base(1).speed(g.cfg.walkSpeed).consider(IN_FACT0 + A_GOTO, CURVE_LINEAR, 0, 1, 1));
+        acts.add(new CommandBuffer.Action(A_WANDER, ACT_WANDER).base(1).range(6).speed(g.cfg.npcWalk * 0.8f).consider(IN_FACT0 + A_WANDER, CURVE_LINEAR, 0, 1, 1));
+        acts.add(new CommandBuffer.Action(A_GOTO, ACT_MOVE_TO_GOAL).base(1).speed(g.cfg.npcWalk).consider(IN_FACT0 + A_GOTO, CURVE_LINEAR, 0, 1, 1));
         acts.add(new CommandBuffer.Action(A_RUN, ACT_MOVE_TO_GOAL).base(1).speed(g.cfg.jogSpeed).consider(IN_FACT0 + A_RUN, CURVE_LINEAR, 0, 1, 1));
         acts.add(new CommandBuffer.Action(A_APPROACH, ACT_APPROACH).base(1).range(1.6f).speed(4.2f).consider(IN_FACT0 + A_APPROACH, CURVE_LINEAR, 0, 1, 1));
         acts.add(new CommandBuffer.Action(A_FLEE, ACT_FLEE).base(1).range(16).speed(6.2f).consider(IN_FACT0 + A_FLEE, CURVE_LINEAR, 0, 1, 1));
@@ -67,7 +67,7 @@ public final class AiSystem {
         for (CommandBuffer.Action a : acts) if (a.id >= 0 && a.id < ACTIONS) actionPace[a.id] = a.speed;
         // the residents come from the city's own census (dark.ai.Residents)
         dark.ai.Residents.roster(g, this);
-        for (Npc n : g.npcs) { n.meetGear(); n.restore(); n.social = (n.id % 7) / 10f; n.hunger = (n.id % 5) / 10f; spawnBody(n); }
+        for (Npc n : g.npcs) { n.meetGear(); n.restore(); n.social = (n.id % 7) / 10f; n.hunger = Math.floorMod(n.id * 37, 100) / 200f; spawnBody(n); }
     }
 
     /** (0.4.6) How far apart (m) no two people begin the world, and the farthest (cells) one is moved to keep it. */
@@ -100,9 +100,9 @@ public final class AiSystem {
     /** The group a role dresses with. */
     public static Appearance.Group group(Npc.Role role) {
         return switch (role) {
-            case GUARD, LAWMAN -> Appearance.Group.WATCH;
+            case GUARD, OFFICER -> Appearance.Group.WATCH;
             case MUGGER, THUG, THIEF, FENCE, CONTACT -> Appearance.Group.OUTLAW;
-            case WORKER, FARMER, FISHERMAN, CRAFTSMAN, CARTER, HUNTER -> Appearance.Group.LABOURER;
+            case WORKER, FARMER, FISHERMAN, TRADESPERSON, DRIVER, HUNTER -> Appearance.Group.LABOURER;
             case MERCHANT, CIVIC -> Appearance.Group.MERCHANT;
             default -> Appearance.Group.TOWNSFOLK;
         };
@@ -250,6 +250,9 @@ public final class AiSystem {
      * everything they carried - pack, worn, lodged in them, on their corpse - leaves the item ledger with them.
      */
     public void discard(Npc n) {
+        // gone mid-fall: stop waiting for them to get up, or they do, grab their gun off the floor and take it to nowhere
+        if (g.reactions != null) g.reactions.cancel(n);
+        if (n.ragdoll != 0) { g.game.commands().release(n.ragdoll); n.ragdoll = 0; }
         java.util.function.Consumer<ItemStack> out = new java.util.function.Consumer<>() {
             @Override public void accept(ItemStack s) {
                 if (s == null || s.def.natural) return;
@@ -296,6 +299,8 @@ public final class AiSystem {
         return Math.min(1, cap / pace);
     }
 
+    /** Everybody stops where they are. */
+    public void holdAll() { for (Npc n : g.npcs) if (n.alive) desire(n, A_HOLD); }
     public void desire(Npc n, int action) {
         if (n.agent == 0) return;
         n.sprinting = action == A_SPRINT;
@@ -381,7 +386,25 @@ public final class AiSystem {
     public int offstageSteps() { return offstageSim.steps; }
     private Offstage offstageSim;
 
+    /** Gunfight chatter read off what's happening (FightTalk), shared with the tactics that call flanks and cover. */
+    private FightTalk fightTalk;
+    FightTalk fightTalk() { if (fightTalk == null) fightTalk = new FightTalk(g); return fightTalk; }
+    /** The player's switched themself off (invisible): whoever was on to them isn't, and doesn't remember why. */
+    private void lose() {
+        long me = g.player.id;
+        for (Npc n : g.npcs) {
+            n.aware.remove(me);
+            if (n.fightTarget == me) { n.fightTarget = 0; n.cs.cancel(); n.nextThink = 0; }
+            if (n.hunt != null && n.hunt.target == me) { n.hunt = null; n.nextThink = 0; }
+            if (n.provokedBy == me) { n.provokedBy = 0; n.provokedUntil = -1; }
+            if (n.lookAt == me) { n.lookAt = 0; n.lookUntil = -1; }
+            if (n.fearOf == me) { n.fearOf = 0; n.nextThink = 0; }
+            n.hostileToPlayer = false;
+        }
+    }
     public void update(float dt) {
+        if (g.notarget()) lose();
+        fightTalk().update();
         brain.seating.chairs(dt);   // (0.4.7) chairs drawn out and pushed in
         if (offstageSim == null) offstageSim = new Offstage(g, this);
         offstageSim.update();
@@ -414,7 +437,7 @@ public final class AiSystem {
             float legs = g.gore == null ? 1 : Math.max(0.35f, g.gore.legs(n));
             // (0.3.6, gamefixes: the society only worked near the player) a resident far off is thought for less often, but
             // walks at its own pace: its agent used to be slowed to half, so every errand away from the player took twice as long
-            g.game.commands().agentRate(n.agent, n.cs.frozenT > 0 || n.cs.heldT > 0 ? 0.001f : n.actionRate() * (n.cs.slowT > 0 ? 0.6f : 1) * legs * waterPace(n) * (1 - 0.18f * n.grief) * (1 + 0.15f * n.rainCover));   // (0.5.1) a quicker step out in the rain
+            g.game.commands().agentRate(n.agent, n.cs.frozenT > 0 || n.cs.heldT > 0 ? 0.001f : n.actionRate() * n.pace * (n.cs.slowT > 0 ? 0.6f : 1) * legs * waterPace(n) * (1 - 0.18f * n.grief) * (1 + 0.15f * n.rainCover));   // (0.5.1) a quicker step out in the rain
             stealth.update(n, step);
             if (g.traversal.update(n, step)) continue;
             if (n.reacting) { if (n.seated) { n.seated = false; n.seatX = Float.NaN; } continue; }           // off balance in Sydney's hands: no thinking, no walking, until back on their feet
@@ -423,7 +446,7 @@ public final class AiSystem {
             Actor elevated = n.goal == Brain.Goal.FIGHT ? g.actor(n.fightTarget) : null;
             if (elevated != null && elevated.y > n.y + 0.75f && g.traversal.begin(n, (float) Math.atan2(-(elevated.x - n.x), -(elevated.z - n.z))) && g.traversal.update(n, step)) continue;
             g.game.commands().agentFact(n.agent,15,Brain.canUseLadders(n)?1:-1);
-            brain.act(n, step);
+            if (g.city == null || !g.city.windows.act(n)) brain.act(n, step);
             if (SLOW_PROBE && System.nanoTime() - slowAt > 100_000_000L) System.out.printf("[slow mind] %s %s goal %s (%s) %.0f ms%n", n.name, n.role, n.goal, n.lastOutcome, (System.nanoTime() - slowAt) / 1e6);
             n.diary.note(g.state.minutes, n.lastOutcome);
             if (n.stuck && (n.goal == Brain.Goal.FIGHT || n.goal == Brain.Goal.FLEE || n.goal == Brain.Goal.RETURN) && n.hasGoalPos) {
@@ -487,7 +510,7 @@ public final class AiSystem {
                 }
             }
         }
-        if (!committed && speed > 0.8f && n.goal != Brain.Goal.FIGHT) n.wantYaw = Float.NaN;
+        if (!committed && speed > 0.8f && n.goal != Brain.Goal.FIGHT && !n.entering(g.time)) n.wantYaw = Float.NaN;
         // standing with nothing to face, the body keeps its heading - unless its agent holds it facing something
         float target = committed && n.goal != Brain.Goal.FIGHT ? n.cs.busy() || Float.isNaN(n.wantYaw) ? n.yaw : n.wantYaw
                 : !Float.isNaN(n.wantYaw) ? n.wantYaw : speed > 0.4f ? (float) Math.atan2(-n.svx, -n.svz) : n.nativeAction.startsWith("hold") && heedsTarget(n) ? n.agentYaw : n.yaw;
@@ -496,7 +519,7 @@ public final class AiSystem {
         float rate = n.goal == Brain.Goal.FIGHT ? 9f : speed > 3f ? 4.5f : 6.5f;
         n.turnToward(target, rate, dt);
         Actor focus = n.fightTarget != 0 ? g.actor(n.fightTarget) : null;
-        if (focus == null && n.distTo(g.player) < 4.5f && g.player.alive && Math.abs(Actor.wrap((float) Math.atan2(-(g.player.x - n.x), -(g.player.z - n.z)) - n.yaw)) < 1.4f) focus = g.player;
+        if (focus == null && !g.notarget() && n.distTo(g.player) < 4.5f && g.player.alive && Math.abs(Actor.wrap((float) Math.atan2(-(g.player.x - n.x), -(g.player.z - n.z)) - n.yaw)) < 1.4f) focus = g.player;
         float look = focus != null ? (float) Math.atan2(-(focus.x - n.x), -(focus.z - n.z)) : n.yaw;
         n.aimYaw = n.yaw + Math.max(-1.1f, Math.min(1.1f, Actor.wrap(look - n.yaw)));
     }
@@ -520,6 +543,10 @@ public final class AiSystem {
         float since = (float) (g.time - n.startleAt);
         if (since < STARTLE_FOR && n.goal != Brain.Goal.FIGHT) cower = Math.max(cower, n.startleK * (1 - since / STARTLE_FOR));
         n.cower += (Math.min(1, cower) - n.cower) * Math.min(1, dt * (cower > n.cower ? 12 : 3));
+        // hands up under a gun go up fast and come down slow; the hands over a crying face the same
+        float up = g.time < n.handsUpUntil ? 1 : 0, sob = g.time < n.sobUntil ? 1 : 0;
+        n.handsUp += (up - n.handsUp) * Math.min(1, dt * (up > n.handsUp ? 9 : 2.5f));
+        n.sob += (sob - n.sob) * Math.min(1, dt * (sob > n.sob ? 5 : 2.5f));
         var w = g.timeSystem.weather;
         boolean rain = w.rain > 0.35f && n.goal != Brain.Goal.FIGHT && n.goal != Brain.Goal.FLEE && n.main() == null
                 && g.vox.skyLight((int) Math.floor(n.x), (int) Math.floor(n.eyeY() + 1), (int) Math.floor(n.z)) > 0.6f && Math.hypot(n.vx, n.vz) > 0.4f;
@@ -621,8 +648,10 @@ public final class AiSystem {
                     if(n.posePts==null || n.posePts.length!=rd.p.length)n.posePts=new float[rd.p.length];
                     System.arraycopy(rd.p,0,n.posePts,0,rd.p.length); n.poseAt=g.time;
                     n.x = rd.comX; n.z = rd.comZ;
+                    if (offshore(n.x,n.z)) afloat(n);
                     float low = rd.p[1]; for (int k = 1; k < RD_PARTICLES; k++) low = Math.min(low, rd.p[k * 3 + 1]);
                     n.y = Math.max(0, low - 0.1f);
+                    n.poseX=n.x; n.poseY=n.y; n.poseZ=n.z; n.poseYaw=n.yaw;
                     if (n.corpse != 0 && g.objects.get(n.corpse) instanceof rpg.objects.Corpse c) { c.x = rd.comX; c.z = rd.comZ; c.y = n.y + 0.2f; }
                     // the dead stay dead (gamefixes): a body of the dead that Sydney reports as anything but dying or done -
                     // standing, stepping, getting up - is told again, at once, that it is dead
@@ -698,7 +727,9 @@ public final class AiSystem {
         if (n.goal == Brain.Goal.SOCIALIZE && n.socialPartner != 0) { n.unreachable.put(n.socialPartner, g.time + 150); n.socialPartner = 0; }
         var blocked=new Memory("BLOCKED",0,0,Places.jurisdiction(n.gx,n.gz),g.state.minutes,1,"personal",0,0,"the route is obstructed");blocked.navKnown=true;blocked.navX=n.gx;blocked.navY=n.goalY;blocked.navZ=n.gz;n.remember(blocked,24);
         g.state.commit("NpcStuck", n.id, 0, Places.jurisdiction(n.x, n.z), 0, n.goal + String.format(" to (%.1f, %.1f)", n.gx, n.gz));
-        for(Npc neighbour:g.npcs)if(neighbour!=n && neighbour.alive && neighbour.loaded && neighbour.distTo(n)<4 && g.vox.sight(n.x,n.eyeY(),n.z,neighbour.x,neighbour.eyeY(),neighbour.z)){
+        // directions are for people out for a walk, not somebody working a call or being shot at
+        boolean busy = n.goal == Brain.Goal.DUTY || n.goal == Brain.Goal.SEARCH || n.goal == Brain.Goal.FIGHT || n.goal == Brain.Goal.FLEE || n.hunt != null;
+        if (!busy) for(Npc neighbour:g.npcs)if(neighbour!=n && neighbour.alive && neighbour.loaded && neighbour.fightTarget==0 && neighbour.distTo(n)<4 && g.vox.sight(n.x,n.eyeY(),n.z,neighbour.x,neighbour.eyeY(),neighbour.z)){
             say(n,"Is there another way through?");int learned=share(neighbour,n);
             reply(neighbour,learned>0?"I'll tell you the way I know.":"I don't know another way through.");break;
         }
@@ -813,6 +844,20 @@ public final class AiSystem {
         boolean dark = Stealth.daylight(g.state.hourOfDay()) < TORCH_DARK;
         boolean open = g.vox.skyLight((int) Math.floor(n.x), (int) Math.floor(n.eyeY() + 0.5f), (int) Math.floor(n.z)) > 0.5f;
         boolean fight = n.goal == Brain.Goal.FIGHT || n.fightTarget != 0 || g.time - n.armsUsedAt < 12;
+        // An officer with a weapon light uses that, rain or no rain: gun out, muzzle low, light on. Torches are for the
+        // medieval cosplay crowd, not a city cop.
+        rpg.item.ItemStack lit = lightGun(n);
+        if (lit != null) {
+            if (holding) { n.torchLit = false; ItemStack t = n.eq.get(ItemDef.Slot.MAIN); if (t != null && n.canStore(t)) { n.eq.set(ItemDef.Slot.MAIN, null); n.store(t); } n.torchFor = null; }
+            boolean beam = rounds && dark && !fight && !g.law.inCustody(n);
+            if (beam && !n.beamOut) {
+                if (g.time < n.torchNext) return;
+                n.torchNext = g.time + 4;
+                if (n.eq.get(ItemDef.Slot.MAIN) != lit && g.items.equipFirst(n, lit.def, ItemDef.Slot.MAIN, g.state.newRequestId()).status() != rpg.interact.Result.Status.COMMITTED) return;
+                n.sheathed = false; n.beamOut = true;
+            } else if (!beam && n.beamOut) { n.beamOut = false; if (!fight) n.sheathed = true; }
+            return;
+        }
         boolean want = rounds && dark && open && !fight && !g.combat.downpourOver(n);   // (a downpour: no torch will stay lit)
         if (want && !holding) {
             if (g.time < n.torchNext) return;
@@ -841,16 +886,26 @@ public final class AiSystem {
             if (t != null && n.canStore(t)) { n.eq.set(ItemDef.Slot.MAIN, null); n.store(t); }
         }
     }
+    /** The gun this body carries (in hand or packed) with a weapon light fitted, the one in hand first. */
+    static ItemStack lightGun(Npc n) {
+        ItemStack h = n.eq.get(ItemDef.Slot.MAIN);
+        if (h != null && dark.item.Guns.hasLight(h)) return h;
+        for (var grid : n.grids()) for (ItemStack st : grid.stacks()) if (dark.item.Guns.hasLight(st)) return st;
+        return null;
+    }
     static final float TORCH_DARK = rpg.Tuning.f("ai.torchDark", 0.25f);
     static final boolean NIGHT_TORCH = rpg.Tuning.b("ai.nightTorch", !"0".equals(System.getenv("RPG_NIGHT_TORCH")));
 
     private void keepArms(Npc n) {
         if (n.main() == Items.TORCH) return;   // (0.5.1) the night watch's torch is carried lit, not sheathed (nightTorch)
+        if (n.beamOut) return;                 // nor a gun carried for its light
+        if (g.city != null && g.city.breaches.handsFull(n)) return;   // he's got a ram in them
         if (!n.sheathable() || n.reacting || n.cs.phase != Actor.Combat.Phase.IDLE || g.time - n.sheatheAt < n.sheatheTime() * 2) return;
         rpg.item.ItemDef m = n.main();
         boolean want = n.goal == Brain.Goal.FIGHT || n.fightTarget != 0 || n.hunt != null && n.combatant() || g.time - n.armsUsedAt < 12
-                || n.watch() && (n.goal == Brain.Goal.WATCH || n.goal == Brain.Goal.WARN)
-                || n.goal == Brain.Goal.WORK && m != null && m.toolSkill != null;
+                || n.watch() && (n.goal == Brain.Goal.WATCH || n.goal == Brain.Goal.WARN || g.city != null && g.city.raids.armed(n))
+                || n.goal == Brain.Goal.WORK && m != null && m.toolSkill != null
+                || g.city != null && (g.city.raids.standing(n) || g.city.compounds.onEdge(n));
         // (0.5.0, gamefixes: companions follow the player's lead) a companion's weapon goes out when the leader's does and
         // away when the leader's is put away - a moment after, each in their own time, not all on the same beat
         if (n.companionOf != 0 && g.actor(n.companionOf) instanceof Actor lead && lead.alive) {
@@ -885,7 +940,7 @@ public final class AiSystem {
     public static final double CHASE_OFF_TIME = 14;
 
     /**
-     * (0.3.6, gamefixes: guards and lawmen should chase people off outside their territory before returning to it)
+     * (0.3.6, gamefixes: guards and officers should chase people off outside their territory before returning to it)
      * whether this one may go on after someone where they are: anywhere in its own ground; past its border only as a
      * chase-off - so far beyond where it crossed after them and so long, no more - then it calls after them and goes back.
      * One driven out is not chased again until they come back in. Outlaws keep to the wilds as before.
@@ -910,10 +965,51 @@ public final class AiSystem {
 
     /** (DarkProject) A suspect who has given up to the police: the officers take them in rather than fight (or flee) them. */
     boolean gaveUp(Actor a) { return g.city != null && g.city.apprehension != null && g.city.apprehension.surrendered(a.id); }
+    /** The nearest of the foe's own crew who's still on their feet, armed and in sight (the fight goes on with them). */
+    private Npc crewmateInView(Npc n, Actor foe) {
+        if (!(foe instanceof Npc f)) return null;
+        Npc best = null;
+        for (Npc o : g.npcs) {
+            if (o == f || o == n || !o.alive || !o.loaded || o.distTo(n) > 40 || g.law.inCustody(o) || g.city != null && g.city.recovery.isDowned(o)) continue;
+            if (!Squads.crew(f, o) || Squads.crew(n, o) || !dark.item.CityItems.firearm(o.main()) && !(o.inv.stacks().stream().anyMatch(st -> dark.item.CityItems.firearm(st.def)))) continue;
+            // the police need him to have done something. Knowing the wrong people with a gun in his pocket isn't it
+            if ((n.watch() || n.soldier) && o.fightTarget == 0 && g.time - o.gunShotAt > 15) continue;
+            if (!canSee(n, o)) continue;
+            if (best == null || n.distTo(o) < n.distTo(best)) best = o;
+        }
+        return best;
+    }
+    /**
+     * A partner's in a gunfight close by: nobody stands there with their thumb up their ass. They take the shooter if
+     * they can see him, or run to where the partner has him. Not while walking a prisoner, treating or in a standoff.
+     */
+    private Actor backUp(Npc n) {
+        if (!n.combatant() || n.hp < n.maxHp() * 0.35f || g.city == null) return null;
+        if (n.duty != null) switch (n.duty.kind) { case ESCORT, TREAT, STANDOFF, RECOVER_BODY -> { return null; } default -> { } }
+        for (Npc o : g.npcs) {
+            if (o == n || !o.alive || !o.loaded || o.fightTarget == 0 || o.distTo(n) > 35) continue;
+            if (g.time - o.gunShotAt > 4 && g.time - o.cs.lastHurt > 4) continue;
+            Actor foe = g.actor(o.fightTarget);
+            if (foe == null || foe == n || !foe.alive || !dark.item.CityItems.firearm(foe.main()) || !Squads.crew(n, o) || !Squads.inTouch(g, n, o)) continue;
+            if (g.law.inCustody(foe) || gaveUp(foe) || g.law.shielded(foe) || alliedWatch(n, foe) || foe instanceof Npc f && (Squads.crew(n, f) || g.city.recovery.isDowned(f))) continue;
+            if (canSee(n, foe)) return foe;
+            Npc other = crewmateInView(n, foe);   // can't see that one, but his mate's stood right there
+            if (other != null) return other;
+            if (n.hunt != null && n.hunt.backup) continue;   // already on the way, eyes open
+            float[] at = lastKnown(o, foe);
+            if (at == null) continue;
+            Hunt h = new Hunt(foe.id, "backing up " + o.name, at[0], at[1], g.time, n.watch() ? 55 : 30);
+            h.y = foe.y; h.joined = h.backup = true;
+            n.hunt = h; n.nextThink = 0;
+            fightTalk().backing(n, o);
+            return null;
+        }
+        return null;
+    }
     public Actor threatFor(Npc n) {
         if (n.companionOf != 0) return brain.companions.foe(n);
 
-        boolean law = n.role == Npc.Role.GUARD || n.role == Npc.Role.LAWMAN;
+        boolean law = n.role == Npc.Role.GUARD || n.role == Npc.Role.OFFICER;
         // nobody knows where a foe is unless their senses say so: in sight (or out of it for a heartbeat, behind a post)
         // it is still the fight; lost for longer, all that is left is where they were last placed - a search (Hunt)
         // charmed (Charm Person): no lifted hand against the player while it lasts
@@ -931,7 +1027,14 @@ public final class AiSystem {
             boolean stood = unwelcome || g.law.shielded(t) || law && t != null && !n.provokedBy(t.id, g.time) && (g.law.settled(t.id, n.goalSince) && g.law.bounty(t.id, n.homeJurisdiction) <= 0 && !(n.cs.lastAttacker == t.id && !g.law.settled(t.id, n.cs.lastHurt)));
             if (t != null && t.alive && (n.distTo(t) < 30 || placed(n, t)) && !(t == g.player && t.hp <= 0) && !stood) {
                 if (placed(n, t)) return t;
+                // a gunfight is with a crew, not one face: their mate in plain view is the fight now, not a search
+                Npc alt = n.combatant() ? crewmateInView(n, t) : null;
+                if (alt != null) { n.fightTarget = alt.id; return alt; }
                 lose(n, t, "lost sight of " + t.name);
+            } else if (t != null && !stood && n.combatant()) {
+                // theirs went down: the next of that crew who's still up and in sight
+                Npc alt = crewmateInView(n, t);
+                if (alt != null) { n.fightTarget = alt.id; return alt; }
             }
             n.fightTarget = 0;
         }
@@ -964,16 +1067,18 @@ public final class AiSystem {
             Actor t = g.actor(n.hunt.target);
             if (t != null && t.alive && !g.law.inCustody(t) && ZonePolicy.routineAllowed(n, t.x, t.z) && !(law && (g.law.settled(t.id, n.hunt.startedAt) && g.law.bounty(t.id, n.homeJurisdiction) <= 0)) && canSee(n, t)) { callOut(n, t); return t; }
         }
+        Actor theirs = backUp(n);
+        if (theirs != null) { n.fightTarget = theirs.id; return theirs; }
         // (0.3.0) an outlaw does not start a fight under the police's eyes: with a guard in sight near it or its mark, it bides its time
         boolean lawWatching = crook(n) && (lawInSight(n, n.x, n.z, 20) != null || lawInSight(n, p.x, p.z, 16) != null);
         if (n.hostileToPlayer && !lawWatching && !g.law.inCustody(p) && ZonePolicy.routineAllowed(n, p.x, p.z) && p.alive && n.distTo(p) < n.aggroRange && canSee(n, p)) return p;
         // a dangerous animal close by: guards deal with it, everyone else gets away from it
         if (g.animals != null) for (rpg.animal.Animal an : g.animals.all())
             if (an.alive && an.loaded && an.threatens(n) && n.distTo(an) < (n.combatant() ? 14 : 8) && canSee(n, an) && !letBe(n, an)) return an;
-        if (n.role == Npc.Role.GUARD || n.role == Npc.Role.LAWMAN) {
+        if (n.role == Npc.Role.GUARD || n.role == Npc.Role.OFFICER) {
             for (Actor a : g.actors()) {
                 if (a == n || !a.alive || a.dummy || alliedWatch(n,a)) continue;
-                // the police goes after bounties above the pursuit line (or anyone who came to them); lawmen leave their
+                // the police goes after bounties above the pursuit line (or anyone who came to them); officers leave their
                 // post for it, and in a lockdown everyone watches further
                 float range = g.law.lockdown(n.homeJurisdiction) ? 34 : 24;
                 if ((g.law.pursued(a.id, n.homeJurisdiction) || a == p && g.law.fineDue(n, a)) && ZonePolicy.routineAllowed(n, a.x, a.z) && !g.law.inCustody(a) && n.distTo(a) < range && canSee(n, a)) return a;
@@ -982,7 +1087,7 @@ public final class AiSystem {
         if (!n.combatant()) {
             for (Npc o : g.npcs) if (o != n && o.alive && o.loaded && o.goal == Brain.Goal.FIGHT && o.hostileToPlayer && n.distTo(o) < 8 && canSee(n, o)) return o;
             Memory m = n.crimeKnown(p.id);
-            if (n.role == Npc.Role.VILLAGER && m != null && !m.settled && m.witnessed() && n.distTo(p) < 2.5f && p.alive) return p;
+            if (n.role == Npc.Role.CITIZEN && m != null && !m.settled && m.witnessed() && n.distTo(p) < 2.5f && p.alive) return p;
         }
         return null;
     }
@@ -1025,8 +1130,8 @@ public final class AiSystem {
      * combatant does; anyone else is only glad they are gone). Guards of the same force close by join the search.
      */
     public void lose(Npc n, Actor t, String why) {
-        if (!n.combatant() && n.role != Npc.Role.LAWMAN || t == n) return;
-        if (n.hunt != null && n.hunt.target == t.id) return;
+        if (!n.combatant() && n.role != Npc.Role.OFFICER || t == n) return;
+        if (n.hunt != null && n.hunt.target == t.id || g.law.inCustody(n)) return;   // nobody goes looking for anybody in cuffs
         Stealth.Aware w = stealth.of(n, t);
         float x = w != null ? w.x : t.x, z = w != null ? w.z : t.z;
         if (w == null) {
@@ -1045,7 +1150,7 @@ public final class AiSystem {
         say(n, n.hostileToPlayer ? "Where'd you go?" : n.role == Npc.Role.GUARD ? "Lost them - spread out!" : "Where did they go?");
         g.state.commit("SearchStarted", n.id, t.id, Places.jurisdiction(x, z), 0, String.format("%s; last known at (%.1f, %.1f)", why, x, z));
         // the force searches together: guards close by who are free take up the same search
-        if (n.role == Npc.Role.GUARD || n.role == Npc.Role.LAWMAN) for (Npc o : g.npcs) {
+        if (n.role == Npc.Role.GUARD || n.role == Npc.Role.OFFICER) for (Npc o : g.npcs) {
             if (o == n || o == t || !o.alive || !o.loaded || o.hunt != null || o.goal == Brain.Goal.FIGHT) continue;
             if (!o.watch() || !o.homeJurisdiction.equals(n.homeJurisdiction) || o.distTo(n) > 35) continue;
             Hunt j = new Hunt(t.id, n.name + " lost " + t.name, x, z, g.time, 55);
@@ -1079,8 +1184,9 @@ public final class AiSystem {
     void keepHunt(Npc n) {
         Hunt h = n.hunt;
         if (h == null) return;
+        if (g.law.inCustody(n)) { n.hunt = null; return; }
         Actor t = h.target != 0 ? g.actor(h.target) : null;
-        boolean law = n.role == Npc.Role.GUARD || n.role == Npc.Role.LAWMAN;
+        boolean law = n.role == Npc.Role.GUARD || n.role == Npc.Role.OFFICER;
         if (h.target != 0 && (t == null || !t.alive || law && t == g.player && g.law.bounty(t.id, n.homeJurisdiction) <= 0 && g.law.settled(t.id, h.startedAt)
                 || law && g.law.inCustody(t))) { n.hunt = null; return; }
         if (t != null) {
@@ -1093,7 +1199,7 @@ public final class AiSystem {
             n.hunt = null;
             if (leash) giveUp(n, h.target);
             n.vigilantUntil = g.time + 90;
-            say(n, leash ? "Not worth it." : h.target == 0 ? "Whoever did this is long gone." : n.role == Npc.Role.GUARD ? "Lost them. Keep your eyes open." : "Must have got away.");
+            say(n, leash ? "Not worth it." : h.target == 0 ? new String[]{"Whoever did this is long gone.", "Nothing. They've had it on their toes.", "Nobody here. I'm calling it.", "That's every corner. They're gone.", "Trail's cold. Back to it."}[(int) Math.floorMod(n.id + (long) (g.time / 15), 5L)] : n.role == Npc.Role.GUARD ? "Lost them. Keep your eyes open." : "Must have got away.");
             g.state.commit("SearchAbandoned", n.id, h.target, Places.jurisdiction(n.x, n.z), 0, String.format("after %.0fs, %d spots checked%s", g.time - h.startedAt, h.checked, leash ? " (too far)" : ""));
         }
     }
@@ -1131,11 +1237,12 @@ public final class AiSystem {
         if (k9(a) && b instanceof Npc m && (watch(m) || m.soldier) || k9(b) && a instanceof Npc n && (watch(n) || n.soldier)) return true;   // cops don't fight their own dog
         // soldiers and cops are on the same bloody side. one stray police round and the army used to turn its rifles on them
         if (a instanceof Npc n && b instanceof Npc m && (n.soldier || m.soldier) && (n.soldier || watch(n)) && (m.soldier || watch(m))) return true;
-        return a instanceof Npc n && b instanceof Npc m && watch(n) && watch(m) && n.homeJurisdiction.equals(m.homeJurisdiction);
+        // any badge counts, whatever department. a stray round between town and city cops used to end in a fucking duel
+        return a instanceof Npc n && b instanceof Npc m && watch(n) && watch(m);
     }
     /** A police working dog. */
     public static boolean k9(Actor a) { return a instanceof rpg.animal.Animal d && d.working && d.puppet; }
-    private static boolean watch(Npc n) { return n.role == Npc.Role.GUARD || n.role == Npc.Role.LAWMAN; }
+    private static boolean watch(Npc n) { return n.role == Npc.Role.GUARD || n.role == Npc.Role.OFFICER; }
 
     /** Whether a may strike v though they share a team (an NPC fighting its chosen opponent). */
     /**
@@ -1182,7 +1289,7 @@ public final class AiSystem {
         // only roughly where it came from: along the line of the shot, short of its true source
         float x = n.x + (attacker.x - n.x) * 0.55f, z = n.z + (attacker.z - n.z) * 0.55f;
         n.wantYaw = (float) Math.atan2(-(attacker.x - n.x), -(attacker.z - n.z));
-        if (n.combatant() || n.role == Npc.Role.LAWMAN) {
+        if (n.combatant() || n.role == Npc.Role.OFFICER) {
             if (n.hunt == null || n.hunt.target != 0) {
                 Hunt h = new Hunt(0, "struck by someone unseen", x, z, g.time, n.watch() ? 55 : 22);
                 h.y = n.y;
@@ -1192,7 +1299,7 @@ public final class AiSystem {
             say(n, "Who's there? Show yourself!");
         } else {
             n.fearX = x; n.fearZ = z; n.fearSeenAt = g.time;
-            say(n, "Someone's shooting! Help!");
+            say(n, g.city.life.motives.hurtBySomething(n));
         }
     }
 
@@ -1204,15 +1311,15 @@ public final class AiSystem {
     }
 
     /**
-     * (0.3.9, gamefixes: people outside the towns should flee into them to report crimes) the lawman to take word of a
+     * (0.3.9, gamefixes: people outside the towns should flee into them to report crimes) the officer to take word of a
      * crime to: the place's own; outside the city limits (no police of their own), the nearest one's.
      */
     public Npc lawmanTo(String jurisdiction, Actor from) {
-        Npc own = lawmanFor(jurisdiction);
+        Npc own = officerFor(jurisdiction);
         if (own != null) return own;
         Npc best = null; float bd = Float.MAX_VALUE;
         for (String town : new String[]{dark.world.DevCity.CITY, dark.world.DevCity.TOWN}) {
-            Npc l = lawmanFor(town);
+            Npc l = officerFor(town);
             if (l == null) continue;
             float d = from.distTo(l);
             if (d < bd) { bd = d; best = l; }
@@ -1220,19 +1327,19 @@ public final class AiSystem {
         return best;
     }
 
-    public Npc lawmanFor(String jurisdiction) {
+    public Npc officerFor(String jurisdiction) {
         long id = dark.world.DevCity.CITY.equals(jurisdiction) ? Ids.SERGEANT : dark.world.DevCity.TOWN.equals(jurisdiction) ? Ids.OFFICER : -1;
         Actor a = g.actor(id);
         return a instanceof Npc n && n.alive ? n : null;
     }
 
-    /** The nearest guard (or lawman) of this place free to be told something - however far, if it is their own town; or null. */
+    /** The nearest guard (or officer) of this place free to be told something - however far, if it is their own town; or null. */
     public Npc guardFor(Npc n) {
         Npc best = null;
         float bd = 160;
         String jur = Places.jurisdiction(n.x, n.z);
         for (Npc o : g.npcs) {
-            if (o == n || !o.alive || !o.loaded || !(o.role == Npc.Role.GUARD || o.role == Npc.Role.LAWMAN) || o.goal == Brain.Goal.FIGHT) continue;
+            if (o == n || !o.alive || !o.loaded || !(o.role == Npc.Role.GUARD || o.role == Npc.Role.OFFICER) || o.goal == Brain.Goal.FIGHT) continue;
             if (!o.homeJurisdiction.equals(jur) && !o.homeJurisdiction.equals(n.homeJurisdiction)) continue;
             float d = n.distTo(o);
             if (d < bd) { bd = d; best = o; }
@@ -1266,12 +1373,43 @@ public final class AiSystem {
 
     public String smallTalk(Npc n, Npc p) { return g.dialogue.smallTalk(n, p); }
 
+    private final java.util.ArrayDeque<Object[]> heard = new java.util.ArrayDeque<>();
+    /** One of these nobody nearby has just come out with, or null when they've all been done to death. */
+    public String fresh(Npc n, String... lines) {
+        while (!heard.isEmpty() && g.time - (double) heard.peek()[1] > 25) heard.poll();
+        int from = (int) Math.floorMod(n.id * 31 + (long) (g.time / 7), (long) lines.length);
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[(from + i) % lines.length];
+            boolean stale = false;
+            for (Object[] h : heard) if (line.equals(h[0]) && Math.hypot((float) h[2] - n.x, (float) h[3] - n.z) < 18) { stale = true; break; }
+            if (!stale) { heard.add(new Object[]{line, g.time, n.x, n.z}); return line; }
+        }
+        return null;
+    }
     public void say(Npc n, String text) {
+        text = dark.ai.GangTalk.say(g, n, text);
+        if (text != null && echoes(n, text)) return;
         // (0.3.0) the face goes with the words: a shout is a start; a question, a thought
         if (text != null && n.goal != Brain.Goal.FIGHT) {
             if (text.endsWith("!")) rpg.render.Faces.react(g, n, rpg.render.Faces.Mood.SURPRISED, 0.6);
             else if (text.endsWith("?")) rpg.render.Faces.react(g, n, rpg.render.Faces.Mood.THINKING, 1.2);
-        } String was = n.speech; n.speak(text,g.time,3.5,false); if (text != null && !text.equals(was) && text.equals(n.speech)) n.voice = voice(n, text); }
+        } String was = n.speech; n.speak(text,g.time,3.5,false); if (text != null && !text.equals(was) && text.equals(n.speech)) n.voice = voice(n, text);
+        if (text != null && !text.equals(was) && text.equals(n.speech)) { aired.put(text, new Aired(n.id, g.time, n.x, n.z)); if (aired.size() > 160) aired.values().removeIf(a -> g.time - a.at() > 90); }
+    }
+
+    private record Aired(long who, double at, float x, float z) {}
+    private final java.util.Map<String, Aired> aired = new java.util.HashMap<>();
+    /**
+     * Somebody within earshot just said exactly that. A street of people taking turns at one line sounds like a stuck
+     * record, so the second one keeps quiet. Whoever the player's talking to always gets to answer.
+     */
+    private boolean echoes(Npc n, String text) {
+        Aired a = aired.get(text);
+        if (a == null || a.at() > g.time || n == g.city.klasp.social.talkingTo()) return false;
+        boolean job = n.combatant() || n.role == Npc.Role.MEDIC;
+        if (a.who() == n.id) return !job && g.time - a.at() < 75;
+        return g.time - a.at() < (job ? 12 : 75) && Math.hypot(a.x() - n.x, a.z() - n.z) < 30;
+    }
 
     /**
      * (0.3.1) How a line comes out, from the words and the speaker's moment: an exclamation, an alarm or a line in
@@ -1295,7 +1433,7 @@ public final class AiSystem {
     }
 
     /** An answer to something said nearby: shown a beat later, so the two lines read as a conversation. */
-    public void reply(Npc n, String text) { n.speak(text,g.time,4.5,true); if (text != null && text.equals(n.speech)) n.voice = voice(n, text); }
+    public void reply(Npc n, String text) { text = dark.ai.GangTalk.say(g, n, text); n.speak(text,g.time,4.5,true); if (text != null && text.equals(n.speech)) n.voice = voice(n, text); }
 
     /** Word of mouth (the rumor system). */
     public final Rumors rumors;
@@ -1308,10 +1446,12 @@ public final class AiSystem {
      */
     public float bravery(Npc n) {
         float base = switch (n.role) {
-            case GUARD -> 0.9f; case LAWMAN -> 0.85f; case MUGGER, THUG -> 0.95f; case WORKER, FARMER, CRAFTSMAN -> 0.6f;
-            case CARTER -> 0.55f; case THIEF -> 0.5f; case FENCE -> 0.45f; case VILLAGER, BEGGAR, HEALER, HUNTER, FISHERMAN -> 0.4f; case CONTACT -> 0.3f; case MERCHANT, CIVIC -> 0.3f;
+            case GUARD -> 0.9f; case OFFICER -> 0.85f; case MUGGER, THUG -> 0.95f; case WORKER, FARMER, TRADESPERSON -> 0.6f;
+            case DRIVER -> 0.55f; case THIEF -> 0.5f; case FENCE -> 0.45f; case CITIZEN, VAGRANT, MEDIC, HUNTER, FISHERMAN -> 0.4f; case CONTACT -> 0.3f; case MERCHANT, CIVIC -> 0.3f;
         };
-        return Math.max(0, Math.min(1, base + ((n.id * 2654435761L >>> 20) % 21 - 10) / 100f));
+        // the job sets what they've seen before; the temperament sets the nerve they bring to it. Half each
+        float nerve = n.watch() || n.soldier ? dark.social.Temperament.Bravery.TRAINED.factor : dark.social.Temperament.of(n).bravery.factor;
+        return Math.max(0, Math.min(1, 0.5f * (base + nerve) + ((n.id * 2654435761L >>> 20) % 21 - 10) / 100f));
     }
 
     /** How good a moment it is for the thief: someone nearby who could see would spoil it. */
@@ -1539,9 +1679,17 @@ public final class AiSystem {
         for (ItemDef.Slot s : ItemDef.Slot.values()) { var st = n.eq.get(s); if (st != null) worn += st.def.weight * (s == ItemDef.Slot.AMMO ? 0.1f : 1); }
         return Math.max(0, 1.32f - 0.055f * worn);
     }
-    public void afloat(Npc n) { if (n.ragdoll != 0) g.game.commands().ragdollBuoyancy(n.ragdoll, buoyancy(n), 2.4f); }
+    private boolean offshore(float x,float z) {
+        return g.fluids != null && g.fluids.ocean((int)Math.floor(x),(int)Math.floor(z));
+    }
+    public void afloat(Npc n) { if (n.ragdoll != 0) afloat(n,n.ragdoll,n.x,n.z); }
+    public void afloat(Actor actor,long handle,float x,float z) {
+        if (offshore(x,z)) g.game.commands().ragdollBuoyancy(handle,buoyancy(actor),2.4f,g.fluids.seaSurface(x,z));
+        else g.game.commands().ragdollBuoyancy(handle,buoyancy(actor),2.4f);
+    }
 
-    public void onKilled(Npc n, Actor killer) {
+    public void onKilled(Npc n, Actor killer) { onKilled(n, killer, null); }
+    public void onKilled(Npc n, Actor killer, rpg.combat.CombatSystem.Pellet pellet) {
         n.diedAt = g.time; n.reactSince=g.time;
         n.goal = Brain.Goal.IDLE;
         n.fightTarget = 0;
@@ -1557,7 +1705,8 @@ public final class AiSystem {
         }
         afloat(n);
         if (g.gore != null) g.gore.limbsToBody(n);
-        g.game.commands().ragdollHit(n.ragdoll, RD_NECK, dx / l, 0.2f, dz / l, 120, 30);
+        if (pellet != null) pellet.apply(g, n, n.ragdoll);
+        else g.game.commands().ragdollHit(n.ragdoll, RD_NECK, dx / l, 0.2f, dz / l, 120, 30);
         despawnBody(n);
         // what they carried stays on the body, to be searched (worn things stay worn: the search mirrors them); an outlaw's
         // is anyone's, anyone else's is still theirs. What will not fit lies beside the body

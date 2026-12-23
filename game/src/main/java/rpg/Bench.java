@@ -9,7 +9,6 @@ import java.util.List;
 import rpg.render.Gfx;
 import rpg.ui.Hud;
 import rpg.ui.Ui2D;
-import rpg.world.Places;
 
 /**
  * The frame-time benchmark ({@code ./gradlew bench}): the test map as it is played - the same tick, the same drawing, the
@@ -31,7 +30,7 @@ final class Bench {
     /** A stop: where the player stands and looks, the hour, whether they sprint forward through it. */
     record Stop(String name, float hour, float x, float z, float tx, float tz, boolean run) {}
 
-    /** (DarkProject) DevCity's tour: the square with its people, downtown, a shop inside, a lamp-lit night street, a sprint down an avenue. */
+    /** DevCity's tour: the square with its people, downtown, a shop inside, a lamp-lit night street, a sprint down an avenue. */
     private static Stop[] devcityTour() {
         var plaza = dark.world.DevCity.place("plaza");
         float[] store = dark.world.DevCity.place("store").point("aisle");
@@ -152,7 +151,7 @@ final class Bench {
             if (gcCount() > gcBefore) System.out.printf("  %d gc in the stop%n", gcCount() - gcBefore);
             report(s.name + (g.cfg.fixedScale() > 0 ? "" : String.format(" [scale %.2f, aiming %d fps, %d scale changes so far]", gfx.renderScaleNow(), g.cfg.targetFps, gfx.scaleChanges)), rows);
             if (Rpg.PROF) { System.out.println("  sim by system (whole stop):"); g.profile().lines().limit(8).forEach(l -> System.out.println("    " + l)); }
-            // (0.4.7) the scene's own stretches, a frame's mean (ms): where the drawing's Java time goes
+            // the scene's own stretches, a frame's mean (ms): where the drawing's Java time goes
             if (Rpg.PROF) {
                 StringBuilder b = new StringBuilder("  scene by stretch:");
                 for (int k = 0; k < SCENE_SECTS.length; k++) b.append(String.format(" %s %.2f", SCENE_SECTS[k], (gfx.sectNs[k] - sect0[k]) / 1e6 / frames));
@@ -168,7 +167,7 @@ final class Bench {
     }
 
     private astratto.bridge.Snapshots.Stats nsLast;
-    /** (0.4.7) The names of Gfx.scene's profiled stretches, in its order. */
+    /** The names of Gfx.scene's profiled stretches, in its order. */
     private static final String[] SCENE_SECTS = {"lights", "smoke+fx", "sea", "foliage", "farms+shops", "fences+animals", "player+people", "dummies", "objects", "gore", "debris+particles"};
 
     /** The floor a body stands on at a place. */

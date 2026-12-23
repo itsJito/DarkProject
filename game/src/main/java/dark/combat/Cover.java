@@ -63,7 +63,8 @@ public final class Cover {
     /** The camera's turn still to come after swinging round a corner (radians). */
     private float camTurn;
     /** How long a push against an end swings the body round onto the next face (s). */
-    public static final float SWING = 0.3f;
+    public static final float SWING = .22f;
+    private float cameraLean;
 
     public Cover(Rpg g, City city) { this.g = g; this.city = city; }
 
@@ -74,7 +75,7 @@ public final class Cover {
         if (interrupted(p) || !p.grounded || g.ui != null && g.ui.paused()) return;
         float[] alongOut = new float[1];
         Spot s = find(p, g.controller.camYaw, alongOut);
-        if (s == null) { city.notices.post("No cover in reach"); return; }
+        if (s == null) { city.notices.refuse("No cover"); return; }
         float ex = s.lineX() + s.tx() * alongOut[0], ez = s.lineZ() + s.tz() * alongOut[0];
         if (Math.hypot(ex - p.x, ez - p.z) < 0.35f) enter(s);
         else { approach = s; approachAlong = alongOut[0]; approachT = 0; lastD = Float.MAX_VALUE; }
@@ -82,6 +83,7 @@ public final class Cover {
 
     private void enter(Spot s) {
         approach = null; spot = s; leanSide = 0;
+        pushedEndSince=Double.NaN;
         // A held sprint took the player here. Only a new sprint should take them out.
         sprintAtEntry = g.controller.in.sprint;
         along = (g.player.x - s.lineX()) * s.tx() + (g.player.z - s.lineZ()) * s.tz();
@@ -97,6 +99,8 @@ public final class Cover {
 
     public void cancel(String why) {
         approach = null;
+        cameraLean=camTurn=0;
+        pushedEndSince=Double.NaN;
         leave(why);
     }
 
@@ -195,7 +199,9 @@ public final class Cover {
             float wx0 = -s * in.forward + c * in.strafe, wz0 = -c * in.forward - s * in.strafe;
             float gx = approach.lineX() + approach.tx() * approachAlong, gz = approach.lineZ() + approach.tz() * approachAlong;
             float ddx = gx - p.x, ddz = gz - p.z, d = (float) Math.hypot(ddx, ddz);
-            boolean refused = Math.hypot(wx0, wz0) > 0.5 && (wx0 * ddx + wz0 * ddz) < 0;
+            // Crossing the target by a few centimetres while sprinting is arrival.
+            // Only cancel for input deliberately directed away from the remaining approach.
+            boolean refused = d >= .3f && (wx0 * ddx + wz0 * ddz) < -.5f * d;
             if (refused || approachT > APPROACH_TIME || !g.vox.solid(approach.cx(), approach.y(), approach.cz())
                     || !stance((int)Math.floor(gx), approach.y(), (int)Math.floor(gz))) {
                 cancel("approach interrupted");
@@ -246,7 +252,8 @@ public final class Cover {
         }
         // drift back onto the cover line if knocked off it
         float off = (p.x - spot.lineX()) * spot.nx() + (p.z - spot.lineZ()) * spot.nz();
-        float back = Math.max(-1, Math.min(1, -off * 3));
+        // Let the capsule rest inside a narrow band instead of shuffling against the wall.
+        float back=Math.abs(off)<.025f?0:Math.clamp(-off*3.8f,-1f,1f);
         mx += spot.nx() * back; mz += spot.nz() * back;
         in.forward = -s * mx - c * mz;
         in.strafe = c * mx - s * mz;
@@ -279,7 +286,9 @@ public final class Cover {
     public float spread() { return spot != null && blind ? 4f : 1f; }
 
     /** The camera's sideways shift (metres, + camera right) so it looks round the corner being leaned past. */
-    public float lean() {
+    public float lean() { return cameraLean; }
+
+    private float desiredLean() {
         if (spot == null || leanSide == 0) return 0;
         float yaw = g.controller.camYaw;
         float rx = (float) Math.cos(yaw), rz = (float) -Math.sin(yaw);
@@ -290,6 +299,9 @@ public final class Cover {
     }
 
     public void update(float dt) {
+        float goal=desiredLean();
+        cameraLean+=(goal-cameraLean)*(1-(float)Math.exp(-17*dt));
+        if(Math.abs(cameraLean-goal)<.002f) cameraLean=goal;
         if (approach != null) approachT += dt;
         if (camTurn != 0 && g.controller != null) {
             float step = Math.abs(camTurn) < 0.01f ? camTurn : camTurn * Math.min(1, dt * 9);

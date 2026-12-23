@@ -53,7 +53,7 @@ public final class Profile {
         history.add(new Event(reason, d, g.state.minutes, detail));
         if (history.size() > 60) history.remove(0);
         g.state.commit("ConductEvent", city.me, 0, dark.world.DevCity.CITY, 0, reason + String.format(" %+.0f", d) + " (" + detail + ")");
-        if (!before.equals(tier())) city.notices.post("Your Social Profile is now " + tier() + ".");
+        if (!before.equals(tier())) city.notices.post("Reputation: " + tier());
     }
 
     /** A crime of the player's (from the law, witnessed or not): weighed if against an innocent; violence counted toward a rampage. */

@@ -11,7 +11,7 @@ uniform sampler2DArrayShadow uShadow;
 uniform sampler2DArray uShadowRaw;      // 2.4: the same maps, as depths (no comparison)
 uniform vec4 uCascadeDepth;             // 2.4: each cascade's depth range (m)
 uniform float uFrame;
-uniform mat4 uInvPV;
+uniform mat4 uInvPV, uPV;
 uniform mat4 uShadowVP[4];
 uniform vec4 uSplits, uCascadeTexel;
 uniform int uCascades, uTileSize, uShadowedLights, uUseAO, uUseSSR;
@@ -26,6 +26,32 @@ uniform vec3 uAmbCube[6];
 uniform sampler2D uExposure;
 
 vec3 worldPos(vec2 uv, float d) { vec4 c = uInvPV * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return c.xyz / c.w; }
+
+// Optional contact term for local key lights. Trace only the first 18 cm, where
+// voxel and capsule shadows cannot resolve fingers, cuffs or small props.
+float contactVisibility(vec3 P, vec3 N, vec3 L, float dist, float z) {
+    float range = min(0.18, dist * 0.8);
+    float fade = 1.0 - smoothstep(5.0, 9.0, z);
+    if (fade <= 0.0 || range < 0.008 || dot(N,L) <= 0.0) return 1.0;
+    vec4 start = uPV * vec4(P + N * 0.0025, 1.0);
+    vec4 ray = uPV * vec4(L * range, 0.0);
+    float shadow = 0.0;
+    for (int i = 1; i <= 10; i++) {
+        float t = float(i) / 10.0;
+        t *= t;
+        vec4 h = start + t * ray;
+        if (h.w <= 0.0) break;
+        vec2 uv = h.xy / h.w * 0.5 + 0.5;
+        vec2 edge = min(uv, 1.0 - uv);
+        if (min(edge.x,edge.y) <= 0.0) break;
+        float d = textureLod(uDepth, uv, 0.0).r;
+        float gap = dot(P + N*0.0025 + L*(range*t) - worldPos(uv,d), uCamFwd);
+        // Reject distant foreground silhouettes and fade out at image boundaries.
+        float hit = smoothstep(0.0015,0.006,gap) * (1.0 - smoothstep(0.035,0.07,gap));
+        shadow = max(shadow, hit * (1.0 - t) * smoothstep(0.0,0.025,min(edge.x,edge.y)));
+    }
+    return 1.0 - 0.64 * fade * shadow;
+}
 
 // 2.4: soft shadows that harden toward contact (percentage-closer soft shadows). The blockers are found first (a ring of
 // taps round the point, read as plain depths): how far they are from what they shade sets the penumbra - a post's
@@ -258,6 +284,7 @@ void main() {
         if (bodyLights < 2u && uBodyCount > 0 && dist < 10.0 && att > 1e-3) {
             att *= bodyVisibility(P + N * 0.05, l.posR.xyz); bodyLights++;
         }
+        if ((lf & 8) != 0 && flag == 0) att *= contactVisibility(P, N, L, dist, viewZ);
         col += shade(albedo, f0, rough, metal, N, V, L, l.col.rgb * att);
     }
 

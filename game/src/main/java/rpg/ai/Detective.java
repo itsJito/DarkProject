@@ -4,7 +4,7 @@ import rpg.Rpg;
 import rpg.law.Homicide;
 
 /**
- * (0.3.9, gamefixes: homicide investigations) A guard working a murder case (rpg.law.Homicide), the way it is walked: out
+ * A guard working a murder case (rpg.law.Homicide), the way it is walked: out
  * to where the body was found; down on one knee over it for a while, reading it; then from door to door among those who
  * live or stand near, asking each what they saw - the question put, a pause, the answer given aloud; and at the end, the
  * judgement said where the officer stands. Anything more pressing (a fight, a fire, a thief in the act) comes first, and
@@ -58,9 +58,16 @@ final class Detective {
                 w.wantYaw = (float) Math.atan2(-(n.x - w.x), -(n.z - w.z));
                 if (c.stageAt < 0) {
                     c.stageAt = g.time;
-                    g.ai.say(n, w.asleep() ? "Sorry to wake you - police. " + victim + " was killed last night. Did you hear anything?" : "A word, " + w.name + ". " + victim + " was killed near here. What did you see?");
+                    g.ai.say(n, w.asleep() ? "Sorry to wake you. Police. Somebody was killed near here. Did you hear anything?"
+                            : switch (c.asked.size() % 4) {
+                                case 0 -> "Excuse me. Police. " + victim + " was killed near here. Did you see anything?";
+                                case 1 -> "Got a minute? We're asking everybody about " + victim + ".";
+                                case 2 -> "Were you around here earlier? Anybody arguing, anybody running?";
+                                default -> "Did you know " + victim + "? Anyone have a problem with them?";
+                            });
                 } else if (g.time - c.stageAt >= ANSWER_AFTER) {
                     g.ai.say(w, g.law.homicide.ask(c, w));
+                    if (c.aside != null) { g.ai.say(n, c.aside); c.aside = null; }
                     c.askingSince = -1; c.stageAt = -1;
                 }
             }

@@ -95,10 +95,10 @@ final class Panels {
                     int sev = p.injuries.severity(p);
                     row(ui, "Injuries", sev == 0 ? "None" : sev <= 2 ? "Minor" : sev <= 5 ? "Wounded" : "Severe", x, ry, sev == 0 ? Style.TEXT : Style.BAD); ry += 36;
                     title(ui, "Money", x, ry); ry += 28;
-                    row(ui, "Pocket Cash", money(c.money.pocketOf(c.me)), x, ry, Style.CASH); ry += 24;
-                    row(ui, "Checking", money(c.money.checkingOf(c.me)), x, ry, Style.CHECKING); ry += 24;
+                    row(ui, "Cash", money(c.money.pocketOf(c.me)), x, ry, Style.CASH); ry += 24;
+                    row(ui, "Checking", c.money.checkingOpen(c.me) ? money(c.money.checkingOf(c.me)) : "Not open", x, ry, Style.CHECKING); ry += 24;
                     long sv = c.money.savingsOf(c.me);
-                    row(ui, "Savings", c.money.savingsUnlocked(c.me) ? money(sv) : "Locked", x, ry, Style.TEXT);
+                    row(ui, "Savings", c.money.savingsUnlocked(c.me) ? money(sv) : "Not open", x, ry, Style.TEXT);
                 }
                 case 1 -> {
                     title(ui, "Legal status", x, ry); ry += 28;

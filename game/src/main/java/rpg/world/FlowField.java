@@ -6,7 +6,7 @@ import java.util.PriorityQueue;
 import rpg.Tuning;
 
 /**
- * (0.4.5, gamefixes: flowing water was not set up for all water - it should happen by itself, everywhere) How the water
+ * How the water
  * of the world moves, column by column, worked out from the water itself rather than drawn in by hand:
  *
  * <ul>
@@ -97,7 +97,7 @@ public final class FlowField {
         java.util.Map<Integer, Integer> pours = new java.util.HashMap<>();
         for (int[] fl : falls) { above.computeIfAbsent(fl[1], k -> new java.util.ArrayList<>()).add(fl[0]); pours.put(fl[0], fl[1]); }
         drain(q, dist, water, size, above, nb);
-        // (0.4.5) water that never reaches the sea - a river ending at a beach or the map's edge, a lake fed by a stream -
+        // water that never reaches the sea - a river ending at a beach or the map's edge, a lake fed by a stream -
         // runs to the far end of its lowest stretch, away from where the higher water comes in (a pool fed by nothing
         // stays still)
         boolean[] seen = new boolean[n];

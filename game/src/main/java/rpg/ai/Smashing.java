@@ -9,7 +9,7 @@ import rpg.objects.Breakable;
 import rpg.objects.GroundItem;
 
 /**
- * (0.3.8, gamefixes: NPCs should be able to interact with the crates, barrels and signs, and break them) What people
+ * What people
  * and hostiles do with the loose wooden things about them:
  * <ul>
  * <li>a thief, an outlaw or a brute who finds someone's crate or barrel of goods with nobody watching breaks it open and

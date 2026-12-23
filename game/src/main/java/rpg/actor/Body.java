@@ -15,7 +15,7 @@ public final class Body {
     /** One model pixel in metres. */
     public static final float PX = 1.8f / 32f;
     /** Every human is 32 pixels (1.8 blocks) tall: head 8, torso 12, legs 12. */
-    public static final float CROUCH_HEIGHT = 0.83f;   // (0.2.1) the 0.2.0 sneak: knees bent, head level - 1.49 m, the body it is drawn with
+    public static final float CROUCH_HEIGHT = 0.83f;   // the 0.2.0 sneak: knees bent, head level - 1.49 m, the body it is drawn with
     public static final int HEAD = 8, TORSO = 12, LEGS = 12, HEIGHT_PX = HEAD + TORSO + LEGS;
     /** The skin texture's size (texels), and texels per model pixel. */
     public static final int SKIN = 128, TEXELS = 2;
@@ -24,7 +24,7 @@ public final class Body {
     /** A woman's silhouettes (Average, Curvy, Slender): softer limbs, and the fullness at the hips and bust rather than the belly. */
     private static final float[][] SILHOUETTE_F = {{1f, 1f, 0.9f}, {1.08f, 1.12f, 0.98f}, {0.9f, 0.88f, 0.8f}};
     /** Her figure (pixels): how far the waist draws in, the hips flare out and the bust stands forward, per silhouette. */
-    // (gamefixes: women more feminine whatever the build) every build has a clear waist and hips wider than it - the
+    // every build has a clear waist and hips wider than it - the
     // slender one too - so the hourglass reads at a distance, not only up close
     private static final float[][] FIGURE_F = {{0.9f, 1.2f, 1.15f}, {0.65f, 1.65f, 1.5f}, {0.8f, 0.95f, 0.9f}};
 

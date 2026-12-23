@@ -3,7 +3,7 @@ package rpg.objects;
 import astratto.render.Tex;
 
 /**
- * (0.3.8) How each breakable is built, voxel by voxel, as a joiner or a cooper would: which voxels are wood (a plank's
+ * How each breakable is built, voxel by voxel, as a joiner or a cooper would: which voxels are wood (a plank's
  * face, its cut end), which are iron (a nail head, a hoop), and which board each belongs to - so that it splits along its
  * planks and comes apart into them. The colours carry the grain, a darker frame, nail heads, the hoops' sheen.
  */

@@ -27,8 +27,6 @@ public final class Style {
         ui.rect(x, y, w, Math.min(2, h), 0x18FFFFFF);
     }
 
-    /** A hairline round a panel. */
-    public static void trim(Ui2D ui, float x, float y, float w, float h) { ui.border(x, y, w, h, 1, EDGE); }
 
     /** A sunken well (a slot, a grid, a field): a darker inset. */
     public static void well(Ui2D ui, float x, float y, float w, float h) {
@@ -53,6 +51,7 @@ public final class Style {
         if (!hv) ui.rect(x, y + h - 2, w, 2, enabled ? 0x30FFFFFF : 0x10FFFFFF);
         float ts = Math.min(BODY + 1, h - 10);
         ui.flatCentered(hv ? ui.menuHover : ui.menu, label, x + w / 2, y + (h - ts * 1.2f) / 2, ts, !enabled ? FAINT : hv ? 0xFF0C0D0F : TEXT);
+        if (!enabled) ui.denied(x, y, w, h);
         return enabled && ui.clicked(x, y, w, h);
     }
 
@@ -72,6 +71,7 @@ public final class Style {
         if (lit) ui.rect(x, y, w, h, enabled ? 0xF0F4F4F2 : 0x40FFFFFF);
         float ts = Math.min(26, h * 0.56f);
         ui.text(lit ? ui.menuHover : ui.menu, label, x + 18, y + (h - ts * 1.2f) / 2, ts, !enabled ? FAINT : lit ? 0xFF0C0D0F : TEXT);
+        if (!enabled) ui.denied(x, y, w, h);
         return enabled && ui.clicked(x, y, w, h);
     }
 

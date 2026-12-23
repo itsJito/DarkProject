@@ -159,7 +159,7 @@ public final class Market {
         d.discovered = true; d.revealed = true;
         if (n != null && n.routine != null) { d.knownX = n.routine.postX; d.knownZ = n.routine.postZ; }
         g.state.commit("ContactDiscovered", city.me, n == null ? 0 : n.id, DevCity.CITY, 0, d.name);
-        message("contact:" + d.key, "New contact: " + d.name + " (" + dark.law.Enforcement.districtName(d.district) + ").");
+        message("contact:" + d.key, "New contact: " + d.name + ", " + dark.law.Enforcement.districtName(d.district));
         return null;
     }
     public int discovered() { int n = 0; for (Dealer d : dealers.values()) if (d.discovered) n++; return n; }
@@ -262,7 +262,7 @@ public final class Market {
         if (stock(d, c.id()) < qty) return Trade.no(d.name + " only has " + stock(d, c.id()) + " of " + c.name() + ".", stock(d, c.id()));
         if (!g.player.canStoreAll(preview(d,c,qty,true))) return Trade.no("Your pack has no room for them.");
         long total = total(q,qty,true,discount(d,q,qty));
-        if(city.money.pocketOf(city.me)<total) return Trade.no("Not enough Pocket Cash ($"+total+").");
+        if(city.money.pocketOf(city.me)<total) return Trade.no("Not enough Cash ($"+total+").");
         if(city.ledger.balance(d.account())+total>city.money.pocketMax) return Trade.no("Their cash pocket is full.");
         if(!city.ledger.transfer(Money.pocket(city.me),d.account(),total,"purchase: "+c.name(),city.ledger.newEvent()))
             return Trade.no(city.ledger.lastRefusal);
@@ -296,12 +296,12 @@ public final class Market {
         for (ItemStack s : moved) stash(d).contents.add(s);
         double basis = basisCarried.getOrDefault(c.id(), 0.0) * qty;
         if (carried(c.id()) == 0) basisCarried.remove(c.id());
-        city.notices.money("+$" + total + " Pocket Cash from a sale ($" + city.money.pocketOf(city.me) + ")");
+        city.notices.money("+$" + total + " Sale");
         g.state.commit(request, "TradeSell", city.me, Residents.IDS.getOrDefault(d.key, 0L), DevCity.CITY, q.id, qty + " " + c.name() + " for $" + total);
         long profit = Math.round(total - basis);
         count(request, () -> { sales++; unitsSold += qty; revenue += total; realizedProfit += profit; });
-        milestone("first_sale", "Milestone: your first sale.");
-        if (realizedProfit >= 500) milestone("profit_500", "Milestone: $500 realised profit.");
+        milestone("first_sale", "Milestone: first sale");
+        if (realizedProfit >= 500) milestone("profit_500", "Milestone: $500 profit");
         exchange(d,c,qty,moved.get(0),false);
         return new Trade(true, "Sold " + qty + " " + c.name() + " for $" + total + ".", qty);
     }
@@ -398,6 +398,18 @@ public final class Market {
         unitsLost += amount; lossBasis += Math.round(basisCarried.getOrDefault(c.id(), 0.0) * amount);
         basisCarried.remove(c.id());
     }
+    /** A stash off the street in one go: whoever's lowest on it pays over the odds till they've got some more. */
+    public boolean short_(String commodity, int units) {
+        Commodity c = commodities.get(commodity);
+        if (c == null || units <= 0) return false;
+        Dealer low = null;
+        for (Dealer d : dealers.values()) if (d.catalog.contains(commodity) && (low == null || stock(d, commodity) < stock(low, commodity))) low = d;
+        if (low == null) return false;
+        for (Event e : events) if (e.type.equals("DEMAND") && e.dealer.equals(low.key) && e.commodity.equals(commodity) && e.active(g.state.minutes)) return false;
+        events.add(new Event(("raid:" + g.state.tick + commodity).hashCode(), "DEMAND", low.key, commodity, null, 0, g.state.minutes, g.state.minutes + 1440, demandFactor));
+        while (events.size() > 12) events.remove(0);
+        return true;
+    }
     public boolean commodity(ItemDef d) { return d != null && commodities.containsKey(d.id); }
 
     // ------------------------------------------------------------------ events, restock, discovery by proximity
@@ -441,7 +453,7 @@ public final class Market {
             Npc n = npc(d);
             if (n != null && n.alive && n.routine != null && n.routine.onShift(g.state.hourOfDay()) && n.distTo(g.player) < 7 && !g.law.inCustody(n)) {
                 d.revealed = true;
-                city.notices.post(n.name + " seems to be doing some kind of business here. Talk to them?");
+                city.notices.post("Dealing here: " + city.klasp.nameOf(n));
             }
         }
     }

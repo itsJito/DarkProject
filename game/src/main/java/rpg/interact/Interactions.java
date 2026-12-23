@@ -53,9 +53,9 @@ public final class Interactions {
 
     public Result request(Actor a, Interactable t, String actionId, long requestId) {
         requests++;
-        if (g.state.alreadyCommitted(requestId)) { duplicates++; return Result.no("That request was already carried out."); }
+        if (g.state.alreadyCommitted(requestId)) { duplicates++; return Result.no("Already done"); }
         Result r;
-        if (t == null || !t.exists()) r = Result.no("That's no longer there.");
+        if (t == null || !t.exists()) r = Result.no("Gone");
         else r = t.perform(g, a, actionId, requestId);
         switch (r.status()) {
             case COMMITTED -> committed++;
@@ -63,7 +63,7 @@ public final class Interactions {
             default -> { }
         }
         lastOutcome = (t == null ? "?" : t.label()) + " / " + actionId + " -> " + r.status() + (r.reason() == null ? "" : " (" + r.reason() + ")");
-        if (a == g.player && r.rejected() && r.reason() != null) { g.chat.add(r.reason(), Chat.Kind.WARN); if (g.sfx != null) g.sfx.ui("fail", 0.4f); }
+        if (a == g.player && r.rejected() && r.reason() != null) g.chat.warn(r.reason());
         return r;
     }
 
@@ -132,7 +132,7 @@ public final class Interactions {
             if (r.status() == Result.Status.STARTED) { w.t = Math.max(0, w.duration - 0.6f); continue; }
             w.commits++;
             if (r.committed()) committed++; else rejected++;
-            if (r.rejected() && a == g.player && r.reason() != null) g.chat.add(r.reason(), Chat.Kind.WARN);
+            if (r.rejected() && a == g.player && r.reason() != null) g.chat.warn(r.reason());
             if (r.committed() && w.repeat && (w.limit <= 0 || w.commits < w.limit)) w.t = 0;
             else { work.remove(a.id); if (a.working == w) a.working = null; }
         }
@@ -171,6 +171,17 @@ public final class Interactions {
                 limit = wallForFish;
             }
             if (entry <= limit + 0.35f && entry <= maxRange && entry < bestT) { bestT = entry; best = t; }
+        }
+        // a loose item lying by a body on the ground beats the body: a knocked-out officer's baton is what F is for
+        if (best instanceof Actor lying && (lying.reacting || !lying.alive || lying.ragdoll != 0)) {
+            float near2 = Float.MAX_VALUE; Interactable item = null;
+            for (Interactable t : near) if (t instanceof rpg.objects.GroundItem gi && !gi.removed && Math.hypot(gi.ax() - lying.x, gi.az() - lying.z) < 1.8f
+                    && Math.hypot(gi.ax() - a.x, gi.az() - a.z) <= g.cfg.interactRange + gi.focusRadius()) {
+                // only when looked at: cuffing or searching the body itself still works by looking at the body
+                float e = gi.focusEntry(ox, oy, oz, dx, dy, dz);
+                if (e < near2 && e <= maxRange) { near2 = e; item = t; }
+            }
+            if (item != null) best = item;
         }
         // the assist: the nearest eligible anchor in a small cone, if it can be seen
         if (best == null) {

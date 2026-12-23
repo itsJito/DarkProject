@@ -8,11 +8,16 @@ import rpg.interact.Result;
 
 /** Low-priority uses. Existing shops, locks and other services keep first choice. */
 public enum FixtureActivity {
-    REST("Take a breather","resting",Npc.Leisure.NONE),
-    READ("Take a reading break","reading",Npc.Leisure.READ),
-    MAP("Check directions","checking directions",Npc.Leisure.MAP),
-    TIME("Check the time","checking the time",Npc.Leisure.NONE),
-    LOOK("Take a closer look","looking around",Npc.Leisure.NONE);
+    REST("Rest","resting",Npc.Leisure.NONE),
+    READ("Read","reading",Npc.Leisure.READ),
+    MAP("Map","checking directions",Npc.Leisure.MAP),
+    TIME("Time","checking the time",Npc.Leisure.NONE),
+    LOOK("Look","looking around",Npc.Leisure.NONE),
+    // the player's got proper buttons for these, so only the town does them this way
+    SNACK("Buy","buying a snack",Npc.Leisure.NONE),
+    MUSIC("Play","picking a song",Npc.Leisure.NONE),
+    LIFT("Lift","lifting weights",Npc.Leisure.NONE),
+    CASH("Withdraw","getting cash out",Npc.Leisure.NONE);
 
     public final String label;
     final String doing;
@@ -35,15 +40,80 @@ public enum FixtureActivity {
         return f.exists() && f.service==null && f.owner==0 ? activity(f.kind) : null;
     }
 
+    /** What this one would do with it, wants and wallet included. Null: walks on by. */
+    public static FixtureActivity of(Rpg g,Npc n,Furniture f) {
+        FixtureActivity plain=of(f);
+        if(plain!=null || !f.exists() || f.service==null) return plain;
+        return switch(f.kind) {
+            case VENDING -> n.hunger>.2f && snack(g,n,f)!=null ? SNACK : null;
+            case JUKEBOX -> f.state==0 && g.city.money.pocketOf(n.id)>1 ? MUSIC : null;
+            case DUMBBELLS -> {
+                var unit=g.city.leases.units.get(place(f));
+                yield (unit==null || unit.access(n.id)) && n.fatigue<.6f && n.stamina>n.maxStamina()*.6f ? LIFT : null;
+            }
+            default -> "ATM".equals(f.name) && g.city.money.pocketOf(n.id)<40 && g.city.money.checkingOpen(n.id) && g.city.money.checkingOf(n.id)>=60 ? CASH : null;
+        };
+    }
+    /** Mid-use the reason for it goes away (the song's on, the pocket's full). Don't drop it halfway because of that. */
+    boolean still(Furniture f) { return f.exists() && (ordinal()>=SNACK.ordinal() ? f.service!=null : of(f)==this); }
+    float seconds() { return switch(this) { case SNACK,MUSIC -> 4; case LIFT -> 14.5f; case CASH -> 7; default -> 9; }; }
+    private static String place(Furniture f) {
+        for(var e:dark.world.CityFixtures.FURNITURE.entrySet()) if(e.getValue()==f) return e.getKey().substring(0,e.getKey().indexOf('/'));
+        return "";
+    }
+    private static String snack(Rpg g,Npc n,Furniture f) {
+        var shop=g.city.stores.get("vend_"+place(f));
+        if(shop==null) return null;
+        long cash=g.city.money.pocketOf(n.id);
+        return shop.lines.values().stream().filter(l->l.qty>0 && l.price+2<=cash)
+                .max(java.util.Comparator.comparingDouble(l->g.roll(n.id+l.sku.hashCode(),n.routine==null?0:n.routine.beats))).map(l->l.sku).orElse(null);
+    }
+    /** Same money, same stock, same machine as anybody else. */
+    private Result working(Rpg g,Npc n,Furniture f) {
+        String[] said={};
+        switch(this) {
+            case SNACK -> {
+                String sku=snack(g,n,f);
+                String why=sku==null?"nothing left":g.city.stores.npcBuy(g.city.stores.get("vend_"+place(f)),n.id,sku,1);
+                if(why!=null) { g.ai.say(n,g.ai.fresh(n,"Sold out. Of course.","It's never got the one I want.")); return Result.no(why); }
+                g.city.smart.hands(n,f);
+                n.hunger=Math.max(0,n.hunger-Math.max(.2f,dark.item.CityItems.NUTRITION.getOrDefault(sku,.2f)));
+                if(n.routine!=null) { n.routine.beatSeat=0; n.routine.beatX=Float.NaN; n.routine.eatingUntil=g.time+13; }
+                g.state.commit("NpcSnack",n.id,f.id,f.jurisdiction(),0,n.name+" bought "+sku+" from the machine");
+            }
+            case MUSIC -> {
+                g.city.smart.hands(n,f); f.show(1);
+                said=new String[]{"This one's good.","About time somebody put something on.","Better than nothing."};
+                // somebody'll have an opinion
+                for(Npc o:g.npcs) if(o!=n && o.alive && o.loaded && o.speech==null && o.fightTarget==0 && o.distTo(n)<7 && g.ai.canSee(o,n)) {
+                    o.wantYaw=(float)Math.atan2(o.x-n.x,o.z-n.z);
+                    g.ai.say(o,g.ai.fresh(o,"Good pick.","Oh, I know this one.","Not this again.","Turn it up!"));
+                    break;
+                }
+            }
+            case LIFT -> { n.wantYaw=n.yaw; g.city.smart.lift(n); g.city.life.drives.enjoyed(n); }
+            case CASH -> {
+                long want=Math.min(100,g.city.money.checkingOf(n.id)/20*20);
+                if(want<20 || !g.city.money.withdraw(n.id,want).ok()) { g.ai.say(n,"Declined? Come on.");return Result.no("declined"); }
+                g.city.smart.hands(n,f);
+            }
+            default -> { }
+        }
+        if(said.length>0 && n.speech==null) g.ai.say(n,g.ai.fresh(n,said));
+        g.state.commit(g.state.newRequestId(),"FixtureUsed",n.id,f.id,f.jurisdiction(),0,doing);
+        return Result.ok();
+    }
+
     public Result use(Rpg g,Actor a,Furniture f,long request) {
-        if(of(f)!=this || !g.city.life.scenarios.available(f,a)) return Result.no("It's in use.");
-        if(a.cs.busy() || a.restraint!=0 || a.ragdoll!=0) return Result.no("You're busy.");
+        if(ordinal()>=SNACK.ordinal()) return a instanceof Npc n && !n.cs.busy() && n.restraint==0 && n.ragdoll==0 && g.city.life.scenarios.available(f,n) ? working(g,n,f) : Result.no("Unavailable");
+        if(of(f)!=this || !g.city.life.scenarios.available(f,a)) return Result.no("In use");
+        if(a.cs.busy() || a.restraint!=0 || a.ragdoll!=0) return Result.no("Busy");
         var scenarios=g.city.life.scenarios;
         if(a==g.player) scenarios.beginBreak(f);
         else if(a instanceof Npc n) {
             if(this==REST) n.fatigue=Math.max(0,n.fatigue-.04f);
         }
-        else return Result.no("Unavailable.");
+        else return Result.no("Unavailable");
         String note=switch(this) {
             case TIME -> g.state.clockText();
             case MAP -> {
@@ -70,6 +140,7 @@ public enum FixtureActivity {
                 int district=dark.law.Enforcement.district(f.x,f.z);
                 yield f.label()+", "+dark.law.Enforcement.districtName(district);
             }
+            default -> "";
         };
         if(a==g.player) g.city.say(note);
         else if ((this==MAP || this==TIME) && a instanceof Npc n && n.speech==null) g.ai.say(n,note);

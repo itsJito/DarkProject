@@ -1,12 +1,11 @@
 package rpg.actor;
 
 import rpg.Rpg;
-import rpg.skill.Skill;
 import rpg.world.Blocks;
 import static astratto.bridge.AstrattoNative.*;
 
 /**
- * (0.3.0, gamefixes: ladders were broken - one climbed them whichever way one faced) a ladder is climbed facing it. A
+ * a ladder is climbed facing it. A
  * ladder hangs on the face of the block behind it (the same rule the mesher draws it by), so it has a front: the body
  * comes onto it only walking at it from that front - or, from the top, walking off the edge it hangs from - and is drawn
  * onto the rungs (snapped, eased in over a moment: a magnet, not a teleport). On it, forward climbs and back goes down,
@@ -73,7 +72,6 @@ public final class Ladders {
         return new int[]{b, t};
     }
 
-    public boolean on(Actor a) { return a.climb != null; }
 
     /** Whether the body may take hold of a ladder now. */
     private boolean free(Actor a) {
@@ -222,7 +220,7 @@ public final class Ladders {
         a.climb = null; a.onLadder = false; a.ladderAgain = g.time + 0.35;
         a.x = x; a.y = y; a.z = z; a.grounded = true;
         if (a.body != 0) { g.game.commands().moverPlace(a.body, x, y + 0.02f, z, 0, 0, 0); g.game.commands().moverInput(a.body, 0, 0, 0, 0, 80, 0); }
-        // (0.3.3) climbed down with the camera turned out from the wall, the key that took them down walks them back at
+        // climbed down with the camera turned out from the wall, the key that took them down walks them back at
         // the rungs on the ground: the ladder is not taken again until that key has been let go
         if (why.contains("bottom") && a == g.player) a.ladderLatch = true;
         var e = g.state.commit("LadderLeft", a.id, 0, null, 0, why);

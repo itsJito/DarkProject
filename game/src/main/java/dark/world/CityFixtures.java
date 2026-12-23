@@ -28,16 +28,18 @@ public final class CityFixtures {
 
     public static void build(Rpg g) {
         CityItems.init();
-        FURNITURE.clear(); DOORS.clear();
+        FURNITURE.clear(); DOORS.clear(); Placing.LOOKS.clear(); Placing.turned = 0;
         long id = Ids.CITY_FIXTURES;
+        long extra=Ids.CITY_FIXTURES+100_000;
         for (DevCity.Place p : DevCity.PLACES) {
+            g.loadingStep();
             for (DevCity.DoorSpec d : p.doors) {
                 ItemDef key = null;
                 boolean unit = p.use == DevCity.Use.UNIT || p.use == DevCity.Use.COMMERCIAL && d.name().startsWith("Storefront");
                 if (unit) key = KEYS.computeIfAbsent(p.id, k -> keyFor(p));
                 boolean cell = d.name().startsWith("Cell ");
                 String name = !cell ? d.name() : p.id.equals("prison") ? "State Prison " + d.name().toLowerCase() : d.name().equals("Cell 1 door") ? DevCity.CITY + " cell door" : d.name();
-                Door door = new Door(id++, name, d.cells(), d.locked(), key, unit ? 30 : cell ? 60 : 20, 0, d.floor());
+                Door door = new Door(p.extension ? extra++ : id++, name, d.cells(), d.locked(), key, unit ? 30 : cell ? 60 : 20, 0, d.floor());
                 // The public entrance owns its sign. Interior doors and loading bays stay unmarked.
                 if (d == p.doors.get(0)) door.fascia = frontage(p, door);
                 g.objects.add(door);
@@ -48,7 +50,8 @@ public final class CityFixtures {
             for (DevCity.Furnish f : p.furniture) {
                 Furniture.Kind kind;
                 try { kind = Furniture.Kind.valueOf(f.kind()); } catch (IllegalArgumentException e) { continue; }
-                Furniture fu = new Furniture(id++, kind, f.x0(), f.z0(), f.x1(), f.z1(), f.h(), f.facing(), 0, false, f.floor());
+                Furniture fu = new Furniture(p.extension ? extra++ : id++, kind, f.x0(), f.z0(), f.x1(), f.z1(), f.h(), Placing.facing(g, p, f, kind), 0, false, f.floor());
+                float[] look = Placing.look(p, f, kind); if (look != null) Placing.LOOKS.put(fu, look);
                 fu.name = f.name();
                 g.objects.add(fu);
                 g.objects.furniture.add(fu);
@@ -67,7 +70,7 @@ public final class CityFixtures {
         // the store's own ATM by its door, the police front desk's report book, the hospital's reception
         var store = DevCity.place("store");
         float[] satm = store.point("atm");
-        Furniture sa = new Furniture(id++, Furniture.Kind.DISPLAY_CABINET, (int) satm[0], (int) satm[2], (int) satm[0], (int) satm[2], 2, 1, 3, false, DevCity.FLOOR);
+        Furniture sa = new Furniture(id++, Furniture.Kind.DISPLAY_CABINET, (int) satm[0], (int) satm[2], (int) satm[0], (int) satm[2], 2, Placing.facing(g, Furniture.Kind.DISPLAY_CABINET, (int) satm[0], (int) satm[2], DevCity.FLOOR, 2), 3, false, DevCity.FLOOR);
         sa.name = "ATM"; g.objects.add(sa); g.objects.furniture.add(sa); sa.place(g, true); FURNITURE.put("store/ATM", sa);
         // the maintenance hatch at the back of the jail's common area (the designed way out)
         var police = DevCity.place("police");
@@ -93,6 +96,15 @@ public final class CityFixtures {
         // the world's rays and lines of sight, and the routes, know every door (gamefixes: AI saw through shut doors - the
         // city's doors were never handed to the voxel world, so every sight line passed their leaves as if open)
         // building security: cameras, footage computers and panels, numbered after every other fixture
+        Interiors.install(g);
+        DevCity.Place bank = DevCity.placeOrNull("bank");
+        if (bank != null) {
+            float[] c = bank.point("counter");
+            int x = (int) c[0], z = (int) c[2];
+            Furniture f = new Furniture(Ids.CITY_FIXTURES + 190_000, Furniture.Kind.COUNTER, x, z, x + 5, z, 1, bank.point("customer")[2] > z ? 2 : 0, 0, false, DevCity.FLOOR);
+            f.name = "Bank counter"; g.objects.add(f); g.objects.furniture.add(f); f.place(g, true); FURNITURE.put("bank/Bank counter", f);
+        }
+        SmartFixtures.install(g);
         dark.property.Security.install(g);
         Streets.install(g);
         g.objects.registerDoors();
@@ -100,7 +112,7 @@ public final class CityFixtures {
     }
 
     private static Door.Fascia frontage(DevCity.Place p, Door door) {
-        int color = switch (p.use) {
+        int color = p == DevCity.placeOrNull("bank") ? 0x1F4B3A : switch (p.use) {
             case STORE, SHOP -> 0x175852;
             case CLOTHING -> 0x653D54;
             case RESTAURANT, DINER -> 0x943D30;

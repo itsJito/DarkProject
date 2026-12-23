@@ -22,7 +22,7 @@ class Navigation026Test {
         long far=vox.chunkVersion(50,50);vox.edited(21,9,21,1,0);assertEquals(far,vox.chunkVersion(50,50));assertTrue(vox.chunkVersion(21,21)>0);
     }
     @Test void blockedRoutesRetainTheirPenaltyThroughSavingAndDoNotSpreadAsVerifiedNews(){
-        var book=new RouteBook();var npc=new Npc(999,"Walker",Npc.Role.VILLAGER,"Walker",10,10);npc.legsX=40;npc.legsZ=40;
+        var book=new RouteBook();var npc=new Npc(999,"Walker",Npc.Role.CITIZEN,"Walker",10,10);npc.legsX=40;npc.legsZ=40;
         book.begin(npc,40,40,new int[0],1);assertEquals(3,book.failed(npc,1));book.begin(npc,40,40,new int[0],4);assertEquals(34,book.failed(npc,4));
         var restored=new RouteBook();restored.load(book.save(5),100);assertEquals(129,restored.avoiding(40,40,100));assertEquals(0,book.tell(new RouteBook(),5));
     }
@@ -34,7 +34,7 @@ class Navigation026Test {
     }
 
     @Test void arrivingAtAnUnrelatedErrandCannotVerifyAnInterruptedJourney(){
-        world(64,64);var vox=new Voxels(game.view());var npc=new Npc(993,"Walker",Npc.Role.VILLAGER,"Walker",10,10);var book=npc.routeBook;
+        world(64,64);var vox=new Voxels(game.view());var npc=new Npc(993,"Walker",Npc.Role.CITIZEN,"Walker",10,10);var book=npc.routeBook;
         book.begin(npc,40,40,new int[0],0);book.success(vox,10,10,4,10);
         assertNull(book.recall(npc,40,40,vox,10,door->true));
         book.begin(npc,40,40,new int[0],10);book.success(vox,20,40,4,40);

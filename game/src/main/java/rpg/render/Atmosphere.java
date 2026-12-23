@@ -4,7 +4,7 @@ import astratto.bridge.RenderCommands;
 import astratto.weather.Weather;
 
 /**
- * (0.3.0, gamefixes: atmosphere and lighting) Reusable environment presets: the light and grade of each part of the day,
+ * Reusable environment presets: the light and grade of each part of the day,
  * changed by the weather and by being under a roof, blended as the hour turns - so sky, sun, ambient, haze and grade
  * move together through every transition instead of each on its own curve.
  *
@@ -25,14 +25,14 @@ public final class Atmosphere {
     private static float[] v(float r, float g, float b) { return new float[]{r, g, b}; }
     private static float[] lerp(float[] a, float[] b, float t) { return new float[]{a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t}; }
 
-    // (0.3.1, gamefixes: the whole game was too dark, and the blocks had no weight) a moonlit night that reads - blue, dim,
+    // a moonlit night that reads - blue, dim,
     // the houses and people plain against it - and a clearer split between the sun's side and the shade's by day, so
     // every block shows its lit face and its shadowed one; greens a little calmer (they read neon)
-    public static final Preset NIGHT = new Preset("night", v(0.085f, 0.11f, 0.19f), v(0.026f, 0.028f, 0.04f), v(0.09f, 0.11f, 0.18f), v(0.05f, 0.062f, 0.105f), 1.12f, 0.78f, 1.04f, v(0.92f, 0.97f, 1.08f));
+    public static final Preset NIGHT = new Preset("night", v(0.085f, 0.11f, 0.19f), v(0.042f, 0.043f, 0.055f), v(0.09f, 0.11f, 0.17f), v(0.058f, 0.068f, 0.105f), 1.10f, 0.95f, 1.02f, v(0.98f, 0.98f, 1.03f));
     public static final Preset DAWN = new Preset("dawn", v(0.14f, 0.15f, 0.20f), v(0.06f, 0.05f, 0.045f), v(0.24f, 0.16f, 0.10f), v(0.07f, 0.08f, 0.12f), 1.06f, 0.98f, 1.04f, v(1.05f, 0.99f, 0.93f));
-    public static final Preset DAY = new Preset("day", v(0.13f, 0.16f, 0.22f), v(0.065f, 0.06f, 0.042f), v(0.15f, 0.13f, 0.10f), v(0.055f, 0.065f, 0.095f), 0.97f, 0.94f, 1.01f, v(1.0f, 0.99f, 0.97f));
+    public static final Preset DAY = new Preset("day", v(0.13f, 0.16f, 0.22f), v(0.065f, 0.06f, 0.042f), v(0.15f, 0.13f, 0.10f), v(0.085f, 0.095f, 0.125f), 0.97f, 0.94f, 1.01f, v(1.0f, 0.99f, 0.97f));
     public static final Preset GOLDEN = new Preset("golden", v(0.13f, 0.12f, 0.16f), v(0.07f, 0.055f, 0.04f), v(0.28f, 0.17f, 0.09f), v(0.06f, 0.07f, 0.11f), 1.06f, 1.0f, 1.06f, v(1.07f, 0.99f, 0.90f));
-    public static final Preset DUSK = new Preset("dusk", v(0.11f, 0.10f, 0.16f), v(0.04f, 0.035f, 0.04f), v(0.17f, 0.10f, 0.10f), v(0.06f, 0.065f, 0.11f), 1.08f, 0.9f, 1.05f, v(1.02f, 0.97f, 1.03f));
+    public static final Preset DUSK = new Preset("dusk", v(0.11f, 0.10f, 0.16f), v(0.056f, 0.048f, 0.05f), v(0.19f, 0.115f, 0.095f), v(0.068f, 0.07f, 0.105f), 1.08f, 0.94f, 1.03f, v(1.03f, 0.99f, 0.98f));
 
     /** The keys of the day: an hour and its preset, blended between neighbours. */
     private static final Object[][] DAYKEYS = {
@@ -64,8 +64,8 @@ public final class Atmosphere {
         float[] sun = lerp(p.sun, flatSide, cloud * 0.85f), shade = lerp(p.shade, flatSide, cloud * 0.6f);
         float[] grey = v((p.sky[0] + p.sky[1] + p.sky[2]) / 3, (p.sky[0] + p.sky[1] + p.sky[2]) / 3, (p.sky[0] + p.sky[1] + p.sky[2]) / 3 * 1.06f);
         float[] sky = lerp(p.sky, grey, cloud * 0.7f);
-        // (0.4.6) a dark overcast, a storm, a hurricane: the day darkened; a sandstorm or a whiteout tints the sky its own colour
-        // (0.4.7, gamefixes: every weather polished) and a grey day drains the colour further: a heavy sky over vivid grass
+        // a dark overcast, a storm, a hurricane: the day darkened; a sandstorm or a whiteout tints the sky its own colour
+        // and a grey day drains the colour further: a heavy sky over vivid grass
         // read as a sunny day with the sun put out
         float dark = (1 - 0.12f * rain) * (1 - 0.55f * w.dark);
         float tk = Math.min(1, w.fog);
@@ -115,7 +115,7 @@ public final class Atmosphere {
         Preset want = interior(base, indoors);
         current = current == null ? want : current.mix(want, Math.min(1, dt * 1.5f));
         Preset p = current;
-        // (0.3.1, gamefixes: visual flickering) the sun's side of the ambient turns over smoothly as the sun crosses the
+        // the sun's side of the ambient turns over smoothly as the sun crosses the
         // sky's middle - it used to swap sides in a frame at noon (and back and forth while the sun stood near it)
         float east = Math.max(0, Math.min(1, 0.5f + sunX * 2.5f));
         east = east * east * (3 - 2 * east);

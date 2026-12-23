@@ -145,9 +145,13 @@ public final class AstrattoNative {
     public static final int LAYER_FOLIAGE = 1, LAYER_PROP = 2, LAYER_DECAL = 3, INSTANCES_SHADOW = 1;
     public static final int PASS_GTAO = 1, PASS_SSR = 1 << 1, PASS_VOLUMETRICS = 1 << 2, PASS_TAA = 1 << 3, PASS_BLOOM = 1 << 4, PASS_MOTION_BLUR = 1 << 5, PASS_DEPTH_OF_FIELD = 1 << 6;
     public static final int LIGHT_SHADOW = 1, LIGHT_SPOT = 2, LIGHT_STATIC = 4;
+    /** Short, screen-space contact shadows for a local key light. No offscreen or transparent blockers. */
+    public static final int LIGHT_CONTACT = 8;
     /** GPU flame particles that follow a stable emitter, while ordinary fire and smoke stay in world space. */
     public static final int EMITTER_ATTACHED_FIRE = 16;
     public static final int MODEL_SHADOW_ONLY = 1, MODEL_NO_SHADOW = 2, MODEL_FORWARD = 4, MODEL_ADDITIVE = 8, MODEL_VIEWMODEL = 16, MODEL_FOLIAGE = 32, MODEL_DISSOLVE = 64;
+    /** Opaque woven fabric. Detail follows the model and filters out with distance. */
+    public static final int MODEL_TEXTILE = 128;
 
     // ---- structure sizes (bytes) on a 64-bit machine; every one is checked against the library when it loads
     static final int SIZEOF_CONFIG = 24, SIZEOF_BLOCK_DEF = 12, SIZEOF_BLOCK_TABLE = 16, SIZEOF_WORLD_DESC = 56, SIZEOF_WORLD_VIEW = 64,
@@ -190,7 +194,7 @@ public final class AstrattoNative {
             fnBlockTable, fnWorldCreate, fnWorldView, fnWorldEdit, fnFrame, fnSnapshot, fnSoundCreate, fnAudioRender, fnModuleLoad, fnStreamCreate, fnStreamWrite,
             fnMesherCreate, fnMesherDestroy, fnMeshColumn,
             fnRendererShader, fnRendererCreate, fnRendererDestroy, fnRendererError, fnRenderTexture, fnRenderTextureUpdate, fnRenderMesh, fnRenderRelease, fnRenderWorldLook,
-            fnRenderFrame, fnRenderReadPixels, fnRenderLayerMesh, fnRenderInstances;
+            fnRenderFrame, fnRenderReadPixels, fnRenderLayerMesh, fnRenderInstances, fnRenderSurface;
     private static boolean tried;
     private static String why = "not looked for yet", path = "";
 
@@ -308,6 +312,7 @@ public final class AstrattoNative {
             fnRenderRelease = l.getFunctionAddress("astratto_render_release"); fnRenderWorldLook = l.getFunctionAddress("astratto_render_world_look");
             fnRenderFrame = l.getFunctionAddress("astratto_render_frame"); fnRenderReadPixels = l.getFunctionAddress("astratto_render_read_pixels");
             fnRenderLayerMesh = l.getFunctionAddress("astratto_render_layer_mesh"); fnRenderInstances = l.getFunctionAddress("astratto_render_instances");
+            fnRenderSurface = l.getFunctionAddress("astratto_render_surface");
             String bad = checkLayouts();
             if (bad != null) { l.free(); why = found + ": " + bad; return false; }
             lib = l;
@@ -387,6 +392,10 @@ public final class AstrattoNative {
     static String rendererError(long renderer) { long p = JNI.invokePP(renderer, fnRendererError); return p == 0 ? "" : MemoryUtil.memUTF8(p); }
     static int renderTexture(long renderer, ByteBuffer desc, long out) { return JNI.invokePPPI(renderer, MemoryUtil.memAddress(desc), out, fnRenderTexture); }
     static int renderMesh(long renderer, long vertices, int count, long out) { return JNI.invokePPPI(renderer, vertices, count, out, fnRenderMesh); }
+    static int renderSurface(long renderer, long desc, long out) {
+        if (fnRenderSurface == 0) throw new IllegalStateException("Indexed surfaces require a rebuilt Astratto runtime");
+        return JNI.invokePPPI(renderer, desc, out, fnRenderSurface);
+    }
     static boolean hasTextureUpdate() { return fnRenderTextureUpdate != 0; }
     static int renderTextureUpdate(long renderer, long update) { return JNI.invokePPI(renderer, update, fnRenderTextureUpdate); }
     static int renderRelease(long renderer, int kind, int id) { return JNI.invokePI(renderer, kind, id, fnRenderRelease); }

@@ -30,7 +30,7 @@ public final class Habitat {
 
     public boolean contains(float x, float z) { return x >= x0 && x <= x1 && z >= z0 && z <= z1; }
 
-    /** (0.4.0) The same habitat moved by (dx, dz): its bounds, drinking and resting spots, its capacities (the large map's wilds). */
+    /** The same habitat moved by (dx, dz): its bounds, drinking and resting spots, its capacities (the large map's wilds). */
     public Habitat moved(float dx, float dz) {
         float[][] w = new float[water.length][], r = new float[rest.length][];
         for (int i = 0; i < w.length; i++) { w[i] = water[i].clone(); w[i][0] += dx; w[i][1] += dz; }

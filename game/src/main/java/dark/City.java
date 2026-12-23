@@ -28,10 +28,18 @@ public final class City {
     public final CityLife life;
     public final dark.law.CityLaw law;
     public final dark.law.Enforcement enforcement;
+    public final dark.law.Dispatch dispatch;
+    /** Doors forced on the spot by whoever's stacked on them (worked out from routes, not building data). */
+    public final dark.law.Breaches breaches;
+    public final dark.law.Raids raids;
+    public final dark.role.Compounds compounds;
+    public final dark.role.Contracts contracts;
+    public final dark.ai.WindowEscape windows;
     public final dark.econ.Market market;
     public final dark.life.Needs needs;
     public final dark.life.Wardrobe wardrobe;
     public final dark.property.Leases leases;
+    public final dark.econ.Households households;
     public final dark.property.Bills bills;
     public final dark.social.Adversaries adversaries;
     /** Random events and the robberies both ways (dark.events). */
@@ -44,9 +52,12 @@ public final class City {
     public final dark.life.Consciousness consciousness;
     /** Police dogs: K9 teams sent to escalated or lost foot pursuits, tracking by scent. */
     public final dark.law.K9 k9;
+    public final dark.smart.SmartObjects smart;
+    public final dark.law.Roadblocks roadblocks;
     /** What residents carry on them (their Pocket Cash kept near their usual). */
     public final dark.econ.Wallets wallets;
-    private boolean walletsSeeded;
+    /** What has happened once and stays happened. */
+    public final dark.story.Flags flags = new dark.story.Flags();
     /** The police response to resident suspects, and the records a police employee can read. */
     public final dark.law.Apprehension apprehension;
     public final dark.law.ShopTalk shopTalk;
@@ -54,6 +65,9 @@ public final class City {
     public final dark.law.Arrests arrests;
     public final dark.law.Records records;
     public final dark.role.FactionOps factionOps;
+    public final dark.role.StreetSales streetSales;
+    public final dark.law.Narcotics narcotics;
+    public final dark.ai.Elapsed elapsed;
     public final dark.econ.Pawn pawn;
     public final dark.role.Roles roles;
     public final dark.role.Tasks tasks;
@@ -118,17 +132,24 @@ public final class City {
         ledger.open(dark.econ.Tax.TREASURY, "Government treasury", 0);
         notices = new dark.ui.Notices(g);
         money.notice = s -> notices.money(s);
-        g.chat.onWarn = notices::post;
+        g.chat.onWarn = notices::warned;
         stores = new Stores(ledger);
         stores.money = money;
         life = new CityLife(g, this);
         law = new dark.law.CityLaw(g, this);
         enforcement = new dark.law.Enforcement(g, this);
+        dispatch = new dark.law.Dispatch(g, this);
+        breaches = new dark.law.Breaches(g, this);
+        raids = new dark.law.Raids(g, this);
+        compounds = new dark.role.Compounds(g, this);
+        contracts = new dark.role.Contracts(g, this);
+        windows = new dark.ai.WindowEscape(g, this);
         market = new dark.econ.Market(g, this);
         if (g.sfx != null) g.sfx.pickupCue = st -> dark.item.CityItems.pickupCue(this, st);
         needs = new dark.life.Needs(g, this);
         wardrobe = new dark.life.Wardrobe(g, this);
         leases = new dark.property.Leases(g, this);
+        households = new dark.econ.Households(g, this);
         bills = new dark.property.Bills(g, this);
         adversaries = new dark.social.Adversaries(g, this);
         records = new dark.law.Records(g, this);
@@ -140,8 +161,13 @@ public final class City {
         tools = new dark.tools.Tools(g, this);
         consciousness = new dark.life.Consciousness(g, this);
         k9 = new dark.law.K9(g, this);
+        smart = new dark.smart.SmartObjects(g, this);
+        money.paid = (r, seller, card) -> smart.paying.settled(r == me ? g.player : g.actor(r), seller, card);
+        money.drew = r -> smart.paying.drew(r == me ? g.player : g.actor(r));
+        roadblocks = new dark.law.Roadblocks(g, this);
         wallets = new dark.econ.Wallets(g, this);
         factionOps = new dark.role.FactionOps(g, this);
+        streetSales = new dark.role.StreetSales(g, this); narcotics = new dark.law.Narcotics(g, this); elapsed = new dark.ai.Elapsed(g, this);
         pawn = new dark.econ.Pawn(g, this, "store");
         roles = new dark.role.Roles(g, this);
         tasks = new dark.role.Tasks(g, this);
@@ -184,6 +210,7 @@ public final class City {
         long pocket = Data.lng(m, "startPocket", 100), checking = Data.lng(m, "startChecking", 0);
         if (pocket > 0) ledger.transfer("ext:fixture", Money.pocket(me), pocket, "starting cash", ledger.newEvent());
         if (checking > 0) ledger.transfer("ext:fixture", Money.checking(me), checking, "starting Checking", ledger.newEvent());
+        else money.newcomer(me);
         // one in-game day is thirty active minutes (the inherited calendar averages half a game minute a second)
         g.cfg.minutesPerSecond = (float) (Data.num("clock", "gameMinutesPerSecond", 0.8) / 0.5);
     }
@@ -225,15 +252,16 @@ public final class City {
         military.initialize();
         ems.initialize();
         population.initialize();
+        flags.raise("officers.snacks", g.state.minutes);   // the roster was issued theirs
         notices.journal("Arrived in DevCity with $" + money.pocketOf(me) + " cash and $" + money.checkingOf(me) + " in Checking. The notice board on the square lists work.");
         // the short, optional introduction: where things are, nothing forced
-        notices.post("Work is on the notice board. The ATM is beside it.");
-        notices.post("Rent a room from Rosa Vega across the road.");
+        notices.post("Work: notice board, by the ATM");
+        notices.post("Room to rent: see Rosa Vega, across the road");
     }
 
     /** Which resident keeps which counter (the store's manager and clerk share the store). */
     void assignClerks() {
-        String[][] at = {{"store", "manager"}, {"diner", "cook"}, {"gunstore", "gunClerk"}, {"clinic", "medic"}};
+        String[][] at = {{"store", "manager"}, {"diner", "cook"}, {"gunstore", "gunClerk"}, {"clinic", "medic"}, {"jeweler", "jeweler"}};
         for (String[] a : at) { Stores.Store s = stores.get(a[0]); if (s != null && Residents.IDS.containsKey(a[1])) s.clerk = Residents.id(a[1]); }
     }
 
@@ -256,31 +284,45 @@ public final class City {
         return l;
     }
 
-    public void update(float dt) {
+    /** Everything that goes by the clock and not by the second. */
+    public void clock() {
         double now = g.state.minutes;
+        dark.ai.Routine.today = (int) (now / 1440);
+        wardrobe.deliver(now);
         for (var o : stores.deliver(now)) {
             g.state.commit("ImportDelivered", 0, 0, DevCity.CITY, o.event(), o.qty() + " " + o.sku() + " to " + o.store() + " ($" + o.cost() + ")");
-            if (stores.get(o.store()) != null && stores.get(o.store()).manager == me) notices.post("Delivery arrived: " + o.qty() + " " + stores.get(o.store()).line(o.sku()).name() + " at the " + stores.get(o.store()).name + ".");
+            if (stores.get(o.store()) != null && stores.get(o.store()).manager == me) notices.post("Delivered: " + o.qty() + " " + stores.get(o.store()).line(o.sku()).name() + ", " + stores.get(o.store()).name);
         }
         if (now - hourlyAt >= 60) { hourlyAt = now; hourly(); }
-        if (now - dailyAt >= 1440) { if (dailyAt >= 0) daily(); dailyAt = now; }
-        needs.update(dt);
+        if (dailyAt < 0 || Math.floor(now / 1440) > Math.floor(dailyAt / 1440)) { if (dailyAt >= 0) daily(); dailyAt = now; }
         leases.update();
         bills.update();
+    }
+    public void update(float dt) {
+        clock();
+        needs.update(dt);
         adversaries.update(dt);
-        if (!walletsSeeded) { walletsSeeded = true; wallets.seed(); }
+        if (flags.raise("wallets.seeded", g.state.minutes)) wallets.seed();
         events.update(dt);
         melee.update(dt);
         tools.update(dt);
         consciousness.update(dt);
         k9.update(dt);
+        smart.update(dt);
+        roadblocks.update();
+        raids.update();
+        compounds.update();
+        breaches.update(dt);
         apprehension.update(dt);
         shopTalk.update();
         arrests.update(dt);
+        contracts.update();
         factionOps.update();
+        streetSales.update(); narcotics.update();
         tasks.update(dt);
         law.update(dt);
         enforcement.update(dt);
+        dispatch.update();
         market.update(dt);
         dark.life.Intoxication.tick(g.player,dt);
         if(g.player.drugAction!=null) g.player.drugAction.tick(g,g.player,dt);
@@ -317,34 +359,33 @@ public final class City {
         population.update(dt);
         relations.update(dt);
         roles.updateStoppage();
+        roles.updateWord();
         notices.update(dt);
     }
 
     private void hourly() {
         enforcement.stockCounts();
         stores.autoRestock(g.state.minutes);
-        // the restaurant and the warehouse do outside business (declared contracts) that keeps their tills turning over
-        if (ledger.balance("biz:supplier") < 2000) ledger.transfer("ext:contracts", "biz:supplier", 120, "outside wholesale contracts", ledger.newEvent());
-        if (ledger.balance("biz:restaurant") < 3000) ledger.transfer("ext:sales", "biz:restaurant", 90, "evening trade (visitors)", ledger.newEvent());
+        wardrobe.restock(g.state.minutes);
         // what residents carry: low on cash through the waking day, they draw more from their own Checking (dark.econ.Wallets)
         wallets.hourly();
+        households.hourly();
     }
     private void daily() {
         // the day's fiscal settlement: tax receipts apportioned 70/30 to the police and civic services, and
         // declared outside appropriations keep the essential budgets at their operating floor
         String fiscal = money.tax.settle();
         if (!fiscal.isEmpty()) g.state.commit("FiscalSettlement", 0, 0, dark.world.DevCity.CITY, 0, fiscal);
-        market.restock();
+        market.restock(); streetSales.nightly(); compounds.resupply();
         stores.dayWages(this);
-        for (long id : Residents.IDS.values()) if (g.actor(id) instanceof Npc n && n.routine != null && n.routine.employer == null && !n.routine.schedule.equals(dark.ai.Routine.Schedule.IDLE))
-            money.pay("ext:contracts", id, 60, Money.Route.CHECKING, "day's income", ledger.newEvent(), true);
+        households.daily();
     }
 
     // ------------------------------------------------------------------ persistence (SaveSystem)
     public Map<String, Object> save() {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("fixture", Data.version());
-        m.put("officerSnacks", true);
+        m.put("flags", flags.save());
         m.put("ledger", ledger.save());
         m.put("money", money.save());
         m.put("stores", stores.save());
@@ -352,15 +393,20 @@ public final class City {
         m.put("wardrobe", wardrobe.save());
         m.put("leases", leases.save());
         m.put("bills", bills.save());
+        m.put("households", households.save());
         m.put("adversaries", adversaries.save());
         m.put("events", events.save());
         m.put("melee", melee.save());
         m.put("tools", tools.save());
         m.put("consciousness", consciousness.save());
         m.put("k9", k9.save());
+        m.put("smart", smart.save());
         m.put("wallets", wallets.save());
         m.put("apprehension", apprehension.save());
         m.put("factionOps", factionOps.save());
+        m.put("compounds", compounds.save());
+        m.put("streetSales", streetSales.save()); m.put("narcotics", narcotics.save());
+        m.put("contracts", contracts.save());
         m.put("pawn", pawn.save());
         m.put("roles", roles.save());
         m.put("tasks", tasks.save());
@@ -393,6 +439,8 @@ public final class City {
     }
     @SuppressWarnings("unchecked")
     public void load(Map<String, Object> m) {
+        section("flags", () -> flags.load((Map<String, Object>) m.getOrDefault("flags", Map.of())));
+        if (m.containsKey("officerSnacks")) flags.raise("officers.snacks", g.state.minutes);   // (what saves called it before there were flags)
         section("ledger", () -> ledger.load((Map<String, Object>) m.getOrDefault("ledger", Map.of())));
         section("money", () -> money.load((Map<String, Object>) m.getOrDefault("money", Map.of())));
         // a save from before the government treasury: it is opened (empty) so taxes have somewhere to go
@@ -403,18 +451,24 @@ public final class City {
         section("wardrobe", () -> wardrobe.load((Map<String, Object>) m.getOrDefault("wardrobe", Map.of())));
         section("leases", () -> leases.load((Map<String, Object>) m.getOrDefault("leases", Map.of())));
         section("bills", () -> bills.load((Map<String, Object>) m.getOrDefault("bills", Map.of())));
+        section("households", () -> households.load((Map<String, Object>) m.getOrDefault("households", Map.of())));
         section("adversaries", () -> adversaries.load((Map<String, Object>) m.getOrDefault("adversaries", m.getOrDefault("rivalries", Map.of()))));
-        section("wallets", () -> { wallets.load((Map<String, Object>) m.getOrDefault("wallets", Map.of())); walletsSeeded = true; });
+        section("wallets", () -> { wallets.load((Map<String, Object>) m.getOrDefault("wallets", Map.of())); flags.raise("wallets.seeded", g.state.minutes); });
         section("events", () -> events.load((Map<String, Object>) m.getOrDefault("events", Map.of())));
         section("melee", () -> melee.load((Map<String, Object>) m.getOrDefault("melee", Map.of())));
         section("tools", () -> tools.load((Map<String, Object>) m.getOrDefault("tools", Map.of())));
         section("consciousness", () -> consciousness.load((Map<String, Object>) m.getOrDefault("consciousness", Map.of())));
+        section("smart", () -> smart.load((Map<String, Object>) m.getOrDefault("smart", Map.of())));
         section("k9", () -> k9.load((Map<String, Object>) m.getOrDefault("k9", Map.of())));
         section("apprehension", () -> apprehension.load((Map<String, Object>) m.getOrDefault("apprehension", Map.of())));
         section("factionOps", () -> factionOps.load((Map<String, Object>) m.getOrDefault("factionOps", Map.of())));
         section("pawn", () -> pawn.load((Map<String, Object>) m.getOrDefault("pawn", Map.of())));
         section("roles", () -> roles.load((Map<String, Object>) m.getOrDefault("roles", Map.of())));
-        if (!m.containsKey("officerSnacks")) {
+        section("contracts", () -> contracts.load((Map<String, Object>) m.getOrDefault("contracts", Map.of())));
+        section("compounds", () -> compounds.load((Map<String, Object>) m.getOrDefault("compounds", Map.of())));
+        section("streetSales", () -> streetSales.load((Map<String, Object>) m.getOrDefault("streetSales", Map.of())));
+        section("narcotics", () -> narcotics.load((Map<String, Object>) m.getOrDefault("narcotics", Map.of())));
+        if (flags.raise("officers.snacks", g.state.minutes)) {
             for (var entry : Residents.IDS.entrySet()) {
                 if (!dark.ai.PoliceArms.sworn(entry.getKey()) || !(g.actor(entry.getValue()) instanceof Npc n) || !n.alive) continue;
                 int missing=2-n.inv.count(dark.item.CityItems.DONUT);
@@ -426,6 +480,7 @@ public final class City {
         section("tasks", () -> tasks.load((Map<String, Object>) m.getOrDefault("tasks", Map.of())));
         section("law", () -> law.load((Map<String, Object>) m.getOrDefault("law", Map.of())));
         section("enforcement", () -> enforcement.load((Map<String, Object>) m.getOrDefault("enforcement", Map.of())));
+        dispatch.loaded();
         section("market", () -> market.load((Map<String, Object>) m.getOrDefault("market", Map.of())));
         List<Object> id = (List<Object>) m.getOrDefault("identity", List.of());
         if (id.size() == 2) { first = String.valueOf(id.get(0)); last = String.valueOf(id.get(1)); }
@@ -453,6 +508,60 @@ public final class City {
         services.bind();
         security.bind();
     }
+    // ------------------------------------------------------------------ what lasts, and what a load makes up again
+    /** What keeps somebody exactly where they are through a save (null: nothing, the clock decides). */
+    public String hold(Npc n) {
+        if (g.law.inCustody(n)) return "custody";
+        if (consciousness.unconscious(n)) return "unconscious";
+        var shift = compounds.of(n.id);
+        // off the clock with nothing kicking off, he's nobody's but his own. they used to sleep stood up in there
+        boolean off = n.routine != null && !n.routine.onShift(g.state.hourOfDay()) && shift != null && shift.mood == dark.role.Compounds.Mood.ROUTINE;
+        if (shift != null && !off && shift.site.holds(n.x, n.z)) return "compound";
+        if (military.returning(n.id) || military.assigned(n.id)) return "deployed";
+        var crew = ems.crewOf(n);
+        if (crew != null && crew.patient != 0) return "treating";
+        if (tasks.active != null && tasks.active.target == n.id) return "task";
+        return null;
+    }
+    /** Bodies a save keeps however many others there are: somebody with a name, or the reason a case is open. */
+    public boolean bodyMatters(Npc n) {
+        if (dark.life.Recovery.protectedResident(n)) return true;
+        for (var in : enforcement.incidents.values()) if (in.victim == n.id && in.pursuit != dark.law.Enforcement.Pursuit.RESOLVED) return true;
+        return false;
+    }
+    /** What somebody still remembers tomorrow: the cast, everything; a passer-by, crimes and the player, the last few. */
+    public List<rpg.ai.Memory> keepsake(Npc n) {
+        if (dark.life.Recovery.protectedResident(n)) return n.memories;
+        var l = n.memories.stream().filter(m -> m.crime() || m.subject == me || m.victim == me).toList();
+        return l.subList(Math.max(0, l.size() - 8), l.size());
+    }
+    /** Why the player can't save this second, or null. */
+    public String saveBlocked() {
+        if (arrests.busy()) return "You can't save while an officer has hold of you.";
+        if (klasp.qte.active() || melee.grapple.held(g.player) || melee.grapple.holding(g.player)) return "You can't save in the middle of a struggle.";
+        return null;
+    }
+    /** After a load: the facts are back, and everybody goes where the hour and those facts put them. */
+    public void repopulate() {
+        military.muster();
+        recovery.wakeFromLoad();
+        settle();
+    }
+    /** The player slept through hours of it: the town got on with its day, and nobody's stood where they were at bedtime. */
+    public void morning() { military.muster(); settle(); }
+    private void settle() {
+        var where = new dark.ai.Whereabouts(g, this);
+        for (Npc n : new java.util.ArrayList<>(g.npcs)) {
+            // clocked off hours ago. the job can let go of him
+            if (n.duty != null && n.routine != null && n.duty.kind == rpg.ai.Duty.Kind.EVENT && compounds.of(n.id) != null && n.duty.incident == compounds.of(n.id).id && !n.routine.onShift(g.state.hourOfDay())) n.duty = null;
+            if (!n.alive || population.visitors.containsKey(n.id) || hold(n) != null || n.duty != null || n.hunt != null || n.fightTarget != 0) continue;
+            if (n.seatFurniture != 0) g.ai.brain().seating.stand(n);
+            if (n.companionOf != 0) where.place(n, new float[]{g.player.x, g.player.y, g.player.z});
+            else where.place(n);
+        }
+        population.repopulate(where);
+    }
+
     /**
      * One part of a save, read on its own: a part written by an older build that no longer reads is left at its fresh
      * state (and the fault logged to saves/crash-*.txt) instead of stopping the whole load.
@@ -461,7 +570,7 @@ public final class City {
         try { load.run(); }
         catch (RuntimeException e) {
             rpg.Main.crashLog(new IllegalStateException("save section '" + name + "' could not be read and was reset", e), g);
-            notices.post("Part of this save (" + name + ") was from an older version and was reset.");
+            notices.post("Old save: " + name + " was reset");
         }
     }
 
@@ -481,6 +590,20 @@ public final class City {
         boolean acquainted = klasp.social.introduced(speaker)
                 || speaker.knowsPlayer && relations.kind(speaker.id) != dark.social.Relations.Kind.STRANGER;
         return acquainted ? nickname() : null;
+    }
+    /**
+     * The name a speaker would actually have for someone, or null when all they've got is a face: the player by
+     * acquaintance (reportName); anyone else if they've history (any regard either way), work the same badge, run with
+     * the same Family, or are a cop talking about someone on the books. Strangers stay "him", "her", "that guy".
+     */
+    public String knownName(rpg.ai.Npc speaker, long subject) {
+        if (subject == me) return reportName(speaker, subject);
+        if (!(g.actor(subject) instanceof rpg.ai.Npc o)) return null;
+        if (relations.of(speaker.id, subject) != 0 || relations.of(subject, speaker.id) != 0) return o.name;
+        if (speaker.watch() && o.watch()) return o.name;
+        if (roles.sameFamily(speaker.id, subject)) return o.name;
+        if (speaker.watch() && enforcement.named(subject)) return o.name;
+        return null;
     }
     /** A formal record's name: the legal name with the nickname as an alias. */
     public String formalName() { String l = legalName(); return l.equals(nickname()) ? l : l + " (alias \"" + nickname() + "\")"; }

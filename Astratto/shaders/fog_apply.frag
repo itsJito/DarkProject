@@ -44,18 +44,29 @@ void main() {
         }
         col = bankApply(col, P, uCam);
     }
+    if (uCoastalField != 0 && zc < 1.0) {
+        // Exponential height haze with a cooler mountain fill. Keep the
+        // overhead survey clear by integrating over horizontal distance.
+        float horizontal = length(ray.xz);
+        float trans = exp(-uDensity*horizontal*exp(-max(0.,P.y+uCam.y)*.0011));
+        float forwardGlow = pow(max(dot(dir,uSunDir),0.),5.);
+        vec3 air = mix(uSkyHorizon,vec3(.3,.5,.71)*uDay,.35) + uSunCol*.085*forwardGlow;
+        col = mix(air,col,trans);
+    }
     if (uUseFog == 0) { oColor = vec4(col, 1.0); return; }
-    // the half-resolution haze, upsampled by depth so that it does not bleed round silhouettes
+    // the small haze, blown back up by depth so it doesn't bleed round silhouettes. nine taps, smoothly weighted: the march
+    // is jittered per texel, and four taps left that jitter sat all over the night sky like a hairnet
     vec4 sum = vec4(0.0);
-    float w = 0.0, lc = lin(zc);
-    vec2 base = floor(vUV * uFogSize - 0.5) + 0.5;
+    float w = 0.0, lc = min(lin(zc), uMaxDist);
+    vec2 base = floor(vUV * uFogSize) + 0.5;
     vec2 f = vUV * uFogSize - base;
-    for (int i = 0; i < 4; i++) {
-        vec2 o = vec2(i & 1, i >> 1);
-        vec2 uv = (base + o) / uFogSize;
+    vec2 wa = 0.5 * (0.5 - f) * (0.5 - f), wb = 0.75 - f * f, wc = 0.5 * (0.5 + f) * (0.5 + f);
+    for (int i = 0; i < 9; i++) {
+        ivec2 o = ivec2(i % 3, i / 3);
+        vec2 uv = (base + vec2(o) - 1.0) / uFogSize;
         float lz = min(lin(textureLod(uDepth, uv, 0.0).r), uMaxDist);
-        vec2 bw = mix(1.0 - f, f, o);
-        float k = bw.x * bw.y / (0.02 + abs(lz - min(lc, uMaxDist)) / max(min(lc, uMaxDist), 1.0) * 24.0) + 1e-5;
+        float bw = (o.x == 0 ? wa.x : o.x == 1 ? wb.x : wc.x) * (o.y == 0 ? wa.y : o.y == 1 ? wb.y : wc.y);
+        float k = bw / (0.02 + abs(lz - lc) / max(lc, 1.0) * 24.0) + 1e-5;
         sum += texture(uFog, uv) * k; w += k;
     }
     vec4 fog = sum / w;

@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * (0.3.8, gamefixes: wooden boxes, crates, signs and barrels - physics objects, and destructible) A loose wooden thing:
+ * A loose wooden thing:
  * a crate, a small box, a barrel, a standing sign. It is a rigid body - it can be pushed, knocked over, thrown about by a
  * blow, stacked, and it falls - and it is built of voxels, each with its own toughness: wood gives, nails and iron hoops
  * hold. A blow (a blade, a club, an arrow, a fall, another body flung into it) carves into it where it lands, as
@@ -61,7 +61,7 @@ public final class Breakable extends Container {
     public long body;
     public float qw = 1, qx, qy, qz;
     /**
-     * (gamefixes: destroyed models still collided as if whole) The voxel bounds its body is fitted to {x0, y0, z0, x1,
+     * The voxel bounds its body is fitted to {x0, y0, z0, x1,
      * y1, z1}, inclusive, null while it is whole: chipped down, its box shrinks to what is left of it.
      */
     public int[] fit;
@@ -84,7 +84,7 @@ public final class Breakable extends Container {
         qw = (float) Math.cos(yaw / 2); qy = (float) Math.sin(yaw / 2);
         homeX = x; homeY = y; homeZ = z; homeYaw = yaw;
     }
-    /** (0.4.6) Where and how it was first set down (a restored world puts it back there, whole). */
+    /** Where and how it was first set down (a restored world puts it back there, whole). */
     public final float homeX, homeY, homeZ, homeYaw;
     /** Whole again where it was first set down: every voxel back, its pose its first. */
     public void rebuild() {
@@ -111,7 +111,7 @@ public final class Breakable extends Container {
         if (broken) return List.of();
         if (form == Form.SIGN) {
             List<Option> o = new ArrayList<>();
-            o.add(Option.on("read", "Read sign", 10, g.cfg.interactRange));
+            o.add(Option.on("read", "Read", 10, g.cfg.interactRange));
             return o;
         }
         return super.options(g, a);

@@ -19,14 +19,15 @@ import rpg.world.Places;
  * the catch-up clock; the archery target scores the arrows that strike its cells.
  */
 public final class Furniture extends WorldObject {
+    public rpg.render.InteriorModel interior;
     public enum Kind {
         TABLE("Table", Blocks.TABLE), COUNTER("Counter", Blocks.TABLE), CRATE("Crate", Blocks.CRATE), BOOKCASE("Bookcase", Blocks.BOOKCASE),
         BED("Bed", Blocks.BED), TARGET("Shooting target", Blocks.TARGET), HEADSTONE("Headstone", Blocks.HEADSTONE), SLAB("Cell slab", Blocks.BED),
-        /** (0.3.2) A bench at a diner's table; (0.3.9) solid, like every seat: a sitter is set down onto it (rpg.ai.Seating). */
+        /** A bench at a diner's table; solid, like every seat: a sitter is set down onto it (rpg.ai.Seating). */
         BENCH("Bench", Blocks.SEAT),
-        // (0.3.8, gamefixes: the DevMansion - its every furnishing, each for any interior) seats, tables and case pieces
+        // seats, tables and case pieces
         // (solid, see-through to light), beds, the hearth (stone), and what hangs on a wall or a ceiling or lies on the
-        // floor (no cells at all). (0.3.9, gamefixes: couches, chairs, stools and lamps had no collision) seats and the
+        // floor (no cells at all). seats and the
         // standing candelabra are solid now; only a rug, what hangs flat on a wall and what hangs from the ceiling are not
         CHAIR("Chair", Blocks.SEAT), ARMCHAIR("Armchair", Blocks.SEAT), SOFA("Settee", Blocks.SEAT), STOOL("Stool", Blocks.SEAT),
         DINING_TABLE("Dining table", Blocks.TABLE), DESK("Writing desk", Blocks.TABLE), WARDROBE("Wardrobe", Blocks.TABLE), DRESSER("Chest of drawers", Blocks.TABLE),
@@ -35,24 +36,26 @@ public final class Furniture extends WorldObject {
         FIREPLACE("Fireplace", Blocks.HEADSTONE), CHANDELIER("Chandelier", Blocks.AIR),
         RUG("Rug", Blocks.AIR), PAINTING("Painting", Blocks.AIR), MIRROR("Mirror", Blocks.AIR), WEAPON_RACK("Gun rack", Blocks.AIR),
         POT_RACK("Pot rack", Blocks.AIR), PLANTER("Potted fern", Blocks.TABLE), BUST("Marble bust", Blocks.HEADSTONE),
-        /** (0.4.7) A light on the wall: a low room's light, where a ceiling light would strike a head (no cells). */
+        /** A light on the wall: a low room's light, where a ceiling light would strike a head (no cells). */
         SCONCE("Wall light", Blocks.AIR),
-        // (0.4.8) storeroom, office, nursery and hallway pieces, fully destructible
+        // storeroom, office, nursery and hallway pieces, fully destructible
         BARREL("Barrel", Blocks.TABLE), KEG("Keg", Blocks.TABLE), LECTERN("Lectern", Blocks.TABLE),
         CRADLE("Cradle", Blocks.TABLE), COAT_RACK("Coat rack", Blocks.TABLE),
         GLOBE("Globe", Blocks.TABLE), TOOL_RACK("Tool rack", Blocks.AIR), MAP_TABLE("Map table", Blocks.TABLE),
         DISPLAY_CABINET("Display cabinet", Blocks.TABLE), FOLDING_SCREEN("Folding screen", Blocks.TABLE), SACKS("Sacks", Blocks.TABLE),
-        // (0.5.0) a funeral home's coffin
+        // a funeral home's coffin
         COFFIN("Coffin", Blocks.TABLE),
-        // (0.5.0) pieces for homes and halls: a mounted trophy, the notice board, the jewellery stand, the workbench
+        // pieces for homes and halls: a mounted trophy, the notice board, the jewellery stand, the workbench
         TROPHY_HEAD("Mounted trophy", Blocks.AIR), NOTICE_BOARD("Notice board", Blocks.AIR),
         JEWELLERY_STAND("Jewellery stand", Blocks.TABLE),
         WORKBENCH("Workbench", Blocks.TABLE),
-        // (DarkProject) building security: a wall camera high in a corner, the footage computer that records it,
+        // building security: a wall camera high in a corner, the footage computer that records it,
         // and the alarm panel by the door - each a destructible piece, damaged by the same hits as any other
         CCTV_CAMERA("Security camera", Blocks.AIR), FOOTAGE_COMPUTER("Footage computer", Blocks.TABLE), ALARM_PANEL("Alarm panel", Blocks.AIR),
-        /** (DarkProject) the hospital's cremation retort: where collected bodies are taken (dark.life.Remains). */
+        /** the hospital's cremation retort: where collected bodies are taken (dark.life.Remains). */
         CREMATOR("Cremation retort", Blocks.TABLE),
+        SAFE("Safe", Blocks.TABLE), JEWEL_CASE("Jewelry case", Blocks.TABLE), VENDING("Vending machine", Blocks.TABLE), JUKEBOX("Jukebox", Blocks.TABLE),
+        DUMBBELLS("Dumbbells", Blocks.TABLE), FLOOR_LAMP("Floor lamp", Blocks.TABLE),
         STREET_LIGHT("Street light", 5, 1, Failure.MAST),
         LAMP_POST("Lamp post", 3, 1, Failure.MAST),
         TRAFFIC_LIGHT("Traffic light", 4, 1, Failure.MAST),
@@ -91,16 +94,19 @@ public final class Furniture extends WorldObject {
         /** Sat on. */
         public boolean seat() { return this == BENCH || this == CHAIR || this == ARMCHAIR || this == SOFA || this == STOOL; }
         /**
-         * (0.3.8) The light it gives, if any: {radius (m), r, g, b, height above its floor}. A wall light or a desk lamp a small pool,
+         * The light it gives, if any: {radius (m), r, g, b, height above its floor}. A wall light or a desk lamp a small pool,
          * a chandelier a room's light from above, a fire in the grate (only while it burns, see fuel).
          */
         public float[] light() {
             return switch (this) {
-                case STREET_LIGHT -> new float[]{14, 5.9f, 4.9f, 3.6f, 4.32f};
-                case LAMP_POST -> new float[]{9, 4.2f, 2.9f, 1.6f, 2.65f};
+                case STREET_LIGHT -> new float[]{15, 7.4f, 4.7f, 2.1f, 4.32f};
+                case LAMP_POST -> new float[]{10, 5.4f, 3.3f, 1.4f, 2.65f};
                 case CHANDELIER -> new float[]{11, 4.2f, 2.9f, 1.45f, -1.05f};
                 case SCONCE -> new float[]{6.5f, 2.6f, 1.8f, 0.82f, 1.85f};
                 case FIREPLACE -> new float[]{8, 3.2f, 1.6f, 0.55f, 0.5f};
+                case FLOOR_LAMP -> new float[]{6.5f, 2.9f, 2.0f, .92f, 1.42f};
+                case VENDING -> new float[]{3.4f, 1.1f, .95f, .7f, 1.25f};
+                case JUKEBOX -> new float[]{4.4f, 2.1f, .95f, .55f, 1.05f};
                 case DESK, NIGHTSTAND -> new float[]{3.2f, 1.5f, 1.0f, 0.45f, 0.95f};
                 default -> null;
             };
@@ -142,29 +148,48 @@ public final class Furniture extends WorldObject {
         return startExtension + (target - startExtension) * u * u * (3 - 2 * u);
     }
 
+    /** On, stocked, armed: whatever the piece shows. Part of its look, so go through show(). */
+    public int state;
+    public void show(int s) { if (state == s) return; state = s; drawKey = null; }
+    /** What's laid out in it, drawn over the piece (the jewelry case). */
+    public transient int[][] display;
+    public transient String displayKey;
+    public transient List<rpg.render.SmartModels.Leaf> leaves;
+    public static final float SWING = .62f;
+    private transient boolean ajar;
+    private transient double swingAt = -99;
+    private transient float swingFrom;
+    public boolean ajar() { return ajar; }
+    public void open(double now, boolean on) { if (ajar == on) return; swingFrom = swing(now); ajar = on; swingAt = now; }
+    /** How far its doors stand open, 0..1. */
+    public float swing(double now) {
+        float u = Math.clamp((float) ((now - swingAt) / SWING), 0, 1);
+        return swingFrom + ((ajar ? 1 : 0) - swingFrom) * u * u * (3 - 2 * u);
+    }
+
     /** The cells it stands on: x0..x1, z0..z1 from the floor up, h cells tall. */
     public final int x0, z0, x1, z1, h;
     /** Quarter turns from facing +z (the side a bed's head, a counter's front, a target's face is on). */
     public final int facing;
     /** Built and standing (furniture a build spot makes is not, until it is built). */
     public boolean placed;
-    /** (0.3.8) The floor it stands on (the cell above the floor's own blocks): the ground floor's, or an upper storey's. */
+    /** The floor it stands on (the cell above the floor's own blocks): the ground floor's, or an upper storey's. */
     public final int floor;
-    /** (0.3.8) The renderer's key for its model (made once). */
+    /** The renderer's key for its model (made once). */
     public transient String drawKey;
-    /** (0.4.4) The seed its model was made with (its look, and whether it is the plain one). */
+    /** The seed its model was made with (its look, and whether it is the plain one). */
     public transient int drawSeed;
-    /** (0.3.8) A fireplace's fire: game minutes of wood left in the grate (0: cold). */
+    /** A fireplace's fire: game minutes of wood left in the grate (0: cold). */
     public float fuel;
-    /** (0.4.4) A working household's version of the piece (a stone hearth, not a marble fireplace). */
+    /** A working household's version of the piece (a stone hearth, not a marble fireplace). */
     public boolean plain;
-    /** (0.4.4) A table laid for a meal (its bowls, cups, bread and candle drawn on it). */
+    /** A table laid for a meal (its bowls, cups, bread and candle drawn on it). */
     public boolean laid;
 
     public Furniture(long id, Kind kind, int x0, int z0, int x1, int z1, int h, int facing, long owner, boolean placed) {
         this(id, kind, x0, z0, x1, z1, h, facing, owner, placed, Places.FLOOR);
     }
-    /** (0.3.8) On any floor: floor is the first cell above that floor's blocks. */
+    /** On any floor: floor is the first cell above that floor's blocks. */
     public Furniture(long id, Kind kind, int x0, int z0, int x1, int z1, int h, int facing, long owner, boolean placed, int floor) {
         super(id, kind.name().toLowerCase(), kind.title, (x0 + x1 + 1) / 2f, floor + Math.min(1f, h * 0.5f), (z0 + z1 + 1) / 2f);
         this.kind = kind; this.x0 = Math.min(x0, x1); this.z0 = Math.min(z0, z1); this.x1 = Math.max(x0, x1); this.z1 = Math.max(z0, z1); this.h = h;
@@ -179,7 +204,7 @@ public final class Furniture extends WorldObject {
 
     public float yaw() { return facing * (float) Math.PI / 2; }
     /**
-     * (0.4.7, gamefixes: people pull a chair out to sit and push it back when they rise) how far a chair stands out from
+     * how far a chair stands out from
      * its table (0 tucked under, 1 drawn right out: CHAIR_PULL m back from the table), eased toward pullTarget; and who
      * sits in it (0: no one).
      */
@@ -214,13 +239,13 @@ public final class Furniture extends WorldObject {
     /** Puts the collision cells in or takes them out (the model is drawn while it is placed). */
     public void place(Rpg g, boolean on) {
         placed = on;
-        // (0.3.8) a piece with no cells (a rug, a painting, a chandelier, a chair) leaves the world's blocks as they are
+        // a piece with no cells (a rug, a painting, a chandelier, a chair) leaves the world's blocks as they are
         if (kind.block == Blocks.AIR) return;
         for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) for (int y = 0; y < h; y++) g.setBlock(x, floor + y, z, on ? kind.block : Blocks.AIR);
     }
 
     /**
-     * (DarkProject) A service a game layer hangs on a piece of furniture - an ATM in a cabinet, a wardrobe's outfits, a
+     * A service a game layer hangs on a piece of furniture - an ATM in a cabinet, a wardrobe's outfits, a
      * locker, a shop's register: its options are offered first, and its actions are tried before the furniture's own.
      */
     public interface Service {
@@ -237,14 +262,14 @@ public final class Furniture extends WorldObject {
         if (service != null) o.addAll(service.options(g, a, this));
         if(g.city!=null && kind.failure!=null && g.wreckage!=null && g.wreckage.damaged(this)) {
             boolean filed=g.wreckage.states.get(id).reported;
-            o.add(Option.when(!filed,"report_damage","Report damage",6,"Already reported",g.cfg.interactRange));
+            o.add(Option.when(!filed,"report_damage","Report",6,"Already reported",g.cfg.interactRange));
             return o;
         }
         var activity = g.city==null ? null : dark.ai.FixtureActivity.of(this);
         if (activity!=null) o.add(Option.when(g.city.life.scenarios.available(this,a),
                 "fixture_break",activity.label,1,"In use",g.cfg.interactRange));
         if (kind.bed() || kind == Kind.SLAB) o.add(Option.when(sleepRefusal(g, a) == null, "sleep", "Sleep", 10, sleepRefusal(g, a), g.cfg.interactRange));
-        if (kind == Kind.FIREPLACE) o.add(Option.when(a.has(rpg.item.Items.LOGS, 1), "stoke", fuel > 0 ? "Put a log on the fire" : "Lay and light a fire", 9, "You need logs.", g.cfg.interactRange));
+        if (kind == Kind.FIREPLACE) o.add(Option.when(a.has(rpg.item.Items.LOGS, 1), "stoke", fuel > 0 ? "Add log" : "Light", 9, "You need logs.", g.cfg.interactRange));
         return o;
     }
 
@@ -291,14 +316,14 @@ public final class Furniture extends WorldObject {
 
     @Override public String inspect(Rpg g) { return super.inspect(g) + String.format("\n  %s cells (%d,%d)-(%d,%d) h%d facing %d placed=%s", kind, x0, z0, x1, z1, h, facing, placed); }
 
-    /** (0.3.8) A fire minutes a log keeps going in a grate. */
+    /** A fire minutes a log keeps going in a grate. */
     public static final float LOG_MINUTES = 90, FUEL_MAX = 360;
 
-    /** (0.3.8) A log from the hands onto the grate (a fire laid and lit if it was cold). */
+    /** A log from the hands onto the grate (a fire laid and lit if it was cold). */
     public Result stoke(Rpg g, Actor a, long req) {
         if (kind != Kind.FIREPLACE) return Result.no("That's no hearth.");
         if (fuel >= FUEL_MAX - LOG_MINUTES) return Result.no("The fire has all the wood it can take.");
-        // (0.3.9, gamefixes: a log put on the DevMansion fire crashed the game) the logs are looked for before any are taken
+        // the logs are looked for before any are taken
         if (!a.has(rpg.item.Items.LOGS, 1)) return Result.no(fuel > 0 ? "You have no logs to put on it." : "You need logs to lay a fire.");
         if (a.takeItems(rpg.item.Items.LOGS, 1).isEmpty()) return Result.no("You need logs.");
         boolean lit = fuel <= 0;
@@ -310,9 +335,7 @@ public final class Furniture extends WorldObject {
         return Result.ok();
     }
 
-    /** (0.3.8) The fire burns down by the game minute. */
-    public void burn(float minutes) { if (fuel > 0) fuel = Math.max(0, fuel - minutes); }
 
-    @Override public Map<String, Object> save() { Map<String, Object> m = super.save(); m.put("placed", placed); if (fuel > 0) m.put("fuel", fuel); return m; }
-    @Override public void load(Rpg g, Map<String, Object> m) { super.load(g, m); place(g, astratto.util.Json.bool(m, "placed", placed)); fuel = (float) astratto.util.Json.num(m, "fuel", 0); }
+    @Override public Map<String, Object> save() { Map<String, Object> m = super.save(); m.put("placed", placed); if (fuel > 0) m.put("fuel", fuel); if (state != 0) m.put("state", state); return m; }
+    @Override public void load(Rpg g, Map<String, Object> m) { super.load(g, m); place(g, astratto.util.Json.bool(m, "placed", placed)); fuel = (float) astratto.util.Json.num(m, "fuel", 0); show((int) astratto.util.Json.num(m, "state", state)); }
 }

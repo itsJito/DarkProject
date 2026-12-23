@@ -85,8 +85,8 @@ public final class K9 {
 
     // ------------------------------------------------------------------ dispatch
     /**
-     * Sent situationally: a case against the player at two stars or more, either searching after contact was lost (they
-     * have gone to ground) or pursuing at three stars and more on foot (an escalated foot pursuit). One team per case;
+     * Sent situationally: a case against the player at three stars or more, either searching after contact was lost (they
+     * have gone to ground) or pursuing on foot (an escalated foot pursuit). One team per case;
      * a second at four stars.
      */
     void dispatch() {
@@ -95,7 +95,7 @@ public final class K9 {
         Enforcement.Incident top = null;
         for (var in : e.incidents.values()) {
             var l = in.links.get(city.me);
-            if (l == null || l.cleared || in.stars < 2) continue;
+            if (l == null || l.cleared || in.stars < 3) continue;
             boolean lost = in.pursuit == Enforcement.Pursuit.SEARCHING && in.hadContact;
             boolean escalated = (in.pursuit == Enforcement.Pursuit.PURSUING || in.pursuit == Enforcement.Pursuit.CONTAINMENT) && in.stars >= 3
                     && g.player.riding == 0 && Math.hypot(g.player.vx, g.player.vz) > 2;
@@ -109,6 +109,10 @@ public final class K9 {
         deploy(g.player, top.id, top.lastX, top.lastZ);
     }
 
+    /** Whether a resident's search already has its dog, and who's holding a lead (their other jobs wait). */
+    public boolean working(long suspect) { for (Team t : teams) if (t.target == suspect && t.phase != Phase.RECALL) return true; return false; }
+    public boolean handling(long officer) { for (Team t : teams) if (t.handler == officer) return true; return false; }
+
     /**
      * A team sent after someone from where they were last known to be: the nearest free officer handles, the dog brought
      * out beside them. Returns the team, or null if no officer is free.
@@ -117,6 +121,7 @@ public final class K9 {
         Npc handler = null; float best = Float.MAX_VALUE;
         for (Npc n : g.npcs) {
             if (!n.alive || !n.loaded || !n.watch() || n.soldier || n.ragdoll != 0 || n.cs.staggered > 0 || n.reacting || g.law.inCustody(n) || n.restraint != 0) continue;
+            if (city.breaches.stacking(n)) continue;   // he's got a door to do
             boolean taken = false; for (Team t : teams) if (t.handler == n.id) taken = true;
             if (taken || city.arrests.busy() && city.arrests.officer == n.id) continue;
             float d = (float) Math.hypot(n.x - x, n.z - z);
@@ -146,6 +151,11 @@ public final class K9 {
             nextScent = g.time + SCENT_EVERY;
             if (g.player != null && g.player.alive) lay(g.player);
             for (Team t : teams) if (g.actor(t.target) instanceof Actor a && a != g.player && a.alive) lay(a);
+            // everybody leaves one. only worth keeping for somebody who might get chased; it tells nobody anything until a dog's on it
+            java.util.Set<Long> worth = new java.util.HashSet<>(city.apprehension.cases.keySet());
+            for (var in : city.enforcement.incidents.values()) if (in.pursuit != Enforcement.Pursuit.RESOLVED && g.state.minutes - in.minutes < 60) worth.add(in.truth());
+            for (long id : worth) if (g.actor(id) instanceof Npc n && n.alive && n.loaded && !n.watch() && !n.soldier) lay(n);
+            trails.values().removeIf(t -> t.isEmpty() || g.time - t.peekLast().at > SCENT_KEEP);
         }
         if (g.time >= nextLook) { nextLook = g.time + 2; dispatch(); }
         for (int i = teams.size() - 1; i >= 0; i--) {
@@ -165,6 +175,11 @@ public final class K9 {
                     recall(t, "the search has ended");
                 else if (g.notarget()) recall(t, "lost contact");
                 else if (city.arrests.busy() || city.law.custodial()) recall(t, "officers have the suspect");
+            }
+            // a resident who's given up, been caught or been let go: the dog's got no business with them. (given up with it hanging off them, it holds on till there's a pair of hands there)
+            if (target instanceof Npc s && t.incident != 0 && t.phase != Phase.RECALL) {
+                if (!city.apprehension.cases.containsKey(s.id)) recall(t, "the search has ended");
+                else if (city.apprehension.surrendered(s.id) && (t.phase != Phase.HOLD || handler != null && handler.distTo(s) < 2.5f && g.time - t.holdSince > 1.5)) recall(t, "officers have the suspect");
             }
             boolean done = target == null || !target.alive || g.law.inCustody(target) || target.restraint != 0 || handler == null || !handler.alive;
             if (done && t.phase != Phase.RECALL) recall(t, target == null || !target.alive ? "the suspect is down" : "the suspect is in custody");
@@ -221,6 +236,7 @@ public final class K9 {
                     g.animals.sound(d, d.species.alarmSound, 1.2f);
                     g.ai.stealth.hear(d, d.x, d.y + 0.6f, d.z, 40, 0.8f);
                     if (target == g.player) city.enforcement.k9Found(target.x, target.z, "the K9 found the suspect");
+                    else if (target instanceof Npc s) city.apprehension.dogFound(s, handler);
                     if (handler != null) g.ai.say(handler, "Dog's got something - suspect located!");
                     g.state.commit("K9Alert", d.id, target.id, rpg.world.Places.jurisdiction(d.x, d.z), t.incident, "the dog has found " + target.name);
                 }
@@ -313,6 +329,7 @@ public final class K9 {
         g.reactions.knockDown(v, dx / l, dz / l, 150, v.x - dx / l * 0.15f, v.y + 1.1f, v.z - dz / l * 0.15f);
         bite(t, v, 1f);
         set(t, Phase.HOLD); t.holdSince = g.time; t.nextBite = g.time + 1.4;
+        if (v instanceof Npc s) city.apprehension.dogHas(s, g.actor(t.handler) instanceof Npc h ? h : null);
         if (g.actor(t.handler) instanceof Npc h) g.ai.say(h, "Stop moving! Stop moving and the dog comes off!");
         g.state.commit("K9Takedown", d.id, v.id, rpg.world.Places.jurisdiction(v.x, v.z), t.incident, "the dog brings " + v.name + " down");
     }
@@ -381,6 +398,7 @@ public final class K9 {
         float x = d.x, z = d.z;
         if (t.phase == Phase.HOLD && target != null) { x = target.x; z = target.z; }
         if (t.phase == Phase.RECALL) return;
+        if (h.duty != null && h.duty.kind == Duty.Kind.APPREHEND && city.apprehension.surrendered(t.target)) return;   // off to put the cuffs on
         if (h.duty == null || h.duty.kind != Duty.Kind.PURSUE || Math.hypot(h.duty.x - x, h.duty.z - z) > 2.5f) {
             h.duty = new Duty(Duty.Kind.PURSUE, t.incident, x, z, 0, true, g.time + 6, t.phase == Phase.HOLD ? "taking the suspect the dog holds" : "running with the K9");
             t.handlerDuty=h.duty;

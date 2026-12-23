@@ -24,10 +24,10 @@ public final class Blocks {
             COAL_ROCK = 17, SPENT_ROCK = 18, WATER = 19, SAND = 20, COBBLE = 21, ROOF = 22, DOOR = 23, LOCKED_DOOR = 24,
             FURNACE = 25, ANVIL = 26, RANGE = 27, CRAFT_TABLE = 28, SAWBENCH = 29, TARGET = 30, FENCE = 31, STUMP = 32,
             HERB_PATCH = 33, FLAX_PATCH = 34, BERRY_BUSH = 35, CRATE = 36, BOOKCASE = 37,
-            // (0.4.7) lava: a glowing crust over the melt, a hazard
+            // lava: a glowing crust over the melt, a hazard
             // routes go round and that burns whoever stands on it (id 38, once the test map's red marker)
             LAVA = 38,
-            // (0.4.7) 39 and 40 (two unused marker colours) are now interior walls: see the auto-faced walls below
+            // 39 and 40 (two unused marker colours) are now interior walls: see the auto-faced walls below
             DEBUG_FLOOR = 41, PLASTER = 42, BEAM = 43, BARE_PATCH = 44, MARK_GREEN = 45, TABLE = 46, BED = 47, HEADSTONE = 48, CHARRED = 49, ICE = 50,
             // the building-block set (gamefixes): whole cubes, each with its own 64 x 64 texture and its material
             SPRUCE_LOG = 51, JUNGLE_LOG = 52, BIRCH_LOG = 53, GRANITE = 54, STONE_BRICKS = 55, MARBLE = 56, CLAY = 57, MUD = 58,
@@ -93,26 +93,26 @@ public final class Blocks {
             ADOBE_CEDAR = 104, RUBBLE_STENCIL = 105, STUCCO_MARBLE = 106, ASHLAR_HANGING = 107,
             COUNT = 256;
     /**
-     * (0.4.7) The auto-faced walls: {id, outside block, the block the inside behaves as (fire, repairs), the inside's
+     * The auto-faced walls: {id, outside block, the block the inside behaves as (fire, repairs), the inside's
      * texture layer}. Their inside finishes are texture layers only (L_LIMEWASH...), not blocks of their own.
      */
     public static final int[][] AUTO_PAIRS = {
             {RUBBLE_LIMEWASH, RUBBLE_STONE, PLASTER, 135}, {DAUB_PAINTED, OCHRE_DAUB, PLASTER, 136}, {ASHLAR_LINENFOLD, GRANITE_ASHLAR, PLANKS, 137},
             {TARRED_CLAY, TARRED_PLANKS, CLAY, 138}, {ADOBE_TADELAKT, ADOBE, TERRACOTTA, 139}, {STUCCO_FRESCO, STUCCO, PLASTER, 140},
             {ADOBE_CEDAR, ADOBE, PLANKS, 141}, {RUBBLE_STENCIL, RUBBLE_STONE, PLASTER, 142}, {STUCCO_MARBLE, STUCCO, MARBLE, 143}, {ASHLAR_HANGING, GRANITE_ASHLAR, PLANKS, 144}};
-    /** (0.4.9) The interior finishes a building may be given by name in the data (interiors.finishes), as auto-faced walls. */
+    /** The interior finishes a building may be given by name in the data (interiors.finishes), as auto-faced walls. */
     public static int finishByName(String name) {
         return switch (name) { case "cedar" -> ADOBE_CEDAR; case "stencil" -> RUBBLE_STENCIL; case "marble" -> STUCCO_MARBLE; case "hanging" -> ASHLAR_HANGING;
             case "limewash" -> RUBBLE_LIMEWASH; case "painted" -> DAUB_PAINTED; case "linenfold" -> ASHLAR_LINENFOLD; case "clay" -> TARRED_CLAY; case "tadelakt" -> ADOBE_TADELAKT; case "fresco" -> STUCCO_FRESCO; default -> -1; };
     }
-    /** (0.4.7) The auto-faced wall row of an id, or null. */
+    /** The auto-faced wall row of an id, or null. */
     static int[] autoPair(int id) { for (int[] a : AUTO_PAIRS) if (a[0] == id) return a; return null; }
-    /** (0.4.7) Whether a block is an auto-faced wall: its finish shows on whichever side is indoors. */
+    /** Whether a block is an auto-faced wall: its finish shows on whichever side is indoors. */
     public static boolean autoFaced(int id) { return autoPair(id) != null; }
-    /** (0.4.7) The auto-faced wall of an outside material (its territory's interior finish), else -1. */
+    /** The auto-faced wall of an outside material (its territory's interior finish), else -1. */
     public static int autoOf(int outer) { for (int[] a : AUTO_PAIRS) if (a[1] == outer) return a[0]; return -1; }
     /**
-     * (0.2.9, gamefixes: ground textures should transition better) each ground's rank for the renderer's edge blend: a
+     * each ground's rank for the renderer's edge blend: a
      * higher rank creeps over a lower one's top at the seam, raggedly - grass over a bare patch, over dirt, over sand,
      * over cobbles - so a path's edge is grown over rather than ruled. Walls, floors and anything built: 0, kept crisp.
      */
@@ -140,7 +140,7 @@ public final class Blocks {
     static int dualBase(int pair) { return pair < DUAL_FIRST ? DUAL0 + pair * 4 : pair < DUAL_SECOND ? DUAL1 + (pair - DUAL_FIRST) * 4 : DUAL2 + (pair - DUAL_SECOND) * 4; }
     /** The pair a two-faced id belongs to, or -1. */
     static int pairOf(int id) {
-        if (autoPair(id) != null) return -1;   // (0.4.9) the reclaimed ids are auto-faced walls, not a pair's
+        if (autoPair(id) != null) return -1;   // the reclaimed ids are auto-faced walls, not a pair's
         if (id >= DUAL0 && id < DUAL0 + DUAL_FIRST * 4) return (id - DUAL0) / 4;
         if (id >= DUAL1 && id < DUAL1 + (DUAL_SECOND - DUAL_FIRST) * 4) return DUAL_FIRST + (id - DUAL1) / 4;
         if (id >= DUAL2 && id < DUAL2 + (DUAL_PAIRS.length - DUAL_SECOND) * 4) return DUAL_SECOND + (id - DUAL2) / 4;
@@ -155,7 +155,7 @@ public final class Blocks {
     public static int innerOf(int id) { int p = pairOf(id); if (p >= 0) return DUAL_PAIRS[p][1]; int[] a = autoPair(id); return a != null ? a[2] : id; }
     /** Which way a two-faced block's inside faces (IN_*), or -1. */
     public static int innerDir(int id) { int p = pairOf(id); return p >= 0 ? id - dualBase(p) : -1; }
-    /** (0.4.7) The mesher's inner-face code for an auto-faced wall: whichever side is indoors. */
+    /** The mesher's inner-face code for an auto-faced wall: whichever side is indoors. */
     public static final int INNER_AUTO = 5;
     /** The two-faced block of an outside and an inside material facing the given way; the outside alone if no such pair. */
     public static int dualOf(int outer, int inner, int dir) {
@@ -260,9 +260,9 @@ public final class Blocks {
             L_GRAVEL = 98, L_BRASS = 99, L_PAPER_BLUE = 100, L_THATCH_TOP = 101, L_BASALT_TOP = 102,
             L_ASH = 103, L_HEATH = 104, L_HEATH_SIDE = 105, L_PODZOL = 106, L_PODZOL_SIDE = 107, L_DRY_GRASS = 108, L_DRY_GRASS_SIDE = 109, L_PINE_LEAVES = 110,
             L_RUBBLE = 111, L_DAUB = 112, L_ASHLAR = 113, L_TARRED = 114, L_ADOBE = 115, L_STUCCO = 116, L_WHITE_ASHLAR = 117,
-            // (0.4.4) after the charred twins' run
+            // after the charred twins' run
             L_IRON_BARS = 131, L_ROMAN_BRICK = 132, L_MOSAIC = 133, L_BANDED = 134,
-            // (0.4.7) the six interior finishes (the auto-faced walls' insides)
+            // the six interior finishes (the auto-faced walls' insides)
             L_LIMEWASH = 135, L_PAINTED = 136, L_LINENFOLD = 137, L_CLAY_RENDER = 138, L_TADELAKT = 139, L_FRESCO = 140,
             L_CEDAR = 141, L_STENCIL = 142, L_MARBLE_REVET = 143, L_HANGING = 144;
     /** Texture layers, each TEX x TEX texels: 64 to the metre; from CHAR_LAYER0 on, the charred twins of the wood layers. */
@@ -332,7 +332,7 @@ public final class Blocks {
     public static boolean isLeaves(int id) { return id == LEAVES || id == OAK_LEAVES || id == WILLOW_LEAVES || id == PINE_LEAVES || id == HEDGE; }
 
     /**
-     * (0.4.0) The blocks of natural ground: on the large map a rise of one cell onto them is walked up, not jumped
+     * The blocks of natural ground: on the large map a rise of one cell onto them is walked up, not jumped
      * (AstrattoNative.BLOCK_GROUND) - hills of cubes would be a jump at every contour. The test map's table leaves them off.
      */
     public static boolean naturalGround(int id) {
@@ -359,7 +359,7 @@ public final class Blocks {
         }
         for (int i = 1; i < COUNT; i++) if (glass(i)) { d[i] = new NativeEngine.BlockDef(AstrattoNative.BLOCK_SOLID | AstrattoNative.BLOCK_LIGHT_PASS); d[i].material = AstrattoNative.MATERIAL_GLASS; }
         d[LAMP].emission = 15;
-        // (gamefixes: leaves had no collision) a hedge and a tree's leaves are solid to bodies - nobody walks through a
+        // a hedge and a tree's leaves are solid to bodies - nobody walks through a
         // planter's hedge or stands inside a canopy - while still drawn cut-out and letting dappled light through
         for (int leaves : new int[]{LEAVES, OAK_LEAVES, WILLOW_LEAVES, PINE_LEAVES, HEDGE}) {
             d[leaves] = new NativeEngine.BlockDef(AstrattoNative.BLOCK_SOLID | AstrattoNative.BLOCK_CUTOUT | AstrattoNative.BLOCK_SKY_DIM);
@@ -374,7 +374,7 @@ public final class Blocks {
         d[WATER] = new NativeEngine.BlockDef(AstrattoNative.BLOCK_LIQUID | AstrattoNative.BLOCK_SKY_DIM | AstrattoNative.BLOCK_LIGHT_PASS | AstrattoNative.BLOCK_HAZARD);
         d[ICE] = new NativeEngine.BlockDef(AstrattoNative.BLOCK_SOLID | AstrattoNative.BLOCK_LIGHT_PASS);
         d[FENCE] = new NativeEngine.BlockDef(AstrattoNative.BLOCK_SOLID | AstrattoNative.BLOCK_CUTOUT);
-        // (0.4.4) a jail's bars: solid to every body, seen and lit through
+        // a jail's bars: solid to every body, seen and lit through
         d[IRON_BARS] = new NativeEngine.BlockDef(AstrattoNative.BLOCK_SOLID | AstrattoNative.BLOCK_CUTOUT | AstrattoNative.BLOCK_LIGHT_PASS); d[IRON_BARS].surface = 1;
         // a shut door's cells: not solid (the leaf itself, a rigid body on its hinge, is what stops a body), but a door to
         // routes (only those who open doors pass) and opaque to eyes and light
@@ -583,7 +583,7 @@ public final class Blocks {
                 {L_CLAY, 0.7f, 0f}, {L_MUD, 0.45f, 0f}, {L_SANDSTONE_TOP, 0.9f, 0f}, {L_SANDSTONE, 0.92f, 0f}, {L_RED_SANDSTONE_TOP, 0.9f, 0f}, {L_RED_SANDSTONE, 0.92f, 0f},
                 {L_WHITE_GLASS, 0.06f, 0f}, {L_BLUE_GLASS, 0.06f, 0f},
                 {L_WHITE_CARPET, 0.98f, 0f}, {L_BLACK_CARPET, 0.98f, 0f}, {L_BROWN_CARPET, 0.98f, 0f}, {L_RED_CARPET, 0.98f, 0f}, {L_HAY_TOP, 0.95f, 0f}, {L_HAY_SIDE, 0.95f, 0f}, {L_HEDGE, 0.66f, 0f},
-                {L_IRON_BLOCK, 0.62f, 0.55f},   // (gamefixes: a cladded facade mirrored the street) painted steel panels, a dull sheen
+                {L_IRON_BLOCK, 0.62f, 0.55f},   // painted steel panels, a dull sheen
                  {L_GOLD_BLOCK, 0.26f, 1f}, {L_COPPER_BLOCK, 0.36f, 1f}, {L_COAL_BLOCK, 0.55f, 0f},
                 // 0.3.8: paper is dull, panelling and parquet waxed, polished marble tiles near a mirror, slate a little
                 // glossy, thatch and gravel dry, glass smooth, brass bright metal

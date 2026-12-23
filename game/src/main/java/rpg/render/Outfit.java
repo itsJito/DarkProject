@@ -52,6 +52,7 @@ public final class Outfit {
             new Top(SLEEVE_LONG, NECK_CREW, HEM_WAIST, false, LAYER_NONE, T_NONE, 0.1f, false), // 28 Backstage Layered Tee
             new Top(SLEEVE_SHORT, NECK_SCOOP, HEM_WAIST, false, LAYER_NONE, T_TEE, 0.0f, true), // 29 Sunburst Baby Tee
             new Top(SLEEVE_ELBOW, NECK_COLLAR, HEM_HIP, false, LAYER_NONE, T_BUTTONS, 0.12f, false), // 30 Boardwalk Plaid Shirt
+            new Top(SLEEVE_SHORT, NECK_CREW, HEM_WAIST, false, LAYER_NONE, T_TEE, 0.1f, false), // 31 Worn-out tee
     };
 
     // legs ------------------------------------------------------------------------------------------------------------
@@ -92,6 +93,7 @@ public final class Outfit {
             new Legs(L_TROUSERS, D_SEAMS, 0.0f), // 26 Feedback Skinny Jeans
             new Legs(L_TROUSERS, D_NONE, 0.08f), // 27 Tour Distressed Jeans
             new Legs(L_CROPPED, D_CUFF_ROLL, 0.06f), // 28 Seaside Cuffed Capris
+            new Legs(L_SHORTS, D_DRAWSTRING, 0.14f), // 29 Worn Track Shorts
     };
 
     /** Whether the legs garment hangs as a skirt or robe from the hips (a piece of its own), and how long (model pixels). */
@@ -134,6 +136,7 @@ public final class Outfit {
             new Shoes(4, S_SLIP_ON), // 22 Checker Slip-Ons
             new Shoes(5, S_LACES), // 23 Kickflip Skate Shoes
             new Shoes(4, S_LACES), // 24 Replay Canvas Sneakers
+            new Shoes(4, S_LACES), // 25 Worn Classic Runners
     };
 
     public static Top top(int i) { return TOPS[Math.floorMod(i, TOPS.length)]; }

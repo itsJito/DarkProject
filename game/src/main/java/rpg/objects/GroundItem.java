@@ -31,6 +31,8 @@ public final class GroundItem extends WorldObject {
     public boolean resumePhysics;
     /** Lodged in something (a wall, a tree, the ground, a target): it stays put until taken. */
     public boolean lodged;
+    /** Taken, but the hand isn't on it yet: still drawn on the ground till then. */
+    public transient double liftedUntil = -1;
 
     public GroundItem(long id, ItemStack stack, float x, float y, float z) {
         super(id, "ground", stack.def.name, x, y, z);
@@ -45,7 +47,7 @@ public final class GroundItem extends WorldObject {
 
     @Override public List<Option> options(Rpg g, Actor a) {
         List<Option> o = new ArrayList<>();
-        o.add(Option.when(a.canStore(stack), "take", isTheft(a) ? "Take (steal)" : "Take", 10, "Your inventory is too full.", g.cfg.interactRange));
+        o.add(Option.when(a.canStore(stack), "take", isTheft(a) ? "Steal" : "Take", 10, "Your inventory is too full.", g.cfg.interactRange));
         o.add(Option.on("examine", "Examine", 0, g.cfg.inspectRange));
         return o;
     }
@@ -67,9 +69,8 @@ public final class GroundItem extends WorldObject {
         if (theft) moving.markStolen(stack.owner);
         if (!a.canStore(moving)) return Result.no("You don't have enough inventory space to hold that.");
         a.store(moving);
-        a.grab(g.time, x, y, z);
-        removed = true;
-        if (rigid != 0) { g.game.commands().release(rigid); rigid = 0; }
+        a.lift(g.time, this);
+        vanish(g);
         var ev = g.state.commit(req, "ItemTaken", a.id, id, jurisdiction(), 0, moving + " from the ground by " + how);
         if (theft) g.law.theft(a, stack.owner, moving, this, ev.id());
         if (a == g.player && g.sfx != null) g.sfx.pickup(moving, 0.5f);

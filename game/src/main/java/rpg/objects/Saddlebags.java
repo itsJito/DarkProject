@@ -3,7 +3,7 @@ package rpg.objects;
 import rpg.item.Inventory;
 
 /**
- * (0.3.0) A saddled mount's saddlebags: a view over the animal's own bag space (never a second owner of the items - the
+ * A saddled mount's saddlebags: a view over the animal's own bag space (never a second owner of the items - the
  * animal carries them), opened beside it like any container.
  */
 public final class Saddlebags extends Container {

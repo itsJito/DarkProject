@@ -40,10 +40,10 @@ public abstract class WorldObject implements Interactable {
 
     /** Null when the actor can act on this from where they stand, else why not. */
     public String reach(Rpg g, Actor a, float range) {
-        if (a == null || !a.alive) return "You can't do that right now.";
-        if (removed) return "It's no longer there.";
-        if (dist(a) > range + focusRadius()) return "You're too far away.";
-        if (!g.canReach(a, this)) return "You can't reach that from here.";
+        if (a == null || !a.alive) return "Not now";
+        if (removed) return "Gone";
+        if (dist(a) > range + focusRadius()) return "Too far";
+        if (!g.canReach(a, this)) return "Out of reach";
         return null;
     }
 

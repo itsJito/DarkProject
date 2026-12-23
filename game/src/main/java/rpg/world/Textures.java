@@ -427,10 +427,10 @@ final class Textures {
             case L_MOLTENITE -> sidewalk(cv);
             case L_GODSTONE -> asphalt(cv);
             case L_MALEVOLENT -> { asphalt(cv); roadLine(cv, false, 0xE8C24A); }
-            // (0.3.2, gamefixes: the world's textures 1/10) a fired-clay red that is not one colour: burnt and pale bricks mixed
+            // a fired-clay red that is not one colour: burnt and pale bricks mixed
             // in, mortar a warm sandy grey set back in shadow, soot and damp creeping up from the foot of the wall
             case L_BRICK -> { brickWall(cv); }
-            // (0.3.1, gamefixes: textures) fewer, larger setts with a soft bevel, bedded in a mid-grey mortar - the near-black grout
+            // fewer, larger setts with a soft bevel, bedded in a mid-grey mortar - the near-black grout
             // and bright tops read as a harsh checker from any distance
             case L_COBBLE -> cobbles(cv);
             case L_ROOF -> roofTiles(cv);
@@ -451,14 +451,14 @@ final class Textures {
             case L_SPRUCE_TOP -> endGrain(cv, 0xC48A5C, 0x5C3424, 2.6f);
             case L_JUNGLE_TOP -> endGrain(cv, 0xC89A60, 0x6C5A3A, 3.8f);
             case L_BIRCH_TOP -> endGrain(cv, 0xE0C896, 0xE8E2D2, 3.0f);
-            // (0.2.2, gamefixes: leaves did not look like leaves) fewer, bigger leaves - each one a shape you can read at
+            // fewer, bigger leaves - each one a shape you can read at
             // a few metres: a broad pointed leaf, an oak's wide blunt one, a willow's long blade
-            // (0.4.1, gamefixes: leaves should read as a full, bushy crown) smaller leaves, more of them, the gaps between
+            // smaller leaves, more of them, the gaps between
             // the clusters closed down to flecks of light - the crown's faces are drawn under its leaf cards now
             case L_LEAVES -> leaves(cv, 0x487D42, 5.2f, 2.7f, 176, 0.24f);
             case L_OAK_LEAVES -> leaves(cv, 0x3C7E26, 4.4f, 2.4f, 210, 0.22f);
             case L_WILLOW_LEAVES -> leaves(cv, 0x78AE3A, 6.0f, 1.3f, 260, 0.27f);
-            // (0.4.0) the conifers' needles: many short narrow blades, a cool deep green, gaps of sky between the sprays
+            // the conifers' needles: many short narrow blades, a cool deep green, gaps of sky between the sprays
             case L_PINE_LEAVES -> leaves(cv, 0x2C5A30, 3.6f, 0.9f, 380, 0.2f);
             // 0.4.2 (gamefixes: each territory's buildings their own) the jurisdictions' walling
             case L_RUBBLE -> { stones(cv, 9, 0x8C887E, 0.24f, 3.0f, 0xC9BDA4, 1.5f, 0.6f); cracks(cv, 3, 0x5C564E); moss(cv, 0x5E7E34, 5, true); grime(cv, 0.06f); }
@@ -726,7 +726,7 @@ final class Textures {
             else cv.set(i, rgb(((x / 16 + y / 16) & 1) == 0 ? 0xA8C4D2 : 0x90ACBA), 1);
             boolean lead = Math.abs(r - 6) < 0.8f || Math.abs(r - 14) < 0.8f || Math.abs(r - 22) < 0.9f || r >= 6 && r < 22 && Math.abs(ang * 10 - Math.round(ang * 10)) * r * 0.63f < 0.6f
                     || r >= 22 && (Math.floorMod(x + y, 16) == 0 || Math.floorMod(x - y, 16) == 0) || x == 0 || y == 0;
-            // (0.4.2, gamefixes: church glass was not see-through and let no light in) the leading is opaque; the panes
+            // the leading is opaque; the panes
             // are coloured glass - the jewels deep and half-clear, the plain quarries round them clearer still - so the
             // window is seen through and the day comes through it tinted
             if (lead) { cv.set(i, rgb(0x2A2A30), 1); cv.a[i] = 255; }
@@ -744,7 +744,7 @@ final class Textures {
     }
 
     // ---- terrain
-    // (0.4.0, gamefixes: the large map) the wild ground of the permanent world, painted as the grass and earth are: broad
+    // the wild ground of the permanent world, painted as the grass and earth are: broad
     // soft areas of light and shade, then the small things that make it read at a metre - and nothing that tiles into a
     // pattern across a slope
 
@@ -838,7 +838,7 @@ final class Textures {
     }
 
     static void grass(Canvas cv) {
-        // (0.3.2, gamefixes: textures 1/10, at least 7/10 wanted) painted turf: a calm mid green with broad, soft areas of
+        // painted turf: a calm mid green with broad, soft areas of
         // warmer sunlit and cooler shaded green (large enough not to read as a pattern when the block repeats), over it an
         // even nap of short blades leaning every way - dark at their roots, lit at their tips - so the ground has a grain
         // and a depth without single bright pixels jumping out; a little clover, no flowers on every metre
@@ -881,7 +881,7 @@ final class Textures {
         for (int k = 0; k < 40; k++) { float x = cv.rf() * T, y = 2 + cv.rf() * 8; cv.stroke(x, y, x + cv.rs(), y - 2 - cv.rf() * 2, 0.5f, 0.25f, rgb(0x96CC4A), 0.8f); }
     }
     static void dirt(Canvas cv, int base, int stones) {
-        // (0.3.2) painted earth: broad soft areas of drier, paler soil and damper, darker soil; small clods lit on their top
+        // painted earth: broad soft areas of drier, paler soil and damper, darker soil; small clods lit on their top
         // and shadowed beneath; a few pebbles and roots - the grain of turned ground rather than a flat brown
         cv.fill(base);
         cv.mottle(0.28f, 2);
@@ -906,7 +906,7 @@ final class Textures {
         pebbles(cv, 5, 0xB8A890, 0.6f, 1.2f);
     }
     static void mud(Canvas cv) {
-        // (0.3.2) dark, wet earth: rich brown, glistening where it is wettest (a cool sky sheen on the tops of the ruts),
+        // dark, wet earth: rich brown, glistening where it is wettest (a cool sky sheen on the tops of the ruts),
         // churned into soft ruts and clods
         cv.fill(0x5A3C26);
         cv.mottle(0.25f, 6);
@@ -993,7 +993,7 @@ final class Textures {
         }
     }
     /**
-     * (0.3.2) Cobbles in the hand-painted manner: many rounded setts of a size, each its own warm or cool grey (a few
+     * Cobbles in the hand-painted manner: many rounded setts of a size, each its own warm or cool grey (a few
      * sandy, a few slate-blue), domed - a soft highlight toward the light, a shadowed underside - and bedded in dark earthen
      * joints with grit in them; a little worn moss low in a joint here and there, never bright.
      */
@@ -1041,7 +1041,7 @@ final class Textures {
         moss(cv, 0x5E7038, 3, true);
     }
 
-    /** (0.3.2) A brick wall: courses of fired clay in several tones - most a soft red, some burnt dark, some pale - in sunk mortar, with soot at the foot. */
+    /** A brick wall: courses of fired clay in several tones - most a soft red, some burnt dark, some pale - in sunk mortar, with soot at the foot. */
     static void brickWall(Canvas cv) {
         int rows = 8, cols = 4;
         float bh = (float) T / rows, bw = (float) T / cols;
@@ -1080,7 +1080,7 @@ final class Textures {
         grime(cv, 0.06f);
     }
 
-    /** (0.3.2) Roof tiles: rounded clay tiles in overlapping courses, a dusty terracotta, some weathered paler, lichen at the lips. */
+    /** Roof tiles: rounded clay tiles in overlapping courses, a dusty terracotta, some weathered paler, lichen at the lips. */
     static void roofTiles(Canvas cv) {
         int rows = 8; float rh = (float) T / rows, sw = 8;
         int[] tones = {0xA8503A, 0xB45E40, 0x9C4836, 0xB86A4C, 0x92443A};
@@ -1106,7 +1106,7 @@ final class Textures {
         for (int k = 0; k < 5; k++) { float x = cv.rf() * T, y = cv.rf() * T; cv.dab(x, y, 1.6f, 0.9f, 0, rgb(0xB8B08A), 0.35f, 0.8f); }
     }
 
-    /** (0.3.2) The light catching bark's raised plates: a paler, warm skin along the plate crowns, so a trunk reads as round and rough, not as dark noise. */
+    /** The light catching bark's raised plates: a paler, warm skin along the plate crowns, so a trunk reads as round and rough, not as dark noise. */
     static void barkLight(Canvas cv, int pale) {
         float[] pc = rgb(pale);
         for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) {
@@ -1118,7 +1118,7 @@ final class Textures {
     }
 
     static void plaster(Canvas cv) {
-        // (0.3.2) lime plaster: a warm cream, the trowel's broad soft swirls barely there, a hairline crack or two, a
+        // lime plaster: a warm cream, the trowel's broad soft swirls barely there, a hairline crack or two, a
         // little weathering darker toward the foot - it was a pale field of dark diagonal scratches
         cv.fill(0xE4D3B0);
         cv.mottle(0.12f, 7);
@@ -1129,7 +1129,7 @@ final class Textures {
         for (int k = 0; k < 2; k++) cv.wander(cv.rf() * T, cv.rf() * T, cv.rf() * 6.28f, 4, 1.8f, 0.9f, 0.22f, rgb(0xB8A482), 0.5f);
     }
     /**
-     * (0.4.7) Limewash: coat on coat of lime brushed over the rubble - a cool chalky white, the stones' humps
+     * Limewash: coat on coat of lime brushed over the rubble - a cool chalky white, the stones' humps
      * showing through as soft swells, the brush's broad strokes, a grey bloom of damp toward the foot.
      */
     static void limewash(Canvas cv) {
@@ -1143,7 +1143,7 @@ final class Textures {
         for (int k = 0; k < 2; k++) cv.wander(cv.rf() * T, cv.rf() * T, cv.rf() * 6.28f, 5, 2f, 0.9f, 0.22f, rgb(0xA8A496), 0.45f);
     }
     /**
-     * (0.4.7) Painted plaster: a deep red-ochre dado to waist height under a band of stencilled lozenges, the
+     * Painted plaster: a deep red-ochre dado to waist height under a band of stencilled lozenges, the
      * wall above a warm cream - the way a manor village's hall is painted.
      */
     static void paintedPlaster(Canvas cv) {
@@ -1162,7 +1162,7 @@ final class Textures {
         grime(cv, 0.04f);
     }
     /**
-     * (0.4.7) Linenfold: oak panels framed by rails and stiles, each panel carved as folded cloth hanging in long
+     * Linenfold: oak panels framed by rails and stiles, each panel carved as folded cloth hanging in long
      * upright pleats, lit on their crests and shadowed in their folds.
      */
     static void linenfold(Canvas cv) {
@@ -1181,7 +1181,7 @@ final class Textures {
         }
     }
     /**
-     * (0.4.7) Clay render: a hand-thrown coat of earth and straw over the boards, a warm buff, the palm's and
+     * Clay render: a hand-thrown coat of earth and straw over the boards, a warm buff, the palm's and
      * the float's marks across it, straw flecks bright in it.
      */
     static void clayRender(Canvas cv) {
@@ -1194,7 +1194,7 @@ final class Textures {
         grime(cv, 0.06f);
     }
     /**
-     * (0.5.0, gamefixes: the zellige tiling at 813, 37, 1033 was never to be seen again) Tadelakt: lime plaster
+     * Tadelakt: lime plaster
      * trowelled on in coats and burnished with a stone until it shines, a warm sand-rose; the long arcs of the polishing
      * stone faintly lighter across it, the hairline crazing of a lime finish, a little darker where hands have rubbed.
      */
@@ -1216,7 +1216,7 @@ final class Textures {
         grime(cv, 0.025f);
     }
     /**
-     * (0.4.7) Fresco: plaster painted while wet - a deep oxblood dado, a frieze of vine scroll on ochre above
+     * Fresco: plaster painted while wet - a deep oxblood dado, a frieze of vine scroll on ochre above
      * it, the field over that a faded sky-blue with the pigment worn thin in patches, the Byzantine way of a merchant's hall.
      */
     static void fresco(Canvas cv) {
@@ -1239,7 +1239,7 @@ final class Textures {
     }
 
     /**
-     * (0.4.9) Carved cedar: warm reddish panels set in a frame, each with a carved lattice of interlocking
+     * Carved cedar: warm reddish panels set in a frame, each with a carved lattice of interlocking
      * diamonds (the cut lines dark, the faces catching the light), a moulded rail across the middle, the grain running up.
      */
     static void cedar(Canvas cv) {
@@ -1263,7 +1263,7 @@ final class Textures {
         grime(cv, 0.03f);
     }
     /**
-     * (0.4.9) Stencilled plaster: a warm limewash with a stencilled pattern of small four-petalled flowers in
+     * Stencilled plaster: a warm limewash with a stencilled pattern of small four-petalled flowers in
      * red ochre on a lattice of thin green lines, a band of chevrons at the top, the paint rubbed thin in places.
      */
     static void stencil(Canvas cv) {
@@ -1286,7 +1286,7 @@ final class Textures {
         grime(cv, 0.04f);
     }
     /**
-     * (0.4.9) Marble revetment: slabs of veined white marble in a running course, a band of green porphyry
+     * Marble revetment: slabs of veined white marble in a running course, a band of green porphyry
      * between the courses and a dado of red, the joints fine and dark - a church's or a palace's wall.
      */
     static void marbleRevetment(Canvas cv) {
@@ -1310,7 +1310,7 @@ final class Textures {
         grime(cv, 0.02f);
     }
     /**
-     * (0.4.9) A hung wall: dark boarding below, a woven hanging above it - a deep blue ground with a border of
+     * A hung wall: dark boarding below, a woven hanging above it - a deep blue ground with a border of
      * knotwork in gold and red, its fringe at the bottom - the warm, close wall of a northern hall.
      */
     static void hanging(Canvas cv) {
@@ -1341,7 +1341,7 @@ final class Textures {
     }
 
     /**
-     * (0.4.7) Lava: a black-red crust broken into plates, the melt glowing orange and yellow in the cracks between them,
+     * Lava: a black-red crust broken into plates, the melt glowing orange and yellow in the cracks between them,
      * brightest where they are widest.
      */
     static void lava(Canvas cv) {
@@ -1355,7 +1355,7 @@ final class Textures {
         }
     }
 
-    /** (0.4.2) Daub: limewash over clay, warm ochre-cream, the trowel's patches, straw showing through here and there. */
+    /** Daub: limewash over clay, warm ochre-cream, the trowel's patches, straw showing through here and there. */
     static void daub(Canvas cv) {
         cv.fill(0xE2CC98);
         cv.mottle(0.16f, 11);
@@ -1363,7 +1363,7 @@ final class Textures {
         for (int k = 0; k < 26; k++) { float x = cv.rf() * T, y = cv.rf() * T, a = cv.rs() * 0.6f; cv.stroke(x, y, x + (float) Math.cos(a) * 3.5f, y + (float) Math.sin(a) * 3.5f, 0.35f, 0.25f, rgb(0xB8964E), 0.55f); }
         grime(cv, 0.07f);
     }
-    /** (0.4.2) Adobe: sun-dried mud plaster, straw-flecked, crazed fine, a mud brick bared where the skin fell away. */
+    /** Adobe: sun-dried mud plaster, straw-flecked, crazed fine, a mud brick bared where the skin fell away. */
     static void adobe(Canvas cv) {
         cv.fill(0xC49A66);
         cv.mottle(0.22f, 13);
@@ -1376,7 +1376,7 @@ final class Textures {
             cv.set(i, rgb(joint ? 0x7A5A3A : 0xA87A50), 0.75f);
         }
     }
-    /** (0.4.2) Stucco: a warm ochre render, with a sand finish. */
+    /** Stucco: a warm ochre render, with a sand finish. */
     static void stucco(Canvas cv) {
         // Trowelled ochre plaster. Keep the coarse patches tileable across tall walls.
         cv.fill(0xD0A47A);
@@ -1387,7 +1387,7 @@ final class Textures {
         }
         speckle(cv, 0xAF8766, 0xE2B88D, 138);
     }
-    /** (0.4.4) A jail's iron bars: four round uprights through two flat bands, the gaps between them open. */
+    /** A jail's iron bars: four round uprights through two flat bands, the gaps between them open. */
     static void ironBars(Canvas cv) {
         java.util.Arrays.fill(cv.a, 0);
         float[] iron = rgb(0x3E3E44);
@@ -1405,7 +1405,7 @@ final class Textures {
         for (int k = 0; k < 14; k++) cv.tone(cv.rf() * T, cv.rf() * T, 1.5f, 3, 0, -0.25f, 1);
     }
     /**
-     * (0.4.4) A mosaic floor of small square tesserae on a cream ground: a lattice of diamonds in terracotta and ochre with
+     * A mosaic floor of small square tesserae on a cream ground: a lattice of diamonds in terracotta and ochre with
      * a dark blue knot at each crossing, a border band of blue and red along two edges so the tiles join into a carpet.
      */
     static void mosaic(Canvas cv) {
@@ -1432,7 +1432,7 @@ final class Textures {
         for (int k = 0; k < 4; k++) cv.tone(cv.rf() * T, cv.rf() * T, 10, 8, cv.rf() * 3, -0.06f, 1);
     }
     /**
-     * (0.4.4) The Byzantine banded wall: a deep course of pale dressed stone, then a band of three courses of thin red
+     * The Byzantine banded wall: a deep course of pale dressed stone, then a band of three courses of thin red
      * brick set in thick mortar, twice to the tile.
      */
     static void banded(Canvas cv) {

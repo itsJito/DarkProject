@@ -3,7 +3,7 @@ package rpg.actor;
 import rpg.Rpg;
 
 /**
- * (0.5.1, gamefixes: systems interconnected - the weather, the body, the hearth) Clothes soaked through. Out under the
+ * Clothes soaked through. Out under the
  * open sky in the rain (or falling snow, more slowly) a person's clothes take up the wet; a swim soaks them at once. Under
  * a roof they dry slowly, out in a dry day a little quicker, and at a fire several times quicker. A soaked figure is drawn
  * darker (the cloth gone dark with the wet), drips for a while after coming in out of it, and feels the cold sooner: the
@@ -23,7 +23,7 @@ public final class Soak {
     /** Seconds of a heavy snowfall for a full cap of snow; seconds for it to melt under a roof. */
     static final float SNOW_SETTLE = rpg.Tuning.f("weather.snowSettleSeconds", 150f), SNOW_MELT = rpg.Tuning.f("weather.snowMeltSeconds", 45f);
     static final float MUD_RATE = rpg.Tuning.f("weather.mudPerMetre", 0.006f), MUD_TIME = rpg.Tuning.f("weather.mudSeconds", 600f);
-    /** (0.5.2) Seconds for a full coat of rock dust to be shaken off, dry. */
+    /** Seconds for a full coat of rock dust to be shaken off, dry. */
     static final float DUST_TIME = rpg.Tuning.f("mining.dustSeconds", 900f);
 
     public Soak(Rpg g) { this.g = g; }
@@ -40,7 +40,7 @@ public final class Soak {
             if (!a.alive) { a.wet = 0; continue; }
             if (Math.abs(a.x - g.player.x) > REACH || Math.abs(a.z - g.player.z) > REACH) { a.wet = 0; a.mud = 0; a.dust = 0; continue; }
             mud(a, w, dt);
-            // (0.5.2) rock dust from the mine: rinsed off by rain on someone out in it or by the water, else shaken off in time
+            // rock dust from the mine: rinsed off by rain on someone out in it or by the water, else shaken off in time
             if (a.dust > 0) {
                 boolean openSky = g.vox.skyLight((int) Math.floor(a.x), (int) Math.floor(a.eyeY() + 1), (int) Math.floor(a.z)) > 0.6f;
                 float wash = a.swimMode >= Swimming.WADE ? 0.5f : openSky && fall > 0.1f ? fall * 0.08f : 0;

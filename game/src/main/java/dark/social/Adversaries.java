@@ -207,8 +207,11 @@ public final class Adversaries {
         }
     }
 
+    /** Somebody else's big moment, on the same clock as these. */
+    public void claim(long npc) { majors.add(new Major(npc, Family.AMBUSH, g.state.minutes, g.time)); if (majors.size() > 64) majors.remove(0); }
     /** Whether the caps allow a major encounter now. */
     public String held() {
+        if (g.notarget()) return "nobody there";
         double now = g.state.minutes;
         if (current != null) return "an encounter is under way";
         Major last = majors.isEmpty() ? null : majors.get(majors.size() - 1);
@@ -323,9 +326,11 @@ public final class Adversaries {
         r.encounters++;
         majors.add(new Major(q.npc, q.family, g.state.minutes, g.time));
         if (majors.size() > 64) majors.remove(0);
-        if (!r.known) { r.known = true; city.notices.post(n.name + " has a grudge against you."); }
+        if (!r.known) { r.known = true; city.notices.post("New enemy: " + n.name); }
         r.scarsSeen = n.look.scars;
-        String name = city.nickname();
+        // they know the face; the name only if they ever had it
+        String known = city.reportName(n, city.me);
+        String name = known == null ? "pal" : known;
         String line = switch (q.family) {
             case RECOGNITION -> "You. I know you - " + about(what) + ". I haven't forgotten.";
             case ESCALATION -> "Look who it is. Still walking around like " + about(what) + " never happened?";
@@ -349,11 +354,11 @@ public final class Adversaries {
         Dialog d = new Dialog(n.name + (r.title().isEmpty() ? "" : " - \"" + r.title() + "\""), "");
         d.npc = n.id; d.standoff = true;
         if (q.family == Family.RECONCILIATION) {
-            d.closeChoice("Water under the bridge.", () -> { city.relations.nudge(n.id, city.me, 0.08f, "made it up"); r.reconciled = true; earn(r, "Former Rival"); r.outcomes.add(stamp() + "\tMade peace"); g.ai.say(n, "Good. Good."); done(); });
-            d.closeChoice("I haven't forgotten either.", () -> { city.relations.nudge(n.id, city.me, -0.05f, "turned down a truce"); r.outcomes.add(stamp() + "\tRefused a truce"); g.ai.say(n, "Suit yourself."); done(); });
+            d.closeChoice("Make peace", () -> { city.relations.nudge(n.id, city.me, 0.08f, "made it up"); r.reconciled = true; earn(r, "Former Rival"); r.outcomes.add(stamp() + "\tMade peace"); g.ai.say(n, "Good. Good."); done(); });
+            d.closeChoice("Stay enemies", () -> { city.relations.nudge(n.id, city.me, -0.05f, "turned down a truce"); r.outcomes.add(stamp() + "\tRefused a truce"); g.ai.say(n, "Suit yourself."); done(); });
             return d;
         }
-        if (gv != null && !gv.apologised) d.closeChoice("I'm sorry about that. I mean it.", () -> {
+        if (gv != null && !gv.apologised) d.closeChoice("Apologise", () -> {
             // an apology for a specific grievance is accepted once (+5 terms)
             gv.apologised = true; gv.resolved = true;
             city.relations.nudge(n.id, city.me, 0.05f, "accepted an apology");
@@ -361,14 +366,14 @@ public final class Adversaries {
             g.ai.say(n, standing(n.id) == Standing.ENEMY ? "...Words are cheap. But fine." : "...Alright. Noted.");
             done();
         });
-        d.closeChoice("Back off.", () -> {
+        d.closeChoice("Back off", () -> {
             city.relations.nudge(n.id, city.me, -0.04f, "told to back off");
             r.outcomes.add(stamp() + "\tYou stood your ground");
             if (q.family == Family.CONFRONTATION && standing(n.id) == Standing.ENEMY && temper(n)) { release(n); g.ai.provoked(n, g.player); g.ai.say(n, "Make me."); }
             else g.ai.say(n, "This isn't over.");
             done();
         });
-        d.closeChoice("Walk away.", () -> { r.outcomes.add(stamp() + "\tYou walked away"); g.ai.say(n, q.family == Family.RECOGNITION ? "That's right. Keep walking." : "Coward."); done(); });
+        d.closeChoice("Walk away", () -> { r.outcomes.add(stamp() + "\tYou walked away"); g.ai.say(n, q.family == Family.RECOGNITION ? "That's right. Keep walking." : "Coward."); done(); });
         return d;
     }
     private void done() { open = null; }

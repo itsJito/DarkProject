@@ -4,7 +4,7 @@ import rpg.item.ItemDef;
 import rpg.item.Items;
 
 /**
- * (0.3.5, gamefixes: fishing involves real fish) every kind of fish and shellfish that lives in the waters: where it
+ * every kind of fish and shellfish that lives in the waters: where it
  * lives, at what depth, how it is caught and at what Fishing level, how big and quick it is, whether it shoals or hunts,
  * and the skills it fights with (the same skill system as every creature: its combat level is read from them). A catch
  * is always one real fish out of the water's own stock (Fishery); the levels are the gamefixes schedule.
@@ -111,12 +111,12 @@ public enum FishKind {
         }
         return null;
     }
-    /** (0.3.6) Its half-thickness against its length: the capsule it is hit and pushed as. */
+    /** Its half-thickness against its length: the capsule it is hit and pushed as. */
     public float girth() {
         return switch (shape) { case WHALE, BILLFISH -> 0.12f; case EEL -> 0.07f; case SHARK, TUNA -> 0.16f; case CRAB, LOBSTER, STARFISH -> 0.3f; default -> 0.18f; };
     }
     /**
-     * (0.3.6, gamefixes: whales did not protect themselves) whether it turns on what hurts it rather than only fleeing:
+     * whether it turns on what hurts it rather than only fleeing:
      * the great solitary fish - two metres and more, not shoaling, not crawling the bed - stand and fight a swimmer who
      * strikes them, and dive and run from one they cannot reach. The rest scatter.
      */

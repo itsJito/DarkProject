@@ -79,7 +79,7 @@ public final class DevCity {
     }
 
     // ------------------------------------------------------------------ places
-    public enum Use { PLAZA, STORE, COMMERCIAL, SUPPLIER, APARTMENTS, UNIT, POLICE, HOSPITAL, GUNSTORE, CLOTHING, DINER, RESTAURANT, CLUBHOUSE, HOME, SHOP, OFFICE, PARK }
+    public enum Use { PLAZA, STORE, COMMERCIAL, SUPPLIER, APARTMENTS, UNIT, POLICE, HOSPITAL, GUNSTORE, CLOTHING, DINER, RESTAURANT, CLUBHOUSE, HOME, SHOP, OFFICE, PARK, COMPOUND }
 
     /** One door: its cells (x, z) on its floor. */
     public record DoorSpec(String name, int[][] cells, int floor, boolean locked, String placeId) {}
@@ -88,9 +88,11 @@ public final class DevCity {
 
     /** A place: its walls' footprint (inclusive), storeys, its doors, its furniture and its named points. */
     public static final class Place {
-        public final String id, name;
+        public final String id;
+        public String name;
         public final Use use;
         public final int x0, z0, x1, z1, storeys;
+        boolean extension;
         public final List<DoorSpec> doors = new ArrayList<>();
         public final List<Furnish> furniture = new ArrayList<>();
         public final Map<String, float[]> points = new LinkedHashMap<>();
@@ -190,6 +192,9 @@ public final class DevCity {
             streets();
             landmarks();
             for (int bx = 0; bx < BLOCKS; bx++) for (int bz = 0; bz < BLOCKS; bz++) if (!taken[bx][bz]) filler(bx, bz);
+            for (var a : dark.role.Compounds.placements("devcity")) compound(a);
+            bank();
+            jeweler();
             lamps();
             patrol();
             militaryBase();
@@ -501,6 +506,37 @@ public final class DevCity {
             for (int k=0;k<12;k++) pt(base,"yard"+k,west+14+(k%6)*5+.5f,mid+(k<6?-2:2)+.5f);
         }
 
+        /**
+         * A lot for somebody's compound. The building itself goes up when the game starts; this is the yard round it and
+         * where its people stand. Done after the filler so nobody else's house moves.
+         */
+        void compound(dark.role.Compounds.Placement a) {
+            int[] l = lot(a.bx(), a.bz());
+            PLACES.removeIf(p -> { boolean ours = p.x0 >= l[0] && p.x1 <= l[2] && p.z0 >= l[1] && p.z1 <= l[3]; if (ours) BY_ID.remove(p.id); return ours; });
+            FACADES.removeIf(f -> f.x() >= l[0] - 1 && f.x() <= l[2] + 1 && f.z() >= l[1] - 1 && f.z() <= l[3] + 1);
+            for (int x = l[0]; x <= l[2]; x++) for (int z = l[1]; z <= l[3]; z++) {
+                for (int y = FLOOR; y < H; y++) set(x, y, z, AIR);
+                ground(x, z, (x + z) % 11 == 0 ? CONCRETE : GRAVEL);
+            }
+            int w = a.rows()[0].length(), d = a.rows().length, x0 = a.x0(), z0 = a.z0(), x1 = x0 + w - 1, z1 = z0 + d - 1;
+            for (int x = x0 - 2; x <= x1 + 2; x++) for (int z = z0 - 2; z <= z1 + 2; z++) if (x >= l[0] && x <= l[2] && z >= l[1] && z <= l[3]) ground(x, z, CONCRETE);
+            // fence round the edge, left open wherever a door looks out
+            boolean[] gapX = new boolean[S], gapZ = new boolean[S];
+            for (int z = 0; z < d; z++) for (int x = 0; x < w; x++) if (a.rows()[z].charAt(x) == 'D') {
+                if (z == 0 || z == d - 1) for (int k = -2; k <= 2; k++) gapX[x0 + x + k] = true; else for (int k = -2; k <= 2; k++) gapZ[z0 + z + k] = true;
+            }
+            for (int x = l[0]; x <= l[2]; x++) if (!gapX[x]) for (int z : new int[]{l[1], l[3]}) { set(x, FLOOR, z, FENCE); set(x, FLOOR + 1, z, FENCE); }
+            for (int z = l[1]; z <= l[3]; z++) if (!gapZ[z]) for (int x : new int[]{l[0], l[2]}) { set(x, FLOOR, z, FENCE); set(x, FLOOR + 1, z, FENCE); }
+            Place p = place(a.place(), a.title(), Use.COMPOUND, x0, z0, x1, z1, 1);
+            int k = 0;
+            for (int z = 0; z < d; z++) for (int x = 0; x < w; x++) if (a.rows()[z].charAt(x) == 'P') pt(p, "p" + k++, x0 + x + .5f, z0 + z + .5f);
+            for (int z = 0; z < d && !p.has("door"); z++) for (int x = 0; x < w; x++) if (a.rows()[z].charAt(x) == 'D') { pt(p, "door", x0 + x + .5f + (x == 0 ? -2 : x == w - 1 ? 2 : 0), z0 + z + .5f + (z == 0 ? -2 : z == d - 1 ? 2 : 0)); break; }
+            // the pavement past the gate, where anybody with something to sell stands
+            float[] dr = p.point("door"); float ox = Math.signum(dr[0] - (x0 + x1 + 1) / 2f), oz = Math.signum(dr[2] - (z0 + z1 + 1) / 2f);
+            boolean side = dr[0] < x0 || dr[0] > x1 + 1;
+            pt(p, "corner", side ? (ox > 0 ? l[2] + 2.5f : l[0] - 1.5f) : dr[0] + 2, side ? dr[2] + 2 : (oz > 0 ? l[3] + 2.5f : l[1] - 1.5f));
+        }
+
         void landmarks() {
             plaza(3, 3);
             generalStore(4, 3);
@@ -668,7 +704,7 @@ public final class DevCity {
             furnishUp(u, floor, "BED", "Bed", bedX, iz1 - 3, bedX + 1, iz1 - 1, 1, west ? 3 : 1);
             furnishUp(u, floor, "NIGHTSTAND", "Nightstand", bedX, iz1 - 4, bedX, iz1 - 4, 1, west ? 1 : 3);
             furnishUp(u, floor, "WARDROBE", "Wardrobe", west ? ix0 : ix1, iz0 + 6, west ? ix0 : ix1, iz0 + 7, 2, west ? 1 : 3);
-            furnishUp(u, floor, "DRESSER", "Storage locker", west ? ix0 : ix1, iz0 + 9, west ? ix0 : ix1, iz0 + 9, 1, west ? 1 : 3);
+            furnishUp(u, floor, "DRESSER", "Storage locker", west ? ix0 : ix1, iz0 + 9, west ? ix0 : ix1, iz0 + 9, 2, west ? 1 : 3);
             furnishUp(u, floor, "TABLE", "Table", (ix0 + ix1) / 2, iz0 + 11, (ix0 + ix1) / 2, iz0 + 11, 1, 0);
             furnishUp(u, floor, "RUG", "Rug", ix0 + 2, iz0 + 13, ix1 - 2, iz0 + 15, 1, 0);
             float wx = west ? ix0 + 1.3f : ix1 - 0.3f;
@@ -1193,14 +1229,50 @@ public final class DevCity {
                 pt(h, "inside", (x0 + x1) / 2f + 1.5f, (z0 + z1) / 2f + 1.5f);
                 pt(h, "door", dx + 0.5f + (face == 0 ? -1.5f : face == 1 ? 1.5f : 0), dz + 0.5f + (face == 2 ? -1.5f : face == 3 ? 1.5f : 0));
             } else {
-                sealedEntrance(dx, dz, alongZ ? 0 : 1, alongZ ? 1 : 0, shop ? 2 : 1, wall);
-                if (shop) place("shop_" + x0 + "_" + z0, "Shop", Use.SHOP, x0, z0, x1, z1, storeys);
-                else if (storeys >= 4) place("office_" + x0 + "_" + z0, "Office", Use.OFFICE, x0, z0, x1, z1, storeys);
+                String id=(shop?"shop_":"office_")+x0+"_"+z0;
+                Place work=place(id,shop?"Shop":"Office",shop?Use.SHOP:Use.OFFICE,x0,z0,x1,z1,storeys);
+                work.extension=true;
+                doorway(work,"Entrance",dx,dz,alongZ?0:1,alongZ?1:0,1,false);
+                pt(work,"door",dx+.5f,dz+.5f);
+                for(int k=0;k<4;k++) {
+                    int x=x0+2+3*k;
+                    pt(work,(shop?"stock":"desk")+k,x+.5f,z0+2.5f);
+                }
             }
             // a rooftop air unit or a water tank
             int top = FLOOR + storeys * STOREY + 1;
             if (rnd.nextBoolean()) set((x0 + x1) / 2, top, (z0 + z1) / 2, IRON_BLOCK);
             else if (x1 - x0 > 6) { int tx = x0 + 2, tz = z0 + 2; fill(tx, top, tz, tx + 1, top + 1, tz + 1, TARRED_PLANKS); }
+        }
+
+        /** The office nearest the square is the bank: same walls, same desks, a counter with somebody behind it. */
+        void bank() {
+            Place plaza = BY_ID.get("plaza"), best = null;
+            for (Place p : PLACES)
+                if (p.extension && p.use == Use.OFFICE && p.x1 - p.x0 >= 12 && p.z1 - p.z0 >= 12
+                        && (best == null || Math.hypot(p.cx() - plaza.cx(), p.cz() - plaza.cz()) < Math.hypot(best.cx() - plaza.cx(), best.cz() - plaza.cz()))) best = p;
+            if (best == null) return;
+            best.name = "Island Trust";
+            BY_ID.put("bank", best);   // its own id stays as it was, saves know it by that
+            int d = best.doors.get(0).cells()[0][1] == best.z0 ? -1 : 1, x = best.x0 + 4, z = d > 0 ? best.z0 + 5 : best.z1 - 5;
+            pt(best, "counter", x, z);
+            pt(best, "teller", x + 3f, z + .5f - d * 1.3f);
+            pt(best, "customer", x + 3f, z + .5f + d * 1.7f);
+        }
+
+        /** The shop nearest the square sells jewelry: a long case for a counter, somebody behind it. */
+        void jeweler() {
+            Place plaza = BY_ID.get("plaza"), best = null;
+            for (Place p : PLACES)
+                if (p.extension && p.use == Use.SHOP && p.x1 - p.x0 >= 10 && p.z1 - p.z0 >= 10
+                        && (best == null || Math.hypot(p.cx() - plaza.cx(), p.cz() - plaza.cz()) < Math.hypot(best.cx() - plaza.cx(), best.cz() - plaza.cz()))) best = p;
+            if (best == null) return;
+            best.name = "Fool's Fortune";
+            BY_ID.put("jeweler", best);
+            int d = best.doors.get(0).cells()[0][1] == best.z0 ? -1 : 1, x = best.x0 + 4, z = d > 0 ? best.z0 + 5 : best.z1 - 5;
+            pt(best, "counter", x, z);
+            pt(best, "clerk", x + 2f, z + .5f - d * 1.3f);
+            pt(best, "customer", x + 2f, z + .5f + d * 1.5f);
         }
 
         /** DevTown's streets: detached houses with lawns, a hedge, a path to the door. */
@@ -1210,11 +1282,24 @@ public final class DevCity {
                 for (int x = hx; x < hx + 15 && x <= l[2]; x++) for (int z = hz; z < hz + 15 && z <= l[3]; z++) ground(x, z, GRASS);
                 int x0 = hx + 2, z0 = hz + 2, x1 = x0 + 9, z1 = z0 + 8;
                 int wall = WALLS[rnd.nextInt(WALLS.length)];
-                shell(x0, z0, x1, z1, rnd.nextBoolean() ? 1 : 2, wall, GLASS, PARQUET, false);
-                // which way is the street: the nearer block edge
-                boolean west = hx - l[0] < l[2] - hx, north = hz - l[1] < l[3] - hz;
-                if (Math.min(hx - l[0], l[2] - hx) < Math.min(hz - l[1], l[3] - hz)) sealedEntrance(west ? x0 : x1, (z0 + z1) / 2, 0, 1, 1, wall);
-                else sealedEntrance((x0 + x1) / 2, north ? z0 : z1, 1, 0, 1, wall);
+                int levels=rnd.nextBoolean()?1:2;
+                shell(x0,z0,x1,z1,levels,wall,GLASS,PARQUET,false);
+                boolean west=hx-l[0]<l[2]-hx, north=hz-l[1]<l[3]-hz;
+                boolean side=Math.min(hx-l[0],l[2]-hx)<Math.min(hz-l[1],l[3]-hz);
+                int dx=side?(west?x0:x1):x0+4, dz=side?z0+4:(north?z0:z1);
+                Place home=place("town_"+x0+"_"+z0,"Residence",Use.HOME,x0,z0,x1,z1,levels);
+                home.extension=true;
+                doorway(home,"Front door",dx,dz,side?0:1,side?1:0,1,true);
+                pt(home,"door",dx+.5f,dz+.5f);
+                pt(home,"inside",x0+4.5f,z0+4.5f);
+                for(int k=0;k<4;k++) {
+                    boolean left=(k&1)==0;
+                    int x=x0+(left?1:7), z=z0+(k<2?1:5);
+                    String suffix=k==0?"":String.valueOf(k+1);
+                    furnish(home,"BED","Bed"+suffix,x,z,x+1,z+2,1,left?3:1);
+                    pt(home,"bed"+suffix,x+(left?2.5f:-.5f),z+1.5f);
+                }
+                furnish(home,"WARDROBE","Wardrobe",x0+5,z0+1,x0+5,z0+1,2,2);
                 if (rnd.nextInt(3) == 0) tree(hx + 13 < l[2] ? hx + 13 : hx, hz + 13 < l[3] ? hz + 13 : hz, 0);
                 n++;
             }

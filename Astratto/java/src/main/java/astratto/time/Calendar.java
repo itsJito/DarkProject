@@ -7,7 +7,7 @@ package astratto.time;
  * seconds into minutes, minutes into hours, hours into days, days into months by each month's length, months into
  * years) - never by elapsed play time. The weekday is a zero-indexed cycle, 0 to 6, the first day of the week being 0,
  * and advances as the date changes (across midnight, a sleep, a skip or a load alike). The epoch is set by the game
- * ({@link #EPOCH_YEAR} etc. are the defaults: the 5th of the third month of year 500, 08:00, weekday 0).
+ * ({@link #EPOCH_YEAR} etc. are the defaults: June 3, 2007, 08:00, a Sunday).
  *
  * <p>The clock runs at a nominal {@link #BASE_MS_PER_MINUTE} real milliseconds per game minute (about 48 real minutes
  * a day), slower at midday and quicker at night: from {@link #MIDNIGHT_MS} a minute at midnight to {@link #NOON_MS} at
@@ -18,7 +18,7 @@ package astratto.time;
  * <p>Event scheduling reads this; the look of the sky and weather is sampled separately from the time of day.
  */
 public final class Calendar {
-    public static final int EPOCH_YEAR = 500, EPOCH_MONTH = 3, EPOCH_DAY = 5, EPOCH_HOUR = 8, EPOCH_WEEKDAY = 0;
+    public static final int EPOCH_YEAR = 2007, EPOCH_MONTH = 6, EPOCH_DAY = 3, EPOCH_HOUR = 8, EPOCH_WEEKDAY = 0;
     public static final double BASE_MS_PER_MINUTE = 2000, MIDNIGHT_MS = 1000, NOON_MS = 3000;
     /** Days in each month (index 1..12); the second month gains a day in a leap year. */
     private static final int[] MONTH_DAYS = {0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};

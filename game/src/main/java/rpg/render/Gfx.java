@@ -183,19 +183,23 @@ public final class Gfx implements AutoCloseable {
             // the nearest (it took the first three in the map's list, so shadows came and went as the camera moved)
             int flags = near < 30 ? AstrattoNative.LIGHT_SHADOW : 0;
             if (roofed) pointLight(l[0], l[1], l[2], 9, 4.8f, 3.1f, 1.45f, flags);
-            else pointLight(l[0], l[1], l[2], 13, 5.6f, 4.0f, 2.1f, flags);   // (0.3.1) a wider, warmer pool
+            else pointLight(l[0], l[1], l[2], 14, 6.9f, 4.3f, 1.8f, flags);   // (0.3.1) a wider, warmer pool
         }
     }
 
-    public void findLamps(rpg.world.Voxels vox) {
+    public void findLamps(rpg.world.Voxels vox) { findLamps(vox, null); }
+    public void findLamps(rpg.world.Voxels vox, Runnable pump) {
         lamps.clear(); windows.clear();
         {
             // the street lamps and every lit ceiling, at whatever storey
             var m = rpg.world.WorldMap.active();
-            for (int x = 0; x < m.sizeX; x++) for (int z = 0; z < m.sizeZ; z++) for (int y = Places.FLOOR - 1; y < m.sizeY; y++) {
+            for (int x = 0; x < m.sizeX; x++) {
+                if (pump != null) pump.run();
+                for (int z = 0; z < m.sizeZ; z++) for (int y = Places.FLOOR - 1; y < m.sizeY; y++) {
                 int b = vox.block(x, y, z);
                 if (b == Blocks.LAMP) lamps.add(new float[]{x + 0.5f, y + 0.5f, z + 0.5f, 0, -1});
                 else if (b == Blocks.STAINED_GLASS) window(vox, x, y, z);
+                }
             }
         }
     }
@@ -341,7 +345,13 @@ public final class Gfx implements AutoCloseable {
         for (int j = 0; j < lightCount; j++) {
             int o = by[j] * 12;
             if (rank[by[j]] == Float.MAX_VALUE) break;
-            if (j < budget) { kept[j * 3] = buf[o]; kept[j * 3 + 1] = buf[o + 1]; kept[j * 3 + 2] = buf[o + 2]; buf[o + 8] -= 1000; }
+            if (j < budget) {
+                kept[j * 3] = buf[o]; kept[j * 3 + 1] = buf[o + 1]; kept[j * 3 + 2] = buf[o + 2];
+                buf[o + 8] -= 1000;
+                // Use the same stable selection for close contact detail as for the voxel shadows.
+                if (q >= AstrattoNative.QUALITY_HIGH && j < 2)
+                    buf[o + 7] = (int) buf[o + 7] | AstrattoNative.LIGHT_CONTACT;
+            }
             else buf[o + 7] = (int) buf[o + 7] & ~AstrattoNative.LIGHT_SHADOW;
         }
         shadowedAt = kept;
@@ -430,7 +440,7 @@ public final class Gfx implements AutoCloseable {
         }
         if (weather != null && weather.dark > 0) { float k = 1 - 0.55f * weather.dark; fogR *= k; fogG *= k; fogB *= k; }
         // (0.2.1) the noon haze thinner (it washed the near world out), the depth kept by the bank further off
-        float mist = 0.0019f + 0.0052f * dawn + 0.0036f * dusk + 0.0045f * night + wfog * 0.012f + wfog * wfog * wfog * 0.03f;
+        float mist = 0.0019f + 0.0035f * dawn + 0.0028f * dusk + 0.0045f * night + wfog * 0.012f + wfog * wfog * wfog * 0.03f;
         boolean indoorsScene = sceneGame == null;
         // (0.4.7) under a roof the air of the room, not the weather's: the haze indoors is a fraction of the open air's
         mist *= 1 - INDOOR_MIST_CUT * indoorFill;
@@ -439,7 +449,7 @@ public final class Gfx implements AutoCloseable {
         // player, nearer than it was - the street and the next house clear, the far side of the town going into it, the
         // world past it not drawn at all - thicker at dawn, dusk, by night and in weather
         // (0.4.6) dense fog, a sandstorm, a whiteout: the bank closes right in (a few dozen metres and the world is gone)
-        float bankStart = indoorsScene ? 1e9f : Math.max(FOG_MIN * (1 - 0.6f * wfog * wfog), (FOG_START - 10*dawn - 6*dusk - 8*night - 10*wfog) * (1 - 0.72f * wfog * wfog * wfog)) * reviewFogScale;
+        float bankStart = indoorsScene ? 1e9f : Math.max(FOG_MIN * (1 - 0.6f * wfog * wfog), (FOG_START - 6*dawn - 4*dusk - 8*night - 10*wfog) * (1 - 0.72f * wfog * wfog * wfog)) * reviewFogScale;
         float bankEnd = indoorsScene ? 2e9f : bankStart + (FOG_DEPTH + 6*(1-night)) * reviewFogScale;
         // Keep the second street legible in clear air. Dense weather retains
         // its visibility limit and the same submission cutoff as before.
@@ -460,7 +470,7 @@ public final class Gfx implements AutoCloseable {
         boolean roofedNow = !indoorsScene && sceneGame != null && !sceneGame.vox.sight(camX, camY + 0.2f, camZ, camX, camY + 14, camZ);
         indoorFill += ((roofedNow ? 1 : 0) - indoorFill) * Math.min(1, (float) Math.max(0.001, time - atmosAt) * 2.5f);
         float roomDay = indoorFill * clamp01(daylight) * (1 - 0.6f * (weather == null ? 0 : weather.overcast));
-        cmd.env(sx, sy, sz, daylight, (float) time, weather==null?0:weather.rain, weather==null?0:weather.wetness, weather==null?0:weather.snowCover, weather==null?0.1f:weather.overcast, weather==null?0:weather.lightning, fogR, fogG, fogB, indoorsScene ? 1f / 300f : mist, bankStart, bankEnd, indoorsScene ? 0 : Math.min(1f, HORIZON_VEIL * (0.08f + 0.92f * smooth01(wfog))) * (1 - INDOOR_MIST_CUT * indoorFill), indoorsScene ? 0 : Math.min(0.98f, SKY_FOG * smooth01((wfog - 0.15f) / 0.75f)), tr * (sceneGame==null?1:sceneGame.timeSystem.tintR), tg * (sceneGame==null?1:sceneGame.timeSystem.tintG), tb * (sceneGame==null?1:sceneGame.timeSystem.tintB), (0.004f + 0.006f * night + wfog * 0.012f) * (sceneGame==null?1:sceneGame.timeSystem.fogScale) + 0.03f * roomDay, indoorsScene ? Float.NaN : fogX, indoorsScene ? 0 : sceneGame.player.eyeY(), indoorsScene ? 0 : fogZ, (0.05f + 0.03f * low) * (sceneGame == null ? 1f : sceneGame.cfg.bloom),
+        cmd.env(sx, sy, sz, daylight, (float) time, weather==null?0:weather.rain, weather==null?0:weather.wetness, weather==null?0:weather.snowCover, weather==null?0.1f:weather.overcast, weather==null?0:weather.lightning, fogR, fogG, fogB, indoorsScene ? 1f / 300f : mist, bankStart, bankEnd, indoorsScene ? 0 : Math.min(1f, HORIZON_VEIL * (0.08f + 0.92f * smooth01(wfog))) * (1 - INDOOR_MIST_CUT * indoorFill), indoorsScene ? 0 : Math.min(0.98f, SKY_FOG * smooth01((wfog - 0.15f) / 0.75f)), tr * (sceneGame==null?1:sceneGame.timeSystem.tintR), tg * (sceneGame==null?1:sceneGame.timeSystem.tintG), tb * (sceneGame==null?1:sceneGame.timeSystem.tintB), (0.004f + 0.006f * night + wfog * 0.012f) * (sceneGame==null?1:sceneGame.timeSystem.fogScale) + ROOM_DAY * roomDay + ROOM_LAMP * indoorFill, indoorsScene ? Float.NaN : fogX, indoorsScene ? 0 : sceneGame.player.eyeY(), indoorsScene ? 0 : fogZ, (0.05f + 0.03f * low) * (sceneGame == null ? 1f : sceneGame.cfg.bloom),
                 0, 0, 0, 0, 0);
         // (0.3.0, gamefixes) the environment preset of the hour, the weather and the roof over the camera: the ambient cube
         // and the grade move with the sky and the fog in one blend
@@ -500,8 +510,54 @@ public final class Gfx implements AutoCloseable {
     public final Atmosphere atmosphere = new Atmosphere();
     private double atmosAt;
     private float indoorFill;
+    /** What bounces round a room off its own walls: daylight through the windows, and the bulbs. Without it every ceiling's a coal cellar. */
+    public static float ROOM_DAY = rpg.Tuning.f("light.roomDay", .11f), ROOM_LAMP = rpg.Tuning.f("light.roomLamp", .04f);
 
     private final float[] smoke = new float[32 * 12];
+
+    /** One burning building: middle, top, and how much of it's alight. */
+    private static final class Blaze { long id; float x, z, top; int cells; }
+    private record Tongue(long id, float x, float y, float z, boolean up) {}
+    private final List<Blaze> blazes = new ArrayList<>();
+    private final List<Tongue> tongues = new ArrayList<>();
+    private List<Snapshots.Chemical> blazeState;
+    private double blazeAt;
+    static final int TONGUES = 30;
+    /** Sorts out what's on fire. Flames come off the faces with air on them; lit in the middle of a solid block they were burning where nobody could see. */
+    private void blazes(Rpg g) {
+        if (blazeState == g.chemistry.active && g.time < blazeAt) return;
+        blazeState = g.chemistry.active; blazeAt = g.time + .5;
+        blazes.clear(); tongues.clear();
+        List<Snapshots.Chemical> lit = new ArrayList<>();
+        for (var c : blazeState) if (rpg.world.FireSafety.uncontrolled(c) && Math.hypot(c.x() - camX, c.z() - camZ) < 110) lit.add(c);
+        if (lit.isEmpty()) return;
+        for (var c : lit) {
+            Blaze in = null;
+            for (Blaze b : blazes) if (Math.hypot(b.x - c.x(), b.z - c.z()) < 9) { in = b; break; }
+            if (in == null) { if (blazes.size() >= 4) continue; in = new Blaze(); in.id = c.id(); in.x = c.x(); in.z = c.z(); in.top = c.y(); blazes.add(in); }
+            in.cells++; in.x += (c.x() - in.x) / in.cells; in.z += (c.z() - in.z) / in.cells; in.top = Math.max(in.top, c.y());
+        }
+        lit.sort(java.util.Comparator.comparingLong(c -> c.id() * 0x9E3779B97F4A7C15L));   // scattered over the whole fire, and the same ones every frame
+        for (float gap = 1.7f; gap > .5f && tongues.size() < TONGUES; gap -= .6f) for (var c : lit) {
+            if (tongues.size() >= TONGUES) break;
+            int x = (int) Math.floor(c.x()), y = (int) Math.floor(c.y()), z = (int) Math.floor(c.z());
+            float fx = x + .5f, fy = y + 1.05f, fz = z + .5f; boolean up = !g.vox.solid(x, y + 1, z);
+            if (!up) {
+                int best = -1; float near = Float.MAX_VALUE;
+                for (int k = 0; k < 4; k++) {
+                    int dx = k == 0 ? 1 : k == 1 ? -1 : 0, dz = k == 2 ? 1 : k == 3 ? -1 : 0;
+                    if (g.vox.solid(x + dx, y, z + dz)) continue;
+                    float d = (float) Math.hypot(x + .5f + dx - camX, z + .5f + dz - camZ);
+                    if (d < near) { near = d; best = k; }
+                }
+                if (best < 0) continue;
+                fx += best == 0 ? .62f : best == 1 ? -.62f : 0; fz += best == 2 ? .62f : best == 3 ? -.62f : 0; fy = y + .25f;
+            }
+            boolean close = false;
+            for (Tongue t : tongues) if (t.id() == c.id() || Math.abs(t.x() - fx) < gap && Math.abs(t.y() - fy) < gap && Math.abs(t.z() - fz) < gap) { close = true; break; }
+            if (!close) tongues.add(new Tongue(c.id(), fx, fy, fz, up));
+        }
+    }
 
     /**
      * Smoke in the air: a soft, billowing volume over every fire, lit from beneath by its glow. The renderer marches the
@@ -517,9 +573,18 @@ public final class Gfx implements AutoCloseable {
             n = putSmoke(n, f.x+wx*.28f, f.y + 1.3f, f.z+wz*.28f, 0.73f, 1.45f*drift, 0.14f, 0.13f, 0.12f, 0.12f, 0.7f, 0.95f, f.id);
             n = putSmoke(n, f.x+wx, f.y + 2.7f, f.z+wz, 1.23f, 0.58f*drift, 0.21f, 0.20f, 0.19f, 0.0f, 0.9f, 0.9f, f.id + 7);
         }
+        // a building on fire puts up one column you can see from the next street: black off the roof, greyer and wider as it goes
+        blazes(g);
+        for (Blaze b : blazes) {
+            float k = Math.min(1, b.cells / 14f);
+            for (int i = 0; i < 5 && n < 26; i++) {
+                float h = .7f + i * 1.7f + i * i * .32f, grey = .055f + .035f * i;
+                n = putSmoke(n, b.x + wx * h * .55f, b.top + h * (.6f + .4f * k), b.z + wz * h * .55f, (.9f + i * .52f) * (.55f + .45f * k), (2.3f - i * .4f) * (.4f + .6f * k), grey, grey * .96f, grey * .92f, i == 0 ? .5f : i == 1 ? .18f : 0, 1.1f, .95f, b.id + i * 13);
+            }
+        }
         // whatever else is alight - a burning body, a bush, a door - smokes the same way, the camera's nearest first
         int burning = 0;
-        for (var chemical : g.chemistry.active) if ((chemical.state() & AstrattoNative.CHEM_BURNING) != 0 && Math.hypot(chemical.x() - camX, chemical.z() - camZ) < 35 && burning++ < 8) {
+        for (var chemical : g.chemistry.active) if ((chemical.state() & AstrattoNative.CHEM_BURNING) != 0 && !rpg.world.FireSafety.uncontrolled(chemical) && Math.hypot(chemical.x() - camX, chemical.z() - camZ) < 35 && burning++ < 8) {
             Actor body = g.actor(chemical.id());
             if (body != null) g.chemistry.center(body, burnPosition);
             float x = body == null ? chemical.x() : burnPosition[0], y = body == null ? chemical.y() : burnPosition[1], z = body == null ? chemical.z() : burnPosition[2];
@@ -687,6 +752,12 @@ public final class Gfx implements AutoCloseable {
         lightningBolt(weather);
         // lights: lamps by night, fires, the furnace in flight
         sect(0);
+        // the map's only read for lamps once. anything put up or knocked down since says so itself
+        for (int[] e : g.lampEdits) {
+            lamps.removeIf(l -> (int) l[0] == e[0] && (int) l[1] == e[1] && (int) l[2] == e[2]);
+            if (e[3] == Blocks.LAMP) lamps.add(new float[]{e[0] + 0.5f, e[1] + 0.5f, e[2] + 0.5f, 0, -1});
+        }
+        g.lampEdits.clear();
         lampLights(g.vox, daylight >= 0.6f);
         for (var face : dark.world.DevCity.FACADES) {
             float x = face.centerX(), z = face.centerZ();
@@ -710,7 +781,9 @@ public final class Gfx implements AutoCloseable {
             float k = (float) ((ex.blastUntil - g.time) / dark.combat.Explosives.BLAST_LIGHT);
             pointLight(ex.blastX, ex.blastY, ex.blastZ, 9 + 7 * k, 12 * k, (4.5f + 4 * k) * k, (0.9f + 2.5f * k * k) * k, AstrattoNative.LIGHT_SHADOW);
         }
-        if (g.city.firearms.flashUntil > g.time) pointLight(g.city.firearms.flashX, g.city.firearms.flashY, g.city.firearms.flashZ, 7, 9f, 6.5f, 2.8f, 0);
+        // every muzzle flash and spark still lit, brightest first; the brightest near the camera throws shadows (the
+        // shooter's silhouette jumping onto the wall behind is the whole effect)
+        g.fx.lights.lit(g.time, camX, camZ, 60, 6, true, (x, y, z, radius, r, gg, b, shadow) -> pointLight(x, y, z, radius, r, gg, b, shadow ? AstrattoNative.LIGHT_SHADOW : 0));
         for (Actor actor : g.actors()) if ((g.chemistry.state(actor.id) & AstrattoNative.CHEM_BURNING) != 0) {
             g.chemistry.center(actor, burnPosition);
             // A bounded real light at the flame, with occlusion, never a lingering source under the last body position.
@@ -721,12 +794,18 @@ public final class Gfx implements AutoCloseable {
         // nothing else. Ash is lit by what lights the air where it is: the sky, and the fire under it
         float air = 0.07f + 0.93f * daylight, glowR = 0.09f * (1 - daylight), glowG = 0.045f * (1 - daylight), glowB = 0.015f * (1 - daylight);
         int burning = 0;
-        for (var chemical : g.chemistry.active) if ((chemical.state() & AstrattoNative.CHEM_BURNING) != 0 && Math.hypot(chemical.x() - camX, chemical.z() - camZ) < 35 && burning++ < 20) {
+        for (var chemical : g.chemistry.active) if ((chemical.state() & AstrattoNative.CHEM_BURNING) != 0 && !rpg.world.FireSafety.uncontrolled(chemical) && Math.hypot(chemical.x() - camX, chemical.z() - camZ) < 35 && burning++ < 20) {
             Actor receiver = g.actor(chemical.id());
             if(receiver!=null)g.chemistry.center(receiver,burnPosition);
             float x = receiver == null ? chemical.x() : burnPosition[0], y = receiver == null ? chemical.y() : burnPosition[1], z = receiver == null ? chemical.z() : burnPosition[2];
             // Flame particles follow the moving body emitter on the GPU; smoke drifts in world space.
-            cmd.emitter(chemical.id(),receiver==null?0:AstrattoNative.EMITTER_ATTACHED_FIRE,x,y-0.15f,z,0.22f,48,0.1f,receiver == null ? 0.8f : 0.45f,5.2f,1.7f,0.3f,0,0.8f,0);
+            if (receiver == null) cmd.emitter(chemical.id(),0,x,y-0.15f,z,0.22f,48,0.1f,0.8f,5.2f,1.7f,0.3f,0,0.8f,0);
+            else {
+                // it takes a few seconds to go from a sleeve to all of them: legs, middle, shoulders, each its own fire
+                float took = (float) Math.max(.35, Math.min(1, receiver.burnSince < 0 ? .35 : .35 + (g.time - receiver.burnSince) * .3));
+                for (int k = 0; k < 3; k++)
+                    cmd.emitter(chemical.id() + k * 73L, AstrattoNative.EMITTER_ATTACHED_FIRE, x, y - .45f + k * .38f, z, (k == 1 ? .34f : .27f) * (.6f + .4f * took), 44 * took, .2f + .06f * took, .5f, 5.2f, 1.7f, .3f, 0, .95f, 0);
+            }
             // (0.3.3, gamefixes: someone on fire looked like popping rocks) a burning body gives off smoke - billows of
             // it, dark and thick off burning cloth, rising and spreading as they go, lit by the sky and the fire under
             // them - and a few embers carried up on the heat that glow and go out. The ash it shed was hard little discs
@@ -735,6 +814,13 @@ public final class Gfx implements AutoCloseable {
                 cmd.emitter(chemical.id()+71,1,x,y+0.7f,z,0.28f,7,0.22f,2.6f,0.2f*air+glowR*2,0.19f*air+glowG*2,0.18f*air+glowB*2,0,0.9f,0);
                 cmd.emitter(chemical.id()+72,2,x,y+0.25f,z,0.03f,7,0.3f,0.9f,1.0f,0.45f,0.12f,0,1.5f,0);
             }
+        }
+        blazes(g);
+        for (Tongue t : tongues) cmd.emitter(t.id(), 0, t.x(), t.y() + .15f, t.z(), t.up() ? .62f : .46f, 26, t.up() ? .42f : .3f, t.up() ? 1.05f : .8f, 5.4f, 1.75f, .3f, 0, t.up() ? 1.5f : 1.1f, 0);
+        for (Blaze b : blazes) {
+            float k = Math.min(1, b.cells / 14f), flick = .8f + .13f * (float) Math.sin(g.time * 11 + b.id) + .07f * (float) Math.sin(g.time * 23.7);
+            cmd.emitter(b.id + 72, 2, b.x, b.top + .9f, b.z, .045f, 10 + 22 * k, 1.4f, 1.9f, 5f, 1.9f, .35f, 0, 2.6f, 0);
+            pointLight(b.x, b.top + 1.4f, b.z, 7 + 8 * k, 6.5f * k * flick, 2.6f * k * flick, .5f * k * flick, 0);
         }
         for (WorldObject object : g.objects.all()) if (object instanceof Fire fire) {
             cmd.emitter(fire.id,0,fire.x,fire.y+0.2f,fire.z,0.2f,28,0.15f,0.85f,5,1.8f,0.3f,0,0.8f,0);
@@ -800,7 +886,7 @@ public final class Gfx implements AutoCloseable {
             ragdoll(g.lastBodies.ragdoll(p.ragdoll), p);
         } else if (p.alive) {
             // (0.2.2) a body asked of Sydney but not in this frame's snapshot yet is still drawn standing - never nothing
-            human(p, p.look, dt, null);
+            human(p, p.look, dt, g.city == null ? null : g.city.smart.lying);
         } else if (g.death.ragdoll != 0) {
             // the player's own body, fallen (gamefixes: the death is watched)
             Snapshots.Ragdoll rd = g.lastBodies.ragdoll(g.death.ragdoll);
@@ -808,6 +894,7 @@ public final class Gfx implements AutoCloseable {
         }
         }
         for (Npc n : g.npcs) {
+            if (g.fitting && inMirror(g.player, n)) continue;
             // (0.3.7) past the fog ring nobody is drawn (they were, every one of them, wherever they were)
             if (!inFog(n.x, n.z, FOG_PAD)) continue;
             // (0.4.2, gamefixes: LOD for what stands near the fog) a figure inside the bank is drawn without its face's
@@ -1063,7 +1150,8 @@ public final class Gfx implements AutoCloseable {
      * is shown the world: frames drawn behind the loading screen until the renderer has nothing left to mesh about the
      * eye (or two seconds have gone), so the first seconds of play are not spent catching up.
      */
-    public void preloadChunks(Rpg g, float x, float z) {
+    public void preloadChunks(Rpg g, float x, float z) { preloadChunks(g, x, z, () -> {}); }
+    public void preloadChunks(Rpg g, float x, float z, Runnable pump) {
         int w = width > 0 ? width : 1280, h = height > 0 ? height : 720;
         long until = System.nanoTime() + 20_000_000_000L;
         preparing = true;     // the renderer's loading mode: everything pending meshed at once, the light probes settled
@@ -1074,6 +1162,7 @@ public final class Gfx implements AutoCloseable {
             camera(x, y, z, (float) Math.sin(a), -0.1f, (float) Math.cos(a), w, h, 1 / 60f);
             scene(g, 1 / 60f, g.state.hourOfDay());
             var st = frame(w, h);
+            pump.run();
             if (st != null && i > 2 && st.columnsPending == 0) break;
         }
         } finally { preparing = false; }
@@ -1329,6 +1418,35 @@ public final class Gfx implements AutoCloseable {
         put(box,color,1,.65f,0);
     }
 
+    /** Thirty-five pounds of steel with two handles. On his back, or in both hands and on its way through your door. */
+    private void ramProp(Actor a, Body b) {
+        float t = a.entry == Actor.Entry.RAM ? a.entryT(clock) : -1, in = t < 0 ? 0 : Rig.ramHeld(t);
+        float[] tm = rig.seg[Seg.TORSO.ordinal()];
+        float[] at = world(Rig.point(tm, 0, b.torso[1] * .5f, b.torso[2] * b.depth / 2f + 2.3f)), up = worldDir(dirIn(tm, new float[]{.42f, .9f, 0})), out = worldDir(dirIn(tm, new float[]{0, 0, 1}));
+        if (in > 0) {
+            float[] r = world(rig.hand[0]), l = world(rig.hand[1]);
+            float dx = l[0] - r[0], dy = l[1] - r[1], dz = l[2] - r[2], len = Math.max(.01f, (float) Math.sqrt(dx * dx + dy * dy + dz * dz));
+            float[] side = worldDir(dirIn(tm, new float[]{1, 0, 0}));
+            float swing = (float) Math.sin(Math.PI * in) * .22f;   // round the outside of him, not through him
+            for (int i = 0; i < 3; i++) {
+                float mid = (r[i] + l[i]) * .5f - (i == 1 ? .085f : 0);
+                at[i] += (mid - at[i]) * in + side[i] * swing;
+                up[i] += ((i == 0 ? dx : i == 1 ? dy * .3f : dz) / len - up[i]) * in;
+                out[i] += ((i == 1 ? 1 : 0) - out[i]) * in;
+            }
+            float ul = Math.max(.01f, (float) Math.sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]));
+            for (int i = 0; i < 3; i++) up[i] /= ul;
+        }
+        propBase.frame(at, up, out);
+        detail(0, 0, 0, .125f, .62f, .125f, 0x24262A);
+        detail(0, .335f, 0, .165f, .06f, .165f, 0x3A3D42);
+        detail(0, -.315f, 0, .14f, .03f, .14f, 0x3A3D42);
+        detail(0, .21f, 0, .131f, .035f, .131f, 0xC7A62B);
+        for (int s = -1; s <= 1; s += 2) { detail(0, s * .2f, .085f, .024f, .024f, .06f, 0x55595F); }
+        detail(0, 0, .115f, .026f, .43f, .026f, 0x15161A);
+        for (int i = 0; i < 3; i++) a.ramNose[i] = at[i] + up[i] * .365f;
+    }
+
     private void paperProp(Npc n,float[] r,float[] l,float yaw) {
         boolean map=n.leisure==Npc.Leisure.MAP;
         float half=map?.24f:.17f;
@@ -1378,13 +1496,42 @@ public final class Gfx implements AutoCloseable {
     }
 
     private void phoneProp(Actor a, float[] grip, float[] dir, float yaw) {
-        m.frame(grip, dir, right(yaw));
+        // The receiver rests against the cheek, inside the palm. Keep the screen facing
+        // the reader in browsing mode and rotate its plane along the jaw for calls.
+        float[] side = right(a.phoneEar ? a.aimYaw : yaw);
+        float[] front = fwd(a.phoneEar ? a.aimYaw : yaw);
+        float[] at = a.phoneEar ? add(add(grip, side, -.077f), front, .05f) : grip;
+        m.frame(at, dir, a.phoneEar ? front : side);
         float ps = heldScale * 1.45f;   // read at the figures' blocky scale (a true-size slab vanishes in the hand)
         m.scale(ps, ps, ps);
         int body = mesh("phone:body", () -> { Meshes.Boxes b = new Meshes.Boxes(); b.add(0, 0.05f, 0, 0.072f, 0.15f, 0.009f); return b; });
         int glass = mesh("phone:screen", () -> { Meshes.Boxes b = new Meshes.Boxes(); b.add(0, 0.05f, 0.0048f, 0.064f, 0.136f, 0.0015f); b.add(0, 0.05f, -0.0048f, 0.064f, 0.136f, 0.0015f); return b; });
+        if (a.phoneFlip) {
+            // two slabs and a hinge, bent the way it sits in a hand
+            put(mesh("phone:flip", () -> {
+                Meshes.Boxes b = new Meshes.Boxes();
+                b.rgb(0, .012f, 0, .062f, .098f, .012f, 0x5D646D); b.rgb(0, .064f, -.001f, .064f, .013f, .014f, 0xB9BFC7); b.rgb(0, -.034f, -.001f, .062f, .014f, .017f, 0x3D434A);
+                b.rgb(0, .118f, -.002f, .062f, .096f, .007f, 0x50565E);
+                for (int s : new int[]{-1, 1}) b.rgb(0, .014f, s * .0063f, .052f, .072f, .001f, 0x3C6C94);
+                b.rgb(0, .118f, .0018f, .054f, .084f, .001f, 0x0C0F13); b.rgb(0, .118f, -.0058f, .03f, .03f, .001f, 0x16324F);
+                return b;
+            }), 0xFFFFFF, 1, .3f, .7f);
+            if (!a.phoneEar) put(mesh("phone:flipscreen", () -> { Meshes.Boxes b = new Meshes.Boxes(); b.add(0, .12f, .0026f, .043f, .058f, .001f); return b; }), 0x7FB8EA, .7f, .75f, 1f, 0.9f, 1, 0.1f, 0);
+            return;
+        }
         put(body, a.phoneShell, 1, 0.35f, 0.5f);
-        put(glass, 0, 0.55f, 0.75f, 1f, 0.9f, 1, 0.1f, 0);
+        if (a.phoneEar) {
+            int rim = mesh("phone:rim", () -> {
+                Meshes.Boxes b = new Meshes.Boxes();
+                b.rgb(0,.05f,0,.074f,.152f,.006f,0x9399a4);
+                for (int s : new int[]{-1,1}) {
+                    b.rgb(0,.106f,s*.005f,.047f,.023f,.003f,0x10141b);
+                    for (int i : new int[]{-1,1}) b.rgb(.011f*i,.106f,s*.007f,.013f,.013f,.003f,0x405266);
+                }
+                return b;
+            });
+            put(rim, 0xffffff, 1, .27f, .48f);
+        } else put(glass, 0, 0.55f, 0.75f, 1f, 0.9f, 1, 0.1f, 0);
     }
 
     private void held(ItemDef d, float[] grip, float[] dir, float yaw, boolean flatToFace) {
@@ -1521,6 +1668,26 @@ public final class Gfx implements AutoCloseable {
         return mm;
     }
 
+    /** The far end of a gun's model (its own space, y down the barrel). */
+    private final java.util.Map<String, float[]> barrelEnds = new java.util.HashMap<>();
+    private float[] barrelEnd(ItemDef d) {
+        return barrelEnds.computeIfAbsent(d.id, id -> {
+            float far = -99, x = 0, z = 0; int n = 0;
+            float[][] v = VoxMesh.build(ItemModels.of(d));
+            for (float[] s : v) for (int i = 0; i + 9 < s.length; i += 10) far = Math.max(far, s[i + 1]);
+            for (float[] s : v) for (int i = 0; i + 9 < s.length; i += 10) if (s[i + 1] > far - .001f) { x += s[i]; z += s[i + 2]; n++; }
+            return n == 0 ? new float[3] : new float[]{x / n, far, z / n};
+        });
+    }
+    /** A held gun with its action where the shot clock has it (the slide back, the pump racked): one mesh per phase. */
+    private void drawGun(ItemDef d, int phase) {
+        if (phase <= 0) { drawItem(d, 0); return; }
+        String key = d.id + "#" + phase;
+        int[] mm = itemMeshes.get(key);
+        if (mm == null) { float[][] v = VoxMesh.build(ItemModels.phased(d, phase)); mm = new int[]{upload(v[0]), upload(v[1])}; itemMeshes.put(key, mm); }
+        put(mm[0], 0, 1, 1, 1, 0, 1, 0.3f, 0.9f);
+        put(mm[1], 0, 1, 1, 1, 0, 1, 0.82f, 0);
+    }
     /** Draws an item's model at the current matrix: its metal reflects as metal, the rest does not. */
     private void drawItem(ItemDef d, int flags) {
         int[] mm = itemMesh(d);
@@ -1561,11 +1728,7 @@ public final class Gfx implements AutoCloseable {
         if (job == null && last != null && clock - rebuiltAt.getOrDefault(a.id, -9.0) < (a.alive ? 0.4 : 1.5)) return last;   // (the dead go on bleeding: repainted less often)
         if (job == null) {
             rebuiltAt.put(a.id, clock);
-            Skin.Armor armor = armorOf(a);
-            Appearance copy = look.copy();
-            var blood = a.blood.any() ? a.blood.snapshot() : null;
-            var injuries=a.injuries.snapshot();int severity=a.injuries.severity(a);
-            job = builder.submit(() -> { Skin skin=Skin.paint(copy,armor,blood);skin.injure(injuries,severity);return CharModel.build(skin); });
+            job = buildFigure(a, look);
             building.put(key, job);pendingFigure.put(a.id,key);
         }
         int[][] old = last;
@@ -1581,10 +1744,11 @@ public final class Gfx implements AutoCloseable {
         figures.put(key, f);
         shownLook.put(a.id, outfit);
         shown.put(a.id,f);
-        if (figures.size() > MAX_FIGURES) {
+        if (figures.size() > MAX_FIGURES && figures.size() > shown.size()) {
+            var pinned = new java.util.HashSet<>(shown.values());
             var iterator=figures.entrySet().iterator();
             while(figures.size()>MAX_FIGURES && iterator.hasNext()) {
-                var entry=iterator.next();if(shown.containsValue(entry.getValue()))continue;
+                var entry=iterator.next();if(pinned.contains(entry.getValue()))continue;
                 for(int[] layer:entry.getValue())for(int id:layer)if(id!=0)r.release(AstrattoNative.RES_MESH,id);
                 iterator.remove();
             }
@@ -1621,9 +1785,43 @@ public final class Gfx implements AutoCloseable {
 
     private static final Slot[] ARMOR_SLOTS = {Slot.HEAD, Slot.BODY, Slot.LEGS, Slot.FEET, Slot.HANDS, Slot.CAPE};
 
+    private java.util.concurrent.Future<CharModel> buildFigure(Actor a, Appearance look) {
+        Skin.Armor armor = armorOf(a);
+        Appearance copy = look.copy();
+        var blood = a.blood.any() ? a.blood.snapshot() : null;
+        var injuries = a.injuries.snapshot();
+        int severity = a.injuries.severity(a);
+        return builder.submit(() -> {
+            Skin skin = Skin.paint(copy, armor, blood);
+            skin.injure(injuries, severity);
+            return CharModel.build(skin);
+        });
+    }
+
     /** Builds everyone's figure ahead (the town's people as they are now), so none is built mid-play. */
     public void preload(Iterable<? extends Actor> actors) {
-        for (Actor a : actors) if (a.look != null) figure(a, a.look);
+        preload(actors, () -> {});
+    }
+    public void preload(Iterable<? extends Actor> actors, Runnable pump) {
+        // Build on the worker while the previous meshes go to the GPU. Bound the queue for large rosters.
+        var queue = new java.util.ArrayDeque<Actor>();
+        for (Actor a : actors) if (a.look != null) {
+            long key = figureKey(a, outfitKey(a, a.look));
+            if (!figures.containsKey(key)) building.computeIfAbsent(key, k -> buildFigure(a, a.look));
+            queue.add(a);
+            if (queue.size() >= 6) uploadFigure(queue.remove(), pump);
+        }
+        while (!queue.isEmpty()) uploadFigure(queue.remove(), pump);
+    }
+
+    private void uploadFigure(Actor actor, Runnable pump) {
+        var pending = building.get(figureKey(actor, outfitKey(actor, actor.look)));
+        while (pending != null && !pending.isDone()) {
+            pump.run();
+            java.util.concurrent.locks.LockSupport.parkNanos(400_000L);
+        }
+        figure(actor, actor.look);
+        pump.run();
     }
 
     private int upload(float[] v) { int n = v.length / 10; return n == 0 ? 0 : r.mesh(v, n); }
@@ -1722,19 +1920,29 @@ public final class Gfx implements AutoCloseable {
     private final float[] pawAngles = new float[8];
 
     /** (0.3.4) A two-part leg: the upper part swung from its joint on the body, the lower hung from the knee (or hock) and folded there. */
+    /** The far legs' and the lower leg's share of the light. */
+    static final float FAR_LEG = 0.8f, LOWER_LEG = 0.9f;
     private void jointed(rpg.combat.Gore.Part which, AnimalModels.Figure f, boolean front, float vs, float jx, float jy, float jz, float swing, float knee) {
         ItemModels.Model hi = front ? f.legFrontHi : f.legBackHi, lo = front ? f.legFrontLo : f.legBackLo;
         if (animalLost[which.ordinal()]) { limb(which, front ? f.legFront : f.legBack, vs, jx, jy, jz, swing, 0, 0); return; }
-        part(injuredPart(drawnAnimal, hi, which), vs, jx, jy, jz, swing, 0, 0);
+        // the far pair sits in the body's shadow and each joint down the leg a shade darker, or four legs of one colour
+        // read as a single brown smear under a dog
+        var an = drawnAnimal;
+        float rx = (float) Math.cos(an.yaw), rz = (float) -Math.sin(an.yaw);
+        float far = Math.signum(jx) * (rx * (camX - an.x) + rz * (camZ - an.z)) < 0 ? FAR_LEG : 1;
         float k = vs / ItemModels.VOX;
+        m.set(body).translate(jx * vs, jy * vs, jz * vs).rotateX(swing).scale(k, k, k);
+        put(partMesh(injuredPart(an, hi, which))[1], 0, far, far, far, 0, 1, 0.9f, 0);
         m.set(body).translate(jx * vs, jy * vs, jz * vs).rotateX(swing).translate(0, -f.kneeAt * vs, 0).rotateX(knee).scale(k, k, k);
-        int[] mm = partMesh(injuredPart(drawnAnimal, lo, which));
-        put(mm[1], 0, 1, 1, 1, 0, 1, 0.9f, 0);
+        int[] mm = partMesh(injuredPart(an, lo, which));
+        float lower = far * LOWER_LEG;
+        put(mm[1], 0, lower, lower, lower, 0, 1, 0.9f, 0);
         if(f.paw!=null && drawnAnimal.dogPose && drawnAnimal.lieT<.1f && drawnAnimal.alive) {
             m.set(body).translate(jx*vs,jy*vs,jz*vs).rotateX(swing).translate(0,-f.kneeAt*vs,0)
                     .rotateX(knee).translate(0,-(f.legH-f.kneeAt)*vs,0)
                     .rotateX(-swing-knee-drawnAnimal.dogPitch).scale(k,k,k);
-            put(partMesh(f.paw)[1],0,1,1,1,0,1,0.9f,0);
+            float paw = far * LOWER_LEG * LOWER_LEG;
+            put(partMesh(f.paw)[1],0,paw,paw,paw,0,1,0.9f,0);
         }
     }
 
@@ -2166,6 +2374,17 @@ public final class Gfx implements AutoCloseable {
                 case DEER -> { boolean bolting = a.goal == rpg.animal.Animal.Goal.FLEE; wag = (bolting ? 0.1f : 0.25f) * (float) Math.sin(time * (bolting ? 9 : 2.2) + a.id); droop = bolting ? -1.0f : 0.55f; }
                 default -> { }
             }
+            if(!dead && a.companionSpecies()) {
+                float reaction=(float)Math.max(0,1-(time-Math.max(a.lastPet,a.lastScold))/2.2);
+                if(a.lastPet>a.lastScold) {
+                    float greeting=sp==Species.DOG?.78f*(float)Math.sin(time*15):.28f*(float)Math.sin(time*3);
+                    wag+=(greeting-wag)*reaction;
+                    droop+=(-.94f-droop)*reaction;
+                } else {
+                    wag*=1-reaction;
+                    droop+=(1.15f-droop)*reaction;
+                }
+            }
             limb(rpg.combat.Gore.Part.TAIL, f.tail, vs, f.tailAt[0], f.tailAt[1], f.tailAt[2], droop * (1 - lie * 0.5f), dead ? 0 : wag, 0);
             if (horseLike && a.saddled && !dead) saddle(f, vs);
         }
@@ -2296,7 +2515,7 @@ public final class Gfx implements AutoCloseable {
         for (Seg s : Seg.values()) {
             int flags = 0;
             segMatrix(rig.seg[s.ordinal()]);
-            if (gone[s.ordinal()]) { if (isRoot(s)) stump(); continue; }
+            if (gone[s.ordinal()]) { if (isRoot(s)) stump(s, fig, shade); continue; }
             // (0.5.1, Soak) clothes wet through: the body's cloth drawn darker and with a sheen (the face left as it is)
             float wet = s == Seg.HEAD ? 0 : a.wet, dark = 1 - SOAK_DARK * wet, rough = 0.85f - SOAK_SHEEN * wet;
             // (0.5.1, Soak) mud splashed up the legs: the shins caked, the thighs flecked, an earthen brown
@@ -2306,10 +2525,21 @@ public final class Gfx implements AutoCloseable {
             float du = a.dust <= 0 || s == Seg.HEAD ? 0 : a.dust * (s == Seg.TORSO || s == Seg.R_ARM_LO || s == Seg.L_ARM_LO ? 1f : s == Seg.R_ARM_UP || s == Seg.L_ARM_UP ? 0.8f : 0.45f);
             if (du > 0) { float lift = 1 + 0.16f * du; mr *= lift * (1 - 0.06f * du); mg *= lift * (1 - 0.09f * du); mb *= lift * (1 - 0.2f * du); }
             float gr = shade * dark * mr, gg = shade * dark * mg, gb = shade * dark * mb, ge = 0;
-            put(fig[0][s.ordinal()], flags, gr, gg, gb, ge, 1, rough, 0);
+            boolean masked = s == Seg.HEAD && look.mask == Appearance.MASK_BALACLAVA;
+            boolean textile = switch (s) {
+                case HEAD -> masked;
+                case TORSO -> (look.bare & Appearance.BARE_TOP) == 0;
+                case L_LEG_UP, R_LEG_UP -> (look.bare & Appearance.BARE_LEGS) == 0;
+                default -> false;
+            };
+            int weave = AstrattoNative.MODEL_TEXTILE;
+            float surface = s == Seg.HEAD && look.mask == 0 ? .65f : rough;
+            put(fig[0][s.ordinal()], textile ? flags | weave : flags, gr, gg, gb, ge, 1, surface, 0);
             ItemDef c = cover(a, s);
             boolean met = metal(c);
-            put(fig[1][s.ordinal()], flags, gr, gg, gb, ge, 1, met ? 0.42f : rough, met ? 0.65f : 0);
+            boolean jacket = look.outer != 0 && (s == Seg.TORSO || s == Seg.L_ARM_UP || s == Seg.R_ARM_UP ||
+                    s == Seg.L_ARM_LO || s == Seg.R_ARM_LO);
+            put(fig[1][s.ordinal()], jacket && !met ? flags | weave : flags, gr, gg, gb, ge, 1, met ? 0.42f : rough, met ? 0.65f : 0);
         }
         {
             // hair and facial hair: the head-unit meshes, on the head (8 pixels a side, its middle 4 up from the neck);
@@ -2358,16 +2588,36 @@ public final class Gfx implements AutoCloseable {
         // (0.2.2) put away, the hands are empty and the weapons ride on the body (sheathed() below)
         boolean inHand = a.inHand(clock), offInHand = a.inHand(clock, 1);
         ItemDef main = Rig.repairing(a)?rpg.item.Items.HAMMER:inHand ? a.main() : null, off = Rig.repairing(a) || !offInHand ? null : a.off();
-        if ((!inHand || !offInHand)) sheathedItems(a, b, !inHand, !offInHand);
+        var stowed = a.stowing(clock);
+        if (stowed != null) main = stowed.def;
+        boolean lifting = a.lifting(clock), lifted = lifting && a.lifting.stack == a.eq.get(Slot.MAIN);
+        if ((!inHand || !offInHand)) sheathedItems(a, b, !inHand && !a.swapping() && !lifted, !offInHand);
+        // on the floor till the fingers close on it, then up with the hand
+        if (lifting) {
+            if (clock - a.grabAt < Actor.Reach.PICKUP.contact) object(sceneGame, a.lifting, 0);
+            else {
+                int h = main == null || main.family == Family.BOW ? 0 : 1;
+                held(a.lifting.stack.def, world(rig.hand[h]), worldDir(rig.itemDir[h]), a.yaw, false);
+            }
+        }
         if (slungItems != null) slung(a, b, !inHand && a.main() != null && a.main().family == Family.CROSSBOW);
+        if (a.entry == Actor.Entry.RAM && a.entering(clock) || clock < a.ramUntil) ramProp(a, b);
         boolean bow = main != null && main.family == Family.BOW;
         for (int k = 0; k < 2; k++) {
             ItemDef holds = bow ? (k == 1 ? main : null) : k == 0 ? main : off;
             if (gone[(k == 0 ? Seg.R_ARM_LO : Seg.L_ARM_LO).ordinal()]) continue;
             float[] grip = world(rig.hand[k]), dir = worldDir(rig.itemDir[k]);
             float yaw = a.yaw;
+            if (k == 0 && holds == null && a.using(clock) > .5f && (a.use == Actor.Use.CURL || a.use == Actor.Use.CARD)) {
+                m.identity().translate(grip[0], grip[1], grip[2]).rotateY(yaw);
+                if (a.use == Actor.Use.CURL) drawLayers("smart:dumbbell", SmartModels::dumbbell); else drawLayers("smart:card", SmartModels::card);
+            }
+            if (k == 0 && holds == null && a.use == Actor.Use.COUNT && a.using(clock) > .4f && a.useTill - clock > .38) {
+                m.identity().translate(grip[0], grip[1], grip[2]).rotateY(yaw).rotateX(-.45f);
+                drawLayers("cash:lift", Props::heldCash);
+            }
             if (a.reachKind == Actor.Reach.CASH && holds == null && a.carryBody == 0
-                    && k == (a.main() == null || a.main().family == Family.BOW ? 0 : 1)) {
+                    && k == (main == null || main.family == Family.BOW ? 0 : 1)) {
                 double elapsed = clock - a.grabAt;
                 if (elapsed >= Actor.Reach.CASH.contact && elapsed < Actor.Reach.CASH.end - 0.052f) {
                     float fold = Math.clamp((float)(elapsed - Actor.Reach.CASH.release) * 5, 0, 1);
@@ -2390,15 +2640,48 @@ public final class Gfx implements AutoCloseable {
                     // whichever way it points: framed against the body's forward, a crossbow carried pointing ahead had no
                     // side to lie along and was drawn edge-on, a stick in the hands
                     float ax = dir[2], az = -dir[0], al = (float) Math.hypot(ax, az);
-                    float[] across = al > 1e-3f ? new float[]{ax / al, 0, az / al} : right(yaw);
+                    float[] across = k == 0 && holds.gunGrip != 0 ? worldDir(rig.itemAcross[0]) : al > 1e-3f ? new float[]{ax / al, 0, az / al} : right(yaw);
                     m.frame(grip, dir, across);
                     if (heldScale != 1) m.scale(heldScale, heldScale, heldScale);
-                    drawItem(k == 0 && gunLook != null ? gunLook.apply(a.eq.get(Slot.MAIN)) : holds, 0);
+                    if (k == 0 && gunLook != null) {
+                        var held = stowed == null ? a.eq.get(Slot.MAIN) : stowed;
+                        ItemDef gun = gunLook.apply(held);
+                        drawGun(gun, GunHolds.phase(holds, a, clock, held));
+                        float[] tip = barrelEnd(gun), end = new float[3];
+                        m.transformPoint(tip[0], tip[1], tip[2], end);
+                        System.arraycopy(end, 0, a.muzzle, 0, 3); System.arraycopy(dir, 0, a.muzzle, 3, 3); a.muzzleAt = clock;
+                    }
+                    else drawItem(holds, 0);
                 }
                 else held(holds, grip, dir, yaw, true);   // carried edge-forward
                 if (holds.family == Family.TORCH) torchFlame(a, grip, dir);
+                if(k==0 && holds.family==Family.CROSSBOW && sceneGame!=null &&
+                        dark.item.Guns.hasLight(a.eq.get(Slot.MAIN)) &&
+                        rpg.ai.Stealth.daylight(sceneGame.state.hourOfDay())<.38f) {
+                    var hit=sceneGame.vox.ray(grip[0],grip[1],grip[2],dir[0],dir[1],dir[2],18,false);
+                    // whoever's stood in it gets it in the face. nobody, and no wall: it still washes over the road
+                    float far=hit.hit ? hit.dist : 11, lx=hit.x+.22f*hit.nx, ly=hit.y+.22f*hit.ny, lz=hit.z+.22f*hit.nz;
+                    if(!hit.hit) { lx=grip[0]+dir[0]*far; ly=Math.max(rpg.world.Ground.at(lx,grip[2]+dir[2]*far)+.5f,grip[1]+dir[1]*far-.9f); lz=grip[2]+dir[2]*far; }
+                    for(Actor o:sceneGame.actors()) {
+                        if(o==a || !o.alive) continue;
+                        float ox=o.x-grip[0], oz=o.z-grip[2], along=ox*dir[0]+oz*dir[2];
+                        if(along<.8f || along>=far || Math.abs(ox*dir[2]-oz*dir[0])>.6f || Math.abs(grip[1]+dir[1]*along-o.y-1)>1.3f) continue;
+                        far=along; lx=o.x-dir[0]*.75f; ly=o.y+1.35f; lz=o.z-dir[2]*.75f;
+                    }
+                    float power=3.4f/(1+.012f*far*far);
+                    pointLight(lx,ly,lz,.75f+.145f*far+(hit.hit ? 0 : 1.6f),power*.88f,power*.94f,power,
+                            a==sceneGame.player?AstrattoNative.LIGHT_SHADOW:0);
+                }
             }
             if (holds==null && a.smoking!=null) smokingProp(a,k,grip,yaw);
+            if (holds==null && a instanceof Npc scribe && scribe.habit==dark.ai.Habits.Habit.NOTES && !scribe.reacting) {
+                float nt=(float)(clock-scribe.habitAt);
+                if(nt>.4f && nt<scribe.habit.seconds-.45f) {
+                    propBase.identity().translate(grip[0],grip[1],grip[2]).rotateY(yaw).rotateX(.62f);
+                    if(k==1) { detail(.05f,.15f,-.05f,.19f,.25f,.022f,0x23262B); detail(.05f,.145f,-.034f,.168f,.222f,.014f,0xF1ECDC); for(int i=0;i<5;i++) detail(.035f,.215f-i*.034f,-.0255f,.115f,.007f,.003f,0x5B6472); }
+                    else { propBase.rotateZ(.5f); detail(0,.13f,-.03f,.02f,.19f,.02f,0x1D3557); detail(0,.03f,-.03f,.021f,.03f,.021f,0xC9CCD1); }
+                }
+            }
             if (holds==null && a.drugAction!=null) {
                 var action=a.drugAction;
                 float phase=action.phase();
@@ -2472,11 +2755,26 @@ public final class Gfx implements AutoCloseable {
 
     private static boolean isRoot(Seg s) { return s == Seg.HEAD || s == Seg.R_ARM_UP || s == Seg.L_ARM_UP || s == Seg.R_LEG_UP || s == Seg.L_LEG_UP; }
 
-    /** The wound where a part was: a raw, dark cap at the joint (the current matrix is the lost segment's). */
-    private void stump() {
-        m.scale(3.6f, 0.7f, 3.6f);
-        put(mesh("wound", Meshes::wound), 0xFFFFFF, 1, 0.55f, 0);
+    /**
+     * What's left where a part was: a torn few inches of the sleeve or trouser leg still on the joint, raw meat at the
+     * end of it (the current matrix is the lost segment's). A neck is only the meat.
+     */
+    private void stump(Seg s, int[][] fig, float shade) {
+        float cut = 0, wide = 3.9f;
+        if (s != Seg.HEAD) {
+            boolean arm = s == Seg.R_ARM_UP || s == Seg.L_ARM_UP;
+            float keep = arm ? 0.42f : 0.3f, top = arm ? Body.ARM_TOP : 0, end = arm ? Body.ARM_CUT : -Body.THIGH;
+            cut = top + (end - top) * keep; wide = 4.1f;
+            stub.set(m);
+            m.translate(0, top * (1 - keep), 0).scale(1, keep, 1);
+            put(fig[0][s.ordinal()], 0, shade, shade, shade, 0, 1, 0.8f, 0);
+            put(fig[1][s.ordinal()], 0, shade, shade, shade, 0, 1, 0.8f, 0);
+            m.set(stub).translate(0, cut - 0.35f, 0);
+        }
+        m.scale(wide, 9, wide);
+        put(mesh("wound", Meshes::wound), 0xFFFFFF, 1, 0.3f, 0);
     }
+    private final Mat4 stub = new Mat4();
 
     /** The game's wounds (set by the scene each frame; null in the creator). */
     private rpg.combat.Gore gore;
@@ -2485,6 +2783,22 @@ public final class Gfx implements AutoCloseable {
 
     /** Severed limbs where their rigid bodies lie, each drawn from its owner's own figure. */
     private void limbs(Rpg g) {
+        for (var k : g.gore.chunks) {
+            Snapshots.Rigid r = g.lastRigids.body(k.body);
+            if (r == null) continue;
+            r.matrix(m16); System.arraycopy(m16, 0, m.m, 0, 16);
+            m.scale(k.w, k.h, k.d);
+            put(faceBit(), k.rgb, 1, .35f, 0);
+        }
+        if (g.city != null) for (var br : g.city.breaches.byDoor.values()) if (br.setAt >= 0 && !br.open) {
+            // a strip of something nasty and a little red light
+            float[] at = br.chargeAt();
+            propBase.identity().translate(at[0], at[1], at[2]).rotateY(at[3]);
+            detail(0, 0, 0, .1f, .42f, .04f, 0x4C5038);
+            detail(0, .12f, .004f, .15f, .035f, .042f, 0x1C1D1F); detail(0, -.12f, .004f, .15f, .035f, .042f, 0x1C1D1F);
+            detail(0, .02f, .028f, .055f, .07f, .022f, 0x202226);
+            if (clock * (3 + 5 * Math.min(1, clock - br.setAt)) % 1 < .5) detail(0, .035f, .042f, .014f, .014f, .008f, 0xFF2A1C);
+        }
         for (var l : g.gore.limbs) {
             Snapshots.Rigid r = g.lastRigids.body(l.body);
             if (r == null) continue;
@@ -2547,7 +2861,58 @@ public final class Gfx implements AutoCloseable {
      * surface they lie on.
      */
     private astratto.decal.Decals decals;
+    private int marksLaid;
+    private final int[] bloodSurfaces=new int[12];
+
+    private void liquidBlood(Rpg g) {
+        int left=96;
+        var evidence=g.gore.evidence;
+        for(int i=evidence.size()-1;i>=0 && left>0;i--) {
+            var e=evidence.get(i);
+            if(e.kind!=rpg.combat.Gore.Kind.BLOOD || e.size<.008f ||
+                    Math.abs(e.x-camX)>32 || Math.abs(e.z-camZ)>32) continue;
+            int x=(int)Math.floor(e.x), y=(int)Math.floor(e.y), z=(int)Math.floor(e.z);
+            if(!g.vox.solid(x,y-1,z) || g.vox.solid(x,y,z)) continue;
+            float dry=Math.min(1,Math.max(0,(float)((g.time-e.wetAt)/rpg.combat.Gore.WET)));
+            float radius=e.radius(g.time);
+            if(radius<.01f) continue;
+            // Limit the film at unsupported edges and vertical faces. The mesh can bulge by 25%.
+            float right=radius, leftEdge=radius, near=radius, far=radius;
+            for(int dx=-1;dx<=1;dx++) for(int dz=-1;dz<=1;dz++) {
+                if(dx==0 && dz==0) continue;
+                if(g.vox.solid(x+dx,y-1,z+dz) && !g.vox.solid(x+dx,y,z+dz)) continue;
+                float ax=(dx>0?x+1-e.x:e.x-x)*.79f, az=(dz>0?z+1-e.z:e.z-z)*.79f;
+                if(dx!=0 && (dz==0 || ax>=az)) {
+                    if(dx>0) right=Math.min(right,ax); else leftEdge=Math.min(leftEdge,ax);
+                } else if(dz>0) far=Math.min(far,az); else near=Math.min(near,az);
+            }
+            // Shrink about the deposit so the irregular rim cannot extend through the wall.
+            float rx=Math.min(right,leftEdge), rz=Math.min(near,far);
+            if(rx<.003f || rz<.003f) continue;
+            int k=Math.floorMod(e.id,bloodSurfaces.length);
+            if(bloodSurfaces[k]==0) bloodSurfaces[k]=upload(BloodSurface.mesh(k));
+            m.identity().translate(e.x,e.y+.002f,e.z).scale(rx,1-.78f*dry,rz);
+            put(bloodSurfaces[k],0,.62f-.24f*dry,1,1,0,1,.15f+.73f*dry*dry,0);
+            // Satellite beads from the first impact retain their positions as the front overtakes them.
+            if(e.size>.16f && Math.abs(e.x-camX)<12 && Math.abs(e.z-camZ)<12) {
+                for(int j=0;j<9;j++) {
+                    double angle=j*2.39996+k;
+                    float dist=.13f+.071f*((j*7+k)%9);
+                    float dx=(float)Math.cos(angle)*dist,dz=(float)Math.sin(angle)*dist;
+                    if(dx*dx/(rx*rx)+dz*dz/(rz*rz)<.92f) continue;
+                    int bx=(int)Math.floor(e.x+dx), bz=(int)Math.floor(e.z+dz);
+                    if(!g.vox.solid(bx,y-1,bz) || g.vox.solid(bx,y,bz)) continue;
+                    float bead=.009f+.005f*((j*3+k)%5);
+                    m.identity().translate(e.x+dx,e.y+.002f,e.z+dz).rotateY((float)-angle).scale(bead*1.55f,.42f,bead);
+                    put(bloodSurfaces[k],0,.62f-.24f*dry,1,1,0,1,.16f+.7f*dry,0);
+                }
+            }
+            left--;
+        }
+    }
+
     private void stains(Rpg g) {
+        liquidBlood(g);
         if (decals == null) {
             decals = new astratto.decal.Decals();
             final Rpg game = g;
@@ -2580,6 +2945,11 @@ public final class Gfx implements AutoCloseable {
         var it = chem.soot.descendingIterator();
         for (int i = 0; i < newSoot && it.hasNext(); i++) { var st = it.next(); if (Math.hypot(st.x() - camX, st.z() - camZ) > 28) continue; decals.add(astratto.decal.DecalAtlas.SCORCH, st.x(), st.y(), st.z(), st.nx(), st.ny(), st.nz(), st.size(), st.rot(), 3600, 0x140F0C, 0.45f + (st.rot() % 1f) * 0.4f); }
         sootLaid = chem.sootCount;
+        // bullet holes, as the rounds leave them (the far ones never laid: nobody sees a hole 40 m off)
+        int newMarks = Math.min(gore.marks.size(), gore.markCount - marksLaid);
+        var mi = gore.marks.descendingIterator();
+        for (int i = 0; i < newMarks && mi.hasNext(); i++) { var m = mi.next(); if (Math.hypot(m.x() - camX, m.z() - camZ) > 40) continue; decals.add(m.kind(), m.x(), m.y(), m.z(), m.nx(), m.ny(), m.nz(), m.size(), m.rot(), m.life(), m.tint(), m.alpha()); }
+        marksLaid = gore.markCount;
         for (int[] c; (c = chem.gone.poll()) != null; ) decals.detach(c[0], c[1], c[2]);
         prints(g);
         decals.snow = g.timeSystem.weather.snowCover;
@@ -2677,8 +3047,10 @@ public final class Gfx implements AutoCloseable {
     private int guideCount;
     private static float dist(float[] a, float[] b) { return (float) Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2])); }
 
-    private final int[] portraitMeshes = new int[8], portraitColors = new int[8];
-    private final float[][] portraitMatrices = new float[8][16];
+    /** The engine takes this many bits to a portrait and not one more. */
+    private static final int PORTRAIT_PARTS = 32;
+    private final int[] portraitMeshes = new int[PORTRAIT_PARTS], portraitColors = new int[PORTRAIT_PARTS];
+    private final float[][] portraitMatrices = new float[PORTRAIT_PARTS][16];
     private final Mat4 portraitRoot = new Mat4(), portraitHead = new Mat4();
     private int portraitCount;
 
@@ -2711,7 +3083,10 @@ public final class Gfx implements AutoCloseable {
         if (look.mask == 0) portraitPart(features(look), portraitHead, look.skinRgb());
         if (showBeard(look)) portraitPart(beardMesh(look), portraitHead, Appearance.hairColor(look.beardColor));
         var mood=Faces.mood(sceneGame,npc); int mouth=alive && npc instanceof Npc talker && talker.speechTrack!=null?talker.speechTrack.mouth(clock):0;
-        portraitPart(expression(look,mood,mouth),portraitHead,0xFFFFFF);
+        float[] face = Faces.now(sceneGame, npc, clock, mouth);
+        if (alive && look.mask != Appearance.MASK_BALACLAVA) Faces.draw(face, look.skinRgb(), Appearance.hairColor(look.hairColor), look.female, look.mask == 0, look.glasses == 0, now, (bx, by, bz, bw, bh, bd, tip, rgb) -> {
+            if (bh > 0) portraitPart(faceBit(), portraitBit.set(portraitHead).translate(bx, by, bz).rotateZ(tip).scale(bw, bh, bd), rgb);
+        });
         if(look.glasses == 0 && (eyesShut(npc,false)||alive && Faces.blinking(npc,now,mood)))portraitPart(mesh("lids:"+look.skinRgb()+":"+look.female,()->Meshes.eyelids(look.skinRgb(),look.female)),portraitHead,0xFFFFFF);
         cmd.portrait(x, y, w, h, portraitMeshes, portraitMatrices, portraitColors, portraitCount, alpha);
     }
@@ -2741,16 +3116,11 @@ public final class Gfx implements AutoCloseable {
         return mesh("beard:" + look.beard, () -> Meshes.beard(look.beard));
     }
 
-    private int expression(Appearance look,Faces.Mood mood,int mouth) {
-        if (look.mask == Appearance.MASK_BALACLAVA) return 0;
-        if (look.mask != 0) mouth = 0;
-        final int speech = mouth;
-        return mesh("face:"+look.mask+":"+look.glasses+":"+look.skin+":"+look.hairColor+":"+look.female+":"+mood+":"+mouth,
-                ()->Meshes.expression(look.skinRgb(),Appearance.hairColor(look.hairColor),mood,speech,look.female,look.mask != 0,look.glasses != 0));
-    }
+    private final Mat4 portraitBit = new Mat4();
+    private int faceBit() { return mesh("facebit", () -> { var bit = new Meshes.Boxes(); bit.rgb(0, 0, 0, 1, 1, 1, 0xFFFFFF); return bit; }); }
 
     private void portraitPart(int mesh, Mat4 matrix, int color) {
-        if (mesh == 0) return;
+        if (mesh == 0 || portraitCount >= PORTRAIT_PARTS) return;
         portraitMeshes[portraitCount] = mesh; portraitColors[portraitCount] = color;
         System.arraycopy(matrix.m, 0, portraitMatrices[portraitCount], 0, 16);
         portraitCount++;
@@ -2789,9 +3159,15 @@ public final class Gfx implements AutoCloseable {
         if (farFigure) return;
         if (look.mask == 0) unit(headBase, b.head[1] / 2f, b, features(look), look.skinRgb(), shadowOnly);
         if (a.alive && !shadowOnly) {
-            Faces.Mood mood=Faces.mood(sceneGame,a);
             int mouth=a instanceof Npc npc && npc.speechTrack!=null ? npc.speechTrack.mouth(clock) : 0;
-            if(mood!=Faces.Mood.NEUTRAL || mouth>0)unit(headBase,b.head[1]/2f,b,expression(look,mood,mouth),0xFFFFFF,false);
+            float[] face = Faces.now(sceneGame, a, clock, mouth);
+            if (look.mask != Appearance.MASK_BALACLAVA && !Faces.blank(face)) {
+                float up = b.head[1] / 2f;
+                Faces.draw(face, look.skinRgb(), Appearance.hairColor(look.hairColor), look.female, look.mask == 0, look.glasses == 0, clock, (bx, by, bz, bw, bh, bd, tip, rgb) -> {
+                    m.set(headBase).translate(0, up, 0).scale(b.head[0], b.head[1], b.head[2]).translate(bx, by, bz).rotateZ(tip).scale(bw, bh, bd);
+                    put(faceBit(), rgb, 1, .9f, 0);
+                });
+            }
         }
         if (shut && !shadowOnly && look.glasses == 0) {
             int skin = look.skinRgb();
@@ -3432,51 +3808,42 @@ public final class Gfx implements AutoCloseable {
      */
     /** A piece's model key and seed (its kind, size and look), made once. */
     private static void furnitureKey(Furniture fu) {
-        String special = fu.name == null ? "" : fu.name.toLowerCase(java.util.Locale.ROOT);
-        if (special.equals("atm")) { fu.drawSeed = 0; fu.drawKey = "furn:special:atm"; return; }
-        if (special.contains("register") || special.contains("till")) { fu.drawSeed = 0; fu.drawKey = "furn:special:cash-register:" + fu.width(); return; }
-        if (special.equals("store counter")) { fu.drawSeed = 0; fu.drawKey = "furn:special:store-counter:" + fu.width() + "x" + fu.depth(); return; }
-        if (special.equals("store shelves")) {
-            fu.drawSeed = Math.floorMod((int) fu.id, 6);
-            fu.drawKey = "furn:special:store-shelves:" + fu.width() + "x" + fu.depth() + "x" + fu.h + ":" + fu.drawSeed;
-            return;
-        }
-        boolean own = fu.kind == Furniture.Kind.BED || fu.kind == Furniture.Kind.BOOKCASE || fu.kind == Furniture.Kind.HEADSTONE || fu.kind == Furniture.Kind.PAINTING
-                || fu.kind == Furniture.Kind.RUG || fu.kind == Furniture.Kind.FOURPOSTER || fu.kind == Furniture.Kind.ARMCHAIR || fu.kind == Furniture.Kind.SOFA
-                || fu.kind == Furniture.Kind.PLANTER || fu.kind == Furniture.Kind.SHELVES || fu.kind == Furniture.Kind.WINE_RACK
-                || fu.kind == Furniture.Kind.CUPBOARD || fu.kind == Furniture.Kind.WEAPON_RACK;
-        float w = fu.facing % 2 == 0 ? fu.width() : fu.depth(), d = fu.facing % 2 == 0 ? fu.depth() : fu.width();
-        fu.drawSeed = (int) (own ? fu.id % 6 : 0) + (fu.plain ? Furnishings.PLAIN : 0) + (fu.laid ? Furnishings.LAID + (int) (fu.id % 4) : 0);
-        fu.drawKey = "furn:" + fu.kind + ":" + w + "x" + d + "x" + fu.h + ":" + fu.drawSeed;
-    }
-    private static Props.Layer[] furnitureModel(Furniture fu, float w, float d, int seed) {
-        String name = fu.name == null ? "" : fu.name.toLowerCase(java.util.Locale.ROOT);
-        if (name.equals("atm")) return Props.atm();
-        if (name.contains("register") || name.contains("till")) return Props.cashRegister(w);
-        if (name.equals("store counter")) return Props.storeCounter(w, d);
-        if (name.equals("store shelves")) return Props.retailShelves(w, d, fu.h, seed);
-        return Props.furniture(fu.kind, w, d, fu.h, seed);
+        fu.drawSeed = rpg.objects.Wreckage.seed(fu);
+        fu.drawKey = "furn:" + rpg.objects.Wreckage.modelKey(fu);
     }
     /**
      * (0.4.4, optimisation: the stutter walking into town) every piece of furniture's model made before play: each kind,
      * size and look was built the first time it came into view - a frame of forty or fifty milliseconds each time.
      */
-    public void prewarmFurniture(Rpg g) {
+    public void prewarmFurniture(Rpg g) { prewarmFurniture(g, () -> {}); }
+    public void prewarmFurniture(Rpg g, Runnable pump) {
         long t0 = System.nanoTime(); int made = 0;
         for (Furniture fu : g.objects.furniture) {
             if (fu.drawKey == null) furnitureKey(fu);
             if (layerIds.containsKey(fu.drawKey)) continue;
-            float w = fu.facing % 2 == 0 ? fu.width() : fu.depth(), d = fu.facing % 2 == 0 ? fu.depth() : fu.width();
-            int seed = fu.drawSeed;
-            layers(fu.drawKey, () -> furnitureModel(fu, w, d, seed));
-            made++;
+            layers(fu.drawKey, () -> rpg.objects.Wreckage.model(fu));
+            made++; pump.run();
         }
         System.out.printf("[Load] %d furniture models made in %.2fs%n", made, (System.nanoTime() - t0) / 1e9);
+    }
+
+    /** Doors on their hinges and whatever's laid out inside. Leaves the matrix where it found it. */
+    private void smartParts(Furniture fu, float w) {
+        if (fu.leaves == null) fu.leaves = SmartModels.leaves(fu);
+        if (fu.leaves.isEmpty() && fu.display == null) return;
+        float open = fu.swing(clock), yaw = fu.yaw();
+        for (SmartModels.Leaf l : fu.leaves) {
+            m.identity().translate(fu.x, fu.floor, fu.z).rotateY(yaw).translate(l.x(), 0, l.z()).rotateY(l.run() * l.swing() * open);
+            drawLayers("leaf:" + l.key(), l.model());
+        }
+        m.identity().translate(fu.x, fu.floor, fu.z).rotateY(yaw);
+        if (fu.display != null) drawLayers(fu.displayKey, () -> SmartModels.jewels(w, fu.display));
     }
 
     private void furnitureLight(Rpg g, Furniture fu) {
         float[] l = fu.kind.light();
         if (l == null || !inFog(fu.x, fu.z, 10)) return;
+        if ((fu.kind == Furniture.Kind.FLOOR_LAMP || fu.kind == Furniture.Kind.JUKEBOX) && fu.state == 0) return;
         if (fu.kind.failure != null) {
             if (rpg.ai.Stealth.daylight((float) g.state.hourOfDay()) > .45f) return;
             var state = g.wreckage.states.get(fu.id);
@@ -3558,10 +3925,10 @@ public final class Gfx implements AutoCloseable {
             // (0.3.8, optimisation) its key made once, not every frame
             else {
                 if (fu.drawKey == null) furnitureKey(fu);
-                int seed = fu.drawSeed;
                 float power = fu.kind.failure==Furniture.Kind.Failure.MAST && fu.kind.light()!=null
                         && rpg.ai.Stealth.daylight(g.state.hourOfDay())>.45f ? 0 : 1;
-                drawLayers(fu.drawKey, () -> furnitureModel(fu, w, d, seed),power);
+                drawLayers(fu.drawKey, () -> rpg.objects.Wreckage.model(fu),power);
+                smartParts(fu, w);
                 int visible = fu.visibleBundles(g.time);
                 if (visible >= 0) {
                     float slide = fu.drawerExtension(g.time);
@@ -3608,7 +3975,7 @@ public final class Gfx implements AutoCloseable {
         } else if (o instanceof rpg.objects.Corpse) {
             // a body is searched where it lies: the body itself is the container, so nothing is drawn over it
         } else if (o instanceof Container c) {
-            if (c.kind.equals("claim") || c.kind.equals("escrow") || c.kind.equals("evidence")) return;
+            if (c.kind.equals("claim") || c.kind.equals("escrow") || c.kind.equals("evidence") || c.kind.equals("vault")) return;
             {
                 // (0.4.9) one of the five chests, its lid on its hinge: lifted as someone opens it (with their hands on
                 // it), up while its contents are open on the screen, let down again after
@@ -3736,6 +4103,12 @@ public final class Gfx implements AutoCloseable {
     }
 
     // ------------------------------------------------------------------ the creator's stage
+    /** Stood between the camera and somebody, or near as. */
+    private boolean inMirror(Actor who, Actor n) {
+        float dx = camX - who.x, dz = camZ - who.z, l2 = dx * dx + dz * dz; if (l2 < .01f) return false;
+        float t = ((n.x - who.x) * dx + (n.z - who.z) * dz) / l2;
+        return t > .1f && t < 1.25f && Math.hypot(n.x - who.x - dx * t, n.z - who.z - dz * t) < 1.3;
+    }
     /** The creator's preview: the figure on the debug plaza, the camera circling it. */
     public void creator(Preview preview, Appearance look, float turn, int w, int h, float dt, double time) {
         clock = time;
@@ -3748,6 +4121,15 @@ public final class Gfx implements AutoCloseable {
         eye += (0.55f - eye) * low; at += (0.25f - at) * low;
         float cx = preview.x + 0.3f * dist / 2.9f, cz = preview.z + dist, cy = preview.y + eye;
         float side = 0.62f * dist / 2.9f;
+        if (preview.license) {
+            float tan = (float) Math.tan(Math.toRadians(fovDeg / Math.max(1, zoom)) * .5);
+            dist = (2.12f - .96f * f) / tan * (1 - .18f * preview.zoom);
+            cx = preview.x;
+            at = .93f + .62f * f;
+            cy = preview.y + at;
+            cz = preview.z + dist;
+            side = .40f * w / Math.max(1f, h) * tan * dist;
+        }
         float fx = preview.x - side - cx, fy = (preview.y + at) - cy, fz = preview.z - cz, l = (float) Math.sqrt(fx * fx + fy * fy + fz * fz);
         camera(cx, cy, cz, fx / l, fy / l, fz / l, w, h, dt);
         cmd.world(preview.world);
@@ -3787,7 +4169,7 @@ public final class Gfx implements AutoCloseable {
     /** What the creator shows: the figure, where it stands, in which world. */
     public static final class Preview {
         public long world;
-        public boolean studio;
+        public boolean studio, license;
         public float x, y, z;
         /** 0: the whole figure; 1: in on the face. */
         public float focus;

@@ -17,6 +17,7 @@ final class Streets {
     static void install(Rpg g) {
         int index=0;
         for (int[] cell:LAMPS) {
+            g.loadingStep();
             int x=cell[0], z=cell[1];
             int mx=Math.floorMod(x-GRID0,PERIOD), mz=Math.floorMod(z-GRID0,PERIOD);
             boolean vertical=mx==ROAD || mx==PERIOD-1;

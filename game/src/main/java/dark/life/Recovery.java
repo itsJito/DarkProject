@@ -50,6 +50,7 @@ public final class Recovery {
         // Recovery follows the legal state at the lethal moment, not the identity of the final damage source. An
         // authorized, active pursuit remains valid grounds if a third party delivers the killing blow.
         pursuedAtDeath = city.enforcement.activelyPursued();
+        city.contracts.died(g.player, g.player.cs.lastAttacker);
     }
     /** The RecoverySnapshot: whether an authorized pursuit was active at the lethal moment itself (the
      * presentation that follows must not change where the player recovers). */
@@ -62,7 +63,7 @@ public final class Recovery {
         long cash = 0, fee = 0; int[] guns = {0, 0, 0}; int packages = 0;
         if (processedDeaths.add(ev)) {
             cash = city.money.losePocket(city.me, "death (cash lost)", city.ledger.newEvent());
-            fee = city.money.fee(city.me, "pub:clinic", city.money.deathFee, "hospital recovery fee", city.ledger.newEvent());
+            fee = city.money.charge(city.me, "pub:clinic", city.money.deathFee, "hospital recovery fee", city.ledger.newEvent());
             guns = city.loadout.onDeath();
             packages = city.market.onDeath(ev);
             city.tasks.abandon();
@@ -114,7 +115,18 @@ public final class Recovery {
                 + (guns[0] > 0 ? " Your " + guns[0] + " gun(s) are back in your locker." : "") + (city.law.state == dark.law.CityLaw.State.FUGITIVE ? " You are still wanted." : "");
         lastSummary = summary;
         g.state.commit("PlayerRecovered", city.me, 0, DevCity.CITY, ev, summary);
-        city.notices.critical(summary);
+        city.notices.critical((recapture ? "In custody" : "Recovered") + ": hospital fee $" + fee + (guns[0] > 0 ? ", guns in your locker" : "") + (city.law.state == dark.law.CityLaw.State.FUGITIVE ? ", still wanted" : ""));
+        city.notices.journal(summary);
+    }
+
+    /** A loaded game wakes the player where they live: the cell they owe time in, their safehouse, else the hospital. */
+    public void wakeFromLoad() {
+        guardedUntil = -1;
+        if (city.law.custodial()) { city.law.backToCell(); return; }
+        var safe = city.leases.validSafehouse();
+        float[] at = safe != null ? safe.spawn : DevCity.place("hospital").point("respawn");
+        g.teleport(g.player, at[0], at[1], at[2]);
+        g.controller.snapTo(0);
     }
 
     // ------------------------------------------------------------------ the downed
@@ -134,12 +146,14 @@ public final class Recovery {
                 var org = city.roles.org(n.id);
                 if (org != null && org.leader == n.id) city.roles.succession(org, n.name + " was killed");
                 if (by == g.player) city.adversaries.defeated(n, "a fight");
+                city.contracts.died(n, by == null ? 0 : by.id);
                 return;
             }
         } else downed.put(n.id, g.time);
+        city.contracts.downed(n, by);
         g.state.commit("ResidentDowned", by == null ? 0 : by.id, n.id, DevCity.CITY, 0, n.name + " is down");
         if (by == g.player) { city.profile.event("DOWNED_INNOCENT", 0, "brought " + n.name + " down"); city.adversaries.defeated(n, "a fight"); }
-        if (city.roles.has(city.me, dark.role.Roles.Role.MEDICAL_RESPONDER) && by != g.player) city.notices.post("Medical call: " + n.name + " is down near " + nearest(n) + ".");
+        if (city.roles.has(city.me, dark.role.Roles.Role.MEDICAL_RESPONDER) && by != g.player) city.notices.post("Medical call: " + n.name + ", " + nearest(n));
     }
     public boolean isDowned(Npc n) { return n != null && downed.containsKey(n.id) && !n.alive; }
     /** Down for good: never field-treated. */
@@ -150,6 +164,10 @@ public final class Recovery {
         if (g.gore != null && g.gore.lost(n, rpg.combat.Gore.Part.HEAD)) return true;
         return n.cs.lastRanged && n.cs.hitPart == 2 && g.time - n.cs.hitAt < 1.0;
     }
+    /** Somebody's got their hands on it: the clock stops for as long as they keep them there. */
+    private final Map<Long, Double> pressed = new java.util.HashMap<>();
+    public long held;
+    public void press(Npc n) { Double was = pressed.put(n.id, g.time); if (was == null || g.time - was > 5) held++; }
     /** Can a medic bring them back. */
     public boolean revivable(Npc n) { return isDowned(n) && !fatal.contains(n.id); }
     /** The oldest downed resident nobody is already treating (a medical call's patient). */
@@ -166,11 +184,11 @@ public final class Recovery {
         city.adversaries.recovered(n);
         treated++;
         g.state.commit("ResidentTreated", by == null ? 0 : by.id, n.id, DevCity.CITY, 0, n.name + " treated by " + (by == null ? "the clinic" : by.name));
-        if (by == g.player) { city.relations.nudge(n.id, city.me, 0.3f, "saved their life"); city.notices.post("You treated " + n.name + ". They're back on their feet."); }
+        if (by == g.player) { city.relations.nudge(n.id, city.me, 0.3f, "saved their life"); city.notices.post("Treated: " + n.name); }
     }
     /** Finishing someone down: a deliberate killing, permanent, the worst mark on conduct. */
     public String finish(Npc n) {
-        if (!isDowned(n)) return "They aren't down.";
+        if (!isDowned(n)) return "Not hurt";
         downed.remove(n.id);
         dead.add(n.id);
         finished++;
@@ -178,6 +196,7 @@ public final class Recovery {
         g.law.crime(g.player, "MURDER", n.id, 0, g.objects.get(n.corpse), g.state.newRequestId());
         city.profile.event("FINISHED_DOWNED", 0, "finished off " + n.name);
         g.state.commit("ResidentKilled", city.me, n.id, DevCity.CITY, 0, n.name + " finished while down");
+        city.contracts.died(n, city.me);
         var org = city.roles.org(n.id);
         if (org != null && org.leader == n.id) city.roles.succession(org, n.name + " was killed");
         return null;
@@ -188,7 +207,8 @@ public final class Recovery {
         for (var e : new ArrayList<>(downed.entrySet())) {
             Npc n = g.actor(e.getKey()) instanceof Npc x ? x : null;
             if (n == null) { downed.remove(e.getKey()); continue; }
-            if (n.alive) { downed.remove(e.getKey()); fatal.remove(e.getKey()); continue; }
+            if (n.alive) { downed.remove(e.getKey()); fatal.remove(e.getKey()); pressed.remove(e.getKey()); continue; }
+            if (g.time - pressed.getOrDefault(n.id, -99.0) < .5) { downed.put(n.id, e.getValue() + dt); continue; }
             // the downed window: a medic on the way holds it open; past it, an authored resident is taken in
             // and recovers (their story needs them), anyone else dies of their wounds where they lie
             boolean helpComing = city.ems.coming(n.id) || city.tasks.active != null && city.tasks.active.def.id().equals("aid_call") && city.tasks.active.target == n.id;
@@ -197,6 +217,7 @@ public final class Recovery {
                 dead.add(n.id);
                 if (g.objects.get(n.corpse) instanceof rpg.objects.Corpse c) c.name = n.name + " (dead)";
                 g.state.commit("ResidentDied", 0, n.id, DevCity.CITY, 0, n.name + " died of their wounds");
+                city.contracts.died(n, 0);
                 var org = city.roles.org(n.id);
                 if (org != null && org.leader == n.id) city.roles.succession(org, n.name + " died");
                 continue;
@@ -229,7 +250,22 @@ public final class Recovery {
     /** How far back a medic waits from a patient while the scene is unsafe (m). */
     static final float STAGE = 25;
     /** Shots fired near the patient in the last 20 s: not yet safe to go in. */
-    boolean hot(Npc patient) { return city.firearms != null && city.firearms.shotsNear(patient.x, patient.z, 30, 20) > 0; }
+    boolean hot(Npc patient) {
+        if(city.firearms!=null && city.firearms.shotsNear(patient.x,patient.z,30,20)>0) return true;
+        // Dispatch shares the last confirmed location, never the hidden position of a fugitive.
+        if(city.enforcement==null) return false;
+        for(var incident:city.enforcement.incidents.values()) {
+            if(incident.stars<2 || incident.lastContact<0 || !incident.hadContact) continue;
+            double age=g.time-incident.lastContact;
+            boolean danger=switch(incident.pursuit) {
+                case PURSUING -> age<20;
+                case SEARCHING, CONTAINMENT -> age<12;
+                default -> false;
+            };
+            if(danger && age>=0 && Math.hypot(incident.lastX-patient.x,incident.lastZ-patient.z)<STAGE) return true;
+        }
+        return false;
+    }
     /** Whether a prisoner is in their guarded hospital stay (custody holds; they are not in the cell block meanwhile). */
     public boolean guarded() { return guardedUntil >= 0; }
     /** Custody ended while the player was still in the guarded hospital recovery window. */

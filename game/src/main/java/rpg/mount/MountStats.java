@@ -4,7 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * (0.3.0, gamefixes: horse riding) What one particular mount can do: every horse carries its own performance - its
+ * What one particular mount can do: every horse carries its own performance - its
  * speeds at each gait, how high it jumps, how tall a step it takes in its stride without a jump, how quickly it turns,
  * and its wind. Rolled from the animal itself when it is first known (so a horse is the same horse after a load), and
  * handed down at a birth: a foal's is its parents' between them, give or take a little.
@@ -16,7 +16,7 @@ public final class MountStats {
     /** A horse's: varied a little by the seed (its id). */
     public static MountStats horse(long seed) {
         MountStats s = new MountStats();
-        // (0.3.9) the bases from the tuning data (data/tuning.json "mounts.horse"), each varied a little by the seed
+        // the bases from the tuning data (data/tuning.json "mounts.horse"), each varied a little by the seed
         s.walk = t("horse.walk", 1.6f) + roll(seed, 1) * 0.3f;
         s.trot = t("horse.trot", 3.4f) + roll(seed, 2) * 0.7f;
         s.canter = t("horse.canter", 6.0f) + roll(seed, 3) * 1.1f;

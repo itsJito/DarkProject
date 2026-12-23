@@ -146,6 +146,9 @@ class Space {
 public:
     explicit Space(JobPool* pool = nullptr) : pool_(pool) {}
 
+    /** How fast an overlap (m/s) or a joint bent past its stop (rad/s) may be put right. Unlimited unless set: a limb
+     *  wedged a hand's depth in a wall otherwise comes out of it like it was fired. */
+    float maxPush = 1e9f, maxTurn = 1e9f;
     int add(const Body& b);                    // returns its index
     void remove(int index);                    // swap-removes; joints on it are dropped
     int find(astratto_handle h) const { auto it = index_.find(h); return it == index_.end() ? -1 : it->second; }

@@ -42,6 +42,7 @@ public final class SettingsPanel {
         }
     }
     public void show() { beforeShow.run(); open = true; }
+    public void page(int i) { tab = i; }
     public void showControls(int page) { show(); tab = 2; controlsPage = Math.max(0,page); }
     private static int controlColumns(float width) { return width < 800 ? 1 : 2; }
     private static int controlsPerPage(float width, float height) { return Math.max(1, (int)((height - (height < 500 ? 240 : 310)) / 39)) * controlColumns(width); }
@@ -82,6 +83,7 @@ public final class SettingsPanel {
             rows.add((ax, arx, ay) -> { if (row(ui, "Volumetric lighting", yes(values.volumetrics), ax, arx, ay)) { values.volumetrics = !values.volumetrics; changed(); } });
         } else if (tab == 1) {
             rows.add((ax, arx, ay) -> values.master = slider(ui, "Master volume", values.master, 0, 1, ax, arx, ay));
+            rows.add((ax, arx, ay) -> values.music = slider(ui, "Music", values.music, 0, 1, ax, arx, ay));
             rows.add((ax, arx, ay) -> values.sfx = slider(ui, "Effects", values.sfx, 0, 1, ax, arx, ay));
             rows.add((ax, arx, ay) -> values.voice = slider(ui, "Voices", values.voice, 0, 1, ax, arx, ay));
             rows.add((ax, arx, ay) -> values.ambience = slider(ui, "Ambience", values.ambience, 0, 1, ax, arx, ay));
@@ -167,6 +169,6 @@ public final class SettingsPanel {
         return value;
     }
     private void setSlider(String label, float value) {
-        switch (label) { case "Master volume" -> values.master = value; case "Effects" -> values.sfx = value; case "Voices" -> values.voice = value; case "Ambience" -> values.ambience = value; case "Interface" -> values.ui = value; case "Resolution scale" -> values.renderScale = value; case "Field of view" -> values.fov = value; case "Mouse sensitivity" -> values.sensitivity = value; default -> throw new IllegalArgumentException(label); }
+        switch (label) { case "Master volume" -> values.master = value; case "Music" -> values.music = value; case "Effects" -> values.sfx = value; case "Voices" -> values.voice = value; case "Ambience" -> values.ambience = value; case "Interface" -> values.ui = value; case "Resolution scale" -> values.renderScale = value; case "Field of view" -> values.fov = value; case "Mouse sensitivity" -> values.sensitivity = value; default -> throw new IllegalArgumentException(label); }
     }
 }

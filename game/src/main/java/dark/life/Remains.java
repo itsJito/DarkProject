@@ -102,7 +102,7 @@ public final class Remains {
         if((b.phase==Phase.ASSIGNED || b.phase==Phase.BAGGING || b.phase==Phase.REPORTED) && city.recovery.hot(d)) {
             if(b.unit!=0) {
                 Npc medic=unit(b);
-                if(medic!=null) g.ai.say(medic,"Shots nearby. Wait for clearance.");
+                if(medic!=null) g.ai.say(medic,"Scene unsafe. Wait for clearance.");
                 unassign(b);
             }
             return;
@@ -113,6 +113,8 @@ public final class Remains {
                 if (c.inCare || scene(d)) { report(b, "the police at the scene"); return; }
                 for (Npc w : g.npcs) {
                     if (w == d || !w.alive || !w.loaded || w.hostileToPlayer || w.distTo(d) > SEE) continue;
+                    // the one who did it doesn't phone it in, and the Family doesn't phone anybody
+                    if (w.id == d.cs.lastAttacker || w.fightTarget != 0 || city.recovery.isDowned(w) || city.roles.crew(w.id) != null) continue;
                     if (!g.vox.sight(w.x, w.eyeY(), w.z, d.x, d.y + 0.3f, d.z)) continue;
                     report(b, w.name); return;
                 }
@@ -146,8 +148,10 @@ public final class Remains {
                 if (Double.isNaN(b.sceneArrival)) b.sceneArrival = g.time;
                 if (scene(d) && g.time - b.sceneArrival < SCENE_WAIT) return;
                 b.phase = Phase.BAGGING; b.phaseAt = g.time;
-                g.ai.say(u, stage>0?"No signs of life. Starting recovery.":
-                    city.recovery.dead.contains(d.id)?"Injuries are unsurvivable. Confirming death.":"No pulse. Begin recovery.");
+                u.speechUntil=g.time-1;   // the gossip can bloody wait, there's someone dead here
+                g.ai.say(u,stage>0?"No signs of life. Starting recovery.":
+                        g.gore!=null && g.gore.lost(d,rpg.combat.Gore.Part.HEAD)?"Fatal head trauma. No resuscitation.":
+                        city.recovery.dead.contains(d.id)?"Injuries are unsurvivable. Confirming death.":"No pulse. Begin recovery.");
                 u.lookAt = d.id; u.lookUntil = g.time + BAG_SECONDS;
             }
             case BAGGING -> {
@@ -218,6 +222,10 @@ public final class Remains {
     }
     /** Whether a unit is already collecting another body. */
     public boolean busy(long unit) { for (Body b : bodies.values()) if (b.unit == unit && b.phase != Phase.REPORTED && b.phase != Phase.LYING) return true; return false; }
+    /** Whether a unit is past walking over: bagging or carrying, no leaving that half done. */
+    public boolean handsFull(long unit) { for (Body b : bodies.values()) if (b.unit == unit && b.phase != Phase.REPORTED && b.phase != Phase.LYING && b.phase != Phase.ASSIGNED) return true; return false; }
+    /** Takes a unit off a body it hasn't got to yet. The dead can bloody well wait. */
+    public void callOff(long unit) { for (Body b : bodies.values()) if (b.unit == unit && b.phase == Phase.ASSIGNED) unassign(b); }
     private void dispatch(Npc u, float x, float y, float z, String why) {
         if (!u.loaded) g.ai.reload(u);
         long body = u.duty != null && u.duty.kind == Duty.Kind.RECOVER_BODY ? u.duty.incident : 0;
@@ -237,9 +245,9 @@ public final class Remains {
         if (d.ragdoll != 0) { g.game.commands().release(d.ragdoll); d.ragdoll = 0; }
         if (c != null) {
             int items = 0;
-            for (var s : c.contents.stacks()) { g.state.burn(s.def, s.amount); items++; }
+            for (var s : c.contents.stacks()) { g.state.burnWhole(s); items++; }
             c.contents.clear();
-            for (var slot : rpg.item.ItemDef.Slot.values()) { var s = d.eq.get(slot); if (s != null) { g.state.burn(s.def, s.amount); d.eq.set(slot, null); } }
+            for (var slot : rpg.item.ItemDef.Slot.values()) { var s = d.eq.get(slot); if (s != null) { g.state.burnWhole(s); d.eq.set(slot, null); } }
             c.removed = true;
             if (items > 0) g.state.commit("BodyEffectsLost", 0, d.id, DevCity.CITY, 0, items + " item stack(s) with " + d.name);
         }

@@ -192,6 +192,9 @@ public final class CommandBuffer {
         head(AstrattoNative.CMD_RAGDOLL_TRAITS, 32).h(handle).f(strength).f(agility).f(toughness).f(endurance);
     }
     /** (2.10) How a body takes to water: lift as a share of its weight when wholly under (0 sinks, above 1 floats), and the drag per second. */
+    public void ragdollBuoyancy(long handle, float buoyancy, float drag, float seaSurface) {
+        head(AstrattoNative.CMD_RAGDOLL_BUOYANCY, 32).h(handle).f(buoyancy).f(drag).f(seaSurface).f(0);
+    }
     public void ragdollBuoyancy(long handle, float buoyancy, float drag) { head(AstrattoNative.CMD_RAGDOLL_BUOYANCY, 24).h(handle).f(buoyancy).f(drag); }
     public void ragdollCarry(long handle, float vx, float vy, float vz, float share) { head(AstrattoNative.CMD_RAGDOLL_CARRY, 32).h(handle).f(vx).f(vy).f(vz).f(share); }
     /** Replaces one of Sydney's sixteen profiles: the 50 floats of {@code astratto_sydney_profile} in its order, then its 4 integers. */

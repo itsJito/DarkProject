@@ -132,7 +132,7 @@ public final class DevDisplay {
             ui.line(p[0], p[1], q[0], q[1], 1.5f, col);
             ui.shadow(o.name, p[0] - ui.width(o.name, 11) / 2, p[1] - 16, 11, col | 0xFF000000);
         }
-        // (0.4.4, gamefixes: devui cleaner, smaller and more readable, its background transparent, the text on black) no
+        // no
         // panel at all: every run of text sits on its own tight black backing, so the world shows between the lines; the
         // frame rate coloured by how smooth it is, the position in X green, Y red, Z blue, then label and value per line,
         // and the people near as a compact table

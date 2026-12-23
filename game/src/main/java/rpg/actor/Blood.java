@@ -33,7 +33,7 @@ public final class Blood {
 
     public boolean any() { return !marks.isEmpty(); }
 
-    /** (0.3.0) When the wet blood last ran a step down the body, and how far each fresh splash has run (by its seed). */
+    /** When the wet blood last ran a step down the body, and how far each fresh splash has run (by its seed). */
     private double ranAt = -99;
     private final java.util.Map<Integer, Integer> runs = new java.util.HashMap<>();
     /** How long fresh blood runs (s), how often it moves a step (s), and how many steps one splash makes at most. */
@@ -41,7 +41,7 @@ public final class Blood {
     public static final int RUN_STEPS = 4;
 
     /**
-     * (0.3.0, gamefixes: blood on voxel models should animate) fresh blood runs: for its first seconds a wet splash on a
+     * fresh blood runs: for its first seconds a wet splash on a
      * side of the body sends a thinner trickle a step further down that face, and another, the way blood runs down cloth
      * and skin - then it stops and dries where it got to. The figure is repainted with each step.
      */
@@ -52,12 +52,12 @@ public final class Blood {
         int n = marks.size();
         for (int i = 0; i < n; i++) {
             Mark m = marks.get(i);
-            if (m.scorch || !m.wet || now - m.at > RUN_TIME || m.face == TOP || m.face == BOTTOM || m.radius < 1.4f) continue;
+            if (m.seed < 0 || m.scorch || !m.wet || now - m.at > RUN_TIME || m.face == TOP || m.face == BOTTOM || m.radius < 1.4f) continue;
             int done = runs.getOrDefault(m.seed, 0);
             if (done >= RUN_STEPS || m.v > 0.92f) continue;
             runs.put(m.seed, done + 1);
             float wobble = (((m.seed * 31 + done * 17) & 15) / 15f - 0.5f) * 0.05f;
-            marks.add(new Mark(m.part, m.face, clamp(m.u + wobble), clamp(m.v + 0.11f + done * 0.09f), Math.max(0.7f, m.radius * (0.55f - done * 0.08f)), true, seeds++ * 0x2F6B, m.at, false));
+            marks.add(new Mark(m.part, m.face, clamp(m.u + wobble), clamp(m.v + 0.11f + done * 0.09f), Math.max(0.7f, m.radius * (0.55f - done * 0.08f)), true, -seeds++ * 0x2F6B, m.at, false));
             ran = true;
         }
         if (ran) { trim(); version++; }
@@ -100,8 +100,6 @@ public final class Blood {
         }
     }
 
-    /** Whether any of the marks is a scorch (the figure is then this body's own). */
-    public boolean scorched() { for (Mark m : marks) if (m.scorch) return true; return false; }
 
     /** Blood runs down from the last mark on a part (a wound that keeps bleeding): a smaller mark a little below it. */
     public void run(int part, double now) {
@@ -109,6 +107,13 @@ public final class Blood {
             Mark m = marks.get(i);
             if (m.scorch || m.part != part || m.face == TOP || m.face == BOTTOM) continue;
             if (m.v > 0.93f) return;
+            // Wicking broadens a wet patch before runoff reaches the hem.
+            if (m.wet && now - m.at < .32) return;
+            if (m.wet && m.radius < 2.6f && m.seed > 0) {
+                marks.set(i, new Mark(part, m.face, m.u, m.v, m.radius + .35f, true, m.seed, now, false));
+                version++;
+                return;
+            }
             add(part, m.face, m.u + ((m.seed >>> 3) % 5 - 2) * 0.02f, m.v + 0.09f + m.radius * 0.01f, Math.max(0.9f, m.radius * 0.72f), now);
             return;
         }
@@ -126,7 +131,7 @@ public final class Blood {
         if (changed) version++;
     }
 
-    /** (0.5.1) Rain on an uncovered body rinses its oldest stain away, one at a time (a scorch is burnt in: it stays). */
+    /** Rain on an uncovered body rinses its oldest stain away, one at a time (a scorch is burnt in: it stays). */
     public void rinse() {
         for (int i = 0; i < marks.size(); i++) if (!marks.get(i).scorch) { marks.remove(i); version++; return; }
     }
@@ -137,7 +142,7 @@ public final class Blood {
     public void clear() { runs.clear(); ranAt = -99; if (!marks.isEmpty()) { marks.clear(); version++; } }
     public void restore(Mark m) {
         marks.add(m);
-        seeds = Math.max(seeds,m.seed()/0x2F6B+1);
+        seeds = Math.max(seeds,Math.abs(m.seed())/0x2F6B+1);
         trim();
         version++;
     }

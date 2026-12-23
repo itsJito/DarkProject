@@ -307,6 +307,19 @@ public final class Door extends WorldObject {
         motorUntil = g.time + seconds;
     }
 
+    /** Not opened. Put in: it goes the instant it's hit, hard, and whoever hit it never touched the handle. */
+    public void burst(Rpg g, Actor by, long req) {
+        relock = false;
+        setLocked(g, false);
+        open = true; closing = false; pushAt = -1;
+        if (leaf.length == 0) spawn(g);
+        if (by != null) swingSign = alongXSide(by) ? 1 : -1;
+        unlatch(g);
+        for (int i = 0; i < hinge.length; i++) g.game.commands().jointMotor(hinge[i], inward[i] * swingSign * 11f, 900);
+        motorUntil = g.time + 0.16;
+        g.state.commit(req, "DoorForced", by == null ? 0 : by.id, id, jurisdiction(), 0, name);
+    }
+
     private void unlatch(Rpg g) { hold(g, false); for (int i = 0; i < hinge.length; i++) g.game.commands().jointLimits(hinge[i], true, lo(i), hi(i)); }
 
     /**
@@ -365,10 +378,10 @@ public final class Door extends WorldObject {
             String refusal = accessRefusal(a);
             if (refusal == null) o.add(Option.on("open", "Open", 10, r));
             else o.add(Option.off("open", "Open", 10, refusal, r));
-            if (key != null) o.add(Option.when(a.has(key, 1), "unlock", "Unlock", 9, "You need the " + key.name + ".", r));
+            if (key != null) o.add(Option.when(a.has(key, 1), "unlock", "Unlock", 9, "Needs " + key.name.toLowerCase(), r));
             // (0.3.7) any lock, any hand: a lockpick carried (none needed from Thieving 50); the lock's grade in the label
             String why = rpg.interact.Lockpicking.refusal(g, a);
-            o.add(Option.when(why == null, "lockpick", "Pick lock (" + rpg.interact.Lockpicking.Difficulty.of(lockLevel).title + ")", 8, why, r));
+            o.add(Option.when(why == null, "lockpick", "Pick lock", 8, why, r));
         } else o.add(Option.on("open", "Open", 10, r));
         if (!open && !locked && key != null && a.has(key, 1)) o.add(Option.on("lock", "Lock", 2, r));
         return o;
@@ -379,7 +392,7 @@ public final class Door extends WorldObject {
         if (why != null) return Result.no(why);
         switch (action) {
             case "open" -> {
-                if (open) return Result.no("It's already open.");
+                if (open) return Result.no("Already open");
                 if (locked) {
                     String refusal = accessRefusal(a);
                     if (refusal != null) return Result.no(refusal);
@@ -478,7 +491,7 @@ public final class Door extends WorldObject {
      * Whether someone is pressed up against a shut leaf (within 0.3 m of its face): the leaf, freed, shoves them back out of
      * its way, and a hand put out from there closed on the air where the handle had been. They open it without the reach.
      */
-    boolean againstLeaf(Actor by) {
+    public boolean againstLeaf(Actor by) {
         for (float[] pose : leafPose) {
             float rx = by.x - pose[12], rz = by.z - pose[14];
             float along = rx * pose[0] + rz * pose[2], across = Math.abs(-rx * pose[2] + rz * pose[0]);

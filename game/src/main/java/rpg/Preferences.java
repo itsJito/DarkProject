@@ -41,7 +41,7 @@ public final class Preferences {
         Action(String title, int key, int context) { this.title = title; defaultKey = key; this.context = context; }
     }
     public final Map<Action, Integer> keys = new java.util.EnumMap<>(Action.class);
-    public float master = 1, sfx = 1, voice = 1, ambience = 0.8f, ui = 0.8f;
+    public float master = 1, sfx = 1, voice = 1, ambience = 0.8f, ui = 0.8f, music = 0.8f;
     public float sensitivity = 1, fov = 70, renderScale = 1;
     public int quality = 1, targetFps = 60;
     public boolean fullscreen, vsync = true, autoScale = true, reducedMotion, subtitles = true, invertY, toggleCrouch, toggleSprint;
@@ -164,10 +164,10 @@ public final class Preferences {
         // subtle: a small aperture, only what is well behind the focus softens; cinematic: a wide one, the blur generous
         c.aperture = depthOfField == 2 ? 9f : 3.2f; c.maxBlur = depthOfField == 2 ? 14f : 7f;
     }
-    public void mix(astratto.bridge.CommandBuffer commands) { commands.audioMix(master, false, new float[]{sfx, 0, voice, ambience, ui}, 0); }
+    public void mix(astratto.bridge.CommandBuffer commands) { commands.audioMix(master, false, new float[]{sfx, music, voice, ambience, ui}, 0); }
     public Map<String, Object> data() {
         Map<String, Object> m = new LinkedHashMap<>();
-        for (String name : new String[]{"master", "sfx", "voice", "ambience", "ui", "sensitivity", "fov", "renderScale", "quality", "targetFps", "fullscreen", "vsync", "autoScale", "reducedMotion", "subtitles", "invertY", "toggleCrouch", "toggleSprint",
+        for (String name : new String[]{"master", "sfx", "voice", "ambience", "ui", "music", "sensitivity", "fov", "renderScale", "quality", "targetFps", "fullscreen", "vsync", "autoScale", "reducedMotion", "subtitles", "invertY", "toggleCrouch", "toggleSprint",
                 "bloom", "depthOfField", "volumetrics", "textScale", "version"}) {
             try { m.put(name, getClass().getField(name).get(this)); } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
         }
@@ -181,7 +181,7 @@ public final class Preferences {
             else if (f.getType() == int.class && v instanceof Number n) f.setInt(p, n.intValue());
             else if (f.getType() == boolean.class && v instanceof Boolean b) f.setBoolean(p, b);
         } catch (ReflectiveOperationException ignored) { }
-        p.master = clamp(p.master, 0, 1); p.sfx = clamp(p.sfx, 0, 1); p.voice = clamp(p.voice, 0, 1); p.ambience = clamp(p.ambience, 0, 1); p.ui = clamp(p.ui, 0, 1);
+        p.master = clamp(p.master, 0, 1); p.sfx = clamp(p.sfx, 0, 1); p.voice = clamp(p.voice, 0, 1); p.ambience = clamp(p.ambience, 0, 1); p.ui = clamp(p.ui, 0, 1); p.music = clamp(p.music, 0, 1);
         p.sensitivity = clamp(p.sensitivity, 0.1f, 4); p.fov = clamp(p.fov, 50, 110); p.renderScale = clamp(p.renderScale, 0.5f, 1); p.quality = Math.max(0, Math.min(3, p.quality)); p.targetFps = Math.max(30, Math.min(144, p.targetFps));
         p.bloom = clamp(p.bloom, 0, 2); p.depthOfField = Math.max(0, Math.min(2, p.depthOfField)); p.textScale = clamp(p.textScale, 0.8f, 1.6f);
         Object bindings = m.get("keys");

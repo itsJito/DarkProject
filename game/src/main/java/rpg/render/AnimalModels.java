@@ -25,7 +25,7 @@ public final class AnimalModels {
     public static final class Figure {
         public ItemModels.Model body, head, headClosed, tail, legFront, legBack, wing;
         /**
-         * (0.3.4, gamefixes: horse animations) a long-legged hoofed animal's legs in two: the upper leg (forearm,
+         * a long-legged hoofed animal's legs in two: the upper leg (forearm,
          * gaskin) and the lower (cannon, fetlock and hoof), joined at the knee (fore) and the hock (hind), so the joint can
          * fold as the leg swings; how long the upper part is (voxels). Null for the rest.
          */
@@ -37,7 +37,7 @@ public final class AnimalModels {
         /** Joints: front legs (x, y, z), back legs, the neck (where the head hinges), the tail. */
         public float[] legF, legB, neck, tailAt, wingAt;
         public boolean bird, hopper;
-        /** (0.5.0) The snake: its body in segments (head end first), each segLen voxels long, and its tongue. */
+        /** The snake: its body in segments (head end first), each segLen voxels long, and its tongue. */
         public boolean serpent;
         public ItemModels.Model[] segments;
         public ItemModels.Model tongue;
@@ -52,15 +52,15 @@ public final class AnimalModels {
 
     /** How many coats a species has (variants beyond wrap round). */
     static int coat(Species s, int variant) {
-        // (0.5.0) the white bison is rare: one coat in forty
+        // the white bison is rare: one coat in forty
         if (s == Species.BISON) return Math.floorMod(variant, 40) == 7 ? 1 : 0;
         int n = coats(s);
         return Math.floorMod(variant, n);
     }
 
-    /** (0.4.9, gamefixes: dogs and cats in five kinds each) how many looks a species has. */
+    /** how many looks a species has. */
     public static int coats(Species s) { return switch (s) { case DOG, CAT -> 5; case COW, HORSE, CHICKEN, DEER, GOAT, SNAKE -> 3; case PIG, SHEEP, DUCK, MOOSE, BISON -> 2; default -> 1; }; }
-    /** (0.4.9) The name of a dog's or a cat's kind (its breed), or null. */
+    /** The name of a dog's or a cat's kind (its breed), or null. */
     public static String breed(Species s, int variant) {
         int v = coat(s, variant);
         if (s == Species.DOG) return new String[]{"hound", "mastiff", "shepherd dog", "terrier", "sighthound"}[v];
@@ -86,10 +86,10 @@ public final class AnimalModels {
             case SHEEP -> quad(s, v, 14, 12, 18, 8, 3, 5, 6, 6, 2, sheepCoat(v));
             case PIG -> quad(s, v, 12, 10, 18, 5, 3, 7, 7, 6, 2, pigCoat(v));
             case HORSE -> quad(s, v, 11, 11, 26, 15, 4, 5, 6, 7, 5, horseCoat(v));
-            // (0.3.5, gamefixes: deer looked like small horses) a compact, deep-chested body on long slender legs, a
+            // a compact, deep-chested body on long slender legs, a
             // short wedge of a head carried high on a thin upright neck
             case DEER -> quad(s, v, 7, 9, 14, 17, 2, 5, 5, 4, 3, deerCoat(v));
-            // (0.4.9) five dogs: a hound, a mastiff, a shepherd dog, a terrier, a sighthound - each built to its kind
+            // five dogs: a hound, a mastiff, a shepherd dog, a terrier, a sighthound - each built to its kind
             case DOG -> switch (v) {
                 case 1 -> quad(s, v, 8, 8, 14, 7, 3, 7, 6, 5, 2, dogCoat(v));
                 case 2 -> quad(s, v, 6, 7, 14, 8, 2, 5, 5, 5, 4, dogCoat(v));
@@ -111,7 +111,7 @@ public final class AnimalModels {
             case RABBIT -> hopper(s, v);
             case CHICKEN, DUCK -> bird(s, v);
             case CROW, PIGEON, VULTURE -> wildBird(s, v);
-            // (0.5.0, gamefixes: new animals) the hills' goat - lean, long-legged for its size; the moose - tall on stilts of
+            // the hills' goat - lean, long-legged for its size; the moose - tall on stilts of
             // legs, short in the body, a hump at the withers; the bison - the forequarters massive and shaggy, low behind;
             // the alligator - flat and long on short legs set out to the sides; the snake - no legs at all
             case GOAT -> quad(s, v, 8, 9, 15, 9, 2, 4, 5, 5, 3, goatCoat(v));
@@ -145,7 +145,7 @@ public final class AnimalModels {
             b.set(x, y, z, coat.at("body", x, y, z, bw, bh, bl));
         }
         if (s == Species.BROWN_BEAR) for (int x = 3; x < bw - 3; x++) for (int z = 3; z < 9; z++) b.set(x, bh - 1, z, coat.at("body", x, bh - 1, z, bw, bh, bl));
-        // (0.5.0) a moose's withers stand in a hump; an alligator's back carries rows of raised scutes
+        // a moose's withers stand in a hump; an alligator's back carries rows of raised scutes
         if (s == Species.MOOSE || s == Species.ALLIGATOR) {
             VoxModel hb = new VoxModel(bw, bh + 2, bl);
             for (int x = 0; x < bw; x++) for (int y = 0; y < bh; y++) for (int z = 0; z < bl; z++) { int c0 = b.get(x, y, z); if (c0 != 0) hb.set(x, y, z, c0); }
@@ -156,7 +156,7 @@ public final class AnimalModels {
             else for (int z = 1; z < bl - 1; z++) for (int x : new int[]{bw / 2 - 2, bw / 2 + 1}) if (z % 2 == 0 && b.get(x, bh - 1, z) != 0) hb.set(x, bh, z, coat.at("scute", x, 0, z, bw, 1, bl));
             b = hb;
         }
-        // (0.3.9) the Dire Wolf's mane over its shoulders: a ruff standing out from the front of the body, and a fringe
+        // the Dire Wolf's mane over its shoulders: a ruff standing out from the front of the body, and a fringe
         // hanging under the chest and down the belly
         if (s == Species.BISON) {
             VoxModel big = new VoxModel(bw + 2, bh + 2, bl);
@@ -182,7 +182,7 @@ public final class AnimalModels {
         VoxModel lf = leg(s, legH, legW, coat, true), lb = leg(s, legH, legW, coat, false);
         f.legFront = new ItemModels.Model(lf, legW / 2f, legH, legW / 2f);
         f.legBack = new ItemModels.Model(lb, legW / 2f, legH, legW / 2f);
-        // (0.4.0, gamefixes: every animal's walk, run and attack polished) every four-legged animal tall enough to show it
+        // every four-legged animal tall enough to show it
         // has a jointed leg: the hoofed ones' knee and hock a little above the middle; the hunters' (who walk on their toes)
         // the hock and the wrist lower, a long upper leg over a short lower one
         if (horseLike(s) || s == Species.DOG || legH >= 5 && !s.equals(Species.RABBIT)) {
@@ -204,13 +204,22 @@ public final class AnimalModels {
         // the head, on its neck
         f.head = head(s, v, hw, hh, hl, snout, coat);
         f.headClosed = closeEyes(f.head, (horseLike(s) ? 7 : 1) + hh - Math.max(2, hh / 3), snout + 2, 2, hw + 1);
+        if (s == Species.DOG) {
+            // The profile eyes alone disappear in a frontal view. Continue the sockets
+            // around the cheek and keep a separate closed lid for resting animals.
+            int eyeY = 1 + hh - Math.max(2, hh / 3);
+            for (int x : new int[]{3,hw}) {
+                f.head.vox().set(x,eyeY,snout+1,c(0x9B6433));
+                f.headClosed.vox().set(x,eyeY,snout+1,c(0x302520));
+            }
+        }
         f.neck = horseLike(s) ? new float[]{0, bh / 2f - 1, -bl / 2f + 4} : new float[]{0, bh / 2f - hh * 0.35f + (s == Species.PIG ? -1 : 1), -bl / 2f + 1};
         f.tail = s == Species.DOG || s == Species.CAT ? breedTail(s, v, coat) : tail(s, coat);
         f.tailAt = new float[]{0, bh / 2f - (s == Species.PIG ? 2 : 1.5f), bl / 2f - 0.5f};
         return f;
     }
 
-    /** (0.4.0) The hunters: they walk on their toes, gallop with a flexing back and spring to bite (or, the bear, rear to swipe). */
+    /** The hunters: they walk on their toes, gallop with a flexing back and spring to bite (or, the bear, rear to swipe). */
     public static boolean hunter(Species s) {
         return switch (s) { case WOLF, FOX, COYOTE, DOG, CAT, MOUNTAIN_LION, BROWN_BEAR -> true; default -> false; };
     }
@@ -239,7 +248,7 @@ public final class AnimalModels {
     private static ItemModels.Model head(Species s, int v, int hw, int hh, int hl, int snout, Coat coat) {
         boolean horse = horseLike(s), deer = s == Species.DEER;
         int neckL = deer ? 3 : horse ? 6 : 0;
-        // (0.5.0) room about the skull for what grows off it: a bull moose's palms, a goat's swept horns, a bison's beard
+        // room about the skull for what grows off it: a bull moose's palms, a goat's swept horns, a bison's beard
         int room = s == Species.MOOSE ? 18 : s == Species.BISON ? 4 : s == Species.GOAT ? 2 : 0, tall = s == Species.MOOSE ? 9 : s == Species.GOAT ? 4 : s == Species.BISON ? 3 : 0, low = s == Species.MOOSE ? 4 : s == Species.BISON || s == Species.GOAT ? 3 : 0;
         int sx = hw + 4 + room, sy = hh + (horse ? 13 : 6) + tall + low, sz = hl + snout + neckL + 2 + (s == Species.GOAT ? 3 : 0);
         VoxModel m = new VoxModel(sx, sy, sz);
@@ -416,7 +425,7 @@ public final class AnimalModels {
     }
 
     /**
-     * (0.4.9) A dog's or a cat's tail by its kind: the hound's carried up and tipped white, the mastiff's short and thick,
+     * A dog's or a cat's tail by its kind: the hound's carried up and tipped white, the mastiff's short and thick,
      * the shepherd's long and bushy, the terrier's a short stub held up, the sighthound's long and thin; a cat's long
      * and slender, the longhair's a thick plume.
      */
@@ -663,7 +672,7 @@ public final class AnimalModels {
     }
 
     /**
-     * (0.4.7, gamefixes: the Crow, the Pigeon and the Vulture) the birds that fly, on the same rig as the farm's (a body,
+     * the birds that fly, on the same rig as the farm's (a body,
      * a head on its neck, two legs, two wings that the rig spreads and beats in flight, and the ragdoll's parts): a crow
      * all glossy black with a heavy black bill and a fanned tail; a pigeon blue-grey with dark wing bars and a green and
      * purple sheen down its neck; a vulture dark brown and broad-winged, a pale ruff at the base of a long bare neck and a
@@ -790,7 +799,7 @@ public final class AnimalModels {
     static boolean horseLike(Species s) { return s == Species.HORSE || s == Species.DEER; }
 
     /**
-     * (0.3.4, gamefixes: the deer) A deer's coat by its variant (set from the animal at birth: 0 a doe, 1 a buck, 2 a
+     * A deer's coat by its variant (set from the animal at birth: 0 a doe, 1 a buck, 2 a
      * fawn): warm red-brown above, a paler fawn flank, the belly, throat, the inside of the ears and the underside of the
      * tail white, a dark muzzle; a buck is darker over the shoulders; a fawn is dappled with white spots down its back.
      */
@@ -828,7 +837,7 @@ public final class AnimalModels {
         };
     }
 
-    /** (0.4.9) The five dogs' coats: a tricolour hound, a fawn mastiff with a black mask, a black-and-tan shepherd, a white
+    /** The five dogs' coats: a tricolour hound, a fawn mastiff with a black mask, a black-and-tan shepherd, a white
      * terrier with tan patches, a grey sighthound brindled darker. */
     private static Coat dogCoat(int v) {
         int breed = v % 5;
@@ -875,7 +884,7 @@ public final class AnimalModels {
         };
     }
 
-    /** (0.4.9) The five cats' coats: a ginger tabby, all black, a black-and-white tuxedo, cream with dark points, a grey longhair. */
+    /** The five cats' coats: a ginger tabby, all black, a black-and-white tuxedo, cream with dark points, a grey longhair. */
     private static Coat catCoat(int v) {
         int breed = v % 5;
         return (part, x, y, z, sx, sy, sz) -> {

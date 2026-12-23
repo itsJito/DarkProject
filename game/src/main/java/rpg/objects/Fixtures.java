@@ -14,7 +14,6 @@ import rpg.item.ItemStack;
 import rpg.item.Items;
 import rpg.item.Inventory;
 import rpg.skill.Skill;
-import rpg.skill.XpTable;
 
 /** The test map's labelled test fixtures that are not containers, nodes or stations. */
 public final class Fixtures {
@@ -33,7 +32,7 @@ public final class Fixtures {
     public static final class Cabinet extends WorldObject {
         public Cabinet(long id, float x, float y, float z) { super(id, "cabinet", "Equipment cabinet", x, y, z); }
         @Override public float focusRadius() { return 1f; }
-        @Override public List<Option> options(Rpg g, Actor a) { return List.of(Option.on("open", "Browse gear", 10, g.cfg.interactRange), Option.on("kit", "Take combat test kit", 5, g.cfg.interactRange)); }
+        @Override public List<Option> options(Rpg g, Actor a) { return List.of(Option.on("open", "Browse", 10, g.cfg.interactRange), Option.on("kit", "Test kit", 5, g.cfg.interactRange)); }
         @Override public Result perform(Rpg g, Actor a, String action, long req) {
             String why = reach(g, a, g.cfg.interactRange);
             if (why != null) return Result.no(why);
@@ -64,7 +63,7 @@ public final class Fixtures {
         @Override public float focusRadius() { return 1f; }
         @Override public List<Option> options(Rpg g, Actor a) {
             List<Option> o = new ArrayList<>();
-            o.add(Option.on("use", "Use terminal", 10, g.cfg.interactRange));
+            o.add(Option.on("use", "Use", 10, g.cfg.interactRange));
             return o;
         }
         @Override public Result perform(Rpg g, Actor a, String action, long req) {
@@ -93,7 +92,7 @@ public final class Fixtures {
         @Override public float focusRadius() { return 1.1f; }
         @Override public List<Option> options(Rpg g, Actor a) {
             boolean lvl = a.skills.level(Skill.THIEVING) >= level, any = !goods.isEmpty(), room = goods.isEmpty() || a.canStore(goods.stacks().get(0).copy(1));
-            return List.of(Option.when(lvl && any && room, "steal", "Steal from", 10, !lvl ? "You need Thieving level " + level + "." : !any ? "The stall is empty." : "Your inventory is too full.", g.cfg.interactRange));
+            return List.of(Option.when(lvl && any && room, "steal", "Steal", 10, !lvl ? "You need Thieving level " + level + "." : !any ? "The stall is empty." : "Your inventory is too full.", g.cfg.interactRange));
         }
         @Override public Result perform(Rpg g, Actor a, String action, long req) {
             String why = reach(g, a, g.cfg.interactRange);
@@ -135,7 +134,7 @@ public final class Fixtures {
     public static final class Kiosk extends WorldObject {
         public Kiosk(long id, float x, float y, float z) { super(id, "kiosk", "Quest-state kiosk", x, y, z); }
         @Override public float focusRadius() { return 1f; }
-        @Override public List<Option> options(Rpg g, Actor a) { return List.of(Option.on("use", "Use quest panel", 10, g.cfg.interactRange)); }
+        @Override public List<Option> options(Rpg g, Actor a) { return List.of(Option.on("use", "Use", 10, g.cfg.interactRange)); }
         @Override public Result perform(Rpg g, Actor a, String action, long req) {
             String why = reach(g, a, g.cfg.interactRange);
             if (why != null) return Result.no(why);

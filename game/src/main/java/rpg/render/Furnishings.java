@@ -4,7 +4,7 @@ import java.util.Random;
 import rpg.render.Props.Layer;
 
 /**
- * (0.3.8, gamefixes: the DevMansion's interior - every object modelled, each to be reused in any interior) The house
+ * The house
  * furnishings, each built from coloured boxes in metres like the rest of {@link Props}: the footprint's middle on the
  * floor at the origin, the front toward -z, a wall piece's back against +z, a hanging piece's top at the ceiling. They
  * are sized to the cells they are given (w across, d deep, h tall), so one model serves a short table or a long one, a
@@ -438,13 +438,13 @@ public final class Furnishings {
         return new Layer[]{stone(st), new Layer(dark, 1, 0, 0), metal(m), wood(wd), cloth(wax), glow(fl, 3.0f)};
     }
 
-    /** (0.4.4) A plain piece's seed offset: the working household's version of a fine one (a stone hearth for a marble fireplace). */
+    /** A plain piece's seed offset: the working household's version of a fine one (a stone hearth for a marble fireplace). */
     public static final int PLAIN = 100;
-    /** (0.4.4) A laid table's seed offset (the place settings vary by the seed past it). */
+    /** A laid table's seed offset (the place settings vary by the seed past it). */
     public static final int LAID = 300;
 
     /**
-     * (0.4.4, gamefixes: interiors visually detailed, furnished as lived in) a table laid for a meal, on top of the table
+     * a table laid for a meal, on top of the table
      * itself: a wooden bowl and a cup at each place along its length, a loaf on a board or a jug between them, a candle in
      * its holder at the middle - each place a little different by the seed.
      */
@@ -477,7 +477,7 @@ public final class Furnishings {
     }
 
     /**
-     * (0.4.4, gamefixes: interiors culturally appropriate and consistent with each building's wealth) A working hearth:
+     * A working hearth:
      * rough fieldstone round the fire, a squared oak beam for a lintel and a plank shelf on it with a jug and a pot, a
      * blackened iron pot hung over the grate from a crane, the hearthstone worn before it.
      */
@@ -537,7 +537,7 @@ public final class Furnishings {
     }
 
     /**
-     * (0.4.7) A candle sconce on the wall (back at +z): an iron back plate, a scrolled arm out from it, a drip pan, a
+     * A candle sconce on the wall (back at +z): an iron back plate, a scrolled arm out from it, a drip pan, a
      * candle and a little glass chimney round its flame - a low room's light, set on the wall at shoulder height.
      */
     public static Layer[] sconce() {
@@ -586,7 +586,7 @@ public final class Furnishings {
         m.rgb(0, y, z - 0.02f, pw + 0.06f, ph + 0.06f, 0.03f, GILT_DARK);
         Random r = new Random(seed * 31L + 7);
         int kind = Math.floorMod(seed, 3);
-        // (0.4.6, gamefixes: paintings flickered the farther off they were seen) the canvas stands clear of the frame
+        // the canvas stands clear of the frame
         // and each layer of paint a few millimetres clear of the one under it: a millimetre apart, the depth buffer could
         // not tell them apart at a distance and they fought
         float zc = z - 0.040f;
@@ -1015,17 +1015,6 @@ public final class Furnishings {
         return new Layer[]{wood(wd), metal(m), cloth(sh)};
     }
 
-    /** (0.5.0) A property plot's board: a post with a painted board under a little pent roof, the agent's notice pinned to it. */
-    public static Layer[] estateBoard() {
-        Meshes.Boxes wd = new Meshes.Boxes(), pa = new Meshes.Boxes(), m = new Meshes.Boxes();
-        wd.rgb(0, 0.9f, 0, 0.12f, 1.8f, 0.12f, OAK);
-        wd.rgb(0, 1.45f, -0.08f, 0.9f, 0.6f, 0.05f, OAK_LIGHT);
-        wd.rgb(0, 1.78f, -0.06f, 1.02f, 0.05f, 0.24f, WALNUT_DARK);
-        pa.rgb(0, 1.45f, -0.11f, 0.7f, 0.42f, 0.01f, 0xE8DCB8);
-        for (int i = 0; i < 4; i++) pa.rgb(-0.2f + (i % 2) * 0.12f, 1.58f - i * 0.08f, -0.115f, 0.32f - (i % 2) * 0.1f, 0.02f, 0.004f, 0x4A3A2A);
-        m.rgb(-0.3f, 1.62f, -0.12f, 0.03f, 0.03f, 0.01f, IRON); m.rgb(0.3f, 1.62f, -0.12f, 0.03f, 0.03f, 0.01f, IRON);
-        return new Layer[]{wood(wd), cloth(pa), metal(m)};
-    }
 
     /** A box laid along x (or turned to run along z): {@code along} the long way, {@code across} the short. */
     private static void box(Meshes.Boxes b, boolean alongX, float along, float y, float across, float sl, float sy, float sa, int rgb) {
@@ -1037,7 +1026,8 @@ public final class Furnishings {
      * A wall-mounted security camera high on the wall: a bracket plate and arm, a weatherproof housing under a sun shield,
      * the lens and its red recording light, the cable run down the wall. h is the room's height in cells.
      */
-    public static Layer[] cctvCamera(int h) {
+    public static Layer[] cctvCamera(int h) { return cctvCamera(h, true); }
+    public static Layer[] cctvCamera(int h, boolean on) {
         final float K = 1.35f;   // read at a glance from the shop floor
         Meshes.Boxes m = new Meshes.Boxes(), body = new Meshes.Boxes(), dark = new Meshes.Boxes(), gl = new Meshes.Boxes(), led = new Meshes.Boxes();
         float y = Math.min(Math.max(h, 2.6f), 3.4f) - 0.42f, z = 0.5f;
@@ -1053,14 +1043,15 @@ public final class Furnishings {
         gl.rgb(0, y - 0.03f * K, z - 0.527f * K, 0.075f * K, 0.075f * K, 0.006f * K, 0x203048);        // the lens
         led.rgb(0.05f * K, y - 0.085f * K, z - 0.527f * K, 0.016f * K, 0.016f * K, 0.006f * K, 0xFF2420);  // recording
         dark.rgb(0.06f * K, y - 0.32f * K, z - 0.008f * K, 0.016f * K, 0.62f * K, 0.016f * K, 0x2A2C2E);   // the cable down the wall
-        return new Layer[]{metal(m), new Layer(body, 0.42f, 0.2f, 0), new Layer(dark, 0.5f, 0.3f, 0), glass(gl), glow(led, 2.6f)};
+        return new Layer[]{metal(m), new Layer(body, 0.42f, 0.2f, 0), new Layer(dark, 0.5f, 0.3f, 0), glass(gl), glow(led, on ? 2.6f : 0)};
     }
 
     /**
      * The footage computer (an in-world computer with VHS-style recording): a steel security cabinet, the
      * recording deck with its counter lit, a CRT monitor showing the camera's grey picture, and a keyboard.
      */
-    public static Layer[] footageComputer() {
+    public static Layer[] footageComputer() { return footageComputer(true); }
+    public static Layer[] footageComputer(boolean on) {
         Meshes.Boxes m = new Meshes.Boxes(), dark = new Meshes.Boxes(), mon = new Meshes.Boxes(), scr = new Meshes.Boxes(), led = new Meshes.Boxes(), rec = new Meshes.Boxes();
         m.rgb(0, 0.38f, 0, 0.86f, 0.76f, 0.7f, 0x4A4E54);                           // the cabinet
         m.rgb(0, 0.775f, 0, 0.9f, 0.03f, 0.74f, 0x5A5E64);                          // its top
@@ -1078,20 +1069,22 @@ public final class Furnishings {
         scr.rgb(0, 1.09f, -0.176f, 0.38f, 0.28f, 0.004f, 0x6A8AA8);                // the picture
         led.rgb(-0.1f, 0.985f, -0.18f, 0.14f, 0.02f, 0.003f, 0xE8F0FF);            // the time stamp
         dark.rgb(0, 0.8f, -0.31f, 0.42f, 0.022f, 0.1f, 0x2A2C30);                  // the keyboard
-        return new Layer[]{metal(m), new Layer(dark, 0.5f, 0.2f, 0), new Layer(mon, 0.55f, 0, 0), glow(scr, 1.4f), glow(led, 2.2f), glow(rec, 2.8f)};
+        return new Layer[]{metal(m), new Layer(dark, 0.5f, 0.2f, 0), new Layer(mon, 0.55f, 0, 0), glow(scr, on ? 1.4f : .12f), glow(led, on ? 2.2f : .5f), glow(rec, on ? 2.8f : 0)};
     }
 
     /** The alarm panel by the door: its case, the status display, a twelve-key pad, the armed and power lights. */
-    public static Layer[] alarmPanel() {
+    public static Layer[] alarmPanel() { return alarmPanel(0); }
+    /** 0 armed, 1 off, 2 going off. */
+    public static Layer[] alarmPanel(int state) {
         Meshes.Boxes m = new Meshes.Boxes(), dark = new Meshes.Boxes(), lcd = new Meshes.Boxes(), keys = new Meshes.Boxes(), led = new Meshes.Boxes();
         float y = 1.45f, z = 0.5f;
         m.rgb(0, y, z - 0.025f, 0.26f, 0.34f, 0.05f, 0xE2DED2);
         dark.rgb(0, y + 0.09f, z - 0.051f, 0.19f, 0.075f, 0.004f, 0x1E2226);
-        lcd.rgb(0, y + 0.09f, z - 0.054f, 0.165f, 0.05f, 0.003f, 0x7CE0A0);
+        lcd.rgb(0, y + 0.09f, z - 0.054f, 0.165f, 0.05f, 0.003f, state == 2 ? 0xFF6A50 : state == 1 ? 0xE8C060 : 0x7CE0A0);
         for (int r = 0; r < 4; r++) for (int c = 0; c < 3; c++)
             keys.rgb(-0.055f + c * 0.055f, y + 0.005f - r * 0.042f, z - 0.056f, 0.042f, 0.032f, 0.008f, r == 3 && c != 1 ? 0x8A3A34 : 0x3A3E44);
         led.rgb(0.085f, y + 0.148f, z - 0.052f, 0.018f, 0.018f, 0.004f, 0x40FF60);
-        led.rgb(0.055f, y + 0.148f, z - 0.052f, 0.018f, 0.018f, 0.004f, 0xFF3A2A);
+        led.rgb(0.055f, y + 0.148f, z - 0.052f, 0.018f, 0.018f, 0.004f, state == 1 ? 0x30100C : 0xFF3A2A);
         m.rgb(0, y - 0.158f, z - 0.051f, 0.26f, 0.02f, 0.004f, 0xB02020);
         return new Layer[]{new Layer(m, 0.5f, 0, 0), new Layer(dark, 0.4f, 0.1f, 0), glow(lcd, 1.3f), new Layer(keys, 0.6f, 0, 0), glow(led, 2.4f)};
     }

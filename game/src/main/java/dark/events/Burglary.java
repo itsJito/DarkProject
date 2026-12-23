@@ -171,6 +171,7 @@ public final class Burglary implements Events.Kind {
         public final List<String> steps = new ArrayList<>();
         double beatAt;
         float exitX, exitZ;
+        int rummaged;   // spots an amateur has turned over looking for something after an empty till
 
         Run(Npc n, Security.Building b, long id, Door door, boolean resumed) {
             super(KIND, id, !resumed, g.time);
@@ -206,7 +207,10 @@ public final class Burglary implements Events.Kind {
             DevCity.Place p = DevCity.placeOrNull(b.place);
             if (!entered && p != null && p.inside(n.x, n.z)) { entered = true; step("in through the " + door.name.toLowerCase()); city.security.entered(n, b, door); }
             // seen, or the alarm going: whatever step it is, they drop it and run
-            if (!phase.equals("flee") && !phase.equals("leave") && (b.alert(g.time) || Robbery.officerNear(g, n, 18) != null || n.fightTarget != 0)) {
+            // a cop halfway across town isn't a reason to leg it, they're just some prick out for a walk till they get near the door
+            boolean onTheJob = entered || !phase.equals("approach") || n.distTo(door.x, door.z) < 25;
+            if (!phase.equals("flee") && !phase.equals("leave") && (b.alert(g.time) || onTheJob && Robbery.officerNear(g, n, 18) != null || n.fightTarget != 0)) {
+                if (g.scripted) { Npc cop = Robbery.officerNear(g, n, 18); System.out.printf("      [burglary] dropped in %s, %.0f m from the door, by %s, fighting %s%n", phase, n.distTo(door.x, door.z), cop == null ? "nobody" : cop.name, g.nameOf(n.fightTarget)); }
                 step(b.alert(g.time) ? "the alarm went off" : "seen");
                 flee(); return;
             }
@@ -291,7 +295,13 @@ public final class Burglary implements Events.Kind {
                         if (why == null && got > 0) { beatAt = g.time + TILL_BEAT; return; }
                     }
                     step("took $" + took);
+                    // an amateur who finds the drawer empty doesn't just walk: they turn the place over looking for
+                    // anything worth having, which is exactly how the entry delay runs out on them
+                    if (took == 0 && skipPanel) { step("rummaging"); rummage(); return; }
                     leave("done");
+                }
+                case "rummage" -> {
+                    if (there() || inPhase() > 9) { if (rummaged >= 6) { leave("nothing worth taking"); return; } rummage(); }
                 }
                 case "leave", "flee" -> {
                     float away = (float) Math.hypot(n.x - exitX, n.z - exitZ);
@@ -327,6 +337,16 @@ public final class Burglary implements Events.Kind {
         int ownTape() { int c = 0; for (Security.Record r : b.records) if (r.subject == n.id && r.local()) c++; return c; }
         float[] tillSpot() { Furniture f = city.services.tillOf(b.place); return f == null ? new float[]{n.x, n.z} : city.services.tillStand(f); }
         /** Out the way they came, at a walk (nothing to draw an eye). */
+        /** Off to another shelf or corner of the place, a few seconds pulling it apart. */
+        void rummage() {
+            DevCity.Place p = DevCity.placeOrNull(b.place);
+            if (p == null) { leave("nothing worth taking"); return; }
+            long h = n.id * 31 + rummaged * 7919L;
+            float fx = 0.2f + 0.6f * (float) ((h & 1023) / 1023.0), fz = 0.2f + 0.6f * (float) (((h >> 10) & 1023) / 1023.0);
+            rummaged++;
+            go(p.x0 + (p.x1 - p.x0) * fx, p.z0 + (p.z1 - p.z0) * fz, false, 0.8f, "rummaging");
+            phase("rummage", g.time);
+        }
         void leave(String why) {
             n.tending = 0;
             step("leaving: " + why);

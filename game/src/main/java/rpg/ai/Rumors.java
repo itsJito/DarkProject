@@ -18,7 +18,7 @@ import rpg.world.Places;
  *
  * <p>Good deeds travel too (a greeting, a finished errand, an offering, a beaten foe spared): the people who saw them
  * remember them, and pass them on. What a person has heard, good and bad, makes up their opinion of the player, and that
- * is what the player meets: a wary look and a refusal at the counter, a frightened villager backing away, a guard who
+ * is what the player meets: a wary look and a refusal at the counter, a frightened resident backing away, a guard who
  * keeps his eye on them, or a warm greeting from someone they never met. The player learns it the way anyone would - by
  * overhearing it, or by being treated differently.
  */
@@ -36,13 +36,13 @@ public final class Rumors {
     static float weight(Memory m) {
         return switch (m.kind) {
             case "MURDER" -> 10; case "ASSAULT" -> 5; case "LIVESTOCK" -> 3; case "THEFT" -> 2.5f; case "LOCKPICKING", "VANDALISM" -> 1.5f;
-            case "BLOCKED" -> 1.1f; case "DEED" -> 1.2f; case "ARMS" -> 1.5f; case "IMPRISONED" -> 2;
+            case "BLOCKED" -> 1.1f; case "DEED" -> 1.2f; case "ARMS" -> 1.5f; case "IMPRISONED" -> 2; case "RAID" -> 4;
             default -> 0;
         } * m.confidence;
     }
 
     /** Whether a memory is news worth telling (a crime, or a good deed). */
-    static boolean news(Memory m) { if(dark.ai.MarketWitness.trade(m.kind) && (m.withheld || m.settled)) return false; return m.kind.equals("BLOCKED") && m.navKnown || m.crime() || m.kind.equals("DEED") || m.kind.equals("ARMS") || m.kind.equals("IMPRISONED"); }
+    static boolean news(Memory m) { if(dark.ai.MarketWitness.trade(m.kind) && (m.withheld || m.settled)) return false; return m.kind.equals("BLOCKED") && m.navKnown || m.crime() || m.kind.equals("DEED") || m.kind.equals("ARMS") || m.kind.equals("RAID") || m.kind.equals("IMPRISONED"); }
 
     /** The player's name about town: everyone's opinion of them, averaged (-1 .. 1). */
     public float standing() {
@@ -179,21 +179,42 @@ public final class Rumors {
      * where they are speaking for themselves (an adversary, an event, a stand-off) - news waits until they are done.
      */
     boolean busyTalking(Npc n) {
-        if (g.ui != null && g.ui.dialog != null && g.ui.dialog.npc == n.id) return true;
+        if (g.ui != null && g.ui.dialogWith(n.id)) return true;
         return n.duty != null && switch (n.duty.kind) { case ADVERSARY, EVENT, STANDOFF, QUESTION, APPREHEND -> true; default -> false; };
     }
+    /** His own crew did it, and whoever's asking isn't crew. He didn't see shit. */
+    private boolean snitching(Npc teller, Npc hearer, Memory m) {
+        return Squads.family(teller) && m.crime() && !Squads.crew(teller, hearer)
+                && (m.subject == teller.id || g.actor(m.subject) instanceof Npc did && Squads.crew(teller, did));
+    }
+    /** The dead man's sat right there. Across town they can believe what they like. */
+    private boolean walking(Npc teller, Npc hearer, Memory m) {
+        return m.kind.equals("MURDER") && m.victim != teller.id && g.actor(m.victim) instanceof rpg.actor.Actor v && v.alive && (teller.distTo(v) < 40 || hearer.distTo(v) < 40);
+    }
+    private record Said(float x, float z, long event, String kind, long subject, double at) {}
+    private final List<Said> aloud = new ArrayList<>();
+    /** Somebody stood here just said it, or said anything. Three coppers don't announce the same bloke in chorus. */
+    private boolean old(Npc teller, Memory m) {
+        aloud.removeIf(s -> g.time - s.at > 60 || s.at > g.time);
+        for (Said s : aloud) {
+            double d = Math.hypot(s.x - teller.x, s.z - teller.z);
+            if (d < 12 && g.time - s.at < 4 || d < 25 && (s.event == m.eventId || s.kind.equals(m.kind) && s.subject == m.subject)) return true;
+        }
+        return false;
+    }
     public boolean tell(Npc teller, Npc hearer, Memory m, boolean shout) {
-        if (busyTalking(teller) || busyTalking(hearer)) return false;
+        if (busyTalking(teller) || busyTalking(hearer) || Squads.busy(g, teller) || Squads.busy(g, hearer) || snitching(teller, hearer, m) || walking(teller, hearer, m)) return false;
         if (teller == hearer || !news(m) || m.subject == hearer.id || m.confidence < 0.25f ||
                 !teller.memories.contains(m) || knows(hearer, m) || !audible(teller, hearer, shout ? 14 : 4.5f)) return false;
         hearer.remember(m.rumorFrom(teller), 24);
         if (m.subject == g.player.id && teller.knowsPlayer) hearer.knowsPlayer = true;
         g.state.commit("RumorShared", teller.id, hearer.id, Places.jurisdiction(hearer.x, hearer.z), m.eventId, m.kind + " by " + g.nameOf(m.subject) + (shout ? " (shouted)" : ""));
         ai.shared++;
-        String line = line(teller, m);
+        String line = dark.ai.GangTalk.say(g, teller, line(teller, m));
         // (0.3.3, gamefixes: the police repeated the same news to everyone who passed) news told aloud a moment ago is
         // passed on in a word, not announced again: the hearer learns it, nobody near hears the line a second time
-        boolean retold = g.time - teller.lastSaid(line) < 75;
+        boolean retold = g.time - teller.lastSaid(line) < 75 || !shout && old(teller, m);
+        if (!retold) aloud.add(new Said(teller.x, teller.z, m.eventId, m.kind, m.subject, g.time));
         boolean newSpeech = !retold && (!line.equals(teller.speech) || g.time >= teller.speechUntil);
         if (!retold) ai.say(teller, line);
         teller.gossipUntil = g.time + 3.5; hearer.gossipUntil = g.time + 3.5;
@@ -212,36 +233,71 @@ public final class Rumors {
         return true;
     }
 
-    /** What the teller says about it (in their own words, more certain the closer to the source they were). */
+    /** What somebody did, the way you'd say it over a fence. Null when there's no saying it. */
+    public static String deed(String kind, String victim) {
+        return switch (kind) {
+            case "MURDER" -> "killed " + victim;
+            case "ASSAULT" -> "attacked " + victim;
+            case "ARMED_ASSAULT" -> "pulled a gun on " + victim;
+            case "BRANDISHING" -> "was waving a gun around";
+            case "GUNFIRE" -> "was letting a gun off";
+            case "EXPLOSION" -> "blew something up";
+            case "ROBBERY" -> victim.equals("me") || victim.equals("them") ? "held " + victim + " up" : "held up " + victim;
+            case "SERIOUS_VIOLENCE" -> "beat " + victim + " half to death";
+            case "THEFT" -> "robbed " + victim;
+            case "DEALING" -> "was dealing, right out in the open";
+            case "POSSESSION" -> "was carrying something they shouldn't be";
+            case "LIVESTOCK" -> "killed one of the farm animals";
+            case "LOCKPICKING" -> "was picking a lock";
+            case "VANDALISM" -> "smashed the place up";
+            case "ARSON" -> "set a building on fire";
+            case "TRESPASS" -> "was somewhere they had no business being";
+            case "DISORDERLY" -> "was causing a scene";
+            case "OBSTRUCTION" -> "got in the way of the police";
+            case "BRIBERY" -> "tried to buy off a cop";
+            default -> null;
+        };
+    }
+
+    /** What the teller says about it: surer the closer they were to it, and no two of them put it quite the same way. */
     String line(Npc teller, Memory m) {
-        String who = m.subject == g.player.id ? (teller.knowsPlayer ? g.player.name : "that stranger") : g.nameOf(m.subject);
-        if (m.subject == 0) who = "someone";
+        boolean known = m.subject != 0;
+        String who = !known ? "Somebody" : m.subject == g.player.id ? (teller.knowsPlayer ? g.player.name : "That stranger") : m.subject == teller.id ? "I" : g.nameOf(m.subject);
         String victim = m.victim == teller.id ? "me" : m.victim != 0 ? g.nameOf(m.victim) : "someone";
         boolean saw = m.witnessed();
-        // (0.3.0) an opinion from what they saw after, not the deed itself: said as what it is
-        String hedge = saw ? "I saw it myself: " : m.source.equals("circumstantial") ? "I didn't see it happen, but I'd swear " : m.witness != 0 ? "I heard " + g.nameOf(m.witness) + " saw it: "
-                : m.confidence > 0.55f ? "Did you hear? " : "They're saying ";
-        String account = switch (m.kind) {
-            case "BLOCKED" -> "It's blocked up that way. You'll have to go round.";
-            case "IMPRISONED" -> hedge + who + " has been locked up" + (m.value > 1 ? " " + m.value + " times" : "") + ".";
-            case "MURDER" -> hedge + who + " killed " + victim + "!";
-            case "ASSAULT" -> hedge + who + " attacked " + victim + ".";
-            case "DEALING" -> hedge + who + " traded a packet for cash.";
-            case "POSSESSION" -> hedge + who + " was handling something suspicious.";
-            case "THEFT" -> hedge + who + " robbed " + victim + ".";
-            case "LIVESTOCK" -> hedge + who + " killed one of the farm animals.";
-            case "LOCKPICKING" -> hedge + who + " was trying to pick a lock.";
-            case "VANDALISM" -> hedge + who + " smashed things up.";
-            case "ARSON" -> hedge + who + " set a building on fire.";
-            case "TRESPASS" -> hedge + who + " was trespassing.";
-            case "DISORDERLY" -> hedge + who + " caused a disturbance.";
-            case "BRIBERY" -> hedge + who + " offered a bribe.";
-            case "ARMS" -> (saw ? "I saw " : "I heard ") + who + " " + m.detail + ". Keep clear of that.";
-            case "DEED" -> (saw ? "I saw " : "I heard ") + who + " " + m.detail + ". Decent of them.";
-            default -> "...";
-        };
-        return account + (m.crime() && m.settled ? " The police already closed that one." : "");
+        if (m.kind.equals("BLOCKED")) return own(teller, m, "It's blocked up that way. You'll have to go round.", "Can't get through up there.", "Don't bother going that way, it's shut off.", "You'll want another street. That one's closed.");
+        if (m.kind.equals("ARMS") && g.city != null && g.city.roles.tight(teller.id)) return "Keep an eye out for " + low(who) + ". They've got a gun.";
+        if (m.kind.equals("ARMS")) return (saw ? "I saw " + low(who) : "I heard " + low(who)) + " " + m.detail + ". Keep clear of that.";
+        if (m.kind.equals("DEED")) return (saw ? "I saw " + low(who) : "I heard " + low(who)) + " " + m.detail + ". Decent of them.";
+        if (m.kind.equals("RAID")) {
+            String got = m.detail.equals("drugs") ? own(teller, m, "They carried it out in bags.", "Drugs, the lot of it.", "Must've been a fortune in there.") : m.detail.equals("guns") ? "Took a load of guns out of there." : "Came out with nothing, far as I could tell.";
+            return (saw ? own(teller, m, "Police raided a house up the road. I watched it.", "SWAT took a door off its hinges. Right in front of me.", "You missed it. There was a raid.")
+                    : own(teller, m, "Did you hear? Police raided a house.", "Somebody got raided. SWAT and everything.", "They're saying SWAT hit a house up there.")) + " " + got;
+        }
+        if (m.kind.equals("IMPRISONED")) return own(teller, m, who + " got locked up" + (m.value > 1 ? ". Again" : "") + ".", "They put " + low(who) + " away" + (m.value > 1 ? " again" : "") + ".");
+        // still breathing to tell it: whoever it was didn't finish the job
+        String did = m.victim == teller.id && m.kind.equals("MURDER") ? "tried to kill me" : deed(m.kind, victim);
+        if (did == null) return "...";
+        // told it in their own words by the one it happened to
+        if (m.victim != 0 && m.victim == m.witness && m.victim != teller.id && !saw) did = deed(m.kind, "them");
+        String it = who + " " + did;
+        String account;
+        if (m.victim == teller.id) account = !saw && m.kind.equals("MURDER") ? own(teller, m, "Apparently I'm dead. News to me.", "People keep telling me I got killed.", "Somebody's going round saying I'm dead.")
+                : own(teller, m, it + ".", it + ". I thought that was it for me.", it + ". I'm still shaking.");
+        else if (m.kind.equals("MURDER") && !known && m.victim != 0 && m.victim != teller.id)
+            account = saw ? own(teller, m, victim + "'s dead. I found the body.", "Somebody killed " + victim + ". I saw the body.", "It's " + victim + ". They're dead.")
+                    : own(teller, m, "You hear about " + victim + "? Dead.", "Somebody killed " + victim + ".", "They found " + victim + " dead.", victim + "'s dead. Nobody's saying who did it.");
+        else if (saw) account = own(teller, m, "I was right there. " + it + ".", it + ". I saw the whole thing.", "I'm telling you, " + low(it) + ".", it + ", right in front of me.");
+        // (an opinion from what they saw afterwards, and said as one)
+        else if (m.source.equals("circumstantial")) account = own(teller, m, "I didn't see it happen, but I'd swear " + low(it) + ".", "Nobody's saying it, so I will. " + it + ".");
+        else if (m.witness != 0 && m.witness != teller.id) account = m.witness == m.victim ? own(teller, m, victim + " says " + low(it) + ".", "Talk to " + victim + ". " + it + ".")
+                : own(teller, m, g.nameOf(m.witness) + " was there. Says " + low(it) + ".", it + ". That's what " + g.nameOf(m.witness) + " told me.", "Ask " + g.nameOf(m.witness) + ". " + it + ".");
+        else account = m.confidence > 0.55f ? own(teller, m, "Did you hear? " + it + ".", "You won't believe it. " + it + ".") : own(teller, m, "People are saying " + low(it) + ".", "I don't know if it's true, but I heard " + low(it) + ".");
+        return account + (m.crime() && m.settled && Math.floorMod(teller.id, 3L) == 0 ? own(teller, m, " Police already dealt with it.", " It's over now, anyway.", " They got it sorted.") : "");
     }
+    private static String low(String s) { return s.startsWith("Somebody") || s.startsWith("That stranger") ? Character.toLowerCase(s.charAt(0)) + s.substring(1) : s; }
+    /** The same person tells the same story the same way; the next person doesn't. */
+    private static String own(Npc n, Memory m, String... ways) { return ways[(int) Math.floorMod(n.id * 31 + m.victim * 7 + m.subject, (long) ways.length)]; }
 
     /**
      * A witness to violence raises the alarm as they go (a shout, not a chat): everyone free in earshot hears it at once,

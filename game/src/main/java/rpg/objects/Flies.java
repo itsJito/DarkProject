@@ -3,7 +3,7 @@ package rpg.objects;
 import rpg.Rpg;
 
 /**
- * (0.5.1, gamefixes: systems interconnected - death, time and the weather) Flies on the dead. A body left lying - a
+ * Flies on the dead. A body left lying - a
  * townsperson's not yet taken up, or a beast's carcass not yet butchered - draws flies after a while in the warm: a few
  * dark specks darting in loops over it (drawn by Gfx.flies), more the longer it lies. The cold, the rain and the night keep them off; a body carried
  * away or buried takes them with it. Only drawn near the eye.

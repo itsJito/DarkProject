@@ -1,7 +1,9 @@
 package dark.ai;
 
 import dark.world.DevCity;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import rpg.Rpg;
 import rpg.ai.AiSystem;
@@ -18,15 +20,17 @@ public final class Scenarios {
     private final Rpg g;
     private final CityLife life;
     private final Map<Npc,Visit> visits=new LinkedHashMap<>();
-    private enum Scene { FIXTURE, WALK, CHAT, PHOTO, TEXT, SHELTER, BREAK }
+    private enum Scene { FIXTURE, WALK, CHAT, PHOTO, TEXT, SHELTER, BREAK, GROUP }
     private static final class Visit {
         final DevCity.Place place;
         final Scene scene;
         String slot;
         double deadline, arrived=-1, last;
         Npc partner;
+        Exchange exchange;
+        Huddle huddle;
         Animal pet;
-        Furniture fixture;
+        Furniture fixture; FixtureActivity use;
         float[] approach;
         Leisure activity=Leisure.NONE;
         boolean second, spoke, raised;
@@ -34,6 +38,234 @@ public final class Scenarios {
             this.place=place; this.scene=scene; this.slot=slot;
             last=now; deadline=now+14;
         }
+    }
+
+    /** Three or four people in a ring, one mouth open at a time. Any more than that and it's a bloody riot. */
+    private static final class Huddle {
+        final float x,z;
+        final List<Npc> members=new ArrayList<>();
+        final Line[] lines;
+        final double gatherBy;
+        int line=-1;
+        double next;
+        Npc speaker;
+        Huddle(float x,float z,Line[] lines,double gatherBy) { this.x=x; this.z=z; this.lines=lines; this.gatherBy=gatherBy; }
+    }
+    private record Line(String words, Npc.Reply gesture, Npc.Reply reaction) {}
+    private record Ask(DevCity.Place place, double at) {}
+    /** Who came through a place lately with nothing better on: the ones a group can be made of. */
+    private final Map<Npc,Ask> asked=new LinkedHashMap<>();
+    private final Map<DevCity.Place,Double> nextHuddle=new LinkedHashMap<>();
+    private static final double TURN=3.4;
+    private static final Line[] POLICE={
+        new Line("You see all those cops earlier?",Npc.Reply.POINT,Npc.Reply.NOD),
+        new Line("Yeah. Nobody's saying what happened.",Npc.Reply.SHAKE,Npc.Reply.SHRUG),
+        new Line("I kept my head down and kept walking.",Npc.Reply.STOP,Npc.Reply.NOD),
+        new Line("Smart. Stay out of it.",Npc.Reply.WHISPER,Npc.Reply.NOD)};
+    private static final Line[] CLOUDS={
+        new Line("Look at that sky. We're getting soaked.",Npc.Reply.POINT,Npc.Reply.NOD),
+        new Line("It'll blow over.",Npc.Reply.SHAKE,Npc.Reply.SHAKE),
+        new Line("You said that last time.",Npc.Reply.ARGUE,Npc.Reply.NOD),
+        new Line("And I was nearly right.",Npc.Reply.SHRUG,Npc.Reply.LAUGH)};
+    private static final Line[] SUN={
+        new Line("It's too hot to do anything.",Npc.Reply.SHAKE,Npc.Reply.NOD),
+        new Line("So don't. Stand here with us.",Npc.Reply.WAVE,Npc.Reply.NOD),
+        new Line("Somebody find some shade.",Npc.Reply.SHRUG,Npc.Reply.NOD),
+        new Line("Somebody find a cold drink.",Npc.Reply.CLAP,Npc.Reply.CLAP)};
+    private static final Line[] EVENING={
+        new Line("Anybody doing anything tonight?",Npc.Reply.SHRUG,Npc.Reply.SHRUG),
+        new Line("Sleeping, if I'm lucky.",Npc.Reply.NOD,Npc.Reply.NOD),
+        new Line("You always say that.",Npc.Reply.SHAKE,Npc.Reply.NOD),
+        new Line("And one day I'll manage it.",Npc.Reply.SHRUG,Npc.Reply.LAUGH)};
+    private static final Line[] DAY={
+        new Line("So there I was, no keys, no phone.",Npc.Reply.ARGUE,Npc.Reply.NOD),
+        new Line("Again? That's twice this week.",Npc.Reply.STOP,Npc.Reply.LAUGH),
+        new Line("Tell them about the window.",Npc.Reply.POINT,Npc.Reply.NOD),
+        new Line("We don't talk about the window.",Npc.Reply.WHISPER,Npc.Reply.LAUGH)};
+
+    /** What there actually is to talk about, going by what's happened round here and what's overhead. */
+    private Line[] topic(float x,float z) {
+        double now=g.state.minutes, hour=g.state.hourOfDay();
+        for(var in:g.city.enforcement.incidents.values())
+            if(in.discovered && now-in.minutes<360 && Math.hypot(in.x-x,in.z-z)<150) return POLICE;
+        if(g.timeSystem.weather.overcast>.65f) return CLOUDS;
+        if(hour>=18) return EVENING;
+        return sunny() && hour>=11 ? SUN : DAY;
+    }
+    /** On a visit of some kind (the onlookers leave them to it). */
+    public boolean busy(Npc n) { return visits.containsKey(n); }
+    /** Nothing on that can't be put away to join in. Nobody's ever actually free, they're all pissing about on their phones. */
+    private boolean idling(Npc n) {
+        Visit v=visits.get(n);
+        if(v==null) return true;
+        return switch(v.scene) {
+            case TEXT, PHOTO -> true;
+            case BREAK -> v.activity!=Leisure.SMOKE && v.activity!=Leisure.SUNBATHE;
+            case CHAT -> v.partner==null;
+            case FIXTURE -> v.fixture!=null && !v.fixture.seat();   // the newspaper box will still be there after
+            default -> false;
+        };
+    }
+    private boolean company(Npc n,DevCity.Place p,float x,float z) {
+        Ask a=asked.get(n);
+        return a!=null && a.place==p && g.time-a.at<4 && idling(n) && n.alive && n.loaded && n.goal==Brain.Goal.CITY
+                && n.routine!=null && n.routine.pet==null && !"quiet".equals(n.routine.trait) && g.time>=n.routine.eatingUntil
+                && n.duty==null && n.fightTarget==0 && n.fearOf==0 && n.ragdoll==0 && n.restraint==0 && n.seatFurniture==0
+                && n.smoking==null && n.drugAction==null && n.hp>.55f*n.maxHp() && Math.hypot(n.x-x,n.z-z)<16;
+    }
+    /** Why each person about a place would or wouldn't join a group right now (the checks read it). */
+    public String whyAlone(Npc n,DevCity.Place p) {
+        Ask a=asked.get(n); float[] m=p.point("chat0");
+        if(a==null) return "never asked";
+        if(a.place!=p) return "at another place";
+        if(!idling(n)) return "busy: "+visits.get(n).scene;
+        if(g.time-a.at>=4) return "asked "+Math.round((g.time-a.at)/10)*10+"s ago";
+        if(n.routine==null || n.routine.pet!=null || "quiet".equals(n.routine.trait)) return "not the sort";
+        if(n.seatFurniture!=0) return "sitting";
+        if(n.duty!=null) return "on a job";
+        if(Math.hypot(n.x-m[0],n.z-m[2])>=16) return "too far";
+        return company(n,p,m[0],m[2]) ? "free" : "other";
+    }
+    private boolean open(float cx,float y,float cz,float x,float z,List<Npc> who) {
+        if(!g.vox.navigation.validPoint(x,y,z,door->false) || !g.vox.clear(cx,y+1,cz,x,y+1,z)) return false;
+        for(var e:visits.entrySet()) {
+            if(who.contains(e.getKey())) continue;   // they're leaving that spot to come here
+            Visit v=e.getValue();
+            float[] at=v.approach!=null ? v.approach : v.place.has(v.slot) ? v.place.point(v.slot) : null;
+            if(at!=null && Math.hypot(at[0]-x,at[2]-z)<1.3) return false;
+        }
+        return true;
+    }
+    /** Pulls in everybody loose nearby at once and gives each a place in the ring. Null when there's no crowd or no room. */
+    private Visit huddle(Npc n,DevCity.Place p) {
+        if(g.time<nextHuddle.getOrDefault(p,0.0) || !p.has("chat1")) return null;
+        float[] a=p.point("chat0"), b=p.point("chat1");
+        float mx=(a[0]+b[0])/2, y=a[1], mz=(a[2]+b[2])/2;
+        if(!company(n,p,mx,mz)) return null;
+        List<Npc> who=new ArrayList<>(List.of(n));
+        asked.keySet().stream().filter(o->o!=n && company(o,p,mx,mz))
+                .sorted(java.util.Comparator.comparingDouble(o->Math.hypot(o.x-mx,o.z-mz))).limit(3).forEach(who::add);
+        if(who.size()<3) return null;
+        float ring=who.size()==3 ? .95f : 1.1f;
+        for(int k=0;k<17;k++) {
+            double out=k==0 ? 0 : k<9 ? 2.5 : 4.5, angle=k*Math.PI/4;
+            float cx=mx+(float)(Math.cos(angle)*out), cz=mz+(float)(Math.sin(angle)*out);
+            List<float[]> spots=new ArrayList<>();
+            for(int i=0;i<who.size();i++) {
+                double turn=angle+i*2*Math.PI/who.size();
+                float x=cx+(float)Math.cos(turn)*ring, z=cz+(float)Math.sin(turn)*ring;
+                if(open(cx,y,cz,x,z,who)) spots.add(new float[]{x,y,z});
+            }
+            if(spots.size()<who.size()) continue;
+            Huddle h=new Huddle(cx,cz,topic(cx,cz),g.time+16);
+            Visit mine=null;
+            List<float[]> seats=shortest(who,spots);
+            for(int i=0;i<who.size();i++) {
+                Npc o=who.get(i);
+                float[] at=seats.get(i);
+                Visit v=new Visit(p,Scene.GROUP,"huddle",g.time);
+                v.huddle=h; v.approach=at; v.deadline=g.time+20;
+                h.members.add(o);
+                if(o==n) mine=v; else take(o,v);
+            }
+            nextHuddle.put(p,g.time+60+30*g.roll(n.id,n.routine.beats*71L));
+            return mine;
+        }
+        nextHuddle.put(p,g.time+5);   // no room. don't measure the whole bloody square again every tick
+        return null;
+    }
+    /** Who stands where for the least walking all told, so nobody barges through the middle to get to their place. */
+    private static List<float[]> shortest(List<Npc> who,List<float[]> spots) {
+        if(who.size()==1) return List.of(spots.getFirst());
+        List<float[]> best=null; double least=Double.MAX_VALUE;
+        for(float[] s:spots) {
+            List<float[]> rest=new ArrayList<>(spots); rest.remove(s);
+            List<float[]> order=new ArrayList<>(List.of(s)); order.addAll(shortest(who.subList(1,who.size()),rest));
+            double walk=0;
+            for(int i=0;i<who.size();i++) walk+=Math.hypot(order.get(i)[0]-who.get(i).x,order.get(i)[2]-who.get(i).z);
+            if(walk<least) { least=walk; best=order; }
+        }
+        return best;
+    }
+    /** How close to their place counts: near enough to the mark walking in, then stay bloody put. Late and stuck? Stand there. */
+    private float reach(Npc n,Visit v) {
+        if(v.huddle==null) return .65f;
+        if(v.arrived>=0) return 1.1f;
+        return v.huddle.line>=0 && Math.hypot(n.x-v.huddle.x,n.z-v.huddle.z)<2.4 ? 2.6f : .3f;
+    }
+    private void take(Npc n,Visit v) {
+        Routine r=n.routine;
+        if(n.seatFurniture!=0) g.ai.brain().seating.stand(n);
+        visits.put(n,v);
+        r.beats++; life.leisureBeats++;
+        r.beatSeat=0; r.beatSince=g.time; r.beatUntil=-1;
+        n.nextThink=0;
+    }
+    /** Everybody stood in the same ring as this person once it's got going (empty: they aren't in one). */
+    public List<Npc> talkingWith(Npc n) {
+        Visit v=visits.get(n);
+        return v==null || v.huddle==null || v.huddle.line<0 ? List.of() : List.copyOf(v.huddle.members);
+    }
+    /** In a group, or walking over to one: not to be dragged off somewhere else. */
+    boolean grouped(Npc n) { Visit v=visits.get(n); return v!=null && v.huddle!=null; }
+    /** Whose turn it is in that ring, or null. */
+    public Npc speaker(Npc n) { Visit v=visits.get(n); return v==null || v.huddle==null ? null : v.huddle.speaker; }
+
+    private void converse(Npc n,Visit v) {
+        Huddle h=v.huddle;
+        h.members.removeIf(o->!visits.containsKey(o) || visits.get(o).huddle!=h);
+        if(h.members.size()<2) { v.deadline=g.time; return; }
+        n.routine.doing=h.line<0 ? "joining the others" : "talking with the others";
+        Npc to=h.speaker!=null && h.speaker!=n && h.members.contains(h.speaker) ? h.speaker : null;
+        n.wantYaw=to==null ? (float)Math.atan2(n.x-h.x,n.z-h.z) : (float)Math.atan2(n.x-to.x,n.z-to.z);
+        // the first one round runs it, so each line gets said once
+        if(h.members.getFirst()!=n) return;
+        if(h.line<0) {
+            long here=h.members.stream().filter(o->visits.get(o).arrived>=0).count();
+            if(here<h.members.size() && g.time<h.gatherBy) return;
+            if(here<2) { end(h); return; }
+        } else if(g.time<h.next) return;
+        if(++h.line>=h.lines.length) { end(h); return; }
+        for(Npc o:h.members) visits.get(o).deadline=g.time+TURN*2;
+        List<Npc> here=h.members.stream().filter(o->visits.get(o).arrived>=0).toList();
+        if(here.isEmpty()) { end(h); return; }
+        Line line=h.lines[h.line];
+        h.speaker=here.get(h.line%here.size());
+        h.next=g.time+TURN;
+        h.speaker.reply=line.gesture; h.speaker.replyAt=g.time;
+        g.ai.say(h.speaker,line.words);
+        rpg.render.Faces.react(g,h.speaker,dark.klasp.Social.face(line.gesture),line.gesture.seconds+.6);
+        int k=0;
+        // not all at once like a row of nodding dogs
+        for(Npc o:here) if(o!=h.speaker) { o.reply=line.reaction; o.replyAt=g.time+1+.3*k++; if(line.reaction==Npc.Reply.LAUGH) rpg.render.Faces.react(g,o,rpg.render.Faces.Mood.LAUGHING,3.2); }
+    }
+    private void end(Huddle h) { for(Npc o:h.members) { Visit v=visits.get(o); if(v!=null) v.deadline=g.time; } }
+
+    private record Exchange(String ask, Npc.Reply gesture, String answer, Npc.Reply response) {}
+    private static final Exchange[] CHATS={
+        new Exchange("Got a minute?",Npc.Reply.WAVE,"Just one. What's up?",Npc.Reply.NOD),
+        new Exchange("Want to grab a bite?",Npc.Reply.SHRUG,"Thanks, I just ate.",Npc.Reply.SHAKE),
+        new Exchange("Hey! Good to see you.",Npc.Reply.WAVE,"You too. How's it going?",Npc.Reply.WAVE),
+        new Exchange("Walk with me?",Npc.Reply.NOD,"Give me a second.",Npc.Reply.STOP),
+        new Exchange("Any plans for later?",Npc.Reply.NOD,"Still figuring it out.",Npc.Reply.SHRUG),
+        new Exchange("Did I miss anything?",Npc.Reply.SHRUG,"It's been quiet.",Npc.Reply.SHAKE)
+    };
+    private static final Exchange PHOTO=new Exchange("Take a look at this.",Npc.Reply.NOD,"Where did you take that?",Npc.Reply.SHRUG);
+    private static final Exchange RAIN=new Exchange("Still raining out there?",Npc.Reply.SHRUG,"Yeah. Stay inside a bit.",Npc.Reply.NOD);
+    private static final Exchange LATE=new Exchange("Heading home soon?",Npc.Reply.WAVE,"In a little while.",Npc.Reply.NOD);
+    private static final Exchange EARLY=new Exchange("Morning! Sleep well?",Npc.Reply.WAVE,"I could use another hour.",Npc.Reply.SHAKE);
+    private static final Exchange HURT=new Exchange("Are you hurt?",Npc.Reply.STOP,"I need to sit down.",Npc.Reply.NOD);
+
+    private Exchange conversation(Npc first,Npc second) {
+        if(second.hp<.55f*second.maxHp()) return HURT;
+        if("TOURIST".equals(first.routine.visitor) || "nosy".equals(first.routine.trait)) return PHOTO;
+        int index=Math.floorMod(first.id*31+second.id+first.routine.beats,CHATS.length);
+        if((index&1)==0) {
+            if(g.timeSystem.weather.rain>.15f) return RAIN;
+            if(g.state.hourOfDay()>=19) return LATE;
+            if(g.state.hourOfDay()<10) return EARLY;
+        }
+        return CHATS[index];
     }
 
     Scenarios(Rpg g,CityLife life) { this.g=g; this.life=life; }
@@ -86,6 +318,8 @@ public final class Scenarios {
         nextInspection=0;
         for(Npc n:visits.keySet()) { n.phoneUp=0; n.leisure=Leisure.NONE; n.leisureBlend=0; }
         visits.clear();
+        asked.clear();
+        nextHuddle.clear();
     }
 
     private boolean wet(DevCity.Place place) {
@@ -112,7 +346,7 @@ public final class Scenarios {
             Visit v=e.getValue();
             if(!n.alive || !n.loaded || n.routine==null || n.goal!=Brain.Goal.CITY || g.time-v.last>1.5
                     || wet(v.place)!=(v.scene==Scene.SHELTER) || n.fightTarget!=0
-                    || v.fixture!=null && (FixtureActivity.of(v.fixture)==null || g.wreckage.damaged(v.fixture) || !available(v.fixture,n) || n.duty!=null)
+                    || v.fixture!=null && (!v.use.still(v.fixture) || g.wreckage.damaged(v.fixture) || !available(v.fixture,n) || n.duty!=null)
                     || v.activity==Leisure.SUNBATHE && !sunny()) {
                 // Departing visitors may already have lost their routine.
                 if(n.routine!=null) n.routine.beatUntil=-1;
@@ -134,7 +368,7 @@ public final class Scenarios {
                 if(!n.smoking.rolled && (v==null || v.activity!=Leisure.SMOKE)) n.smoking.discarding=true;
                 dark.life.Smoking.tick(g,n,dt,n.smoking.age%3.6f<1.8f);
             }
-            if(n.phoneUp>0 && v==null) n.phoneUp=Math.max(0,n.phoneUp-dt*4);
+            if(n.phoneUp>0 && v==null && !n.filming) n.phoneUp=Math.max(0,n.phoneUp-dt*4);
             Leisure want=v!=null && v.arrived>=0 && Math.hypot(n.vx,n.vz)<.28 ? v.activity : Leisure.NONE;
             if(n.leisure!=want) {
                 n.leisureBlend=Math.max(0,n.leisureBlend-dt*(n.leisure==Leisure.SUNBATHE?1.25f:3));
@@ -146,6 +380,8 @@ public final class Scenarios {
         }
     }
 
+    /** A spot for passing the time, not for working at. Staff were "seeing to the chat1", whatever the hell that is. */
+    static boolean slot(String key) { return key.matches("(chat|sun|shelter|walk)\\d|view|pause|map|selfie|focus"); }
     private boolean free(DevCity.Place p,String slot) {
         for(Visit v:visits.values()) if(v.place==p && v.slot.equals(slot)) return false;
         return true;
@@ -161,7 +397,8 @@ public final class Scenarios {
         Visit best=null;
         double score=Double.MAX_VALUE;
         for(Furniture f:g.objects.furniture) {
-            var use=FixtureActivity.of(f);
+            if(Math.abs(f.x-n.x)>9 || Math.abs(f.z-n.z)>9) continue;
+            var use=FixtureActivity.of(g,n,f);
             if(use==null || g.wreckage.damaged(f) || !p.inside(f.x,f.z) || Math.abs(f.floor-n.y)>1 || !available(f,n)) continue;
             double distance=Math.hypot(n.x-f.x,n.z-f.z);
             if(distance>9) continue;
@@ -169,8 +406,10 @@ public final class Scenarios {
             if(use==FixtureActivity.REST) cost-=n.fatigue*7;
             if(use==FixtureActivity.MAP && "TOURIST".equals(n.routine.visitor)) cost-=4;
             if(use==FixtureActivity.READ && "quiet".equals(n.routine.trait)) cost-=3;
+            if(use==FixtureActivity.SNACK) cost-=n.hunger*10;
+            if(use==FixtureActivity.CASH || use==FixtureActivity.MUSIC || use==FixtureActivity.LIFT) cost-=5;
             if(cost>=score) continue;
-            for(int i=0;i<4;i++) {
+            for(int i=0;i<(f.service==null?4:1);i++) {
                 double angle=f.yaw()+i*Math.PI*.5;
                 float x=f.x-(float)Math.sin(angle)*(f.width()*.5f+.55f);
                 float z=f.z-(float)Math.cos(angle)*(f.depth()*.5f+.55f);
@@ -178,7 +417,7 @@ public final class Scenarios {
                 if(visits.values().stream().anyMatch(v->v.approach!=null &&
                         Math.hypot(v.approach[0]-x,v.approach[2]-z)<1)) continue;
                 best=new Visit(p,Scene.FIXTURE,"fixture/"+f.id,g.time);
-                best.fixture=f; best.activity=use.pose; best.approach=new float[]{x,f.floor,z};
+                best.fixture=f; best.use=use; best.activity=use.pose; best.approach=new float[]{x,f.floor,z};
                 score=cost;
                 break;
             }
@@ -202,6 +441,12 @@ public final class Scenarios {
                 return v;
             }
         }
+        // gasping for one: that comes before photos and small talk
+        if(g.time>=r.nextSmoke && n.hp>n.maxHp()*.7f && p.has("pause") && !p.has("indoors") && free(p,"pause")
+                && dark.item.CityItems.PACKS.stream().anyMatch(d->n.inv.has(d,1))) {
+            r.nextSmoke=g.time+200+200*g.roll(n.id,r.beats*67L);
+            return pause(p,"pause",Leisure.SMOKE);
+        }
         if(n.duty==null && (Math.floorMod(n.id+r.beats,3)==1 || n.fatigue>.7f)) {
             Visit object=fixture(n,p);
             if(object!=null) return object;
@@ -211,6 +456,10 @@ public final class Scenarios {
         // conversations and give the next visitor a turn after each break.
         if (p.use == DevCity.Use.PLAZA && p.has("view") && free(p,"view") && r.pet==null)
             return new Visit(p, "TOURIST".equals(r.visitor) || "nosy".equals(r.trait) ? Scene.PHOTO : Scene.TEXT, "view", g.time);
+        // sun's out, there's a beach: what the hell else are they here for
+        if(p.has("sun0") && sunny() && Math.floorMod(n.id+r.beats,3)!=0)
+            for(int i=0;i<2;i++) if(p.has("sun"+i) && free(p,"sun"+i))
+                return pause(p,"sun"+i,Leisure.SUNBATHE);
         boolean tourist="TOURIST".equals(r.visitor);
         if(tourist && r.beats%3!=2) {
             boolean map=(r.beats%3)==0;
@@ -231,17 +480,15 @@ public final class Scenarios {
         if (p.has("chat0") && p.has("chat1") && free(p,"chat0") && free(p,"chat1")
                 && !"quiet".equals(r.trait) && Math.floorMod(n.id+r.beats,3)==0)
             return new Visit(p,Scene.CHAT,"chat0",g.time);
-        if(p.has("sun0") && sunny() && r.beats%3!=2)
-            for(int i=0;i<2;i++) if(p.has("sun"+i) && free(p,"sun"+i))
-                return pause(p,"sun"+i,Leisure.SUNBATHE);
         if(r.beats%3==2) return null;
         int choice=(int)Math.floorMod(n.id+5L*r.beats,7);
         if(tourist && free(p,"view") && p.has("view") && choice<4)
             return pause(p,"view",choice<2?Leisure.MAP:Leisure.SELFIE);
-        if(p.has("pause") && free(p,"pause") && choice<5 && !"nosy".equals(r.trait)) {
-            if(choice==0 && !p.has("indoors") && dark.item.CityItems.PACKS.stream().anyMatch(d->n.inv.has(d,1)))
-                return pause(p,"pause",Leisure.SMOKE);
-            return pause(p,"pause",choice<2 || "quiet".equals(r.trait)?Leisure.READ:Leisure.DRINK);
+        // the map board's as good a place to stop as any when the other spot's gone
+        String spot=p.has("pause") && free(p,"pause") ? "pause" : p.has("map") && free(p,"map") ? "map" : null;
+        if(spot!=null && choice<5 && !"nosy".equals(r.trait)) {
+            r.drank=!r.drank && !"quiet".equals(r.trait);   // not the same bloody thing every time they stop
+            return pause(p,spot,r.drank?Leisure.DRINK:Leisure.READ);
         }
         boolean photo="TOURIST".equals(r.visitor) || "nosy".equals(r.trait);
         if((photo || "lonely".equals(r.trait) || r.beats%3==1) && p.has("view") && free(p,"view"))
@@ -254,31 +501,36 @@ public final class Scenarios {
         if (n.watch() && (n.duty != null || n.goal == Brain.Goal.PATROL || n.routine.onShift(g.state.hourOfDay()))) return false;
         Routine r=n.routine;
         Visit v=visits.get(n);
+        asked.put(n,new Ask(p,g.time));
+        if(asked.size()>64) asked.values().removeIf(a->g.time-a.at>4);
         if(v!=null && (v.place!=p || wet(v.place)!=(v.scene==Scene.SHELTER) || g.time>=v.deadline
                 || v.pet!=null && (!v.pet.alive || v.pet.owner!=n.id || v.pet.command!=Animal.Command.FOLLOW || v.pet.commandBy!=n.id)
                 || v.partner!=null && (!visits.containsKey(v.partner) || visits.get(v.partner).partner!=n))) {
+            if(v.arrived>=0 && g.time>=v.deadline && v.scene!=Scene.SHELTER) life.drives.enjoyed(n);   // did it, didn't just turn up
             visits.remove(n);
             r.beatUntil=-1;
             return false;
         }
         if(v==null) {
-            if(!wet(p) && g.time<r.beatUntil && (r.pet==null || g.time<r.nextWalk)) return false;
-            v=choose(n,p);
+            // three loose people in one spot is a conversation. doesn't matter if they were halfway through staring at a tree
+            double hour=g.state.hourOfDay();
+            v=wet(p) || hour<7 || hour>=22 ? null : huddle(n,p);
+            if(v==null) {
+                if(!wet(p) && g.time<r.beatUntil && (r.pet==null || g.time<r.nextWalk)) return false;
+                v=choose(n,p);
+            }
             if(v==null) return false;
-            if(n.seatFurniture!=0) g.ai.brain().seating.stand(n);
-            visits.put(n,v);
-            r.beats++; life.leisureBeats++;
-            r.beatSeat=0; r.beatSince=g.time; r.beatUntil=-1;
+            take(n,v);
         }
         v.last=g.time;
-        if(v.fixture!=null && (FixtureActivity.of(v.fixture)==null || g.wreckage.damaged(v.fixture) || !available(v.fixture,n))) {
+        if(v.fixture!=null && (!v.use.still(v.fixture) || g.wreckage.damaged(v.fixture) || !available(v.fixture,n))) {
             visits.remove(n);
             return false;
         }
         float[] at=v.approach!=null ? v.approach : p.point(v.slot);
         r.beatX=at[0]; r.beatZ=at[2];
         r.doing=r.beat=switch(v.scene) {
-            case FIXTURE -> FixtureActivity.of(v.fixture).doing+" at "+v.fixture.label();
+            case FIXTURE -> v.use.doing+" at "+v.fixture.label();
             case BREAK -> switch(v.activity) {
                 case READ -> "reading a book";
                 case MAP -> "checking a map";
@@ -293,10 +545,11 @@ public final class Scenarios {
             case CHAT -> "waiting for a neighbour";
             case PHOTO -> "framing a picture";
             case TEXT -> "checking messages";
+            case GROUP -> v.huddle.line<0 ? "joining the others" : "talking with the others";
         };
         if(v.fixture!=null && v.fixture.seat()) {
             if(!g.ai.brain().seating.sitOn(n,v.fixture)) return true;
-        } else if(!life.travel(n,at[0],at[1],at[2],.65f)) { v.arrived=-1; v.raised=false; return true; }
+        } else if(!life.travel(n,at[0],at[1],at[2],reach(n,v))) { v.arrived=-1; v.raised=false; return true; }
         g.ai.desire(n,AiSystem.A_HOLD);
         if(v.arrived<0) v.arrived=g.time;
         double elapsed=g.time-v.arrived;
@@ -304,10 +557,11 @@ public final class Scenarios {
             case FIXTURE -> {
                 Furniture f=v.fixture;
                 if(!f.seat()) n.wantYaw=(float)Math.atan2(n.x-f.x,n.z-f.z);
-                v.deadline=v.arrived+9;
+                v.deadline=v.arrived+v.use.seconds();
                 if(!v.spoke && elapsed>.8) {
                     v.spoke=true;
-                    if(!f.perform(g,n,"fixture_break",g.state.newRequestId()).committed()) v.deadline=g.time;
+                    boolean did=f.service==null ? f.perform(g,n,"fixture_break",g.state.newRequestId()).committed() : v.use.use(g,n,f,0).committed();
+                    if(!did) v.deadline=g.time;
                 }
             }
             case BREAK -> {
@@ -360,7 +614,9 @@ public final class Scenarios {
                 n.wantYaw=(float)Math.atan2(n.x-v.partner.x,n.z-v.partner.z);
                 double start=Math.max(v.arrived,peer.arrived);
                 v.deadline=start+7;
-                boolean share="TOURIST".equals(r.visitor) || "nosy".equals(r.trait);
+                if(v.exchange==null) v.exchange=peer.exchange=v.second
+                        ? conversation(v.partner,n) : conversation(n,v.partner);
+                boolean share=v.exchange==PHOTO && !v.second;
                 v.raised=share && g.time-start>(v.second?3:.5) && g.time-start<(v.second?5.8:2.8);
                 if(v.raised) r.doing="showing a picture to "+v.partner.name;
                 if(!v.spoke && g.time-start>(v.second?3:.4)) {
@@ -372,9 +628,9 @@ public final class Scenarios {
                         peer.spoke=true;
                         break;
                     }
-                    g.ai.say(n,v.second ? peer.raised || "TOURIST".equals(v.partner.routine.visitor) || "nosy".equals(v.partner.routine.trait)
-                            ? "Where did you take that?" : "Just for a minute. Good to see you!"
-                            : share ? "Take a look at this." : "Taking a break too?");
+                    n.reply=v.second ? v.exchange.response : v.exchange.gesture;
+                    n.replyAt=g.time;
+                    g.ai.say(n,v.second ? v.exchange.answer : v.exchange.ask);
                 }
             }
             case PHOTO, TEXT -> {
@@ -386,6 +642,7 @@ public final class Scenarios {
                 v.deadline=v.arrived+6;
             }
             case SHELTER -> { n.wantYaw=3.14f; v.deadline=g.time+3; }
+            case GROUP -> converse(n,v);
         }
         return true;
     }

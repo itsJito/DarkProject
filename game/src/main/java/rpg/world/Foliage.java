@@ -46,10 +46,10 @@ public final class Foliage {
         Patch(long id,Kind kind,int seed,int chunk,float x,float y,float z,float facing) {
             super(id,"foliage",kind.name().replace('_',' ').toLowerCase(java.util.Locale.ROOT),x,y,z);this.kind=kind;this.seed=seed;this.chunk=chunk;this.facing=facing;
         }
-        /** (0.4.8, gamefixes: a torch did not light foliage on fire) a burning torch held to a plant sets it alight. */
+        /** a burning torch held to a plant sets it alight. */
         @Override public List<Option> options(Rpg g,Actor actor){
             if(actor==null || !actor.torchInHand() || kind==Kind.MOSS || kind==Kind.MUSHROOM)return List.of();
-            return List.of(Option.when(actor.torchLit,"burn","Set alight",6,"Your torch is not lit.",2.2f));
+            return List.of(Option.when(actor.torchLit,"burn","Burn",6,"Your torch is not lit.",2.2f));
         }
         @Override public Result perform(Rpg g,Actor actor,String action,long request) {
             if(!"burn".equals(action))return Result.no("You cannot do that.");
@@ -66,13 +66,13 @@ public final class Foliage {
     /** Where each body last left a trail point. */
     private final Map<Long,float[]> lastPoint=new HashMap<>();
     private static final double RECOVER=2.2;
-    /** (0.4.0) Chunks of growth kept before the far ones are let go, and how far (chunks) is far. */
+    /** Chunks of growth kept before the far ones are let go, and how far (chunks) is far. */
     private static final int EVICT_OVER=rpg.Tuning.i("foliage.keepChunks",120), EVICT_RING=rpg.Tuning.i("foliage.evictRing",6);
-    /** (0.4.6) How many rings of chunks about the player growth is laid out to, and how many chunks a pass at most. */
+    /** How many rings of chunks about the player growth is laid out to, and how many chunks a pass at most. */
     private static final int GEN_RINGS=rpg.Tuning.i("foliage.genRings",4), GEN_PER_PASS=rpg.Tuning.i("foliage.genPerPass",3);
     private double evictAt;
     private final float[] push=new float[32];
-    /** (0.4.0) The overworld's chunks on the map in play (the test map's 12 x 16, the large map's 67 x 67). */
+    /** The overworld's chunks on the map in play (the test map's 12 x 16, the large map's 67 x 67). */
     private final int CHUNKS_X = (WorldMap.active().sizeX + 15) / 16, CHUNKS_Z = (WorldMap.active().sizeZ + 15) / 16;
     private final Rpg g;
     public final Map<Integer,Chunk> chunks=new HashMap<>();
@@ -89,13 +89,13 @@ public final class Foliage {
             if(Blocks.isTreeLog(g.vox.block(x+dx,y,z+dz)) || g.vox.block(x+dx,y,z+dz)==Blocks.STUMP)return false;
         int soil=g.vox.block(x,y-1,z);boolean earth=soil==Blocks.GRASS || soil==Blocks.DIRT || soil==Blocks.BARE_PATCH || soil==Blocks.HEATH || soil==Blocks.PODZOL || soil==Blocks.DRY_GRASS;
         float sky=g.vox.skyLight(x,y+1,z);
-        // (0.4.7, gamefixes: foliage grew in interiors - ivy and moss up a church's inner walls) nothing grows under a
+        // nothing grows under a
         // built roof on a laid floor, nor in the dark under any roof; a tree's canopy is no roof
         if((sky<0.5f || !earth) && roofed(x,y,z))return false;   // the roof looked for only where it could matter
         if(kind==Kind.IVY || kind==Kind.MOSS) {
             return backing(kind,x,y,z)!=null && (kind==Kind.IVY || sky<0.7f);
         }
-        // (0.4.0) the desert's and the shore's sand carries a little scrub, nothing else
+        // the desert's and the shore's sand carries a little scrub, nothing else
         if(soil==Blocks.SAND && !earth)return (kind==Kind.SHRUB || kind==Kind.BUSH) && sky>0.3f && (hash(x*3+1,z*5+2)&7)==0 && g.vox.block(x,y+1,z)==Blocks.AIR;
         if(!earth || g.vox.block(x,y+1,z)!=Blocks.AIR)return false;
         return switch(kind){
@@ -106,9 +106,9 @@ public final class Foliage {
             default->sky>0.35f;
         };
     }
-    /** (0.4.7) How far up a built roof is looked for over a plant's cell. */
+    /** How far up a built roof is looked for over a plant's cell. */
     private static final int ROOF_REACH=rpg.Tuning.i("foliage.roofReach",24);
-    /** (0.4.7) Whether something built (not leaves, logs or growth) closes the sky over the cell, within ROOF_REACH. */
+    /** Whether something built (not leaves, logs or growth) closes the sky over the cell, within ROOF_REACH. */
     private boolean roofed(int x,int y,int z) {
         for(int yy=y+1;yy<=y+ROOF_REACH;yy++){int b=g.vox.block(x,yy,z);if(b==Blocks.AIR || b==Blocks.WATER || Blocks.isLeaves(b) || Blocks.isTreeLog(b) || Blocks.plant(b))continue;return true;}
         return false;
@@ -133,7 +133,7 @@ public final class Foliage {
         // four) - and half of those grow something; a plant that does not suit its spot gives way to the next kind that
         // does, so the shade, the water's edge and the open each fill
         for(int x=chunk.x+1;x<chunk.x+16;x++)for(int z=chunk.z+1;z<chunk.z+16;z++) {
-            // (0.3.0, gamefixes: more tall grass, and taller) the other half of the cells may carry tall grass alone - in
+            // the other half of the cells may carry tall grass alone - in
             // drifts in the open (a slow noise gates it, so it gathers in meadows rather than evenly everywhere)
             if(((x+z)&1)!=0) {
                 int s2=hash(x*7+3,z*5+1);
@@ -161,7 +161,7 @@ public final class Foliage {
         chunk.version++;chunks.put(key,chunk);return chunk;
     }
     /**
-     * (0.3.2, gamefixes: foliage loaded before the player spawns in) every chunk of growth within rings of a point made
+     * every chunk of growth within rings of a point made
      * now, at once - the load does this about the spawn before the first frame, so the player never steps into bare
      * ground that fills in around them a chunk at a time.
      */
@@ -176,15 +176,15 @@ public final class Foliage {
     }
     public void update() {
         trail();
-        // (0.3.2) the ground under the player is never left bare: arriving somewhere new (a respawn, a long ride, a
+        // the ground under the player is never left bare: arriving somewhere new (a respawn, a long ride, a
         // teleport) the chunk they stand in and those about it come up at once, the rest a chunk a tick
         int hereX=Math.clamp((int)g.player.x/16,0,CHUNKS_X-1),hereZ=Math.clamp((int)g.player.z/16,0,CHUNKS_Z-1);
         if(!chunks.containsKey(hereX+hereZ*CHUNKS_X)){preload(g.player.x,g.player.z,1);next=0;}
-        // (0.5.0, gamefixes: massive stuttering - every fifteenth frame was 8 ms longer) the plants about the player are
+        // the plants about the player are
         // looked over a share each tick, the whole round in a quarter second, not all of them in the one tick
         if(g.time<next){tendSome();return;}next=g.time+0.25;
         int centerX=hereX,centerZ=hereZ;
-        // (0.4.0) on a map the size of the large map the growth far behind the traveller is let go (its picked plants are
+        // on a map the size of the large map the growth far behind the traveller is let go (its picked plants are
         // remembered in 'depleted' and stay picked when the chunk grows again on return): a journey across the world
         // otherwise left every chunk's plants in the world's list, a cost that only grew
         if(chunks.size()>EVICT_OVER && g.time>evictAt){
@@ -193,7 +193,7 @@ public final class Foliage {
             chunks.values().removeIf(c->{boolean far=Math.max(Math.abs(c.x/16-centerX),Math.abs(c.z/16-centerZ))>EVICT_RING;if(far)gone.addAll(c.plants);return far;});
             if(!gone.isEmpty()){g.objects.unlist(gone);farOrder.clear();epoch++;}
         }
-        // (0.4.6, gamefixes: running or flying fast, plants popped in ahead) the growth is laid out further ahead (out past
+        // the growth is laid out further ahead (out past
         // what is drawn) and a few chunks a pass, nearest first: one chunk a quarter second within two rings fell behind
         // anyone moving faster than a jog, and the ground ahead filled in under their eyes
         int generated=0;
@@ -201,7 +201,7 @@ public final class Foliage {
             if(Math.max(Math.abs(dx),Math.abs(dz))!=ring)continue;
             int x=centerX+dx,z=centerZ+dz;if(x<0 || z<0 || x>=CHUNKS_X || z>=CHUNKS_Z || chunks.containsKey(x+z*CHUNKS_X))continue;generate(x,z);generated++;
         }
-        // (0.3.6, gamefixes: stutter / aggressive optimization) the chunks about the player are looked over every pass; the
+        // the chunks about the player are looked over every pass; the
         // rest of the map's growth a few chunks a pass in turn (every plant on the map was checked four times a second, a
         // spike that grew with every chunk the player had walked through)
         tended.clear();
@@ -213,9 +213,9 @@ public final class Foliage {
         tendAt=0;
         tendSome();
     }
-    /** (0.5.0) Where the round through the tended chunks has got to; the share of them looked over in a tick. */
+    /** Where the round through the tended chunks has got to; the share of them looked over in a tick. */
     private int tendAt;
-    /** (0.5.0) The ticks a round of tending is spread over (a quarter second at 60 a second). */
+    /** The ticks a round of tending is spread over (a quarter second at 60 a second). */
     static final int TEND_TICKS=rpg.Tuning.i("foliage.tendTicks",14);
     private void tendSome() {
         if(tendAt>=tended.size())return;
@@ -231,7 +231,7 @@ public final class Foliage {
                 else continue;
             }
             if(!suitable(plant.kind,(int)plant.x,(int)plant.y,(int)plant.z)){remove(plant,"lost its growing surface");continue;}
-            // (0.3.2, gamefixes: fire still did not burn the plants) a plant is fire's to catch while the player is
+            // a plant is fire's to catch while the player is
             // near it - registered once as they come within 32 m and let go past 44 m (unless it is alight or warm). Every
             // plant ever passed used to stay registered with the chemistry for good, so after a walk round the map the
             // receivers were full and the plants by the player were never taken on: nothing near them could burn
@@ -240,7 +240,7 @@ public final class Foliage {
             else if(d>44 && g.chemistry.state(plant.id)==0 && sensed.remove(plant.id))g.game.commands().chemRemove(plant.id);
         }
     }
-    /** (0.3.6) How many chunks out from the player's are tended every pass, and how many of the rest a pass in turn. */
+    /** How many chunks out from the player's are tended every pass, and how many of the rest a pass in turn. */
     static final int NEAR_CHUNKS=3, FAR_CHUNKS_A_PASS=6;
     private final List<Chunk> tended=new ArrayList<>();
     private final List<Integer> farOrder=new ArrayList<>();
@@ -258,7 +258,7 @@ public final class Foliage {
             if(actor instanceof rpg.ai.Npc n && !n.loaded || actor instanceof rpg.animal.Animal a && !a.loaded)continue;
             float speed=(float)Math.hypot(actor.vx,actor.vz);
             if(speed<0.25f || g.time<trailAt.getOrDefault(actor.id,-1.0))continue;
-            // (0.3.6, gamefixes: a bird in flight made footstep noises) only a body down among the plants moves them: one
+            // only a body down among the plants moves them: one
             // flying, leaping, in a saddle or swimming over them is above the growth, and neither bends it nor rustles it
             if(actor.riding!=0 || actor.swimMode>=rpg.actor.Swimming.TREAD || actor instanceof rpg.animal.Animal a && a.flying)continue;
             float ground=g.vox.groundY(actor.x,actor.y+0.3f,actor.z);
@@ -266,7 +266,7 @@ public final class Foliage {
             // a grown plant, or a planted patch (herbs, flax, a berry bush): both bend and rustle as a body goes through
             boolean patch=Blocks.plant(g.vox.block((int)Math.floor(actor.x),(int)Math.floor(actor.y+0.1f),(int)Math.floor(actor.z)));
             if(!patch && plantAt(actor.x,actor.z,actor.radius+0.35f)==null)continue;
-            // (0.3.5, gamefixes: foliage still reacted badly to being stepped in) a point is left each half metre walked,
+            // a point is left each half metre walked,
             // not each fifth of a second: a body standing about in the growth dropped point on point where it stood, and
             // the renderer's few slots then went to those, so the plants just behind a walker sprang up all at once
             float[] last=lastPoint.get(actor.id);
@@ -285,7 +285,7 @@ public final class Foliage {
     }
     /** How far above the ground a body's feet may be and still be among the plants (m). */
     static final float PLANT_REACH=0.6f;
-    /** (0.3.0) Whether tall grass stands about a point (someone crouched in it is half hidden). */
+    /** Whether tall grass stands about a point (someone crouched in it is half hidden). */
     public boolean tallGrassAt(float x, float z) {
         Chunk chunk=chunks.get(Math.clamp((int)x/16,0,CHUNKS_X-1)+Math.clamp((int)z/16,0,CHUNKS_Z-1)*CHUNKS_X);
         if(chunk==null)return false;
@@ -294,7 +294,7 @@ public final class Foliage {
         return false;
     }
     /**
-     * (0.3.6, gamefixes: fire passed through the plants without catching them) the plants a segment passes through
+     * the plants a segment passes through
      * (from (x, y, z) along the unit (dx, dy, dz) for len metres), nearest first, each as {distance along, plant}: the
      * stand of each plant is a column of its kind's radius and height over where it grows.
      */
@@ -375,11 +375,11 @@ public final class Foliage {
     private final List<Actor> live=new ArrayList<>();
     public float[] pushBuffer(){return push;}
 
-    /** (0.3.1) When each burning plant last flared (it throws its own flame to its neighbours while it burns). */
+    /** When each burning plant last flared (it throws its own flame to its neighbours while it burns). */
     private final Map<Long,Double> flaredAt=new HashMap<>();
     public void chemical(Snapshots.Chemical sensor) {
         if((sensor.id()&0x1000000000000L)==0)return;
-        // (0.3.1, gamefixes: the grass would not burn) dry growth flares as it burns - tall grass, reeds, bracken and
+        // dry growth flares as it burns - tall grass, reeds, bracken and
         // heather most, a bush or bramble long, a moss bed barely - throwing flame to the plants about it, so a fire runs
         // through a meadow (wind carries it; rain and wet growth stop it, as the chemistry has it)
         if((sensor.state()&CHEM_BURNING)!=0 && g.time>=flaredAt.getOrDefault(sensor.id(),-1.0) && g.objects.get(sensor.id()) instanceof Patch patch && !patch.removed) {
@@ -393,7 +393,7 @@ public final class Foliage {
         var object=g.objects.get(sensor.id());if(object instanceof Patch patch && !patch.removed)remove(patch,"burned");
     }
     /**
-     * (0.4.8) Flame put to a plant (a torch held to it, swung through it or brushed against it): a tongue of fire at the
+     * Flame put to a plant (a torch held to it, swung through it or brushed against it): a tongue of fire at the
      * plant's own height, strong enough to catch dry growth at once (wet growth and rain hold it back, as the chemistry has it).
      */
     public void kindle(Actor by,Patch plant,boolean held) {
@@ -405,7 +405,7 @@ public final class Foliage {
     static final float BOLT_DRY_RAIN = rpg.Tuning.f("weather.boltDryRain", 0.3f), BOLT_DRY_GROUND = rpg.Tuning.f("weather.boltDryGround", 0.4f),
             BOLT_CATCH = rpg.Tuning.f("weather.boltCatch", 0.4f), BOLT_REACH = rpg.Tuning.f("weather.boltReach", 4f);
     /**
-     * (0.5.1, gamefixes: systems interconnected - the weather and fire) A bolt to the ground in the wild: in a dry storm
+     * A bolt to the ground in the wild: in a dry storm
      * (little rain falling, the ground not wet, no snow lying) the dry growth where it lands may catch, and the fire runs
      * on through the meadow as any other does (the chemistry's spread, the beasts' flight from it, the rain's dousing).
      * Brush and grass only (not moss or a mushroom bed), out of the towns, two strikes in five. Returns the plant set alight.
@@ -415,7 +415,7 @@ public final class Foliage {
         if (w == null || g.chemistry == null) return null;
         if (w.rain > BOLT_DRY_RAIN || w.wetness > BOLT_DRY_GROUND || w.snowCover > 0.2f || w.hail > 0.1f) return null;
         if (!Places.OUTSIDE.equals(Places.jurisdiction(x, z))) return null;
-        // (0.5.2, found by Gamefixes051Test failing for one patch of brush) mixed through: the minute XORed onto the place
+        // mixed through: the minute XORed onto the place
         // turned only its low bits, so a spot's draw stayed in one narrow band for an hour - some brush no dry storm could catch
         long h = (long) Math.floor(x * 7.31) * 73856093L ^ (long) Math.floor(z * 5.17) * 19349663L ^ (long) (g.state.minutes * 3) * 83492791L;
         h ^= h >>> 31; h *= 0xBF58476D1CE4E5B9L; h ^= h >>> 29;

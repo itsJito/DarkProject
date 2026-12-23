@@ -5,8 +5,6 @@ import static astratto.bridge.AstrattoNative.*;
 import astratto.bridge.Snapshots;
 import rpg.actor.Actor;
 import rpg.actor.PlayerController;
-import rpg.objects.Container;
-import rpg.world.Places;
 
 /**
  * The player's death. Only a committed lethal blow starts it. The body falls as a ragdoll for 1.25 seconds,
@@ -53,7 +51,8 @@ public final class PlayerDeath {
     }
 
     /** The death: the body handed to Sydney, the killer remembered, the camera's path begun. */
-    public void start(Actor by) {
+    public void start(Actor by) { start(by, null); }
+    public void start(Actor by, rpg.combat.CombatSystem.Pellet pellet) {
         var p = g.player;
         active = true;
         t = 0;
@@ -69,10 +68,11 @@ public final class PlayerDeath {
         if (!existing) g.game.commands().ragdollCreate(ragdoll, 1, SYDNEY_HUMAN, RAGDOLL_ACTIVE | (posed ? 0 : RAGDOLL_STAND), p.x, p.y, p.z, p.yaw, 0, 0, 0);
         if (!existing && posed) g.game.commands().ragdollPose(ragdoll, p.vx, 0, p.vz, p.posePts);
         g.game.commands().ragdollControl(ragdoll, CONTROL_DIE, 1);
-        g.game.commands().ragdollBuoyancy(ragdoll, rpg.ai.AiSystem.buoyancy(p), 2.4f);   // (0.3.5) water takes the body as it takes anyone's
+        g.ai.afloat(p,ragdoll,p.x,p.z);   // water takes the body as it takes anyone's
         if (by != null && by != p) {
             float dx = p.x - by.x, dz = p.z - by.z, l = Math.max(0.01f, (float) Math.hypot(dx, dz));
-            g.game.commands().ragdollHit(ragdoll, RD_NECK, dx / l, 0.2f, dz / l, 110, 30);
+            if (pellet != null) pellet.apply(g, p, ragdoll);
+            else g.game.commands().ragdollHit(ragdoll, RD_NECK, dx / l, 0.2f, dz / l, 110, 30);
         }
         // the death music (Asset Queue: deathmusic) over the fall, the freeze and the splash
         if (g.sfx != null) g.sfx.ui("deathmusic", 0.9f);
@@ -134,9 +134,9 @@ public final class PlayerDeath {
             float ang = base + (float) Math.PI + bearing;
             px = b[0] + (float) Math.sin(ang) * dist; py = b[1] + up; pz = b[2] + (float) Math.cos(ang) * dist;
             // looking past the body to the killer: the body low in the frame, the killer above the middle
-            // (the farther they walk off, the more the eye follows them rather than the body)
-            float w = 0.62f + 0.3f * Math.min(1, Math.max(0, (l - 5) / 10f));
-            tx = b[0] + dx * w; ty = b[1] + (ky - b[1]) * (0.75f + 0.2f * (w - 0.62f) / 0.3f); tz = b[2] + dz * w;
+            // Let the focus settle back onto the fallen player before the freeze.
+            float w = Math.min(.44f, 1.65f / l) * (1 - .24f * u);
+            tx = b[0] + dx * w; ty = b[1] + (ky - b[1]) * (.48f - .20f * u); tz = b[2] + dz * w;
         } else {
             // from where the shoulder camera was, drifting slowly round and up over the body
             if (!camSet) orbit0 = (float) Math.atan2(c.cx - b[0], c.cz - b[2]);
@@ -165,6 +165,9 @@ public final class PlayerDeath {
     }
 
     private void advance(float dt) {
+        var rd = ragdoll == 0 ? null : g.lastBodies.ragdoll(ragdoll);
+        if (rd != null && g.fluids.ocean((int)Math.floor(rd.comX),(int)Math.floor(rd.comZ)))
+            g.ai.afloat(g.player,ragdoll,rd.comX,rd.comZ);
         t += Math.min(0.1f, dt);
         if (t >= TOTAL && !manual) proceed();
     }

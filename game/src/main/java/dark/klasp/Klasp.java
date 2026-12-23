@@ -8,6 +8,7 @@ import dark.item.CityItems;
 import rpg.Rpg;
 import rpg.actor.Actor;
 import rpg.ai.Npc;
+import rpg.animal.Animal;
 import rpg.interact.Interactable;
 import rpg.interact.Interactions;
 import rpg.interact.Option;
@@ -48,6 +49,8 @@ public final class Klasp {
 
     /** The direct candidate and its bound actions (F primary, G alternate). */
     public Interactable direct;
+    /** Times a gun on the floor took the prompt off the body next to it. */
+    public int overBody;
     public final List<Action> directActions = new ArrayList<>();
     /** The aim button held with nothing drawn: searching (no valid target) or locked onto a resident. */
     public boolean targeting;
@@ -93,11 +96,49 @@ public final class Klasp {
 
     private boolean wasArmed;
 
+    private Animal companion;
+    public boolean greeting(Animal a) { return companion==a && a.approachable(); }
+    private long companionRequest;
+    private float startX,startZ;
+    private double started;
+    private boolean available(Animal a) {
+        var p=g.player;
+        return a.approachable() && holstered() && !aimHeld && p.riding==0 && p.working==null
+                && !p.cs.busy() && p.smoking==null && p.drugAction==null && !p.sprinting
+                && Math.abs(a.y-p.y)<.8f && Math.hypot(a.x-p.x,a.z-p.z)<=1.35 && visible(a);
+    }
+    private void companionTick(float dt) {
+        var p=g.player;
+        Animal a=companion;
+        if(a==null) return;
+        if(p.grabAt!=started) { companion=null; return; }
+        if(restricted() || !available(a) || p.cs.lastHurt>started || Math.hypot(p.x-startX,p.z-startZ)>.16
+                || g.controller.in.mainDown || g.controller.in.jump || g.controller.in.dodge) {
+            p.grabAt=-99; companion=null; return;
+        }
+        boolean pet=p.reachKind==Actor.Reach.PET;
+        float dx=a.x-p.x,dz=a.z-p.z;
+        p.turnToward((float)Math.atan2(-dx,-dz),8f,dt);
+        float distance=Math.max(.01f,(float)Math.hypot(dx,dz));
+        float fraction=pet?Math.max(.46f,1-a.radius*.7f/distance):Math.min(1,.55f/distance);
+        p.grabX=p.x+dx*fraction; p.grabZ=p.z+dz*fraction;
+        p.grabY=pet?a.y+a.height*.85f:p.y+p.height*.77f;
+        if(g.time-started>=p.reachKind.release) {
+            companion=null;
+            g.interact.request(p,a,pet?"pet":"scold",companionRequest);
+            afterAction();
+        }
+    }
     private Corpse searching;
+    private static final double SEARCH_HOLD=.4;
+    public float searchProgress(Corpse body) {
+        return searching==body ? Math.clamp((float)((g.time-searchStarted)/SEARCH_HOLD),0f,1f) : 0;
+    }
     private double searchStarted;
     public boolean interactHeld;
     public void update(float dt) {
         dark.life.Smoking.tick(g,g.player,dt,interactHeld && !restricted());
+        companionTick(dt);
         if (!aimHeld) aimRearm = false;
         if (restricted()) { clear(); suspended = true; return; }
         if(g.player.drugAction!=null) { clear(); suspended=true; return; }
@@ -106,7 +147,7 @@ public final class Klasp {
             suspended=true;
             var s=g.player.smoking;
             if(!s.discarding) {
-                directActions.add(new Action(Slot.POSITIVE,"smoke","Hold to smoke",true,null));
+                directActions.add(new Action(Slot.POSITIVE,"smoke","Smoke",true,null));
                 directActions.add(new Action(Slot.NEGATIVE,"discard","Put out",true,null));
             }
             return;
@@ -132,9 +173,9 @@ public final class Klasp {
             Action action = bound(Slot.POSITIVE);
             if (targetOf(Slot.POSITIVE) != body || action == null || !action.id.equals("open")
                     || !action.enabled || !body.exists() || qte.active() || !visible(body)) searching = null;
-            else if (!interactHeld || g.time - searchStarted >= .4) {
+            else if (!interactHeld || g.time - searchStarted >= SEARCH_HOLD) {
                 searching = null;
-                g.interact.request(g.player, body, interactHeld ? "open" : "cash");
+                g.interact.request(g.player, body, g.time-searchStarted>=SEARCH_HOLD ? "open" : "cash");
                 afterAction();
             }
         }
@@ -156,7 +197,9 @@ public final class Klasp {
         var p = g.player;
         Interactable bestDirect = null; float bestDirectScore = -1;
         for (Interactable t : g.interact.near(p.x, p.z, QUERY)) {
-            if (t instanceof Actor a && !(t instanceof Npc)) continue;              // the player, animals
+            if(t instanceof Animal animal) {
+                if(!available(animal)) continue;
+            } else if(t instanceof Actor && !(t instanceof Npc)) continue;
             if (t instanceof Npc n && !(directNpc(n))) continue;                    // a living resident is social, not direct
             if (t instanceof rpg.world.Foliage.Patch) continue;
             float reach = directReach(t);
@@ -167,6 +210,17 @@ public final class Klasp {
             float s = score(t, d, reach, primary.priority(), t == direct);
             if (s < 0 || !visible(t)) continue;
             if (s > bestDirectScore || s == bestDirectScore && bestDirect != null && t.id() < bestDirect.id()) { bestDirect = t; bestDirectScore = s; }
+        }
+        // a gun lying by a body beats the body: you're looking at the pair of them, and it's the gun you came for
+        if (bestDirect instanceof Corpse || bestDirect instanceof Npc) {
+            Interactable gun = null; float most = -1, over = alignment(bestDirect.ax(), bestDirect.ay() + (bestDirect instanceof Actor ? .5f : 0), bestDirect.az());
+            for (Interactable t : g.interact.near(p.x, p.z, REACH + 1)) {
+                if (!(t instanceof GroundItem gi) || gi.removed || gi.stack.def.slot != rpg.item.ItemDef.Slot.MAIN || !p.canStore(gi.stack)) continue;
+                float d = (float) Math.hypot(gi.x - p.x, gi.z - p.z), a = alignment(gi.x, gi.y, gi.z);
+                if (d > directReach(gi) || Math.abs(gi.y - p.y - 1) > 2.2f || a < CONE_COS || a < over - .12f || a <= most || Math.hypot(gi.x - bestDirect.ax(), gi.z - bestDirect.az()) > 2 || !visible(gi)) continue;
+                gun = gi; most = a;
+            }
+            if (gun != null) { bestDirect = gun; if (direct != gun) overBody++; }
         }
         if (bestDirect != direct) { direct = bestDirect; revision++; }
         // the social candidate: acquired on holding aim, kept until release, invalidation or a deliberate switch
@@ -196,6 +250,9 @@ public final class Klasp {
             }
         }
         if (aim != aimedAt) { aimedAt = aim; revision++; }
+        // a gun on someone stops them dead until the player says what this is
+        if (aimedAt != null) city.events.holdup.aimed(aimedAt);
+        city.events.holdup.tick();
     }
     /** A resident who offers a direct action: one who is down (aid, loot) - the living are reached through targeting. */
     private boolean directNpc(Npc n) { return city.recovery.isDowned(n); }
@@ -252,7 +309,12 @@ public final class Klasp {
     private void resolve() {
         directActions.clear(); socialActions.clear(); armedActions.clear();
         var p = g.player;
-        if (direct != null && direct.exists()) {
+        if(direct instanceof Animal animal) {
+            if(available(animal) && companion==null) {
+                directActions.add(new Action(Slot.POSITIVE,"pet","Pet",true,null));
+                directActions.add(new Action(Slot.NEGATIVE,"scold","Scold",true,null));
+            }
+        } else if (direct != null && direct.exists()) {
             List<Option> ranked = Interactions.ranked(direct.options(g, p));
             Option primary = Interactions.primaryOf(ranked);
             if (primary != null) directActions.add(new Action(Slot.POSITIVE, primary.id(), primary.label(), primary.enabled(), primary.reason()));
@@ -264,7 +326,10 @@ public final class Klasp {
             if (!special && tool != null) directActions.add(new Action(Slot.SPECIAL, tool.id(), tool.label(), false, tool.reason()));
             for (Option o : ranked) if (o != primary && o.enabled() && o.priority() >= 0 && !o.id().equals("examine")) { directActions.add(new Action(Slot.SPECIAL, o.id(), o.label(), true, null)); break; }
         }
-        if (locked != null) socialActions.addAll(social.actions(locked));
+        social.keepConversation(locked);
+        Npc talking = social.talkingTo();
+        if (talking != null) socialActions.addAll(social.actions(talking));
+        else if (locked != null) socialActions.addAll(social.actions(locked));
         if (aimedAt != null) armedActions.addAll(social.armed(aimedAt));
         eventActions.clear();
         confronted = city.events.presenting();
@@ -279,7 +344,7 @@ public final class Klasp {
         for (Action a : armedActions) if (a.slot == slot) return a;
         if (!armedActions.isEmpty()) return null;
         if (eventPrompt()) { for (Action a : eventActions) if (a.slot == slot) return a; return null; }
-        if (targeting) { for (Action a : socialActions) if (a.slot == slot) return a; return null; }
+        if (targeting || social.talkingTo() != null) { for (Action a : socialActions) if (a.slot == slot) return a; return null; }
         for (Action a : directActions) if (a.slot == slot) return a;
         return null;
     }
@@ -288,6 +353,7 @@ public final class Klasp {
         for (Action a : armedActions) if (a.slot == slot) return aimedAt;
         if (!armedActions.isEmpty()) return null;
         if (eventPrompt()) return confronted;
+        if (social.talkingTo() != null) return social.talkingTo();
         if (targeting) return locked;
         return direct;
     }
@@ -308,27 +374,35 @@ public final class Klasp {
         Action a = bound(slot);
         Interactable t = targetOf(slot);
         if (a == null || t == null) return false;
-        if (t instanceof Npc n && (t == locked || t == aimedAt || t == confronted) && !valid(n, t == aimedAt ? 14 : RETAIN)) {
+        if (t instanceof Npc n && (t == locked || t == aimedAt || t == confronted || t == social.talkingTo()) && !valid(n, t == aimedAt ? 14 : RETAIN)) {
             refused++; nextScan = 0; return false;
         }
         resolve();
         Action current = bound(slot);
         if (current == null || targetOf(slot) != t || !current.id.equals(a.id)) { refused++; return false; }
         a = current;
-        if (!a.enabled) { refused++; if (a.reason != null) city.notices.critical(a.reason); return true; }
+        if (!a.enabled) { refused++; if (a.reason != null) city.notices.refuse(a.reason); return true; }
         // revalidate at execution: still there, in reach, in sight (grace never authorises an obstructed action)
-        if (!t.exists() || t instanceof Npc n && !n.alive) { refused++; city.notices.critical("They're no longer there."); return true; }
-        if (!visible(t)) { refused++; city.notices.critical("You can't reach that from here."); return true; }
+        if (!t.exists() || t instanceof Npc n && !n.alive) { refused++; city.notices.refuse("Gone"); return true; }
+        if (!visible(t)) { refused++; city.notices.refuse("Out of reach"); return true; }
         long req = g.state.newRequestId();
-        if (t instanceof Npc n && (t == locked || t == aimedAt || t == confronted)) {
+        if (t instanceof Npc n && (t == locked || t == aimedAt || t == confronted || t == social.talkingTo())) {
             executed++;
             social.perform(n, a.id, req);
             afterAction();
             return true;
         }
         float d = (float) Math.hypot(t.ax() - g.player.x, t.az() - g.player.z);
-        if (d > directReach(t) + 0.4f) { refused++; city.notices.critical("Too far away."); return true; }
+        if (d > directReach(t) + 0.4f) { refused++; city.notices.refuse("Too far"); return true; }
         executed++;
+        if(t instanceof Animal animal) {
+            if(companion!=null || !available(animal)) return false;
+            var p=g.player;
+            companion=animal; companionRequest=req; started=g.time; startX=p.x; startZ=p.z;
+            p.reach(started,a.id.equals("pet")?Actor.Reach.PET:Actor.Reach.SCOLD,animal.x,animal.ay(),animal.z);
+            companionTick(0);
+            return true;
+        }
         if (t instanceof Corpse body && slot == Slot.POSITIVE && a.id.equals("open")) {
             searching = body;
             searchStarted = g.time;
@@ -353,7 +427,7 @@ public final class Klasp {
         Actor t = locked;
         boolean ok = city.melee.opener(g.player, t);
         // fists up now, social lock ends
-        if (!ok) { String why = city.melee.openerWhy(g.player, t); if (why != null) city.notices.post(why); }
+        if (!ok) { String why = city.melee.openerWhy(g.player, t); if (why != null) city.notices.refuse(why); }
         rearm();
         return ok;
     }

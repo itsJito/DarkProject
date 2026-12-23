@@ -82,7 +82,7 @@ public final class Records {
             if (l == null) continue;
             cases.add(new CaseLine(in.id, city.law.offence(in.kind).label(), l.cleared ? "CLEARED" : l.stage.name(), in.pursuit.name(), in.tier, in.minutes,
                     Enforcement.districtName(in.district), l.sources.size(), in.victim == 0 ? "" : g.nameOf(in.victim)));
-            desc.putAll(l.desc);
+            l.desc.forEach((k, v) -> { if (!k.startsWith("look:")) desc.put(k, v); });
             if (in.minutes > placedAt) { placedAt = in.minutes; placed = Enforcement.districtName(in.district) + String.format(" (%.0f, %.0f)", in.lastX != 0 ? in.lastX : in.x, in.lastZ != 0 ? in.lastZ : in.z); }
         }
         if (city.apprehension != null) { var t = city.apprehension.lastSeen(who); if (t != null) placed = t; }

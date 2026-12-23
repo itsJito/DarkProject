@@ -48,7 +48,7 @@ public final class ItemActions {
         if (dark.item.CityItems.PACKS.contains(d))
             o.add(Option.when(s.charges>0 && a.smoking==null,"smoke","Smoke ("+s.charges+"/12)",12,
                     s.charges<=0?"Empty pack":"Already smoking",0));
-        else if (d.maxCharges > 0) o.add(Option.when(a.has(Items.COAL, 1) && s.charges < d.maxCharges, "recharge", "Recharge (coal)", 6, s.charges >= d.maxCharges ? "It is fully charged." : "You need coal.", 0));
+        else if (d.maxCharges > 0) o.add(Option.when(a.has(Items.COAL, 1) && s.charges < d.maxCharges, "recharge", "Recharge", 6, s.charges >= d.maxCharges ? "It is fully charged." : "You need coal.", 0));
         if (d == Items.BUCKET) o.add(Option.when(nearWater(a), "fill", "Fill", 9, "You need to be at the water's edge.", 0));
         if (d == Items.BUCKET_OF_WATER) o.add(Option.on("empty", "Empty", 9, 0));
         if ((d == Items.RAW_SHRIMP || d == Items.RAW_TROUT || d.id.equals("raw_crab")) && !s.stolen)
@@ -61,7 +61,7 @@ public final class ItemActions {
         if (d.equippable()) {
             String why = Equipment.refusal(d, a.skills);
             o.add(Option.when(why == null, "wield", d.slot == Slot.MAIN || d.slot == Slot.OFF ? "Wield" : "Wear", 8, why, 0));
-            if (offHandable(d)) o.add(Option.when(why == null, "offhand", "Wield in off hand", 7, why, 0));
+            if (offHandable(d)) o.add(Option.when(why == null, "offhand", "Off hand", 7, why, 0));
         }
         o.add(Option.on("drop", "Drop", 2, 0));
         if (dark.econ.Drug.of(d)!=null) o.add(Option.on("use_drug",switch(dark.econ.Drug.of(d)) {
@@ -101,7 +101,7 @@ public final class ItemActions {
     public Result perform(Actor a, Inventory grid, int slot, String action) {
         long req = g.state.newRequestId();
         ItemStack s = grid.get(slot);
-        if (s == null) return Result.no("Nothing there.");
+        if (s == null) return Result.no("Nothing there");
         ItemDef d = s.def;
         Result r = switch (action) {
             case "smoke" -> dark.life.Smoking.start(g,a,grid,slot);
@@ -110,7 +110,7 @@ public final class ItemActions {
                 // (0.3.5, gamefixes: nothing done instantly) the drink is raised and drunk down over a moment; moving
                 // off or being struck stops it with the drink still in hand
                 g.interact.begin(new Work(a, selfTarget(a), "drink", "Drinking", 1.5f, false, g.time, () -> {
-                    if (!a.has(d, 1)) return Result.no("The " + d.name.toLowerCase() + " is gone.");
+                    if (!a.has(d, 1)) return Result.no("Gone");
                     a.takeItems(d, 1);
                     g.state.burn(d, 1);
                     drinkAle(a, d, req);
@@ -176,7 +176,7 @@ public final class ItemActions {
             }
             case "light" -> light(a, grid, slot, d);
             case "wield" -> equip(a, grid, slot, d.slot == null ? Slot.MAIN : d.slot, req);
-            case "offhand" -> offHandable(d) ? equip(a, grid, slot, Slot.OFF, req) : Result.no("That can't go in your off hand.");
+            case "offhand" -> offHandable(d) ? equip(a, grid, slot, Slot.OFF, req) : Result.no("Wrong hand");
             case "drop" -> {
                 ItemStack moving = grid.take(slot, s.amount);
                 float fx = (float) -Math.sin(a.yaw) * 0.7f, fz = (float) -Math.cos(a.yaw) * 0.7f;
@@ -186,7 +186,7 @@ public final class ItemActions {
             }
             case "wrap", "use_drug" -> dark.life.DrugAction.start(g,a,grid,slot,action.equals("use_drug"));
             case "examine" -> { if (a == g.player) g.chat.say((dark.econ.Drug.of(d)==null?d.examine:d.name+" / "+dark.econ.Drug.of(d).describe(s)) + (s.stolen ? " (Stolen from " + g.victims(s) + ".)" : s.owner != 0 && s.owner != a.id ? " (Belongs to " + g.nameOf(s.owner) + ".)" : "")); yield Result.ok(); }
-            default -> Result.no("You can't do that.");
+            default -> Result.no("Can't do that");
         };
         if (r.rejected() && a == g.player && r.reason() != null) g.chat.warn(r.reason());
         return r;
@@ -199,7 +199,7 @@ public final class ItemActions {
         // (0.3.5, gamefixes: nothing done instantly) eaten bite by bite (Rig: the hand to the mouth): the health comes
         // with the last bite; moving off or being struck stops the meal with the food still in hand
         g.interact.begin(new Work(a, selfTarget(a), "eat", "Eating", 1.4f, false, g.time, () -> {
-            if (!a.has(food, 1)) return Result.no("The " + food.name.toLowerCase() + " is gone.");
+            if (!a.has(food, 1)) return Result.no("Gone");
             a.takeItems(food, 1);
             g.state.burn(food, 1);
             float before = a.hp;
@@ -277,18 +277,18 @@ public final class ItemActions {
     /** Equips the first of a definition the actor carries, from whichever grid holds it. */
     public Result equipFirst(Actor a, rpg.item.ItemDef d, Slot where, long req) {
         for (Inventory grid : a.grids()) { int i = grid.first(d); if (i >= 0) return equip(a, grid, i, where, req); }
-        return Result.no("Nothing there.");
+        return Result.no("Nothing there");
     }
 
     public Result equip(Actor a, int slot, Slot where, long req) { return equip(a, a.inv, slot, where, req); }
 
     public Result equip(Actor a, Inventory grid, int slot, Slot where, long req) {
         ItemStack s = grid.get(slot);
-        if (s == null) return Result.no("Nothing there.");
+        if (s == null) return Result.no("Nothing there");
         ItemDef d = s.def;
         String why = Equipment.refusal(d, a.skills);
         if (why != null) return Result.no(why);
-        if (a.cs.busy()) return Result.no("You can't change equipment mid-swing.");
+        if (a.cs.busy()) return Result.no("Not mid-swing");
         List<Slot> clear = new ArrayList<>();
         clear.add(where);
         if (where == Slot.MAIN && d.twoHanded() && a.eq.get(Slot.OFF) != null) clear.add(Slot.OFF);
@@ -304,7 +304,7 @@ public final class ItemActions {
         // what comes off must fit, counting the slot the new item frees
         Inventory probe = grid.copy();
         probe.take(slot, s.amount);
-        for (Slot c : clear) if (a.eq.get(c) != null && !probe.add(a.eq.get(c))) return Result.no("You don't have enough inventory space to swap that.");
+        for (Slot c : clear) if (a.eq.get(c) != null && !probe.add(a.eq.get(c))) return Result.no("No room");
         ItemStack moving = grid.take(slot, s.amount);
         for (Slot c : clear) { ItemStack off = a.eq.get(c); if (off != null) { a.eq.set(c, null); if (!a.store(off)) g.objects.drop(off, a.x, a.y + 0.05f, a.z); } }
         a.eq.set(where, moving);
@@ -317,9 +317,9 @@ public final class ItemActions {
 
     public Result unequip(Actor a, Slot where) {
         ItemStack s = a.eq.get(where);
-        if (s == null) return Result.no("Nothing there.");
-        if (a.cs.busy()) return Result.no("You can't change equipment mid-swing.");
-        if (!a.canStore(s)) return Result.no("You don't have enough inventory space.");
+        if (s == null) return Result.no("Nothing there");
+        if (a.cs.busy()) return Result.no("Not mid-swing");
+        if (!a.canStore(s)) return Result.no("No room");
         a.eq.set(where, null);
         a.store(s);
         g.state.commit("Unequipped", a.id, 0, null, 0, s.def.name);
@@ -332,8 +332,8 @@ public final class ItemActions {
     /** Drops the original equipped stack, including any contents, without requiring free pack space. */
     public Result dropEquipped(Actor a, Slot where) {
         ItemStack item = a.eq.get(where);
-        if (item == null) return Result.no("Nothing there.");
-        if (a.cs.busy()) return Result.no("You can't change equipment mid-swing.");
+        if (item == null) return Result.no("Nothing there");
+        if (a.cs.busy()) return Result.no("Not mid-swing");
         a.eq.set(where, null);
         float x = a.x - (float)Math.sin(a.yaw) * 0.7f, z = a.z - (float)Math.cos(a.yaw) * 0.7f;
         g.objects.drop(item, x, g.vox.groundY(x, a.y + 1, z) + 0.05f, z);
@@ -342,7 +342,7 @@ public final class ItemActions {
     }
 
     /** Work needs a target that exists for as long as the actor does. */
-    private Interactable selfTarget(Actor a) {
+    public static Interactable selfTarget(Actor a) {
         return new Interactable() {
             public long id() { return a.id; }
             public String label() { return a.name; }

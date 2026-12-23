@@ -15,7 +15,7 @@ public final class Falling {
     private final Rpg g;
     public Falling(Rpg g) { this.g = g; }
     public void reset(Actor actor) { flights.remove(actor.id); }
-    /** (0.3.3) A fall already under way when this body was handed over (a rider thrown off a falling mount): counted from that height. */
+    /** A fall already under way when this body was handed over (a rider thrown off a falling mount): counted from that height. */
     public void carry(Actor actor, float top) { Flight f = new Flight(); f.top = f.last = top; f.active = true; flights.put(actor.id, f); }
     /** How deep in water (m) a body's feet must be for the water to have taken its fall. */
     public static final float WATER_BREAKS = 0.25f;
@@ -23,13 +23,13 @@ public final class Falling {
     public void afterFrame(Snapshots.Bodies bodies, float dt) {
         for (Actor actor : g.actors()) {
             if (!(actor == g.player || actor instanceof Npc n && n.loaded) || !actor.alive || actor.dummy) { flights.remove(actor.id); continue; }
-            // (0.3.3) in the saddle the mount's fall is the ride's to judge (Riding.unseat): the two go down together
+            // in the saddle the mount's fall is the ride's to judge (Riding.unseat): the two go down together
             if (g.traversal.busy(actor) || actor.riding != 0 || actor == g.player && g.ui != null && g.ui.console.noclip) { reset(actor); continue; }
             Flight f = flights.computeIfAbsent(actor.id, id -> { Flight start = new Flight(); start.top = start.last = actor.y; return start; });
             var mover = bodies.mover(actor.body); var physical = actor.reacting ? bodies.ragdoll(actor.ragdoll) : null;
             float y = physical != null ? Math.min(physical.p[RD_L_ANKLE*3+1], physical.p[RD_R_ANKLE*3+1]) : mover == null ? actor.y : mover.y;
             boolean grounded = physical != null ? physical.grounded != 0 : mover != null && mover.grounded;
-            // (0.3.5, gamefixes: players fell through water and died on its bed) water breaks a fall: a body whose feet
+            // water breaks a fall: a body whose feet
             // are a quarter metre into water has had its fall taken by it, whether it is still sinking or already
             // standing on the bottom - the fall is measured afresh from there
             float bx = physical != null ? physical.p[RD_L_ANKLE*3] : mover == null ? actor.x : mover.x, bz = physical != null ? physical.p[RD_L_ANKLE*3+2] : mover == null ? actor.z : mover.z;

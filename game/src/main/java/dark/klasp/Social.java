@@ -54,18 +54,19 @@ public final class Social {
 
     // ------------------------------------------------------------------ temperament, read from the trait
     public enum Temper { WARM, RESERVED, HOTHEADED, CALM, TIMID, OFFICIAL }
+    /** How someone takes being spoken to: read off their temperament (the sworn answer as the uniform, whatever's under it). */
     public static Temper temper(Npc n) {
-        String t = n.routine == null ? "" : n.routine.trait;
-        return switch (t) {
-            case "cheerful", "talkative", "lonely", "generous", "easygoing", "eager", "romantic", "nosy", "stylish", "smooth" -> Temper.WARM;
-            case "gruff", "proud", "sharp", "restless", "stern" -> Temper.HOTHEADED;
-            case "calm", "patient", "steady", "measured", "practical" -> Temper.CALM;
-            case "nervous", "quiet", "wary" -> Temper.TIMID;
-            case "by-the-book", "dutiful", "watchful", "alert", "firm", "disciplined" -> Temper.OFFICIAL;
-            default -> Temper.RESERVED;
+        if (n.watch() || n.soldier) return Temper.OFFICIAL;
+        return switch (dark.social.Temperament.of(n)) {
+            case MEDIATOR, CURIOUS, PROTECTIVE, ASSERTIVE -> Temper.WARM;
+            case VOLATILE, DEFIANT, UNYIELDING -> Temper.HOTHEADED;
+            case COMPOSED, STEADY, PATIENT, PRAGMATIC -> Temper.CALM;
+            case ANXIOUS, TIMID, CAUTIOUS, AVOIDANT -> Temper.TIMID;
+            case DUTIFUL, RESOLUTE -> Temper.OFFICIAL;
+            case RESERVED, GUARDED -> Temper.RESERVED;
         };
     }
-    static boolean police(Npc n) { return n.role == Npc.Role.GUARD || n.role == Npc.Role.LAWMAN; }
+    static boolean police(Npc n) { return n.role == Npc.Role.GUARD || n.role == Npc.Role.OFFICER; }
     private boolean armedVisibly() { return city.loadout.drawn() != null && !g.player.sheathed; }
     /** Busy with something that will not wait: a fight, fleeing, a pursuit, a call. */
     private boolean busy(Npc n) {
@@ -77,15 +78,16 @@ public final class Social {
         // someone in an event (a mugger mid-demand, a resident handing over their cash) answers through the event
         var ev = city.events.actions(n);
         if (ev != null) return new ArrayList<>(ev);
+        if (conv != null && conv.npc == n.id) return replies();
         List<Klasp.Action> l = new ArrayList<>();
         History h = history.get(n.id);
         boolean cool = h == null || g.time - h.lastAt >= COOLDOWN;
-        String wait = cool ? null : "Give them a moment.";
+        String wait = cool ? null : "Wait";
         // positive: Defuse a heated exchange; Greet a stranger; Talk once they are engaged
         if (heated(n)) l.add(new Klasp.Action(Klasp.Slot.POSITIVE, "defuse", "Defuse", cool, wait));
         else if (!engaged(n)) l.add(new Klasp.Action(Klasp.Slot.POSITIVE, "greet", "Greet", cool, wait));
         else {
-            String why = busy(n) ? n.name + " can't stop to talk now." : null;
+            String why = busy(n) ? "Busy" : null;
             l.add(new Klasp.Action(Klasp.Slot.POSITIVE, "talk", "Talk", why == null, why));
         }
         // negative: Antagonize, then Provoke while it is still hot; engaged and warm, it is still a choice
@@ -107,10 +109,11 @@ public final class Social {
             case "cook" -> new Klasp.Action(Klasp.Slot.SPECIAL, "order", "Order", true, null);
             case "manager", "employee" -> new Klasp.Action(Klasp.Slot.SPECIAL, "shop", "Shop", true, null);
             case "gunClerk" -> new Klasp.Action(Klasp.Slot.SPECIAL, "guns", "Shop", true, null);
+            case "jeweler" -> new Klasp.Action(Klasp.Slot.SPECIAL, "jewels", "Shop", true, null);
             case "stylist" -> new Klasp.Action(Klasp.Slot.SPECIAL, "clothes", "Shop", true, null);
             case "medic" -> {
-                String why = hurt() ? city.stores.get("clinic") != null && city.stores.get("clinic").stock("trauma_kit") > 0 ? null : "The clinic is out of trauma kits." : "You don't need treatment.";
-                yield new Klasp.Action(Klasp.Slot.SPECIAL, "treat", "Request Treatment", why == null, why);
+                String why = hurt() ? city.stores.get("clinic") != null && city.stores.get("clinic").stock("trauma_kit") > 0 ? null : "No trauma kits" : "Not hurt";
+                yield new Klasp.Action(Klasp.Slot.SPECIAL, "treat", "Treat me", why == null, why);
             }
             default -> null;
         };
@@ -126,27 +129,96 @@ public final class Social {
         List<Klasp.Action> l = new ArrayList<>();
         if (police(n)) { l.add(new Klasp.Action(Klasp.Slot.NEGATIVE, "threaten", "Threaten", true, null)); return l; }
         l.add(new Klasp.Action(Klasp.Slot.NEGATIVE, "threaten", "Threaten", true, null));
-        l.add(new Klasp.Action(Klasp.Slot.POSITIVE, "lower", "Lower weapon", true, null));
+        l.add(new Klasp.Action(Klasp.Slot.POSITIVE, "dismiss", "Dismiss", true, null));
         // (dark.events.Holdup) a hold-up: their cash, or they run, or they fight - by who they are
         String why = city.events.holdup.why(n);
-        if (city.events.of(n) == null || why != null) l.add(new Klasp.Action(Klasp.Slot.SPECIAL, "rob", "Rob", why == null, why));
+        if (city.events.of(n) == null || why != null) l.add(new Klasp.Action(Klasp.Slot.SPECIAL, "rob", city.services.minding(n) != null ? "Rob till" : "Rob", why == null, why));
         return l;
     }
 
     // ------------------------------------------------------------------ carrying an intent out
-    void perform(Npc n, String id, long req) {
+    // ------------------------------------------------------------------ a conversation, spoken in the world
+    /**
+     * What used to be the old RPG box that froze you mid-street: the resident says their line out loud and the replies sit
+     * on the prompt keys, three at a time, with More when there are more. Walk off or look away and it's over.
+     */
+    private rpg.ui.Dialog conv;
+    private int convPage;
+    /** Who the player is talking with now, if anyone. */
+    public Npc talkingTo() { return conv != null && g.actor(conv.npc) instanceof Npc n && n.alive ? n : null; }
+    /** The conversation running now, if any (the prompt and the checks read it). */
+    public rpg.ui.Dialog conversation() { return conv; }
+    /** Takes a resident's dialogue onto the prompt instead of a box. False: not one for the prompt (a menu, a shop board). */
+    public boolean converse(rpg.ui.Dialog d) {
+        if (d == null || d.npc == 0 || d.pauseMenu || d.market != null || d.employment != null || d.offer != null) return false;
+        if (!(g.actor(d.npc) instanceof Npc n) || !n.alive) return false;
+        conv = d.choices.isEmpty() ? null : d; convPage = 0;
+        if (d.text != null && !d.text.isBlank()) { n.speech = null; g.ai.say(n, d.text); }
+        if (conv == null && d.dismissed != null) d.dismissed.run();
+        return true;
+    }
+    /** A reply picked by its place in the whole list (the number keys, the checks). */
+    public void choose(int k) { if (conv != null && g.actor(conv.npc) instanceof Npc n && k >= 0 && k < conv.choices.size()) reply(n, "reply:" + k); }
+    /** Ends it, the way the box's close did. */
+    public void hangUp() { var d = conv; conv = null; if (d != null && d.dismissed != null) d.dismissed.run(); }
+    static final int PER_PAGE = 3;
+    private static final Klasp.Slot[] REPLY_KEYS = {Klasp.Slot.POSITIVE, Klasp.Slot.SPECIAL, Klasp.Slot.NEGATIVE};
+    private List<Klasp.Action> replies() {
+        List<Klasp.Action> l = new ArrayList<>();
+        int total = conv.choices.size();
+        boolean paged = total > PER_PAGE;
+        int per = paged ? PER_PAGE - 1 : PER_PAGE, pages = (total + per - 1) / per;
+        if (convPage >= pages) convPage = 0;
+        for (int i = 0; i < per && convPage * per + i < total; i++)
+            l.add(new Klasp.Action(REPLY_KEYS[i], "reply:" + (convPage * per + i), conv.choices.get(convPage * per + i).label(), true, null));
+        if (paged) l.add(new Klasp.Action(REPLY_KEYS[PER_PAGE - 1], "reply:more", "More", true, null));
+        return l;
+    }
+    /** The conversation's keeping: it ends when the player walks off, looks elsewhere, or the resident can't go on. */
+    public void keepConversation(Npc locked) {
+        if (conv == null) return;
+        // (someone who came up to the player to talk needs no lock: looking at somebody else does end it)
+        if (!(g.actor(conv.npc) instanceof Npc n) || !n.alive || locked != null && locked != n || n.distTo(g.player) > 6 || g.law.inCustody(g.player)) hangUp();
+    }
+    private void reply(Npc n, String id) {
+        var d = conv;
+        if (id.equals("reply:more")) { convPage++; return; }
+        int k = Integer.parseInt(id.substring(6));
+        if (k >= d.choices.size()) return;
+        var choice = d.choices.get(k);
+        conv = null;
+        if (!d.stands(g)) { converse(g.dialogue.talk(n)); return; }
+        choice.action().run();
+        // a reply that didn't end it and didn't lead anywhere new goes back to the top, as the box did
+        if (conv == null && !choice.closes() && !d.event && n.alive && n.distTo(g.player) < 4 && g.ui != null && g.ui.dialog == null) converse(g.dialogue.talk(n));
+        else if (conv == null && choice.closes() && d.dismissed != null) d.dismissed.run();
+    }
+
+    public void perform(Npc n, String id, long req) {
+        if (id.startsWith("reply:") && conv != null && conv.npc == n.id) { reply(n, id); outcome(n, "reply", id); return; }
         // an event the resident is part of takes what is done to them first (a refusal, a hand-over, a gun turned on a mugger)
         if (city.events.perform(n, id)) { outcome(n, id, "answered by the event"); return; }
         if (id.equals("rob")) { var r = city.events.holdup.rob(n); outcome(n, "rob", r.answer.name().toLowerCase()); return; }
         History h = of(n);
-        if (!id.equals("talk") && !id.equals("lower") && g.time - h.lastAt < COOLDOWN) return;
+        if (!id.equals("talk") && !id.equals("lower") && !id.equals("dismiss") && g.time - h.lastAt < COOLDOWN) return;
         h.lastAt = g.time;
+        // your own face goes with what you're saying to them
+        var mine = switch (id) {
+            case "greet" -> rpg.render.Faces.Mood.WARM;
+            case "compliment" -> rpg.render.Faces.Mood.HAPPY;
+            case "antagonize" -> rpg.render.Faces.Mood.SMUG;
+            case "provoke" -> rpg.render.Faces.Mood.ANGRY;
+            case "threaten" -> rpg.render.Faces.Mood.FURIOUS;
+            case "defuse" -> rpg.render.Faces.Mood.EMBARRASSED;
+            default -> null;
+        };
+        if (mine != null) rpg.render.Faces.react(g, g.player, mine, 2.2);
         switch (id) {
             case "greet" -> greet(n, h);
             case "talk" -> {
                 Result r = g.interact.request(g.player, n, "talk", req);
                 if (r != null && !r.rejected()) outcome(n, "talk", "opened the conversation");
-                else { outcome(n, "talk", "refused (" + (r == null ? "?" : r.reason()) + ")"); if (r != null && r.reason() != null) city.notices.critical(r.reason()); }
+                else { outcome(n, "talk", "refused (" + (r == null ? "?" : r.reason()) + ")"); if (r != null && r.reason() != null) city.notices.refuse(r.reason()); }
             }
             case "antagonize" -> antagonize(n, h, false);
             case "provoke" -> antagonize(n, h, true);
@@ -154,12 +226,14 @@ public final class Social {
             case "order" -> city.services.openStore("diner");
             case "shop" -> city.services.openStore("store");
             case "guns" -> city.services.openGunCounter();
+            case "jewels" -> city.services.jewelry();
             case "clothes" -> city.services.openClothes();
             case "treat" -> treat(n);
             case "surrender" -> { g.ai.say(n, "Hands where I can see them. You're coming with me."); outcome(n, "surrender", "arrested on surrender"); city.arrests.player(n, true); }
             case "pickpocket" -> g.interact.request(g.player, n, "pickpocket-direct", req);
             case "threaten" -> threaten(n, h);
             case "lower" -> { city.loadout.holsterHand(); outcome(n, "lower", "weapon put away"); }
+            case "dismiss" -> { city.loadout.holsterHand(); city.events.holdup.dismiss(n); outcome(n, "dismiss", "let go"); }
             default -> { }
         }
         g.state.commit("KlaspIntent", g.player.id, n.id, DevCity.CITY, 0, id + ": " + last);
@@ -242,7 +316,11 @@ public final class Social {
         Temper t = temper(n);
         boolean again = g.time - h.greetedAt < ENGAGED;
         h.greetedAt = g.time;
+        city.life.space.said(n, -.05f, 0);
         if (armedVisibly()) { say(n, family(n) ? FamilyLine.ARMED.get(n,h) : pick(n, "Put that thing away first.", "Not while you're holding that.", "I'm not talking to you like this.")); h.mood -= 0.1f; outcome(n, "greet", "declined (armed)"); return; }
+        // whatever's staring them both in the face comes before hello
+        var now = Moment.of(g, city, n);
+        if (now != null && now.ends()) { if (!busy(n)) face(n); say(n, pick(n, now.lines())); rpg.render.Faces.react(g, n, now.face(n), 3.5); outcome(n, "greet", "moment: " + now.what()); return; }
         if (busy(n)) { say(n, family(n) ? FamilyLine.BUSY.get(n,h) : pick(n, "Not now!", "Can't talk!", "Later.")); outcome(n, "greet", "ignored (busy)"); return; }
         face(n);
         if (family(n) && city.enforcement.stars() > 0 && knowsCrime(n)) {
@@ -284,6 +362,7 @@ public final class Social {
         };
         if (family(n)) line = FamilyLine.HELLO.get(n,h);
         else if(!police(n)) line=hello(n,h,line);
+        if (now != null) line = pick(n, now.lines());
         gesture(n,t==Temper.WARM || regard>=.45f ? Npc.Reply.WAVE : Npc.Reply.NOD);
         say(n, line);
         float d = t == Temper.WARM ? 0.04f : t == Temper.HOTHEADED || t == Temper.TIMID ? 0.015f : 0.025f;
@@ -291,7 +370,8 @@ public final class Social {
         h.mood = Math.min(1, h.mood + 0.15f);
         h.introduced = true;
         n.knowsPlayer = true;
-        outcome(n, "greet", "engaged");
+        if (now != null) rpg.render.Faces.react(g, n, now.face(n), 3.5);
+        outcome(n, "greet", now == null ? "engaged" : "engaged, moment: " + now.what());
     }
 
     private String hello(Npc n,History h,String fallback) {
@@ -327,14 +407,20 @@ public final class Social {
         if(n.fightTarget!=0 || n.reacting || n.duty!=null || n.carryBody!=0 || n.restraint!=0) return;
         n.reply=reply;
         n.replyAt=g.time;
-        var expression=switch(reply) {
-            case WAVE -> rpg.render.Faces.Mood.HAPPY;
-            case NOD -> rpg.render.Faces.Mood.WARM;
+        rpg.render.Faces.react(g,n,face(reply),1.45);
+    }
+    /** The face that goes with a gesture. */
+    public static rpg.render.Faces.Mood face(Npc.Reply reply) {
+        return switch(reply) {
+            case LAUGH -> rpg.render.Faces.Mood.LAUGHING;
+            case WAVE, CLAP -> rpg.render.Faces.Mood.HAPPY;
+            case NOD, POINT -> rpg.render.Faces.Mood.WARM;
+            case WHISPER -> rpg.render.Faces.Mood.SMUG;
             case SHAKE -> rpg.render.Faces.Mood.DISGUSTED;
-            case STOP -> rpg.render.Faces.Mood.ANGRY;
-            case SHRUG -> rpg.render.Faces.Mood.SURPRISED;
+            case ARGUE -> rpg.render.Faces.Mood.ANGRY;
+            case STOP -> rpg.render.Faces.Mood.DETERMINED;
+            case SHRUG -> rpg.render.Faces.Mood.THINKING;
         };
-        rpg.render.Faces.react(g,n,expression,1.45);
     }
 
     private void antagonize(Npc n, History h, boolean provoke) {
@@ -348,6 +434,7 @@ public final class Social {
             h.recentProvokes=0; h.antagonizes++; h.antagonizedAt=g.time;
         }
         h.mood = Math.max(-1, h.mood - (provoke ? 0.35f : 0.2f));
+        city.life.space.said(n, .15f, .10f);
         city.relations.nudge(n.id, city.me, provoke ? -0.12f : -0.06f, provoke ? "provoked" : "antagonized");
         if (police(n)) {
             // the law does not rise to it: a warning, then (provoked, in public) disorderly conduct
@@ -388,11 +475,12 @@ public final class Social {
                 say(n, pick(n, "I-I don't want any trouble!", "Leave me alone!", "Please, just go away."));
                 // they leave: away from the player for a while, and they may report a menace
                 g.ai.scare(n, g.player);
-                if (provoke) { g.law.crime(g.player, "DISORDERLY", n.id, 0, null, g.state.newRequestId()); outcome(n, "provoke", "fled and reported"); }
+                if (provoke && !g.city.roles.tight(n.id)) { g.law.crime(g.player, "DISORDERLY", n.id, 0, null, g.state.newRequestId()); outcome(n, "provoke", "fled and reported"); }
                 else outcome(n, "antagonize", "left");
             }
             case CALM -> {
                 if (!provoke || h.recentProvokes < 2) { say(n, family(n) ? FamilyLine.CALM.get(n,h) : pick(n, "Let's not do this.", "I'm not going to rise to that.", "Have a good day.", "Okay. I'll be going.")); outcome(n, provoke ? "provoke" : "antagonize", "defused"); }
+                else if (g.city.roles.tight(n.id)) { say(n, "I'm done talking."); outcome(n, "provoke", "walked off"); g.ai.scare(n, g.player); }
                 else { say(n, pick(n, "That's it - I'm calling someone.", "Enough. The police can deal with you.")); g.law.crime(g.player, "DISORDERLY", n.id, 0, null, g.state.newRequestId()); outcome(n, "provoke", "reported"); }
             }
             case HOTHEADED -> {
@@ -451,6 +539,7 @@ public final class Social {
         boolean takes = !fighting || n.cs.lastHurt < g.time - 6 && (t == Temper.CALM || t == Temper.WARM || h.mood > -0.8f);
         if (!takes) { say(n, pick(n, "Too late for sorry!", "Save it!")); outcome(n, "defuse", "refused"); return; }
         h.defusedAt=g.time;
+        city.life.space.said(n, -.15f, 0);
         h.recentProvokes=0;
         gesture(n,Npc.Reply.NOD);
         if (fighting) { n.fightTarget = 0; n.cs.cancel(); g.ai.calm(n); }

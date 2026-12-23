@@ -240,7 +240,7 @@ public final class Skin {
     }
 
     /**
-     * (DarkProject) The accessories and tattoos ('s minimal overlay): dark glasses over the eyes, a gold chain at the
+     * The accessories and tattoos ('s minimal overlay): dark glasses over the eyes, a gold chain at the
      * collar, a cap over the crown with a brim at the front, and each tattoo on the bare skin of an arm (a sleeve covers it,
      * as cloth would).
      */
@@ -356,7 +356,7 @@ public final class Skin {
     }
 
     /**
-     * (DarkProject) What is worn over the top, on the body's outer shell: a tailored pinstripe suit jacket
+     * What is worn over the top, on the body's outer shell: a tailored pinstripe suit jacket
      * (lapels open on the shirt beneath, buttoned at the waist, sleeves to the wrist) or a ballistic vest (a plate carrier:
      * no sleeves, shoulder straps, webbing and pouches, the team's lettering front and back).
      */
@@ -458,7 +458,7 @@ public final class Skin {
     }
 
     /**
-     * (DarkProject) The base body where a clothing slot is empty: bare skin, and the non-removable underwear (plain
+     * The base body where a clothing slot is empty: bare skin, and the non-removable underwear (plain
      * briefs; a band across the chest for a female body). Painted over the garment the record's indices would otherwise
      * show, and the loose outer layers of that slot cleared, so nothing stale is left on the figure.
      */
@@ -911,6 +911,13 @@ public final class Skin {
                         set(p,FRONT,cx+i,11+j,i*i+j*j<=5 ? 0xFFFFB232 : ivory);
             }
             case 30 -> plaid(p, h, top);
+            case 31 -> {
+                // slept in. Washed out at the shoulders, something down the front, hem coming apart
+                sides(p, 0, 5, mix(top, 0xFFE9E2D0, .3f), .03f);
+                blot(p, FRONT, cx+2, 9, 3, shade(top,.74f)); blot(p, FRONT, cx-4, 16, 2, mix(top,0xFF7A5A34,.45f)); blot(p, BACK, cx-1, 12, 3, shade(top,.8f));
+                for (int f = RIGHT; f <= BACK; f++) for (int i = 0; i < faceW(p,f); i++) if ((i*7+f*3)%5 < 2) set(p, f, i, h-1, shade(top,.62f));
+                rect(p, FRONT, cx+3, 17, cx+6, 18, skin); set(p, FRONT, cx+4, 18, skin); set(p, FRONT, cx+2, 17, shade(top,.6f));
+            }
         }
         // loose garments stand off the body: their cloth is the outer layer too (armor is painted over it)
         if (t.loose() > 0 && t.layer() != Outfit.LAYER_UNDERSHIRT) {
@@ -919,6 +926,14 @@ public final class Skin {
             if (t.neck() != Outfit.NECK_ONE_SHOULDER) cap(o, TOP, top, 0.04f);
             rect(o, TOP, cx - 3, faceH(o, TOP) / 2 - 2, cx + 3, faceH(o, TOP), 0);
             rect(o, FRONT, cx - 3, 0, cx + 3, 4, 0);
+        }
+    }
+
+    /** A stain: dark round the edge, like they dry. */
+    private void blot(Part p,int f,int x,int y,int r,int color) {
+        for(int j=-r;j<=r;j++) for(int i=-r;i<=r;i++) {
+            int d=i*i+j*j;
+            if(d<=r*r-((i*3+j*5)&1) && x+i>=0 && x+i<faceW(p,f)) set(p,f,x+i,y+j,d>=(r-1)*(r-1)?shade(color,.9f):mix(color,get(p,f,x+i,y+j),.4f));
         }
     }
 
@@ -1062,6 +1077,10 @@ public final class Skin {
                 set(p,outside,3,6,0xFF53422A);
             }
             case 28 -> sides(p,16,19,shade(cloth,.75f),.02f);
+            case 29 -> {
+                rect(p,outside,3,0,4,11,mix(cloth,0xFFF2EFE6,.6f));
+                blot(p,FRONT,right?2:5,6,2,mix(cloth,0xFF6B5638,.5f));
+            }
         }
         // loose legs stand off the body
         if (l.loose() > 0 && clothEnd > 0 && Outfit.skirtLength(l) == 0) {
@@ -1086,6 +1105,7 @@ public final class Skin {
                 }
                 case 23 -> { sides(p,22,24,0xFFDBB681,.02f); rect(p,outside,1,20,6,22,0xFF222430); }
                 case 24 -> { sides(p,23,24,0xFFF4EBDD,.01f); rect(p,FRONT,0,22,legsW,23,0xFFF4EBDD); }
+                case 25 -> { sides(p,22,23,0xFF5F86B8,.04f); rect(p,outside,1,20,6,22,0xFFD98BA6); rect(p,BACK,1,20,legsW-1,22,0xFFD98BA6); rect(p,FRONT,1,21,3,23,shade(shoe,.66f)); sides(p,23,24,0xFFB9B09C,.05f); }
             }
             cap(p, BOTTOM, shade(shoe, 0.5f), 0.04f);
             switch (sh.style()) {
@@ -1128,6 +1148,7 @@ public final class Skin {
                 }
                 case 23 -> { sides(p,22,24,0xFFDBB681,.02f); rect(p,outside,1,20,6,22,0xFF222430); }
                 case 24 -> { sides(p,23,24,0xFFF4EBDD,.01f); rect(p,FRONT,0,22,legsW,23,0xFFF4EBDD); }
+                case 25 -> { sides(p,22,23,0xFF5F86B8,.04f); rect(p,outside,1,20,6,22,0xFFD98BA6); rect(p,BACK,1,20,legsW-1,22,0xFFD98BA6); rect(p,FRONT,1,21,3,23,shade(shoe,.66f)); sides(p,23,24,0xFFB9B09C,.05f); }
             }
             cap(p, BOTTOM, shade(shoe, 0.45f), 0.04f);
         }
@@ -1135,7 +1156,7 @@ public final class Skin {
 
     // ------------------------------------------------------------------ armor: the outer layer
     private void armor(Armor a) {
-        // (0.4.5, gamefixes: the clothing update) the outfits' pieces are cloth and leather of their own cut, painted by
+        // the outfits' pieces are cloth and leather of their own cut, painted by
         // their look; the rest is armour as before
         if (a.body() != null && a.body().wear != null) garmentTop(a.body());
         if (a.cape() != null && a.cape().wear != null && "overcoat".equals(Garments.shape(a.cape()))) overcoat(a.cape(), a.body());
@@ -1148,7 +1169,7 @@ public final class Skin {
         if (a.body() != null) {
             int c = 0xFF000000 | a.body().color;
             plate(Part.JACKET, 0, 24, c, a.body().tier);
-            // (0.2.1, gamefixes: armour showed the clothes through it) the sleeve runs on past the elbow as a vambrace to
+            // the sleeve runs on past the elbow as a vambrace to
             // the wrist, so no band of the shirt's sleeve shows between it and a glove; the couter at the elbow darker
             for (Part sl : new Part[]{Part.R_SLEEVE, Part.L_SLEEVE}) {
                 plate(sl, 0, 17, c, a.body().tier);
@@ -1189,7 +1210,7 @@ public final class Skin {
                 for (int f = RIGHT; f <= BACK; f++) for (int i = 1; i < faceW(Part.HAT, f); i += 4) set(Part.HAT, f, i, 2, shade(c, 1.35f));   // rivets
                 sides(Part.HAT, 4, 5, shade(c, 0.72f), 0.02f);
                 rect(Part.HAT, FRONT, 2, 4, 14, 5, shade(c, 0.72f));
-                helmFace(a.head().tier, c);                                     // (0.4.5) its tier's own face
+                helmFace(a.head().tier, c);                                     // its tier's own face
             } else {
                 sides(Part.HAT, rows - 1, rows, shade(c, 0.75f), 0.02f);
             }
@@ -1272,7 +1293,7 @@ public final class Skin {
     }
 
     /**
-     * (0.5.2, gamefixes: the regalia) A top's woven pattern over its body and sleeves (brocade, sunbursts, skulls and
+     * A top's woven pattern over its body and sleeves (brocade, sunbursts, skulls and
      * hourglasses), its emblem on the breast and the back (a rampant griffin, an eclipsed sun), gold buttons down its
      * front, clasps at its collar, and a dark stitched border round a tabard's square-cut edges.
      */
@@ -1383,7 +1404,7 @@ public final class Skin {
                 }
             }
         }
-        // (0.5.2) skeletal embroidery down the legs (the Sepulchral Chausses) and ivory beads round the ankle cuffs
+        // skeletal embroidery down the legs (the Sepulchral Chausses) and ivory beads round the ankle cuffs
         int legPat = Garments.color(d, "patternColor", -1);
         if (legPat >= 0) for (Part p : new Part[]{Part.R_PANTS, Part.L_PANTS}) for (int f = RIGHT; f <= BACK; f++) {
             int fw = faceW(p, f);
@@ -1411,7 +1432,7 @@ public final class Skin {
             if (laces >= 0) for (int j = top + 2; j < 21; j += 2) { set(p, FRONT, w / 2 - 1, j, 0xFF000000 | laces); set(p, FRONT, w / 2, j + 1, 0xFF000000 | laces); }
             int toe = Garments.color(d, "toe", -1);
             if (toe >= 0) rect(p, FRONT, 0, 20, w, 23, shade(0xFF000000 | toe, 1.05f));
-            // (0.5.2) slippers: white ermine round the top, a black tail-tip here and there; gold thread over the toes
+            // slippers: white ermine round the top, a black tail-tip here and there; gold thread over the toes
             if (Garments.color(d, "spots", -1) >= 0) for (int f = RIGHT; f <= BACK; f++) for (int i = 0; i < faceW(p, f); i++) {
                 set(p, f, i, top, (i * 5 + f * 3) % 7 == 0 ? 0xFF000000 | Garments.color(d, "spots", 0x18161A) : trim);
                 set(p, f, i, top - 1, trim);
@@ -1423,7 +1444,7 @@ public final class Skin {
 
     private void garmentHands(ItemDef d) {
         int c = 0xFF000000 | d.color, trim = 0xFF000000 | Garments.color(d, "trim", Skin.shade(d.color, 0.8f) & 0xFFFFFF);
-        // (0.5.2) the Golden Falcon Cuff: a broad gold band at the right wrist, engraved with feathers, the falcon's sapphire eyes at its clasp; the hand bare
+        // the Golden Falcon Cuff: a broad gold band at the right wrist, engraved with feathers, the falcon's sapphire eyes at its clasp; the hand bare
         if ("cuff".equals(Garments.shape(d))) {
             Part p = Part.R_SLEEVE;
             for (int f = RIGHT; f <= BACK; f++) for (int j = 18; j < 22; j++) for (int i = 0; i < faceW(p, f); i++) set(p, f, i, j, (i + j) % 3 == 0 ? shade(c, 0.78f) : j == 18 ? shade(c, 1.25f) : c);
@@ -1452,7 +1473,7 @@ public final class Skin {
                 for (int j = 3; j < h; j++) { set(Part.HAT, FRONT, 2, j, lining); set(Part.HAT, FRONT, w - 3, j, lining); }
                 for (int i = 2; i < w - 2; i++) set(Part.HAT, FRONT, i, 3, trim);
                 for (int j = 0; j < h; j += 3) { set(Part.HAT, BACK, w / 2, j, shade(c, 0.8f)); }   // the back seam
-                // (0.5.0) a skillhood: gold piping inside the trimmed edge, and a badge of the trim on the brow
+                // a skillhood: gold piping inside the trimmed edge, and a badge of the trim on the brow
                 int piping = Garments.color(d, "piping", -1);
                 if (piping >= 0) {
                     int gold = 0xFF000000 | piping;
@@ -1510,7 +1531,7 @@ public final class Skin {
         }
     }
 
-    /** (0.4.5) A metal helm's face by its tier's design: open, a nasal, a mail coif, a Corinthian T, slits, a grill, a sallet, a skull. */
+    /** A metal helm's face by its tier's design: open, a nasal, a mail coif, a Corinthian T, slits, a grill, a sallet, a skull. */
     private void helmFace(Tier tier, int c) {
         ArmourDesign ad = ArmourDesign.of(tier);
         int h = faceH(Part.HAT, FRONT);

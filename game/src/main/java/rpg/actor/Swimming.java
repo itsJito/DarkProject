@@ -401,7 +401,7 @@ public final class Swimming {
         if (g.time >= a.drownAt) {
             a.drownAt = g.time + 1;
             g.combat.environmentalDamage(a, 1, "drowning");
-            if (a == g.player && a.alive) g.chat.add("You are drowning!", rpg.Chat.Kind.WARN);
+            if (a == g.player && a.alive) g.city.notices.critical("Drowning: get to air");
         }
     }
 

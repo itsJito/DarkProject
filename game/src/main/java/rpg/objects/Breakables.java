@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * (0.3.8, gamefixes) The breakable wooden things in the world (see {@link Breakable}): their rigid bodies, the blows
+ * The breakable wooden things in the world (see {@link Breakable}): their rigid bodies, the blows
  * they take - from blades, clubs and fists (CombatSystem's swing), arrows, bolts, bullets and thrown things (its
  * projectiles), and from hitting the ground or being hit by another body hard (Impulsis' impacts) - and the pieces they
  * come apart into. All of it is the world's: a broken crate stays broken, its boards lie where they fell for a while,
@@ -351,7 +351,7 @@ public final class Breakables {
         if (p.gpuMetal != 0) { freed.add(p.gpuMetal); p.gpuMetal = 0; }
     }
 
-    /** (0.4.6) Every crate, barrel and sign whole again where it was first set down, and the splinters gone. Returns how many. */
+    /** Every crate, barrel and sign whole again where it was first set down, and the splinters gone. Returns how many. */
     public int restoreAll() {
         int n = 0;
         for (Breakable b : all) {

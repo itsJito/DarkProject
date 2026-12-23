@@ -1405,6 +1405,7 @@ enum {
     ASTRATTO_RCMD_PRECIP = 22,        /* astratto_rcmd_precip + count * astratto_precip_layer: this frame's precipitation (API 2.13) */
     ASTRATTO_RCMD_PORTRAIT = 17,      /* astratto_rcmd_portrait + count * astratto_portrait_part; ordered among UI quads */
     ASTRATTO_RCMD_UI_TARGET = 23,     /* astratto_rcmd_ui_target: UI quads after it draw into a 2D texture until it is ended (API 2.14) */
+    ASTRATTO_RCMD_SURFACES = 26,      /* astratto_rcmd_surfaces + count mesh IDs, only for the current frame */
     ASTRATTO_RCMD_OCEAN = 25,         /* astratto_rcmd_ocean: the open sea's wind, waves, shore and the hulls on it this frame (API 2.16) */
     ASTRATTO_RCMD_SKY = 24            /* astratto_rcmd_sky: the caller's sky look (zenith, horizon, sun tint, cloud light and shade), kept until sent again (API 2.15) */
 
@@ -1426,14 +1427,16 @@ typedef struct astratto_rcmd_env {
     float fog_origin[3], bloom;          /* fog_origin[0] NaN = the camera */
     float edge[4], edge_band, edge_pad;  /* 0.4.7: the world's edge {x0, z0, x1, z1}; the fog bank closes over the last edge_band metres to it and over the sky past it (0 = off) */
 } astratto_rcmd_env;
-enum { ASTRATTO_LIGHT_SHADOW = 1, ASTRATTO_LIGHT_SPOT = 2, ASTRATTO_LIGHT_STATIC = 4 };
+enum { ASTRATTO_LIGHT_SHADOW = 1, ASTRATTO_LIGHT_SPOT = 2, ASTRATTO_LIGHT_STATIC = 4,
+       ASTRATTO_LIGHT_CONTACT = 8 }; /* short screen-space shadows from opaque surfaces */
 typedef struct astratto_rcmd_light {
     astratto_record head;
     float x, y, z, radius, r, g, b;
     uint32_t flags;
     float dx, dy, dz, cos_outer;
 } astratto_rcmd_light;
-enum { ASTRATTO_MODEL_SHADOW_ONLY = 1, ASTRATTO_MODEL_NO_SHADOW = 2, ASTRATTO_MODEL_FORWARD = 4, ASTRATTO_MODEL_ADDITIVE = 8, ASTRATTO_MODEL_VIEWMODEL = 16, ASTRATTO_MODEL_FOLIAGE = 32, ASTRATTO_MODEL_DISSOLVE = 64 };
+enum { ASTRATTO_MODEL_SHADOW_ONLY = 1, ASTRATTO_MODEL_NO_SHADOW = 2, ASTRATTO_MODEL_FORWARD = 4, ASTRATTO_MODEL_ADDITIVE = 8, ASTRATTO_MODEL_VIEWMODEL = 16, ASTRATTO_MODEL_FOLIAGE = 32, ASTRATTO_MODEL_DISSOLVE = 64,
+       ASTRATTO_MODEL_TEXTILE = 128 }; /* opaque cloth, local weave in metres */
 typedef struct astratto_rcmd_model {
     astratto_record head;
     uint32_t mesh, flags;               /* ASTRATTO_MODEL_* */
@@ -1530,6 +1533,23 @@ enum { ASTRATTO_LAYER_FOLIAGE = 1, ASTRATTO_LAYER_PROP = 2, ASTRATTO_LAYER_DECAL
 enum { ASTRATTO_INSTANCES_SHADOW = 1u << 0 };   /* these instances throw shadows (the first two cascades) */
 /* A layer mesh of a kind (ASTRATTO_LAYER_*): vertex_count vertices of 10 floats, copied. Released as ASTRATTO_RES_MESH. */
 ASTRATTO_API int32_t astratto_render_layer_mesh(astratto_renderer* renderer, uint32_t kind, const float* vertices, uint32_t vertex_count, uint32_t* out);
+
+/* Indexed static scene geometry. The ten floats are position XYZ in world metres, normal XYZ and four material values.
+   Terrain reads the world fields. Rock uses sRGB tint and occlusion. Water uses flow XZ, edge weight and depth.
+   A textured mesh uses UV, roughness and occlusion. The renderer copies both arrays. Release as ASTRATTO_RES_MESH. */
+enum { ASTRATTO_SURFACE_TERRAIN = 0, ASTRATTO_SURFACE_ROCK = 1, ASTRATTO_SURFACE_WATER = 2, ASTRATTO_SURFACE_UV = 3 };
+typedef struct astratto_surface_desc {
+    uint32_t struct_size, kind, vertex_count, index_count;
+    const float* vertices;
+    const uint32_t* indices;
+} astratto_surface_desc;
+ASTRATTO_API int32_t astratto_render_surface(astratto_renderer* renderer, const astratto_surface_desc* desc, uint32_t* out);
+typedef struct astratto_rcmd_surfaces {
+    astratto_record head;
+    uint32_t tint, material, shore, detail;   /* TEX_2D. Shore RG = unsigned big endian (metres offshore * 64 + 32768) */
+    float field[4];                           /* texel edge origin XZ, inverse extent XZ */
+    uint32_t count, flags;
+} astratto_rcmd_surfaces;
 /* The instances a FOLIAGE or PROP mesh is drawn with from now until they are set again (copied; count 0 = none). */
 ASTRATTO_API int32_t astratto_render_instances(astratto_renderer* renderer, uint32_t mesh, const float* data, uint32_t count, uint32_t flags);
 

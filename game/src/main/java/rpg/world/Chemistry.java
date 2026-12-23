@@ -26,9 +26,9 @@ public final class Chemistry {
     private final Map<Long,Double> smothered=new HashMap<>();
     private final Set<Long> objectReceivers=new HashSet<>();
     /**
-     * (0.3.9) The bit that marks a sensor as a thing's, not a body's: the furniture, doors, stations, chests and dropped
+     * The bit that marks a sensor as a thing's, not a body's: the furniture, doors, stations, chests and dropped
      * items share the engine's sensor numbers with the people, and several fixtures have the same number as someone (a
-     * bed and the villager Eda were both 505 - fire on the one burned, and was credited to, the other). Plants carry a
+     * bed and the resident Eda were both 505 - fire on the one burned, and was credited to, the other). Plants carry a
      * bit of their own (Foliage).
      */
     public static final long OBJECT_SENSOR = 1L << 50;
@@ -36,7 +36,7 @@ public final class Chemistry {
     public int objectState(long id) { return states.getOrDefault(id | OBJECT_SENSOR, 0); }
     public List<Snapshots.Chemical> active = List.of();
     private double next;
-    /** (0.3.9) Snapshots still to be passed over after a load (they predate the engine's reset). */
+    /** Snapshots still to be passed over after a load (they predate the engine's reset). */
     private int staleSnapshot;
     private record Edit(int x,int y,int z,int original,int block) {}
     private final Map<Long,Edit> edits=new HashMap<>();
@@ -102,7 +102,7 @@ public final class Chemistry {
     }
     /** Blocks gone since the renderer last looked (packed cells): their soot and stains are taken down with them. */
     public final java.util.ArrayDeque<int[]> gone=new java.util.ArrayDeque<>();
-    /** (0.2.1, gamefixes: soot hung on blocks that had broken away) a block emptied: its soot goes, and may be laid again if it is rebuilt. */
+    /** a block emptied: its soot goes, and may be laid again if it is rebuilt. */
     public void cleared(int x,int y,int z) {
         soot.removeIf(st->(int)Math.floor(st.x()-st.nx()*0.6f)==x && (int)Math.floor(st.y()-st.ny()*0.6f)==y && (int)Math.floor(st.z()-st.nz()*0.6f)==z);
         long base=cell(x,y,z)*8;
@@ -127,7 +127,7 @@ public final class Chemistry {
     }
     public void splash(float x,float y,float z) { disturb(x,y,z,0.8f,3,true); }
     public void disturb(float x,float y,float z,float radius,float strength,boolean spray) {
-        // (0.4.4, gamefixes: "frame refused: malformed command stream: invalid water ripple") the renderer refuses a whole
+        // the renderer refuses a whole
         // frame over one ripple out of its range (not finite, a radius outside (0, 8] m, a strength over 30): a heavy body
         // falling far into a lake, or a live wire's wide charge, asked for one. Each is kept to what the surface takes.
         if(!Float.isFinite(x) || !Float.isFinite(z) || !Float.isFinite(radius) || !Float.isFinite(strength))return;
@@ -155,7 +155,7 @@ public final class Chemistry {
             // a fence (drawn as posts and rails, not a cube) burns in its own shape - blackening (Props) - and then is gone,
             // never turning into a block of char (gamefixes); a wooden cube chars into its own charred twin
             if (block == Blocks.FENCE) { c.chemMaterial(block, CHEM_FLAMMABLE | CHEM_WIND_SENSITIVE, Blocks.AIR, 9); continue; }
-            // (0.2.1) a two-faced block burns as its halves do: a wooden half burns away and leaves the other standing
+            // a two-faced block burns as its halves do: a wooden half burns away and leaves the other standing
             // (plaster, stone, iron); an iron half carries a charge and glows with the heat (Gfx.hotMetal)
             if (Blocks.dual(block)) {
                 Blocks.Material o = Blocks.material(Blocks.outerOf(block)), in = Blocks.material(Blocks.innerOf(block));
@@ -195,7 +195,7 @@ public final class Chemistry {
     private final float[] receiverCenter=new float[3];
 
     /**
-     * (gamefixes: fire should char bodies as the blood engine marks them) a burning body is charred patch by patch where
+     * a burning body is charred patch by patch where
      * the flames are: from the legs up in the first seconds (fire climbs), then anywhere; each patch grows while the fire
      * stays on it. A handful of marks a second at most, painted into the figure's own skin - nothing per frame.
      */
@@ -249,7 +249,7 @@ public final class Chemistry {
         }
     }
     /**
-     * (0.3.7, gamefixes: electricity did not electrocute fish or the water) charged water shocks what is in it: every
+     * charged water shocks what is in it: every
      * fish within the charge's spread takes the jolt once (an eel, which makes its own, shrugs it off), and so does
      * anyone wading or swimming there - the caster too, if they stand in the water they struck. The spark only ever
      * touched what lay inside its own half-metre; the water round it shivered and did nothing.
@@ -320,7 +320,7 @@ public final class Chemistry {
             if(object instanceof Foliage.Patch || object instanceof rpg.objects.Trap || object instanceof rpg.objects.Corpse || object instanceof rpg.objects.Fire)continue;
             boolean physical=object instanceof rpg.objects.Furniture || object instanceof rpg.objects.Door || object instanceof rpg.objects.GroundItem || object instanceof rpg.objects.Container container && !container.kind.equals("claim") && !container.kind.equals("escrow") && !container.kind.equals("vault") && !container.kind.equals("grave") && !container.kind.equals("memorial");
             if(!physical)continue;
-            // (0.3.2) only what is about the player, or already alight or warm: the chemistry's receivers are bounded, and
+            // only what is about the player, or already alight or warm: the chemistry's receivers are bounded, and
             // every chair and dropped item on the map held one for good (the plants by the player were left without)
             if(Math.hypot(object.x-g.player.x,object.z-g.player.z)>56 && objectState(object.id)==0)continue;
             boolean wood=object instanceof rpg.objects.Door door && !door.cellDoor || object instanceof rpg.objects.Container || object instanceof rpg.objects.Furniture furniture && furniture.kind!=rpg.objects.Furniture.Kind.HEADSTONE
@@ -332,7 +332,7 @@ public final class Chemistry {
         objectReceivers.clear();objectReceivers.addAll(objects);
         cleansed.entrySet().removeIf(entry->g.time>entry.getValue());
         smothered.entrySet().removeIf(entry->g.time>entry.getValue());
-        // (0.3.9) the first snapshot after a load was taken before the reset reached the engine: what it says burnt was the
+        // the first snapshot after a load was taken before the reset reached the engine: what it says burnt was the
         // old world's, and acting on it charred again the cells the load had just restored
         if (staleSnapshot > 0) { staleSnapshot--; active = List.of(); states.clear(); }
         else active = g.game.engine().chemistry().stream().filter(sensor->!cleansed.containsKey(sensor.id())).toList(); states.clear();
@@ -397,7 +397,7 @@ public final class Chemistry {
             if ((bits & (CHEM_BURNING | CHEM_CHARGED)) != 0 && g.time >= hurtAgain.getOrDefault(a.id, -99.0)) {
                 hurtAgain.put(a.id, g.time + 0.75); Actor owner = g.actor(sensor.owner());
                 // (walking into someone's campfire is an accident, not an attack by whoever lit it)
-                // (0.5.0) decided once, as the flames took: one who caught light at a campfire and walked off burning is still an
+                // decided once, as the flames took: one who caught light at a campfire and walked off burning is still an
                 // accident to the end of it, not an assault by whoever lit the fire (each blow far from it was charged)
                 if (owner != null && owner.alive && owner != a && !retired.containsKey(owner.id) && !accidental.contains(a.id) && !hearth(a, owner)) g.combat.resolve(owner, a, 2, 0, ItemDef.DamageType.NONE, null, a.x, a.chestY(), a.z, (bits & CHEM_CHARGED) != 0 ? "electric shock" : "burning", false);
                 else g.combat.environmentalDamage(a, 1, (bits & CHEM_CHARGED) != 0 ? "electric shock" : "burning");
@@ -435,7 +435,7 @@ public final class Chemistry {
     }
     public void load(List<Object> records) {
         g.game.commands().chemReset(); staleSnapshot = 1; retired.clear();registered.clear();objectReceivers.clear();cleansed.clear();smothered.clear(); states.clear(); hurtAgain.clear(); active = List.of(); thawAt.clear();
-        // (0.3.6) the bodies are registered again on the very next pass (it waited a quarter of a second, and anything set
+        // the bodies are registered again on the very next pass (it waited a quarter of a second, and anything set
         // alight in between - a fire thrown the moment after a respawn - met no one); the reset and the restores below are
         // queued ahead of it, so they still replace the old native snapshot first
         next = g.time;

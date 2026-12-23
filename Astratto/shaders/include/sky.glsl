@@ -71,8 +71,18 @@ vec3 skyColor(vec3 d) {
 }
 
 // ---- 2.15: the open sea
-// metres outside the land (negative inside)
-float seaShore(vec2 p) { return max(max(uLand.x - p.x, p.x - uLand.z), max(uLand.y - p.y, p.y - uLand.w)); }
+// A registered coast carries signed distance in metres. The default sky
+// continues to use the rectangular boundary supplied by the caller.
+layout(binding=15) uniform sampler2D uShoreMap;
+uniform int uCoastalField;
+uniform vec4 uField;
+vec2 fieldUV(vec2 p) { return (p-uField.xy)*uField.zw; }
+float seaShore(vec2 p) {
+    if (uCoastalField == 0) return max(max(uLand.x - p.x, p.x - uLand.z), max(uLand.y - p.y, p.y - uLand.w));
+    vec2 uv = fieldUV(p);
+    vec2 rg = textureLod(uShoreMap, uv, 0.0).rg;
+    return (dot(rg,vec2(65280.0,255.0))-32768.0)/64.0 + length((uv-clamp(uv,0.0,1.0))/uField.zw);
+}
 // how far along dir the eye meets open sea, or -1
 float seaT(vec3 dir, vec3 cam) {
     if (uSeaOn < 0.5 || dir.y > -1e-4 || cam.y <= uSeaLevel) return -1.0;

@@ -186,3 +186,12 @@ foley/alarm_bell.ogg
 firearms/draw_0-1.ogg, firearms/bolt_0-1.ogg
     "Gun, loading" #1-#4 (a gun's mechanism worked), BigSoundBank by Joseph Sardin (bigsoundbank.com), sounds 1988, 1989,
     1991, 1990 - Creative Commons Zero (CC0), public domain. A gun drawn; a bolt or a lever worked between shots.
+
+firearms/ (magnum_*, pdw_*, battle_*, combatmg_*, burst_*, lightmg_*, survival_*, drummg_*, boltrifle_*, semisniper_*)
+    "Impacts/Gun/sfx" by Eldritch Grim (opengameart.org/content/impactsgunsfx) - Creative Commons Zero (CC0). Gunshot
+    and pistol recordings, trimmed; the second take of each is the same report at a slightly different speed.
+
+impacts/ (concrete, metal, wood, glass, dirt, soft, flesh, water _01-08)
+    Baked by tools/impact-bake.py from recordings only: the crack of each strike from "Impacts/Gun/sfx" by Eldritch Grim
+    (CC0), over the material's answer from "Impact Sounds" by Kenney (www.kenney.nl, CC0 - including its glass impacts),
+    the 0 A.D. flesh strikes listed above (Wildfire Games, CC BY-SA 3.0) and elements/water*.

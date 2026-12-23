@@ -34,8 +34,6 @@ public final class Technique {
     public float near = 0.45f, ideal = 0.85f, far = 1.15f, advance = 0;
     /** Clear room it needs around the body (m): a spinning kick needs more than a short elbow. */
     public float room = 0.6f;
-    /** Damage (share of a full blow) and impact (how hard it moves a body); stamina it costs. */
-    public float damage = 1, impact = 1, stamina = 6;
     /** Least proficiency to use it (0 untrained .. 1 master), in its disciplines' striking, kicking or grappling. */
     public float needs = 0;
     /** Which disciplines know it, and how much it is favoured by the male / female default repertoires. */
@@ -89,7 +87,6 @@ public final class Technique {
     Technique range(float near, float ideal, float far) { this.near = near; this.ideal = ideal; this.far = far; return this; }
     Technique advance(float m) { this.advance = m; return this; }
     Technique room(float m) { this.room = m; return this; }
-    Technique hits(float damage, float impact, float stamina) { this.damage = damage; this.impact = impact; this.stamina = stamina; return this; }
     Technique needs(float p) { this.needs = p; return this; }
     Technique by(Discipline... d) { this.disciplines = EnumSet.copyOf(java.util.List.of(d)); return this; }
     Technique sexes(float male, float female) { this.male = male; this.female = female; return this; }

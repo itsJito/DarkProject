@@ -120,6 +120,7 @@ public final class Explosives {
             g.sfx.play("explosion", l.x, l.y, l.z, 1f, 0.92f + (float) (exploded % 5) * 0.04f, 140);
             g.sfx.play("bullet.hard", l.x, l.y + 0.5f, l.z, 0.5f, 0.7f, 25);   // fragments striking what is near
         }
+        if (owner != null && !(owner instanceof rpg.ai.Npc on && (on.watch() || on.soldier))) g.law.crime(owner, "EXPLOSION", 0, 0, null, g.state.newRequestId());
         g.noise(owner, l.x, l.y, l.z, 120, 1f);
         g.state.commit("Explosion", l.owner, 0, rpg.world.Places.jurisdiction(l.x, l.z), 0, l.def.name + String.format(" at (%.1f, %.1f)", l.x, l.z));
         // people: hurt unless solid cover stands between them and the blast; whoever lives through it close is thrown

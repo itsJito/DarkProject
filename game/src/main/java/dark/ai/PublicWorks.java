@@ -34,9 +34,9 @@ public final class PublicWorks {
     }
 
     public Result report(Rpg g,rpg.actor.Actor by,Furniture f,long request) {
-        if(!f.exists() || f.kind.failure==null || !g.wreckage.damaged(f)) return Result.no("No damage to report.");
+        if(!f.exists() || f.kind.failure==null || !g.wreckage.damaged(f)) return Result.no("No damage");
         var state=g.wreckage.states.get(f.id);
-        if(state.reported) return Result.no("Already reported.");
+        if(state.reported) return Result.no("Already reported");
         state.reported=true;
         g.state.commit(request,"DamageReported",by.id,f.id,f.jurisdiction(),0,f.label());
         if(by==g.player) g.city.say("Public Works logged the damage to the "+f.label()+".");

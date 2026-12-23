@@ -58,18 +58,40 @@ public class Npc extends Actor implements Interactable {
     public boolean powerNext;
     public int volleyLeft, homeTeam;
     public double seatSince, seatHeld;
-    public enum Role { MERCHANT, LAWMAN, GUARD, WORKER, VILLAGER, THIEF, CARTER, CONTACT, MUGGER, THUG, FARMER, FENCE, BEGGAR, HEALER, HUNTER, FISHERMAN, CRAFTSMAN, CIVIC }
+    public enum Role { MERCHANT, OFFICER, GUARD, WORKER, CITIZEN, THIEF, DRIVER, CONTACT, MUGGER, THUG, FARMER, FENCE, VAGRANT, MEDIC, HUNTER, FISHERMAN, TRADESPERSON, CIVIC 
+        ;
+        /** A role by name; the old fantasy-era names (VILLAGER, LAWMAN, HEALER...) still read, so older data and mods don't blow up. */
+        public static Role parse(String name, Role fallback) {
+            if (name == null) return fallback;
+            String n = switch (name.toUpperCase(java.util.Locale.ROOT)) {
+                case "VILLAGER" -> "CITIZEN"; case "LAWMAN" -> "OFFICER"; case "HEALER" -> "MEDIC"; case "BEGGAR" -> "VAGRANT";
+                case "CARTER" -> "DRIVER"; case "CRAFTSMAN" -> "TRADESPERSON"; default -> name.toUpperCase(java.util.Locale.ROOT);
+            };
+            try { return valueOf(n); } catch (IllegalArgumentException e) { return fallback; }
+        }
+    }
 
     /** Not final: a census may set the calling of a person it takes over. */
     public Role role;
     /** (DarkProject) A DevCity resident's day (dark.ai.CityLife): their post, home, schedule and the errand under way; null elsewhere. */
     public transient dark.ai.Routine routine;
-    public enum Reply { WAVE, NOD, SHRUG, STOP, SHAKE }
+    public enum Reply {
+        WAVE(1.2f), NOD(1.2f), SHRUG(1.2f), STOP(1.2f), SHAKE(1.2f),
+        /** For company: head back laughing, an arm out at something, a clap, both hands arguing, leaning in behind a hand. */
+        LAUGH(2.2f), POINT(1.9f), CLAP(1.8f), ARGUE(2.4f), WHISPER(2.4f);
+        public final float seconds;
+        Reply(float seconds) { this.seconds = seconds; }
+    }
+    /** Something small they're doing while stood about (dark.ai.Habits), since when, and when the next may come. */
+    public transient dark.ai.Habits.Habit habit;
+    public transient double habitAt, habitNext;
     public transient Reply reply;
     public transient double replyAt=-10;
     public enum Leisure { NONE, READ, MAP, SELFIE, DRINK, SMOKE, SUNBATHE }
     public transient Leisure leisure = Leisure.NONE;
     public transient float leisureBlend, leisureTime;
+    /** How quick they're going, against their usual (1). */
+    public transient float pace = 1;
     /** (0.2.2) Its pack is full: off to sell what it carries, or to bank it, before the work can go on. */
     public boolean unloading;
     /** (0.5.0) A companion: when it will follow the leader's lead in drawing or sheathing (-1: in step with them). */
@@ -104,6 +126,8 @@ public class Npc extends Actor implements Interactable {
     public float hunger, fatigue, social;
     /** (0.2.9) an archer's footing: where it has been shooting from, and how many it has loosed there. */
     public float shotFromX, shotFromZ;
+    /** When they were last shooting so somebody else could move. */
+    public double coveringAt = -99;
     public int shotsHere;
     public float homeX, homeZ, postX, postZ;
     /** (0.5.0) The structure a quest moved this person's home to (sanctuary, a guest bed), else null: their census home. */
@@ -144,6 +168,8 @@ public class Npc extends Actor implements Interactable {
     public transient String routeNote = "";
     /** (0.4.5) Set while walking an errand that goes past the daily round (a repair): the round's leash is not applied. */
     public transient boolean errand;
+    /** When they were last turned round for being somewhere they had no business policing. */
+    public transient double offPatch = -99;
     public final java.util.EnumMap<Brain.Goal, Double> goalRest = new java.util.EnumMap<>(Brain.Goal.class);
     public float tailX, tailZ;
     /** (0.4.2) The last goal no route reached, and how many times running it has failed (the wait before trying again grows). */
@@ -158,6 +184,11 @@ public class Npc extends Actor implements Interactable {
     /** When they last reached cover in a gunfight (CombatTactics). */
     double coverAt = -1e9;
     double nextTactic;
+    /** What the squad has them on (null post: they're the one being guarded), what sort of fight it is, and when they were last at it. */
+    public transient SquadPlan.Post squadPost; public transient SquadPlan.Play squadPlay; public transient double squadAt = -99;
+    double workedAt = -1;
+    /** Hands on somebody's wound in the middle of it all: whose, and when last. */
+    public transient long aiding; public transient double aidingAt = -99;
     public double lastLootAt, lootStarted = -99, lootUntil = -99;
     /** (0.3.8) The crate or barrel being broken open (0: none), what has been taken from it, not again before then, and the last shove given one. */
     public long smashTarget;
@@ -216,7 +247,7 @@ public class Npc extends Actor implements Interactable {
                 ? EmploymentState.WORKING : EmploymentState.FREE;
     }
     public boolean working() { return employmentState() == EmploymentState.WORKING; }
-    public boolean watch() { return role == Role.GUARD || role == Role.LAWMAN; }
+    public boolean watch() { return role == Role.GUARD || role == Role.OFFICER; }
     /**
      * (0.3.6, gamefixes: the police should chase people off past its borders before going back) whom this watchman is
      * chasing out of its territory, since when, and from where it set off after them past the border.
@@ -288,6 +319,8 @@ public class Npc extends Actor implements Interactable {
     public int patrolIndex;
     public String arrestJurisdiction = "";
     public double busyUntil, arrestedUntil = -1, diedAt = -1, lastDialogAt = -99, chatUntil = -1;
+    /** Who they opened their mouth to is due a word back at this time (under 0: had it). */
+    public transient double answerAt = -1;
     /** The body to search, once dead (0: none). */
     public long corpse;
     public double collectAgain = -99;
@@ -313,6 +346,9 @@ public class Npc extends Actor implements Interactable {
     /** (0.3.0, gamefixes: smarter combat AI) pressing the attack on its target until (an attack token), resting out of it
      *  until, and when its next blow may be thrown (a tempo, not a blow the instant it can). */
     public double pressUntil = -99, pressRestUntil = -99, nextSwingAt = -99;
+    /** The gun that got away from them when they went down, and when. */
+    public transient rpg.objects.GroundItem lostGun;
+    public transient double lostGunAt = -99;
     /** When it reached the spot it went to look into (the investigation's clock). */
     public double arrivedAt = -99;
     /** The weapon knocked from the hand in a fall, where it lies (picked up again on getting up, if within reach). */
@@ -363,6 +399,8 @@ public class Npc extends Actor implements Interactable {
     public void resetMotion() { svx = svz = 0; vx = vz = 0; wantYaw = Float.NaN; tactic = null; nextTactic = 0; }
     /** The search it is on (a foe lost from sight, a body found), or null; and until when it stays watchful after giving one up. */
     public Hunt hunt;
+    /** Running towards gunfire until then. */
+    public transient double shotsTill = -1;
     /** A dispatched police assignment (respond, cordon, building sweep), owned by its case (dark.law.Enforcement). */
     public Duty duty;
     /** (0.4.1) Living the off-stage day (rpg.ai.Offstage): beyond the fog, bodiless, their day resolved as a schedule. */
@@ -390,10 +428,30 @@ public class Npc extends Actor implements Interactable {
 
     public static int defaultAgility(Role role) { return switch (role) { case GUARD -> 18; case MUGGER -> 16; case THUG -> 8; case THIEF -> 25; case WORKER, FARMER -> 6; default -> 5; }; }
 
-    /** A line said aloud, over its head until a time. */
-    public void say(String text, double until) { speak(text,until-3.5,3.5,false); }
+    /** Everything that was on their mind or in hand, dropped. Who they are, what they own and what they remember is not in here. */
+    public void forget() {
+        goal = Brain.Goal.IDLE; goalReason = lastOutcome = ""; nextThink = 0; hasGoalPos = false; legs = null; goalRest.clear();
+        methodRest.clear(); methodFails.clear(); methodFailAt.clear(); unreachable.clear(); aware.clear(); questioned.clear();
+        fightTarget = socialPartner = aidTarget = watchTarget = fearOf = provokedBy = lookAt = dutyTarget = claimNode = smashTarget = damageReportTarget = 0;
+        provokedUntil = lookUntil = vigilantUntil = busyUntil = chatUntil = gossipUntil = tailSince = chaseOffSince = -1;
+        chaseOffOf = 0; navPauseUntil = dutyUntil = 0; watchUntil = tailRestUntil = -999; dutyPhase = 0; hideSet = false;
+        investigation = null; playerSighting = tip = null; hunt = null; duty = null; speech = null; tactic = null;
+        lostGun = null; lostGunAt = -99;
+        cs.lastAttacker = 0; orderTarget = 0; order = Companions.Order.FOLLOW;
+        seated = seatDown = kneeling = indoors = false; seatX = seatViaX = seatViaZ = Float.NaN; seatFurniture = 0; riseSince = -1;
+        restraint = 0; proneTilt = 0; drawnFor = 0; leisure = Leisure.NONE; reply = null;
+        hunger = (float) ((id * 37 % 100) / 100.0 * 0.4); fatigue = 0; social = (float) ((id * 53 % 100) / 100.0 * 0.5);
+        resetMotion();
+    }
 
-    public boolean combatant() { return role == Role.HUNTER || watch() || role == Role.MUGGER || role == Role.THUG || soldier || berserk; }
+    /** A line said aloud, over its head until a time. */
+    public void say(String text, double until) { speak(dark.ai.GangTalk.say(Squads.game(), this, text),until-3.5,3.5,false); }
+
+    public boolean combatant() { return role == Role.HUNTER || watch() || role == Role.MUGGER || role == Role.THUG || soldier || berserk || family(); }
+    // the Family are citizens by trade but fighters by nature: civilian dread had a made man hiding behind a bin two
+    // seconds into a shootout. Looked up in the city's books, cached for a couple of seconds - combatant() runs constantly
+    private transient double familyAt = -99; private transient boolean familyCached;
+    boolean family() { if (Squads.game() == null) return false; double t = Squads.game().time; if (t - familyAt > 2 || t < familyAt) { familyAt = t; familyCached = Squads.family(this); } return familyCached; }
     /** (dark.law.Military) A member of the Military's fifty posts: trained to fight, no police powers. */
     public transient boolean soldier;
     /** A gunman on a rampage (console "spawn berserker", dark.ai.Rampage): fights whoever is nearest until stopped. */
@@ -463,7 +521,7 @@ public class Npc extends Actor implements Interactable {
 
     /** The exact carried loaf is checked, including its ownership, before a contextual gift is offered. */
     public String breadRefusal(Rpg g, Actor giver) {
-        if (role != Role.BEGGAR || !canTalk(g)) return name + " cannot accept food now.";
+        if (role != Role.VAGRANT || !canTalk(g)) return name + " cannot accept food now.";
         String why = dist(g, giver, g.cfg.interactRange);
         if (why != null) return why;
         for (var grid : giver.grids()) for (ItemStack stack : grid.stacks()) if (stack.def == Items.BREAD) {
@@ -480,9 +538,9 @@ public class Npc extends Actor implements Interactable {
         boolean shuns = shunning(g, a);
         // (0.3.5, gamefixes) Talk-to is what pressing at a person does; one who cannot talk says why rather than the
         // press falling through to their pockets
-        if (!shuns && (canTalk(g) || a==g.player && report!=null)) o.add(Option.on("talk", "Talk-to", 10, r));
-        else if (alive && !hostileToPlayer) o.add(Option.off("talk", "Talk-to", 10, shuns ? name + " wants nothing to do with you." : asleep() ? name + " is asleep." : name + " cannot stop to talk now.", r));
-        if ((role == Role.LAWMAN || role == Role.GUARD) && !g.law.refusesPeace(a.id,homeJurisdiction)) {
+        if (!shuns && (canTalk(g) || a==g.player && report!=null)) o.add(Option.on("talk", "Talk", 10, r));
+        else if (alive && !hostileToPlayer) o.add(Option.off("talk", "Talk", 10, shuns ? name + " wants nothing to do with you." : asleep() ? name + " is asleep." : "Busy", r));
+        if ((role == Role.OFFICER || role == Role.GUARD) && !g.law.refusesPeace(a.id,homeJurisdiction)) {
             int b = g.law.bounty(a.id, homeJurisdiction);
             o.add(Option.when(b > 0, "pay", "Pay fine" + (b > 0 ? " ($" + b + ")" : ""), 9, "You don't owe any fines in " + homeJurisdiction + ".", r));
         }
@@ -491,7 +549,7 @@ public class Npc extends Actor implements Interactable {
             // (0.3.5, gamefixes) sneaking up on someone, a press picks their pocket; otherwise it is only on the menu
             boolean sneak = (a.sneaking || a.crouched) && Math.hypot(a.x - x, a.z - z) <= 1.6f + 0.6f;
             o.add(Option.when(room,"pickpocket-direct","Pickpocket",sneak ? 12 : -1,"Your inventory is too full.",1.6f));
-            o.add(Option.on("pickpocket", "Inspect pockets", sneak ? 11 : -2, 1.6f));
+            o.add(Option.on("pickpocket", "Frisk", sneak ? 11 : -2, 1.6f));
         }
         return o;
     }
@@ -511,9 +569,9 @@ public class Npc extends Actor implements Interactable {
             case "talk" -> {
                 String why = dist(g, a, g.cfg.interactRange);
                 if (why != null) return Result.no(why);
-                if (shunning(g, a) || !canTalk(g) && rpg.law.WitnessInfluence.pending(g,this)==null) return Result.no(name + " cannot stop to talk now.");
+                if (shunning(g, a) || !canTalk(g) && rpg.law.WitnessInfluence.pending(g,this)==null) return Result.no("Busy");
                 // a wanted player who walks up to the police is dealt with, however small the bounty (gamefixes)
-                if (a == g.player && (role == Role.GUARD || role == Role.LAWMAN) && g.law.bounty(a.id, homeJurisdiction) > 0) {
+                if (a == g.player && (role == Role.GUARD || role == Role.OFFICER) && g.law.bounty(a.id, homeJurisdiction) > 0) {
                     g.law.confront(this, a);
                     g.state.commit(req, "Talked", a.id, id, Places.jurisdiction(x, z), 0, name + " (wanted)");
                     return Result.ok();
@@ -535,7 +593,7 @@ public class Npc extends Actor implements Interactable {
                 g.interact.begin(new Work(a, this, "pickpocket", "Pickpocketing", 1.1f, false, g.time, () -> pickpocket(g, a)));
                 return Result.started();
             }
-            default -> { return Result.no("You can't do that."); }
+            default -> { return Result.no("Can't do that"); }
         }
     }
 
@@ -547,18 +605,18 @@ public class Npc extends Actor implements Interactable {
         @Override public boolean exists(){return person.alive && person.loaded;}
         @Override public float dist(Actor actor){x=person.x;y=person.y;z=person.z;return super.dist(actor);}
         @Override public Result perform(Rpg g,Actor thief,String action,long request) {
-            if(!person.alive)return Result.no("They are no longer alive.");
+            if(!person.alive)return Result.no("Dead");
             if(action.equals("takeall"))return Result.no("Select one item to attempt a theft.");
             if(!action.startsWith("take:"))return Result.no("Choose an item to attempt a theft.");
             int slot=Integer.parseInt(action.substring(5));ItemStack selected=contents.get(slot);
-            if(selected==null)return Result.no("That item has moved.");
+            if(selected==null)return Result.no("Gone");
             ItemStack stolen = selected.copyWhole(); stolen.markStolen(person.id);
-            if(!thief.canStore(stolen))return Result.no("You need room for that item.");
+            if(!thief.canStore(stolen))return Result.no("No room");
             String why=person.dist(g,thief,1.6f);if(why!=null)return Result.no(why);
             g.interact.begin(new Work(thief,person,"pickpocket","Lifting "+selected.def.name,1.1f,false,g.time,()->{
-                if(contents.get(slot)!=selected)return Result.no("The item has moved.");
+                if(contents.get(slot)!=selected)return Result.no("Gone");
                 String range=person.dist(g,thief,1.6f);if(range!=null)return Result.no(range);
-                if(!thief.canStore(stolen))return Result.no("You no longer have room.");
+                if(!thief.canStore(stolen))return Result.no("No room");
                 long attempt=g.state.newRequestId();double chance=PICKPOCKET_CHANCE;
                 boolean success=g.roll(attempt,person.id)<chance;
                 if(!success) {
@@ -568,7 +626,7 @@ public class Npc extends Actor implements Interactable {
                     person.remember(new Memory("THEFT",thief.id,person.id,Places.jurisdiction(person.x,person.z),g.state.minutes,1,"witnessed",event.id(),selected.value(),"caught lifting an item"),24);
                     g.law.theft(thief,person.id,selected,null,event.id());return Result.ok();
                 }
-                if (!thief.store(stolen)) return Result.no("You no longer have room.");
+                if (!thief.store(stolen)) return Result.no("No room");
                 contents.take(slot, selected.amount);
                 var event=g.state.commit(attempt,"Pickpocketed",thief.id,person.id,Places.jurisdiction(person.x,person.z),0,"selected "+stolen.def.id);
                 if (thief == g.player) {
@@ -608,9 +666,9 @@ public class Npc extends Actor implements Interactable {
             return Result.ok();
         }
         ItemStack s = new ItemStack(Items.COINS, coins, id, true, id);
-        if (!a.canStore(s)) return Result.no("You need room for those coins.");
+        if (!a.canStore(s)) return Result.no("No room");
         var taken = inv.remove(Items.COINS, coins);
-        if (taken == null) return Result.no("Those coins have moved.");
+        if (taken == null) return Result.no("Gone");
         a.store(s);
         if (a == g.player && g.ui != null) g.ui.received(s.def);
         g.law.theft(a, id, s, null, ev.id());

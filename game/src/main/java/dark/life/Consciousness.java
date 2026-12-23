@@ -83,6 +83,7 @@ public final class Consciousness {
         knockouts++;
         // everything they were doing stops: the fight, the walk, the talk, what was in their hands goes with them
         n.cs.cancel(); n.cs.blocking = false;
+        n.cs.iframes = n.cs.dodgeT = 0;
         n.fightTarget = 0; n.hunt = null; n.hasGoalPos = false;
         g.interact.cancel(n, "knocked out");
         g.reactions.knockDown(n, dx, dz, 90f + 70f * severity, n.x - dx * 0.1f, n.y + n.height * 0.9f, n.z - dz * 0.1f);

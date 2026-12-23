@@ -130,11 +130,14 @@ void main() {
         col = mix(col, col * vec3(0.85, 0.95, 0.75), smoothstep(0.7, 0.95, nz.a) * 0.5);
         rough = min(1.0, rough + grime * 0.5);
         // rain: open-sky tops darken and turn glossy, puddles gather in the low-frequency noise
-        if (uRain > 0.0 && N.y > 0.5 && sky > 0.8) {
+        // (0.8 let it in at the windows: the diner floor had puddles)
+        float roofless = smoothstep(0.86, 0.97, sky);
+        if (uRain > 0.0 && N.y > 0.5 && roofless > 0.0) {
             // 2.16: the puddles grow from the hollows as the ground soaks and shrink back as it dries
             float pn = texture(uNoise, vWorld.xz / 23.0).r + texture(uNoise, vWorld.xz / 5.5).g * 0.08;
             float puddle = smoothstep(0.66 - 0.26 * uRain, 0.74 - 0.18 * uRain, pn);
-            float wet = uRain * mix(0.45, 1.0, puddle);
+            puddle *= roofless;
+            float wet = uRain * roofless * mix(0.45, 1.0, puddle);
             float wetFloor = lm.a < 0.99 ? lm.a : 0.06;
             rough = mix(rough, min(rough, wetFloor), wet);
             col *= 1.0 - 0.35 * wet;
@@ -152,10 +155,10 @@ void main() {
             }
         }
         // 1.0: snow settles on whatever lies open to the sky, in drifts that close up as more falls
-        if (uWeather.x > 0.0 && N.y > 0.5 && sky > 0.8) {
+        if (uWeather.x > 0.0 && N.y > 0.5 && roofless > 0.0) {
             // three scales of noise: where drifts lie, how ragged their edges are, and the grain of the surface itself
             float sn = texture(uNoise, vWorld.xz / 23.0).g * 0.55 + texture(uNoise, vWorld.xz / 4.3).r * 0.30 + texture(uNoise, vWorld.xz / 0.9).b * 0.15;
-            float cover = smoothstep(1.0 - uWeather.x * 1.05, 1.16 - uWeather.x * 0.72, sn + 0.10);
+            float cover = roofless * smoothstep(1.0 - uWeather.x * 1.05, 1.16 - uWeather.x * 0.72, sn + 0.10);
             float grain = texture(uNoise, vWorld.xz / 1.7).a;
             vec3 snowCol = mix(vec3(0.70, 0.74, 0.82), vec3(0.90, 0.91, 0.93), smoothstep(0.25, 0.8, grain + sn * 0.5));
             col = mix(col, snowCol, cover * (0.80 + 0.14 * grain));

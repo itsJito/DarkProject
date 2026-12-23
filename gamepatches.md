@@ -1,4 +1,495 @@
-# Alpha 0.0.1.8 - A Lot to Unpack (in development)
+# Alpha 0.0.2.3 - In progress
+
+Developer: Hoodie
+
+Somebody's selling on the corner, and somebody else is watching them do it.
+
+## Team News
+- Jon Smith, Howard Jenkins and Todd Williams have been hired onto the team at Astratto North
+- Jon Smith is working on ragdolls, blood and gore
+- Howard Jenkins is working on daily life and the economy
+- Todd Williams is working on police raids and gang houses
+
+## New Features
+
+### NPCs
+- Added a Kinfolk dealer who works the corner outside their compound. He offers drugs to people walking by and goes back inside when he runs low
+- Residents now buy, turn him down or tell the police, depending on their temperament
+- Added five Kinfolk members. Eight now work inside the compound and one works the corner
+
+### Gameplay
+- Added drug investigations. A tip now sends an Officer to watch the corner, and what they see can lead to a warrant and a raid
+
+## Changes
+
+### Gameplay
+- Sleeping and serving time now play out hour by hour for the whole town, so people work, eat, sleep and get paid while you're gone
+- Residents now buy the food they eat at home from the General Store
+- Gangs now pay for their own supplies
+
+## Technical Changes
+
+### Gameplay
+- Removed old code the game no longer used
+
+## Fixed Bugs
+
+### NPCs
+- AE-01084 - Fixed bug where a crime phoned in by a resident was ignored if the Officer who picked up worked in the other district
+
+# Alpha 0.0.2.1 - A Shore Thing
+
+Developer: Shadow
+
+## New Features
+
+### World
+- Added PARADISO’s coastline, Great Lake and six waterways to the new island map register
+
+## Changes
+
+### World
+- Changed the island’s map labels to use the current names for all four counties and 16 districts
+
+## Technical Changes
+
+### World
+- Added checks that now catch gaps between counties and misplaced river mouths
+
+## Fixed Bugs
+
+# Alpha 0.0.2.0 - Nerves of Steal
+
+Developer: Hoodie
+
+The town now has a temper, and the shops have a lot more worth taking.
+
+## New Features
+
+### NPCs
+- Added 19 temperaments that decide how each resident meets trouble, from timid and avoidant to volatile and unyielding
+- Residents who come across blood or a body now react in their own way. Some walk away, some stare, some go over to help, some get angry and some calmly call it in
+- Residents now freeze with their hands up when a gun is pointed at them, and run once it's lowered
+- Added a Dismiss action to let a resident go while they're at gunpoint
+- Robbed residents may now break down crying before handing over their money, run off and call the police, or draw a gun of their own
+- Added a crying pose and a phone-to-the-ear pose for calls
+- Officers now walk their rounds at night with the weapon light on their gun instead of a torch
+- Officers now walk over and secure guns they see lying on the ground
+- Family crews now fight as a crew. They pin targets down while others go around the side
+- Added four new kinds of squad. Bodyguards get their boss away and stand in front of the nearest gun, crews under attack at home hold the doors and windows, gangs lie in wait and open fire together, and Officers search in a spread line for someone who got away
+- Squads now share out ten jobs: holding the front, going in first, flanking, pinning, long shots, cutting off escape, watching the rear, treating the wounded, calling out positions and guarding the boss
+- Squad members now go to a downed partner and hold the wound until help comes
+- Squad leaders now give hand signals to stop, move up and point out a target
+- Gangs now fire at the last place they saw you to keep your head down. Officers only shoot at what they can see
+- Fighters with a flank to take now call for covering fire and move while their squad keeps the other side's heads down
+- People in a gunfight now call out what happens around them: a partner going down, the last suspect falling, getting back up after being hit, reaching a flank
+- People now stop to watch arrests, injured people, police at work and fistfights. They shout at the fighters, and nobody hangs around once a weapon is out.
+- Crowds keep their distance, some film on their phones, and they talk about what they see. Rain and late hours keep crowds small, and gunfire scatters them
+- Added fear to residents. How close the gunfire is and how much nerve they have decide who runs, who looks round and who carries on
+- Added personal space. Stand too close to a stranger and they shuffle away, then warn you, then leave. Hotheads you've already angered may swing instead
+- Added spare-time choices. Bored residents head for something to do, lonely ones go where people are, and shaken ones go home and stay away from where it happened
+- Added suspicion. Residents notice when you follow them, creep around in front of them or walk about with blood on you. They stare, then speak up or leave, then point you out to a nearby officer
+- Officers now walk over when a resident points someone out, and tell them to move along
+- Residents now remember who hurt or robbed them or their friends. They confront that person or keep away, and have something to say if they see them in handcuffs
+- Residents now turn and comment the first time they see soldiers, SWAT, a police dog or an ambulance crew that day
+- Added police dogs to searches for residents. If a dangerous suspect hides, a dog can track them down and hold them until officers arrive
+- Added crowds at fires. People near the flames run or shout depending on their nerve, and others watch from a safe distance
+- Added reactions to someone being on fire. Some people run, others yell at them to drop and roll
+- Added new ways for residents to pass on news. What they say depends on whether they saw it, heard it from someone or found the body
+- Residents who hid from gunfire now stay down until they've calmed down, and stay jumpy for a while after
+- Added 5 idle animations for residents: stretching, checking the time, hands behind the neck, yawning and shading their eyes to look around. The hour, the weather, their nerves and trouble nearby decide which
+- Added 5 group animations for conversations: laughing, pointing, clapping, arguing with their hands and leaning in to whisper
+- Added two street gangs. The Kinfolk wear dark purple and Los Demonios wear yellow, each with their own names, looks, ranks and way of talking
+- Added 20 facial expressions that players and residents now move between smoothly, from smug and embarrassed to terrified and dazed
+- Residents who fear for their lives may now break a window and climb out of it. Glass cuts, and not everyone has the nerve
+- Residents now open a conversation with what is going on around them, such as your injuries, blood on you, a nearby fire or the handcuffs they are wearing
+- Gang members now react in their own way when they find one of their own dead
+- Added detectives to murder cases. They examine the body, ask people nearby what they saw, and notice blood on clothes, matching shoes and fresh wounds before they name anyone
+- Each kind of fighter now has its own habits for flanking, taking cover, covering fire and running away. Untrained shooters get worse as they're hurt
+- Clerks held up at the register now open it and hand over the cash. Frightened ones cry and take longer
+- Added SWAT breaches. The team now knocks, stacks up and takes the door with a ram, a shotgun or a charge
+- Added 12 idle animations for Officers, from writing in a notebook to talking on the shoulder radio
+- The Family, Los Demonios and the Kinfolk now each stand, walk, run and aim in their own way
+- Added the Yakuza, with their own ranks, dark suits, stance, walk, idles and way of fighting. They speak clipped English mixed with Japanese slang
+- Added gang compounds. Crews now run workshops, warehouses, bars and offices with real staff, goods and shifts, and defend them
+- Added a Yakuza workshop, a Demonios warehouse and a Kinfolk bar to DevCity
+- Added raids on compounds by Officers, SWAT and rival crews
+- Players may now raid compounds alone. Crews warn a stranger twice before they fight, but a drawn gun or a hand in the stash gets no warning
+- Added contracts. Residents and crews with a serious grievance may now pay to have someone killed, and players may take the work, pay for it or become the target
+- Contract work is off until players turn it on in Opportunities. Contracts last three days, and the money is held until the job is done or returned if it isn't
+- Players may now settle a contract against them by paying the person behind it
+- Crews now notice missing goods and people on the floor, search the building and remember the face of anyone who came without a mask
+- People inside a raided building now decide for themselves whether to fight, dump the goods, slip out, hide, call for help or give up
+- SWAT teams may now hold their position, pull back when they take losses and send in replacements
+- Officers now cut off runners, ask witnesses which way a suspect went and give them a chance to surrender
+
+### Weapons
+- Added 31 gun parts across 18 slots: barrels, frames, slides, handguards, grips, foregrips, stocks, iron sights, optics, lights, lasers, magazines, magwells, muzzles, triggers, bolts, shell saddles and tube extensions
+- Each gun class now takes only the parts that suit it. Handguns get slides and magwells but never stocks or foregrips, shotguns get tubes and saddles but never optics, and snipers take very little
+- Every fitted part now shows on the gun
+- Added part bundles: a pistol light comes with the tactical frame it mounts on, and a rifle light or foregrip comes with a railed handguard
+- Added the Model 580 farm pump shotgun look, with a walnut stock and ribbed pump, a long blued barrel and a brass bead
+- Each gun now has its own way of being carried, held, aimed and fired, with its own kick
+- Added new draws and holsters. Most people draw from the hip, gangs pull a pistol from their waistband and the Family reaches inside a jacket. Long guns swing round from the back
+- Kinfolk now fire pistols one-handed and turned sideways, and the Family fires one-handed
+- Shooters now stand with one foot forward, lean into the gun and take the kick through the shoulders
+- Added a kneeling stance for anyone who stops to aim while crouched
+- Pistol slides now snap back with each shot and lock open when empty. Pumps rack, bolts are thrown and lever guns are worked between shots
+- Spent cases and shotgun hulls now fly from the ejection port in time with the action
+- Glancing rounds off stone and steel now ricochet
+- Every gun now has its own recorded gunshot
+- Rounds now sound different hitting concrete, metal, wood, glass, dirt, soft things, flesh and water
+- Rounds now leave chipped stone rings, torn wood, cracked glass and glowing marks on steel, and throw debris off whatever they hit
+- Clothes now soak through and darken around a wound, and hard hits leave an exit wound
+- Lost arms and legs now leave a torn sleeve or trouser leg behind, and blood jets from what is left
+- Windows now crack on the first pistol round and shatter on the second, or on one heavy round
+- Muzzle flashes now light up the surroundings and cast the shooter's shadow at night
+- Added a compensator look for pistols, a bigger high-power scope for sniper rifles and longer magazine tubes for tube-fed guns
+
+### Gunstore
+- Rebuilt the Gunstore counter with Bundles, Sidearms, Longarms, Ammo & Equipment, Modify and Range tabs
+- Added gun cards with Damage, Accuracy, Handling and Range bars out of 10 that flip over to show magazine size, loaded and spare ammo, fire style, brand and calibre
+- Added Buy & Equip for guns and Buy Max for ammo
+- Added Modify with Attachments and Cosmetics. Players can preview any part on the gun and see the predicted bars before buying
+- Added four ready-made kits: Home Defence, Concealed Carry, Patrol Carbine and Hunter's Rifle
+- Added animations for dropping, picking up, putting away and swapping guns for players and residents
+- Rebuilt the weapons locker as an armory screen with carry slots, a pegboard rack, a belongings shelf and a detail panel for the selected gun
+- Added a gunstore catalog that now shows your purchase, fitted parts, taxes and remaining balance
+
+### Interface
+- Added a Music slider to the audio settings
+- Added the SKALETECH loading screen with ten Paradiso backgrounds, ten characters and loading tips that give useful advice
+- Added an arrest screen: blue police lights, ARRESTED and the officer who took you in. It plays the death sound
+- Added police dispatch. When a crime is reported and players are the suspect, a radio bulletin now types out the crime, the place and what the witness saw them wearing
+- Dispatch now only knows what was reported. A mask hides hair and face, and a weapon is only mentioned if someone saw it
+- Added the Brickle, a folding phone with a keypad, an outer screen, three ringtones and all six apps. Number keys now play dial tones
+
+### Gameplay
+- Added a DMV photo booth where you can now preview your Paradiso license and take your profile photo
+- Added a bank counter where players can now open Checking for $50, then Savings with a $500 transfer
+- Added a choice of Cash or Checking for anything under $1,000. Purchases of $1,000 or more now use Checking
+- Added roadblocks. From three stars, Officers now put barriers across nearby roads
+
+### Items
+- Added safes to apartments. Players can now store cash and items in them
+- Added fridges that now keep food
+- Added vending machines to the hospital, Union Hall and police station
+- Added Fool's Fortune, a jeweler with a glass case. Players can now buy from it, or break the glass
+- Added jukeboxes that now light up and play music at the diner and Social Club
+- Added dumbbells, sinks and floor lamps that players can now use
+- Added a sleep screen where players can now choose how long to rest. Players now climb into bed first
+- Added a Shop action and a jewelry conversation to the jeweler
+- Added the Brickle to the electronics counter for $100
+- Added four cheap starter garments
+
+## Changes
+
+### Interface
+- Notices, prompts and conversation choices are now shorter
+- The death screen is now red, with a slowing heartbeat at the edges and the killer's name under DEAD
+- Changed the title screen to feature the Paradiso coast
+- Changed the wardrobe, clothing shop, restaurant and weapons locker to make selections easier to read
+- Changed death and arrest scenes to keep the action in view as the titles appear
+- Interaction prompts are now a word or two long
+- Shortened the options at a home's front door and at the police front desk
+- Pocket Cash is now called Cash
+- Buttons and lists across menus, shops and settings now make a sound when highlighted or pressed
+
+### Weapons
+- Automatic fire now sounds like separate shots instead of one long boom
+- Each of the nine gun classes now uses its own ammunition instead of sharing four types
+
+### Gameplay
+- Replaced Lower weapon with Dismiss when holding up a resident
+- A resident's temperament now changes how likely they are to comply, run or fight back when robbed
+- Removed the paid gun upgrade levels. Guns are now improved through parts
+- A gun's parts now change its recoil, reload speed, rate of fire, magazine size and noise as well as its accuracy and range
+- People hit by a light round now flinch and keep going. Only a serious wound knocks them off balance
+- Bullets now sound different hitting concrete, dirt, glass, water, soft furnishings, metal and wood
+- Changed deaths so bodies now collapse according to the wound. A shot to the head drops them at once, a shot to the body takes a moment and bleeding out is a slow sink to the ground
+- Changed heavy blasts so they now throw pieces that land, roll and leave blood where they fall
+- Arterial wounds now spray in pulses, and exit wounds now bleed
+- Losing a leg now puts anyone on the ground
+- Conversations with residents now play out in the world. They say their line out loud and the replies appear on the interaction prompt, three at a time
+- Removed the old dialogue box for conversations with residents
+- Loading a save now starts players at their safehouse, at the hospital if they have none, or in their cell if they are in custody
+- Players can no longer save while an officer has hold of them or in the middle of a struggle
+- A damaged save now falls back to the save before it
+- Changed what earns each wanted star. Small crimes now stay at one star, and five or six now takes something extreme
+- Changed fines and sentences for eight crimes
+- Fines are now paid from Checking only
+- Rent and the shop lease are now due every seven days instead of three. Apartment 2B now costs $300 and the shop lease costs $700
+- Decreased the weekly bills on owned property
+- Death and arrest fees players can't afford are now kept as debt
+- Removed balance limits from Checking
+- New games now start on Sunday, June 3, 2007
+- Street lamps are now warmer and nights keep more of their colour
+- Dark skin tones are now easier to see in shade
+- New players now start with a Brickle instead of a Pane Phone. Existing saves keep their phones
+
+### NPCs
+- Changed building fires so flames cover the outside walls and roof, with a tall column of smoke you can see from streets away
+- Residents near each other no longer repeat the same line one after another
+- Changed people on fire so the flames spread over their whole body
+- Changed fresh blood pools to a deeper, darker red
+- Residents' nerve now depends on their temperament as well as their job
+- Amateur burglars who find the till empty now turn the shop over looking for anything worth taking
+- The Family now passes word of work in person, through one of its own when no Officer is around. They never call or text about it
+- Other employers now get in touch a while after the player has earned an offer, and only text players they have met. Anyone standing nearby says it in person
+- Hearing about a job from a stranger now adds it to the journal instead of sending a message from someone the player has never met
+- Gun crews now hold their ground at range: one holds the line, others lay down covering fire, and the rest swing wide to flank
+- Residents now start at home, at work or out for the evening when a save loads
+- Residents now keep their own hours for work, meals and sleep
+- Residents now find a seat or a clear spot to eat
+- Residents now stop, face each other and answer during conversations
+- Some residents now take smoke breaks
+- Buying at a counter now shows the cash or card changing hands, and the clerk rings it up in the register
+- Players and residents now count their cash after using an ATM
+- Residents now look along the shelves before they buy
+- Residents now buy from vending machines, pick songs on jukeboxes, lift dumbbells and draw cash from ATMs with their own money
+- Residents now gather in groups of three or four to talk, take turns and react to whoever is speaking
+- Group conversations now change with the weather, the time of day and nearby police activity
+- Changed the walk so people now stand taller over each step
+- Increased the number of visitors at parks, plazas and the beach on sunny days and decreased it in rain
+- The streets are now populated as soon as a game starts and after players sleep
+- Police dogs now join a chase at three stars instead of two
+- Each of the 19 temperaments now has its own reaction speed, breaking point, first move in a raid and lines
+- Bodyguards now fall back with their boss when he leaves and stay with him after losing sight of the shooters
+- SWAT now helps search a building when patrol Officers are busy
+- Members of the Family, the Kinfolk, Los Demonios and the Yakuza now never report anything to the police. This includes players who join one
+
+### Animals
+- Increased dog and cat running speed so pets can now keep up with a sprinting owner
+- Players' pets now walk at their side instead of trailing behind
+- Animal legs are now shaded so each leg and joint stands apart
+
+### Items
+- Changed all 27 base guns so their materials, shapes and handling now vary more across the range
+- Changed gunfire so each shot now has a sharper attack and a longer tail
+- Picking a lock is now burglary: two stars, a $400 fine and jail time
+- Rooms are now brighter during the day
+- Beds now have quilts in 15 designs, a folded sheet and a fuller pillow
+- Wardrobes and lockers now open when used, and players now reach for ATMs, alarm panels and security computers
+- Store shelves now empty as stock sells, and cameras, recorders and alarm panels now show whether they are on
+- Changed clothing prices across the shop. The waistcoat is now $495 instead of $1,150, and white tees are now $18 instead of $25
+- Clothing and salon supplies now restock after selling out
+- Clothing resale value now depends on what the garment cost
+
+## Technical Changes
+
+### Gameplay
+- Decreased save file size. Saves from 0.0.1.9 still load
+- Guns from older saves keep their light and drop their old upgrade level
+- Changed loading so artwork now starts preparing in the menu and the music starts with the reel
+
+## Fixed Bugs
+
+### NPCs
+- AE-00939 - Fixed bug where most residents changed activity at the same moment
+- AE-00940 - Fixed bug where visitors could appear inside locked homes and get stuck
+- AE-00941 - Fixed bug where nearby residents repeated the same line
+- AE-00942 - Fixed bug where residents set off for food and turned back before reaching it
+- AE-00943 - Fixed bug where workers could stand on the same spot
+- AE-00944 - Fixed bug where Officers could wait forever near a suspect's last known position without searching
+- AE-00945 - Fixed bug where a medic could reach a patient long before their partner
+- AE-00946 - Fixed bug where Officers from different departments could fight each other after a stray shot
+- AE-00947 - Fixed bug where wounded people could be left to die while EMS collected bodies
+- AE-00948 - Fixed bug where fistfights between residents could end in a death after a knockout
+- AE-00949 - Fixed bug where burglars could give up because of an Officer nowhere near the building
+- AE-00950 - Fixed bug where NPCs aimed firearms too far ahead of anyone running
+- AE-00951 - Fixed bug where Officers could shoot a bystander who stepped into their line of fire
+- AE-00952 - Fixed bug where the Adler 762 kept firing past its three-round burst
+- AE-00953 - Fixed bug where medics holding back from a shooting never said why
+- AE-00954 - Fixed bug where residents who pulled a gun on someone nearby gave up and ran off to hide
+- AE-00955 - Fixed bug where residents kept eating while being robbed
+- AE-00956 - Fixed bug where residents shouting on the phone held it out at arm's length
+- AE-00957 - Fixed bug where Officers held their fire when another armed gang member stood near their target
+- AE-00958 - Fixed bug where the weapons locker lost track of a gun that had just been taken out
+- AE-00959 - Fixed bug where EMS knew about bodies nobody had seen. A casualty is now only called in once a passer-by or an Officer actually finds them
+- AE-00960 - Fixed bug where a killer or a Family member could be the one who reported a body
+- AE-00961 - Fixed bug where Family members ran off, hid or went home in the middle of a gunfight
+- AE-00962 - Fixed bug where Officers went at a gang that was shooting at them with batons
+- AE-00963 - Fixed bug where squads with guns marched up to point-blank range instead of holding their distance
+- AE-00964 - Fixed bug where people in a crew never formed up because they couldn't see the partner standing beside them
+- AE-00965 - Fixed bug where players couldn't pick up a weapon knocked from someone's hand while that person lay on top of it
+- AE-00966 - Fixed bug where a knocked-down person snatched their weapon back from several metres away the moment they stood up
+- AE-00967 - Fixed bug where strangers knew each other's names, and the player's
+- AE-00968 - Fixed bug where floating damage numbers and "Disarmed!" text appeared over people
+- AE-00969 - Fixed bug where Officers on the move during a gunfight kept their baton out instead of drawing their gun
+- AE-00970 - Fixed bug where two people could take cover on the same spot and stand inside each other
+- AE-00972 - Fixed bug where residents lost health from smoking their own cigarettes
+- AE-00976 - Fixed bug where murders in the city never got a detective
+- AE-00977 - Fixed bug where officers could leave a crime scene and never finish the investigation
+- AE-00979 - Fixed bug where officers ran for cover until they were shot and never fired back
+- AE-00980 - Fixed bug where officers and Family members ignored a partner in a gunfight a few metres away
+- AE-00981 - Fixed bug where suspects turned on officers they had never seen
+- AE-00982 - Fixed bug where Family members put their guns away in the middle of a gunfight
+- AE-00983 - Fixed bug where Family members shot each other in the back during gunfights
+- AE-00984 - Fixed bug where detectives missed bloody footprints left before the body was reported
+- AE-00985 - Fixed bug where a killer could vanish from the street while police worked the scene
+- AE-00986 - Fixed bug where officers ignored a murder because they were still looking into a noise
+- AE-00987 - Fixed bug where several bodies in one place tied up every officer in town
+- AE-00988 - Fixed bug where a murder suspect was let go as soon as the police report was filed
+- AE-00989 - Fixed bug where officers ran into gunfights with their guns holstered or a nightstick in hand
+- AE-00990 - Fixed bug where Family members shot straight through passers-by
+- AE-00991 - Fixed bug where people disarmed in a gunfight never went back for their gun
+- AE-00992 - Fixed bug where flying blood glowed in the dark
+- AE-00993 - Fixed bug where people running from a fire shouted that someone was shooting
+- AE-00994 - Fixed bug where Family members shot their own crew standing behind a target
+- AE-00995 - Fixed bug where a murderer could vanish from the city by walking away from the scene
+- AE-00996 - Fixed bug where witnesses reported crimes in broken wording such as "armed_assault"
+- AE-00997 - Fixed bug where people who survived an attack said they had been killed
+- AE-00998 - Fixed bug where police shot bystanders standing far behind a suspect
+- AE-00999 - Fixed bug where officers firing in a hurry could hit their own partners
+- AE-01000 - Fixed bug where paramedics panicked and begged like bystanders during a shooting
+- AE-01001 - Fixed bug where police restarted their search and called for every unit again for each body at the same scene
+- AE-01002 - Fixed bug where officers could keep shooting toward other officers after a suspect went down
+- AE-01003 - Fixed bug where onlookers could stand right on top of an arrest
+- AE-01004 - Fixed bug where police shot past people they had already handcuffed as if they weren't there
+- AE-01005 - Fixed bug where a crowd wouldn't step back when a suspect was walked toward them
+- AE-01006 - Fixed bug where paramedics collecting a body ignored someone still alive at the same scene
+- AE-01007 - Fixed bug where a squad leader ordered a flank and nobody went
+- AE-01008 - Fixed bug where armed people who had just been shot stood in the open instead of getting to cover
+- AE-01009 - Fixed bug where items inside a dead person's bag weren't accounted for when the body was cleared
+- AE-01010 - Fixed bug where a dropped weapon could vanish if its owner left the city while knocked down
+- AE-01011 - Fixed bug where a paramedic in the middle of a chat didn't call out a death
+- AE-01012 - Fixed bug where police ordered paramedics away from the scene they were working
+- AE-01013 - Fixed bug where an officer could stay at an empty spot forever after an arrest was over
+- AE-01014 - Fixed bug where Officers shot people who had given up or were running away unarmed because a friend had fired at Police
+- AE-01015 - Fixed bug where gang members and people in handcuffs called for the Police after finding a body
+- AE-01016 - Fixed bug where residents could stand back up after losing a leg
+- AE-01017 - Fixed bug where a person who bled out was shoved across the ground as they died
+- AE-01018 - Fixed bug where bodies could be thrown away from walls and stairs
+- AE-01019 - Fixed bug where arrested residents wore a prison jumpsuit before they were booked
+- AE-01023 - Fixed bug where witnesses never reported robberies
+- AE-01026 - Fixed bug where Officers drew their guns again while breaching a door
+- AE-01041 - Fixed bug where NPCs stopped to gossip or mourn in the middle of a gunfight
+- AE-01042 - Fixed bug where gang members told on their own crew and shouted for the police
+- AE-01043 - Fixed bug where part of a crew stood idle while the rest were being shot at
+- AE-01044 - Fixed bug where knees jerked when anyone broke into a run
+- AE-01045 - Fixed bug where police and SWAT shot people at a gang house who hadn't joined the fight
+- AE-01046 - Fixed bug where SWAT officers stopped to question bystanders in the middle of a raid
+- AE-01047 - Fixed bug where SWAT officers left their place at a locked door before it was breached
+- AE-01048 - Fixed bug where knees spun round when anyone climbed through a window or vaulted a fence
+- AE-01049 - Fixed bug where SWAT officers could swing a ram without being at the door
+- AE-01050 - Fixed bug where a gang didn't hear about a raid on its house if the shooting started before the knock
+- AE-01051 - Fixed bug where killings during a rampage didn't add to the shooter's wanted level
+- AE-01052 - Fixed bug where officers kept guarding a crime scene or street corner while someone was shooting nearby
+- AE-01053 - Fixed bug where residents stayed in hiding from a killer who was already in handcuffs
+- AE-01054 - Fixed bug where a SWAT officer stood over a wounded suspect instead of breaching the door
+- AE-01055 - Fixed bug where gangs ran to new positions before firing in an ambush
+- AE-01056 - Fixed bug where a SWAT officer could swing the ram off to the side of a door
+- AE-01057 - Fixed bug where NPCs could fire a gun they were putting away
+- AE-01058 - Fixed bug where a guarded boss only waited for one of his bodyguards before running
+- AE-01059 - Fixed bug where customers kept chatting while the store around them was being robbed
+- AE-01060 - Fixed bug where officers turned away from a door while stepping up to breach it
+- AE-01061 - Fixed bug where bodyguards stopped to replan their route every time their boss moved
+- AE-01062 - Fixed bug where officers could charge you with obstruction for working your shift near a crime scene
+- AE-01063 - Fixed bug where an officer's body snapped around after a diving takedown
+- AE-01064 - Fixed bug where officers sent to search a building waited at the station instead of lining up at the door
+- AE-01065 - Fixed bug where raid teams waited half a minute before knocking
+- AE-01066 - Fixed bug where teams going in through a window did not line up beside it
+- AE-01067 - Fixed bug where building searches stalled while every patrol Officer was busy
+- AE-01068 - Fixed bug where dead residents passed on news
+- AE-01069 - Fixed bug where residents and gang members gossiped in the middle of a raid
+- AE-01070 - Fixed bug where several Officers said the same piece of news at the same moment
+- AE-01071 - Fixed bug where Officers kept hunting someone who was already in custody
+- AE-01072 - Fixed bug where gang members were locked out of their own compound
+- AE-01073 - Fixed bug where people stood still for up to a minute after being sent somewhere new
+- AE-01074 - Fixed bug where the breacher's foot snapped after a shotgun breach
+
+### Weapons
+- AE-00971 - Fixed bug where the M82 drum machine gun played two gunshots for every round
+- AE-00973 - Fixed bug where every window shattered on the first round
+- AE-00974 - Fixed bug where bullet holes were too small to see
+- AE-00975 - Fixed bug where bullet holes and cracks on walls were drawn upside down
+- AE-00978 - Fixed bug where a lost arm left a disc floating by the shoulder and no blood on the clothes
+- AE-01020 - Fixed bug where elbows and hands snapped between positions while a gun was put away or picked up
+- AE-01031 - Fixed bug where gun purchases drew a weapon on the clerk. Buy & Equip now selects your next draw
+- AE-01032 - Fixed bug where shotgun pellets repeatedly launched fallen characters
+- AE-01029 - Fixed bug where gun lights did not light up streets or people
+- AE-01030 - Fixed bug where gun smoke glowed in the dark
+- AE-01035 - Fixed bug where heads tilted and elbows stuck out while aiming
+- AE-01036 - Fixed bug where a rifle dangled from one hand while being picked up
+- AE-01037 - Fixed bug where Officers pocketed a dropped gun before it hit the ground
+- AE-01039 - Fixed bug where muzzle flashes showed as a round glow below the barrel
+- AE-01040 - Fixed bug where NPCs shot from a lowered gun while moving
+
+### Gameplay
+- AE-01021 - Fixed bug where furniture against some walls faced the wrong way
+- AE-01022 - Fixed bug where shooting one person went straight to four stars
+- AE-01024 - Fixed bug where wanted stars could not rise during a search
+- AE-01025 - Fixed bug where robbing one register counted as many small thefts
+- AE-01027 - Fixed bug where a dotted pattern covered the night sky
+- AE-01028 - Fixed bug where rain left puddles indoors
+- AE-01033 - Fixed bug where blood dripped outside narrower limbs and torsos
+- AE-01034 - Fixed bug where the arrest title went missing during booking
+- AE-01038 - Fixed bug where a robbed clerk stopped short of the register and handed over their own cash instead
+- AE-01075 - Fixed bug where loading a save left a compound's crates in the street without its building
+- AE-01076 - Fixed bug where street lamps placed after loading never lit up
+- AE-01077 - Fixed bug where the breacher stayed in the doorway while their own charge went off
+- AE-01078 - Fixed bug where suspects kept their hands up for up to a minute with no Officer left to arrest them
+- AE-01079 - Fixed bug where gang members filmed fights at their own compound
+- AE-01080 - Fixed bug where Officers ignored nearby gunfights that nobody had reported
+- AE-01081 - Fixed bug where the loading screen music was silent
+- AE-01082 - Fixed bug where a body blocked picking up the gun dropped beside it
+- AE-01083 - Fixed bug where NPCs kept fighting and watching players who used the invisible command
+# Alpha 0.0.1.9 - Room to Fall
+
+Developer: Shadow
+
+## New Features
+
+### Gameplay
+- Added 25 furniture models for homes and workplaces
+- Added Pet and Scold to KLASP for cats and dogs. Moving interrupts the gesture
+- Added a locker screen so players can now preview firearms before moving them
+- Added magazine bars so players can now check loaded rounds while choosing a firearm
+- Added a flashlight option for compatible firearms
+
+### NPCs
+- Added more homes and workplaces so local residents now have beds and shifts
+- Added conversations that now change with the weather, time of day and injuries
+- Added police reactions to dropping a weapon in sight of an officer
+
+## Changes
+
+### Gameplay
+- Updated Tropica?s sky and sea colors throughout the day, reduced morning haze and shortened rain streaks
+- Menus and inventory actions now use recorded sound effects
+- Blood drips follow moving wounds and reach the ground before pooling. Shallow hits leave less blood
+- Smoothed leaning around cover, chaining punches and breaking free from grabs
+- Changed the weapon selector so pink now marks the highlighted slot and green marks the current one
+- Changed body searches so one key now shows both actions side by side. Tap for cash or hold to search
+- Changed blood pools so nearby drops from the same wound now spread together
+- Changed phone controls so players can now select contacts and photos directly
+
+### NPCs
+- Eyewitnesses can describe a killing during an emergency call. People who only discover the body report the scene anonymously
+- Newly issued police and military firearms include a weapon light
+- Medics regroup on approach to a patient and wait outside danger areas and explain when injuries prevent revival
+- Changed robbery reactions so injured people now weigh the distance to the weapon when deciding whether to resist
+
+## Technical Changes
+
+### NPCs
+- Changed falls so arms now give briefly after ground contact
+
+## Fixed Bugs
+
+### Gameplay
+- AE-00931 - Fixed bug where punches could pass through glass
+- AE-00932 - Fixed bug where damaged shelves switched models
+- AE-00937 - Fixed bug where a knockout could leave dodge protection active
+- AE-00938 - Fixed bug where closing a device could play the main menu sound
+
+### NPCs
+- AE-00933 - Fixed bug where lightly equipped bodies sank in the open ocean
+- AE-00934 - Fixed bug where a small wound could delay bleeding from a larger one
+- AE-00935 - Fixed bug where officers with free hands left their baton in their pack during a confrontation
+- AE-00936 - Fixed bug where soldiers could be reported for assault while engaging their assigned suspect during an authorized emergency
+
+# Alpha 0.0.1.8 - A Lot to Unpack
 
 Developer: Shadow
 

@@ -15,7 +15,7 @@ final class LockpickWindow {
     private LockpickWindow() {}
 
     /** The window's size, the lock face's radius and the dial's radius (px). */
-    static final float W = 520, H = 520, FACE = 86, DIAL = 150;
+    static final float W = 460, H = 490, FACE = 86, DIAL = 150;
     static final int WHITE = 0xFFF4F1EC, PINK = 0xFFFF5FA8, ROSE = 0xFFFFB3D4;
 
     static void draw(Hud hud, Ui2D ui, int w, int h, float dt) {
@@ -27,7 +27,7 @@ final class LockpickWindow {
         float cx = c[0], cy = c[1];
         // input: where the pointer is round the centre (0 straight up, clockwise)
         float want = Float.isFinite(t.aim) ? t.aim : (float) Math.toDegrees(Math.atan2(ui.mx - cx, cy - ui.my));
-        if (ui.rclick && !t.over) { g.lockpicking.abandon(t); hud.picking = null; hud.sound("UI_windowclose", 0.5f); ui.consumed = true; return; }
+        if (ui.rclick && !t.over) { g.lockpicking.abandon(t); hud.picking = null; hud.deviceSound("UI_windowclose", 0.5f); ui.consumed = true; return; }
         int pins0 = t.pins, slips0 = t.interrupted;
         String said = t.over ? null : g.lockpicking.tick(t, dt, want);
         if (said != null) { hud.pickMsg = said; hud.pickMsgT = 0; }
@@ -52,12 +52,14 @@ final class LockpickWindow {
         cy += rise;
         float x0 = cx - W / 2, y0 = cy - PLATE_Y;
         ui.rect(0, 0, w, h, Style.fade(0x90000000, a));
-        ui.roundRect(x0, y0, W, H, 14, Style.fade(0xF20E1014, a));
-        ui.roundRect(x0, y0, W, 3, 2, Style.fade(mix(0xFF6C6F78, PINK, hud.pickWarm), a));
-        String title = t.lock.name;
-        ui.text(title, cx - ui.width(title, 18) / 2, y0 + 18, 18, Style.fade(0xFFF2EEE4, a));
-        String grade = t.difficulty.title + " lock";
-        ui.text(grade, cx - ui.width(grade, 11) / 2, y0 + 44, 11, Style.fade(gradeColor(t.difficulty), a));
+        ui.rect(x0 + 3, y0 + 4, W, H, Style.fade(0x60000000, a));
+        ui.rect(x0, y0, W, H, Style.fade(0xF40B1017, a));
+        ui.rect(x0, y0, W, 38, Style.fade(Cue.HEAD, a)); ui.rect(x0, y0 + 37, W, 1, Style.fade(Cue.RULE, a));
+        ui.rect(x0, y0, 4, H, Style.fade(mix(Cue.BLUE, PINK, hud.pickWarm), a));
+        String grade = t.difficulty.title;
+        float gw = ui.width(ui.menu, grade, 13);
+        ui.text(ui.menu, grade, x0 + W - gw - 16, y0 + 11, 13, Style.fade(gradeColor(t.difficulty), a));
+        Cue.line(ui, ui.menu, t.lock.name, x0 + 20, y0 + 9, 17, W - gw - 60, Style.fade(Cue.TEXT, a));
 
         float jx = hud.pickShake > 0 ? (float) Math.sin(hud.now * 80) * 5 * hud.pickShake / 0.3f : 0;
         float lx = cx + jx, ly = cy;
@@ -100,7 +102,7 @@ final class LockpickWindow {
         ui.disc(lx - kx * 12, ly - ky * 12, 11, Style.fade(0xFF14161A, a));
         // the pins: a dot each under the grade, pink when set, the one being worked ringed
         for (int i = 0; i < t.spots.length; i++) {
-            float px = cx + (i - (t.spots.length - 1) / 2f) * 22, py = y0 + 70;
+            float px = cx + (i - (t.spots.length - 1) / 2f) * 22, py = y0 + 58;
             boolean set = i < t.pins;
             ui.disc(px, py, 6.5f, Style.fade(set ? PINK : 0xFF2C2F37, a));
             ui.ring(px, py, 6.5f, 1.5f, Style.fade(set ? ROSE : i == t.pins ? mix(0xFF7A7F8A, PINK, warm) : 0xFF4A4E57, a));
@@ -135,18 +137,18 @@ final class LockpickWindow {
             }
         }
         // what happened, or how to work it
-        String line = hud.pickMsg != null && hud.pickMsgT < 2.4f ? hud.pickMsg
-                : t.inSpot ? "Hold it there..." : t.near > 0.35f ? "It's dragging - close." : "Circle the mouse round the lock to feel for the spot.";
-        int col = hud.pickMsg != null && hud.pickMsgT < 2.4f ? (t.open ? PINK : 0xFFE8D7A8) : t.inSpot ? ROSE : t.near > 0.35f ? 0xFFE8E2D4 : 0xFF8A9099;
-        ui.text(line, cx - ui.width(line, 13) / 2, y0 + H - 54, 13, Style.fade(col, a));
-        String help = "Right button: step away";
-        ui.text(help, cx - ui.width(help, 10) / 2, y0 + H - 30, 10, Style.fade(0xFF5E636C, a));
+        boolean news = hud.pickMsg != null && hud.pickMsgT < 1.6f;
+        String line = news ? hud.pickMsg : t.inSpot ? "Hold" : t.near > 0.35f ? "Close" : "Turn";
+        int col = news ? (t.open ? PINK : 0xFFFFE0A8) : t.inSpot ? ROSE : t.near > 0.35f ? Cue.TEXT : Cue.MUTED;
+        ui.text(ui.menu, line, cx - ui.width(ui.menu, line, 16) / 2, y0 + H - 50, 16, Style.fade(col, a));
+        String help = "Right-click   Leave";
+        ui.text(ui.body, help, cx - ui.width(ui.body, help, 12) / 2, y0 + H - 26, 12, Style.fade(Cue.MUTED, a));
     }
 
     /** Where the lock's centre is drawn on a screen of a size: the pick's angle is read round it. */
     static float[] centre(int w, int h) { return new float[]{w / 2f, (h - H) / 2f + PLATE_Y}; }
     /** How far down the window the lock's centre sits. */
-    static final float PLATE_Y = 270;
+    static final float PLATE_Y = 262;
 
     static float ease(float x) { return 1 - (float) Math.pow(1 - x, 3); }
     static int mix(int c0, int c1, float t) {

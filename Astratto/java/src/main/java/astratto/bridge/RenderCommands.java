@@ -24,6 +24,16 @@ public final class RenderCommands {
     private RenderCommands head(int type, int bytes) { room(bytes); buf.putInt(type).putInt(bytes); records++; return this; }
     private void put16(float[] m) { for (int i = 0; i < 16; i++) buf.putFloat(m[i]); }
 
+    /** Draw a set of indexed scene meshes with common world-space material fields for this frame. */
+    public void surfaces(int tint, int material, int coast, int detail, float x, float z, float spanX, float spanZ,
+                         int[] meshes, int count, int flags) {
+        if (count < 0 || count > meshes.length || !(spanX > 0 && spanZ > 0)) throw new IllegalArgumentException("surface fields");
+        head(26, Math.addExact(48, Math.multiplyExact(4, count)));
+        buf.putInt(tint).putInt(material).putInt(coast).putInt(detail);
+        buf.putFloat(x).putFloat(z).putFloat(1 / spanX).putFloat(1 / spanZ).putInt(count).putInt(flags);
+        for (int i = 0; i < count; i++) buf.putInt(meshes[i]);
+    }
+
     /**
      * The camera: view, projection and the first-person viewmodel's projection (column-major), where it is and the way it
      * looks, its vertical field of view and aspect, near and far planes, how far the world is drawn, the frame's dt, and

@@ -179,7 +179,7 @@ public final class Traversal {
         if (a.body != 0) g.game.commands().moverInput(a.body, nx * 0.8f, nz * 0.8f, 0, 0, 80, 0);
         a.vx = nx * 0.8f; a.vz = nz * 0.8f;
         g.state.commit("LedgeDropped", a.id, 0, null, 0, why);
-        if (a == g.player && why.equals("grip failed")) g.chat.add("Your grip gives out.", rpg.Chat.Kind.WARN);
+        if (a == g.player && why.equals("grip failed")) g.chat.warn("Grip lost");
     }
 
     /** Pushes off the wall and away behind: turned round, launched up and out from the edge (true: the move's own input stands this frame). */
@@ -234,6 +234,17 @@ public final class Traversal {
     public boolean begin(Actor a, float yaw) {
         if (!allowed(a) || busy(a) || g.time < a.traverseAgain) return false;
         Anchor anchor = sense(a, yaw); if (anchor == null) return false;
+        start(a, anchor);
+        return true;
+    }
+    /** Over a hold somebody else found, no fitness test: fear gets anybody over a window sill. */
+    public boolean through(Actor a, Anchor anchor) {
+        if (!a.alive || busy(a) || a.carryBody != 0 || g.law.inCustody(a) || !free(a, anchor.landX(), anchor.landY(), anchor.landZ())) return false;
+        start(a, anchor);
+        a.traversal.duration = .95f;   // they're not an athlete, they're climbing out of a broken window
+        return true;
+    }
+    private void start(Actor a, Anchor anchor) {
         Motion m = new Motion(); m.anchor = anchor; m.startX = a.x; m.startY = a.y; m.startZ = a.z;
         m.hangX = anchor.handX + anchor.nx * (a.radius + 0.04f); m.hangZ = anchor.handZ + anchor.nz * (a.radius + 0.04f); m.hangY = Math.max(a.y, anchor.top - a.height * 0.84f);
         m.vx = a.vx; m.vz = a.vz; m.began = g.time;
@@ -248,7 +259,6 @@ public final class Traversal {
         m.sneakWas = a == g.player && g.controller != null && g.controller.in.sneak;
         a.traversal = m; a.stamina -= 5; a.cs.cancel(); a.cs.regenDelay = 0.8f;
         g.interact.cancel(a, "traversing");
-        return true;
     }
     /** True while this system owns movement; completion restores the pre-transition horizontal momentum. */
     public boolean update(Actor a, float dt) {

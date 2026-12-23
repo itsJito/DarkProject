@@ -12,7 +12,7 @@ import rpg.item.ItemStack;
 import rpg.skill.Skill;
 
 /**
- * (0.4.1, gamefixes: every future version able to read a character's data) The character, apart from the world: who
+ * The character, apart from the world: who
  * they are and what is theirs - name and looks, every skill's experience (by the skill's name, never its place in a
  * list), what they carry and wear, the quests' progress and journal, and their quick slots. Written into every save ({@code "character"}) and beside it as {@code character.json}; read by any
  * later version when the rest of a save is not (another version's line, another world): the world starts fresh - the

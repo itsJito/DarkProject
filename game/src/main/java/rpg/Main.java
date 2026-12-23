@@ -31,6 +31,10 @@ import static org.lwjgl.glfw.GLFW.*;
  */
 public final class Main {
     public static void main(String[] args) {
+        if (java.util.Arrays.asList(args).contains("--paradiso")) {
+            dark.paradiso.Paradiso.run(args);
+            return;
+        }
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> crashLog(e, null));
         boolean hidden = false;
         city = false;
@@ -64,7 +68,8 @@ public final class Main {
         Window win = new Window();
         win.show = !hidden;
         win.appId = "Hoodie.DarkProject";
-        if (bench) win.create("DarkProject - bench", 1920, 1080); else win.create("DarkProject", 1600, 900);
+        if (bench) win.create("DarkProject - bench", 1920, 1080);
+        else win.create("DarkProject", Integer.getInteger("dark.width", 1600), Integer.getInteger("dark.height", 900));
         if (!win.gl45) { System.err.println("the native renderer needs OpenGL 4.5: " + win.glInfo); return 1; }
         int status;
         // play goes round from the front menu to a session and back: each session a fresh engine and world in the one window
@@ -97,6 +102,14 @@ public final class Main {
         boot = System.nanoTime();
         Gfx gfx = new Gfx(game.engine(), win.width, win.height);
         Ui2D ui = new Ui2D(gfx.renderer());
+        ui.voice = new Ui2D.Voice() {
+            @Override public void cue(String n, boolean device) {
+                var sfx = rpg.audio.Sfx.ready(game); if (sfx == null) return;
+                float gain = n.equals("list_hover") || n.equals("UI_hover") ? .3f : .45f;
+                if (device) sfx.ui(n.endsWith("hover") ? "gui_switch" : n.equals("back") ? "gui_down" : n, gain); else sfx.menu(n, gain);
+            }
+            @Override public int count() { var sfx = rpg.audio.Sfx.ready(game); return sfx == null ? 0 : sfx.uiPlayed; }
+        };
         System.out.printf("[Load] renderer and UI %.2fs%n", (System.nanoTime() - boot) / 1e9);
         boolean again = false;
         try {
@@ -112,11 +125,11 @@ public final class Main {
     }
 
     private static boolean brandShown;
-    private static void splash(Window win, Game game, Gfx gfx, Ui2D ui, Gfx.Preview stage) {
+    private static void splash(Window win, Game game, Gfx gfx, Ui2D ui, rpg.ui.LoadingScreen loading) {
         double elapsed = 0;long started=System.nanoTime(),last=started;
         while (!win.shouldClose() && elapsed < 5.4) {
             win.poll();float dt=frameDt(last);last=System.nanoTime();elapsed=(last-started)/1e9;game.tick(dt);
-            gfx.title(stage, null, win.width, win.height, dt, game.time());
+            loading.prime();
             ui.begin(gfx.cmd); ui.rect(0,0,win.width,win.height,0xFF07090C);
             float alpha = (float)Math.max(0,Math.min(1,Math.min(elapsed/0.7,(5.4-elapsed)/0.7))); float size = Math.min(300,win.height*0.42f);
             ui.rectTex(ui.engineLogo,(win.width-size)/2,(win.height-size)/2-25,size,size,0,0,1,1,rpg.ui.Style.fade(0xFFFFFFFF,alpha));
@@ -136,15 +149,18 @@ public final class Main {
         preview.world = studio; preview.studio = true; preview.x = rpg.world.TitleStage.STAND_X; preview.y = Places.FLOOR; preview.z = rpg.world.TitleStage.STAND_Z;
         long last = System.nanoTime();
         win.setCursorLocked(false);
-        gfx.findLamps(new rpg.world.Voxels(game.view()));
+        gfx.cmd.world(world); // No 3D studio pass behind opaque menu artwork.
         // ---- the front menu: a black screen and its items
         TitleScreen title = new TitleScreen(VERSION);
-        title.sound = n -> { var sfx = rpg.audio.Sfx.ready(game); if (sfx != null) sfx.ui(n, 0.5f); };
+        // the loading music decodes while the player is still on the menus, so it's ready the moment the load starts
+        if (loadingMusicPcm == null) loadingMusicPcm = rpg.audio.Sfx.prepareMusic(LOADING_MUSIC, LOADING_CUE);
+        var loading = new rpg.ui.LoadingScreen(ui, LOADING_TIPS, System.nanoTime(), LOADING_BEAT);
+        title.sound = n -> { var sfx = rpg.audio.Sfx.ready(game); if (sfx != null) sfx.menu(n, 0.5f); };
         rpg.ui.SettingsPanel menuSettings = new rpg.ui.SettingsPanel(Preferences.load(java.nio.file.Path.of("saves", "preferences.json")), p -> {
             gfx.menuPreferences = p; p.mix(game.commands()); win.setFullscreen(p.fullscreen); win.setVsync(p.vsync);
         }, true);
         title.settings = menuSettings::show;
-        if (!brandShown) { brandShown = true; splash(win, game, gfx, ui, preview); }
+        if (!brandShown) { brandShown = true; splash(win, game, gfx, ui, loading); }
         // the sound bank, built at the cut from the intro to the menu (its recordings decoded meanwhile), so no click pays for it
         rpg.audio.Sfx.shared(game);
 
@@ -155,12 +171,13 @@ public final class Main {
             float dt = frameDt(last); last = System.nanoTime();
             mouse(ui, in);
             game.tick(dt);
-            gfx.title(preview, null, win.width, win.height, dt, game.time());
+            loading.prime();
+
             ui.begin(gfx.cmd);
             if (menuSettings.open) {
                 ui.rect(0, 0, win.width, win.height, 0xFF000000);
-                boolean capture = menuSettings.capturingKey(); menuSettings.keyInput(in); if (capture) ui.click = ui.rclick = false;
-                menuSettings.draw(ui, win.width, win.height); if (!capture && in.keyPressed(GLFW_KEY_ESCAPE)) menuSettings.escape();
+                boolean capture = menuSettings.capturingKey(); menuSettings.keyInput(in); if (capture) { ui.click = ui.rclick = false; if (!menuSettings.capturingKey()) ui.cue("menu_select"); }
+                menuSettings.draw(ui, win.width, win.height); if (!capture && in.keyPressed(GLFW_KEY_ESCAPE)) { menuSettings.escape(); ui.cue("back"); }
                 TitleScreen.cursor(ui);
             } else title.draw(ui, win.width, win.height, dt, in.keyPressed(GLFW_KEY_ENTER) || in.keyPressed(GLFW_KEY_KP_ENTER), in.keyPressed(GLFW_KEY_ESCAPE),
                     in.keyPressed(GLFW_KEY_UP) || in.keyPressed(GLFW_KEY_W), in.keyPressed(GLFW_KEY_DOWN) || in.keyPressed(GLFW_KEY_S), in.keyPressed(GLFW_KEY_DELETE));
@@ -178,7 +195,7 @@ public final class Main {
                 fresh = true;
                 break;
             }
-            if (title.choice == TitleScreen.Choice.QUIT) return false;
+            if (title.choice == TitleScreen.Choice.QUIT) { loading.free(); title.free(ui); return false; }
             if (title.choice == TitleScreen.Choice.CONTINUE && title.selected != null) { profile = title.selected; break; }
             if (title.choice == TitleScreen.Choice.NEW) {
                 dark.ui.CharacterCreator form = creator(win, game, gfx, ui, preview, in);
@@ -189,28 +206,66 @@ public final class Main {
                 if (profile == null) { title.refresh(); continue; }
                 profile.first = form.first(); profile.last = form.last(); profile.walk = form.walk.name();
                 Profiles.write(profile);
+                if (form.portrait != null) try {
+                    javax.imageio.ImageIO.write(form.portrait, "png", Profiles.dir(profile.slot).resolve("license.png").toFile());
+                } catch (java.io.IOException ex) { System.err.println("[DMV] Could not save portrait: " + ex.getMessage()); }
                 fresh = true;
                 break;
             }
         }
-        if (win.shouldClose() || profile == null) return false;
+        title.free(ui);
+        if (win.shouldClose() || profile == null) { loading.free(); return false; }
         long loadStarted = System.nanoTime();
-        ui.begin(gfx.cmd); ui.rect(0, 0, win.width, win.height, 0xFF000000);
-        loadingTip(ui, win.width, win.height, LOADING_TIPS[(int) (System.nanoTime() / 1000 % LOADING_TIPS.length)]);
-        ui.end(); gfx.frame(win.width, win.height); win.swap();
+        // Start the reel when the audio command actually reaches the mixer.
+        // A quick menu skip can still be ahead of the decoder.
+        while ((!loadingMusicPcm.isDone() || !loading.openingReady()) && !win.shouldClose()) {
+            loading.prime();
+            win.poll();
+            java.util.concurrent.locks.LockSupport.parkNanos(1_000_000);
+        }
+        if (win.shouldClose()) { loading.free(); return false; }
+        loadingMusic = rpg.audio.Sfx.music(game, loadingMusicPcm.getNow(null), LOADING_MUSIC_GAIN, .21f);
+        loadingMusicPcm = null;
+        game.pump();
+        loading.start(gfx.menuPreferences.reducedMotion);
+        loadingScreen = loading; loadingWindow = win;
+        loading.stage("Loading", 0.02f); loading.pump(gfx, win);
         // The roster is built during init, before Game.add returns.
         Rpg g = new Rpg(game, profile.name, profile.look, false);
         g.profile = profile;
+        g.loadingFrame = () -> loading.pump(gfx, win);
+        loading.stage("Waking the city", 0.2f); loading.pump(gfx, win);
         game.add(g);
+        loading.stage("Waking the city", 0.38f); loading.pump(gfx, win);
         g.player.gaitStyle = rpg.actor.Gait.Style.player(profile.walk);
         Hud hud = new Hud(g, gfx);
         g.ui = hud;
-        gfx.findLamps(g.vox);
-        gfx.preload(g.npcs); gfx.preload(java.util.List.of(g.player));
+        gfx.findLamps(g.vox, g.loadingFrame);
+        loading.stage("Opening profile", .40f);
         if (!fresh && profile.hasSave() && !new SaveSystem(g).load(profile.save())) g.chat.warn("The save for " + profile.name + " could not be loaded: a fresh start.");
         if (fresh) new SaveSystem(g).save(profile.save());
+        loading.stage("Meeting the locals", .41f);
+        int[] built = {0};
+        gfx.preload(g.npcs, () -> pumpLoading(gfx, .41f + .20f * ++built[0] / Math.max(1, g.npcs.size())));
+        gfx.preload(java.util.List.of(g.player));
+        loading.stage("Streaming the streets", 0.62f); loading.pump(gfx, win);
         preloadAll(g, gfx);
+        loading.stage("Settling in", 0.8f); loading.pump(gfx, win);
         warmFrames(g, gfx, ui, hud, win.width, win.height);
+        loading.stage("Ready", 1f);
+        loading.close();
+        // the music goes out with the last slide's fade and a little after it
+        rpg.audio.Sfx.stopMusic(game, loadingMusic, 1.2f);
+        game.pump();
+        loadingMusic = 0; loadingMusicPcm = null;
+        // the last slide eases out to black before the world fades up
+        long fadeFrom = System.nanoTime();
+        while ((System.nanoTime() - fadeFrom) / 1e9 < 0.35 && !win.shouldClose()) { loading.pump(gfx, win); try { Thread.sleep(2); } catch (InterruptedException e) { break; } }
+        loading.free();
+        g.loadingFrame = null;
+        loadingWindow = null;
+        loadingScreen = null;
+        in.endFrame();
         System.out.printf("[Load] session, audio, figures and save %.2fs%n", (System.nanoTime() - loadStarted) / 1e9);
         boolean[] toTitle = {false};
         hud.onTitle = () -> { toTitle[0] = true; win.requestClose(); };
@@ -225,24 +280,42 @@ public final class Main {
     }
 
     /** The loading screen's tip: a gold TIP tag and the tip in large, plain, high-contrast type on a dark band, centred low. */
-    static void loadingTip(Ui2D ui, float w, float h, String tip) {
-        float size = Math.max(24, h / 40f), band = size * 4.2f, y = h - band - h * 0.06f;
-        ui.rect(0, y, w, band, 0xFF101215);
-        ui.rect(0, y, w, 2, 0xFF2A2E34);
-        float tag = ui.width(ui.mission, "TIP", size * 0.8f), tw = ui.width(ui.body, tip, size), total = tag + 24 + tw, x = (w - total) / 2;
-        ui.text(ui.mission, "TIP", x, y + (band - size * 0.8f) / 2 - 2, size * 0.8f, 0xFFF2C14E);
-        ui.text(ui.body, tip, x + tag + 24, y + (band - size) / 2 - 2, size, 0xFFF4F4F2);
+    /** The loading screen while a load's under way (null otherwise), and the window it draws to. */
+    static rpg.ui.LoadingScreen loadingScreen;
+    static Window loadingWindow;
+    /** First percussion entry at 28.425 s. A short pickup leaves time for the screen to fade up. */
+    static final String LOADING_MUSIC = "music/paradise_loading.ogg";
+    static final double LOADING_CUE = 28.2;
+    public static final astratto.skaletech.Beat LOADING_BEAT = new astratto.skaletech.Beat(150, 28.425 - LOADING_CUE, 16);
+    static final float LOADING_MUSIC_GAIN = 0.75f;
+    static java.util.concurrent.CompletableFuture<float[]> loadingMusicPcm;
+    static long loadingMusic;
+
+    static void pumpLoading(Gfx gfx, float done) {
+        if (loadingScreen == null || loadingWindow == null) return;
+        loadingScreen.stage(null, done);
+        loadingScreen.pump(gfx, loadingWindow);
     }
 
     /** One of these shows while a resident is loaded. */
-    static final String[] LOADING_TIPS = {
-            "Purchases under $1,000 come out of your Pocket Cash. Anything from $1,000 up is paid from Checking.",
-            "Pocket Cash is lost when you die or are arrested. Bank it at an ATM.",
-            "Hollow stars mean the police are searching. Filled stars mean they have eyes on you.",
-            "Escaping a pursuit does not clear a warrant. Pay fines from Checking on your phone.",
-            "A safehouse lets you wake at home instead of the hospital.",
-            "You carry two handguns and two long guns. A new gun takes a free slot or replaces one.",
-            "Clothes are bought at the clothing store and changed at your wardrobe."};
+    public static final String[] LOADING_TIPS = {
+            "Die or get busted and your cash is gone. Bank it.",
+            "No bank account yet? See the teller, 9 to 5. Bring $50.",
+            "Savings are untouchable. Death and arrest can't reach them.",
+            "Anything $1,000 and up comes out of Checking. Leave the cash at home.",
+            "White guns vanish when you die. Blue guns go back to your locker.",
+            "Seen in that outfit? Change it. Cops remember clothes.",
+            "Hollow stars: they're searching. Filled stars: they see you.",
+            "Losing the cops doesn't lose the warrant. Pay your fines.",
+            "One to three stars gets you County. Four or more gets you State Prison.",
+            "Four stars brings SWAT. Surrender while it's still an option.",
+            "Cameras make great witnesses. Smash them before the job, not after.",
+            "A suppressor keeps a shot quiet, not silent.",
+            "Hurt arms ruin your aim. Hurt legs slow you down. Patch up.",
+            "Hungry? Your stamina comes back slower. Eat before a fight.",
+            "The Gunstore's range training unlocks Focus. Slow time, hit more.",
+            "Two handguns, two long guns. That's all you can carry.",
+            "Set a safehouse and wake up at home, not in the hospital."};
 
     private static long lastClick;
     /** (0.5.0) RPG_AUTOPLAY: seconds of play an automated run plays (0: not one), and when it began. */
@@ -253,7 +326,8 @@ public final class Main {
     /** The character creator; null when cancelled (nothing is created). */
     private static dark.ui.CharacterCreator creator(Window win, Game game, Gfx gfx, Ui2D ui, Gfx.Preview preview, Input in) {
         dark.ui.CharacterCreator form = new dark.ui.CharacterCreator();
-        form.sound = n -> { var sfx = rpg.audio.Sfx.ready(game); if (sfx != null) sfx.ui(n, 0.5f); };
+        preview.license = true;
+        form.sound = n -> { var sfx = rpg.audio.Sfx.ready(game); if (sfx != null) sfx.menu(n, 0.5f); };
         long last = System.nanoTime();
         while (!win.shouldClose() && !form.done && !form.cancelled) {
             win.poll();
@@ -265,12 +339,45 @@ public final class Main {
             ui.begin(gfx.cmd);
             form.draw(ui, win.width, win.height, new dark.ui.CharacterCreator.Keys(in.typed, in.keyPressed(GLFW_KEY_BACKSPACE), in.keyPressed(GLFW_KEY_ENTER) || in.keyPressed(GLFW_KEY_KP_ENTER),
                     in.keyPressed(GLFW_KEY_TAB), in.keyPressed(GLFW_KEY_UP), in.keyPressed(GLFW_KEY_DOWN), in.keyPressed(GLFW_KEY_LEFT), in.keyPressed(GLFW_KEY_RIGHT)));
-            if (in.keyPressed(GLFW_KEY_ESCAPE)) form.cancelled = true;
+            if (in.keyPressed(GLFW_KEY_ESCAPE)) { form.cancelled = true; ui.cue("cancel"); }
             ui.end();
             gfx.frame(win.width, win.height);
             win.swap();
             in.endFrame();
         }
+        if (form.done && !win.shouldClose()) {
+            // Pose for the license independently of the last inspection angle.
+            ui.click = ui.rclick = ui.down = false; ui.scroll = 0;
+            preview.focus = preview.aim = form.focusAmount = 1;
+            preview.zoom = form.zoom = form.turn = 0;
+            var idle = new dark.ui.CharacterCreator.Keys(java.util.List.of(), false, false, false, false, false, false, false);
+            int w = win.width, h = win.height;
+            for (int i = 0; i < 4; i++) {
+                gfx.creator(preview, form.look, 0, w, h, 1f / 60, game.time());
+                ui.begin(gfx.cmd);
+                form.draw(ui, w, h, idle);
+                ui.end();
+                gfx.frame(w, h);
+            }
+            var p = dark.ui.CharacterCreator.photo(w, h);
+            var frame = frame(gfx, w, h);
+            form.portrait = frame.getSubimage(p.x, p.y, p.width, p.height);
+            int still = ui.texture(frame);
+            long shutter = System.nanoTime();
+            for (float t = 0; t < .65f && !win.shouldClose(); t = (System.nanoTime() - shutter) / 1e9f) {
+                win.poll();
+                ui.begin(gfx.cmd);
+                ui.rectTex(still, 0, 0, w, h, 0, 0, 1, 1, 0xFFFFFFFF);
+                if (!gfx.menuPreferences.reducedMotion && t < .19f)
+                    ui.rect(p.x, p.y, p.width, p.height, rpg.ui.Style.fade(0xFFFFFFFF, .8f * (1 - t / .19f)));
+                ui.end();
+                gfx.frame(w, h);
+                win.swap();
+                in.endFrame();
+            }
+            ui.release(still);
+        }
+        preview.license = false;
         return form.done && !win.shouldClose() ? form : null;
     }
 
@@ -330,7 +437,7 @@ public final class Main {
             boolean typing = hud.typing();
             boolean rebinding = hud.settings.capturingKey();
             hud.settings.keyInput(in);
-            if (rebinding) { ui.click = ui.rclick = false; }
+            if (rebinding) { ui.click = ui.rclick = false; if (!hud.settings.capturingKey()) ui.cue("menu_select"); }
             // the console's binds: a bound key pressed in play runs its command
             if (!typing && !hud.console.binds().isEmpty()) for (var b : hud.console.binds().keySet().toArray(new String[0])) { int key = keyCode(b); if (key >= 0 && in.keyPressed(key)) hud.console.key(b); }
             // the keyboard: movement always; the hands only while the mouse looks
@@ -375,6 +482,7 @@ public final class Main {
             }
             if (hud.dialog != null && hud.dialog.pauseMenu) {
                 Dialog d = hud.dialog;
+                if (preferences.pressed(in, Preferences.Action.NAV_UP) || preferences.pressed(in, Preferences.Action.NAV_DOWN)) ui.cue("UI_hover");
                 if (preferences.pressed(in, Preferences.Action.NAV_UP)) d.focusedChoice = (d.focusedChoice + d.choices.size() - 1) % d.choices.size();
                 if (preferences.pressed(in, Preferences.Action.NAV_DOWN)) d.focusedChoice = (d.focusedChoice + 1) % d.choices.size();
                 if (preferences.pressed(in, Preferences.Action.CONFIRM) || in.keyPressed(GLFW_KEY_KP_ENTER)) hud.choose(d.focusedChoice);
@@ -389,7 +497,7 @@ public final class Main {
                     int dx = (preferences.pressed(in, Preferences.Action.NAV_RIGHT) ? 1 : 0) - (preferences.pressed(in, Preferences.Action.NAV_LEFT) ? 1 : 0);
                     int dy = (preferences.pressed(in, Preferences.Action.NAV_DOWN) ? 1 : 0) - (preferences.pressed(in, Preferences.Action.NAV_UP) ? 1 : 0);
                     boolean ok = preferences.pressed(in, Preferences.Action.CONFIRM) || in.keyPressed(GLFW_KEY_KP_ENTER), back = preferences.pressed(in, Preferences.Action.BACKSPACE);
-                    if (dx != 0 || dy != 0 || ok || back) hud.screen.nav(dx, dy, ok, back);
+                    if ((dx != 0 || dy != 0 || ok || back) && hud.screen.nav(dx, dy, ok, back)) ui.cue(ok ? "menu_select" : back ? "back" : "list_hover");
                 } else if (preferences.pressed(in, Preferences.Action.PHONE)) { if (hud.dialog != null) hud.closeDialog(); else g.city.services.phone(); }
             }
             // the interact key with a container or the inventory open closes it (and does nothing else that press)
@@ -439,14 +547,14 @@ public final class Main {
                 it.forward = 0; it.strafe = 0; it.lookYaw = 0; it.lookPitch = 0; it.sprint = false; it.jump = false; it.jumpHeld = false;
                 it.mainDown = false; it.offDown = false; it.interact = false; it.turnBack = false;
             }
-            if (!typing && !hud.captures() && preferences.pressed(in, Preferences.Action.SAVE) && new SaveSystem(g).save(g.savePath())) g.chat.add("Game saved.", Chat.Kind.DEBUG);
+            if (!typing && !hud.captures() && preferences.pressed(in, Preferences.Action.SAVE) && new SaveSystem(g).manual(g.savePath())) g.chat.add("Game saved.", Chat.Kind.DEBUG);
             if (!typing && !hud.captures() && preferences.pressed(in, Preferences.Action.LOAD) && new SaveSystem(g).load(g.savePath())) g.chat.add("Game loaded.", Chat.Kind.DEBUG);
             if (!typing && preferences.pressed(in, Preferences.Action.SCREENSHOT)) shot(gfx, win.width, win.height, new File("shots", "shot-" + System.currentTimeMillis() + ".png"));
             // Alt+Enter: the whole monitor, borderless, at its refresh rate (or back to the window)
             if (!typing && preferences.pressed(in, Preferences.Action.FULLSCREEN)) { win.setFullscreen(!win.fullscreen); hud.settings.values.fullscreen = win.fullscreen; }
             // the death's presentation runs on the wall clock: the world is held still through its freeze and splash
             if (!hud.paused()) g.death.present(dt);
-            if (!rebinding && preferences.pressed(in, Preferences.Action.MENU) && !hud.escape()) { hud.dialog(menu(win, g)); hud.sound("pausemenu_open", 0.6f); }
+            if (!rebinding && preferences.pressed(in, Preferences.Action.MENU)) { if (hud.escape()) ui.cue("back"); else { hud.dialog(menu(win, g)); hud.sound("pausemenu_open", 0.6f); } }
             if (hud.screenshotRequested) { hud.screenshotRequested = false; shotNext = true; }
             // any menu pauses the whole game: no module runs, no simulated time passes, the world's sounds hold where
             // they are; only the interface and its sounds go on
@@ -506,10 +614,10 @@ public final class Main {
         Dialog d = new Dialog("Game paused", g.player.name)
                 .choice("Resume", () -> { })
                 .choice("Settings", () -> g.ui.settings.show())
-                .choice("Save game", () -> { if (new SaveSystem(g).save(g.savePath())) g.chat.add("Game saved.", Chat.Kind.DEBUG); })
+                .choice("Save game", () -> { if (new SaveSystem(g).manual(g.savePath())) g.chat.add("Game saved.", Chat.Kind.DEBUG); })
                 .choice("Load last save", () -> { if (new SaveSystem(g).load(g.savePath())) g.chat.add("Game loaded.", Chat.Kind.DEBUG); })
-                .choice("Quit to title", () -> { if (g.sfx != null) g.sfx.ui("LogoutProfileButton", 0.6f); g.ui.toTitle(); })
-                .choice("Quit game", () -> { if (g.sfx != null) g.sfx.ui("LogoutProfileButton", 0.6f); win.requestClose(); });
+                .choice("Quit to title", () -> { if (g.sfx != null) g.sfx.menu("LogoutProfileButton", 0.6f); g.ui.toTitle(); })
+                .choice("Quit game", () -> { if (g.sfx != null) g.sfx.menu("LogoutProfileButton", 0.6f); win.requestClose(); });
         d.pauseMenu = true;
         return d;
     }
@@ -517,7 +625,7 @@ public final class Main {
     private static boolean shotNext;
 
     /** The game's version (the patch notes' number). */
-    public static final String VERSION = "Alpha 0.0.1.8";
+    public static final String VERSION = "Alpha 0.0.2.0";
     /**
      * (0.4.1, gamefixes: the stutter on loading into the map) everything the first seconds in the world would otherwise do
      * a piece at a time, done before the first frame: the growth about the spawn, the routing graph about it, and the
@@ -528,16 +636,19 @@ public final class Main {
         long[] part = new long[6];
         gfx.preloadWorld(g, g.player.x, g.player.z);
         part[0] = System.nanoTime() - t; t = System.nanoTime();
-        gfx.prewarmFurniture(g);
+        pumpLoading(gfx, 0.64f);
+        gfx.prewarmFurniture(g, () -> pumpLoading(gfx, .66f));
         part[1] = System.nanoTime() - t; t = System.nanoTime();
+        pumpLoading(gfx, 0.68f);
         // one step of the world behind the loading screen: the first tick's own costs (the engine's first frame, every
         // creature's first plan, the residents beyond the fog going off-stage) are paid before anything is shown
         if (Rpg.PROF) { var top = new java.util.ArrayList<>(Rpg.SETUP_EDITS.entrySet()); top.sort((p, q) -> q.getValue() - p.getValue()); StringBuilder sb = new StringBuilder("[Load] blocks set at setup:"); for (int k = 0; k < Math.min(25, top.size()); k++) sb.append(" | ").append(top.get(k).getKey()).append(" x").append(top.get(k).getValue()); System.out.println(sb); }
         long[] profBefore = g.prof.clone();
         g.game.tick(1f / 60);
         part[4] = System.nanoTime() - t; t = System.nanoTime();
+        pumpLoading(gfx, 0.7f);
         if (Rpg.PROF) { StringBuilder sb = new StringBuilder("[Load] first tick by system (ms):"); for (int k = 0; k < g.prof.length; k++) if (g.prof[k] - profBefore[k] > 50_000_000L) sb.append(String.format(" %s %.0f", Rpg.PROF_NAMES[k], (g.prof[k] - profBefore[k]) / 1e6)); System.out.println(sb); }
-        gfx.preloadChunks(g, g.player.x, g.player.z);
+        gfx.preloadChunks(g, g.player.x, g.player.z, () -> pumpLoading(gfx, .75f));
         part[5] = System.nanoTime() - t;
         System.out.printf("[Load] the world about the spawn made ready in %.2fs (world %.2f, furniture %.2f, ways near %.2f, ways of the creatures %.2f, first tick %.2f, chunks %.2f)%n",
                 (System.nanoTime() - t0) / 1e9, part[0] / 1e9, part[1] / 1e9, part[2] / 1e9, part[3] / 1e9, part[4] / 1e9, part[5] / 1e9);
@@ -551,12 +662,12 @@ public final class Main {
     public static void warmFrames(Rpg g, Gfx gfx, Ui2D ui, Hud hud, int w, int h) {
         long t0 = System.nanoTime();
         // (a second each: the interface's pieces fade in over their own time, and a piece not yet faded in is not drawn)
-        for (int i = 0; i < 2; i++) drawGame(g, gfx, ui, hud, Math.max(1, w), Math.max(1, h), 1f, false);
+        for (int i = 0; i < 2; i++) { drawGame(g, gfx, ui, hud, Math.max(1, w), Math.max(1, h), 1f, false); pumpLoading(gfx, 0.82f + 0.02f * i); }
         // (0.4.3, gamefixes: the stutter on loading in) the world's own first moments run behind the loading screen too -
         // a few dozen ticks and frames, so every system's first-time work (the routes first asked, the code first run) is
         // done before the player is shown the world, not in their first second of play
         int warm = Tuning.i("load.warmTicks", 45);
-        for (int i = 0; i < warm; i++) { g.game.tick(1 / 60f); if (i % 3 == 2) drawGame(g, gfx, ui, hud, Math.max(1, w), Math.max(1, h), 1 / 20f, false); }
+        for (int i = 0; i < warm; i++) { g.game.tick(1 / 60f); if (i % 3 == 2) drawGame(g, gfx, ui, hud, Math.max(1, w), Math.max(1, h), 1 / 20f, false); pumpLoading(gfx, 0.86f + 0.13f * i / Math.max(1, warm)); }
         System.out.printf("[Load] the first frames drawn behind the loading screen in %.2fs%n", (System.nanoTime() - t0) / 1e9);
     }
 
@@ -571,7 +682,7 @@ public final class Main {
     static float frameDt(long last) { return Math.min(0.05f, Math.max(1e-4f, (System.nanoTime() - last) / 1e9f)); }
 
     static void mouse(Ui2D ui, Input in) {
-        ui.consumed = false;
+        ui.consumed = ui.quiet = ui.device = false;
         ui.mx = (float) in.mouseX; ui.my = (float) in.mouseY;
         ui.click = in.mousePressed(GLFW_MOUSE_BUTTON_LEFT);
         ui.rclick = in.mousePressed(GLFW_MOUSE_BUTTON_RIGHT);
@@ -591,10 +702,28 @@ public final class Main {
         if (g.reviewCam != null) {
             float[] r = g.reviewCam; float dx = r[3] - r[0], dy = r[4] - r[1], dz = r[5] - r[2], l = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
             gfx.camera(r[0], r[1], r[2], dx / l, dy / l, dz / l, w, h, worldDt);
+        } else if (g.city != null && g.city.arrests.phase == dark.law.Arrests.Phase.CUFFING
+                && !hud.settings.values.reducedMotion && g.player.alive) {
+            // Track the officer and subject from the side during restraint, then cut to booking.
+            var p = g.player;
+            float u = Math.clamp((float) (g.time - g.city.arrests.phaseAt) / dark.law.Arrests.CUFF, 0, 1);
+            u = u * u * (3 - 2 * u);
+            float angle = p.yaw + 1.22f + .34f * u;
+            float range = 3.7f - .68f * u;
+            float dx = (float) Math.sin(angle) * range, dz = (float) Math.cos(angle) * range;
+            float y = p.y + 1.05f, dy = .55f - .32f * u;
+            float len = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (g.vox.clear(p.x, y, p.z, p.x + dx, y + dy, p.z + dz))
+                gfx.camera(p.x + dx, y + dy, p.z + dz, -dx / len, -dy / len, -dz / len, w, h, worldDt);
+            else gfx.camera(c.cx, c.cy, c.cz, c.fx, c.fy, c.fz, w, h, worldDt);
         } else gfx.camera(c.cx + sx, c.cy + sy, c.cz, c.fx, c.fy, c.fz, w, h, worldDt);
         long t0 = System.nanoTime();
         gfx.scene(g, worldDt, g.state.hourOfDay());
         if (g.death.active) gfx.cmd.grading(g.death.grade(), g.death.flash(), 0, 0, 0);
+        else if (rpg.ui.HudFragments.arrestT() >= 0) {
+            float t = rpg.ui.HudFragments.arrestT();
+            gfx.cmd.grading(.55f * Math.clamp(t, 0, 1) * Math.clamp((4.6f - t) * 2, 0, 1), 0, 0, 0, 0);
+        }
         else if (g.time - g.player.cs.lastHurt < 0.4) gfx.cmd.grading(0, (float) (0.4 - (g.time - g.player.cs.lastHurt)) * 2, 0, 0, 0);
         long t1 = System.nanoTime();
         ui.begin(gfx.cmd);
@@ -626,7 +755,7 @@ public final class Main {
         MemoryUtil.memFree(px);
         return img;
     }
-    static void shot(Gfx gfx, int w, int h, File out) {
+    public static void shot(Gfx gfx, int w, int h, File out) {
         ByteBuffer px = gfx.pixels(w, h);
         java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {

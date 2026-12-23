@@ -78,6 +78,16 @@ public final class ShopTalk {
             if (!in.discovered || in.pursuit == Enforcement.Pursuit.RESOLVED) continue;
             if (best == null || in.minutes > best.minutes) best = in;
         }
+        // a raid's all anybody at the station talks about for the rest of the shift
+        if (city.raids.fresh() && conversations % 2 == 0) {
+            var r = city.raids.last;
+            String[][] on = r.packages > 0 ? new String[][]{
+                    {"You hear about the raid?", r.packages + (r.packages == 1 ? " package" : " packages") + (r.guns > 0 ? " and " + r.guns + (r.guns == 1 ? " gun" : " guns") : "") + ". Not bad."},
+                    {"Evidence room's full.", "That'll be the raid. Good problem to have."},
+                    r.dumped > 0 ? new String[]{"They flush any of it?", "Some. Could've been quicker through that door."} : new String[]{"They flush any of it?", "Didn't get the chance."}}
+                    : new String[][]{{"How'd the raid go?", "Empty. Somebody tipped them off, I'd put money on it."}};
+            return pick(a, on);
+        }
         if (best == null) {
             return pick(a, new String[][]{
                     {"Quiet one today.", "Don't say that. You'll jinx it."},

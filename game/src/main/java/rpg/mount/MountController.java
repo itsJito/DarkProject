@@ -3,7 +3,7 @@ package rpg.mount;
 import rpg.world.Voxels;
 
 /**
- * (0.3.0, gamefixes: horse riding) The collision controller a ridden animal (or, later, a vehicle) moves by. Its body is
+ * The collision controller a ridden animal (or, later, a vehicle) moves by. Its body is
  * a row of circles along its length (a horse is long, not round) of a given height. Each step it tries the requested
  * movement; if that is blocked horizontally it tests whether a permitted step up clears the obstacle - checking the
  * whole body's clearance at the raised height, and ground to stand on - and takes it if so; otherwise it slides along
@@ -18,7 +18,7 @@ public final class MountController {
     /** Whether the last move was stopped (or slowed) by something solid, and whether it stepped up. */
     public boolean blocked, stepped;
     /**
-     * (0.3.6, gamefixes: horses and horses got stuck on foliage) the brush the body pushed through on the last move (cells
+     * the brush the body pushed through on the last move (cells
      * of leaves or berry bush in its way, 0 when none): leaves are no wall to a horse's weight - it shoulders through a
      * low canopy or a bush, slowed by it - and never footing for it either.
      */
@@ -51,7 +51,7 @@ public final class MountController {
         for (float along : new float[]{-tip, -halfLength, 0, halfLength, tip}) for (float side : new float[]{-0.7f, 0.7f}) {
             float cx = px + fx * along - fz * radius * side, cz = pz + fz * along + fx * radius * side;
             int bx = (int) Math.floor(cx), bz = (int) Math.floor(cz), start = (int) Math.floor(py + 0.05f);
-            // (0.3.3, gamefixes: mounts climbed walls and roofs) a probe whose first cell is solid is inside an obstacle,
+            // a probe whose first cell is solid is inside an obstacle,
             // not over ground: it gives no footing. It used to give the obstacle's top, so a hoof probe pressed into a
             // wall lifted the body a block, and the next frame another - straight up any wall and onto the roofs
             for (int by = start; by >= Math.max(0, (int) Math.floor(py) - 4); by--) if (vox.hard(bx, by, bz)) { if (by < start) best = Math.max(best, by + 1); break; }
@@ -88,7 +88,7 @@ public final class MountController {
             float ny = y + vy * dt;
             if (vy > 0 && !fits(vox, x, ny, z, yaw)) { vy = 0; ny = y; }          // the head against a ceiling
             if (ny <= floor) { ny = floor; vy = 0; grounded = true; }
-            // (0.3.4, gamefixes: mounts jumped into walls and stuck there) the ground probes are points; the body is
+            // the ground probes are points; the body is
             // round. Coming down, the whole body must fit where it lands: if a block's edge the probes missed is in the
             // way, it comes to rest on that block's top instead of sinking into it
             if (ny < y && !fits(vox, x, ny, z, yaw)) {
@@ -113,13 +113,13 @@ public final class MountController {
     }
 
     /**
-     * (0.3.3, gamefixes: horses got stuck in walls) a body that does not fit where it is - mounted with its long back
+     * a body that does not fit where it is - mounted with its long back
      * across a wall's corner, or set down there - could neither move nor turn again. It is eased out to the nearest
      * place it fits (rings out to a metre and a half, then turned a quarter), before anything else.
      */
     public boolean unstick(Voxels vox) {
         if (fits(vox, x, y, z, yaw)) return false;
-        // (0.3.4) first straight up onto what it sank into (a hoof's depth to a block), then out to the side, turned if it must
+        // first straight up onto what it sank into (a hoof's depth to a block), then out to the side, turned if it must
         for (float up = 0.25f; up <= step + 0.3f; up += 0.25f)
             if (fits(vox, x, y + up, z, yaw)) { float top = ground(vox, x, y + up + 0.02f, z, yaw); y = Float.isInfinite(top) ? y + up : Math.max(top, y); return true; }
         for (float turn : new float[]{0, 0.4f, -0.4f, (float) (Math.PI / 2), (float) (-Math.PI / 2), (float) Math.PI})
@@ -137,7 +137,7 @@ public final class MountController {
         return false;
     }
 
-    /** (0.3.3) A roof is no footing for a mount: it never steps up onto one (or onto a fence top). */
+    /** A roof is no footing for a mount: it never steps up onto one (or onto a fence top). */
     private static boolean footing(Voxels vox, float px, float top, float pz, float halfLength, float radius, float yaw) {
         float fx = (float) -Math.sin(yaw), fz = (float) -Math.cos(yaw);
         float tip = halfLength + radius * 1.02f;

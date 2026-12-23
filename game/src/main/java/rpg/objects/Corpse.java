@@ -65,10 +65,10 @@ public final class Corpse extends Container {
     @Override public List<Option> options(Rpg g, Actor a) {
         List<Option> o = new ArrayList<>();
         float r = g.cfg.interactRange;
-        o.add(Option.on("open", "Tap for cash / Hold to search" + (isTheft(a) ? " (theft)" : "") + (empty(g) ? " (nothing left)" : ""), 10, r));
+        o.add(Option.on("open", "Cash / Loot" + (isTheft(a) ? " (theft)" : ""), 10, r));
         Npc n = npc(g);
-        if (clothes != null && n != null && !clothes.worn(g, n).isEmpty()) o.add(Option.on("strip", "Wear outfit" + (isTheft(a) ? " (theft)" : ""), 8, r));
-        o.add(Option.when(heldBy == 0 && a.carryBody == 0, "carry", "Carry body", 5, "That body is already being carried.", 2.2f));
+        if (clothes != null && n != null && !clothes.worn(g, n).isEmpty()) o.add(Option.on("strip", "Wear" + (isTheft(a) ? " (theft)" : ""), 8, r));
+        o.add(Option.when(heldBy == 0 && a.carryBody == 0, "carry", "Carry", 5, "That body is already being carried.", 2.2f));
         return o;
     }
 
@@ -103,7 +103,7 @@ public final class Corpse extends Container {
         var ev = g.state.commit(req, "CashTaken", a.id, id, jurisdiction(), 0, "$" + took + " from " + name);
         if (isTheft(a)) g.law.crime(a, "THEFT", owner, (int) took, this, ev.id());
         if (a == g.player) {
-            g.city.notices.post("You found $" + took + " on " + name + ".");
+            g.city.notices.post("Took $" + took);
             g.player.pocketAt = g.time;
             a.reachX = x; a.reachY = y + .2f; a.reachZ = z;
             if (g.sfx != null) g.sfx.ui("moneypickup", .55f);

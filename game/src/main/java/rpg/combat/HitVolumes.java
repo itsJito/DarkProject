@@ -34,11 +34,17 @@ public final class HitVolumes {
     }
 
     static int[] attachment(Rpg g, Actor actor, float x, float y, float z) {
+        return attachment(g,actor,x,y,z,null);
+    }
+
+    static int[] attachment(Rpg g, Actor actor, float x, float y, float z, Gore.Part region) {
         float[] points=pose(g,actor);
         if(points==null || actor instanceof rpg.animal.Animal)return new int[]{-1,-1};
-        if(part(g,actor,x,y,z)==Gore.Part.HEAD)return new int[]{RD_NECK,RD_HEAD};
+        if((region==null ? part(g,actor,x,y,z) : region)==Gore.Part.HEAD)return new int[]{RD_NECK,RD_HEAD};
         int[] best=BONES[0]; float nearest=Float.POSITIVE_INFINITY;
-        for(int[] bone:BONES) {
+        for(int i=0;i<BONES.length;i++) {
+            if(region!=null && PARTS[i]!=region)continue;
+            int[] bone=BONES[i];
             int a=bone[0]*3,b=bone[1]*3;
             float ux=points[b]-points[a],uy=points[b+1]-points[a+1],uz=points[b+2]-points[a+2];
             float t=Math.clamp(((x-points[a])*ux+(y-points[a+1])*uy+(z-points[a+2])*uz)/Math.max(1e-8f,ux*ux+uy*uy+uz*uz),0,1);
@@ -49,7 +55,7 @@ public final class HitVolumes {
     }
     /**
      * The frame a lodged thing rides in: the anchor bone's start, a side axis, the bone's axis, and their cross.
-     * (gamefixes: arrows in the edges of a body twitched) The side axis was the body's right projected off the bone - on
+     * The side axis was the body's right projected off the bone - on
      * the shoulder line, which IS the body's right, that projection is next to nothing and flipped about from frame to
      * frame. The reference now leans continuously from the body's right to its front as the bone comes round to the
      * right, so it never degenerates. And a pose a moment stale is carried along with the body (as {@link #pose} does

@@ -299,8 +299,11 @@ public final class Grapple {
         Actor a = x.holder, t = x.held;
         float dx = a.x - t.x, dz = a.z - t.z, l = Math.max(0.01f, (float) Math.hypot(dx, dz));
         // breaking free: the holder's arms wrenched off and a shove back (they stagger)
-        nudge(a, dx / l * 0.35f, dz / l * 0.35f);
-        nudge(t, -dx / l * 0.25f, -dz / l * 0.25f);
+        // Carry the separation over the next few simulation steps, with a quick initial push.
+        Melee.Fighter holder=m.fighter(a),held=m.fighter(t);
+        holder.releaseTime=held.releaseTime=.18f;
+        holder.releaseX=dx/l*.35f; holder.releaseZ=dz/l*.35f;
+        held.releaseX=-dx/l*.25f; held.releaseZ=-dz/l*.25f;
         if (g.sfx != null) g.sfx.play("hit", t.x, t.y + 1.2f, t.z, 0.3f, 1.2f, 8);
         g.state.commit("GrappleEscape", t.id, a.id, rpg.world.Places.jurisdiction(t.x, t.z), 0, t.name + " breaks free of " + a.name);
     }

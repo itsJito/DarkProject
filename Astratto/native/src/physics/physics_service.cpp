@@ -256,6 +256,11 @@ int PhysicsService::command(Engine& e, uint32_t type, const uint8_t* rec, uint32
             RagdollBody* r = ragdolls_.get(c.handle);
             if (!r) { e.error(type, ASTRATTO_ERR_HANDLE, c.handle); return ASTRATTO_OK; }
             if (!std::isfinite(c.buoyancy) || !std::isfinite(c.drag)) return ASTRATTO_ERR_ARGUMENT;
+            // A legacy record describes voxel water only. Offshore callers append wave height and padding.
+            float sea = 0;
+            if (bytes >= sizeof(c) + sizeof(float)) std::memcpy(&sea, rec + sizeof(c), sizeof(sea));
+            if (!std::isfinite(sea)) return ASTRATTO_ERR_ARGUMENT;
+            r->body->seaSurface = sea;
             r->body->buoyancy = std::max(0.0f, std::min(3.0f, c.buoyancy));
             r->body->waterDrag = std::max(0.0f, std::min(20.0f, c.drag));
             r->body->wake();

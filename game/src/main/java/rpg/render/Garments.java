@@ -1,11 +1,10 @@
 package rpg.render;
 
 import astratto.voxel.VoxModel;
-import java.util.Map;
 import rpg.item.ItemDef;
 
 /**
- * (0.4.5, gamefixes: the clothing update) The outfits' pieces as they are seen: their look read from the data
+ * The outfits' pieces as they are seen: their look read from the data
  * (ItemDef.wear - a shape and its colours), and each piece built as the thing itself for the pack, the ground and a
  * shop's shelf (1/32 m designs, doubled like the rest of the gear). On the body the look is painted by Skin (cloth,
  * leather, checks, patches, dust, trims) and what stands off the body - a hat's brim and crown, a fez and its tassel,
@@ -21,16 +20,11 @@ public final class Garments {
     public static String str(ItemDef d, String k, String fallback) { Object o = d == null || d.wear == null ? null : d.wear.get(k); return o == null ? fallback : String.valueOf(o); }
     public static int color(ItemDef d, String k, int fallback) { return d == null || d.wear == null ? fallback : rpg.item.Colors.hex(d.wear.get(k), fallback); }
     public static boolean flag(ItemDef d, String k) { return d != null && d.wear != null && Boolean.TRUE.equals(d.wear.get(k)); }
-    /** (0.5.2) Two RGB colours mixed: t of the way from a to b. */
-    public static int colorMix(int a, int b, float t) {
-        int r = Math.round(((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t), g = Math.round(((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t), bl = Math.round((a & 255) * (1 - t) + (b & 255) * t);
-        return (r << 16) | (g << 8) | bl;
-    }
     public static double num(ItemDef d, String k, double fallback) { return d != null && d.wear != null && d.wear.get(k) instanceof Number n ? n.doubleValue() : fallback; }
     /** Whether a head piece sits on the hair (a hat) rather than over it (a hood, a mask, a helmet). */
     public static boolean onHair(ItemDef d) {
         String s = shape(d);
-        // (0.5.2) the regalia's circlets, diadems, coronets, wreaths, the chaperon, the masque and the veil leave the hair to be seen
+        // the regalia's circlets, diadems, coronets, wreaths, the chaperon, the masque and the veil leave the hair to be seen
         return switch (s) { case "fez", "straw_hat", "cap", "crown", "diadem", "circlet", "coronet", "laurel", "chaperon", "masque", "veil" -> true; default -> false; };
     }
 
@@ -112,7 +106,7 @@ public final class Garments {
     }
 
     /**
-     * (0.4.7, gamefixes: King Arthur made his own) a crown: a gold circlet, a fleur at each corner and the middle of each
+     * a crown: a gold circlet, a fleur at each corner and the middle of each
      * side, a jewel set in the front and back of the band.
      */
     private static ItemModels.Model crown(ItemDef d, int c) {

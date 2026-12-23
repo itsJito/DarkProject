@@ -58,7 +58,7 @@ public final class DrugAction {
     public static Result start(Rpg g,Actor a,Inventory grid,int slot,boolean use) {
         if(g.city==null || a!=g.player || !a.grids().contains(grid) || grid.get(slot)==null ||
                 Drug.of(grid.get(slot).def)==null || a.drugAction!=null || blocked(g,a))
-            return Result.no("Free your hands first.");
+            return Result.no("Hands full");
         a.sheathed=true;
         a.drugAction=new DrugAction(grid,slot,use);
         if(g.ui!=null) g.ui.closeAll();

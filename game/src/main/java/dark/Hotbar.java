@@ -34,14 +34,14 @@ public final class Hotbar {
 
     /** Why a stack cannot go on the hotbar (null: it can). */
     public String refusal(ItemStack s) {
-        if (s == null) return "Nothing to assign.";
-        if (CityItems.firearm(s.def)) return "Firearms use the weapon selector.";
-        if (!carried(s)) return "Only carried items can go on the hotbar.";
+        if (s == null) return "Nothing there";
+        if (CityItems.firearm(s.def)) return "Guns use the wheel";
+        if (!carried(s)) return "Not carried";
         if (useOption(s) == null && !worn(s)) return s.def.name + " has nothing to use it for.";
         return null;
     }
     public String assign(int k, ItemStack s) {
-        if (k < 0 || k >= SLOTS) return "No such hotbar slot.";
+        if (k < 0 || k >= SLOTS) return "No such slot";
         String why = refusal(s);
         if (why != null) return why;
         refs[k] = s; changedAt = g.time;
@@ -50,8 +50,8 @@ public final class Hotbar {
     /** Puts the stack in the first empty slot (or reports it is already there, or that the bar is full). */
     public String assignFirstFree(ItemStack s) {
         for (int k = 0; k < SLOTS; k++) if (refs[k] == s) return s.def.name + " is already on hotbar " + (k + 1) + ".";
-        for (int k = 0; k < SLOTS; k++) if (refs[k] == null) { String why = assign(k, s); if (why == null) city.notices.post(s.def.name + " assigned to hotbar " + (k + 1) + "."); return why; }
-        return "The hotbar is full: clear a slot first.";
+        for (int k = 0; k < SLOTS; k++) if (refs[k] == null) { String why = assign(k, s); if (why == null) city.notices.post("Slot " + (k + 1) + ": " + s.def.name); return why; }
+        return "Hotbar full";
     }
     public void clear(int k) { if (k >= 0 && k < SLOTS && refs[k] != null) { refs[k] = null; changedAt = g.time; } }
 
@@ -74,9 +74,13 @@ public final class Hotbar {
             int slot = indexOf(grid, s);
             if (slot < 0) continue;
             Option op = useOption(grid, slot);
-            if (op == null) { city.notices.post(s.def.name + " has nothing to use it for."); return; }
-            if (!op.enabled()) { city.notices.critical(op.reason() != null ? op.reason() : "You can't use that now."); return; }
-            g.items.perform(g.player, grid, slot, op.id());
+            if (op == null) { city.notices.refuse("No use here"); return; }
+            if (!op.enabled()) { city.notices.refuse(op.reason() != null ? op.reason() : "Not now"); return; }
+            var p = g.player;
+            ItemStack had = p.eq.get(rpg.item.ItemDef.Slot.MAIN);
+            boolean out = p.inHand(g.time);
+            g.items.perform(p, grid, slot, op.id());
+            if (p.eq.get(rpg.item.ItemDef.Slot.MAIN) == s && had != s) p.swapTo(g.time, out ? had : null);
             reconcile();
             return;
         }
@@ -93,7 +97,7 @@ public final class Hotbar {
             ItemStack survivor = s.amount > 0 ? sameKind(s) : null;
             if (survivor != null) { refs[k] = survivor; continue; }
             refs[k] = null; changedAt = g.time;
-            city.notices.post(s.def.name + " left hotbar " + (k + 1) + (s.amount <= 0 ? " (used up)." : " (no longer carried)."));
+            city.notices.post("Slot " + (k + 1) + " empty: " + s.def.name);
         }
     }
 

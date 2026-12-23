@@ -27,15 +27,15 @@ public final class Focus {
     public void unlock() {
         if (unlocked) return;
         unlocked = true; meter = MAX;
-        city.notices.post("Focus unlocked. Press " + key() + " in a fight to slow time while you aim.");
+        city.notices.post("Focus unlocked: " + key() + " slows time");
     }
     private String key() { return g.ui == null ? "Z" : g.ui.settings.values.label(rpg.Preferences.Action.FOCUS); }
 
     public void toggle() {
         if (active) { active = false; return; }
-        if (!unlocked) { city.notices.post("You haven't learned Focus yet. The Gunstore runs range training."); return; }
+        if (!unlocked) { city.notices.refuse("Focus: learn it at the Gunstore range"); return; }
         if (!allowed()) return;
-        if (meter < 5) { city.notices.post("Focus is spent. It recovers after a while out of the fight."); return; }
+        if (meter < 5) { city.notices.refuse("Focus spent"); return; }
         active = true;
     }
 
@@ -55,7 +55,7 @@ public final class Focus {
         boolean fought = hurt || p.cs.busy() || city.firearms.firedWithin(0.1);
         if (active) {
             if (!allowed()) active = false;
-            else if (g.ui == null || !g.ui.radialOpen()) { meter = Math.max(0, meter - DRAIN * realDt); if (meter <= 0) { active = false; city.notices.post("Focus spent."); } }
+            else if (g.ui == null || !g.ui.radialOpen()) { meter = Math.max(0, meter - DRAIN * realDt); if (meter <= 0) { active = false; city.notices.post("Focus spent"); } }
         }
         calm = fought ? 0 : calm + realDt;
         if (!active && calm >= REGEN_DELAY) meter = Math.min(MAX, meter + REGEN * realDt);

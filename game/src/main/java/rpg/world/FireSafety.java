@@ -11,7 +11,7 @@ public final class FireSafety {
     public static Hazard observe(Rpg g,Actor actor,float reach) {
         Hazard closest=null;float distance=reach;
         for(var cell:g.chemistry.active) {
-            if((cell.state()&CHEM_BURNING)==0 || !structural(cell.originalBlock()))continue;
+            if(!uncontrolled(cell))continue;
             float d=actor.distTo(cell.x(),cell.z());
             if(d<distance && g.vox.sightCell(actor.x,actor.eyeY(),actor.z,(int)Math.floor(cell.x()),(int)Math.floor(cell.y()),(int)Math.floor(cell.z()))) {
                 closest=new Hazard(cell.x(),cell.y(),cell.z());distance=d;
@@ -19,6 +19,8 @@ public final class FireSafety {
         }
         return closest;
     }
+    /** Part of a building or a tree, and on fire. */
+    public static boolean uncontrolled(astratto.bridge.Snapshots.Chemical cell){return (cell.state()&CHEM_BURNING)!=0 && structural(cell.originalBlock());}
     private static boolean structural(int block){return Repairs.mendable(block) || Blocks.isTreeLog(block) || Blocks.isLeaves(block);}
     /** Walk toward an open, supported retreat away from heat. */
     public static float[] refuge(Rpg g,Actor actor,Hazard fire) {

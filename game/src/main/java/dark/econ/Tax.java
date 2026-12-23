@@ -103,6 +103,10 @@ public final class Tax {
         }
         return out.toString();
     }
+    /** The day's public money, posted once whether it's needed or not. Nobody rings up for more because the drawer's empty. */
+    public void appropriate(String to, long amount, String what) {
+        if (amount > 0 && ledger.transfer(OUTSIDE, to, amount, "outside appropriation: " + what, ledger.newEvent())) { appropriated += amount; record("PublicFundingReceived", to, amount, what + " (scheduled outside appropriation)"); }
+    }
     private void record(String kind, String to, long amount, String reason) {
         allocations.add(new Allocation(clock.getAsDouble(), kind, to, amount, reason));
         if (allocations.size() > 500) allocations.subList(0, 100).clear();

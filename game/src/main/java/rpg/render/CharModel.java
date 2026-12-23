@@ -117,7 +117,7 @@ public final class CharModel {
         }
         float py0 = bottomFace ? y0 - puff : y0, py1 = topFace ? y1 + puff : y1;
         outer[seg.ordinal()] = box(s, over, puff, x0 - puff, py0, z0 - puff, x1 + puff, py1, z1 + puff, (int) rowOffset, topFace, bottomFace, lap, cutDepth);
-        // (0.2.9, gamefixes: armour clipped at the elbows and knees) the outer layer rounds in toward a bending joint as
+        // the outer layer rounds in toward a bending joint as
         // well: the plate's square corners met edge to edge when the limb folded and stood out through each other. The
         // lower piece (it laps into the upper) draws in more, sliding under the upper's rim like a couter or a poleyn.
         if (!topFace || !bottomFace) {

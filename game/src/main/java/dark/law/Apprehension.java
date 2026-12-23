@@ -44,10 +44,14 @@ public final class Apprehension {
         public final List<Long> officers = new ArrayList<>();
         public float lastX, lastZ;
         public double seenAt = -1, seenMinutes = -1, stepAt, arrivedAt = -1, lapsedUntil = -1, openedMinutes;
-        public boolean homeChecked, allUnits;
+        public boolean homeChecked, allUnits, dogAsked;
         /** The area search round the last known position (serious cases): which ring, and when it began (-1: none). */
         public int ring; public double ringAt = -1;
         public String answer = "", lastSaid = "";
+        /** Which way they were going, last anybody on the case saw. */
+        float headX, headZ; Long cutter; public int cutOffs, tips; public final Set<Long> winded = new LinkedHashSet<>();
+        /** Who on the street has seen them since: x, z, heading, when. They don't volunteer it. Somebody has to ask. */
+        final Map<Long, double[]> passersBy = new LinkedHashMap<>(); double lookedAt = -1;
         Case(long suspect) { this.suspect = suspect; }
     }
 
@@ -71,6 +75,8 @@ public final class Apprehension {
     private Enforcement e() { return city.enforcement; }
 
     /** A resident suspect who has given up to the police and is waiting to be cuffed: no longer a threat to anyone. */
+    /** Since when they've been giving up, or -1. */
+    public double quitAt(long who) { Case c = cases.get(who); return c != null && c.step == Step.SURRENDER ? c.stepAt : -1; }
     public boolean surrendered(long who) { Case c = cases.get(who); return c != null && c.step == Step.SURRENDER; }
     public boolean resisting(long who) { Case c = cases.get(who); return c != null && (c.step == Step.FLEE || c.step == Step.FIGHT); }
     public String state(long who) {
@@ -210,6 +216,7 @@ public final class Apprehension {
 
     void step(Case c) {
         if (!(g.actor(c.suspect) instanceof Npc s)) { close(c, "the suspect is gone"); return; }
+        renew(c);
         // brought down, not dead: an officer goes to them, renders first aid and cuffs them where they lie
         if (!s.alive && city.recovery.isDowned(s)) { downed(c, s); return; }
         if (!s.alive) { close(c, "the suspect is dead"); return; }
@@ -271,7 +278,7 @@ public final class Apprehension {
      * sent, rather than one or two answering as for a theft.
      */
     public boolean activeThreat(Npc s) { return s.alive && (s.berserk || city.policeArms.firedRecently(s) && !s.watch()); }
-    int wanted(Case c, Npc s) { return c.allUnits || activeThreat(s) || tierOf(c) >= 4 ? ACTIVE_UNITS : tierOf(c) >= 3 ? 2 : 1; }
+    int wanted(Case c, Npc s) { return c.allUnits || activeThreat(s) || tierOf(c) >= 4 ? ACTIVE_UNITS : tierOf(c) >= 2 ? 2 : 1; }
     /** Rings of the area search: radii (m) out from the last known position, and how long each is worked (s). */
     static final float[] RINGS = {14, 28, 45, 65};
     static final double RING_TIME = 22;
@@ -299,14 +306,14 @@ public final class Apprehension {
             if (!(g.actor(id) instanceof Npc o)) continue;
             anyLoaded |= o.loaded;
             go(o, c, c.lastX, c.lastZ, tierOf(c) >= 2, "looking for a suspect");
-            if (Math.hypot(o.x - c.lastX, o.z - c.lastZ) > 3) arrived = false;
+            if (Math.hypot(o.x - c.lastX, o.z - c.lastZ) > 3 && !(o.duty != null && o.duty.arrived())) arrived = false;   // the nearest they can get will do to start looking
         }
         if (!anyLoaded && !s.loaded) { settleAbstract(c, s); return; }
-        if (arrived && c.arrivedAt < 0) c.arrivedAt = g.time;
+        if (arrived && c.arrivedAt < 0) { if (ask(c)) return; c.arrivedAt = g.time; }
         // a serious case (an armed suspect, a killing, an officer hurt) is not let go at the first empty corner: the
         // officers fan out round the last known position in widening rings, each taking their own sector, and anyone
         // who sets eyes on the suspect makes contact (recognition)
-        boolean serious = c.allUnits || tierOf(c) >= 3;
+        boolean serious = c.allUnits || tierOf(c) >= 2;
         if (serious && c.arrivedAt >= 0 && g.time - c.arrivedAt > 4 && c.ring < RINGS.length) {
             if (c.ringAt < 0 || g.time - c.ringAt > RING_TIME) {
                 if (c.ringAt >= 0) c.ring++;
@@ -316,6 +323,12 @@ public final class Apprehension {
                     if (lead != null) radio(lead, c.ring == 0 ? "No sign. Spread out - search the area." : "Nothing yet. Widen it.");
                     note(g.nameOf(c.suspect) + ": area search, ring " + (c.ring + 1) + " (" + Math.round(RINGS[c.ring]) + " m)");
                 }
+            }
+            // nobody at the last place anyone saw them, and it's serious: get a dog on it
+            if (!c.dogAsked && c.incident != 0 && s.loaded) {
+                c.dogAsked = true;
+                var team = city.k9.deploy(s, c.incident, c.lastX, c.lastZ);
+                if (team != null) { c.officers.remove((Long) team.handler); note(s.name + ": a dog sent to track them"); }
             }
             if (c.ring < RINGS.length) {
                 int i = 0, n = Math.max(1, c.officers.size());
@@ -337,7 +350,7 @@ public final class Apprehension {
         }
     }
     /** A standable street point near the one asked for (the search walks streets and yards, not into walls). */
-    float[] searchPoint(float x, float z) {
+    public float[] searchPoint(float x, float z) {
         for (float r = 0; r <= 6; r += 1.5f) for (int k = 0; k < 8; k++) {
             float px = x + (float) Math.cos(k * Math.PI / 4) * r, pz = z + (float) Math.sin(k * Math.PI / 4) * r;
             if (DevCity.inCity(px, pz) && g.vox.navigation.validPoint(px, DevCity.FLOOR, pz, door -> false)) return new float[]{px, pz};
@@ -387,6 +400,9 @@ public final class Apprehension {
             case OFFICIAL -> { give = 0.75f; run = 0.15f; fight = 0.1f; }
             default -> { give = 0.45f; run = 0.4f; fight = 0.15f; }
         }
+        // and then them, in particular
+        var w = dark.social.Ways.of(s);
+        give += w.give(); run += w.run(); fight += w.stand();
         int tier = tierOf(c);
         if (tier >= 3) { give -= 0.2f; run += 0.1f; fight += 0.1f; }
         boolean armed = s.main() != null && s.main().family != rpg.item.ItemDef.Family.NONE;
@@ -405,7 +421,7 @@ public final class Apprehension {
         Npc lead = lead(c);
         if (r < o[0]) {
             c.step = Step.SURRENDER; c.answer = "surrendered"; surrenders++;
-            say(s, pick(c, "Alright, alright! I give up.", "Okay - okay. Don't shoot.", "Fine. You got me."));
+            say(s, dark.social.Ways.line(s, "cops", pick(c, "Alright, alright! I give up.", "Okay - okay. Don't shoot.", "Fine. You got me.")));
             s.duty = new Duty(Duty.Kind.EVENT, c.incident, s.x, s.z, Float.NaN, false, g.time + 60, "giving up to the police");
             if (lead != null) s.duty.target = lead.id;
         } else if (r < o[0] + o[1]) {
@@ -432,10 +448,12 @@ public final class Apprehension {
         for (int pass = 0; pass < 2 && lead == null; pass++)
             for (long id : c.officers) if (g.actor(id) instanceof Npc o && o.alive && !city.recovery.isDowned(o) && (pass == 1 || o.goal != rpg.ai.Brain.Goal.FLEE)
                     && (lead == null || o.distTo(s) < lead.distTo(s))) lead = o;
-        if (lead == null) { lapse(c, "no officer left to take them in"); return; }
+        // hands up and nobody left to put cuffs on them: they aren't going to stand there admiring the ceiling
+        if (lead == null) { if (s.duty != null && s.duty.why.equals("giving up to the police")) { s.duty = null; s.nextThink = 0; } lapse(c, "no officer left to take them in"); return; }
         // given up, the fight is over for everyone: the suspect is kept from swinging or running, and anyone still squaring
         // up to them (someone they hurt) is told to back off - a suspect at the end of their strength fled the bystander
         // still hitting them, and the hurt officers fled the brawl, instead of the cuffs going on
+        city.policeArms.letGo(s);
         if (s.fightTarget != 0) { g.ai.calm(s); s.fightTarget = 0; }
         for (Npc o : g.npcs) if (o != s && o.alive && o.fightTarget == s.id) {
             g.ai.calm(o); o.fightTarget = 0; o.provokedBy = 0;
@@ -448,28 +466,90 @@ public final class Apprehension {
         if (lead.distTo(s) < catchReach + 0.4f && g.time - c.stepAt > 1) {
             say(lead, pick(c, "You're under arrest.", "Turn around. Hands behind your back.", "You're coming with me.", "Keep your hands still. Do you understand?", "Turn around slowly for me.", "Easy. Can you put your hands behind your back?"));
             arrest(c, s, lead, "surrendered");
-        } else if (g.time - c.stepAt > 40) { c.step = Step.FLEE; c.stepAt = g.time; away(s, c); }
+        } else if (g.time - c.stepAt > (lead.fightTarget != 0 && lead.fightTarget != s.id ? 14 : 40)) { c.step = Step.FLEE; c.stepAt = g.time; away(s, c); }
     }
     void chase(Case c, Npc s) {
         Npc lead = lead(c);
         if (lead == null) { lapse(c, "the officers lost them"); s.duty = null; return; }
         boolean seen = c.seenAt >= 0 && g.time - c.seenAt < 1.0;
-        if (seen) hold(c, s, true);
+        passersBy(c, s);
+        if (seen) {
+            Npc round = cutOff(c, s);
+            for (long id : c.officers) if (g.actor(id) instanceof Npc o && o != round && !c.winded.contains(id)) go(o, c, s.x, s.z, true, "apprehending a suspect");
+        }
         else for (long id : c.officers) if (g.actor(id) instanceof Npc o) go(o, c, c.lastX, c.lastZ, true, "searching for a suspect who ran");
         if (g.time - c.stepAt > 1.5 && (s.duty == null || s.duty.kind != Duty.Kind.EVENT || s.distTo(s.duty.x, s.duty.z) < 3)) away(s, c);
         for (long id : c.officers) if (g.actor(id) instanceof Npc o && o.distTo(s) < catchReach) { say(o, "Got you! Stay down!"); arrest(c, s, o, "caught running"); return; }
         double running = g.time - c.stepAt;
         // worn out: they stop and give up
-        if (running > 25 && g.roll(c.suspect, (long) (running * 2)) < 0.04) { say(s, "Okay! Okay... I'm done."); c.step = Step.SURRENDER; c.stepAt = g.time; s.duty = new Duty(Duty.Kind.EVENT, c.incident, s.x, s.z, Float.NaN, false, g.time + 60, "giving up to the police"); return; }
+        if (running > 25 && g.roll(c.suspect, (long) (running * 2)) < 0.04 + .08 * dark.social.Ways.of(s).give()) { say(s, "Okay! Okay... I'm done."); c.step = Step.SURRENDER; c.stepAt = g.time; s.duty = new Duty(Duty.Kind.EVENT, c.incident, s.x, s.z, Float.NaN, false, g.time + 60, "giving up to the police"); return; }
         if (!seen && c.seenAt >= 0 && g.time - c.seenAt > 10) {
             s.duty = null;
+            c.winded.clear(); c.cutter = null;
             c.step = Step.SEEK; c.stepAt = g.time; c.arrivedAt = -1; c.homeChecked = false; c.ring = 0; c.ringAt = -1;
             radio(lead, "Lost sight of the suspect. Searching from the last sighting.");
             note(s.name + ": lost in the chase");
         }
     }
+    /** They can only run that fast for so long, and the nearest isn't always the one to catch him. */
+    private static final double PUFF = 14;
+    /** One stays on his heels. The next goes round, to where he's headed. Anybody out of breath drops back and says so. */
+    private Npc cutOff(Case c, Npc s) {
+        List<Npc> l = new ArrayList<>();
+        for (long id : c.officers) if (g.actor(id) instanceof Npc o && o.loaded && !city.recovery.isDowned(o)) l.add(o);
+        l.sort(Comparator.comparingDouble(o -> o.distTo(s)));
+        double t = g.time - c.stepAt;
+        for (Npc o : l) {
+            // some of them do the stairs, some of them do the doughnuts
+            if (l.size() > 1 && !c.winded.contains(o.id) && t > PUFF * (1 + g.roll(o.id, 77)) && o != l.getFirst()) { c.winded.add(o.id); radio(o, "I'm gassed... keep on him!"); }
+            if (c.winded.contains(o.id)) go(o, c, c.lastX, c.lastZ, false, "catching their breath");
+        }
+        l.removeIf(o -> c.winded.contains(o.id));
+        float v = (float) Math.hypot(c.headX, c.headZ);
+        if (l.size() < 2 || v < 1.5f || t < 1.5) return null;
+        Npc by = null; for (Npc o : l) if (c.cutter != null && o.id == c.cutter) by = o;
+        if (by == null || by == l.getFirst()) by = l.get(1);
+        // no point heading off somebody who's about to run into you
+        float ahead = Math.max(6, Math.min(18, by.distTo(s) * .8f)), x = c.lastX + c.headX / v * ahead, z = c.lastZ + c.headZ / v * ahead;
+        if (by.distTo(s) < 5) return null;
+        float[] q = searchPoint(x, z);
+        if (c.cutter == null || c.cutter != by.id) { c.cutter = by.id; c.cutOffs++; radio(by, "Stay on him, I'll cut him off!"); note(by.name + " goes round"); }
+        go(by, c, q[0], q[1], true, "cutting a suspect off");
+        return by;
+    }
+    /** People notice somebody legging it past them. */
+    private void passersBy(Case c, Npc s) {
+        if (g.time < c.lookedAt + .5) return;
+        c.lookedAt = g.time;
+        for (Npc n : g.npcs) if (n != s && n.alive && n.loaded && !n.watch() && n.fightTarget == 0 && n.distTo(s) < 14 && !city.recovery.isDowned(n) && !rpg.ai.Squads.crewed(n) && g.ai.canSee(n, s)) c.passersBy.put(n.id, new double[]{s.x, s.z, c.headX, c.headZ, g.time});
+    }
+    /** Lost him. Did anybody see which way he went? True if somebody did and said so. */
+    private boolean ask(Case c) {
+        for (long id : c.officers) {
+            if (!(g.actor(id) instanceof Npc o) || !o.loaded) continue;
+            for (var e : List.copyOf(c.passersBy.entrySet())) {
+                double[] q = e.getValue();
+                if (q[4] <= c.seenAt + .5 || g.time - q[4] > 60) continue;
+                if (!(g.actor(e.getKey()) instanceof Npc w) || !w.alive || w.distTo(o) > 12 || !g.ai.canSee(o, w)) continue;
+                c.passersBy.remove(e.getKey());
+                o.wantYaw = (float) Math.atan2(-(w.x - o.x), -(w.z - o.z));
+                say(o, "Which way did they go?");
+                var t = dark.social.Temperament.of(w);
+                if (g.city.roles.tight(w.id)) { say(w, "I didn't see nothing."); note(w.name + " told them nothing"); continue; }
+                if (t == dark.social.Temperament.GUARDED) { note(w.name + " saw nothing, apparently"); continue; }
+                double v = Math.hypot(q[2], q[3]);
+                float x = (float) (q[0] + (v > .5 ? q[2] / v * 8 : 0)), z = (float) (q[1] + (v > .5 ? q[3] / v * 8 : 0));
+                w.wantYaw = (float) Math.atan2(-(x - w.x), -(z - w.z));
+                say(w, "That way! They went that way!");
+                float[] p = searchPoint(x, z); c.lastX = p[0]; c.lastZ = p[1]; c.seenAt = q[4]; c.tips++;
+                note(w.name + " pointed the way"); return true;
+            }
+        }
+        return false;
+    }
     void fight(Case c, Npc s) {
-        if (s.hp < s.maxHp() * 0.3f || city.recovery.isDowned(s)) {
+        // some people don't stop. They get stopped
+        if (s.hp < s.maxHp() * 0.3f && dark.social.Ways.of(s).plan() != dark.social.Ways.Plan.LAST || city.recovery.isDowned(s)) {
             g.ai.calm(s); s.fightTarget = 0; s.hostileToPlayer = false; s.berserk = false;
             for (long id : c.officers) if (g.actor(id) instanceof Npc o) { g.ai.calm(o); o.fightTarget = 0; }
             say(s, "Enough! Enough... I give up.");
@@ -490,7 +570,10 @@ public final class Apprehension {
         }
         // keep the officers on them (a brawl started by provocation lasts a minute; this lasts until it is over)
         for (long id : c.officers) if (g.actor(id) instanceof Npc o && o.fightTarget != s.id) { o.provokedBy = s.id; o.provokedUntil = g.time + 30; o.fightTarget = s.id; o.nextThink = 0; }
-        if (s.fightTarget == 0) { Npc lead = lead(c); if (lead != null) { s.provokedBy = lead.id; s.provokedUntil = g.time + 30; s.fightTarget = lead.id; } }
+        // whoever they turn on is somebody they can place: not a lead officer still three streets away
+        if (s.fightTarget == 0) { Npc lead = null;
+            for (long id : c.officers) if (g.actor(id) instanceof Npc o && o.alive && !city.recovery.isDowned(o) && o.distTo(s) < 45 && g.ai.canSee(s, o) && (lead == null || o.distTo(s) < lead.distTo(s))) lead = o;
+            if (lead != null) { s.provokedBy = lead.id; s.provokedUntil = g.time + 30; s.fightTarget = lead.id; } }
         if (g.time - c.stepAt > 120) { c.step = Step.FLEE; c.stepAt = g.time; away(s, c); }
     }
     /** A running suspect's next stretch: away from the nearest officer, along open ground. */
@@ -508,6 +591,20 @@ public final class Apprehension {
             c.step = Step.SURRENDER; c.stepAt = g.time;
             radio(best, "Suspect down! Requesting EMS to my location.");
             note(s.name + ": down; EMS requested, the officers hold the scene");
+        }
+        // SWAT don't mind the wounded with rooms still to clear: a uniform off the cordon takes over and he's back on his door
+        if (city.raids.clearing(best)) {
+            Npc uniform = null;
+            for (Npc n : g.npcs) if (n.alive && n.loaded && n.watch() && city.raids.on(n) && !city.raids.clearing(n) && n.fightTarget == 0 && n.ragdoll == 0 && !city.recovery.isDowned(n)
+                    && n.distTo(s) < 40 && cases.values().stream().noneMatch(x -> x.officers.contains(n.id)) && (uniform == null || n.distTo(s) < uniform.distTo(s))) uniform = n;
+            if (uniform != null) {
+                Npc off = best;
+                c.officers.remove(Long.valueOf(off.id)); c.officers.add(uniform.id);
+                if (off.duty != null && off.duty.kind == Duty.Kind.APPREHEND) off.duty = null;
+                off.nextThink = 0;
+                if (off.distTo(s) < 12) radio(off, "Somebody watch this one! I've got a door to do.");
+                best = uniform;
+            }
         }
         // stand guard
         if (best.distTo(s) > 2.6f) {
@@ -566,6 +663,51 @@ public final class Apprehension {
         if (!c.officers.contains(o.id)) c.officers.add(0, o.id);
         c.step = Step.SURRENDER; c.stepAt = g.time - 1;
         note(s.name + ": " + how + " in front of " + o.name + "; the officer moves in");
+    }
+    /** The dog's giving tongue: everybody on the case knows where. */
+    void dogFound(Npc s, Npc handler) {
+        Case c = cases.get(s.id);
+        if (c == null || c.step == Step.SURRENDER) return;
+        sighted(c, s);
+        c.arrivedAt = -1; c.ring = 0; c.ringAt = -1;
+        note(s.name + ": found by the dog");
+        hold(c, s, true);
+    }
+    /** It's got them by the arm. Nobody argues with that for long. */
+    void dogHas(Npc s, Npc handler) {
+        Case c = cases.get(s.id);
+        if (c == null) return;
+        sighted(c, s);
+        if (handler != null && handler.alive && !c.officers.contains(handler.id)) c.officers.add(0, handler.id);
+        if (c.step == Step.SURRENDER) return;
+        g.ai.calm(s); s.fightTarget = 0;
+        c.step = Step.SURRENDER; c.stepAt = g.time; c.answer = "brought down by the dog";
+        s.duty = new Duty(Duty.Kind.EVENT, c.incident, s.x, s.z, Float.NaN, false, g.time + 60, "giving up to the police");
+        say(s, pick(c, "Get it off! Get it off me!", "Okay! Okay! Call it off!", "Alright! Jesus Christ, alright!", "My arm! It's got my arm!"));
+        note(s.name + ": brought down by the dog");
+    }
+    /** Named on a warrant and standing right there: told to give up, the same as anyone. */
+    Case warrant(Npc s, Npc o) {
+        Case c = new Case(s.id);
+        c.lastX = s.x; c.lastZ = s.z; c.openedMinutes = g.state.minutes; c.seenAt = g.time; c.seenMinutes = g.state.minutes;
+        c.officers.add(o.id);
+        cases.put(s.id, c);
+        if (s.duty != null && s.duty.kind == Duty.Kind.EVENT) s.duty = null;
+        contact(c, s, o);
+        return c;
+    }
+    /** Hands up before anybody had to ask, or halfway through and sick of it. */
+    void yield(Npc s, Npc o, String how) {
+        Case c = cases.get(s.id);
+        if (c == null) { c = new Case(s.id); c.openedMinutes = c.seenMinutes = g.state.minutes; cases.put(s.id, c); }
+        c.lastX = s.x; c.lastZ = s.z; c.seenAt = g.time;
+        if (!c.officers.contains(o.id)) c.officers.add(0, o.id);
+        c.step = Step.SURRENDER; c.stepAt = g.time; c.answer = "surrendered"; surrenders++;
+        city.policeArms.letGo(s); g.ai.calm(s); s.fightTarget = 0;
+        s.duty = new Duty(Duty.Kind.EVENT, c.incident, s.x, s.z, Float.NaN, false, g.time + 60, "giving up to the police");
+        s.duty.target = o.id;
+        g.state.commit("ResidentAnswer", o.id, s.id, DevCity.CITY, c.incident, how);
+        note(s.name + ": " + how);
     }
     /** Case opened on the cop's own eyes. */
     Case adopt(Npc s, Npc o) {
@@ -626,7 +768,10 @@ public final class Apprehension {
     }
 
     // ------------------------------------------------------------------ helpers
-    void sighted(Case c, Npc s) { c.lastX = s.x; c.lastZ = s.z; c.seenAt = g.time; c.seenMinutes = g.state.minutes; }
+    void sighted(Case c, Npc s) {
+        double dt = g.time - c.seenAt, d = Math.hypot(s.x - c.lastX, s.z - c.lastZ);
+        if (dt > 0 && dt < 1.5 && d > .02 && d / dt < 12) { c.headX += ((float) ((s.x - c.lastX) / dt) - c.headX) * .15f; c.headZ += ((float) ((s.z - c.lastZ) / dt) - c.headZ) * .15f; }
+        c.lastX = s.x; c.lastZ = s.z; c.seenAt = g.time; c.seenMinutes = g.state.minutes; }
     /** Who leads: the senior force on the case (patrol defers to SWAT), then the first officer on it. */
     Npc lead(Case c) {
         Npc best = null; int br = -2;
@@ -635,6 +780,19 @@ public final class Apprehension {
     }
     /** An officer free to take a case: on their feet, not assigned to the player's case or another, not busy with a duty. */
     /** Free to be sent to a case: on patrol, not fighting, not on another job. */
+    /** A door's been forced: whoever was after somebody behind it goes in now, instead of wandering the block. */
+    void breached(float x, float z) {
+        for (Case c : cases.values()) {
+            if (c.step != Step.SEEK || Math.hypot(c.lastX - x, c.lastZ - z) > 16) continue;
+            c.arrivedAt = -1; c.ring = 0; c.ringAt = -1;
+            for (long id : c.officers) if (g.actor(id) instanceof Npc o && o.duty != null && o.duty.kind == Duty.Kind.APPREHEND) { o.duty = null; o.nextThink = 0; }
+        }
+    }
+    /** Where an officer's dangerous suspect was last placed, or null: not on such a case, or the case is past looking. */
+    public float[] lastPlace(Npc o) {
+        for (Case c : cases.values()) if (c.step == Step.SEEK && c.officers.contains(o.id) && (c.allUnits || tierOf(c) >= 3)) return new float[]{c.lastX, c.lastZ};
+        return null;
+    }
     public boolean free(Npc o) {
         if (!o.watch() || !o.alive || !o.loaded || g.law.inCustody(o) || city.recovery.isDowned(o) || o.fightTarget != 0 || o.companionOf != 0) return false;
         if (e().assigned.containsKey(o.id) || o.duty != null || o.hunt != null) return false;
@@ -659,15 +817,18 @@ public final class Apprehension {
         if (best != null) g.ai.reload(best);
         return best;
     }
+    /** How long an officer stays on it without the case saying so again (s). Forever meant one stood at an empty kerb till the end of time. */
+    static final double LEASE = 10;
+    void renew(Case c) { for (long id : c.officers) if (g.actor(id) instanceof Npc o && o.duty != null && o.duty.kind == Duty.Kind.APPREHEND) o.duty.until = Math.max(o.duty.until, g.time + LEASE); }
     void go(Npc o, Case c, float x, float z, boolean run, String why) {
         Duty d = o.duty;
         if (d == null || d.kind != Duty.Kind.APPREHEND || d.incident != c.incident || d.run != run || !why.equals(d.why)) {
-            o.duty = new Duty(Duty.Kind.APPREHEND, c.incident, x, z, Float.NaN, run, g.time + 1e6, why);
+            o.duty = new Duty(Duty.Kind.APPREHEND, c.incident, x, z, Float.NaN, run, g.time + LEASE, why);
             o.nextThink = 0;
         } else {
             // a point moved on (the next search sector, a fresher sighting): on the way again, not still 'arrived' at the old
             // one - re-aimed in place, the officers stood where the first ring had put them while the suspect walked off
-            if (Math.hypot(d.x - x, d.z - z) > 1.5) { d.arrivedAt = -1; o.nextThink = 0; }
+            if (Math.hypot(d.x - x, d.z - z) > 1.5) { d.arrivedAt = -1; d.shortBy = 0; o.nextThink = 0; }
             d.x = x; d.z = z;
         }
         o.duty.target = c.suspect;

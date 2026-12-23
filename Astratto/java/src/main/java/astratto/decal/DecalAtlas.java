@@ -17,8 +17,11 @@ public final class DecalAtlas {
     public static final int DIRT_STREAK = 0, MOSS = 1, CRACK = 2, PATCH = 3, RUST = 4, LEAVES = 5, OIL = 6, SCORCH = 7, BLOOD = 8, BULLET = 9,
             WATER_STAIN = 10, GRIME = 11, MUD = 12, PAPER = 13, WALL_CRACK = 14,
             // 2.16: prints left where a foot or a hoof came down (pressed into snow, wet on soaked ground)
-            FOOTPRINT = 15, HOOFPRINT = 16, KINDS = 17;
-    public static final int[] VARIANTS = {4, 4, 4, 3, 3, 3, 2, 2, 4, 2, 3, 3, 2, 3, 3, 2, 2};
+            FOOTPRINT = 15, HOOFPRINT = 16,
+            // 2.17: what rounds leave: the pale ring of material chipped bare round a hole, wood torn along its grain,
+            // a pane's spiderweb, and the soft bloom of a hot strike on steel (painted white: the tint gives the colour)
+            SPALL = 17, SPLINTER = 18, GLASS_WEB = 19, GLOW = 20, KINDS = 21;
+    public static final int[] VARIANTS = {4, 4, 4, 3, 3, 3, 2, 2, 4, 3, 3, 3, 2, 3, 3, 2, 2, 3, 3, 2, 1};
     public static final int[] FIRST = new int[KINDS];
     public static final int LAYERS;
 
@@ -149,13 +152,96 @@ public final class DecalAtlas {
                 }
             }
             case BULLET -> {
+                // a crater, not a dot: a jagged black core, and round it the bevel of the hole lit from above - the
+                // upper inner wall in its own shadow, the lower lip catching the light - so a flat quad reads as depth
+                float cx = N / 2f, cy = N / 2f, core = 3.6f + variant * 0.5f;
+                for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) {
+                    float dx = x - cx, dy = y - cy, d = (float) Math.hypot(dx, dy);
+                    float n = vnoise(r, grid, gs, x * 0.45f, y * 0.45f), jag = core + (n - 0.5f) * 2.4f;
+                    float rim = jag + 3.2f + n * 1.5f;
+                    if (d < jag) px[x + y * N] = argb(0.98f, tone(0x050505, 0.8f + 0.4f * n));
+                    else if (d < rim) {
+                        float t = (d - jag) / (rim - jag), up = -dy / Math.max(1e-3f, d);   // +1 the top of the hole, -1 the bottom
+                        int col = up > 0 ? tone(0x141210, 0.9f + 0.2f * n) : tone(0x8A847A, 0.75f + 0.35f * n);
+                        float a = (up > 0 ? 0.9f : 0.55f + 0.25f * -up) * (1 - t * t);
+                        px[x + y * N] = argb(a, col);
+                    } else if (d < rim + 3) px[x + y * N] = argb(0.22f * (1 - (d - rim) / 3f), 0x1A1816);
+                }
+                for (int k = 0; k < 2 + variant; k++) crack(px, r, cx, cy, r.nextFloat() * 6.2832f, 5 + r.nextInt(7), 0);
+            }
+            case SPALL -> {
+                // the face chipped away round a hole: an uneven pale ring (white, tinted by what's underneath), brightest
+                // where the chips came off deepest, its outer edge bitten, a scatter of flecks beyond, the middle clear
                 float cx = N / 2f, cy = N / 2f;
                 for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) {
-                    float d = (float) Math.hypot(x - cx, y - cy), n = vnoise(r, grid, gs, x * 0.4f, y * 0.4f);
-                    if (d < 5) px[x + y * N] = argb(0.95f, 0x0A0A0A);
-                    else if (d < 10 + n * 6) px[x + y * N] = argb(0.55f * (1 - (d - 5) / 11f), n > 0.5f ? 0xB0A898 : 0x3A3632);
+                    float d = (float) Math.hypot(x - cx, y - cy), ang = (float) Math.atan2(y - cy, x - cx);
+                    float n = vnoise(r, grid, gs, x * 0.3f, y * 0.3f), lobe = 0.75f + 0.35f * (float) Math.sin(ang * (3 + variant) + n * 3);
+                    float outer = (13 + n * 9) * lobe, inner = 4.5f;
+                    if (d > inner && d < outer) {
+                        float t = (d - inner) / (outer - inner);
+                        float a = (0.95f - t * 0.55f) * (0.75f + 0.4f * vnoise(r, grid2, gs, x * 0.8f, y * 0.8f));
+                        px[x + y * N] = argb(Math.min(0.95f, a), tone(0xFFFFFF, 0.78f + 0.3f * n - t * 0.15f));
+                    }
                 }
-                for (int k = 0; k < 3 + variant * 2; k++) crack(px, r, cx, cy, r.nextFloat() * 6.2832f, 8 + r.nextInt(12), 0);
+                for (int k = 0; k < 26; k++) {
+                    float ang = r.nextFloat() * 6.2832f, dist = 14 + r.nextFloat() * 14;
+                    int sx = Math.round(cx + (float) Math.cos(ang) * dist), sy = Math.round(cy + (float) Math.sin(ang) * dist);
+                    if (sx >= 1 && sy >= 1 && sx < N - 1 && sy < N - 1) px[sx + sy * N] = argb(0.75f, tone(0xFFFFFF, 0.8f + r.nextFloat() * 0.2f));
+                }
+            }
+            case SPLINTER -> {
+                // wood torn along its grain: long raw-pale fibres up and down from the hole, ragged, some lifted dark
+                float cx = N / 2f, cy = N / 2f;
+                for (int f = 0; f < 22 + variant * 4; f++) {
+                    float fx = cx + (r.nextFloat() - 0.5f) * (17 + variant * 3), len = 5 + r.nextFloat() * 17, dir = r.nextBoolean() ? 1 : -1, w = 0.6f + r.nextFloat() * 1.3f;
+                    boolean lifted = r.nextInt(5) == 0;
+                    for (int k = 0; k < len; k++) {
+                        float y = cy + dir * (k - 2), x = fx + (vnoise(r, grid, gs, fx * 0.3f, y * 0.2f) - 0.5f) * 2f;
+                        for (int ox = Math.round(x - w); ox <= Math.round(x + w); ox++) {
+                            int iy = Math.round(y);
+                            if (ox < 1 || iy < 1 || ox >= N - 1 || iy >= N - 1) continue;
+                            float a = (1 - k / len) * 0.95f;
+                            px[ox + iy * N] = argb(Math.max(a, (px[ox + iy * N] >>> 24) / 255f), lifted ? tone(0x4A3220, 1) : tone(0xFFFFFF, 0.8f + 0.2f * r.nextFloat()));
+                        }
+                    }
+                }
+            }
+            case GLASS_WEB -> {
+                // a pane's spiderweb: bright spokes out from the strike, broken rings across them, a crushed white star
+                // in the middle - painted light, so it catches the light the way cracked glass does
+                float cx = N / 2f, cy = N / 2f;
+                int spokes = 9 + variant * 3;
+                float[] ang = new float[spokes];
+                for (int k = 0; k < spokes; k++) ang[k] = (k + r.nextFloat() * 0.6f) / spokes * 6.2832f;
+                for (int k = 0; k < spokes; k++) {
+                    float a = ang[k], x = cx, y = cy, len = 18 + r.nextFloat() * 12;
+                    for (int i = 0; i < len; i++) {
+                        a += (r.nextFloat() - 0.5f) * 0.12f;
+                        x += (float) Math.cos(a); y += (float) Math.sin(a);
+                        int ix = Math.round(x), iy = Math.round(y);
+                        if (ix < 1 || iy < 1 || ix >= N - 1 || iy >= N - 1) break;
+                        px[ix + iy * N] = argb(0.95f * (1 - i / len * 0.6f), 0xFFFFFF);
+                    }
+                }
+                for (int ring = 0; ring < 3; ring++) {
+                    float rad = 6 + ring * 7 + r.nextFloat() * 2;
+                    for (int k = 0; k < spokes; k++) {
+                        if (r.nextInt(4) == 0) continue;   // a ring is never whole
+                        float a0 = ang[k], a1 = ang[(k + 1) % spokes] + (k + 1 == spokes ? 6.2832f : 0);
+                        float x0 = cx + (float) Math.cos(a0) * rad, y0 = cy + (float) Math.sin(a0) * rad, x1 = cx + (float) Math.cos(a1) * rad, y1 = cy + (float) Math.sin(a1) * rad;
+                        int steps = Math.max(2, Math.round((float) Math.hypot(x1 - x0, y1 - y0)));
+                        for (int i = 0; i <= steps; i++) { int ix = Math.round(x0 + (x1 - x0) * i / steps), iy = Math.round(y0 + (y1 - y0) * i / steps); if (ix >= 1 && iy >= 1 && ix < N - 1 && iy < N - 1) px[ix + iy * N] = argb(0.7f, 0xFFFFFF); }
+                    }
+                }
+                for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) { float d = (float) Math.hypot(x - cx, y - cy); if (d < 4.5f) px[x + y * N] = argb(0.85f * (1 - d / 6f) + 0.1f, 0xFFFFFF); }
+            }
+            case GLOW -> {
+                // a soft bloom, white to nothing: the tint makes it the orange of hot steel
+                float cx = N / 2f, cy = N / 2f;
+                for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) {
+                    float d = (float) Math.hypot(x - cx, y - cy) / (N / 2f);
+                    if (d < 1) px[x + y * N] = argb((float) Math.pow(1 - d, 2.2), 0xFFFFFF);
+                }
             }
             case GRIME -> {
                 // the dirt of a floor line: a dark band along the bottom, scuffed, with a few kicks higher up

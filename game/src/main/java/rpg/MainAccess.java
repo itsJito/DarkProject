@@ -1,6 +1,6 @@
 package rpg;
 
-/** (DarkProject) The window loop's drawing and screenshots, for the DevCity acceptance run (dark.CityAcceptance). */
+/** The window loop's drawing and screenshots, for the DevCity acceptance run (dark.CityAcceptance). */
 public final class MainAccess {
     private MainAccess() {}
     public static void pause(astratto.platform.Window win, Rpg g) { g.ui.dialog(Main.menu(win, g)); g.ui.sound("pausemenu_open", 0.6f); }

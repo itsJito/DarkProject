@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * (0.3.0, gamefixes: dialogue that reflects the NPC's day) what a person has actually done today, in their own words.
+ * what a person has actually done today, in their own words.
  * It is kept from what they do - each new outcome of their errands, put the way they would put it ("sold 3 logs to the
  * Materials stall", "had a word with Eirwen") - one line per thing, repeats counted, and starts afresh each morning.
  * Asked how their day has been, they tell it from this; asked about their work, what they did of it today.
@@ -30,13 +30,7 @@ public final class Diary {
         if (entries.size() > KEPT) entries.removeFirst();
     }
 
-    public List<Entry> today(double minutes) {
-        long today = (long) Math.floor((minutes - 5 * 60) / 1440);
-        return today == day ? List.copyOf(entries) : List.of();
-    }
 
-    /** Whether they did anything of this kind today (a word in what they said). */
-    public boolean did(double minutes, String word) { for (Entry e : today(minutes)) if (e.what().contains(word)) return true; return false; }
 
     /** An errand's outcome as the person would tell it, first person; null for the mechanical and the not worth telling. */
     static String phrase(String o) {

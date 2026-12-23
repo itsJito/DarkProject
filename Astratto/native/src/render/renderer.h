@@ -71,6 +71,7 @@ public:
     int32_t texture(const astratto_texture_desc& d, uint32_t* out);
     int32_t textureUpdate(uint32_t id, const uint8_t* pixels, uint64_t bytes);
     int32_t mesh(const float* vertices, uint32_t count, uint32_t* out);
+    int32_t surface(const astratto_surface_desc& d, uint32_t* out);
     int32_t release(uint32_t kind, uint32_t id);
     int32_t worldLook(const astratto_world_look& look);
     int32_t frame(Engine* engine, astratto_render_io& io);
@@ -82,6 +83,17 @@ public:
 private:
     struct LayerMesh { uint32_t kind = 0; gl::GLuint vao = 0, vbo = 0, ibo = 0; uint32_t verts = 0, instances = 0, cap = 0, flags = 0; float minX = 0, minZ = 0, maxX = 0, maxZ = 0; };
     void freeLayer(LayerMesh& m);
+    struct Surface {
+        LayerMesh gpu;
+        float minY, maxY;
+    };
+    std::unordered_map<uint32_t, Surface> surfaces_;
+    astratto_rcmd_surfaces fields_{};
+    std::vector<const Surface*> solidSurfaces_, waterSurfaces_;
+    Program surfaceG_, surfaceS_, surfaceWater_;
+    bool surfacePrograms();
+    bool readSurfaces(const uint8_t* data, uint32_t bytes);
+    void drawSurfaces(Program& p, const Mat4& transform, const Frustum& fr, bool shadow, bool water);
     void foliageUniforms(Program& s, const float* pv);
     int drawLayer(uint32_t kind, bool shadowOnly);
     void layersShadow(int cascade);

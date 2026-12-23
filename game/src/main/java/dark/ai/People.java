@@ -28,7 +28,8 @@ public final class People {
         CIVILIAN("a local in everyday clothes"), TOURIST("a visitor in holiday clothes"), VAGRANT("someone sleeping rough"),
         POLICE("a sworn officer of the local department, armed"), SWAT("a tactical officer with a carbine"),
         MEDIC("a medical responder"), SOLDIER("a soldier in field gear with a rifle"),
-        MAFIA("a Family associate with a pistol"), HUSTLER("an independent street criminal"),
+        MAFIA("a Family associate with a pistol"), DEMONIOS("one of Los Demonios, in yellow, armed"), KINFOLK("one of the Kinfolk Nation, in dark purple, armed"), YAKUZA("a Yakuza associate in a dark suit, armed"),
+        HUSTLER("an independent street criminal"),
         MUGGER("a street robber with a knife, after you"), BERSERKER("an angry gunman who attacks whoever is nearest");
         public final String what;
         Kind(String what) { this.what = what; }
@@ -72,11 +73,11 @@ public final class People {
         if (kind == null || g.city == null) return null;
         var city = g.city;
         Npc.Role role = switch (kind) {
-            case POLICE, SWAT -> Npc.Role.LAWMAN;
-            case MEDIC -> Npc.Role.HEALER;
-            case VAGRANT -> Npc.Role.BEGGAR;
+            case POLICE, SWAT -> Npc.Role.OFFICER;
+            case MEDIC -> Npc.Role.MEDIC;
+            case VAGRANT -> Npc.Role.VAGRANT;
             case MUGGER -> Npc.Role.MUGGER;
-            default -> Npc.Role.VILLAGER;
+            default -> Npc.Role.CITIZEN;
         };
         String juris = Places.jurisdiction(x, z);
         boolean town = dark.world.DevCity.TOWN.equals(juris);
@@ -84,19 +85,23 @@ public final class People {
             case CIVILIAN -> "Local"; case TOURIST -> "Tourist"; case VAGRANT -> "Vagrant";
             case POLICE -> town ? "Town officer" : "Police officer"; case SWAT -> "Tactical officer"; case MEDIC -> "Medic";
             case SOLDIER -> "Private"; case MAFIA -> "Family associate"; case HUSTLER -> "Street hustler";
+            case DEMONIOS -> "Demonios chequeo"; case KINFOLK -> "Kinfolk BG"; case YAKUZA -> "Yakuza associate";
             case MUGGER -> "Mugger"; case BERSERKER -> "Gunman";
         };
         long nid = g.state.newEntityId();
         boolean officer = kind == Kind.POLICE || kind == Kind.SWAT;
         boolean female = officer ? officerFemale(g,nid) : g.roll(nid,7)<.40;
         long seed = identitySeed(g,nid);
-        String name = kind == Kind.MAFIA ? FamilyStyle.name(seed,female)
+        var gang = gang(kind);
+        String name = gang != null ? GangStyle.name(gang,seed,female) : kind == Kind.MAFIA ? FamilyStyle.name(seed,female) : kind == Kind.YAKUZA ? YakuzaStyle.name(seed,female)
                 : officer ? officerName(seed,female) : rpg.ai.Names.drawn(nid, female);
-        Npc n = g.ai.addPerson(nid, name, role, title, x, z, seed);
+        Npc n = g.ai.addPerson(nid, name, role, gang != null ? GangStyle.title(gang,seed) : title, x, z, seed);
         if (n.look.female != female) { n.look = rpg.actor.Appearance.of(rpg.ai.AiSystem.group(role), identitySeed(g,nid), female); n.fitBody(); }
         if (kind == Kind.MAFIA) FamilyStyle.style(n.look,seed);
+        if (kind == Kind.YAKUZA) YakuzaStyle.style(n.look,seed);
+        if (gang != null) GangStyle.style(gang,n.look,seed);
         int lv = level > 0 ? Math.min(99, level) : switch (kind) {
-            case SWAT -> 45; case SOLDIER -> 38; case POLICE -> 30; case BERSERKER -> 28; case MAFIA -> 22; case MUGGER, HUSTLER -> 15; default -> 1;
+            case SWAT -> 45; case SOLDIER -> 38; case POLICE -> 30; case BERSERKER -> 28; case MAFIA -> 22; case YAKUZA -> 24; case DEMONIOS, KINFOLK -> 20; case MUGGER, HUSTLER -> 15; default -> 1;
         };
         boolean fighter = lv > 1;
         if (fighter) for (Skill s : new Skill[]{Skill.ATTACK, Skill.STRENGTH, Skill.DEFENSE, Skill.HEALTH}) n.skills.setLevel(s, lv);
@@ -110,6 +115,8 @@ public final class People {
             case SWAT -> issue(w, "swat_", on);
             case MEDIC -> { issue(w, "medical_responder_", on); on.putIfAbsent("shoes", "sneakers_white"); }
             case SOLDIER -> on.putAll(Map.of("top", "military_shirt", "legs", "military_trousers", "shoes", "military_boots", "hat", "military_helmet", "outer", "military_vest"));
+            case DEMONIOS, KINFOLK -> GangStyle.dress(gang, seed, on);
+            case YAKUZA -> YakuzaStyle.dress(seed, on);
             case MAFIA -> { boolean navy = (nid & 1) == 0; on.putAll(Map.of("top", "dress_shirt_white", "outer", navy ? "pinstripe_jacket_navy" : "pinstripe_jacket_charcoal", "legs", navy ? "pinstripe_trousers_navy" : "pinstripe_trousers_charcoal", "shoes", "loafers_black")); }
             default -> {
                 String[] tops = switch (kind) { case VAGRANT -> new String[]{"hoodie_grey", "hoodie_black"}; case TOURIST -> new String[]{"tee_white", "polo_green", "tee_red", "shirt_blue"}; case BERSERKER, MUGGER, HUSTLER -> new String[]{"hoodie_black", "jacket_leather", "hoodie_grey"}; default -> new String[]{"tee_white", "shirt_blue", "hoodie_grey", "polo_green", "jacket_leather"}; };
@@ -132,6 +139,8 @@ public final class People {
             }
             case SOLDIER -> { n.soldier = true; carry(g, n, "assault_rifle", 3); }
             case MAFIA -> { if (!city.roles.join(n, dark.role.Roles.Role.MAFIA)) dark.ai.PoliceArms.arm(g, n); }
+            case DEMONIOS, KINFOLK -> { int rank = GangStyle.rank(seed); if (!city.roles.join(n, gang)) GangStyle.arm(g, n, gang, rank); else if (city.roles.record(n.id, gang) != null) city.roles.record(n.id, gang).rank = rank; }
+            case YAKUZA -> { city.roles.join(n, dark.role.Roles.Role.YAKUZA); YakuzaStyle.arm(g, n, 0); }
             case HUSTLER -> carry(g, n, "compact_pistol", 1);
             case MUGGER -> { ItemDef k = Items.find("knife"); if (k != null) { n.eq.set(k.slot, new rpg.item.ItemStack(k, 1)); g.state.mint(k, 1); } }
             case BERSERKER -> {
@@ -143,7 +152,8 @@ public final class People {
         n.hostileToPlayer = n.hostileToPlayer || kind == Kind.MUGGER;
         n.gaitStyle = switch (kind) {
             case POLICE -> rpg.actor.Gait.Style.POLICE; case SWAT, SOLDIER -> rpg.actor.Gait.Style.SWAT;
-            case MAFIA, HUSTLER, MUGGER, BERSERKER -> rpg.actor.Gait.Style.THUG; default -> rpg.actor.Gait.Style.CIVILIAN;
+            case MAFIA -> rpg.actor.Gait.Style.MAFIA; case DEMONIOS -> rpg.actor.Gait.Style.DEMONIOS; case KINFOLK -> rpg.actor.Gait.Style.KINFOLK; case YAKUZA -> rpg.actor.Gait.Style.YAKUZA;
+            case HUSTLER, MUGGER, BERSERKER -> rpg.actor.Gait.Style.THUG; default -> rpg.actor.Gait.Style.CIVILIAN;
         };
         city.money.openResident(n.id, n.name);
         // a Family associate is one: on the Family's books at the bottom rank, so their own know them as one of theirs
@@ -157,6 +167,7 @@ public final class People {
         g.ai.spawnBody(n);
         return n;
     }
+    static dark.role.Roles.Role gang(Kind k) { return k == Kind.DEMONIOS ? dark.role.Roles.Role.DEMONIOS : k == Kind.KINFOLK ? dark.role.Roles.Role.KINFOLK : null; }
     /** Every issued garment of a department's uniform. */
     static String policePrefix(String jurisdiction) {
         if(dark.world.DevCity.TOWN.equals(jurisdiction)) return "town_police_";

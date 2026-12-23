@@ -1,3 +1,4 @@
 build/
 .gradle/
 saves/
+!src/test/resources/saves/

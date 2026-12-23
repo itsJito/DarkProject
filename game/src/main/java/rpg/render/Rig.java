@@ -49,6 +49,10 @@ public final class Rig {
 
     public static final class State {
         final float[][] stanceFoot = new float[2][];
+        /** Where each hand was last frame, what it was about, and what's left of the way over from the last thing. */
+        final float[][] handWas = new float[2][], dirWas = new float[2][], handFrom = new float[2][], dirFrom = new float[2][], poleWas = new float[2][], poleFrom = new float[2][];
+        final float[][] footWas = new float[2][], footVel = new float[2][3], elbowWas = new float[2][], handGo = new float[2][], handGoing = new float[2][]; double footSeen = -9, climbSeen = -9;
+        final int[] handJob = new int[2]; final double[] handSeen = {-9, -9}, handTurn = {-9, -9};
         boolean init;
         /** The carriage variant this figure walks with (Gait.Variant). */
         public rpg.actor.Gait.Variant variant = rpg.actor.Gait.Variant.BASE;
@@ -69,7 +73,9 @@ public final class Rig {
         float lastYaw, turnRate, turnSign = 1;
         /** How far into the side-on archer's stance the body has turned (0..1). */
         float aimSide;
-        float headYaw, bowRaise, guardRaise, crouchBlend, seat;
+        float headYaw, bowRaise, guardRaise, crouchBlend, seat, gunKneel, plantW, gunFeet;
+        /** A foot that was already in the air when they set off: its landing spot moves, it doesn't jump. -1 none. */
+        int carried = -1;
         /** (0.4.6, gamefixes: every NPC interaction animated) how far into a kneeling routine, a talk's gestures and a stance at rest the figure is, and which stance (0 easy, 1 arms folded, 2 hands behind, 3 hands on hips). */
         float pray, talk, rest; int restStyle;
         /** (Arrests) the body in a hold, sprung: lean, twist, roll and crouch, each with its velocity (a slam overshoots and settles). */
@@ -84,6 +90,8 @@ public final class Rig {
         float hitNod, hitTilt;
         /** The bow: how drawn it was last frame, when it was loosed, how long it has been held at full draw. */
         float lastDraw, heldFull; double loosedAt = -9;
+        /** How settled into carrying a gun the body is. */
+        float gunOut, fumble; boolean fumbleLong;
         final float[] armSwing = new float[2];
         /** The body's velocity as the eye reads it: the mover's own flickers from one physics step to the next, and a
          *  figure driven by it raw twitches - its steps aim at a target that jumps, its lean at a spike of acceleration. */
@@ -125,9 +133,109 @@ public final class Rig {
             case POSH -> new int[]{2, 7, 1, 5, 0};
             case FEMININE -> new int[]{7, 5, 1, 3, 0};
             case SWAGGER -> new int[]{4, 1, 3, 5, 0};
+            // one hand in the pocket and one on the lapel, hands crossed, behind the back, turning the ring
+            case MAFIA -> new int[]{11, 7, 2, 16, 4};
+            // hands crossed in front, behind the back, arms at the sides. nobody fidgets
+            case YAKUZA -> new int[]{2, 7, 16, 0};
+            // arms folded high, thumbs in the belt with the elbows out, a fist in the palm, one thumb hooked
+            case DEMONIOS -> new int[]{10, 13, 15, 17, 3};
+            // a hand on the waistband, palms together, a hand at the chin, one in the hoodie
+            case KINFOLK -> new int[]{9, 12, 14, 18, 1};
             default -> new int[]{0, 1, 2, 3, 4, 5};
         };
     }
+    /** The ram: 0 on his back, 1 in both hands. */
+    static float ramHeld(float t) { return ease3((t - .18f) / .5f) * (1 - ease3((t - 1.5f) / .5f)); }
+    /** Back to -1, and through the door at 1. */
+    static float ramSwing(float t) {
+        float hit = Actor.Entry.RAM.contact;
+        if (t < .56f) return 0;
+        if (t < hit - .2f) return -ease3((t - .56f) / (hit - .76f));
+        if (t < hit) { float u = (t - hit + .2f) / .2f; return -1 + 2 * u * u; }   // getting faster all the way in
+        return 1 - ease3((t - hit - .05f) / .4f);
+    }
+    private static float ease3(float t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
+    private static int grabHandFor(ItemDef main) { return main == null ? 0 : 1; }
+    /** As near as the arm gets. */
+    private static float[] within(float[] shoulder, float[] at, float share) {
+        float[] d = sub(at, shoulder); float l = (float) Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), most = (L_ARM1 + L_ARM2) * share;
+        return l > most ? add(shoulder, d, most / l) : at;
+    }
+
+    /** Where each hand goes for the copper's and the crews' habits; null leaves it where it was. */
+    private float[] habitHand(dark.ai.Habits.Habit h, Gait.Style crew, float beat, int side, boolean main, float[] shoulder, float sx) {
+        float slow = (float) Math.sin(beat * 2.6f), quick = (float) Math.sin(beat * 8);
+        return switch (h) {
+            case BELT -> torsoPoint(shoulder, -side * .35f, -7.5f, -2.9f);
+            case FOLD -> torsoPoint(shoulder, -side * 3.7f, main ? -4.4f : -5.3f, main ? -4.4f : -3.5f);
+            case VEST -> torsoPoint(shoulder, -side * 2.3f, -3.3f, -3.6f);
+            case PARADE -> torsoPoint(shoulder, -side * 1.9f, -7.4f, 3.1f);
+            case HOLSTER -> main ? torsoPoint(shoulder, 1.0f, -8.1f, .4f) : torsoPoint(shoulder, 1.5f, -7.7f, -3.3f);
+            case RADIO -> main ? null : torsoPoint(shoulder, 1.1f, -.9f, -3.9f);
+            case NOTES -> main ? torsoPoint(shoulder, .9f - sx + .45f * quick, -3.5f + .3f * (float) Math.sin(beat * 13), -5.1f) : torsoPoint(shoulder, sx - 1.1f, -4.6f, -5.1f);
+            // out in front on the way up and on the way down: straight past the shoulder folds the elbow the wrong way
+            case CAP -> main ? null : torsoPoint(shoulder, .5f, 6.5f + .3f * quick, -2.7f - 4.6f * (1 - ease3(beat / .85f) + ease3((beat - 2.45f) / .6f)));
+            case SIGNAL -> main ? null : torsoPoint(shoulder, -2.4f, 5.6f, -2.6f);
+            case MAGCHECK -> main ? null : torsoPoint(shoulder, 2.8f, -6.0f + .5f * quick, -4.2f);
+            // the off wrist up, the other hand tugging the cuff straight
+            case CUFFS -> main ? torsoPoint(shoulder, 1.1f - sx + .5f * slow, -4.6f, -4.9f) : torsoPoint(shoulder, sx - 1.5f, -4.9f, -5.2f);
+            case BOW -> torsoPoint(shoulder, side * .4f, -9.0f, -1.4f);
+            // two fingers down the knot of the tie
+            case TIE -> main ? torsoPoint(shoulder, .9f - sx, -1.2f - .5f * slow, -4.1f) : torsoPoint(shoulder, sx - 1.2f, -3.6f, -4.0f);
+            case LAPEL -> torsoPoint(shoulder, -side * 2.4f, -2.8f - 1.5f * smooth(clamp01(beat / 1.6f)), -3.8f);
+            case RING -> torsoPoint(shoulder, -side * (sx - .9f), -5.9f + side * .22f * slow, -4.3f);
+            // fingers bunched, hand going up and down: what the hell do you want from me
+            case PINCH -> main ? torsoPoint(shoulder, -.6f, -1.9f + 1.1f * (float) Math.sin(beat * 7), -5.6f) : null;
+            case KNUCKLES -> main ? torsoPoint(shoulder, 1.0f - sx + 2.6f * hit(beat, .95f), -4.4f, -5.0f) : torsoPoint(shoulder, sx - 1.0f, -4.6f, -4.9f);
+            case COLLAR -> torsoPoint(shoulder, -side * 3.0f, -1.4f, -3.9f - 1.5f * hit(beat, .55f));
+            case THUMB -> main ? torsoPoint(shoulder, 1.0f - sx + .7f * quick, 2.6f, -4.7f) : null;
+            case DUSTOFF -> main ? torsoPoint(shoulder, -5.6f + 1.4f * quick, .3f, -3.7f) : null;
+            case HANDRUB -> torsoPoint(shoulder, -side * (sx - .6f), -4.9f + side * .8f * (float) Math.sin(beat * 6.5f), -4.9f);
+            case HITCH -> torsoPoint(shoulder, -side * .4f, -8.3f + 1.0f * hit(beat, .6f), -2.7f);
+            case CHIN -> main ? torsoPoint(shoulder, 1.0f - sx, 1.2f + .4f * slow, -4.4f) : torsoPoint(shoulder, 3.4f, -4.8f, -4.2f);
+            case DARE -> switch (crew) {
+                // both arms out wide, well? come on then
+                case DEMONIOS -> torsoPoint(shoulder, side * 5.6f, -4.6f + .7f * (float) Math.sin(beat * 3.1f), -3.4f);
+                case KINFOLK -> main ? torsoPoint(shoulder, -2.6f, -7.4f, -3.2f) : torsoPoint(shoulder, -2.2f, -5.8f + .8f * quick, -5f);
+                // jacket held open an inch. have a look
+                case YAKUZA -> main ? torsoPoint(shoulder, -2.2f, -5.2f, -4.1f) : torsoPoint(shoulder, .4f, -9.2f, -.4f);
+                default -> main ? torsoPoint(shoulder, -1.2f, -6.2f, -3.9f) : torsoPoint(shoulder, .55f, -8.7f, -1.6f);
+            };
+            case MOURN -> switch (crew) {
+                // forehead, chest, one shoulder, the other, lips
+                case DEMONIOS -> main ? crossing(beat, shoulder, sx) : torsoPoint(shoulder, 3f, -6.4f, -3.8f);
+                // a fist on the heart
+                case KINFOLK -> main ? torsoPoint(shoulder, -5.4f, -3.0f, -4.0f) : null;
+                // hands flat to the legs, and down
+                case YAKUZA -> torsoPoint(shoulder, side * .5f, -9.0f, -1.8f);
+                default -> torsoPoint(shoulder, -side * (sx - .7f), -7.0f, -3.6f);
+            };
+            default -> null;
+        };
+    }
+    /** A sharp little knock every so often, 1 away and 0 home. */
+    private static float hit(float beat, float every) { float u = beat / every % 1; return u < .7f ? smooth(u / .7f) : 1 - (u - .7f) / .3f; }
+    private float[] crossing(float beat, float[] shoulder, float sx) {
+        float[][] at = {{1.2f - sx, 5.4f, -4.2f}, {1.0f - sx, -3.8f, -4.4f}, {-sx - 2.6f, -.6f, -4.2f}, {-1.4f, -.6f, -4.2f}, {1.0f - sx, 2.2f, -4.8f}, {1.0f - sx, 2.2f, -4.8f}};
+        float u = clamp((beat - .5f) / .72f, 0, 4.99f); int i = (int) u;
+        float[] p = lerp(at[i], at[i + 1], smooth(clamp01((u - i) * 1.6f)));
+        return torsoPoint(shoulder, p[0], p[1], p[2]);
+    }
+
+    /** How far into a company gesture somebody is, 0..1 (0: not at one); the short nods and waves have their own beat. */
+    private static float gesture(rpg.ai.Npc who, double time) {
+        if (who == null || who.reply == null || who.reply.seconds < 1.3f || who.fightTarget != 0 || who.reacting || who.duty != null) return 0;
+        return ease((float) (time - who.replyAt), who.reply.seconds);
+    }
+    private static float habit(rpg.ai.Npc who, double time) {
+        return who == null || who.habit == null || who.reacting || who.fightTarget != 0 ? 0 : ease((float) (time - who.habitAt), who.habit.seconds);
+    }
+    private static float ease(float at, float length) {
+        if (at <= 0 || at >= length) return 0;
+        float in = Math.min(1, at / 0.5f), out = Math.min(1, (length - at) / 0.55f), k = Math.min(in, out);
+        return k * k * (3 - 2 * k);
+    }
+
     /** The stance a person takes now: their kind's set, turning over every 23 s; in the cold, hands go to pockets or the mouth. */
     public int stance(Actor who, double time) {
         int[] set = STANCES[who.gaitStyle.ordinal()];
@@ -194,6 +302,27 @@ public final class Rig {
         // a bow is shot fully side-on; a crossbow from the shoulder, a little less turned
         // (0.2.9) a crossbow is shouldered from a bladed stance, the chest only half turned (it was taken side-on as a bow)
         float sideTurn = -(held != null && held.family == Family.BOW ? 1.45f : held != null && held.family == Family.CROSSBOW ? 0.55f : 1.2f) * st.aimSide;
+        // what the gun hand's up to: which piece, how far out of the holster it is (0 empty hand, .5 fingers on it, 1 out)
+        var going = a.stowing(time);
+        float gunS = (float) ((time - a.sheatheAt) / a.sheatheTime());
+        ItemDef gunNow = going != null ? going.def : held;
+        if (still || gunNow == null || gunNow.gunGrip == 0) gunNow = null;
+        float drawT = gunNow == null || gunS < 0 || gunS >= 1 ? -1 : a.sheathed || going != null ? 1 - gunS : gunS;
+        boolean longArm = gunNow != null && gunNow.gunGrip != 1, oneHand = gunNow != null && !longArm && oneHanded(a.gaitStyle);
+        float gunUp = gunNow == null ? 0 : st.aimSide, gunHit = 0;
+        if (gunNow != null) {
+            sideTurn = (longArm ? -0.74f : oneHand ? 0.62f : -0.4f) * st.aimSide;
+            var hold = GunHolds.of(gunNow);
+            gunHit = Math.min(1.7f, .35f + hold.kick()) * GunHolds.recoil(hold, (float) (time - a.gunShotAt));
+        }
+        boolean gunOut = gunNow != null && !a.sheathed && drawT < 0;
+        st.gunOut += ((gunOut ? 1 : 0) - st.gunOut) * (1 - (float) Math.exp(-9 * dt));
+        // busiest with a hand on the thing, nothing at either end
+        float digging = drawT < 0 ? 0 : smooth(clamp01(drawT / .38f)) * (1 - smooth(clamp01((drawT - .52f) / .42f)));
+        // it's gone from the hand before they've straightened up again
+        st.fumble = Math.max(digging, st.fumble * (float) Math.exp(-11 * dt)); if (st.fumble < .002f) st.fumble = 0;
+        if (gunNow != null) st.fumbleLong = longArm;
+        float fumble = st.fumble; boolean digLong = st.fumbleLong;
 
         // ---- the gait: how fast, which way (figure space), how far through the stride cycle
         st.spd += ((grounded ? speed : 0) - st.spd) * Math.min(1, dt * 8);
@@ -224,15 +353,17 @@ public final class Rig {
         // each person carries their kind's walk in one of five ways (Gait.Variant); the player's chosen walk is their own
         Gait.Variant gv = a instanceof rpg.ai.Npc ? Gait.Variant.of(a.id) : Gait.Variant.BASE;
         st.variant = gv;
-        float styleLean = (gs.lean + gv.lean + 0.06f * a.weary) * styleW, styleHead = (gs.head + gv.head + 0.08f * a.weary) * styleW;
-        float styleSwing = 1 + ((gs.swing * gv.swing * ownGait) * (1 - 0.25f * a.weary) - 1) * styleW, styleSway = 1 + (gs.sway * gv.sway * ownGait - 1) * styleW, styleTwist = 1 + (gs.twist * gv.twist * ownGait - 1) * styleW;
+        // what's left of it at a run, and stood still
+        float ownRun = Gait.runShare(st.spd) * Math.min(1, st.amp), bopW = gs.bop * styleW;
+        float styleLean = (gs.lean + gv.lean + 0.06f * a.weary) * styleW + gs.runLean * ownRun + gs.restLean * st.rest, styleHead = (gs.head + gv.head + 0.08f * a.weary) * styleW + gs.restHead * st.rest;
+        float styleSwing = 1 + ((gs.swing * gv.swing * ownGait) * (1 - 0.25f * a.weary) - 1) * styleW + gs.runSwing * ownRun, styleSway = 1 + (gs.sway * gv.sway * ownGait - 1) * styleW, styleTwist = 1 + (gs.twist * gv.twist * ownGait - 1) * styleW;
         float strideBend = WALK_BEND * Math.min(1, st.amp * 1.4f) + (gs.bend + gv.bend) * styleW;
         // Reach is planned for the bent stance the body is approaching. Running shortens contact instead of
         // privately accelerating the rig's cycle, which used to disagree with the footstep/noise clock.
         reachHalf = Gait.halfReach(a.sneaking || a.crouched);
         // Feet, torso and arms must reach the running gait together.
         float runF = Gait.runShare(st.spd);
-        float hipFloor = b.hipY() - 0.35f - strideBend - PENDULUM * 1.15f;
+        float hipFloor = b.hipY() - 0.35f - strideBend - PENDULUM * 1.15f + .35f * Math.min(1, st.amp) * (1 - runF);   // the heel comes up before the hips go down
         float sprintF = clamp01((st.spd - 5.2f) / 1.8f);
         // acceleration, for the lean: the body leans into a start and back against a stop (it has weight)
         float ax = dt > 0 ? (vx - st.lastVx) / dt : 0, az = dt > 0 ? (vz - st.lastVz) / dt : 0;
@@ -270,6 +401,7 @@ public final class Rig {
             // the clock in stance would teleport that ankle straight to contact.
             int moving = st.stance[0] ? 1 : 0;
             st.phase = (beta + st.swing[moving] * (1 - beta) + moving * .5f) % 1;
+            st.carried = moving;
         } else if (walking && !wasWalking && st.stance[0] && st.stance[1]) {
             float z0 = toFigure(a, st.foot[0][0], st.foot[0][1], st.foot[0][2])[2], z1 = toFigure(a, st.foot[1][0], st.foot[1][1], st.foot[1][2])[2];
             float back0 = z0 * -st.dz, back1 = z1 * -st.dz;
@@ -298,8 +430,10 @@ public final class Rig {
                     // On the wrap the foot touched down earlier in this frame.
                     // Keep the contact position instead of adding a final frame of slide.
                     if(!own && ph<beta) remaining=-Math.min(dt,ph/cadence);
+                    float wasX = st.to[k][0], wasZ = st.to[k][2];
                     stepTarget(a, st, k, hipX, remaining, stanceTime, vx, vz);
                     capStep(a, st, k, hipX, reachHalf * (1.25f + 0.9f * runF), vx * remaining, vz * remaining);
+                    if (st.carried == k) { float s = Math.min(1, dt * 9); st.to[k][0] = wasX + (st.to[k][0] - wasX) * s; st.to[k][2] = wasZ + (st.to[k][2] - wasZ) * s; }
                     if (t >= 1 || !own && ph < beta) { plant(a, st, k); st.startOffset = 0; }
                     else st.swing[k] = t;
                 }
@@ -390,6 +524,25 @@ public final class Rig {
         // (0.2.0, gamefixes: sneaking looked wrong - folded flat with the head thrust out) a sneak is knees bent and hips
         // down, the back leaning in a little, the head held level and watchful
         extraLean += 0.36f * st.crouchBlend;
+        // staying put down there with a gun: a knee on the ground, not a ski jump
+        boolean dugIn = gunNow != null && (a.sneaking || a.crouched) && speed < .25f && grounded && a.riding == 0 && a.traversal == null && !a.onLadder && (!(a instanceof rpg.ai.Npc) ? gunUp > .4f : st.gunOut > .5f);
+        st.gunKneel += ((dugIn ? 1 : 0) - st.gunKneel) * (1 - (float) Math.exp(-(dugIn ? 7 : 11) * dt)); if (st.gunKneel < .002f) st.gunKneel = 0;
+        crouch += st.gunKneel * Math.max(0, 5.9f - SNEAK_CROUCH); extraLean -= st.gunKneel * .24f;
+        if (fumble > 0) {
+            crouch += .35f * fumble; extraLean += fumble * (digLong ? .05f : .10f);
+            extraTwist -= fumble * (digLong ? .34f : drawFrom(a.gaitStyle) == HIP ? .26f : -.12f);
+        }
+        // behind a gun: knees soft, weight over the front foot. One-handers stand up straight and look bored about it
+        if (gunNow != null && a.riding == 0) {
+            float up = gunUp * (1 - .6f * st.crouchBlend), ready = Math.max(0, st.gunOut * (oneHand ? 0 : 1) - up) * (1 - runF) * (1 - st.crouchBlend);
+            crouch += up * (longArm ? .5f : oneHand ? .1f : .35f) + .2f * ready + .35f * gunHit * up;
+            extraLean += up * (longArm ? .17f : oneHand ? a.gaitStyle == Gait.Style.KINFOLK ? -.07f : -.01f : .13f) + .05f * ready;
+            // the shot goes through the whole of them, not just the wrists
+            extraLean -= gunHit * (longArm ? .075f : .06f) * (.4f + .6f * up);
+            extraTwist -= gunHit * (longArm ? .10f : oneHand ? .09f : .03f);
+
+
+        }
         // (0.2.1) handed back from a get-up part-way (Reactions' rising): from the kneel to full height over half a second
         float rise = (float) (time - a.riseAt);
         if (rise >= 0 && rise < 0.5f) { float k = 1 - rise / 0.5f; k = k * k * (3 - 2 * k); crouch += 10 * k; extraLean += 0.4f * k; }
@@ -530,6 +683,8 @@ public final class Rig {
             }
             if (st.pray > 0.001f) { crouch += 7.2f * st.pray; extraLean += 0.18f * st.pray; }
             if (st.talk > 0.001f) { extraTwist += st.talk * 0.06f * (float) Math.sin(time * 2.3 + (who == null ? 0 : who.id)); extraLean += st.talk * 0.03f * (float) Math.sin(time * 3.1); }
+            if (st.rest > 0.001f && gs.restRoll != 0) roll += gs.restRoll * st.rest * ((a.id & 1) == 0 ? 1 : -1);
+            if (bopW > 0.01f) { float dip = (float) Math.sin(2 * Math.PI * st.phase); crouch += 0.75f * bopW * Math.max(0, dip); roll += 0.055f * bopW * dip; }
             if (st.rest > 0.001f) roll += st.rest * 0.035f * (float) Math.sin(time * 0.45 + (who == null ? 0 : who.id * 1.7));
         }
         float[] hw =handWork(a);
@@ -562,6 +717,18 @@ public final class Rig {
             extraLean += w * (kneel * 0.1f + bend * 0.45f + rstrike * 0.14f - rlift * 0.06f);
             extraTwist += w * (0.22f * rlift - 0.12f * rstrike);
         }
+        // ---- somebody else's door: a fist on it, the ram, a shell in the lock, a charge pressed on
+        float et = a.entryT(time), entry = et < 0 ? 0 : smooth(clamp01(et / (a.entry == Actor.Entry.RAM ? .36f : .22f))) * smooth(clamp01((a.entry.end - et) / .4f));
+        float swingR = et >= 0 && a.entry == Actor.Entry.RAM ? ramSwing(et) : 0;
+        if (entry > 0) switch (a.entry) {
+            // side on to it, left shoulder to the door, and the whole back goes in behind the swing
+            case RAM -> { float in = ramHeld(et); extraTwist -= in * (.98f - .3f * swingR); extraLean += in * (.05f + .22f * Math.max(0, swingR)); crouch += in * (1.9f + .5f * Math.abs(swingR)); }
+            case SHOT -> { extraLean += .08f * entry; crouch += 2.7f * entry; }
+            case CHARGE -> { extraLean += .2f * entry; crouch += 1.6f * entry; }
+            case KNOCK -> { float[] at = toFigure(a, a.entryX, a.entryY, a.entryZ); extraTwist += .32f * entry * (grabHandFor(a.inHand(time, 0) ? a.main() : null) == 0 ? 1 : -1); extraLean += .08f * entry; }
+        }
+        // squeezed up in the stack
+        if (a.brace > .001f) { crouch += 1.4f * smooth(a.brace); extraLean += .1f * smooth(a.brace); }
         float carryLift = a.carryBody == 0 ? 0 : Math.max(0, Math.min(1, (float) (time - a.carrySince) / 0.65f));
         float carryLower = a.carryLowerAt < 0 ? 0 : Math.min(1, (float) (time - a.carryLowerAt) / 0.45f);
         crouch += 4 * carryLower; extraLean += 0.55f * carryLower;
@@ -571,6 +738,7 @@ public final class Rig {
         float grabT = (float)(time - a.grabAt);
         float grab = grabT < 0 || grabT >= gesture.end ? 0 : grabT < gesture.contact
                 ? ease(grabT / gesture.contact) : 1 - ease((grabT - gesture.release) / (gesture.end - gesture.release));
+        float handFar = 0, handSide = 0;
         if (grab > 0 && gesture != Actor.Reach.PICKUP) {
             // leaning in to what is reached for: measured to where the handle is now (a leaf already swinging), and a handle
             // low and far takes more of the back than a shelf at the chest; a handle a little off to the side, close in,
@@ -584,13 +752,26 @@ public final class Rig {
             if (gesture == Actor.Reach.HANDLE && distance > 0.05f) {
                 float side = ((gx - a.x) * (float) Math.cos(a.yaw) - (gz - a.z) * (float) Math.sin(a.yaw)) / distance;
                 extraTwist += grab * 0.9f * side;
+                handFar = grab * smooth(clamp01((distance - .5f) / .28f)); handSide = side;
             }
         }
         float grabLow = grab > 0 ? Math.max(0, Math.min(1, (a.y + a.height * 0.45f - a.grabY) / Math.max(0.1f, a.height * 0.45f))) : 0;
         crouch += 3.5f * grab * grabLow; extraLean += 0.6f * grab * grabLow;
+        if(gesture==Actor.Reach.PET) {
+            crouch+=grab*(1.15f+3.2f*grabLow);
+            extraLean+=grab*(.16f+.17f*grabLow);
+        }
+        float busy = a.using(time);
+        if (busy > 0) {
+            float ux = a.useX - a.x, uz = a.useZ - a.z, reachOut = (float) Math.sqrt(ux * ux + uz * uz);
+            float down = Math.clamp((a.y + a.height * .5f - a.useY) / (a.height * .5f), 0, 1);
+            extraLean += busy * (a.use.lean + .3f * down + Math.clamp((reachOut - .5f) * .45f, 0, .22f));
+            crouch += busy * 4.4f * down;
+            if (a.use == Actor.Use.CURL) extraLean -= busy * .05f * (float) Math.sin((time - a.useAt) * 3.6);
+        }
         // which hand: the right if it is free (an archer's is: the bow is in the left), else the left - free or not, it
         // still makes the motion
-        ItemDef grabMain = a.main();
+        ItemDef grabMain = a.inHand(time, 0) ? a.main() : null;
         int grabHand = grabMain == null || grabMain.family == Family.BOW ? 0 : 1;
         // both hands free: the hand on the handle's side of the body takes it (the right reaching across to a handle on
         // the left fell short of it by most of a forearm)
@@ -682,6 +863,22 @@ public final class Rig {
             float step = (light ? 1.6f * (mastery - 0.45f) / 0.55f : 3.5f) * (0.45f + 0.75f * mastery);
             foot[lead][2] -= step * k; foot[1 - lead][2] += step * 0.3f * k;
         }
+        // planted for the ram: front foot at the door, the back one driving
+        // (feet don't teleport back under him the moment he sets off)
+        st.plantW += ((entry > 0 && grounded && a.entry != Actor.Entry.KNOCK ? entry * (1 - smooth(clamp01((float) (Math.hypot(vx, vz) - .1) / 2f))) * (a.entry == Actor.Entry.RAM ? 1 : .55f) : 0) - st.plantW) * Math.min(1, dt * 11);
+        if (st.plantW > .003f) {
+            float w = st.plantW, push = Math.max(0, swingR);
+            foot[1][2] -= w * (2.4f + 1.1f * push); foot[0][2] += w * 2.6f; foot[0][0] += w * .5f;
+        }
+        // feet apart, one ahead: nobody shoots stood to attention
+        boolean stands = gunNow != null && grounded && a.mW < .001f && a.restraint == 0 && a.riding == 0 && st.seat < .01f;
+        st.gunFeet += ((stands ? gunUp * (1 - smooth(clamp01(st.spd / 1.1f))) * (1 - .5f * st.crouchBlend) : 0) - st.gunFeet) * Math.min(1, dt * 13);
+        if (stands && st.gunFeet > .003f) {
+            float w = st.gunFeet, up = 4 * w * (1 - w);
+            int lead = oneHand ? 0 : 1; float front = longArm ? 3.1f : oneHand ? 1.7f : 2.4f, back = longArm ? 2.9f : oneHand ? 1.8f : 2.1f;
+            foot[lead][2] -= front * w; foot[1 - lead][2] += back * w; foot[lead][1] += .8f * up;
+            foot[0][0] += .85f * w; foot[1][0] -= .85f * w;
+        }
         // (dark.melee) the stance's feet and a kick's or a knee's leg, where the pose owns them
         if (a.mW > 0.001f && a.restraint == 0) for (int k = 0; k < 2; k++) {
             float w = a.mW * a.mFootW[k];
@@ -710,9 +907,9 @@ public final class Rig {
         if (a.traversal != null) {
             var motion = a.traversal; var anchor = motion.anchor;
             float wallWeight = anchor.vault()
-                    ? clamp((motion.progress - motion.reachEnd) / 0.08f, 0, 1) * clamp((motion.mantleEnd + 0.06f - motion.progress) / 0.12f, 0, 1)
+                    ? smooth(clamp((motion.progress - motion.reachEnd + .06f) / 0.22f, 0, 1)) * smooth(clamp((motion.mantleEnd + 0.12f - motion.progress) / 0.24f, 0, 1))
                     : clamp((motion.progress - motion.reachEnd * 0.5f) / (motion.reachEnd * 0.5f), 0, 1) * clamp((motion.hangEnd + 0.08f - motion.progress) / 0.08f, 0, 1);
-            float landingWeight = clamp((motion.progress - motion.mantleEnd) / (1 - motion.mantleEnd), 0, 1);
+            float landingWeight = smooth(clamp((motion.progress - motion.mantleEnd) / (1 - motion.mantleEnd), 0, 1));
             for (int k = 0; k < 2; k++) {
                 float side = (k == 0 ? 1 : -1) * hipX * Body.PX;
                 // a vault tucks the feet up level with the top as the body goes over; a climb sets them against the wall
@@ -722,11 +919,33 @@ public final class Rig {
                 float scuff = sv * 0.08f * (float) Math.sin(motion.shimmy * Math.PI + (k == 0 ? 0.6f : 0.6f + Math.PI)) - sv * 0.07f;
                 float hangDrop = motion.hold ? 0.05f + 0.02f * (float) Math.sin(motion.holdT * 1.7f + k) : 0;
                 float[] wallFoot = toFigure(a, anchor.handX() + anchor.nx() * 0.07f + rx * (side + scuff), anchor.vault() ? anchor.top() + 0.06f : anchor.top() - a.height * 0.75f - hangDrop, anchor.handZ() + anchor.nz() * 0.07f + rz * (side + scuff));
+                // sat over it with the feet out ahead. left to trail they go clean through his own arse and the knees spin round
+                if (anchor.vault()) { wallFoot[2] = Math.min(wallFoot[2], -6.2f - (k == 0 ? 0 : .8f)); wallFoot[1] = Math.min(wallFoot[1], b.hipY() - 1.2f); }
                 float[] landing = toFigure(a, anchor.landX() + rx * side, anchor.landY(), anchor.landZ() + rz * side);
                 foot[k] = lerp(lerp(foot[k], wallFoot, wallWeight), landing, landingWeight);
             }
         }
 
+        // on to the wall, over it and off again: legs have weight, they swing to where they're going
+        {
+            if (a.traversal != null) st.climbSeen = time;
+            float hold = time < st.climbSeen ? 0 : 1 - smooth(clamp01((float) (time - st.climbSeen - .1) / .3f));
+            boolean fresh = time - st.footSeen > .1 || time < st.footSeen;
+            for (int k = 0; k < 2; k++) {
+                float[] want = foot[k];
+                if (hold <= 0 || fresh || st.footWas[k] == null) {
+                    st.footVel[k] = fresh || st.footWas[k] == null || dt < 1e-4f ? new float[3] : add(new float[3], sub(want, st.footWas[k]), 1 / dt);
+                } else {
+                    float w = 20;
+                    int steps = Math.max(1, (int) Math.ceil(dt / .008f)); float h = dt / steps;
+                    float[] at = st.footWas[k].clone(), v = st.footVel[k];
+                    for (int s = 0; s < steps; s++) for (int c2 = 0; c2 < 3; c2++) { v[c2] += (w * w * (want[c2] - at[c2]) - 2 * w * v[c2]) * h; at[c2] += v[c2] * h; }
+                    foot[k] = lerp(want, at, hold);
+                }
+                st.footWas[k] = foot[k].clone();
+            }
+            st.footSeen = time;
+        }
         // (0.3.0, gamefixes: ladders) on a ladder the feet stand on its rungs: each held on one while the body rises past it,
         // then lifted (heel out, knee up) two rungs on - the right foot with the left hand, the left with the right
         // (0.3.0, gamefixes: riding) astride: the knees out round the barrel, the feet down in the stirrups a little ahead
@@ -767,7 +986,8 @@ public final class Rig {
         // ---- the hips: the planted legs' reach (an inverted pendulum: highest over the foot), on a damped spring
         float sway = 0;
         int planted = 0;
-        float want = b.hipY() - 0.35f - strideBend;
+        // Stand up over the planted leg. Sat at the stride's full bend the whole way through, everybody walked like they'd shat themselves.
+        float want = b.hipY() - 0.35f - strideBend + (WALK_BEND * .9f + .22f) * Math.min(1, st.amp * 1.4f) * (1 - runF);
         for (int k = 0; k < 2; k++) {
             if (!st.stance[k] || !grounded) continue;
             planted++;
@@ -802,12 +1022,14 @@ public final class Rig {
         if (st.hipH < 0) st.hipH = want;
         // Exact critically damped response for this frame's target. Explicit Euler integration
         // becomes unstable at long render frames (w0 * dt > ~0.8), throwing the hips upward.
-        float w0 = 26f;
+        float w0 = 26f + 12f * Math.min(1, st.amp) * (1 - runF);   // quick enough to rise over every step of a walk, not average them into a crouch
         float offset = st.hipH - want, j = st.hipV + w0 * offset;
         float decay = (float) Math.exp(-w0 * dt);
         st.hipH = want + (offset + j * dt) * decay;
         st.hipV = (st.hipV - w0 * j * dt) * decay;
         pelvis[0] = st.sway; pelvis[1] = st.hipH; pelvis[2] = 0;
+        if (handFar > 0) { pelvis[2] -= 2.8f * handFar; pelvis[0] += 1.6f * handFar * handSide; }   // a bit far off: the weight goes over the front foot
+        if (entry > 0) pelvis[2] -= 4.6f * entry * Math.max(0, swingR);   // it's the hips that open the door
         // (0.3.0) the rider rises and settles with the mount's stride (posting at the trot, rocking at the canter and gallop)
         if (a.riding != 0) { float ride = clamp01(a.rideSpeed / 3f); pelvis[1] += ride * 0.5f * (0.35f + 0.25f * clamp01(a.rideSpeed / 9f)) * (float) Math.abs(Math.sin(a.rideGait)); pelvis[0] = 0; }
         debugA = want; debugB = (st.stance[0] ? 1 : 0) + (st.stance[1] ? 2 : 0) + (walking ? 4 : 0) + st.land * 10;
@@ -823,8 +1045,8 @@ public final class Rig {
         }
         // (0.2.3, gamefixes: the sheathe 2/10) the body takes part: the shoulders turn toward the sheath and dip to it as
         // the hand goes there, and come back round with the draw
-        float shS = (float) ((time - a.sheatheAt) / Actor.SHEATHE_TIME);
-        if (shS >= 0 && shS < 1 && a.sheathable()) {
+        float shS = (float) ((time - a.sheatheAt) / a.sheatheTime());
+        if (shS >= 0 && shS < 1 && a.sheathable() && gunNow == null) {
             float bodyIn = (float) Math.sin(Math.PI * clamp01(shS));
             boolean hip = a.main() != null && !a.main().twoHanded() && a.main().family != Family.BOW && a.main().family != Family.CROSSBOW && a.main().family != Family.SPEAR && a.main().family != Family.HALBERD;
             extraTwist += (hip ? 0.28f : -0.16f) * bodyIn;
@@ -853,6 +1075,32 @@ public final class Rig {
         if (a.sharkHold > 0) {
             roll += a.sharkHold*.32f*(float)Math.sin(time*11);
             extraTwist += a.sharkHold*.38f*(float)Math.sin(time*8);
+        }
+        // the trunk's part in a gesture or a habit: back in a laugh or a stretch, in close for a whisper
+        float company = gesture(who, time), habit = habit(who, time);
+        if (company > 0) switch (who.reply) {
+            case LAUGH -> lean += company * (-0.25f + 0.08f * (float) Math.sin((time - who.replyAt) * 15));
+            case WHISPER -> lean += 0.24f * company;
+            case ARGUE -> { lean += 0.09f * company; extraTwist += 0.1f * company * (float) Math.sin((time - who.replyAt) * 7.5); }
+            case POINT -> extraTwist += 0.16f * company;
+            default -> {}
+        }
+        if (habit > 0) switch (who.habit) {
+            case STRETCH -> { lean -= 0.15f * habit; roll += 0.07f * habit * (float) Math.sin((time - who.habitAt) * 1.9); }
+            case YAWN -> lean -= 0.06f * habit;
+            case LOOKOUT -> { lean += 0.05f * habit; extraTwist += 0.2f * habit * (float) Math.sin((time - who.habitAt) * 1.7); }
+            case BELT, PARADE -> { float hb = (float) (time - who.habitAt); lean += habit * (-.05f + .035f * (float) Math.sin(hb * 1.5)); }   // rocking on the heels
+            case SCAN -> extraTwist += .22f * habit * (float) Math.sin((time - who.habitAt) * 1.05);
+            case SHRUG -> roll += .1f * habit * (float) Math.sin((time - who.habitAt) * 4.4);
+            case ROLLNECK, FOLD -> lean -= .06f * habit;
+            case NOTES, MAGCHECK, CUFFS, RING -> lean += .05f * habit;
+            case PINCH -> { lean += .07f * habit; roll += .04f * habit * (float) Math.sin((time - who.habitAt) * 7); }
+            case DUSTOFF -> extraTwist += .12f * habit;
+            case HITCH -> lean += .08f * habit;
+            case DARE -> { boolean demon = a.gaitStyle == Gait.Style.DEMONIOS; lean += habit * (demon ? -.16f : a.gaitStyle == Gait.Style.KINFOLK ? .1f : -.05f); if (!demon) roll += .06f * habit; }
+            case MOURN -> lean += (a.gaitStyle == Gait.Style.YAKUZA ? .5f : .16f) * habit;
+            case BOW -> lean += .34f * smooth(clamp01((float) (time - who.habitAt) / .5f)) * habit;
+            default -> {}
         }
         float twist = gaitTwist + extraTwist + sideTurn;
         float[] tm = seg[CharModel.Seg.TORSO.ordinal()];
@@ -889,6 +1137,8 @@ public final class Rig {
         if (st.hitNod != 0 || st.hitTilt != 0) { rotX(hm, st.hitNod); rotZ(hm, -st.hitTilt); }
         // (0.3.4) in the rain the head is ducked a little under the hand
         if (a.rainCover > 0.01f) rotX(hm, -0.18f * a.rainCover);
+        float eyesDown = a.using(time);
+        if (eyesDown > 0) rotX(hm, -eyesDown * (a.use == Actor.Use.CURL ? .04f : Math.clamp((a.y + a.height * .8f - a.useY) * .42f, -.25f, .42f)));
         // (0.5.1) bowed by a loss: the head hangs
         if (a.grief > 0.01f) rotX(hm, -0.34f * a.grief);
         // (gamefixes) looking at a phone held up: the head bows a little to the screen
@@ -898,10 +1148,35 @@ public final class Rig {
         }
         if(who!=null && who.reply!=null && who.fightTarget==0 && !who.reacting && who.duty==null) {
             float beat=(float)(time-who.replyAt);
-            if(beat>=0 && beat<1.2f) {
+            if(company>0 && who.reply==rpg.ai.Npc.Reply.LAUGH) rotX(hm,company*(.36f+.1f*(float)Math.sin(beat*15)));
+            else if(company>0 && who.reply==rpg.ai.Npc.Reply.WHISPER) { rotX(hm,-.1f*company); rotZ(hm,.14f*company); }
+            else if(company>0 && who.reply==rpg.ai.Npc.Reply.ARGUE) rotX(hm,-.08f*company*(float)Math.abs(Math.sin(beat*7.5)));
+            else if(beat>=0 && beat<1.2f && who.reply.seconds<1.3f) {
                 float pulse=(float)Math.sin(Math.PI*beat/1.2);
                 if(who.reply==rpg.ai.Npc.Reply.SHAKE) rotY(hm,.32f*pulse*(float)Math.sin(beat*13));
                 else rotX(hm,-.19f*pulse*(float)Math.sin(beat*8));
+            }
+        }
+        if(habit>0) {
+            float beat=(float)(time-who.habitAt);
+            switch(who.habit) {
+                case STRETCH -> rotX(hm,.3f*habit);
+                case WRIST -> { rotX(hm,-.42f*habit); rotY(hm,.22f*habit); }
+                case NECK -> { rotX(hm,-.26f*habit); rotZ(hm,habit*(-.14f+.2f*(float)Math.sin(beat*2.6))); }
+                case YAWN -> rotX(hm,.24f*habit);
+                case LOOKOUT -> rotY(hm,.45f*habit*(float)Math.sin(beat*1.7));
+                case SCAN -> rotY(hm,.62f*habit*(float)Math.sin(beat*1.05));
+                case NOTES -> rotX(hm,habit*(-.4f+.34f*smooth(clamp01((float)Math.sin(beat*1.15)*3-2))));   // looks up now and then
+                case RADIO -> { rotX(hm,-.12f*habit); rotZ(hm,.2f*habit); rotY(hm,.3f*habit); }
+                case MAGCHECK, CUFFS, RING, LAPEL -> rotX(hm,-.36f*habit);
+                case CAP, HITCH -> rotX(hm,-.16f*habit);
+                case DUSTOFF -> { rotY(hm,.5f*habit); rotX(hm,-.18f*habit); }
+                case ROLLNECK -> { rotZ(hm,.3f*habit*(float)Math.sin(beat*2.4)); rotX(hm,.16f*habit*(float)Math.cos(beat*2.4)); }
+                case KNUCKLES, COLLAR -> rotX(hm,.1f*habit);
+                case PINCH -> rotZ(hm,.12f*habit*(float)Math.sin(beat*7));
+                case DARE -> { rotX(hm,(a.gaitStyle==Gait.Style.DEMONIOS?.26f*(.55f+.45f*(float)Math.sin(beat*3.1)):.1f)*habit); rotZ(hm,(a.gaitStyle==Gait.Style.KINFOLK?.17f:0)*habit); }
+                case MOURN -> rotX(hm,-.42f*habit);
+                default -> {}
             }
         }
         if(intox!=null && intox.expressive(a)) {
@@ -909,21 +1184,26 @@ public final class Rig {
         }
         if (a.smoking!=null && a.smoking.age<2.2f)
             rotX(hm,-.32f*(float)Math.sin(Math.PI*a.smoking.age/2.2));
-        if (a.phoneUp > 0.01f && (who==null || who.leisure!=rpg.ai.Npc.Leisure.SELFIE)) rotX(hm, -0.3f * a.phoneUp * a.phoneUp * (3 - 2 * a.phoneUp));
+        if (a.phoneUp > 0.01f && !a.phoneEar && (who==null || who.leisure!=rpg.ai.Npc.Leisure.SELFIE)) rotX(hm, -0.3f * a.phoneUp * a.phoneUp * (3 - 2 * a.phoneUp));
         // (0.3.4) laid flat in the water, the chin comes up so the eyes look ahead along the stroke
         if (a.swimPose > 0.01f) rotX(hm, a.swimPose * (0.95f - clamp(a.pitch * 0.7f, -0.7f, 0.7f)));
-        // (0.2.9) sighting a shouldered crossbow, the cheek goes down onto the stock: the head tips forward and leans to it
+        // cheek on the stock for a long gun; behind a pistol the chin tucks and the head stays bloody upright
         if (held != null && held.family == Family.CROSSBOW && a.cs.aim > 0.01f) {
-            float weld = Math.min(1, a.cs.aim) * (a.cs.reload > 0 ? 0.3f : 1);
-            rotZ(hm, -0.2f * weld); rotX(hm, 0.16f * weld);
+            float weld = Math.min(1, a.cs.aim) * (a.cs.reload > 0 && gunNow == null ? 0.3f : 1) * (a.gunReloadU(time) >= 0 ? .3f : 1);
+            if (gunNow == null || longArm) { translate(hm, .9f * weld, -.55f * weld, -.7f * weld); rotZ(hm, -.10f * weld); rotX(hm, -.05f * weld); }
+            else if (!oneHand) { translate(hm, .25f * weld, -.45f * weld, -.6f * weld); rotX(hm, -.05f * weld); }
+            else if (a.gaitStyle == Gait.Style.KINFOLK) rotZ(hm, .11f * weld);
         }
+        if (gunHit > 0) { translate(hm, 0, 0, .35f * gunHit); rotX(hm, .05f * gunHit); }
+        // a look down at where it's going
+        if (fumble > 0) { rotY(hm, (digLong || drawFrom(a.gaitStyle) == HIP ? -.34f : .06f) * fumble); rotX(hm, -.26f * fumble); }
         float[] e = point(hm, 0, b.eyeY() - b.neckY(), -b.head[2] / 2f + 0.5f);
         eye[0] = e[0]; eye[1] = e[1]; eye[2] = e[2];
         // ---- the legs (knees forward of the line from hip to foot)
         float hipTwist = -0.6f * gaitTwist + sideTurn * 0.75f;
         // on the knees (a held suspect made to kneel, an officer across a back, someone praying): the feet go back behind
         // under the shins and the knees come down to the ground (the officer's off knee stays up, a foot planted)
-        boolean kneelWant = a.restraint != 0 && a.restraintBlend > 0.5f && (a.restraint != Actor.HOLDING && a.restraintStyle == Actor.R_KNEEL || a.restraint == Actor.HOLDING && a.restraintStyle == Actor.R_PRONE) || st.pray > 0.6f || st.tend > 0.6f;
+        boolean kneelWant = a.restraint != 0 && a.restraintBlend > 0.5f && (a.restraint != Actor.HOLDING && a.restraintStyle == Actor.R_KNEEL || a.restraint == Actor.HOLDING && a.restraintStyle == Actor.R_PRONE) || st.pray > 0.6f || st.tend > 0.6f || st.gunKneel > .35f;
         float kneelBlend = 1 - (float) Math.exp(-9 * dt);
         for (int k = 0; k < 2; k++) {
             int side = k == 0 ? 1 : -1;
@@ -932,8 +1212,9 @@ public final class Rig {
             float[] target = foot[k];
             // (the holding officer and the medic keep one knee up, that foot planted: the near leg down, the far one braced)
             // Preserve each foot's role through release and changes of support.
+            boolean shooting = st.gunKneel > .35f && st.tend <= .6f && a.restraint == 0;   // that one's got his left foot out in front
             boolean brace = (a.restraint == Actor.HOLDING || st.tend > .6f && a.restraint == 0)
-                    && k == (a.restrainSide >= 0 || a.restraint == 0 ? 0 : 1);
+                    && k == (a.restrainSide >= 0 || a.restraint == 0 ? 0 : 1) || shooting && k == 1;
             st.kneelDown[k] += ((kneelWant && !brace ? 1 : 0) - st.kneelDown[k]) * kneelBlend;
             st.kneelBrace[k] += ((kneelWant && brace ? 1 : 0) - st.kneelBrace[k]) * kneelBlend;
             float kd = st.kneelDown[k], kb = st.kneelBrace[k];
@@ -943,7 +1224,7 @@ public final class Rig {
             float dd = len(d);
             // Smooth the last few millimetres of extension. A hard clamp
             // reverses knee velocity in one sample as a planted leg unlocks.
-            float softness = walking ? .42f * (1-runF) : 0;
+            float softness = walking ? .42f * (1-runF) + 1.05f * runF : 0;
             float limit = legLen - .02f;
             if (dd > limit - softness) {
                 float reach = softness==0 ? limit : limit - softness *
@@ -962,6 +1243,9 @@ public final class Rig {
                 pole = norm(lerp(pole, norm(new float[]{side * (0.12f + Math.max(0, axis[1] + 0.35f)), -axis[2], Math.min(0, axis[1])}), kickLift));
             }
             if (kd > 0.001f) pole = norm(lerp(pole, new float[]{side * 0.08f, -0.25f, -1}, kd));
+            // over a sill the knees come up in front, they don't fold the wrong way when the foot gets above the hip
+            float tuck = st.climbSeen < 0 || time < st.climbSeen ? 0 : smooth(clamp01(1 - (float) (time - st.climbSeen) / .3f)) * smooth(clamp01((axis[1] + .75f) / .5f));
+            if (tuck > 0) pole = norm(lerp(pole, new float[]{side * .1f, .75f, -.8f}, tuck));
             float[] knee = ik(hip, target, L_LEG1, L_LEG2, pole);
             bone(seg[(k == 0 ? CharModel.Seg.R_LEG_UP : CharModel.Seg.L_LEG_UP).ordinal()], hip, knee, right);
             bone(seg[(k == 0 ? CharModel.Seg.R_LEG_LO : CharModel.Seg.L_LEG_LO).ordinal()], knee, target, right);
@@ -973,7 +1257,9 @@ public final class Rig {
         boolean inHand = a.inHand(time, 0), offInHand = a.inHand(time, 1);
         ItemDef main = repairing(a)?Items.HAMMER:inHand ? a.main() : null, off = repairing(a)?null:offInHand ? a.off() : null;
         float sheathS = (float) ((time - a.sheatheAt) / a.sheatheTime());
-        boolean sheathing = sheathS >= 0 && sheathS < 1 && a.sheathable();
+        var stowed = a.stowing(time);
+        if (stowed != null) main = stowed.def;
+        boolean sheathing = sheathS >= 0 && sheathS < 1 && a.sheathable() || stowed != null;
         boolean bowEquipped = a.main() != null && a.main().family == Family.BOW;
         boolean bow = main != null && main.family == Family.BOW;
         boolean crossbow = main != null && main.family == Family.CROSSBOW;
@@ -1004,8 +1290,8 @@ public final class Rig {
             float rainArm = 0;
             // The bow is in the support hand; the main hand draws its string. Crossbows keep their trigger grip.
             ItemDef holds = main != null && main.family == Family.BOW ? (isMain ? null : main) : isMain ? main : off;
-            float[] shoulder = point(tm, side * b.shoulderX(), b.shoulderY() - b.hipY(), 0);
-            float[] target;
+            float[] shoulder = gunShoulder(tm, b, side, gunNow == null ? 0 : gunUp, longArm, oneHand, gunHit);
+            float[] target, across = null;
             float[] dir = torsoDir(0.05f * side, 0.85f, -0.55f);   // where a held weapon points at rest: carried ahead, point up
             boolean attacking = mv != null && c.phase != Phase.IDLE && c.offHand != isMain;
             boolean bareGuard = st.guardRaise > 0.001f && main == null && off == null;
@@ -1033,11 +1319,11 @@ public final class Rig {
             // reach up past the chin)
             float phi = (opp >= 0 ? opp * fAmp : opp * bAmp) - lean * 0.8f;
             // the elbow near a right angle at a run - closing as the arm comes up, opening a little as it drives back
-            float eps = 0.2f + runF * (1.12f + 0.32f * Math.max(0, opp) - 0.22f * Math.max(0, -opp) + 0.1f * sprintF) + 0.35f * chargeF + (gs.elbow + st.variant.elbow) * styleW;
+            float eps = 0.2f + runF * (1.12f + 0.32f * Math.max(0, opp) - 0.22f * Math.max(0, -opp) + 0.1f * sprintF) + 0.35f * chargeF + (gs.elbow + st.variant.elbow) * styleW + gs.runElbow * ownRun;
             float u1 = L_ARM1 * 0.99f, u2 = L_ARM2 * 0.99f;
             float hy = -(u1 * (float) Math.cos(phi) + u2 * (float) Math.cos(phi + eps));
             float hz = -(u1 * (float) Math.sin(phi) + u2 * (float) Math.sin(phi + eps));
-            float hx = side * (0.75f + 0.25f * (1 - runF) - 0.45f * runF * Math.max(0, opp) + (gs.armOut + st.variant.armOut) * styleW);
+            float hx = side * (0.75f + 0.25f * (1 - runF) - 0.45f * runF * Math.max(0, opp) + (gs.armOut + st.variant.armOut) * styleW + gs.runOut * ownRun);
             float[] rest = torsoPoint(shoulder, hx, hy, hz);
             // charging, the leading (left) arm is tucked in across the chest behind the shoulder that takes the contact
             // (0.3.1) braced: the elbow out, the forearm level across the front of the chest, the fist by the other shoulder
@@ -1072,6 +1358,17 @@ public final class Rig {
                         case 7 -> torsoPoint(shoulder, -side * 1.05f, -9.6f, -2.6f);
                         // hands together before the mouth, blowing into them against the cold
                         case 8 -> torsoPoint(shoulder, -side * 1.15f, -1.2f + 0.25f * (float) Math.sin(time * 1.3), -3.4f);
+                        case 9 -> side > 0 ? torsoPoint(shoulder, -2.6f, -7.6f, -3.0f) : null;
+                        case 10 -> torsoPoint(shoulder, -side * 3.6f, -4.3f - (side > 0 ? 0 : .9f), -4.2f + (side > 0 ? 0 : .9f));
+                        case 11 -> side > 0 ? torsoPoint(shoulder, .55f, -8.7f, -1.6f) : torsoPoint(shoulder, 2.6f, -3.4f, -3.6f);
+                        // palms sliding over each other, slow
+                        case 12 -> torsoPoint(shoulder, -side * (b.shoulderX() - .55f), -5.2f + side * .35f * (float) Math.sin(time * 3.1 + a.id), -4.6f + side * .3f);
+                        case 13 -> torsoPoint(shoulder, side * .9f, -8.0f, -2.6f);
+                        case 14 -> side > 0 ? torsoPoint(shoulder, 1.0f - b.shoulderX(), .9f + .25f * (float) Math.sin(time * 2.2 + a.id), -4.3f) : torsoPoint(shoulder, 3.4f, -4.8f, -4.2f);
+                        case 15 -> torsoPoint(shoulder, -side * (b.shoulderX() - 1.0f), -4.7f + (side > 0 ? .5f : 0), -4.8f);
+                        case 16 -> torsoPoint(shoulder, -side * (b.shoulderX() - .8f), -6.7f + side * .15f * (float) Math.sin(time * 2.6 + a.id), -3.8f);
+                        case 17 -> side < 0 ? torsoPoint(shoulder, -.9f, -8.0f, -2.6f) : null;
+                        case 18 -> side < 0 ? torsoPoint(shoulder, 1.6f, -7.2f, -3.4f) : null;
                         default -> torsoPoint(shoulder, side * 1.0f, -7.6f, -0.4f);   // hands on the hips
                     };
                     if (pose != null) rest = lerp(rest, pose, st.rest);
@@ -1115,6 +1412,30 @@ public final class Rig {
                 float[] flail = torsoPoint(shoulder, side * 6.2f, -0.8f + 1.6f * overshoot, -1.4f);
                 float[] freeAt = lerp(counter, flail, Math.min(1, novice * (0.35f + 0.65f * overshoot)));
                 target = lerp(rest, freeAt, strikeW * (0.55f + 0.45f * through));
+            } else if (isMain && (stowed != null || sheathing && a.main() != null && a.main().gunGrip != 0)) {
+                ItemDef gun = stowed != null ? stowed.def : a.main();
+                boolean small = gun.gunGrip <= 1;   // sticks and knives go to the hip as well
+                float t = drawT >= 0 ? drawT : clamp01(1 - sheathS);
+                float[] ts = {0, .26f, .44f, .53f, .68f, .84f, 1}; float[][] at, way;
+                if (small) {
+                    float[][] low = pistolLow(a, shoulder, theta, runF, 0);
+                    int from = drawFrom(a.gaitStyle);
+                    float[] took = from == HIP ? torsoPoint(shoulder, 1.0f, -7.1f, 1.3f) : from == WAIST ? torsoPoint(shoulder, -3.3f, -6.9f, -3.1f) : torsoPoint(shoulder, -6.2f, -3.9f, -3.5f);
+                    float[] over = from == HIP ? torsoPoint(shoulder, 1.9f, -5.7f, .9f) : from == WAIST ? torsoPoint(shoulder, -2.2f, -5.6f, -4.9f) : torsoPoint(shoulder, -4.2f, -3.6f, -5.6f);
+                    float[] clear = from == HIP ? torsoPoint(shoulder, 1.1f, -5.0f, -.7f) : from == WAIST ? torsoPoint(shoulder, -2.8f, -4.5f, -4.7f) : torsoPoint(shoulder, -3.4f, -3.3f, -5.9f);
+                    float[] in = from == SHOULDER ? norm(torsoDir(-.75f, -.35f, .45f)) : norm(torsoDir(from == HIP ? .05f : -.12f, -1, .08f));
+                    float[] tuck = torsoPoint(shoulder, -3.3f, -4.3f, -5.6f), ahead = norm(torsoDir(-.05f, -.2f, -1));
+                    at = new float[][]{rest, over, took, took, clear, tuck, low[0]};
+                    way = new float[][]{in, in, in, in, norm(from == HIP ? torsoDir(.03f, -.5f, -.85f) : torsoDir(-.35f, -.45f, -.8f)), ahead, low[1]};
+                } else {
+                    // slung: round behind for the grip, swung out past the hip and up across the chest
+                    float[] port = GunHolds.of(gun).port(), slung = sheathPlace(gun, true, b, a.eq.def(ItemDef.Slot.BACK) != null, false)[1];
+                    float[] took = torsoPoint(shoulder, -4.6f, -5.0f, 4.0f), in = torsoDir(slung[0], slung[1], slung[2]);
+                    float[] wide = torsoPoint(shoulder, 2.4f, -6.2f, 2.6f), hip = torsoPoint(shoulder, 2.6f, -6.6f, -1.0f);
+                    at = new float[][]{rest, wide, took, took, torsoPoint(shoulder, 2.7f, -5.4f, 2.4f), hip, torsoPoint(shoulder, port[0], port[1], port[2])};
+                    way = new float[][]{in, in, in, in, norm(torsoDir(.45f, .9f, .1f)), norm(torsoDir(.12f, .85f, -.55f)), norm(torsoDir(-.62f, .55f - Math.min(1, GunHolds.of(gun).fore() / 9f) * .21f, -.6f))};
+                }
+                target = along(t, ts, at); dir = norm(along(t, ts, way));
             } else if (sheathing && (bowEquipped ? (k == 1 ? a.main() : null) : isMain ? a.main() : a.off()) != null) {
                 ItemDef it = bowEquipped ? a.main() : isMain ? a.main() : a.off();
                 float[][] pl = sheathPlace(it, bowEquipped || isMain, b, a.eq.def(ItemDef.Slot.BACK) != null, a.eq.def(ItemDef.Slot.CAPE) != null);
@@ -1167,7 +1488,7 @@ public final class Rig {
                     float[] at = add(add(head, torsoRight, 2.2f + 1.6f * flint), new float[]{0, 1, 0}, -1.6f - 0.8f * Math.abs(flint));
                     target = lerp(rest, at, bring); dir = norm(lerp(dir, torsoDir(1f, 0.2f, -0.4f), bring));
                 }
-            } else if (main != null && main.gunGrip == 1 && (isMain || off == null && (c.aim > 0.02f || a.gunReloadU(time) >= 0))) {
+            } else if (main != null && main.gunGrip == 1 && (isMain || off == null)) {
                 // (gamefixes: handguns were held in both hands and aimed with two) a handgun is carried in the one hand,
                 // low beside the thigh with the muzzle down and ahead; raised, both arms go out along the line and the
                 // support hand wraps the grip hand. Reloading, it comes in before the chest and the support hand works it:
@@ -1175,21 +1496,48 @@ public final class Rig {
                 // swung out, the empties punched, a speed loader from the belt, the cylinder closed.
                 float raise = smooth(clamp01(c.aim)), ru = a.gunReloadU(time);
                 float rl = ru < 0 ? 0 : smooth(clamp01(ru / 0.12f)) * (1 - smooth(clamp01((ru - 0.9f) / 0.1f)));
-                float[] mainShoulder = point(tm, b.shoulderX(), b.shoulderY() - b.hipY(), 0);
-                float[] low = torsoPoint(mainShoulder, 0.5f, -8.8f, -2.4f), lowDir = norm(torsoDir(0.04f, -0.72f, -0.7f));
-                float[] out = add(add(add(mainShoulder, aim, 8.6f), perp, -1.6f), new float[]{0, 1, 0}, 0.8f);
+                float[] mainShoulder = gunShoulder(tm, b, 1, gunUp, false, oneHand, gunHit);
+                float[][] carry = pistolLow(a, mainShoulder, theta, runF, speed);
+                float[] low = carry[0], lowDir = carry[1];
+                float pair = (oneHand ? 0 : 1 - smooth(clamp01(runF * 1.6f))) * (1 - clamp01(a.gunDrop * 2));
+                var hold = GunHolds.of(main);
+                // the shot throws the muzzle up and the arms take it back; a magnum flips, a compact barely moves
+                float since = (float) (time - a.gunShotAt), flipK = GunHolds.recoil(hold, since);
+                float breath = GunHolds.breath(a, time, hold) * (1 - raise);
+                low = add(low, torsoDir(.18f, .32f, -.13f), breath);
+                lowDir = norm(add(lowDir, torsoDir(0, .05f, -.03f), breath));
+                // out along the line of the eyes as far as this gun's hold lets the arm go
+                float[] line = add(add(point(tm, 0, b.neckY() - b.hipY(), 0), perp, oneHand ? 3.4f : 1.9f), new float[]{0, 1, 0}, (oneHand ? -.2f : -.35f) - 1.8f * Math.max(0, aim[1]));
+                float[] out = push(line, aim, mainShoulder, Math.min(8.9f, oneHand ? 8.8f : hold.out()));
+                float jump = gunHit * raise;
+                out = add(add(out, aim, -1.25f * jump), new float[]{0, 1, 0}, 1.0f * jump);
                 boolean revolver = main.gunAction == ItemDef.GUN_CYLINDER;
                 float[] work = torsoPoint(mainShoulder, -3.4f, revolver ? -3.4f : -4.2f, -5.8f);
                 float[] workDir = norm(revolver ? torsoDir(-0.2f, 0.9f, -0.4f) : torsoDir(-0.3f, 0.45f, -0.85f));
+                if (revolver && ru >= 0) {
+                    float tilt = smooth(clamp01((ru - .25f) / .23f)) * (1 - smooth(clamp01((ru - .76f) / .2f)));
+                    workDir = norm(lerp(workDir, torsoDir(-.48f, -.65f, -.7f), tilt));
+                }
                 if (isMain) {
                     target = lerp(lerp(low, out, raise), work, rl);
                     dir = norm(lerp(lerp(lowDir, aim, raise), workDir, rl));
+                    dir = norm(add(dir, new float[]{0, 1, 0}, (.12f + 0.55f * hold.kick()) * flipK * raise));
+                    across = lerp(torsoDir(-1, 0, 0), new float[]{-perp[0], 0, -perp[2]}, raise);
+                    // turned over on its side. it does nothing for the grouping
+                    if (a.gaitStyle == Gait.Style.KINFOLK) across = add(across, new float[]{0, 1, 0}, 1.25f * raise * (1 - rl));
                     if (a.gunDrop > 0) { float d = smooth(a.gunDrop); target = lerp(target, torsoPoint(mainShoulder, 1.8f, -9.4f, -4.2f), d); dir = norm(lerp(dir, torsoDir(0.2f, -1f, -0.2f), d)); }
                 } else {
-                    float[] cup = add(add(hand[0], new float[]{0, -1, 0}, 1.0f), perp, -1.0f);
-                    target = lerp(rest, cup, raise);
-                    dir = norm(lerp(dir, aim, raise));
-                    if (rl > 0) target = lerp(target, reloadHand(main.gunAction, ru, a.gunReloadBeat, a.gunReloadTime, hand[0], itemDir[0], perp, shoulder), rl);
+                    float[] beside = lerp(torsoDir(1, 0, 0), perp, raise);
+                    float[] cup = add(add(add(hand[0], new float[]{0, -1, 0}, .35f + .35f * hold.cup()), beside, -1.75f), itemDir[0], .35f);
+                    float[] idle = rest;
+                    // the Family shoots one-handed with the other in the small of the back; Kinfolk leave it out loose. Demonios
+                    // at least hold the bloody thing properly
+                    if (a.gaitStyle == Gait.Style.MAFIA) idle = lerp(rest, torsoPoint(shoulder, 2.2f, -7.4f, 2.7f), raise);
+                    else if (oneHand) idle = lerp(rest, torsoPoint(shoulder, -2.3f, -7.2f, -2.0f), raise);
+                    float both = Math.max(pair, oneHand ? 0 : raise), join = drawT < 0 ? 1 : smooth(clamp01((drawT - .62f) / .3f));
+                    target = lerp(lerp(idle, freeHand(a.gaitStyle, shoulder), fumble), cup, both * join);
+                    dir = norm(lerp(dir, itemDir[0], both * join));
+                    if (rl > 0) target = lerp(target, reloadHand(main, ru, a.gunReloadBeat, a.gunReloadTime, hand[0], itemDir[0], perp, shoulder), rl);
                 }
             } else if (crossbow && main.gunGrip != 1 && (isMain || off == null)) {
                 // (0.2.2, gamefixes: crossbows in third person) a two-handed weapon held in both hands: carried across the
@@ -1200,39 +1548,75 @@ public final class Rig {
                 boolean longGun = main.gunGrip == 2;
                 float gru = longGun ? a.gunReloadU(time) : -1;
                 float spent = longGun ? Math.max(0, gru) : clamp01(1 - c.reload / 1.25f), reloading = longGun ? (gru >= 0 ? 1 : 0) : c.reload > 0 ? 1 : 0;
-                float xkick = !longGun && c.reload > 0 ? (float) Math.sin(Math.PI * clamp01(spent / 0.12f)) : 0;
+                var hold = GunHolds.of(main);
+                float gunSince = (float) (time - a.gunShotAt);
+                float xkick = !longGun ? (c.reload > 0 ? (float) Math.sin(Math.PI * clamp01(spent / 0.12f)) : 0)
+                        : hold.kick() * GunHolds.recoil(hold, gunSince);
+                float cyc = longGun ? GunHolds.cycleU(hold, gunSince) : -1, stroke = cyc < 0 ? 0 : (float) Math.sin(Math.PI * cyc);
                 // (0.3.2, gamefixes: crossbows still not held in the hands in third person) at low ready: the trigger hand
                 // on the grip at the right hip, the stock angled forward and a little across the body, the other hand
                 // under the fore-stock - both hands on the weapon (it was carried up at the chest with the trigger hand a
                 // fist above the stock and the other forearm raised to the face). Spanning, it is tipped nose-down before
                 // the thighs, the free hand reaches down the stock to the string at the prod and draws it back to the
                 // latch, then returns to the fore-stock as it comes up again
-                float[] mainShoulder = point(tm, b.shoulderX(), b.shoulderY() - b.hipY(), 0);
+                float[] mainShoulder = gunShoulder(tm, b, 1, gunNow == null ? 0 : gunUp, longArm, oneHand, gunHit);
                 // (0.3.7, gamefixes: a crossbow was not held or aimed properly) carried at the port: across the chest, the
                 // trigger hand at the grip below the ribs and the bow end up past the far shoulder, both hands on it (it
                 // dangled at the thigh off a straight arm). Spanned out ahead of the knees rather than down between them.
-                float[] port = torsoPoint(mainShoulder, XBOW_PORT[0], XBOW_PORT[1], XBOW_PORT[2]);
+                float[] portAt = longGun ? hold.port() : XBOW_PORT;
+                float[] port = torsoPoint(mainShoulder, portAt[0], portAt[1], portAt[2]);
                 float[] portDir = norm(torsoDir(-0.62f, 0.5f, -0.6f)), lowDir = norm(torsoDir(-0.1f, -0.5f, -0.86f));
                 float[] spanAt = torsoPoint(mainShoulder, -2.6f, -5.6f, -6.6f);
                 float u = reloading > 0 ? clamp01((spent - 0.12f) / 0.8f) : 0;
                 float tip = reloading > 0 ? smooth(clamp01((spent - 0.08f) / 0.14f)) * (1 - smooth(clamp01((spent - 0.86f) / 0.14f))) : 0;
                 // (gamefixes: reload animations) a long gun is not tipped to the ground to be worked: it is brought in
                 // across the chest, canted, the muzzle up and out, and the support hand runs its own mechanism
-                if (longGun) { spanAt = torsoPoint(mainShoulder, -1.4f, -4.8f, -4.8f); lowDir = norm(torsoDir(-0.5f, 0.35f, -0.8f)); }
+                if (longGun) {
+                    float breath = GunHolds.breath(a, time, hold);
+                    float weight = Math.min(1, hold.fore() / 9f);
+                    port = add(port, torsoDir(.12f, .26f, -.14f), breath);
+                    float pace = Math.min(1, (float) Math.hypot(a.vx, a.vz) / 5);
+                    portDir = norm(torsoDir(-.62f, .55f - weight * .21f + breath * .042f - pace * .58f, -.6f));
+                    boolean belt = main.gunAction == ItemDef.GUN_BELT;
+                    boolean tube = main.gunAction == ItemDef.GUN_SHELLS;
+                    spanAt = torsoPoint(mainShoulder, belt ? -.65f : -1.4f, belt ? -6.9f : tube ? -5.5f : -4.8f, -4.8f);
+                    lowDir = norm(torsoDir(tube ? -.72f : -.5f, belt ? -.14f : tube ? .16f : .35f, -.8f));
+                }
                 if (isMain) {
                     // the grip under the cheek, the stock against the shoulder, the bolt on the line of the eye
                     // (0.3.7) at the eye: the stock's line a finger under it, where the cheek comes down to meet it (it was
                     // levelled across the breastbone, sighted with the beard)
-                    float[] up =add(add(add(cheek, aim, 2.2f), new float[]{0, 1, 0}, XBOW_SIGHT), perp, -1.6f);
+                    float[] up =add(add(add(cheek, aim, 2.2f), new float[]{0, 1, 0}, longGun ? hold.sight() : XBOW_SIGHT), perp, -1.6f);
+                    if (longGun) {
+                        // the butt in the shoulder, the comb under the jaw
+                        up = add(add(add(point(tm, 0, b.neckY() - b.hipY(), 0), perp, 4.1f), new float[]{0, 1, 0}, -.5f + hold.sight() - 1.5f * Math.max(0, aim[1])), aim, 4.6f);
+                        if (len(sub(up, mainShoulder)) > 8.7f) up = push(add(up, aim, -8), aim, mainShoulder, 8.7f);
+                    }
                     target =lerp(port, up, raise);
                     dir =norm(lerp(portDir, aim, raise));
+                    // carried canted in a little (the carbine's high ready), square once it's up
+                    if (longGun && hold.cant() != 0) dir = norm(add(dir, perp, -hold.cant() * (1 - raise)));
+                    // between shots: a bolt thrown (the hand lifts and draws back), a lever flicked (the hand drops and returns)
+                    if (stroke > 0 && hold.cycle() == GunHolds.CYCLE_BOLT) target = add(add(target, new float[]{0, 1, 0}, 1.1f * stroke), aim, -1.3f * stroke);
+                    if (stroke > 0 && hold.cycle() == GunHolds.CYCLE_LEVER) { target = add(target, new float[]{0, 1, 0}, -1.2f * stroke); dir = norm(add(dir, new float[]{0, 1, 0}, -0.25f * stroke)); }
                     target = add(add(target, aim, -1.4f * xkick), new float[]{0, 1, 0}, 0.9f * xkick);
                     dir = norm(add(dir, new float[]{0, 1, 0}, 0.5f * xkick));
                     if (reloading > 0) { target = lerp(target, spanAt, tip); dir = norm(lerp(dir, lowDir, tip)); }
                     if (a.gunDrop > 0) { float d = smooth(a.gunDrop); target = lerp(target, torsoPoint(mainShoulder, 1.6f, -8.6f, -5.2f), d); dir = norm(lerp(dir, torsoDir(0.1f, -0.8f, -0.6f), d)); }
                 } else if (longGun) {
-                    float[] fore = add(add(hand[0], itemDir[0], XBOW_FORE), new float[]{0, -1, 0}, 1.4f);
-                    target = reloading > 0 ? lerp(fore, reloadHand(main.gunAction, gru, a.gunReloadBeat, a.gunReloadTime, hand[0], itemDir[0], perp, shoulder), tip) : fore;
+                    // the support hand on this gun's own pump or handguard; a pump gun's racked back and forward after each shot
+                    float reachUp = hold.fore() - (hold.cycle() == GunHolds.CYCLE_PUMP ? 2.4f * stroke : 0);
+                    // Slide back under the handguard when the midpoint is beyond reach.
+                    // Clamping the arm after solving used to pull the hand clear of the barrel.
+                    float[] under = add(hand[0], new float[]{0, -1, 0}, 1.05f);
+                    float[] gripOffset = sub(under, shoulder);
+                    float along = dot(gripOffset, itemDir[0]);
+                    float radius = L_ARM1 + L_ARM2 - .05f;
+                    float room = radius*radius - dot(gripOffset, gripOffset) + along*along;
+                    float limit = (float)Math.sqrt(Math.max(0,room)) - along;
+                    float[] fore = add(under, itemDir[0], Math.min(reachUp,Math.max(1.5f,limit)));
+                    if (drawT >= 0) fore = lerp(rest, fore, smooth(clamp01((drawT - .66f) / .28f)));
+                    target = reloading > 0 ? lerp(fore, reloadHand(main, gru, a.gunReloadBeat, a.gunReloadTime, hand[0], itemDir[0], perp, shoulder), tip) : fore;
                 } else {
                     // under the fore-stock; spanning, down to the string at the prod (9 px along), back to the latch (5)
                     float reach = u < 0.3f ? smooth(u / 0.3f) : u < 0.75f ? 1 : 1 - smooth((u - 0.75f) / 0.25f);
@@ -1280,6 +1664,16 @@ public final class Rig {
                 float stroke = ease((grabT - gesture.contact) / (gesture.release - gesture.contact));
                 float[] palm = {0, -1, -0.3f};
                 switch (gesture) {
+                    case PET -> {
+                        // Two short strokes down the coat. Keep the palm facing the animal.
+                        at[2] += 1.1f*(float)Math.sin(4*Math.PI*stroke);
+                        at[1] += .35f*(float)Math.cos(4*Math.PI*stroke);
+                        palm = new float[]{0,-1,-.12f};
+                    }
+                    case SCOLD -> {
+                        at[0] += .95f*(float)Math.sin(4*Math.PI*stroke);
+                        palm = new float[]{0,.8f,-.5f};
+                    }
                     case CASH -> {
                         // Clear the drawer lip on approach, lift the note on the return.
                         at[1] += 2.1f * (1 - grab) + 2.7f * stroke;
@@ -1387,8 +1781,16 @@ public final class Rig {
                 // forearm raised, the hand in toward the middle at chin height and out from it, the screen tipped back
                 // toward the eyes (the head bows to it, above)
                 float up = a.phoneUp * a.phoneUp * (3 - 2 * a.phoneUp);
-                target = lerp(rest, torsoPoint(shoulder, -side * 2.0f, 0.6f, -6.2f), up);
-                dir = norm(lerp(dir, torsoDir(0, 1f, 0.75f), up));
+                if (a.phoneEar) {
+                    // on a call: the hand up at the side of the head, the phone along the jaw, the elbow out and down
+                    // Anchor to the jaw, even when the head turns independently of the chest.
+                    float[] head = seg[CharModel.Seg.HEAD.ordinal()];
+                    target = lerp(rest, point(head, side * (b.head[0] * .5f + 1.7f), 1.65f, -2.85f), up);
+                    dir = norm(lerp(dir, sub(point(head, -.16f * side, 1, .25f), point(head, 0, 0, 0)), up));
+                } else {
+                    target = lerp(rest, torsoPoint(shoulder, -side * 2.0f, 0.6f, -6.2f), up);
+                    dir = norm(lerp(dir, torsoDir(0, 1f, 0.75f), up));
+                }
             } else if (shieldSide) {
                 // the guard: the shield (or the blade) brought across in front of the chest and up to the chin, where it
                 // covers the body from a blow - and where the eyes, behind it, can still see over it
@@ -1424,6 +1826,11 @@ public final class Rig {
                 if (!attacking && c.charge <= 0 && grab <= 0.001f) {
                     target =torsoPoint(point(tm,0,b.shoulderY()-b.hipY(),0),1.1f,-6.1f,-4.8f);
                     dir =norm(torsoDir(.15f,.8f,-.6f));
+                    // Carry the bat across the waist. The shared reach solve below still owns both wrists.
+                    if ("bat".equals(main.id) && !c.blocking) {
+                        target = torsoPoint(point(tm,0,b.shoulderY()-b.hipY(),0), 2.25f,-7.7f,-5.15f);
+                        dir = norm(torsoDir(-.88f,.41f,-.22f));
+                    }
                     if (c.blocking) { target=add(target,torsoUp,3);dir=norm(torsoDir(.7f,.45f,-.4f)); }
                 }
                 // A shared grip cannot wind as far behind the right shoulder as a one-handed weapon.
@@ -1442,6 +1849,18 @@ public final class Rig {
                 if (a.cower > 0.01f) {
                     float[] cover = torsoPoint(shoulder, -side * 1.4f, 7.6f + (k == 0 ? 0.8f : 0), -6.2f);
                     target = lerp(target, cover, a.cower); dir = norm(lerp(dir, new float[]{-side, 0.3f, 0}, a.cower));
+                }
+                // a gun on them: both hands up and open either side of the head, elbows bent out, a little tremble
+                if (a.handsUp > 0.01f && holds == null) {
+                    float hu = smooth(a.handsUp), tremble = 0.18f * (float) Math.sin(time * 19 + k * 1.3f + a.id);
+                    float[] up = torsoPoint(shoulder, side * 6.2f, 9.8f + tremble, -2.0f);
+                    target = lerp(target, up, hu); dir = norm(lerp(dir, new float[]{side * 0.15f, 1f, -0.1f}, hu));
+                }
+                // crying: both hands over the face, the head down into them
+                if (a.sob > 0.01f && holds == null) {
+                    float hs = smooth(a.sob), sobHeave = 0.25f * (float) Math.sin(time * 7.5 + a.id);
+                    float[] face = torsoPoint(shoulder, -side * 1.9f, 10.2f + sobHeave, -4.6f);
+                    target = lerp(target, face, hs); dir = norm(lerp(dir, new float[]{-side * 0.35f, 0.75f, -0.35f}, hs));
                 }
                 // (0.3.3) by a fire, both palms held out to it at the waist; in the night's cold, the arms folded in
                 // across the body, each hand tucked to the other arm
@@ -1472,7 +1891,8 @@ public final class Rig {
                 // (the hands taking turns), a pointing arm for a shout, a hand by the mouth for a whisper; eased in as the line
                 // begins and out as it ends
                 if (a instanceof rpg.ai.Npc talker && talker.speech != null && time < talker.speechUntil && holds == null && a.climb == null && a.riding == 0
-                        && !(st.seat > 0.3f && dining(talker) && k == 0) && a.cower < 0.05f && c.phase == Phase.IDLE) {
+                        && !(st.seat > 0.3f && dining(talker) && k == 0) && !(k == 0 && a.phoneUp > 0.3f) && a.cower < 0.05f && c.phase == Phase.IDLE) {
+                    // (the phone hand stays on the phone: shouting down a call used to fling the fucking thing out at arm's length)
                     float since = (float) Math.max(0, time - talker.speechAt), env = smooth(clamp01(since / 0.35f)) * smooth(clamp01((float) (talker.speechUntil - time) / 0.5f));
                     int turn = (int) ((talker.id + (long) (since / 2.4f)) & 1);
                     var voice = talker.voice;
@@ -1518,15 +1938,97 @@ public final class Rig {
                     holds==null && grab==0 && who.smoking==null && who.carryBody==0 && who.restraint==0 &&
                     who.leisureBlend<.2f && who.phoneUp<.1f && !who.cs.busy() && who.rainCover<.1f) {
                 float beat=(float)(time-who.replyAt);
-                if(beat>=0 && beat<1.2f) {
-                    float weight=smooth(clamp01(beat/.31f))*smooth(clamp01((1.2f-beat)/.42f));
+                if(beat>=0 && beat<who.reply.seconds) {
+                    float weight=smooth(clamp01(beat/.31f))*smooth(clamp01((who.reply.seconds-beat)/.42f));
                     float[] replyTarget=switch(who.reply) {
                         case WAVE -> isMain?torsoPoint(shoulder,2+1.5f*(float)Math.sin(beat*15),4.1f,-4.2f):null;
                         case STOP -> isMain?torsoPoint(shoulder,.6f,.4f,-7.3f):null;
                         case SHRUG -> torsoPoint(shoulder,side*3,-1.5f,-4.6f);
+                        // a hand on the gut, the other loose
+                        case LAUGH -> isMain?torsoPoint(shoulder,.8f-b.shoulderX(),-5.4f+.5f*(float)Math.sin(beat*15),-4.6f):torsoPoint(shoulder,side*3.4f,-7.6f+.6f*(float)Math.sin(beat*15),-2.4f);
+                        case POINT -> isMain?torsoPoint(shoulder,6.4f,2.4f+.25f*(float)Math.sin(beat*6),-7.4f):null;
+                        case CLAP -> torsoPoint(shoulder,side*((.5f+3.8f*(float)Math.abs(Math.sin(beat*8.5)))-b.shoulderX()),-1.8f,-6.4f);
+                        // both hands chopping it out, one after the other
+                        case ARGUE -> torsoPoint(shoulder,side*(.6f+.8f*(float)Math.sin(beat*7.5)),-3.4f+2.1f*(float)Math.sin(beat*7.5+(isMain?0:2.1)),-6.4f);
+                        case WHISPER -> isMain?torsoPoint(shoulder,1.9f-b.shoulderX(),3.1f,-5f):null;
                         default -> null;
                     };
                     if(replyTarget!=null) target=lerp(target,replyTarget,weight);
+                }
+            }
+            if(habit>0 && holds==null && grab==0) {
+                float beat=(float)(time-who.habitAt);
+                float[] at=switch(who.habit) {
+                    // both arms up over the head and out, held at the top
+                    case STRETCH -> torsoPoint(shoulder,side*(2.2f+1.2f*(float)Math.abs(Math.sin(beat*.95))),16,-.4f);
+                    // the off wrist brought up in front, a tug at the cuff
+                    case WRIST -> isMain?torsoPoint(shoulder,.2f-b.shoulderX(),-2.9f+.3f*(float)Math.sin(beat*5),-5.6f):torsoPoint(shoulder,b.shoulderX()-.6f,-2.2f,-6.1f);
+                    // both hands behind the neck, elbows out
+                    case NECK -> torsoPoint(shoulder,side*(1.6f-b.shoulderX()),4.6f+.5f*(float)Math.sin(beat*5+(isMain?0:1)),3.2f);
+                    case YAWN -> isMain?torsoPoint(shoulder,.6f-b.shoulderX(),3.2f,-5.2f):null;
+                    case LOOKOUT -> isMain?torsoPoint(shoulder,1.8f-b.shoulderX(),10.8f,-6.4f):null;
+                    default -> habitHand(who.habit,a.gaitStyle,beat,side,isMain,shoulder,b.shoulderX());
+                };
+                if(at!=null) target=lerp(target,at,habit);
+            }
+            if (busy > 0 && holds == null && grab == 0 && a.restraint == 0 && (isMain || a.use.bothHands())) {
+                float ut = (float) (time - a.useAt), left = (float) (a.useTill - time), beat = ut * (isMain ? 1 : 1.13f) + (isMain ? 0 : 1.7f);
+                float[] at = toFigure(a, a.useX, a.useY, a.useZ);
+                switch (a.use) {
+                    case DOORS -> { float open = smooth(clamp01((ut - .2f) / .5f)); at[0] += side * (1 + 4.6f * open); at[2] += 3.4f * (float) Math.sin(open * Math.PI * .75f); }
+                    case SINGLE -> { float open = smooth(clamp01((ut - .2f) / .5f)); at[0] += 3.2f * open; at[2] += 3.6f * open; }
+                    case SHELF -> { float back = smooth(clamp01((ut - .45f) / .4f)); at[2] += 3.8f * back; at[1] -= 1.2f * back; }
+                    case RUMMAGE -> { at[0] += side * (1.7f + .9f * (float) Math.sin(beat * 2.3f)); at[1] += .9f * (float) Math.sin(beat * 3.1f); at[2] += 1.3f * (float) Math.sin(beat * 1.9f); }
+                    case LEAN -> { at[0] += side * 3.2f; at[1] += .12f * (float) Math.sin(beat * 1.4f); }
+                    case TYPE -> { at[0] += side * 1.5f + .5f * (float) Math.sin(beat * 2.7f); at[1] += .45f * Math.max(0, (float) Math.sin(beat * 13)); }
+                    case WASH -> { at[0] += side * .62f + .3f * (float) Math.cos(ut * 7); at[1] += side * .35f * (float) Math.sin(ut * 7); at[2] += side * .85f * (float) Math.sin(ut * 7); }
+                    case CURL -> { float up = .5f - .5f * (float) Math.cos(ut * 3.6f); at = torsoPoint(shoulder, .5f, -8.1f + 7.4f * up, -1.4f - 4.4f * (float) Math.sin(up * Math.PI * .62f)); }
+                    case PRESS -> { float tap = Math.max(0, (float) Math.sin(ut * 6.4f)); at[2] += 1.1f * (1 - tap); at[0] += .5f * (float) Math.sin(ut * 1.6f); at[1] += .5f * (float) Math.cos(ut * 2.2f); }
+                    case DIAL -> { at[0] += .8f * (float) Math.cos(ut * 4.2f * (left > 1 ? 1 : -1)); at[1] += .8f * (float) Math.sin(ut * 4.2f * (left > 1 ? 1 : -1)); }
+                    // the wad in one hand, the other thumbing through it, then away in a pocket
+                    case COUNT -> {
+                        float flick = Math.max(0, (float) Math.sin(ut * 9.5f)), away = smooth(clamp01((.75f - left) / .45f));
+                        at = isMain ? torsoPoint(shoulder, 1.1f - b.shoulderX(), -4.3f, -4.6f) : torsoPoint(shoulder, b.shoulderX() - .5f - 1.5f * flick, -3.5f + .7f * flick, -5f + .5f * flick);
+                        if (isMain) at = lerp(at, torsoPoint(shoulder, .9f, -9.2f, .2f), away);
+                    }
+                    case CARD -> at[2] += 1.4f * (1 - smooth(clamp01((ut - .25f) / .25f)));
+                }
+                target = lerp(target, a.use == Actor.Use.CURL || a.use == Actor.Use.COUNT ? at : within(shoulder, at, .97f), busy);
+                dir = norm(lerp(dir, a.use == Actor.Use.CURL ? torsoDir(1, 0, 0) : new float[]{0, a.use == Actor.Use.LEAN ? -.6f : 0, -1}, busy));
+            }
+            if (fumble > 0 && !isMain && !digLong && main == null && holds == null && !attacking) target = lerp(target, freeHand(a.gaitStyle, shoulder), fumble);
+            if (a.brace > .001f && !isMain && !attacking) {
+                target = lerp(target, within(shoulder, toFigure(a, a.braceX, a.braceY, a.braceZ), .97f), smooth(a.brace));
+                dir = norm(lerp(dir, new float[]{0, 0, -1}, smooth(a.brace)));
+            }
+            if (entry > 0) {
+                float[] door = toFigure(a, a.entryX, a.entryY, a.entryZ);
+                switch (a.entry) {
+                    case RAM -> {
+                        // over the shoulder for it, round in front in both hands, back, and in
+                        float in = ramHeld(et), fetch = entry * (1 - in);
+                        float[] hold = torsoPoint(shoulder, side * -.6f - (swingR > 0 ? 5.6f : 3.6f) * swingR, -6.3f + .5f * Math.min(0, swingR), -4.1f);
+                        target = lerp(target, within(shoulder, hold, .985f), in);
+                        if (isMain) target = lerp(target, torsoPoint(shoulder, .2f, 1.5f, 3.6f), fetch);
+                        dir = norm(lerp(dir, new float[]{0, -1, 0}, in));
+                    }
+                    case KNOCK -> {
+                        if (holds == null && k == grabHandFor(main)) {
+                            float r = (et - Actor.Entry.KNOCK.contact) / dark.law.Breaches.RAP, near = Math.abs(r - Math.round(clamp(r, 0, 3)));
+                            float back = r < -.5f || r > 3.5f ? 1 : smooth(clamp01(near * 2));
+                            target = lerp(target, add(within(shoulder, door, .96f), new float[]{0, 0, 1}, 2.3f * back), entry);
+                            dir = norm(lerp(dir, new float[]{0, 1, -.2f}, entry));
+                        }
+                    }
+                    case CHARGE -> {
+                        if (holds == null) {
+                            // one holds it there, the other smooths the tape down
+                            float rub = isMain ? 1.5f * (float) Math.sin(et * 7.5f) : 0;
+                            target = lerp(target, within(shoulder, add(add(door, new float[]{1, 0, 0}, side * 1.7f), new float[]{0, 1, 0}, rub), .97f), entry);
+                            dir = norm(lerp(dir, new float[]{0, .4f, -1}, entry));
+                        }
+                    }
+                    default -> { }
                 }
             }
             if(a.intoxication!=null && holds==null && a.smoking==null && a.intoxication.expressive(a)) {
@@ -1627,6 +2129,15 @@ public final class Rig {
                 float[] chest = toFigure(a, a.tendX + (float) Math.cos(a.yaw) * lateral, a.tendY - 0.05f * press + (k == 0 ? 0.03f : 0), a.tendZ - (float) Math.sin(a.yaw) * lateral);
                 target = lerp(target, chest, st.tend); dir = norm(lerp(dir, new float[]{0, -1, -0.3f}, st.tend));
             }
+            // hand signals: a fist up, the arm thrown forward, a finger at the bastard
+            if (side < 0 && a.signing(time) && a.restraint == 0) {
+                float t = (float) (time - a.signAt), w = smooth(clamp01(t / .24f)) * (1 - smooth(clamp01((t - .8f) / (Actor.SIGN_TIME - .8f))));
+                float[] up = torsoPoint(shoulder, side * 3.2f, 6.2f, -1.6f), ahead = push(shoulder, norm(new float[]{aim[0] - .10f, .10f, aim[2]}), shoulder, 8.4f);
+                float throwIt = a.signKind == Actor.SIGN_GO ? smooth(clamp01((t - .34f) / .26f)) : a.signKind == Actor.SIGN_POINT ? 1 : 0;
+                // over the top in an arc, not straight through his own ear
+                float[] at = add(lerp(up, ahead, throwIt), new float[]{0, 1, 0}, 2.2f * (float) Math.sin(Math.PI * throwIt));
+                target = lerp(target, at, w); dir = norm(lerp(dir, lerp(torsoDir(0, 1, -.15f), aim, throwIt), w));
+            }
             // (dark.law.Arrests) restraint: held or cuffed, the hands are behind the back (wrenched about as they struggle);
             // holding, the officer's hands are on the held one's shoulder and upper arm
             if (a.restraint != 0 && a.restraintBlend > 0.001f) {
@@ -1656,6 +2167,8 @@ public final class Rig {
                         default -> { }
                     }
                     target = lerp(target, back, rw); dir = norm(lerp(dir, facing, rw));
+                    // round the outside of the head, not through it
+                    if (a.restraint == Actor.HELD && a.restraintStyle == Actor.R_KNEEL) { float arc = 4 * rw * (1 - rw); target = add(target, torsoDir(side, .2f, 0), 3.4f * arc); }
                 } else if (a.restraint == Actor.HOLDING) {
                     float holdSway = a.struggle * (heave(time - 0.09, a.id) * 1.6f - 0.5f);
                     float lateral = side * (k == 0 ? 0.2f : 0.05f) + 0.06f * holdSway;
@@ -1680,8 +2193,40 @@ public final class Rig {
                 if (st.freeWrist[k] != null) target = lerp(st.freeWrist[k], st.wristLead[k], ease);
                 st.freeWrist[k] = target;
             } else st.freeWrist[k] = st.wristLead[k] = null;
+            // a rifle off the floor: the other hand gets under it on the way up
+            if (a.lifting(time) && main == null && a.lifting.stack.def.gunGrip > 1) {
+                var hold = GunHolds.of(a.lifting.stack.def); float from = Actor.Reach.PICKUP.contact;
+                float u = smooth(clamp01((float) (time - a.grabAt - from) / Math.max(.05f, Actor.Reach.PICKUP.end - from - .08f)));
+                if (isMain) {
+                    float[] port = hold.port(), at = torsoPoint(shoulder, port[0], port[1], port[2]);
+                    target = lerp(target, at, u); dir = norm(lerp(dir, torsoDir(-.62f, .55f - Math.min(1, hold.fore() / 9f) * .21f, -.6f), u));
+                } else target = lerp(target, within(shoulder, add(add(hand[0], new float[]{0, -1, 0}, 1.05f), itemDir[0], Math.min(hold.fore(), 6)), .985f), smooth(clamp01(u * 1.6f)));
+            }
+            // a hand going on or off a gun gets there, it doesn't bloody teleport
+            int job = (main == null ? 0 : main.id.hashCode()) * 31 + (off == null ? 0 : off.id.hashCode()) + (sheathing ? 7 : 0) + (stowed != null ? 77 : 0) + (inHand ? 777 : 0) + (a.lifting(time) ? 7777 : 0);
+            boolean settled = c.phase == Phase.IDLE && a.restraint == 0 && a.mW == 0 && a.carryBody == 0;
+            if (st.handWas[k] != null && time - st.handSeen[k] < .1 && time > st.handSeen[k] && settled && job != st.handJob[k]) {
+                st.handFrom[k] = sub(st.handWas[k], target); st.dirFrom[k] = st.dirWas[k]; st.poleFrom[k] = st.poleWas[k]; st.handTurn[k] = time - dt; st.handGoing[k] = st.handGo[k];   // already a frame into it, or it stalls for one
+            }
+            if (!settled) st.handFrom[k] = null;
+            if (st.handFrom[k] != null) {
+                float left = 1 - smooth(clamp01((float) (time - st.handTurn[k]) / .26f));
+                if (left <= 0 || time < st.handTurn[k]) st.handFrom[k] = null;
+                else {
+                    target = add(target, st.handFrom[k], left);
+                    // it was already moving: that doesn't stop dead because the grip changed
+                    float since = (float) (time - st.handTurn[k]), fade = Math.max(0, 1 - since / .26f);
+                    if (st.handGoing[k] != null) target = add(target, st.handGoing[k], since * fade * fade);
+                    dir = norm(lerp(dir, st.dirFrom[k], left)); }
+            }
+            st.handGo[k] = st.handWas[k] == null || dt < 1e-4f || time - st.handSeen[k] > .1 ? null : add(new float[3], sub(target, st.handWas[k]), 1 / dt);
+            st.handJob[k] = job; st.handWas[k] = target; st.dirWas[k] = norm(dir); st.handSeen[k] = time;
             float[] pole = norm(lerp(torsoDir(side * 0.45f, -0.25f, 1f), new float[]{side, 0.1f, 0.3f}, st.crouchBlend));
             if (rainArm > 0 && k == 0) pole = norm(lerp(pole, torsoDir(side, 0.35f, 0.15f), rainArm));
+            // hands up: the elbows out to the sides at shoulder height, forearms standing straight up off them
+            // on a call: the phone elbow out in front and down, so the hand comes up beside the ear and not across the mouth
+            if (a.phoneEar && isMain && a.phoneUp > 0.01f) pole = norm(lerp(pole, torsoDir(side * 0.7f, -0.6f, -0.5f), smooth(clamp01(a.phoneUp))));
+            if (a.handsUp > 0.01f && !swimArm) pole = norm(lerp(pole, torsoDir(side, -0.55f, 0.1f), smooth(a.handsUp)));
             if (swimArm) pole = norm(lerp(torsoDir(side, -0.5f, 0.3f), torsoDir(side * 0.7f, -0.1f, 0.8f), a.swimPose));
             // aiming side-on: the drawing elbow back along the line at the shoulder's height, the bow arm's elbow turned
             // down and out of the string's way; a crossbow's elbows down either side of the stock
@@ -1690,7 +2235,12 @@ public final class Rig {
             if (bow && st.bowRaise > 0.001f)
                 pole = norm(lerp(pole, isMain ? norm(new float[]{-aim[0] + perp[0] * 0.55f, -0.05f + 0.3f * c.draw - aim[1], -aim[2] + perp[2] * 0.55f}) : norm(new float[]{-perp[0] * 0.35f, -1, -perp[2] * 0.35f}), st.bowRaise));
             else if (crossbow && a.carryBody == 0)
-                pole = norm(lerp(norm(torsoDir(isMain ? 0.7f : -0.55f, -1f, 0.25f)), isMain ? norm(new float[]{perp[0] * 0.8f, -0.7f, perp[2] * 0.8f}) : norm(new float[]{-perp[0] * 0.4f, -1, -perp[2] * 0.4f}), Math.min(1, c.aim)));
+                pole = main.gunGrip == 0 ? norm(lerp(norm(torsoDir(isMain ? 0.7f : -0.55f, -1f, 0.25f)), isMain ? norm(new float[]{perp[0] * 0.8f, -0.7f, perp[2] * 0.8f}) : norm(new float[]{-perp[0] * 0.4f, -1, -perp[2] * 0.4f}), Math.min(1, c.aim)))
+                        : norm(lerp(torsoDir(side * .5f, longArm ? -.9f : -.45f, longArm ? .3f : .9f), add(new float[]{0, -1, 0}, perp, isMain ? longArm ? .55f : .3f : -.3f), Math.min(1, c.aim)));
+            if (drawT >= 0 && gunNow != null) {
+                float busyArm = smooth(clamp01(drawT / .2f)) * (1 - smooth(clamp01((drawT - .75f) / .25f)));
+                pole = norm(lerp(pole, isMain ? longArm ? torsoDir(1, -.15f, .55f) : drawFrom(a.gaitStyle) == HIP ? torsoDir(.45f, .1f, 1) : torsoDir(1, -.35f, .25f) : torsoDir(side * .9f, -.5f, .3f), busyArm));
+            }
             if (a.mW > 0 && holds == null && a.restraint == 0) {
                 // Keep the elbow below the wrist in guard. Drive it forward only on the striking side.
                 float drive = Math.max(0, side * a.mElbow);
@@ -1698,7 +2248,23 @@ public final class Rig {
                 float[] leading = torsoDir(side * 0.5f, 0.15f, -1);
                 pole = norm(lerp(pole, lerp(guard, leading, drive), a.mW));
             }
-            float[] elbow = ik(shoulder, target, L_ARM1, L_ARM2, pole);
+            // the elbow swings round with the hand, it doesn't flip the second a gun turns up in it
+            if (st.handFrom[k] != null && st.poleFrom[k] != null) {
+                float[] mid = lerp(pole, st.poleFrom[k], 1 - smooth(clamp01((float) (time - st.handTurn[k]) / .22f)));
+                // from one side clean to the other: round by the outside, not through the middle where it'd flip
+                float thin = 1 - (float) Math.sqrt(mid[0] * mid[0] + mid[1] * mid[1] + mid[2] * mid[2]);
+                if (thin > 0) mid = add(mid, torsoDir(side, -.3f, 0), thin);
+                pole = norm(mid);
+            }
+            st.poleWas[k] = pole;
+            // while a gun's coming or going the elbow turns from where it actually is, so it can't swap sides in one frame
+            float[] bend = pole;
+            if ((sheathing || st.handFrom[k] != null) && st.elbowWas[k] != null) {
+                float[] was = sub(st.elbowWas[k], lerp(shoulder, target, .5f));
+                if (len(was) > .05f) { bend = lerp(norm(was), pole, 1 - (float) Math.exp(-13 * dt)); bend = len(bend) > .05f ? norm(bend) : pole; }
+            }
+            float[] elbow = ik(shoulder, target, L_ARM1, L_ARM2, bend);
+            st.elbowWas[k] = elbow.clone();
             float[] grip = add(elbow, norm(sub(target, elbow)), L_ARM2);
             float[] right = {torsoRight[0], torsoRight[1], torsoRight[2]};
             bone(seg[(k == 0 ? CharModel.Seg.R_ARM_UP : CharModel.Seg.L_ARM_UP).ordinal()], shoulder, elbow, right);
@@ -1711,6 +2277,11 @@ public final class Rig {
                 itemAcross[k]=c.blocking ? torsoDir(1,0,0) : torsoDir(0,0,-1);
             } else itemAcross[k]=torsoDir(1,0,0);
             itemDir[k] = norm(dir);
+            if (isMain && gunNow != null) {
+                float[] d = itemDir[k];
+                if (across == null) across = longArm ? new float[]{d[2], 0, -d[0]} : torsoDir(-1, 0, 0);
+                itemAcross[k] = norm(sub(across, add(new float[3], d, dot(across, d))));
+            }
         }
     }
 
@@ -1880,6 +2451,7 @@ public final class Rig {
         // (0.4.6, gamefixes: footsteps in time with the actual steps of the feet) the figure's foot is down: counted, for the
         // footfall's sound (heard when the game next looks: Actor.footPlants)
         if (!st.stance[k]) { a.footPlants++; a.footPlantSeen = System.nanoTime(); if (a.grounded && a.swimMode == 0) Prints.push(st.to[k][0], a.y, st.to[k][2], a.yaw, false, a.mud); }
+        if (st.carried == k) st.carried = -1;
         st.stance[k] = true;
         st.swing[k] = 0;
         System.arraycopy(st.to[k], 0, st.foot[k], 0, 3);
@@ -1954,11 +2526,11 @@ public final class Rig {
      * (gamefixes: reload animations) Where the support hand is through a reload, by mechanism: keyed points between the
      * gun (the grip hand, the barrel's line, its right) and the magazine pouch on the support side's belt, eased between.
      */
-    private float[] reloadHand(int action, float u, float beat, float total, float[] grip, float[] along, float[] right, float[] shoulder) {
+    private float[] reloadHand(ItemDef weapon, float u, float beat, float total, float[] grip, float[] along, float[] right, float[] shoulder) {
         float[] up = {0, 1, 0}, down = {0, -1, 0};
         float[] pouch = torsoPoint(shoulder, -0.2f, -9.4f, -1.6f);
         float[][] k; float[] ts;
-        switch (action) {
+        switch (weapon.gunAction) {
             case ItemDef.GUN_MAGAZINE_PISTOL -> {
                 float[] well = add(grip, down, 2.2f), seated = add(grip, down, 0.8f), slide = add(add(grip, up, 1.3f), along, 1.6f), racked = add(add(grip, up, 1.3f), along, -0.3f);
                 ts = new float[]{0, 0.12f, 0.3f, 0.5f, 0.6f, 0.72f, 0.84f, 1f};
@@ -1973,6 +2545,11 @@ public final class Rig {
                 // shell after shell from the belt into the loading port under the receiver, then the fore-end worked
                 float[] port = add(add(grip, along, 2.6f), down, 1.2f), pushed = add(port, along, 1.3f), fore = add(add(grip, along, XBOW_FORE), down, 1.4f);
                 float shells = beat > 0 && total > 0 ? Math.max(1, total / beat) : 1;
+                if ("lever_carbine".equals(weapon.id)) {
+                    port = add(add(grip, along, 1.6f), right, -.85f);
+                    pushed = add(port, along, .95f);
+                    shells = Math.max(1, weapon.maxCharges);
+                }
                 if (u > 1 - 0.12f / shells && u > 0.85f) { float p = clamp01((u - 0.85f) / 0.15f); return add(fore, along, -2.4f * (float) Math.sin(Math.PI * p)); }
                 float ph = (u * shells) % 1f;
                 ts = new float[]{0, 0.4f, 0.62f, 0.8f, 1f};
@@ -1992,7 +2569,12 @@ public final class Rig {
             default -> {
                 // a rifle's or an SMG's magazine: the empty out, a fresh one from the belt, seated, the charging handle pulled
                 float[] well = add(add(grip, along, 2.6f), down, 1.8f), handle = add(add(add(grip, along, 1.0f), up, 1.1f), right, 0.9f);
-                ts = new float[]{0, 0.1f, 0.28f, 0.48f, 0.58f, 0.7f, 0.82f, 1f};
+                var model = dark.item.Guns.model(weapon);
+                if (model != null) {
+                    float mag = model.look().feed() == GunModels.FEED_DRUM ? 3.5f : 1.2f + model.look().feedLen() * .11f;
+                    well = add(add(grip, along, Math.min(2.6f, GunHolds.of(weapon).fore() * .53f)), down, mag);
+                }
+                ts = new float[]{0, 0.1f, 0.28f, 0.60f, 0.72f, 0.78f, 0.88f, 1f};
                 k = new float[][]{well, well, pouch, well, add(well, up, 0.9f), handle, add(handle, along, -1.5f), handle};
             }
         }
@@ -2000,6 +2582,60 @@ public final class Rig {
         while (i < ts.length - 2 && u > ts[i + 1]) i++;
         float f = smooth(clamp01((u - ts[i]) / Math.max(1e-3f, ts[i + 1] - ts[i])));
         return lerp(k[i], k[i + 1], f);
+    }
+
+    static final int HIP = 0, WAIST = 1, SHOULDER = 2;
+    /** Where a handgun lives: a belt holster, down the front of the trousers, or under the jacket. */
+    static int drawFrom(Gait.Style s) {
+        return switch (s) { case MAFIA, YAKUZA, POSH -> SHOULDER; case DEMONIOS, KINFOLK, THUG, GANGSTER, VAGRANT -> WAIST; default -> HIP; };
+    }
+    static boolean oneHanded(Gait.Style s) { return s == Gait.Style.MAFIA || s == Gait.Style.KINFOLK; }
+
+    /** Shoulders come forward and in behind a gun, and get shoved back when it goes off. */
+    private float[] gunShoulder(float[] tm, Body b, int side, float up, boolean longArm, boolean oneHand, float hit) {
+        float[] at = point(tm, side * b.shoulderX(), b.shoulderY() - b.hipY(), 0);
+        if (up < .001f || oneHand && side < 0) return at;
+        boolean main = side > 0;
+        return torsoPoint(at, -side * .8f * up, (main && longArm ? .9f : .4f) * up, (longArm ? main ? -.7f : -1.9f : -1.8f) * up + (main ? .7f : .3f) * hit * up);
+    }
+
+    /** A pistol that's out but not up: both hands on it at the belt, or hanging off one arm. */
+    private float[][] pistolLow(Actor a, float[] shoulder, float theta, float runF, float speed) {
+        float swing = (float) Math.sin(theta), run = smooth(clamp01(runF * 1.6f));
+        float[] at, way;
+        if (oneHanded(a.gaitStyle)) {
+            boolean kin = a.gaitStyle == Gait.Style.KINFOLK;
+            at = torsoPoint(shoulder, kin ? 1.7f : .9f, -8.0f, (kin ? -1.5f : -2.2f) - 2.0f * swing); way = torsoDir(kin ? .16f : .02f, -.9f, -.42f - .3f * swing);
+        } else { at = torsoPoint(shoulder, -4.3f, -5.8f, -5.0f); way = torsoDir(-.10f, -.66f, -.75f); }
+        if (run > 0) {
+            at = lerp(at, torsoPoint(shoulder, .1f, -5.9f + 1.5f * swing, -3.4f - 3.2f * swing), run);
+            way = lerp(way, torsoDir(-.12f, .25f + .45f * swing, -.9f), run);
+        }
+        return new float[][]{at, norm(way)};
+    }
+
+    /** What the other hand does meanwhile: flat on the belly, hauling the shirt up, or holding the lapel open. */
+    private float[] freeHand(Gait.Style s, float[] shoulder) {
+        return switch (drawFrom(s)) { case WAIST -> torsoPoint(shoulder, 3.2f, -5.9f, -3.7f); case SHOULDER -> torsoPoint(shoulder, 1.0f, -4.6f, -4.6f); default -> torsoPoint(shoulder, 3.4f, -5.5f, -3.6f); };
+    }
+
+    /** As far along a line as the arm gets. */
+    private static float[] push(float[] from, float[] way, float[] shoulder, float reach) {
+        float[] o = sub(from, shoulder);
+        float mid = -dot(o, way), room = reach * reach - dot(o, o) + mid * mid;
+        return room <= 0 ? add(shoulder, norm(add(o, way, mid)), reach) : add(from, way, mid + (float) Math.sqrt(room));
+    }
+
+    /** Through the keys without stopping at each one like a bloody clock hand; stops only where two are the same. */
+    private static float[] along(float t, float[] ts, float[][] k) {
+        int n = ts.length - 1, i = 0;
+        while (i < n - 1 && t > ts[i + 1]) i++;
+        float w = ts[i + 1] - ts[i], u = clamp01((t - ts[i]) / w), u2 = u * u, u3 = u2 * u;
+        float[] out = new float[3], m0 = new float[3], m1 = new float[3];
+        if (i > 0 && k[i] != k[i - 1] && k[i + 1] != k[i]) m0 = add(m0, sub(k[i + 1], k[i - 1]), .8f * w / (ts[i + 1] - ts[i - 1]));
+        if (i < n - 1 && k[i + 2] != k[i + 1] && k[i + 1] != k[i]) m1 = add(m1, sub(k[i + 2], k[i]), .8f * w / (ts[i + 2] - ts[i]));
+        for (int x = 0; x < 3; x++) out[x] = k[i][x] * (2 * u3 - 3 * u2 + 1) + k[i + 1][x] * (3 * u2 - 2 * u3) + m0[x] * (u3 - 2 * u2 + u) + m1[x] * (u3 - u2);
+        return out;
     }
 
     private float[] torsoPoint(float[] origin, float x, float y, float z) {
@@ -2017,13 +2653,14 @@ public final class Rig {
     static float[][] sheathPlace(ItemDef d, boolean mainHand, Body b, boolean pack, boolean cape) {
         float back = b.torso[2] * b.depth / 2f + 0.9f + (pack ? 2.6f : 0) + (cape ? 0.4f : 0), w = b.torso[0] * b.girth / 2f, h = b.torso[1];
         Family f = d.family;
+        if (d.gunGrip == 1) return new float[][]{{w + .7f, 1, .6f}, norm(new float[]{.06f, -1, .05f}), {1, 0, 0}};
         if (f == Family.SHIELD) return new float[][]{{0, h * 0.5f, back + 0.3f}, {0, 1, 0}, {-1, 0, 0}};
         if (f == Family.BOW) return new float[][]{{0, h * 0.55f, back}, norm(new float[]{-0.45f, 0.89f, 0}), {1, 0, 0}};
         // (0.3.0, gamefixes: crossbows in third person) slung butt-down across the small of the back, the prod up behind the
         // shoulders and lying flat across them - it was hung prod-down, the limbs splayed at the backs of the knees
         // (DarkProject) a rifle slung on its strap: diagonally across the back, butt at the hip and muzzle over the shoulder,
         // its side to the back so its profile shows (a crossbow's prod lies across the shoulders; a rifle is seen edge-on that way)
-        if (f == Family.CROSSBOW && d.gw >= 3) return new float[][]{{0, h * 0.5f, back + 0.2f}, norm(new float[]{0.6f, 0.8f, 0}), {0, 0, 1}};
+        if (f == Family.CROSSBOW && d.gw >= 3) return new float[][]{{0, h * 0.5f, back + 0.2f}, norm(new float[]{0.6f, 0.8f, 0}), {0, 0, -1}};
         if (f == Family.CROSSBOW) return new float[][]{{w * 0.15f, h * 0.12f, back + 0.5f}, norm(new float[]{-0.18f, 0.98f, 0}), {1, 0, 0}};
         if (f == Family.SPEAR || f == Family.HALBERD) return new float[][]{{0, h * 0.45f, back}, norm(new float[]{-0.33f, 0.94f, 0}), {1, 0, 0}};
         // an axe, a hammer or a club hangs head up (its haft from the left hip to over the right shoulder); a blade hilt up

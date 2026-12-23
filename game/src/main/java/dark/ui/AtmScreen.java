@@ -19,7 +19,7 @@ public final class AtmScreen implements Screen {
     private static final int FASCIA = 0xFF2B3134, FASCIA_HI = 0xFF4A5357, BEZEL = 0xFF111517, LCD = 0xFF0E2219, LCD_EDGE = 0xFF2F4A37;
     private static final int PHOSPHOR = 0xFF8BEE9E, MUTED = 0xFF66AE74, DIM = 0xFF3F7A4C, KEY = 0xFF9AA3A6, KEY_DARK = 0xFF5D6569;
     private enum Mode { MAIN, AMOUNT }
-    private enum Action { DEPOSIT, WITHDRAW, TO_SAVINGS, FROM_SAVINGS }
+    private enum Action { DEPOSIT, WITHDRAW, TO_SAVINGS }
     private record Key(String label, boolean enabled, Runnable run) {}
     private final Rpg g;
     /** The keys drawn this frame, in focus order: the left column, the right column, then the keypad. */
@@ -31,7 +31,7 @@ public final class AtmScreen implements Screen {
     private int focus;
     private double flashUntil;
 
-    public AtmScreen(Rpg g) { this.g = g; }
+    public AtmScreen(Rpg g) { this.g = g; if (!money().checkingOpen(me())) message = "NO ACCOUNT ON THIS CARD. SEE THE TELLER AT ISLAND TRUST, 9 TO 5"; }
     private Money money() { return g.city.money; }
     private long me() { return g.city.me; }
 
@@ -41,7 +41,6 @@ public final class AtmScreen implements Screen {
             case DEPOSIT -> "DEPOSIT INTO CHECKING";
             case WITHDRAW -> "WITHDRAW FROM CHECKING";
             case TO_SAVINGS -> "TRANSFER CHECKING TO SAVINGS";
-            case FROM_SAVINGS -> "TRANSFER SAVINGS TO CHECKING";
         };
         sound("UI_select");
     }
@@ -50,7 +49,6 @@ public final class AtmScreen implements Screen {
         return switch (action) {
             case DEPOSIT -> money().pocketOf(me());
             case WITHDRAW, TO_SAVINGS -> money().checkingOf(me());
-            case FROM_SAVINGS -> money().savingsOf(me());
         };
     }
     private void transact(long amount) {
@@ -59,7 +57,6 @@ public final class AtmScreen implements Screen {
             case DEPOSIT -> money().deposit(me(), amount);
             case WITHDRAW -> money().withdraw(me(), amount);
             case TO_SAVINGS -> money().toSavings(me(), amount);
-            case FROM_SAVINGS -> money().fromSavings(me(), amount);
         };
         message = o.message().toUpperCase(Locale.ROOT);
         flashUntil = g.time + (o.ok() ? 1.2 : 0);
@@ -67,7 +64,7 @@ public final class AtmScreen implements Screen {
         sound(o.ok() ? "UI_select" : "UI_windowclose");
     }
     private void back() { mode = Mode.MAIN; action = null; focus = 0; typed.setLength(0); }
-    private void sound(String s) { if (g.ui != null) g.ui.sound(s, 0.45f); }
+    private void sound(String s) { if (g.ui != null) g.ui.deviceSound(s, 0.45f); }
     private void digit(int d) { if (typed.length() < 6 && !(typed.length() == 0 && d == 0)) { typed.append(d); sound("UI_select"); } }
 
     @Override public void draw(Ui2D ui, int w, int h, float dt) {
@@ -80,7 +77,7 @@ public final class AtmScreen implements Screen {
         for (int i = 0; i < 16; i++) ui.rect(x + 8, y + 60 + i * (ch - 80) / 16f, cw - 16, 1, 0x0CFFFFFF);
         ui.roundRect(x + 14, y + 12, cw - 28, 40, 6, 0xFF0F3B5C);
         ui.rect(x + 14, y + 48, cw - 28, 4, 0xFFE2B43A);
-        ui.text(ui.menu, "PARADISO COMMUNITY BANK", x + 30, y + 22, 17, 0xFFF2F4F2);
+        ui.text(ui.menu, "ISLAND TRUST", x + 30, y + 22, 17, 0xFFF2F4F2);
         ui.right(ui.body, "24 HOUR BANKING", x + cw - 30, y + 25, 13, 0xFFBFD3E2);
 
         // the screen in its bezel, between the two columns of function keys
@@ -97,22 +94,21 @@ public final class AtmScreen implements Screen {
 
         String[] labels = new String[8]; boolean[] on = new boolean[8]; Runnable[] runs = new Runnable[8];
         if (mode == Mode.MAIN) {
-            boolean savings = money().savingsUnlocked(me());
-            put(labels, on, runs, 0, "DEPOSIT", true, () -> choose(Action.DEPOSIT));
-            put(labels, on, runs, 1, "WITHDRAWAL", true, () -> choose(Action.WITHDRAW));
+            boolean savings = money().savingsUnlocked(me()), open = money().checkingOpen(me());
+            put(labels, on, runs, 0, "DEPOSIT", open, () -> choose(Action.DEPOSIT));
+            put(labels, on, runs, 1, "WITHDRAWAL", open, () -> choose(Action.WITHDRAW));
             put(labels, on, runs, 2, "TO SAVINGS", savings, () -> choose(Action.TO_SAVINGS));
-            put(labels, on, runs, 3, "FROM SAVINGS", savings, () -> choose(Action.FROM_SAVINGS));
             long claims = money().claimsOf(me());
             if (claims > 0) put(labels, on, runs, 4, "COLLECT $" + String.format("%,d", claims), true, () -> {
                 long got = money().collectClaims(me());
-                message = got > 0 ? "$" + String.format("%,d", got) + " PAID INTO CHECKING" : "NO ROOM FOR THE WAITING FUNDS";
+                message = got > 0 ? "$" + String.format("%,d", got) + " PAID OUT" : "NO ROOM FOR THE WAITING FUNDS";
                 flashUntil = g.time + (got > 0 ? 1.2 : 0);
             });
             put(labels, on, runs, 7, "EJECT CARD", true, () -> { if (g.ui != null) g.ui.escape(); });
             // the balances, in the middle of the screen
             float bx = tx + 170, bw = sw - 2 * pad - 340, by = ty + 44;
-            balance(ui, "POCKET CASH", "$" + String.format("%,d", money().pocketOf(me())), bx, by, bw);
-            balance(ui, "CHECKING", "$" + String.format("%,d", money().checkingOf(me())), bx, by + 66, bw);
+            balance(ui, "CASH", "$" + String.format("%,d", money().pocketOf(me())), bx, by, bw);
+            balance(ui, "CHECKING", open ? "$" + String.format("%,d", money().checkingOf(me())) : "NOT OPEN", bx, by + 66, bw);
             balance(ui, "SAVINGS", savings ? "$" + String.format("%,d", money().savingsOf(me())) : "NOT OPEN", bx, by + 132, bw);
         } else {
             long max = available();
@@ -130,7 +126,7 @@ public final class AtmScreen implements Screen {
             String amt = typed.length() == 0 ? (blink ? "$_" : "$") : "$" + String.format("%,d", Long.parseLong(typed.toString())) + (blink ? "_" : "");
             ui.centered(ui.mission, amt, bx + bw / 2, by + 77, 28, PHOSPHOR);
             ui.centered(ui.body, "TYPE AN AMOUNT AND PRESS ENTER, OR CHOOSE ONE", bx + bw / 2, by + 132, 11, MUTED);
-            ui.centered(ui.body, "CHECKING LIMIT $" + String.format("%,d", money().checkingCap(me())) + "   /   CASH LIMIT $" + String.format("%,d", money().pocketMax), bx + bw / 2, by + 154, 11, DIM);
+            ui.centered(ui.body, "CASH LIMIT $" + String.format("%,d", money().pocketMax), bx + bw / 2, by + 154, 11, DIM);
         }
         // the status line along the bottom of the screen
         ui.rect(tx, sy + sh - 40, sw - 2 * pad, 1, 0x445DAD70);

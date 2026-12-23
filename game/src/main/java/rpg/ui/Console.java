@@ -317,12 +317,26 @@ public final class Console {
                 for (var w : f.warrants()) print(String.format("   warrant %d: %s (%s)", w.id(), w.status(), w.jurisdiction()), TEXT);
             }
         });
+        cmd("compound", "compound <warehouse|bar|office> <mafia|yakuza|kinfolk|demonios>: puts one up in front of you. compound raid <police|crew>, compound clear.", a -> {
+            if (g.city == null) { print("Only in the city.", TEXT); return; }
+            var k = g.city.compounds; String no;
+            if (a.length < 2) { for (String s : k.demoStatus()) print(s, TEXT); return; }
+            if (a[1].equals("clear")) no = k.demoClear();
+            else if (a[1].equals("raid")) no = k.demoRaid(a.length > 2 ? a[2].toLowerCase(Locale.ROOT) : "police");
+            else { dark.ai.People.Kind who = null; for (var q : dark.ai.People.Kind.values()) if (a.length > 2 && q.name().equalsIgnoreCase(a[2])) who = q; no = k.demo(a[1].toLowerCase(Locale.ROOT), who); }
+            print(no == null ? "Done." : no, TEXT);
+        });
         cmd("spawnlist", "Every kind of person 'spawn' can make.", a -> print("People (spawn <kind> [level]): " + spawnHelp(), TEXT));
         cmd("remove", "Removes what you are looking at (an item, or someone you spawned).", a -> {
             var f = g.interact.focus;
             if (f instanceof rpg.objects.GroundItem gi) { gi.removed = true; g.state.burn(gi.stack.def, gi.stack.amount); print("removed " + gi.stack, TEXT); }
             else if (f instanceof Npc n && spawned.contains(n.id)) { g.ai.discard(n); spawned.remove(n.id); print("removed " + n.title, TEXT); }
             else print("remove: look at an item or someone you spawned", WARN);
+        });
+        cmd("face", "face <mood> [seconds]: puts a face on whoever you're looking at, or on you.", a -> {
+            Actor v = g.interact.focus instanceof Actor f && f.alive ? f : g.player;
+            try { rpg.render.Faces.react(g, v, rpg.render.Faces.Mood.valueOf(a[1].toUpperCase(java.util.Locale.ROOT)), a.length > 2 ? DevConsole.num(a[2], 8) : 8); print("face: " + v.name, GOOD); }
+            catch (RuntimeException e) { print("face: " + java.util.Arrays.toString(rpg.render.Faces.Mood.values()).toLowerCase(java.util.Locale.ROOT), WARN); }
         });
         cmd("slay", "Kills whoever you are looking at.", a -> {
             Actor v = g.interact.focus instanceof Actor f && f.alive && !f.dummy ? f : sighted(40);
@@ -337,10 +351,10 @@ public final class Console {
             g.advanceTime(d * 60, "console");
         });
         // (0.3.0) the Weekly System's controls
-        cmd("date", "date [year month day hour minute]: shows the date, or sets it outright (on or after March 5, 500).", a -> {
+        cmd("date", "date [year month day hour minute]: shows the date, or sets it outright (on or after June 3, 2007).", a -> {
             if (a.length >= 6) {
                 try {
-                    double t = g.state.cal().set((int) DevConsole.num(a[1], 500), (int) DevConsole.num(a[2], 3), (int) DevConsole.num(a[3], 5), (int) DevConsole.num(a[4], 8), (int) DevConsole.num(a[5], 0));
+                    double t = g.state.cal().set((int) DevConsole.num(a[1], 2007), (int) DevConsole.num(a[2], 6), (int) DevConsole.num(a[3], 3), (int) DevConsole.num(a[4], 8), (int) DevConsole.num(a[5], 0));
                     if (t > g.state.minutes) g.advanceTime(t - g.state.minutes, "console date"); else g.state.minutes = t;
                 } catch (IllegalArgumentException e) { print("date: " + e.getMessage(), ERR); return; }
             }

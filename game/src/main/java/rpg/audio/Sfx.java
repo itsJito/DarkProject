@@ -215,6 +215,7 @@ public final class Sfx {
         }
         if(game!=null) for(int v=0;v<8;v++) for(int k=0;k<8;k++)
             registerShot("speech."+v+"."+k,syllable(v,k));
+        if(game!=null) dark.phone.Tones.all(RATE).forEach((n, pcm) -> registerShot("ui." + n, pcm));
         // ---- recorded: the interface (the game's own)
         for (String f : new String[]{"AchievementMenuClose", "AchievementMenuOpen", "ContainerOpen", "FishReelIn", "FishingHooked", "LogoutProfileButton",
                 "LootCoinSmall", "MenuScreenOpen", "NewProfileButton", "QuestActivate", "QuestActivate2", "QuestComplete", "QuestFailed", "QuestMenuOpen",
@@ -227,6 +228,9 @@ public final class Sfx {
                 "illegalpickup", "menu_error", "menu_info", "menu_select", "moneypickup", "weaponpickup", "checkpoint", "game_notification",
                 "click_list", "inventory_moveitem", "menu_tab_switch", "open_map", "phone_ring", "textmessage1", "wantedheat_text", "deathmusic", "pausemenu_open", "pausemenu_close", "initial_login"})
             one("ui." + f, "ui/city/" + f + ".wav", 0);
+        for(String cue : new String[]{"back","button_hover","cancel","click_list","error","list_hover",
+                "move_inventory","place_inventory","select","sub_menu"})
+            one("ui.master."+cue,"ui/master/"+cue+".wav",0);
         alias("ui.UI_hover", "ui.gui_switch"); alias("ui.UI_Trading_ItemSelect", "ui.gui_switch");
         alias("ui.UI_select", "ui.menu_select"); alias("ui.UIbutton1", "ui.menu_select"); alias("ui.NewProfileButton", "ui.menu_select");
         alias("ui.UI_windowclose", "ui.gui_down"); alias("ui.LogoutProfileButton", "ui.gui_down"); alias("ui.SpellBookCloseA", "ui.gui_down");
@@ -267,6 +271,10 @@ public final class Sfx {
         one("gun.shell", "firearms/shell_load.wav", 0); one("gun.pump", "firearms/shotgun_pump.wav", 0); one("gun.dry", "firearms/dry_fire.wav", 0);
         // a round striking: the arrow-strike recordings of stone, wood and metal, already in the game
         numbered("bullet.hard", "archery/arrow_stone_", 12); numbered("bullet.wood", "archery/arrow_wood_", 12); numbered("bullet.metal", "archery/arrow_metal_", 12);
+        // bullet strikes by surface, from recorded impact packs in sounds/impacts/ (see CREDITS.txt): concrete_01.ogg and on.
+        // whatever isn't there just isn't loaded, and the strike falls back to the arrow banks above till it is
+        for (String m : new String[]{"concrete", "dirt", "glass", "water", "soft", "metal", "wood", "flesh", "ricochet"})
+            for (int i = 1; i <= 16; i++) for (String ext : new String[]{".ogg", ".wav"}) one("impact." + m, "impacts/" + m + "_" + String.format("%02d", i) + ext, 0);
         bank("crossbow.load", "archery/crossbow_cock_0", 3, ".ogg", 1); bank("crossbow.load", "archery/crossbow_load_0", 4, ".ogg", 1);
         bank("bow.draw", "archery/bow_draw_0", 6, ".ogg", 1); bank("bow.draw", "archery/recurve_draw_0", 6, ".ogg", 1);
         bank("bow.nock", "archery/nock_0", 4, ".ogg", 1);
@@ -419,40 +427,29 @@ public final class Sfx {
         voice("speech."+profile+"."+beat.slice(),a.x,a.y+a.height*.88f,a.z,beat.gain(),beat.pitch());
     }
 
+    /** The same voices, in your ear off a radio instead of out of somebody's mouth. */
+    public void radio(SpeechTrack.Beat beat) {
+        Long s = pick("speech.3." + beat.slice()); if (s == null) return;
+        long v = game.reserve(AstrattoNative.KIND_VOICE);
+        game.commands().voicePlay(v, s, AstrattoNative.BUS_UI, 0, beat.gain() * .8f, beat.pitch() * .97f, 0, 0, 0, 0, 0, 0);
+        played++;
+    }
+
     private void registerShot(String key, float[] samples) {
         long h = game.engine().createSound(samples, 1, RATE);
         if (h != 0) { banks.computeIfAbsent(key, k -> new ArrayList<>()).add(h); loaded++; }
     }
 
-    /**
-     * (gamefixes: shots sounded thin and cut short) A recorded shot given its body: the crack stays, the low end under it
-     * is lifted (a low shelf around 160 Hz) and the boom and room after the crack are brought up by parallel compression
-     * (an envelope-following gain blended under the dry recording), then the whole is set back to the recording's peak.
-     * Only the recording itself is reshaped; nothing is synthesized.
-     */
+    /** Remove rumble and lift the body without flattening the leading transient or amplifying room noise. */
     static void weight(float[] w) {
-        if (w.length == 0) return;
-        float peak = 0;
-        for (float v : w) peak = Math.max(peak, Math.abs(v));
-        if (peak <= 1e-4f) return;
-        // low shelf: the signal plus its low band
-        float a = (float) (1 - Math.exp(-2 * Math.PI * 160 / RATE)), lp = 0;
-        for (int i = 0; i < w.length; i++) { lp += a * (w[i] - lp); w[i] += 1.4f * lp; }
-        // parallel compression: a fast-attack, slow-release follower; the wet copy is evened toward the peak
-        float att = (float) Math.exp(-1.0 / (0.0015 * RATE)), rel = (float) Math.exp(-1.0 / (0.180 * RATE)), env = 0, top = 0;
-        for (float v : w) top = Math.max(top, Math.abs(v));
-        float floor = top * 0.004f;
+        float dc = 0, body = 0, presence = 0;
         for (int i = 0; i < w.length; i++) {
-            float x = Math.abs(w[i]);
-            env = x > env ? att * env + (1 - att) * x : rel * env + (1 - rel) * x;
-            float gain = (float) Math.min(10, Math.pow(top / Math.max(env, floor), 0.6));
-            w[i] = w[i] + 0.55f * w[i] * gain;
+            dc += .005f * (w[i] - dc);
+            float clean = w[i] - dc;
+            body += .032f * (clean - body);
+            presence += .31f * (clean - presence);
+            w[i] = clean + .85f * body + .28f * (clean - presence);
         }
-        // soft saturation, then back to the recording's own peak
-        float m = 0;
-        for (int i = 0; i < w.length; i++) { w[i] = (float) Math.tanh(w[i] / top * 1.6f); m = Math.max(m, Math.abs(w[i])); }
-        float k = peak / Math.max(m, 1e-4f);
-        for (int i = 0; i < w.length; i++) w[i] *= k;
     }
 
     /**
@@ -501,14 +498,24 @@ public final class Sfx {
     /** A sound in the world, heard from where it happened. */
     public void play(String name, float x, float y, float z, float gain) { play(name, x, y, z, gain, 0.94f + rnd.nextFloat() * 0.12f, 28); }
 
-    public void play(String name, float x, float y, float z, float gain, float pitch, float range) {
+    /** Told every sound asked for, by name (checks listen with it; null in play). */
+    public java.util.function.Consumer<String> tap;
+    public void play(String name, float x, float y, float z, float gain, float pitch, float range) { voiceOf(name, x, y, z, gain, pitch, range); }
+    /** As play, handing back the voice (0: nothing played) so it can be cut short: a gun chokes its own last report. */
+    public long voiceOf(String name, float x, float y, float z, float gain, float pitch, float range) {
+        if (tap != null) tap.accept(name);
         Long s = pick(name);
-        if (s == null) return;
+        if (s == null) return 0;
         long v = game.reserve(AstrattoNative.KIND_VOICE);
         game.commands().voicePlay(v, s, AstrattoNative.BUS_SFX, AstrattoNative.VOICE_POSITIONAL | AstrattoNative.VOICE_OCCLUDE | AstrattoNative.VOICE_REVERB,
                 gain, pitch, 0, x, y, z, range, 0);
         played++;
+        return v;
     }
+    /** Fades a playing voice out over fade seconds (too short clicks; 20-30 ms is a clean cut). */
+    public void cut(long voice, float fade) { if (voice != 0) { game.commands().voiceStop(voice, fade); cuts++; } }
+    /** Voices cut short (checks). */
+    public int cuts;
 
     /** A voice in the world (the voice bus): a body's cry. */
     public void voice(String name, float x, float y, float z, float gain, float pitch) {
@@ -546,8 +553,29 @@ public final class Sfx {
     /** An interface sound. */
     /** The last interface sounds asked for, by name (the checks). */
     public final java.util.ArrayDeque<String> recentUi = new java.util.ArrayDeque<>();
-    public void ui(String name, float gain) {
-        recentUi.addLast(name); while (recentUi.size() > 24) recentUi.removeFirst();
+    /** Menu actions use the master bank. Diegetic controls keep their own recordings. */
+    public void menu(String name,float gain) {
+        String cue=switch(name) {
+            case "UI_hover" -> "button_hover";
+            case "list_hover" -> "list_hover";
+            case "UI_select","NewProfileButton","menu_select" -> "select";
+            case "UIbutton1","MenuScreenOpen","ContainerOpen","GUI_SWITCH_TAB","menu_tab_switch","open_map","pausemenu_open" -> "sub_menu";
+            case "UI_windowclose","pausemenu_close","back","SpellBookCloseA" -> "back";
+            case "LogoutProfileButton","cancel" -> "cancel";
+            case "UIbutton2","menu_error" -> "error";
+            case "UI_Trading_ItemSelect","inventory_moveitem" -> "move_inventory";
+            case "place_inventory","click_list" -> name;
+            default -> null;
+        };
+        if(cue!=null && has("ui.master."+cue)) playUi(name,"ui.master."+cue,gain);
+        else ui(name,gain);
+    }
+    /** How many interface sounds have been asked for. */
+    public int uiPlayed;
+    public void ui(String name, float gain) { playUi(name,name,gain); }
+    private void playUi(String event,String name,float gain) {
+        uiPlayed++;
+        recentUi.addLast(event); while (recentUi.size() > 24) recentUi.removeFirst();
         Long s = pick(name.startsWith("ui.") || banks.containsKey(name) ? name : "ui." + name);
         if (s == null) s = pick(name);
         if (s == null) return;
@@ -621,6 +649,32 @@ public final class Sfx {
         game.commands().voicePlay(v, s, AstrattoNative.BUS_AMBIENCE, AstrattoNative.VOICE_LOOP | (outdoor ? AstrattoNative.VOICE_OUTDOOR : 0), 0, 1, 0, 0, 0, 0, 0, 0);
         return v;
     }
+    /**
+     * A music track decoded off the main thread (started early, so it's ready when it's wanted). Kept whole and with its
+     * lead: a beat grid counts from the file's first sample, and trimming the silence would knock every cut off the beat.
+     */
+    public static java.util.concurrent.CompletableFuture<float[]> prepareMusic(String path) { return prepareMusic(path, 0); }
+    public static java.util.concurrent.CompletableFuture<float[]> prepareMusic(String path, double cueSeconds) {
+        return java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            try {
+                float[] pcm = decode(path, 0);
+                int cue = (int)Math.round(cueSeconds * RATE);
+                return pcm == null || cue <= 0 || cue >= pcm.length ? pcm : java.util.Arrays.copyOfRange(pcm, cue, pcm.length);
+            }
+            catch (IOException | Codecs.Failure e) { System.err.println("[sfx] could not load music " + path + ": " + e.getMessage()); return null; }
+        });
+    }
+    /** Starts a decoded track looping on the music bus, fading in over fadeIn seconds. 0 if it couldn't. */
+    public static long music(Game game, float[] pcm, float gain, float fadeIn) {
+        if (game == null || pcm == null || pcm.length == 0) return 0;
+        long h = game.engine().createSound(pcm, 1, RATE);
+        if (h == 0) return 0;
+        long v = game.reserve(AstrattoNative.KIND_VOICE);
+        game.commands().voicePlay(v, h, AstrattoNative.BUS_MUSIC, AstrattoNative.VOICE_LOOP, gain, 1, 0, 0, 0, 0, 0, fadeIn);
+        return v;
+    }
+    /** Fades a music voice out and stops it. */
+    public static void stopMusic(Game game, long voice, float fade) { if (game != null && voice != 0) game.commands().voiceStop(voice, fade); }
     /** (0.4.7) A looped bed's level now. */
     public void loopLevel(long voice, float gain) { if (voice != 0) game.commands().voiceSet(voice, AstrattoNative.SET_GAIN, gain, 1, 0, 0, 0, 0, 0); }
 

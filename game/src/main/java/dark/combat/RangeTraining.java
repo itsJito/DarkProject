@@ -38,7 +38,7 @@ public final class RangeTraining {
         if (g.controller != null) g.controller.snapTo((float) (Math.PI / 2));   // facing west, down the lane
         active = true; hits = 0; score = 0; endsAt = g.time + TIME;
         g.state.commit("RangeTrainingStarted", city.me, 0, DevCity.CITY, 0, "Gunstore Range");
-        city.notices.post("Range training: " + HITS + " hits on the target in " + (int) TIME + " seconds. Draw your gun and fire.");
+        city.notices.post("Range: " + HITS + " hits in " + (int) TIME + " seconds");
         return null;
     }
 
@@ -51,7 +51,6 @@ public final class RangeTraining {
         float off = (float) Math.hypot(z - c[2], y - (DevCity.FLOOR + 1.2f));
         int points = off < 0.25f ? 10 : off < 0.5f ? 7 : off < 0.8f ? 4 : 2;
         hits++; score += points;
-        city.notices.post("Hit " + hits + "/" + HITS + "  (+" + points + ")");
         if (hits >= HITS) finish(true);
     }
 
@@ -59,7 +58,7 @@ public final class RangeTraining {
         if (!active) return;
         DevCity.Place r = DevCity.place("range");
         if (g.time >= endsAt) finish(false);
-        else if (!r.inside(g.player.x, g.player.z) || !g.player.alive) { active = false; lastResult = "Range training abandoned."; city.notices.post(lastResult); }
+        else if (!r.inside(g.player.x, g.player.z) || !g.player.alive) { active = false; lastResult = "Range: left early"; city.notices.post(lastResult); }
     }
 
     void finish(boolean passed) {
@@ -69,8 +68,8 @@ public final class RangeTraining {
             passes++;
             boolean first = !city.focus.unlocked;
             if (first) city.focus.unlock();
-            lastResult = "Range training passed: score " + score + " (best " + best + ")." + (first ? " You've learned Focus." : "");
-        } else lastResult = "Time's up: " + hits + "/" + HITS + " hits, score " + score + ". Book again at the counter.";
+            lastResult = "Range passed: score " + score + (score >= best ? ", your best" : "") + (first ? ", Focus learned" : "");
+        } else lastResult = "Time's up: " + hits + "/" + HITS + " hits";
         city.notices.post(lastResult);
         g.state.commit("RangeTrainingEnded", city.me, 0, DevCity.CITY, 0, lastResult);
     }

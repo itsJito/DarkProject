@@ -42,6 +42,8 @@ public final class Leads {
     /** Prints a soaked sole leaves, how far round a scene prints and blood are read (m), and the laboratory's turnaround (game minutes). */
     static final int PRINTS = 10;
     static final float SCENE = 25;
+    /** The least blood on the ground that wets a sole. */
+    static final float PUDDLE = 0.05f;
     static final double LAB = 240, CALLS_BEFORE = 1440;
 
     /** A print: where, which way, when, whose sole, and the person (private truth, never read by the police directly). */
@@ -113,11 +115,13 @@ public final class Leads {
         float[] w = wet.get(a.id);
         // a fresh pool underfoot (not the person's own wound: a bleeding person's own drips are not walked through)
         for (Gore.Evidence e : g.gore.evidence) {
-            if (e.kind != Gore.Kind.BLOOD || e.size < 0.2f || Math.abs(e.y - a.y) > 0.6f) continue;
+            if (e.kind != Gore.Kind.BLOOD || e.size < PUDDLE || Math.abs(e.y - a.y) > 0.6f) continue;
             if (Math.hypot(e.x - a.x, e.z - a.z) > WADE + e.size * 0.4f) continue;
             if (g.state.minutes - bloodSeen.getOrDefault(e.id, g.state.minutes) > WET) continue;
-            if (w == null) { w = new float[]{PRINTS, a.x, a.z}; wet.put(a.id, w); soles.put(a.id, sole(a)); }
-            else w[0] = PRINTS;
+            // a splash marks a few steps, a pool the whole street
+            float steps = Math.max(4, Math.min(PRINTS, Math.round(PRINTS * e.size / 0.2f)));
+            if (w == null) { w = new float[]{steps, a.x, a.z}; wet.put(a.id, w); soles.put(a.id, sole(a)); }
+            else w[0] = Math.max(w[0], steps);
             return;
         }
         if (w == null) return;
@@ -142,10 +146,13 @@ public final class Leads {
         List<String> found = new ArrayList<>();
         // prints: the trail made after the incident by someone other than the victim and the police
         Map<String, List<Print>> trailsBySole = new LinkedHashMap<>();
+        // since the victim bled, not since somebody rang it in: whoever did it was long gone by then
+        double since = in.minutes;
+        for (Gore.Evidence e : g.gore.evidence) if (e.kind == Gore.Kind.BLOOD && e.source == in.victim && in.victim != 0 && Math.hypot(e.x - in.x, e.z - in.z) < SCENE) since = Math.min(since, bloodSeen.getOrDefault(e.id, since));
         for (Print p : prints) {
-            if (p.minutes() < in.minutes - 2 || p.minutes() > in.minutes + 60) continue;
+            if (p.minutes() < since - 2 || p.minutes() > in.minutes + 60) continue;
             if (Math.hypot(p.x() - in.x, p.z() - in.z) > SCENE * 1.6f) continue;
-            if (p.walker() == in.victim || g.actor(p.walker()) instanceof Npc n && (n.watch() || n.soldier || n.role == Npc.Role.HEALER)) continue;
+            if (p.walker() == in.victim || g.actor(p.walker()) instanceof Npc n && (n.watch() || n.soldier || n.role == Npc.Role.MEDIC)) continue;
             trailsBySole.computeIfAbsent(p.sole(), k -> new ArrayList<>()).add(p);
         }
         List<Print> best = null;
@@ -159,6 +166,7 @@ public final class Leads {
             found.add("Bloody " + soleWords(sole) + ". Heading " + way + ".");
             // a search still running turns toward where the trail runs out
             if (in.pursuit == Enforcement.Pursuit.SEARCHING || in.pursuit == Enforcement.Pursuit.INVESTIGATING) { in.lastX = last.x(); in.lastZ = last.z(); }
+            trailEnds.put(in.id, new float[]{last.x(), last.z()});
             g.state.commit("LeadRecorded", officer, 0, DevCity.CITY, in.id, "footwear trail of " + best.size() + " prints heading " + way);
         }
         // blood: someone other than the victim bled at the scene
@@ -281,6 +289,29 @@ public final class Leads {
         }
     }
 
+    /** Where each case's bloody trail ran out (read once, as the follow-up task is set; the task keeps it after that). */
+    private final Map<Long, float[]> trailEnds = new HashMap<>();
+    /** The same, left where it is for whoever else needs it. */
+    public float[] trailRunsTo(long incident) { return trailEnds.get(incident); }
+    public float[] trailEnd(long incident) { return trailEnds.remove(incident); }
+    /** How far round a trail's end an officer looks for the shoes that made it (m). */
+    static final float TRAIL_LOOK = 16;
+    /**
+     * At a trail's end: the one resident in the officer's sight wearing the soles that made it. Two in the same shoes is no
+     * answer, the player is left to the wanted system's own eyes, and the police and the dead don't count.
+     */
+    public Npc wearer(Enforcement.Incident in, Npc officer) {
+        String fw = footwear.get(in.id);
+        if (fw == null) return null;
+        Npc found = null;
+        for (Npc n : g.npcs) {
+            if (!n.alive || !n.loaded || n.id == in.victim || n.watch() || n.soldier || n == officer || g.law.inCustody(n)) continue;
+            if (n.distTo(officer) > TRAIL_LOOK || !g.ai.canSee(officer, n) || !fw.equals(sole(n))) continue;
+            if (found != null) return null;
+            found = n;
+        }
+        return found;
+    }
     /** Whether what an officer sees fits the case's physical leads (footwear, an injury): {weight seen, weight matched}. */
     public float[] fit(Enforcement.Incident in, Npc officer, float shoeWeight, float hurtWeight) {
         float of = 0, got = 0;
