@@ -1,0 +1,5 @@
+camera,quality,day,hour,weather,region,district,rain,wet,cloud,fog,wind_x,wind_z,visibility,framing,frames,readbacks_during_timing,samples,cpu_median_ms,gpu_median_ms,gpu_p95_ms,uploads_median_ms,shadows_median_ms,gbuffer_median_ms,ao_median_ms,ssr_median_ms,lighting_median_ms,fog_median_ms,forward_median_ms,resolve_median_ms,2d_median_ms
+emerald,high,0,16.60000,Clear,COUNTY-VT,,0.0000,0.1152,0.0550,0.0000,-2.6701,0.8766,1.0000,-1.0000,12,true,6,0.5322,24.6641,27.9644,0.0010,1.4264,12.9556,1.0209,0.2509,2.7259,0.7567,3.8595,1.2524,0.0010
+strand,high,0,9.70000,Partly Cloudy,COUNTY-PC,PC-D3,0.0000,0.0000,0.3900,0.0377,-4.9238,2.5368,1.0000,-1.0000,12,true,6,0.4393,14.6790,15.0508,0.0010,0.6748,4.9080,0.7547,0.1014,1.5114,0.7004,4.9367,1.1162,0.0010
+cascade,high,0,9.10000,Showers,COUNTY-VT,,0.6424,1.0000,0.6800,0.2518,-4.3022,2.5842,0.8500,-1.0000,12,true,6,0.4078,15.4122,15.4706,0.0010,0.5181,7.9350,0.6543,0.4280,1.8934,0.4434,2.4259,0.8755,0.0010
+coral-mile,high,0,16.40000,Clear,COUNTY-PC,PC-D3,0.0000,0.0000,0.0550,0.0000,-3.9670,1.3720,1.0000,-1.0000,12,true,6,2.6476,10.8288,11.0356,0.0010,0.7844,4.1400,0.5980,0.0696,1.4019,0.4966,2.5467,0.7649,0.0010

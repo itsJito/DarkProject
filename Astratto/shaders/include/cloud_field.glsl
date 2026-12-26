@@ -19,6 +19,11 @@ float coarseCloud(vec3 p,vec4 local,float lift,out float height) {
         vec4 growth=textureLod(uCloudNoise,vec3(q.xz/1024.,.37),0.);
         tower=smoothstep(.25,.76,.63*growth.r+.37*growth.g)-.48;
         base+=.16*(growth.b-.5)-(.09+.16*local.y)*tower;
+        // Ragged low cloud trails under the leading edge of a squall. Keep the
+        // same world-space shelf in the sun's shadow map and the camera march.
+        float shelf=smoothstep(.46,.94,local.y)*smoothstep(.28,.75,growth.g+.23*(growth.a-.5));
+        base-=.27*shelf;
+        tower+=.21*shelf;
     }
     base=max(base,cloudBottom);
     float top=min(cloudTop,base+.56+.36*local.x+.27*local.y+.21*lift+.54*tower);
@@ -29,9 +34,13 @@ float coarseCloud(vec3 p,vec4 local,float lift,out float height) {
     vec4 shape=textureLod(uCloudNoise,q/2048.,0.);
     float billow=dot(shape,vec4(.72,.15,.09,.04));
     float cover=clamp(local.r+lift*(.35+.09*local.r),0.,1.);
+    // A ridge can lift moist air. It can't wring a cloud bank out of a dry one.
+    // Keep clear-day surveys readable even over the highest part of the island.
+    float moisture=regionalSky() ? smoothstep(.055,.39,local.r) : 1.;
+    cover=mix(local.r,cover,moisture);
     float cap=smoothstep(.40,1.,height);
     float profile=.37*(1.-smoothstep(0.,.17,height))+.42*cap;
-    float threshold=mix(.748,.208,cover)+profile-.115*tower;
+    float threshold=mix(.748,.208,cover)+profile-.115*tower+.088*(1.-moisture);
     return billow-threshold;
 }
 

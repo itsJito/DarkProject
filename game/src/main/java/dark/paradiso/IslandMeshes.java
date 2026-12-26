@@ -132,43 +132,13 @@ final class IslandMeshes implements AutoCloseable {
     }
 
     private void buildChannel(Island.Channel channel) {
-        Island.Point[] line=channel.path();
-        float half=channel.width()*.5f;
+        putWater(channel.surface());
+    }
+
+    private void putWater(ChannelSurface water) {
         verts.clear(); elements.clear();
-        for (int i=1;i<line.length;i++) {
-            var a=line[i-1]; var b=line[i];
-            double dx=b.x()-a.x(), dz=b.z()-a.z(), len=Math.hypot(dx,dz);
-            double ux=dx/len, uz=dz/len, slope=(channel.levels()[i-1]-channel.levels()[i])/len;
-            int slices=(int)Math.ceil(len/2.);
-            for (int k=0;k<=slices;k++) {
-                double t=k/(double)slices, x=a.x()+t*dx, z=a.z()+t*dz;
-                double h=channel.levels()[i-1]-t*len*slope;
-                double ox=-uz*half, oz=ux*half;
-                // Both incident sections pass through the same bisector.
-                if (k==0 && i>1 || k==slices && i+1<line.length) {
-                    var q = k==0 ? line[i-2] : line[i+1];
-                    double ax = k==0 ? x-q.x() : q.x()-x;
-                    double az = k==0 ? z-q.z() : q.z()-z;
-                    double l=Math.hypot(ax,az);
-                    ax/=l; az/=l;
-                    double m=half/(1+ax*ux+az*uz);
-                    ox=-(az+uz)*m;
-                    oz=(ax+ux)*m;
-                }
-                float speed=channel.canal() ? .14f : (float)(.57+3.9*slope);
-                int base=verts.position()/10;
-                for (int v=-1;v<=1;v++) {
-                    verts.put((float)(x+v*ox)).put((float)h).put((float)(z+v*oz));
-                    verts.put((float)(ux*slope)).put(1).put((float)(uz*slope));
-                    verts.put((float)ux*speed).put((float)uz*speed).put(Math.abs(v)).put(1.5f);
-                }
-                if (k>0) for (int j=0;j<2;j++) {
-                    int a0=base-3+j;
-                    elements.put(a0).put(a0+1).put(a0+3).put(a0+1).put(a0+4).put(a0+3);
-                }
-            }
-        }
-        verts.flip(); elements.flip();
+        verts.put(water.vertices()).flip();
+        elements.put(water.indices()).flip();
         put(count++, NativeRenderer.WATER);
     }
 

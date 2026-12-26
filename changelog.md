@@ -2,13 +2,33 @@
 
 ## Alpha 0.0.2.4 · Astratto South
 
-### Shadow (Mark Leonard) · Phase 1 survey and integration
+### 26 December · South shift 2 closed at 15:28 ET · Amber
+
+- Shadow reproduced the 49,559,195-byte terrain export byte for byte. The [Phase 1 survey](PARADISO/QA/Phase_01/South24.md) passed technical checks. Production review remains open.
+- Leslie Mills verified 30 foliage meshes and two storm takes. Aaron Rogers checked 275 wardrobe entries across six bodies and saved [16 studio views](PARADISO/Renders/South24Wardrobe). Andrew Horton verified seven weather presets over 56 simulated days and tested 100 lightning strikes.
+- The game jar built and 13 focused tests passed. Full regression remains blocked by 11 compilation errors in Navigation026Test and Navigation027Test against RouteBook.
+- Carry forward clothing clearance in motion, the dark final EXSTRESS sample after strike 191 and startup performance. [Paced GPU medians](PARADISO/Renders/Shadow24Timers/timings.csv) ranged from 11.96 to 14.47 ms at 720p High. The first frame took 4.26 s.
+
+### 26 December · South · Shadow (Mark Leonard)
+
+- Fixed movement drift by calculating substeps from the frame origin. The survey planner now checks pointed rocks at the same spacing as a walking player. Completed 17,122 m from Mount Paradiso through all 16 districts and back, including 438 m swimming.
+- Indexed the renderer’s channel triangles for player and camera contact. Verified winding and interpolated water height on all 12,900 faces across the six waterways, including angled joins. Preserved Map 3.2 stations and grades.
+- Checked 3,584 terrain meshes at four detail levels and 29,360,128 full-detail contacts within 1 mm. Fixed-camera references and EXSTRESS review are in PARADISO/Renders/Shadow24Base.
+- Recorded the 14-view island survey in Shadow24Island. Protected queued captures from Gradle jar rewrites with verified private copies. Excluded consecutive duplicate GPU timer readings from the capture statistics.
+
+### 26 December · South team
+
+- Leslie Mills refined coconut palms and sea grapes, added silver thatch, beach sunflowers and heliconia, and tuned wind response from trunks to leaf tips.
+- Aaron Rogers revised wearable meshes across six body types, including footwear, seams and accessories. Corrected the white tee waist shading and straightened the jersey hem after studio review. All 1,650 fittings passed.
+- Andrew Horton revised storm clouds, fog and rainfall and added an AstrattoCam lightning subject with a fair-weather fallback. Recovered nearby illuminated cloud over the horizon during ridge storms. The same strike now shows a 0.74-level brightness step in place of 12.68.
+
+### 25 December · South · Shadow (Mark Leonard) · Phase 1 survey and integration
 - Imported the GDD Map 3.2 register and checked the metric coast, lake, six waterways, four counties and sixteen district boundaries. The atlas reads the loaded revision and projects over the water surface. The scale bar uses mean sea level.
 - Updated the terrain survey to 147 route reservations and 19 crossings, including the separate MIL-W3 campus walk. 143 lines connect to Route 1 exactly. Three printed trailheads fall 3.5–39.2 mm short, including the approach to a fourth trail. Preserved the coordinates and recorded the offsets in route-survey.json. No pavement or bridges in Phase 1.
 - Connected trunk contact to walking, sliding and landing from flight. AstrattoCam scouts now check inland water and trunks. Added a compact queued EXSTRESS capture option and a headless check of all 896 terrain patches at four detail levels.
 
-### South team
-- Aaron Rogers worked on regional planting, wind and root placement. Leslie Mills worked on wearable models. Andrew Horton worked on regional weather and lightning. Review in progress.
+### 25 December · South team
+- Aaron Rogers worked on regional planting, wind and root placement. Leslie Mills worked on wearable models. Andrew Horton worked on regional weather and lightning. Continued on 26 December.
 
 North's 0.0.2.3 closeout remains under its original credits below.
 

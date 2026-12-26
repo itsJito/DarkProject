@@ -97,25 +97,12 @@ public final class Island {
         }
     }
 
-    public record Channel(String name, Point[] path, float width, double[] levels, double[] beds, boolean canal) {
-        public float heightAt(double x, double z) {
-            double best = width*width*.25+1e-6;
-            float height = Float.NaN;
-            for (int i=1;i<path.length;i++) {
-                Point a = path[i-1], b = path[i];
-                double dx=b.x-a.x, dz=b.z-a.z, px=x-a.x, pz=z-a.z;
-                double t = (px*dx+pz*dz)/(dx*dx+dz*dz);
-                if (i==1 && t < -1e-6 || canal && i==path.length-1 && t>1.000001) continue;
-                t = Math.clamp(t,0,1);
-                px -= dx*t; pz -= dz*t;
-                double d2 = px*px+pz*pz;
-                if (d2 <= best) {
-                    best = d2;
-                    height = (float)(levels[i-1]+t*(levels[i]-levels[i-1]));
-                }
-            }
-            return height;
+    public record Channel(String name, Point[] path, float width, double[] levels, double[] beds, boolean canal,
+                          ChannelSurface surface) {
+        Channel(String name,Point[] path,float width,double[] levels,double[] beds,boolean canal) {
+            this(name,path,width,levels,beds,canal,new ChannelSurface(path,width,levels,canal));
         }
+        public float heightAt(double x,double z) { return surface.heightAt(x,z); }
     }
 
     private static double num(Object n) { return ((Number)n).doubleValue(); }

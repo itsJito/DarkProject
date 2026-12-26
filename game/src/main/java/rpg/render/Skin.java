@@ -135,6 +135,7 @@ public final class Skin {
      */
     private void light(Appearance look) {
         int skin = look.skinRgb();
+        boolean tee = Outfit.top(look).detail()==Outfit.T_TEE && look.outer==0;
         if (look.mask == 0) for (int f = TOP; f <= BACK; f++) { int[] r = face(Part.HEAD, f); for (int j = 0; j < r[3]; j++) java.util.Arrays.fill(bare, (r[1] + j) * N + r[0], (r[1] + j) * N + r[0] + r[2], true); }
         for (Part p : Part.values()) for (int f = RIGHT; f <= BACK; f++) {
             if ((p == Part.HEAD || p == Part.HAT) && f == FRONT) continue;
@@ -149,7 +150,16 @@ public final class Skin {
                 if (w > 2 && (i == 0 || i == w - 1)) k -= 0.22f;
                 if (j == h - 1 && h > 2) k -= 0.15f;
                 if (p != Part.HEAD) bare[(r[1] + j) * N + r[0] + i] = near(c, skin);
-                if (!near(c, skin)) k += folds(p, f, i, v, h);
+                if (!near(c, skin)) {
+                    float fold = folds(p, f, i, v, h);
+                    // A tee bunches at the side seams. Running that shadow all
+                    // the way across a white shirt gave everybody a blue belt.
+                    if (tee && (p == Part.TORSO || p == Part.JACKET)) {
+                        float edge = Math.abs(2f*(i+.5f)/w - 1);
+                        fold *= .06f + .21f*edge*edge;
+                    }
+                    k += fold;
+                }
                 px[(r[1] + j) * N + r[0] + i] = paint(c, k);
             }
         }
@@ -255,8 +265,15 @@ public final class Skin {
         if (look.glasses > 0) {
             var pair = look.apparel.at(Apparel.Position.EYES);
             int lens = pair == null ? 0xFF15171C : pair.graphic() == Apparel.Graphic.CLEAR ? 0xFFC9D2D6 : mix(0xFF15171C, 0xFF000000 | pair.accent(), .25f), rim = pair == null ? 0xFF2A2C32 : 0xFF000000 | pair.rgb();
-            if (pair != null) { rect(Part.HEAD, FRONT, 1, 6, 15, 7, rim); if (pair.cut() == Apparel.Cut.CAT_EYE) { set(Part.HEAD, FRONT, 1, 5, rim); set(Part.HEAD, FRONT, 14, 5, rim); } }
-            rect(Part.HEAD, FRONT, 2, 7, 7, 10, lens); rect(Part.HEAD, FRONT, 9, 7, 14, 10, lens);
+            boolean round=pair!=null && (pair.cut()==Apparel.Cut.ROUND || pair.cut()==Apparel.Cut.NAVIGATOR);
+            if (pair != null && !round) { rect(Part.HEAD, FRONT, 1, 6, 15, 7, rim); if (pair.cut() == Apparel.Cut.CAT_EYE) { set(Part.HEAD, FRONT, 1, 5, rim); set(Part.HEAD, FRONT, 14, 5, rim); } }
+            for(int left : new int[]{2,9}) {
+                int bottom=pair!=null && pair.cut()==Apparel.Cut.RECTANGLE ? 9 : 10;
+                for(int row=7;row<bottom;row++) {
+                    int inset=round && row!=8 ? 1 : 0;
+                    rect(Part.HEAD, FRONT, left+inset, row, left+5-inset, row+1, shade(lens,1.13f-.13f*(row-7)));
+                }
+            }
             rect(Part.HEAD, FRONT, 7, 7, 9, 8, rim);
             set(Part.HEAD, FRONT, 3, 7, 0xFF4A5060); set(Part.HEAD, FRONT, 10, 7, 0xFF4A5060);
             for (int f : new int[]{RIGHT, LEFT}) { int[] r = face(Part.HEAD, f); for (int i = 0; i < r[2]; i++) if (f == RIGHT ? i >= r[2] - 6 : i < 6) set(Part.HEAD, f, i, 7, rim); }
@@ -958,7 +975,13 @@ public final class Skin {
                 case SCUFF -> { if (r < 11) c = mix(was, 0xFFB9AE9C, .4f); }
                 default -> { }
             }
-            // the cloth itself: denim and wool aren't flat
+            // Let light travel across the bias of shiny cloth. Keep the highlight
+            // on the original dye so a print doesn't wash out into a white stripe.
+            if (s.material()==Apparel.Material.SATIN || s.material()==Apparel.Material.SILK
+                    || s.material()==Apparel.Material.VELOUR || s.material()==Apparel.Material.PATENT) {
+                int bias=Math.floorMod(i*2+j+f*3,17);
+                c=shade(c,bias<3 ? 1.12f : bias>=13 ? .92f : 1);
+            }
             if (rough > .05f) c = shade(c, 1 + rough * ((r % 9) / 4f - 1));
             set(p, f, i, j, c);
         }

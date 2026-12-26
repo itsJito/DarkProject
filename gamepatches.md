@@ -5,10 +5,16 @@ Astratto South · Shadow, Aaron Rogers, Leslie Mills and Andrew Horton
 ## New Features
 ### Gameplay
 - Added palms, pines and woodland to PARADISO, with ground cover that now changes from beach to hillside
+- Added silver thatch, beach sunflowers and heliconia that now grow in different parts of the island
 
 ## Changes
 ### Gameplay
 - Changed the survey map to show the current map revision and a scale measured at sea level
+- Changed how palms and pines bend so they now react differently to the same gust
+- Changed storm clouds and rain so squalls now have a darker leading edge
+
+### Items
+- Changed clothing and shoes so seams, cuffs and soles now follow the shape of the wearer
 
 ## Technical Changes
 ### Gameplay
@@ -16,7 +22,14 @@ Astratto South · Shadow, Aaron Rogers, Leslie Mills and Andrew Horton
 
 ## Fixed Bugs
 ### Gameplay
+- Fixed swimming at river bends so the water now ends at the visible bank
+- Fixed walking speed drifting as you moved away from the middle of the map
 - Fixed landing inside a tree when switching off flight in PARADISO
+- Fixed a dark line across the horizon during lightning flashes over the mountain
+
+### Items
+- Fixed a blue stripe across the waist of white T-shirts
+- Fixed ball jerseys flaring out over the hips
 
 # Alpha 0.0.2.3
 

@@ -239,6 +239,8 @@ final class IslandClimate {
         double ramp=boundary==t.changed ? Math.clamp(elapsed,0,RULES.blend) : 0;
         double u=ramp/RULES.blend;
         double old=ramp*(1-u*u*(1-.5*u));
+        // The first sunrise predates the 9am draw. Let the clouds run backwards,
+        // but don't let a negative drying time put puddles on a bone-dry beach.
         double dry=b.rain==0 ? Math.max(0,elapsed-(a.rain>0 ? ramp : 0)) : 0;
         double rain=Math.max(0,a.rain*old+b.rain*(elapsed-old));
         t.wet=(float)Math.max(0,Math.min(1,t.water+rain/RULES.soak)-dry/RULES.dry);

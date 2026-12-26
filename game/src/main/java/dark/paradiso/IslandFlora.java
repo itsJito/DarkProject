@@ -16,7 +16,8 @@ final class IslandFlora implements AutoCloseable {
     enum Kind {
         COCONUT(.19f,9,1150), SABAL(.24f,6,1000), CARIBBEAN_PINE(.22f,11,1150), KOA(.35f,7,1200),
         SEA_GRAPE(0,0,160), PALMETTO(0,0,125), TREE_FERN(0,0,125), TI(0,0,85),
-        SEA_OATS(0,0,60), BUNCHGRASS(0,0,55);
+        SEA_OATS(0,0,60), BUNCHGRASS(0,0,55),
+        SILVER_THATCH(0,0,134), HELICONIA(0,0,103), BEACH_SUNFLOWER(0,0,52);
 
         final float radius, height, range;
         Kind(float radius,float height,float range) {
@@ -94,9 +95,13 @@ final class IslandFlora implements AutoCloseable {
         }
     }
 
-    private static Kind species(boolean tree,float y,float sand,float dry,float wet,float pick) {
+    static Kind species(boolean tree,float y,float sand,float dry,float wet,float pick,float patch) {
         if (y<13 && (sand>.18f || y<5)) {
             if (tree) return pick<.76 ? Kind.COCONUT : Kind.SABAL;
+            // Leave room for the cooler. Sunflowers trail over the high dune,
+            // while the first line above the surf is still mostly sea oats.
+            if (y>1.65 && sand>.18 && patch>.46 && pick<.32) return Kind.BEACH_SUNFLOWER;
+            if (y>2.4 && patch<.4 && pick>.69) return Kind.SILVER_THATCH;
             return pick<.58 ? Kind.SEA_OATS : pick<.86 ? Kind.SEA_GRAPE : Kind.PALMETTO;
         }
         if (tree) {
@@ -104,6 +109,8 @@ final class IslandFlora implements AutoCloseable {
             if (y<38 && pick<.28) return Kind.COCONUT;
             return pick<.29 || (y<70 && pick<.56) ? Kind.SABAL : Kind.KOA;
         }
+        if (y<48 && dry>.25 && patch<.38 && pick>.58) return Kind.SILVER_THATCH;
+        if (wet>.1 && dry<.3 && patch>.58 && pick<.33) return Kind.HELICONIA;
         if (pick<.4 || dry>.68) return Kind.BUNCHGRASS;
         if (dry>.36) return Kind.PALMETTO;
         if (wet>.1 || y>85) return pick<.83 ? Kind.TREE_FERN : Kind.TI;
@@ -138,7 +145,10 @@ final class IslandFlora implements AutoCloseable {
             float grade=Math.abs(map.terrain.height(x+1,z)-map.terrain.height(x-1,z))
                     +Math.abs(map.terrain.height(x,z+1)-map.terrain.height(x,z-1));
             if (!(grade<1.32)) continue;
-            Kind k=species(tree,y,sand,dry,wet,r.nextFloat());
+            // Don't draw another random number for patches. A change to a bed
+            // of flowers shouldn't reshuffle the rest of the tile.
+            float patch=tree?0:(float)(.5+.27*Math.sin(x*.29+z*.12)+.23*Math.cos(z*.38-x*.19));
+            Kind k=species(tree,y,sand,dry,wet,r.nextFloat(),patch);
             float size=.65f+r.nextFloat()*.62f;
             Plant p=new Plant(k,x,y,z,size,r.nextFloat()*6.283f,r.nextFloat(),r.nextFloat()*6.283f);
             if (tree) {
@@ -165,7 +175,12 @@ final class IslandFlora implements AutoCloseable {
         }
         void add(Plant p) {
             if (data.remaining()<12) data=MemoryUtil.memRealloc(data,data.capacity()*2);
-            data.put(p.x).put(p.y).put(p.z).put(p.size).put(p.turn).put(p.tint).put(p.phase).put(1)
+            float give=switch (p.kind) {
+                case KOA, CARIBBEAN_PINE -> .63f;
+                case SEA_GRAPE, SABAL, SILVER_THATCH -> .81f;
+                default -> 1f;
+            };
+            data.put(p.x).put(p.y).put(p.z).put(p.size).put(p.turn).put(p.tint).put(p.phase).put(give)
                     .put(1).put(0).put(0).put(p.kind.range);
         }
         void upload() {

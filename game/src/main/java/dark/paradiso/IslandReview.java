@@ -15,11 +15,14 @@ import java.util.Locale;
  * lossless reference. GPU timers come back several frames after submission. */
 final class IslandReview implements AutoCloseable {
     private static final boolean PROFILE = Boolean.getBoolean("paradiso.profile");
+    private static final int PACE_MS = PROFILE ? Integer.getInteger("paradiso.paceMs",0) : 0;
     private final Recorder film;
     private final PrintWriter timings;
     private final int frames;
     private final float[][] values;
-    private int count;
+    private final float[] lastPasses=new float[NativeRenderer.GPU_PASSES];
+    private float lastGpu;
+    private int count,cpuCount;
     private AstrattoCam.Shot shot;
     private String view;
     private long markedStrike;
@@ -30,12 +33,12 @@ final class IslandReview implements AutoCloseable {
         timings=new PrintWriter(Files.newBufferedWriter(directory.resolve("timings.csv")));
         timings.print("camera,quality,day,hour,weather,region,district,rain,wet,cloud,fog,wind_x,wind_z,visibility,framing,frames,readbacks_during_timing,samples,cpu_median_ms,gpu_median_ms,gpu_p95_ms");
         for (String n:NativeRenderer.GPU_PASS_NAMES) timings.print(","+n+"_median_ms");
-        timings.println();
+        timings.println(",pace_ms,cpu_samples");
         film=new Recorder(renderer,width,height,Path.of("build/reels/PD-"+pass+".reel").toFile(),32);
     }
 
     void begin(String name,AstrattoCam.Shot selected,Walker p) {
-        count=0;
+        count=cpuCount=0;
         view=name;
         shot=selected;
         film.roll(view);
@@ -45,13 +48,22 @@ final class IslandReview implements AutoCloseable {
     }
 
     void frame(int frame,NativeRenderer.Stats stats,Walker p) {
-        if (frame>=Math.min(24,frames/2) && stats.gpuMs>0 && Float.isFinite(stats.gpuMs)) {
-            values[0][count]=stats.cpuMs;
+        // readTimers keeps the last result when the driver is busy. A single
+        // slow frame used to win the median just by hanging around long enough.
+        boolean fresh=lastGpu!=stats.gpuMs || !Arrays.equals(lastPasses,stats.passGpuMs);
+        lastGpu=stats.gpuMs;
+        System.arraycopy(stats.passGpuMs,0,lastPasses,0,lastPasses.length);
+        boolean warm=frame>=Math.min(24,frames/2);
+        if (warm) values[0][cpuCount++]=stats.cpuMs;
+        if (fresh && warm && stats.gpuMs>0 && Float.isFinite(stats.gpuMs)) {
             values[1][count]=stats.gpuMs;
             for (int i=0;i<NativeRenderer.GPU_PASSES;i++) values[2+i][count]=stats.passGpuMs[i];
             count++;
         }
-        if (PROFILE && frame!=frames-1) return;
+        if (PROFILE && frame!=frames-1) {
+            if (PACE_MS>0) java.util.concurrent.locks.LockSupport.parkNanos(PACE_MS*1_000_000L);
+            return;
+        }
         List<Recorder.Fact> facts=List.of();
         if (film.due()) {
             var s=p.weather.sample(p.x,p.y,p.z,1);
@@ -67,10 +79,11 @@ final class IslandReview implements AutoCloseable {
     }
 
     private float percentile(int index,double fraction) {
-        if (count==0) return Float.NaN;
+        int samples=index==0 ? cpuCount : count;
+        if (samples==0) return Float.NaN;
         float[] data=values[index];
-        Arrays.sort(data,0,count);
-        return data[(int)Math.ceil(fraction*count)-1];
+        Arrays.sort(data,0,samples);
+        return data[(int)Math.ceil(fraction*samples)-1];
     }
 
     void end(Walker p) {
@@ -81,7 +94,7 @@ final class IslandReview implements AutoCloseable {
                 s.rain(),s.wet(),s.cloud(),s.fog(),s.windX(),s.windZ(),s.visibility(),shot.score(),frames,!PROFILE,count,
                 percentile(0,.5),percentile(1,.5),percentile(1,.95));
         for (int i=0;i<NativeRenderer.GPU_PASSES;i++) timings.printf(Locale.ROOT,",%.4f",percentile(i+2,.5));
-        timings.println();
+        timings.printf(Locale.ROOT,",%d,%d%n",PACE_MS,cpuCount);
         timings.flush();
         if (timings.checkError()) throw new IllegalStateException("Could not write timings for "+view);
     }

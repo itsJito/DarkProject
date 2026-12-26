@@ -57,6 +57,14 @@ public final class WeatherChecks {
         var weather=new IslandWeather(map,DEFAULT_SEED,0,"auto");
         for (var state:State.values()) {
             weather.override(state.name());
+            weather.seek(6.25f);
+            var dawn=weather.sample(60,69,804,1);
+            check(dawn.wet()==(RULES.targets[state.ordinal()].rain()>0 ? 1 : 0),"first dawn wetness "+state);
+            var saved=weather.save();
+            weather.advance(4*HOUR);
+            weather.restore(saved);
+            check(dawn.equals(weather.sample(60,69,804,1)),"first dawn restore "+state);
+            weather.seek(START);
             var outside=weather.sample(60,69,804,1);
             var sheltered=weather.sample(60,69,804,0);
             check(sheltered.wet()==0 && sheltered.rain()==0,"roof leaked");
@@ -64,6 +72,15 @@ public final class WeatherChecks {
             check(Math.abs(outside.visibility()-RULES.targets[state.ordinal()].visibility())<1.e-6,"visibility");
             check(weather.sample(60,1350,804,1).rain()==0,"rain above clouds");
         }
+        var camera=new IslandCamera(map,1280,720);
+        var view=Paradiso.views().stream().filter(v->v.name().equals("cam-strike")).findFirst().orElseThrow();
+        var player=new Walker(map,null);
+        player.fixed=true;
+        player.weather.override("storm");
+        var shot=camera.frame(view,player);
+        check(player.weather.strike()!=null && shot.score()>=.7f,"strike framing "+shot);
+        player.weather.override("clear");
+        check(camera.frame(view,player).score()==-1,"clear sky needs fixed framing");
         System.out.printf("PASS %d county/sea transitions, 56 days, 100 strikes, seven presets%n",changes);
     }
 }

@@ -48,8 +48,10 @@ final class Traverse {
         if (!map.coast.contains(x,z) || Math.abs(y-map.terrain.height(x(a),z(a)))>1.02f) return false;
         // Cardinal grid edges are linear between vertices. Give outcrops
         // and the player's shoulders a little extra space on both sides.
-        for (int k=0;k<4;k++) {
-            float u=x+(x(a)-x)*k*.25f,v=z+(z(a)-z)*k*.25f;
+        // A pointed rock can fit between quarter-metre probes. Match the
+        // walker's three collision substeps on each of the 16 ticks below.
+        for (int k=0;k<48;k++) {
+            float u=x+(x(a)-x)*k/48,v=z+(z(a)-z)*k/48;
             float h=map.terrain.height(u,v);
             if (map.trunkAt(u,h,v,Walker.RADIUS+.13f) || map.ground.height(u,v)>h+.001f) return false;
         }

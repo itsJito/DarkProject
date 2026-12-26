@@ -50,6 +50,24 @@ public final class Review {
         return w / (float) n;
     }
 
+    // A ridge in the rain can have very little fine detail. Look for broad
+    // tonal differences too, without letting a few bright raindrops vote.
+    static boolean hasTonalRange(BufferedImage image) {
+        if (image == null) return false;
+        int[] histogram = new int[256];
+        int count = 0;
+        for (int y = image.getHeight() / 2; y < image.getHeight(); y += 4)
+            for (int x = 0; x < image.getWidth(); x += 4) {
+                int c = image.getRGB(x, y);
+                histogram[((c >> 16 & 255) + 2 * (c >> 8 & 255) + (c & 255)) / 4]++;
+                count++;
+            }
+        int lo = 0, hi = 255, trim = count / 10;
+        for (int n = trim; histogram[lo] <= n; lo++) n -= histogram[lo];
+        for (int n = trim; histogram[hi] <= n; hi--) n -= histogram[hi];
+        return hi - lo >= 6;
+    }
+
     private static void report(RandomAccessFile f, int no, Take k) throws IOException {
         long kept = k.shots.stream().filter(s -> s.len > 0).count(); double end = k.shots.getLast().t;
         System.out.printf("%d %s: %.1f s, %d pictures%n", no, k.name, end, kept);
@@ -72,8 +90,16 @@ public final class Review {
         double burnt = -1, worst = 0, lastBurnt = 0;
         for (int i = 0; i < k.shots.size(); i += 5) { Shot s = k.shots.get(i); if (s.len <= 0 || s.blank) continue; float w = white(picture(f, s)); if (w > .025f) { if (burnt < 0) burnt = s.t; worst = Math.max(worst, w); lastBurnt = s.t; } }
         if (burnt >= 0) told.put(burnt + told.size() * 1e-6, String.format("BURNT OUT: up to %.0f%% of the picture is pure white, until %.1f s. Exploded geometry, or a lamp in the lens", worst * 100, lastBurnt));
-        double empty = -1; int run = 0;
-        for (int i = 0; i <= k.shots.size(); i++) { boolean b = i < k.shots.size() && k.shots.get(i).blank; if (b) { if (run++ == 0) empty = k.shots.get(i).t; } else if (run > 0) { told.put(empty + told.size() * 1e-6, "BLANK: " + run + " pictures with nothing in them"); run = 0; } }
+        for (int i = 0; i < k.shots.size();) {
+            Shot first = k.shots.get(i);
+            if (!first.blank) { i++; continue; }
+            int start = i++;
+            while (i < k.shots.size() && k.shots.get(i).blank) i++;
+            int run = i - start;
+            boolean dim = run == 1 && first.len > 0 && hasTonalRange(picture(f, first));
+            told.put(first.t + told.size() * 1e-6, dim ? "LOW DETAIL: inspect the silhouette and exposure"
+                    : "BLANK: " + run + (run == 1 ? " frame" : " frames"));
+        }
         if (still >= 0 && end - still > 2) told.put(still + told.size() * 1e-6, String.format("nothing moves for %.1f s", end - still));
         int n = 0; for (var e : told.entrySet()) { if (n++ == 40) { System.out.println("   ... and " + (told.size() - 40) + " more"); break; } System.out.printf("   LOOK %6.1f  %s%n", e.getKey(), e.getValue()); }
         if (told.isEmpty()) System.out.println("   nothing obviously broken. Watch it anyway.");

@@ -53,7 +53,7 @@ vec4 air(vec3 dir,float limit,float jitter,float forward) {
             mist*=.63+.85*cell.g;
             rain*=.45+1.1*cell.r;
             if (regionalSky()) {
-                rain*=.55+1.3*smoothstep(.32,.73,cell.r+.22*(cell.b-.5));
+                rain*=.29+1.85*smoothstep(.36,.69,cell.r+.32*(cell.b-.5));
                 mist*=1.-.43*local.g;
             }
         }
@@ -62,6 +62,7 @@ vec4 air(vec3 dir,float limit,float jitter,float forward) {
         if (regionalSky()) {
             float shaft=skyTransmission(p,uSunDir);
             light*=mix(vec3(1.),vec3(.46,.65,.88),local.g*(1.-.6*shaft));
+            light*=mix(vec3(1.),vec3(.48,.65,.83),terrain.b*(1.-shaft));
             light+=uSunCol*(.035+.22*forward)*shaft*(1.-terrain.b)*uDay;
             light+=uLightning*vec3(.15,.19,.32)*terrain.b;
         }
@@ -114,6 +115,7 @@ vec4 clouds(vec3 dir,vec2 span,float jitter,float forward) {
         if (regionalSky()) {
             float rim=sun*(1.-.81*density)*(.13+.70*forward);
             light*=mix(vec3(1.),vec3(.43,.61,.89),wet*(1.-shade));
+            light*=mix(vec3(1.),vec3(.32,.48,.74),terrain.b*(1.-sun)*(1.-overhead));
             light+=uSunCol*rim*strength*(1.-wet);
         }
         light+=uSunCol*(.038+.23*forward)*sun*strength*(1.-.58*density);
@@ -141,7 +143,16 @@ void main() {
     float forward=pow(max(dot(dir,uSunDir),0.),5.);
     vec2 span=interval(dir.y,cloudBottom*uClimatePeak,cloudTop*uClimatePeak,limit);
     vec4 airLight=air(dir,limit,jitter,forward);
-    if (span.y<=span.x || (airLight.a<.015 && dir.y>0.)) { oFog=airLight; return; }
+    if (span.y<=span.x) { oFog=airLight; return; }
+    // At ridge height we're inside the storm. The next few metres of cloud
+    // still catch the flash even when there's no seeing the end of the bay.
+    // Culling those metres only above the horizon drew a ruler across the sky.
+    bool opaque=airLight.a<.015 && dir.y>0.;
+    if (opaque && (!regionalSky() || uCam.y<=.47*uClimatePeak ||
+            textureLod(uClimateTerrain,climateUV(uCam.xz),0.).b<=0.)) {
+        oFog=airLight;
+        return;
+    }
     vec4 deck=clouds(dir,span,jitter,forward);
     float weight=smoothstep(.47,1.17,uCam.y/uClimatePeak);
     oFog=vec4(mix(airLight.rgb+airLight.a*deck.rgb,deck.rgb+deck.a*airLight.rgb,weight),

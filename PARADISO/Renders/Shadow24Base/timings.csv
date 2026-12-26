@@ -1,0 +1,5 @@
+camera,quality,day,hour,weather,region,district,rain,wet,cloud,fog,wind_x,wind_z,visibility,framing,frames,readbacks_during_timing,samples,cpu_median_ms,gpu_median_ms,gpu_p95_ms,uploads_median_ms,shadows_median_ms,gbuffer_median_ms,ao_median_ms,ssr_median_ms,lighting_median_ms,fog_median_ms,forward_median_ms,resolve_median_ms,2d_median_ms
+overhead,high,0,9.50000,Showers,COUNTY-VT,,0.0000,0.2000,0.4610,0.0000,-3.6753,2.4257,0.9600,-1.0000,24,false,12,0.5805,24.2688,29.1348,0.0010,0.2181,8.1807,0.6615,0.0922,1.4029,0.8950,11.8057,1.0107,0.0010
+atlas,high,0,9.50000,Showers,COUNTY-VT,,0.0000,0.2000,0.4610,0.0000,-3.6753,2.4257,0.9600,-1.0000,24,false,12,8.8359,14.1834,14.3708,0.0010,0.0276,7.1608,0.5693,0.0870,1.3763,0.1925,3.5533,0.8520,0.3246
+strand,high,0,9.70000,Partly Cloudy,COUNTY-PC,PC-D3,0.0000,0.0000,0.3900,0.0377,-4.9238,2.5368,1.0000,-1.0000,24,false,12,0.4279,10.7858,14.2602,0.0010,0.5478,3.9219,0.5857,0.0819,1.2104,0.5581,2.9891,0.8878,0.0010
+canal,high,0,16.20000,Clear,COUNTY-PC,PC-D3,0.0000,0.0000,0.0550,0.0000,-3.6080,1.4875,1.0000,-1.0000,24,false,12,0.4428,10.8063,10.8063,0.0010,0.5386,3.9229,0.5857,0.0860,1.2042,0.5519,3.0300,0.8847,0.0010

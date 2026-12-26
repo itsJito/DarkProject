@@ -1,0 +1,4 @@
+0 cam-strike: 0.5 s, 10 pictures
+   mark    0.0  Storm  day 0  17.5607796 h  E 576.5  N -94.0  H 357.4; Strike 191  E 350.6  N 244.1  H 179.5  17.5608482 h
+   framing 1.00 on average (0.70 and up is good)
+   LOOK    0.5  BLANK: 1 pictures with nothing in them

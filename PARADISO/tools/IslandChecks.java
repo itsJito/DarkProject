@@ -81,6 +81,18 @@ final class IslandChecks {
     }
 
     private static int channel(Island map, Island.Channel c) {
+        var vertices=c.surface().vertices();
+        var indices=c.surface().indices();
+        while (indices.hasRemaining()) {
+            int a=indices.get()*10,b=indices.get()*10,d=indices.get()*10;
+            double x=(vertices.get(a)+0d+vertices.get(b)+vertices.get(d))/3;
+            double y=(vertices.get(a+1)+0d+vertices.get(b+1)+vertices.get(d+1))/3;
+            double z=(vertices.get(a+2)+0d+vertices.get(b+2)+vertices.get(d+2))/3;
+            double det=(vertices.get(b)-vertices.get(a))*(vertices.get(d+2)-vertices.get(a+2))
+                      -(vertices.get(d)-vertices.get(a))*(vertices.get(b+2)-vertices.get(a+2));
+            check(det<0 && Math.abs(c.heightAt(x,z)-y)<.0001, c.name()+" folded or missing face near "+x+", "+z);
+        }
+        System.out.println(c.name()+" verified "+indices.limit()/3+" water triangles");
         int samples=0;
         var line=c.path();
         if (c.canal()) {

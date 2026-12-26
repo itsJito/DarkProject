@@ -1,0 +1,12 @@
+0 overhead: 0.0 s, 1 pictures
+   mark    0.0  Showers  day 0  9.5000000 h  E 50.0  N 0.0  H 3820.0
+   nothing obviously broken. Watch it anyway.
+1 atlas: 0.0 s, 1 pictures
+   mark    0.0  Showers  day 0  9.5000000 h  E 50.0  N 0.0  H 3820.0
+   nothing obviously broken. Watch it anyway.
+2 strand: 0.0 s, 1 pictures
+   mark    0.0  Partly Cloudy  day 0  9.6999998 h  E -128.0  N -1656.0  H 2.6
+   nothing obviously broken. Watch it anyway.
+3 canal: 0.0 s, 1 pictures
+   mark    0.0  Clear  day 0  16.2000008 h  E 0.0  N -1353.0  H 12.3
+   nothing obviously broken. Watch it anyway.

@@ -132,17 +132,23 @@ final class Walker implements GameModule {
     void move(float sx,float sz,boolean jump,float dt) {
         int n=Math.max(1,(int)Math.ceil(dt*90));
         float step=dt/n;
+        // Round the displacement once per frame. Adding tiny steps directly
+        // to a kilometre-scale coordinate used to change our walking speed.
+        float startX=x,startZ=z;
+        int movedX=0,movedZ=0;
         for (int part=0;part<n;part++) {
-            float nx=x+sx*step, nz=z+sz*step;
+            float nx=startX+sx*dt*(movedX+1)/n, nz=startZ+sz*dt*(movedZ+1)/n;
             float ground=island.ground.height(x,z);
             if (canStep(ground,nx,nz)) {
-                x=nx; z=nz;
+                movedX++; movedZ++;
             } else if (sx!=0 && sz!=0) {
                 // A shoulder brushing a palm shouldn't stop the whole walk.
-                if (Math.abs(sx)>Math.abs(sz) && canStep(ground,nx,z)) x=nx;
-                else if (canStep(ground,x,nz)) z=nz;
-                else if (canStep(ground,nx,z)) x=nx;
+                if (Math.abs(sx)>Math.abs(sz) && canStep(ground,nx,z)) movedX++;
+                else if (canStep(ground,x,nz)) movedZ++;
+                else if (canStep(ground,nx,z)) movedX++;
             }
+            x=startX+sx*dt*movedX/n;
+            z=startZ+sz*dt*movedZ/n;
             ground=island.ground.height(x,z);
             float water=island.water(x,z);
             swimming=water-ground>1.34f && y<=water+.45f;

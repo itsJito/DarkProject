@@ -41,6 +41,14 @@ final class IslandCamera implements AstrattoCam.Sight {
     Shot frame(Paradiso.View v, Walker p) {
         p.place(v);
         Subject subject = switch(v.name()) {
+            case "cam-strike" -> {
+                // Don't summon a thunderstorm for the photographer. In fair weather
+                // this stays a locked view across the lake, like the survey shots.
+                var bolt=p.weather.strike();
+                if (bolt==null || bolt.pulse()<.008f) yield null;
+                yield new Subject("Strike "+bolt.event(),Role.LEAD,bolt.x(),bolt.y(),bolt.z(),
+                        bolt.base()-bolt.y(),68,.28f,.96f);
+            }
             case "cam-summit" -> new Subject("Summit air",Role.LEAD,-102.5f,479.9f,-502.5f,125,80,-.4f,.92f);
             case "cam-canal" -> {
                 var c = island.channels.stream().filter(Island.Channel::canal).findFirst().orElseThrow();
@@ -52,7 +60,8 @@ final class IslandCamera implements AstrattoCam.Sight {
         };
         Shot shot;
         if (subject!=null) {
-            var brief = new Brief(Size.WIDE,Angle.FRONT,p.fov,aspect,null,32);
+            var size=v.name().equals("cam-strike") ? Size.FULL : Size.WIDE;
+            var brief = new Brief(size,Angle.FRONT,p.fov,aspect,null,32);
             shot=director.find(List.of(subject),brief,null);
             if (shot==null) throw new IllegalStateException("No clear camera for "+v.name());
             p.x=shot.ex(); p.y=shot.ey(); p.z=shot.ez();

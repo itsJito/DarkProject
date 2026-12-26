@@ -3316,7 +3316,15 @@ public final class Gfx implements AutoCloseable {
         // the top's hem below the waist: a tunic's, a long vest's, a robe top's (none over an empty top slot)
         if (!bodyArmor && look.outer == 0 && (look.bare & Appearance.BARE_TOP) == 0) {
             float hem = switch (t.hem()) { case Outfit.HEM_HIP -> 3.4f; case Outfit.HEM_THIGH -> 6.5f; case Outfit.HEM_KNEE -> 11.2f; default -> 0; };
-            if (hem > 0) {
+            if (t.hem()==Outfit.HEM_HIP && (look.top==26 || look.apparel.cut(rpg.actor.Apparel.Position.BASE, rpg.actor.Apparel.Cut.JERSEY))) {
+                // A ball jersey hangs straight off the shirt. Keep the side vents
+                // open so the front and back can ride up independently on a stride.
+                float w = Math.max(hipW-.25f, (tw+.5f+b.hips*.9f)*(1+.39f*t.loose()));
+                float d = Math.max(hipD-.25f, (td+.5f+b.hips*.6f)*(1+.37f*t.loose()));
+                hangBox(tm,0,.11f,0,w,1.13f,d,0,top,.96f);
+                hangBox(tm,0,.12f,-d/2,w,1.8f,.24f,Math.min(fwd,1.15f),top,.92f);
+                hangBox(tm,0,.12f,d/2,w,1.98f,.24f,-Math.min(back,1.15f),top,.9f);
+            } else if (hem > 0) {
                 float out = 0.4f + t.loose() * 0.9f + (skirt > 0 ? 0.5f : 0);
                 panels(tm, hipW + out, hipD + out, hem, fwd, back, top, false, t.layer() == Outfit.LAYER_OPEN_FRONT);
                 if (t.belt() || t.detail() == Outfit.T_ROPE) hangBox(tm, 0, 1.2f, 0, tw + 0.5f, 0.9f, td + 0.5f, 0, 0x4A3420, 1);

@@ -6,7 +6,9 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
+import zipfile
 from contextlib import contextmanager
 import psutil
 
@@ -16,6 +18,26 @@ BUILD = GAME/"build"
 SOURCES = GAME/"src/main/java"
 ENGINE = ROOT/"Astratto/java/src/main/java/astratto"
 LOCK = BUILD/"snap/lock"
+
+def snapshot_jar(source, folder, timeout=120):
+    """Gradle can be writing the shared jar while we're next in the game queue."""
+    target=folder/source.name
+    until=time.monotonic()+timeout
+    while True:
+        try:
+            before=source.stat()
+            shutil.copyfile(source,target)
+            after=source.stat()
+            if (before.st_size,before.st_mtime_ns)!=(after.st_size,after.st_mtime_ns):
+                raise OSError("archive changed during copy")
+            with zipfile.ZipFile(target) as jar:
+                if not jar.namelist() or jar.testzip() is not None:
+                    raise zipfile.BadZipFile("incomplete archive")
+            return str(target)
+        except (OSError,zipfile.BadZipFile) as error:
+            if time.monotonic()>=until:
+                sys.exit(f"Can't read {source}: {error}")
+            time.sleep(1)
 
 def queued(name):
     """Use the project's own process queue. MSYS and Windows PIDs differ."""
@@ -65,6 +87,7 @@ def main():
     cli.add_argument("--animate",action="store_true",help="run the weather clock and film every third frame with EXSTRESS")
     cli.add_argument("--readout",action="store_true",help="show the live H-key weather panel on normal views")
     cli.add_argument("--profile",action="store_true",help="record after timing, avoiding readbacks during measurement")
+    cli.add_argument("--pace-ms",type=int,default=0,help="idle between profile frames so delayed GPU timers can resolve")
     cli.add_argument("--hour",type=float,help="lock every requested view to the same decimal hour")
     cli.add_argument("--weather",default="auto")
     cli.add_argument("--day",type=int,default=0)
@@ -74,6 +97,8 @@ def main():
     cli.add_argument("--check",action="store_true",help="compile and run Phase 1 contact checks without opening a window")
     cli.add_argument("--packaged",action="store_true",help="use the game and engine jars without development overrides")
     args=cli.parse_args()
+    if args.pace_ms and (not args.profile or not 0<args.pace_ms<=250):
+        cli.error("--pace-ms requires --profile and a delay of 1 to 250 ms")
     if args.check:
         args.compile=True
     if args.compact:
@@ -84,7 +109,17 @@ def main():
     if args.hour is not None and not 0<=args.hour<24:
         cli.error("--hour must be in [0,24)")
     queued(args.name)
+    with tempfile.TemporaryDirectory(dir=BUILD,prefix="island-") as folder:
+        capture(args,Path(folder))
+
+
+def capture(args,folder):
     java,_,cp=(line.strip('"') for line in (BUILD/"city-launch.txt").read_text().splitlines())
+    cp=os.pathsep.join(snapshot_jar(Path(part),folder) if Path(part).match("theastrattoengine-*.jar")
+                       else part for part in cp.split(os.pathsep))
+    game_jar=BUILD/"libs/darkproject.jar"
+    if args.packaged or game_jar.exists():
+        game_jar=snapshot_jar(game_jar,folder)
     env=os.environ.copy()
     env.update(ASTRATTO_JAVA_FALLBACK="0",ASTRATTO_NOVSYNC="1")
     if args.native:
@@ -94,14 +129,14 @@ def main():
         env["ASTRATTO_NATIVE"]=str(library)
     if args.packaged:
         jars=cp.split(os.pathsep)
-        cp=os.pathsep.join([str(BUILD/"libs/darkproject.jar")]+jars[2:])
+        cp=os.pathsep.join([game_jar]+jars[2:])
         env.pop("ASTRATTO_SHADERS",None)
     else:
         env["ASTRATTO_SHADERS"]=str(ROOT/"Astratto/shaders")
         overlay=BUILD/"paradiso-classes"
         # The quick compiler and Gradle can both be between builds. Keep the
         # packaged game last so it never shadows a freshly compiled class.
-        cp=os.pathsep.join([cp,str(BUILD/"tmp/jc"),str(BUILD/"libs/darkproject.jar")])
+        cp=os.pathsep.join([cp,str(BUILD/"tmp/jc"),str(game_jar)])
         if args.compile:
             overlay.mkdir(exist_ok=True)
             files=[*sorted((ENGINE/"cam").glob("*.java")),*sorted((ENGINE/"exstress").glob("*.java")),
@@ -141,7 +176,8 @@ def main():
              "-XX:ErrorFile=build/paradiso-err-%p.log",f"-Ddark.width={args.width}",f"-Ddark.height={args.height}",
              f"-Dparadiso.frames={args.frames}", f"-Dparadiso.weather={args.weather}", f"-Dparadiso.day={args.day}",
              f"-Dparadiso.quality={args.quality}",f"-Dparadiso.animate={str(args.animate).lower()}",
-             f"-Dparadiso.profile={str(args.profile).lower()}","-cp",cp,"rpg.Main","--paradiso","--hidden","--capture",args.name]
+             f"-Dparadiso.profile={str(args.profile).lower()}",f"-Dparadiso.paceMs={args.pace_ms}",
+             "-cp",cp,"rpg.Main","--paradiso","--hidden","--capture",args.name]
         if args.hour is not None: cmd.insert(1,f"-Dparadiso.hour={args.hour}")
         if args.readout: cmd.insert(1,"-Dparadiso.readout=true")
         if args.views: cmd+=["--views",args.views]

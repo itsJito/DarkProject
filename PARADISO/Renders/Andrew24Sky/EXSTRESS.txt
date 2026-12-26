@@ -1,0 +1,9 @@
+0 great-lake: 0.0 s, 1 pictures
+   mark    0.0  Storm  day 0  9.1000004 h  E 60.0  N -804.0  H 67.5
+   nothing obviously broken. Watch it anyway.
+1 strand: 0.0 s, 1 pictures
+   mark    0.0  Storm  day 0  9.6999998 h  E -128.0  N -1656.0  H 2.6
+   nothing obviously broken. Watch it anyway.
+2 windward: 0.0 s, 1 pictures
+   mark    0.0  Storm  day 0  8.5000000 h  E 1250.0  N 970.0  H 482.0
+   nothing obviously broken. Watch it anyway.

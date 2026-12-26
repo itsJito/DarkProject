@@ -1,0 +1,2 @@
+build,phase,pass,camera,E,N,eye_H,yaw,pitch,fovY,hour,width,height,triangles,resident_mesh_bytes,uploads,upload_bytes,prepare_ms,cpu_ms,gpu_ms
+0.0.2.4,1,Andrew24Horizon,cam-strike,576.4797,-94.0115,357.3877,-40.671,-3.475,56.000,17.563,1280,720,3367625,114211068,902,90701952,2085.758,2.374,12.788

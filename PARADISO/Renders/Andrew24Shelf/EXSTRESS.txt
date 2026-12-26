@@ -1,0 +1,13 @@
+0 great-lake: 0.0 s, 1 pictures
+   mark    0.0  Storm  day 0  17.5607796 h  E 60.0  N -804.0  H 67.5; Strike 191  E 350.6  N 244.1  H 179.5  17.5607796 h
+   nothing obviously broken. Watch it anyway.
+1 strand: 0.0 s, 1 pictures
+   mark    0.0  Storm  day 0  17.5607796 h  E -128.0  N -1656.0  H 2.6; Strike 191  E 350.6  N 244.1  H 179.5  17.5607796 h
+   nothing obviously broken. Watch it anyway.
+2 windward: 0.0 s, 1 pictures
+   mark    0.0  Storm  day 0  17.5607796 h  E 1250.0  N 970.0  H 482.0; Strike 191  E 350.6  N 244.1  H 179.5  17.5607796 h
+   LOOK    0.0  BLANK: 1 pictures with nothing in them
+3 cam-lake: 0.0 s, 1 pictures
+   mark    0.0  Storm  day 0  17.5607796 h  E 448.3  N -440.0  H 131.7; Strike 191  E 350.6  N 244.1  H 179.5  17.5607796 h
+   framing 1.00 on average (0.70 and up is good)
+   nothing obviously broken. Watch it anyway.

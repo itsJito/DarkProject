@@ -1,0 +1,2 @@
+camera,quality,day,hour,weather,region,district,rain,wet,cloud,fog,wind_x,wind_z,visibility,framing,frames,readbacks_during_timing,samples,cpu_median_ms,gpu_median_ms,gpu_p95_ms,uploads_median_ms,shadows_median_ms,gbuffer_median_ms,ao_median_ms,ssr_median_ms,lighting_median_ms,fog_median_ms,forward_median_ms,resolve_median_ms,2d_median_ms
+cam-strike,high,0,17.56286,Storm,COUNTY-VT,,1.0000,1.0000,1.0000,0.5447,-8.3239,1.0102,0.5500,1.0000,30,true,15,2.4215,12.8471,14.4241,0.0010,0.2171,6.9683,0.5683,0.1178,1.0045,0.7086,2.3706,0.9431,0.0010

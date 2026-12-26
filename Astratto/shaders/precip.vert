@@ -43,10 +43,14 @@ void main() {
     float roof;
     if (kind == 4) {
         // a splash: somewhere in the tile, on the roof (the ground or whatever stands there), alive a moment in its cycle
-        vec2 origin = (seed.xy + floor(uTime * 2.3 + seed.z) * vec2(0.618, 0.381)) * tile;
+        float cycle = uTime * 2.3 + seed.z;
+        if (uRoofField.z > 0.) cycle = uTime * (9421. / 4096.) + seed.z;
+        float hop = floor(cycle);
+        if (uRoofField.z > 0.) hop = mod(hop,9421.);
+        vec2 origin = (seed.xy + hop * vec2(0.618, 0.381)) * tile;
         vec2 xz = uCam.xz + mod(origin - uCam.xz + tile * 0.5, tile) - tile * 0.5;
         roof = roofAt(xz);
-        float phase = fract(uTime * 2.3 + seed.z);
+        float phase = fract(cycle);
         p = vec3(xz.x, roof + 0.02, xz.y);
         vFade = 1.0 - smoothstep(0.0, 0.35, phase);
         float s = uLayer.z * (0.4 + phase * 2.2);
@@ -63,7 +67,16 @@ void main() {
     vec3 base = vec3(seed.x * tile, seed.y * tall, seed.z * tile) + vel * t;
     // Integrate horizontal motion independently of drop age. Multiplying instantaneous
     // gust speed by session uptime sent drops sideways when the wind changed.
-    if (kind == 0) base.xz = seed.xz * tile + uBox.zw;
+    if (kind == 0) {
+        base.xz = seed.xz * tile + uBox.zw;
+        if (uRoofField.z > 0.) {
+            // The island clock wraps every 4096 seconds. Each drop has to finish
+            // a whole number of laps or the entire shower jumps on the same frame.
+            float laps = round(4096. * uLayer.y * (.85 + .3 * seed.z) / tall);
+            base.y = (seed.y - fract(laps * (uTime / 4096.))) * tall;
+            vel.y = -laps * (tall / 4096.);
+        }
+    }
     if (uMotion.y > 0.0) {
         // flakes and dust tumble: a slow wander of their own on top of the drift
         base.x += sin(t * (0.9 + seed.y) + seed.x * 40.0) * uMotion.y;

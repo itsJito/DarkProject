@@ -144,11 +144,13 @@ public final class IslandWeather {
         landingHeights(x,z);
         float intensity=s.rain;
         layers[1]=Math.max(1,Math.round(19300*precipitationScale*intensity));
-        layers[3]=mix(.0064f,.009f,intensity);
-        layers[4]=mix(.082f,.145f,intensity);
+        // Miami gets sideways rain. The white picket fence across the lake was
+        // my fault, though. Let the distant curtain carry most of the brightness.
+        layers[3]=mix(.0058f,.0073f,intensity);
+        layers[4]=mix(.058f,.094f,intensity);
         layers[7]=(float)(dx*layers[9]%TILE);
         layers[8]=(float)(dz*layers[9]%TILE);
-        layers[16]=(.19f+.08f*intensity)/(float)Math.sqrt(precipitationScale);
+        layers[16]=(.13f+.05f*intensity)/(float)Math.sqrt(precipitationScale);
         layers[21]=Math.round(2900*precipitationScale*intensity);
         float below=field.map.ground.height(x,z), water=field.map.water(x,z);
         if (Float.isFinite(water)) below=Float.isFinite(below) ? Math.max(below,water) : water;

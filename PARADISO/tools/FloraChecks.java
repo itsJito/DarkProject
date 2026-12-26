@@ -29,6 +29,10 @@ public final class FloraChecks {
 
     public static void main(String[] args) throws Exception {
         for (Kind k:Kind.values()) for (int i=0;i<(k.tree()?3:2);i++) mesh(k,i);
+        check(IslandFlora.species(false,2,.6f,0,0,.17f,.65f)==Kind.BEACH_SUNFLOWER,"Dune bed");
+        check(IslandFlora.species(false,1,.6f,0,0,.17f,.65f)==Kind.SEA_OATS,"Low beach");
+        check(IslandFlora.species(false,23,0,.5f,0,.72f,.2f)==Kind.SILVER_THATCH,"Dry scrub");
+        check(IslandFlora.species(false,70,0,0,.6f,.24f,.8f)==Kind.HELICONIA,"Damp gully");
         Island map=new Island();
         var rocks=new Outcrops(map);
         var verts=FloatBuffer.allocate(200000);
