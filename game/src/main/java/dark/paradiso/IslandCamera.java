@@ -26,7 +26,7 @@ final class IslandCamera implements AstrattoCam.Sight {
         if (y > 520) return false;
         float ground = island.ground.height(x,z);
         if (!Float.isFinite(ground)) return y <= Island.SEA;
-        return y <= ground || y <= Island.SEA;
+        return y <= ground || y < island.water(x,z) || island.trunkAt(x,y,z,.04f);
     }
 
     @Override public boolean clear(float x0,float y0,float z0,float x1,float y1,float z1) {

@@ -1,0 +1,4 @@
+camera,quality,day,hour,weather,region,district,rain,wet,cloud,fog,wind_x,wind_z,visibility,framing,frames,readbacks_during_timing,samples,cpu_median_ms,gpu_median_ms,gpu_p95_ms,uploads_median_ms,shadows_median_ms,gbuffer_median_ms,ao_median_ms,ssr_median_ms,lighting_median_ms,fog_median_ms,forward_median_ms,resolve_median_ms,2d_median_ms
+great-lake,high,0,17.56150,Storm,COUNTY-PC,,1.0000,1.0000,1.0000,0.5341,-10.5787,1.3220,0.5500,-1.0000,48,true,24,0.8303,15.1839,16.7240,0.0010,0.9093,7.0830,0.6021,0.2048,1.4193,0.5202,3.2799,0.9789,0.0195
+lake-approach,high,0,17.56150,Storm,COUNTY-PC,,1.0000,1.0000,1.0000,0.5341,-10.5787,1.3220,0.5500,-1.0000,48,true,24,2.4420,14.1650,14.4312,0.0010,0.3205,7.8244,0.5796,0.1024,1.0619,0.5059,2.8109,0.8622,0.0195
+cam-lake,high,0,17.56150,Storm,COUNTY-PC,,1.0000,1.0000,1.0000,0.5341,-9.4381,1.1795,0.5500,1.0000,48,true,24,2.0735,12.1508,12.4119,0.0010,0.2867,5.7672,0.5233,0.0788,0.7926,0.5509,3.1713,0.8581,0.0195

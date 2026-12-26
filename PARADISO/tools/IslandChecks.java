@@ -13,8 +13,8 @@ final class IslandChecks {
     }
 
     static void run(Island map) {
-        check("3.1".equals(map.mapVersion), "Obsolete map register");
-        check(map.regions.size()==26 && map.channels.size()==6, "Map 3.1 region count");
+        check("3.2".equals(map.mapVersion), "Obsolete map register");
+        check(map.regions.size()==26 && map.channels.size()==6, "Map 3.2 region count");
         check(Math.abs(map.coast.area()-10_000_000)<.001, "Coastline");
         check(Math.abs(map.lake.area()-600_000)<.001 && map.lakeY==65, "Great Lake");
         double total = city(map,"PC",1097,286469,278704,377238,154822)
@@ -88,7 +88,7 @@ final class IslandChecks {
             check(line[0].x()==-625 && line[0].z()==1333 && line[3].x()==625 && line[3].z()==1355,
                     "Palm Canal moved");
             check(Float.isNaN(map.water(0,1173.1333f)) && Float.isFinite(map.water(0,1338.1333f)),
-                    "Map 3.1 Palm Canal crossing at Bougainvillea Street");
+                    "Map 3.2 Palm Canal crossing at Bougainvillea Street");
         }
         double r=c.width()*.5;
         for (int i=1;i<line.length;i++) {

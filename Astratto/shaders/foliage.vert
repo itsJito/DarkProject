@@ -4,7 +4,7 @@ layout(location=1) in vec3 aNormal;
 layout(location=2) in vec4 aColSway;
 layout(location=3) in vec4 iPosScale;
 layout(location=4) in vec4 iRot;       // turn, tint, phase, flex
-layout(location=5) in vec4 iLight;     // sky light, block light, how much snow settles on it, -
+layout(location=5) in vec4 iLight;     // sky light, block light, snow, optional species range (m)
 uniform mat4 uPV;
 uniform vec4 uWind;                    // x, z in m/s; time; gust
 uniform vec3 uCam;
@@ -23,13 +23,21 @@ void main() {
     vec3 n = vec3(aNormal.x * c + aNormal.z * s, aNormal.y, -aNormal.x * s + aNormal.z * c);
     vec3 root = iPosScale.xyz;
     // at the edge of the drawn distance a plant sinks into the ground rather than appearing out of nothing
-    p *= 1.0 - smoothstep(uFade.x, uFade.y, length(root.xz - uCam.xz));
-    float sway = aColSway.a * iPosScale.w * iRot.w;
+    // Aaron: a palm should still be on the skyline long after we stop drawing grass.
+    float fade = iLight.w > 0.0 ? 1.0 - smoothstep(iLight.w * 0.78, iLight.w, distance(root, uCam))
+                               : 1.0 - smoothstep(uFade.x, uFade.y, length(root.xz - uCam.xz));
+    p *= fade;
+    float sway = aColSway.a * iPosScale.w * iRot.w * fade;
     // the wind: a steady lean, and two waves that cross the field so that it moves in swathes, not in step
     float strength = length(uWind.xy);
     vec2 dir = strength > 1e-3 ? uWind.xy / strength : vec2(1.0, 0.0);
     float ph = iRot.z + dot(root.xz, dir) * 0.35;
-    float wave = sin(uWind.z * 1.9 - ph) * 0.6 + sin(uWind.z * 4.3 - ph * 1.7 + root.x) * 0.25 + sin(uWind.z * 8.1 + iRot.z * 5.0 + p.y * 5.0) * 0.15;
+    // PARADISO wraps the weather clock at 4096 s. Whole cycles keep fronds
+    // from snapping backwards on the wrap, in both the G-buffer and shadows.
+    float cycle = uWind.z * 0.00153398079;
+    float wave = sin(cycle * 1239.0 - ph) * 0.6
+               + sin(cycle * 2803.0 - ph * 1.7 + root.x) * 0.25
+               + sin(cycle * 5280.0 + iRot.z * 5.0 + p.y * 5.0) * 0.15;
     // Wind already includes gust speed. Limit bending in gales and pin roots in still air.
     float bend = 0.40 * (1.0 - exp(-strength * 0.063));
     vec2 off = dir * sway * bend * (1.0 + wave * 0.52);
@@ -67,7 +75,7 @@ void main() {
         p.y = max(y2, 0.02 * iPosScale.w);
     }
     p.xz += off;
-    p.y -= min(p.y * 0.7, dot(off, off) / max(p.y * 1.4, 0.10));
+    p.y -= min(max(p.y,0.0) * 0.7, dot(off, off) / max(p.y * 1.4, 0.10));
     // 0.4.7 (gamefixes: foliage did not react to rain) wet leaves hang heavier - the tips droop and spread a little -
     // and the falling drops strike them: a quick, small, uneven bob, each leaf on its own beat, stronger the harder it falls
     if (pliant > 0.0 && (uRainFall.x > 0.01 || uRainFall.y > 0.01)) {
@@ -76,8 +84,9 @@ void main() {
         p.y -= droop;
         p.xz *= 1.0 + 0.6 * droop / max(0.2, iPosScale.w);
         float seed = fract(sin(dot(root.xz + p.xz * 3.0, vec2(12.9898, 78.233))) * 43758.5453);
-        float beat = uWind.z * (9.0 + 7.0 * seed) + seed * 40.0;
-        float hit = pow(max(0.0, sin(beat)), 12.0) * (0.5 + 0.5 * sin(beat * 0.37 + seed * 9.0));
+        float taps = round((9.0 + 7.0 * seed) / 0.00153398079);
+        float beat = cycle * taps + seed * 40.0;
+        float hit = pow(max(0.0, sin(beat)), 12.0) * (0.5 + 0.5 * sin(cycle * round(taps * 0.37) + seed * 23.8));
         p.y -= hit * 0.035 * uRainFall.x * tip * iPosScale.w;
     }
     vCol = aColSway.rgb * mix(vec3(0.82, 0.86, 0.80), vec3(1.14, 1.08, 0.86), iRot.y);

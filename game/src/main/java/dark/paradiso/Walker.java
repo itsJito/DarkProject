@@ -8,12 +8,13 @@ import static org.lwjgl.glfw.GLFW.*;
 /** Player contact in the island's metric coordinate frame. Fly mode is a survey tool. */
 final class Walker implements GameModule {
     static final float EYE = 1.65f, HEIGHT = rpg.actor.Body.MALE.height;
+    static final float RADIUS = .28f;
     final Island island;
     final IslandWeather weather;
     private static final String[] CONDITIONS={"auto","clear","partly-cloudy","overcast","showers","heavy-rain","storm","fog"};
     private static final boolean ANIMATE=Boolean.getBoolean("paradiso.animate");
     private static final String HOUR=System.getProperty("paradiso.hour");
-    boolean readout,paused;
+    boolean readout=Boolean.getBoolean("paradiso.readout"),paused;
     float statusTime;
     String status="";
     int quality=switch (System.getProperty("paradiso.quality","high")) {
@@ -92,6 +93,10 @@ final class Walker implements GameModule {
                 tell("Return above the island to land");
                 return;
             }
+            if (fly && island.trunkAt(x,island.ground.height(x,z),z,RADIUS)) {
+                tell("Move clear of the trunk to land");
+                return;
+            }
             fly=!fly;
             swimming=false;
             if (!fly) { y=island.ground.height(x,z)+EYE; waterContact(); }
@@ -116,14 +121,27 @@ final class Walker implements GameModule {
         return (input.down(positive)?1:0)-(input.down(negative)?1:0);
     }
 
+    private boolean canStep(float ground,float nx,float nz) {
+        float next=island.ground.height(nx,nz);
+        if (!Float.isFinite(next)) return false;
+        float feet=Math.max(ground,y-EYE);
+        return next-feet<=Math.hypot(nx-x,nz-z)*1.12+.001 &&
+               !island.trunkAt(nx,Math.max(feet,next),nz,RADIUS);
+    }
+
     void move(float sx,float sz,boolean jump,float dt) {
         int n=Math.max(1,(int)Math.ceil(dt*90));
         float step=dt/n;
         for (int part=0;part<n;part++) {
             float nx=x+sx*step, nz=z+sz*step;
-            float ground=island.ground.height(x,z), next=island.ground.height(nx,nz);
-            if (Float.isFinite(next) && next-ground<=Math.hypot(nx-x,nz-z)*1.12+.001) {
+            float ground=island.ground.height(x,z);
+            if (canStep(ground,nx,nz)) {
                 x=nx; z=nz;
+            } else if (sx!=0 && sz!=0) {
+                // A shoulder brushing a palm shouldn't stop the whole walk.
+                if (Math.abs(sx)>Math.abs(sz) && canStep(ground,nx,z)) x=nx;
+                else if (canStep(ground,x,nz)) z=nz;
+                else if (canStep(ground,nx,z)) x=nx;
             }
             ground=island.ground.height(x,z);
             float water=island.water(x,z);

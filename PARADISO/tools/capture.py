@@ -1,4 +1,4 @@
-"""Shadow 0.0.2.1. One offscreen PARADISO process with host safety checks."""
+"""One queued PARADISO process with AstrattoCam and EXSTRESS."""
 import argparse
 import os
 from pathlib import Path
@@ -61,7 +61,9 @@ def main():
     cli.add_argument("--width",type=int,default=1600)
     cli.add_argument("--height",type=int,default=900)
     cli.add_argument("--frames",type=int,default=24)
+    cli.add_argument("--compact",action="store_true",help="cap output at 1280x720 and use a 768 MiB heap")
     cli.add_argument("--animate",action="store_true",help="run the weather clock and film every third frame with EXSTRESS")
+    cli.add_argument("--readout",action="store_true",help="show the live H-key weather panel on normal views")
     cli.add_argument("--profile",action="store_true",help="record after timing, avoiding readbacks during measurement")
     cli.add_argument("--hour",type=float,help="lock every requested view to the same decimal hour")
     cli.add_argument("--weather",default="auto")
@@ -69,14 +71,20 @@ def main():
     cli.add_argument("--quality",choices=("low","medium","high","ultra"),default="high")
     cli.add_argument("--native",action="store_true",help="use the isolated PARADISO engine build")
     cli.add_argument("--compile",action="store_true",help="use a local javac overlay for iterating on the map")
+    cli.add_argument("--check",action="store_true",help="compile and run Phase 1 contact checks without opening a window")
     cli.add_argument("--packaged",action="store_true",help="use the game and engine jars without development overrides")
     args=cli.parse_args()
+    if args.check:
+        args.compile=True
+    if args.compact:
+        scale=min(1,1280/args.width,720/args.height) if min(args.width,args.height)>0 else 1
+        args.width,args.height=round(scale*args.width),round(scale*args.height)
     if not re.fullmatch(r"[A-Za-z0-9_-]+",args.name) or args.frames<1 or args.packaged and (args.compile or args.native) or args.width<256 or args.height<144:
         cli.error("invalid capture name, frame count or build selection")
     if args.hour is not None and not 0<=args.hour<24:
         cli.error("--hour must be in [0,24)")
     queued(args.name)
-    java,_,cp=(BUILD/"city-launch.txt").read_text().splitlines()
+    java,_,cp=(line.strip('"') for line in (BUILD/"city-launch.txt").read_text().splitlines())
     env=os.environ.copy()
     env.update(ASTRATTO_JAVA_FALLBACK="0",ASTRATTO_NOVSYNC="1")
     if args.native:
@@ -91,17 +99,27 @@ def main():
     else:
         env["ASTRATTO_SHADERS"]=str(ROOT/"Astratto/shaders")
         overlay=BUILD/"paradiso-classes"
+        # The quick compiler and Gradle can both be between builds. Keep the
+        # packaged game last so it never shadows a freshly compiled class.
+        cp=os.pathsep.join([cp,str(BUILD/"tmp/jc"),str(BUILD/"libs/darkproject.jar")])
         if args.compile:
             overlay.mkdir(exist_ok=True)
             files=[*sorted((ENGINE/"cam").glob("*.java")),*sorted((ENGINE/"exstress").glob("*.java")),
                    *sorted((ENGINE/"terrain").glob("*.java")),*sorted((SOURCES/"dark/paradiso").glob("*.java")),
                    ENGINE/"bridge/RenderCommands.java",ENGINE/"bridge/AstrattoNative.java",ENGINE/"render/Shaders.java",
                    SOURCES/"rpg/Main.java",SOURCES/"rpg/world/WorldMap.java"]
+            if args.check:
+                files.extend(Path(__file__).with_name(name+".java") for name in
+                             ("IslandChecks","Traverse","Check","FloraChecks","WeatherChecks"))
             compiler=Path(java).with_name("javac.exe" if os.name=="nt" else "javac")
             with compile_lock():
                 subprocess.run([str(compiler),"-J-XX:ActiveProcessorCount=3","-encoding","UTF-8","-d",str(overlay),
-                                "-classpath",os.pathsep.join([str(BUILD/"tmp/jc"),cp]),*[str(f) for f in files]],cwd=GAME,check=True)
+                                "-classpath",cp,*[str(f) for f in files]],cwd=GAME,check=True)
         cp=os.pathsep.join([str(overlay),str(GAME/"src/main/resources"),cp])
+        if args.check:
+            for suite in ("Check","FloraChecks","WeatherChecks"):
+                subprocess.run([java,"-Xmx640m","-XX:ActiveProcessorCount=2","-cp",cp,"dark.paradiso."+suite],cwd=GAME,check=True)
+            return
     dest=ROOT/"PARADISO/Renders"/args.name
     if dest.exists() and any(dest.glob("*.png")):
         cli.error("this pass already has captures, choose a new name")
@@ -109,20 +127,23 @@ def main():
         for p in psutil.process_iter(["name","cmdline"]):
             if (p.info["name"] or "").lower() in ("java","java.exe","javaw.exe") and "rpg.Main" in (p.info["cmdline"] or []):
                 sys.exit("DarkProject is already running")
+        # Leave room for driver allocations and the desktop, even on the small pass.
+        reserve=(3 if args.compact else 5)*1024**3
         ram=psutil.virtual_memory().available
         until=time.monotonic()+30
-        while ram<5*1024**3 and time.monotonic()<until:
+        while ram<reserve and time.monotonic()<until:
             time.sleep(1)
             ram=psutil.virtual_memory().available
-        if ram<5*1024**3:
-            sys.exit("host check: less than 5 GiB available")
+        if ram<reserve:
+            sys.exit(f"host check: less than {reserve//1024**3} GiB available")
         print(f"PARADISO {args.name}, {ram/(1024**3):.2f} GiB free",flush=True)
-        cmd=[java,"--enable-native-access=ALL-UNNAMED","-XX:ActiveProcessorCount=3","-Xms192m","-Xmx1400m",
+        cmd=[java,"--enable-native-access=ALL-UNNAMED","-XX:ActiveProcessorCount=3","-Xms192m","-Xmx768m" if args.compact else "-Xmx1400m",
              "-XX:ErrorFile=build/paradiso-err-%p.log",f"-Ddark.width={args.width}",f"-Ddark.height={args.height}",
              f"-Dparadiso.frames={args.frames}", f"-Dparadiso.weather={args.weather}", f"-Dparadiso.day={args.day}",
              f"-Dparadiso.quality={args.quality}",f"-Dparadiso.animate={str(args.animate).lower()}",
              f"-Dparadiso.profile={str(args.profile).lower()}","-cp",cp,"rpg.Main","--paradiso","--hidden","--capture",args.name]
         if args.hour is not None: cmd.insert(1,f"-Dparadiso.hour={args.hour}")
+        if args.readout: cmd.insert(1,"-Dparadiso.readout=true")
         if args.views: cmd+=["--views",args.views]
         options={"creationflags":subprocess.BELOW_NORMAL_PRIORITY_CLASS} if os.name=="nt" else {}
         start=time.monotonic()

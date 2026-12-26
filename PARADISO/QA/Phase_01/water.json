@@ -1,5 +1,6 @@
 {
-  "build": "0.0.2.1",
+  "build": "0.0.2.4",
+  "version": "3.2",
   "author": "Shadow",
   "spacing_m": 0.25,
   "bank_test_offset_m": 0.75,
@@ -13,7 +14,12 @@
       "largest_offset_EN": [
         1845.473,
         -806.461
-      ]
+      ],
+      "away_from_mouths": {
+        "samples": 45557,
+        "p99_vertical_error_m": 0.004596304034368082,
+        "max_vertical_error_m": 0.035356304384375446
+      }
     },
     "Great Lake": {
       "samples": 11528,
@@ -23,7 +29,12 @@
       "largest_offset_EN": [
         529.985,
         -428.491
-      ]
+      ],
+      "away_from_mouths": {
+        "samples": 11326,
+        "p99_vertical_error_m": 0.007662875373206646,
+        "max_vertical_error_m": 0.014711665913566208
+      }
     },
     "Crown River": {
       "samples": 3107,
@@ -64,7 +75,7 @@
       "exposed_inner_bank": 0,
       "bank_checks": 10814,
       "max_bank_vertical_error_m": 0.013948112734155416,
-      "p99_bank_vertical_error_m": 0.004660471478817067,
+      "p99_bank_vertical_error_m": 0.004696772899316751,
       "min_depth_EN": [
         1797.692,
         -769.316
@@ -93,8 +104,8 @@
       "wet_outer_bank": 0,
       "exposed_inner_bank": 0,
       "bank_checks": 10174,
-      "max_bank_vertical_error_m": 0.017087057436600883,
-      "p99_bank_vertical_error_m": 0.004902362660025501,
+      "max_bank_vertical_error_m": 0.016942787811209836,
+      "p99_bank_vertical_error_m": 0.008432801967473012,
       "min_depth_EN": [
         -650.0,
         430.0
@@ -102,17 +113,17 @@
     },
     "Palm Canal": {
       "samples": 5012,
-      "min_depth_m": 0.7649993896484375,
+      "min_depth_m": 0.7600021362304688,
       "max_depth_m": 1.5049267147213037,
       "dry_axis": 0,
       "wet_outer_bank": 0,
       "exposed_inner_bank": 0,
       "bank_checks": 9682,
-      "max_bank_vertical_error_m": 0.05002785434867896,
-      "p99_bank_vertical_error_m": 0.03507133959225265,
+      "max_bank_vertical_error_m": 0.005041106331503897,
+      "p99_bank_vertical_error_m": 0.004529744790065706,
       "min_depth_EN": [
         -625.0,
-        -1168.0
+        -1333.0
       ]
     }
   }

@@ -18,6 +18,7 @@ public final class IslandWeather {
     private final IslandClimate climate;
     private final ClimateField field;
     private final Weather light=new Weather();
+    private final IslandLightning lightning=new IslandLightning();
     private final float[] cube=new float[CUBE.length], land=new float[4];
     private final float[] roof=new float[ROOF*ROOF];
     private final float[] layers={
@@ -124,14 +125,7 @@ public final class IslandWeather {
         return distance/climate.tracks.length;
     }
 
-    private float flash(float storm) {
-        if (storm<.01f) return 0;
-        double t=climate.seconds()/15;
-        long interval=(long)(t/22);
-        double dt=t-22*interval-(1+18*variate(climate.seed()^0x47eda211L,0,interval));
-        if (dt<0 || dt>1.1) return 0;
-        return (float)(storm*(.74*Math.exp(-8*dt)+.33*Math.exp(-12*Math.abs(dt-.19))));
-    }
+    IslandLightning.Strike strike() { return IslandLightning.strike(field,climate); }
 
     private void landingHeights(float x,float z) {
         float left=(float)Math.floor(x/6)*6-ROOF/2f+3, north=(float)Math.floor(z/6)*6-ROOF/2f+3;
@@ -150,11 +144,11 @@ public final class IslandWeather {
         landingHeights(x,z);
         float intensity=s.rain;
         layers[1]=Math.max(1,Math.round(19300*precipitationScale*intensity));
-        layers[3]=mix(.0054f,.0071f,intensity);
-        layers[4]=mix(.095f,.19f,intensity);
+        layers[3]=mix(.0064f,.009f,intensity);
+        layers[4]=mix(.082f,.145f,intensity);
         layers[7]=(float)(dx*layers[9]%TILE);
         layers[8]=(float)(dz*layers[9]%TILE);
-        layers[16]=(.33f+.12f*intensity)/(float)Math.sqrt(precipitationScale);
+        layers[16]=(.19f+.08f*intensity)/(float)Math.sqrt(precipitationScale);
         layers[21]=Math.round(2900*precipitationScale*intensity);
         float below=field.map.ground.height(x,z), water=field.map.water(x,z);
         if (Float.isFinite(water)) below=Float.isFinite(below) ? Math.max(below,water) : water;
@@ -163,7 +157,7 @@ public final class IslandWeather {
     }
 
     /** All graphics passes use the same local observation. Survey overlays deliberately retain a neutral sky. */
-    public void render(RenderCommands cmd,float x,float y,float z,float clock,boolean survey) {
+    public void render(RenderCommands cmd,float x,float y,float z,float clock,boolean survey,int weatherBeam) {
         Sample s=sample(x,y,z,1);
         float hour=hour();
         double phase=(hour-6)*Math.PI/12;
@@ -175,8 +169,15 @@ public final class IslandWeather {
         Look.Key sky=Look.at("tropica",hour,survey ? null : light);
         float[] horizon=sky.horizon(), grade=sky.tint();
         float density=.00023f+(survey ? 0 : s.fog*.00034f);
+        var strike=survey ? null : strike();
+        float flash=0;
+        if (strike!=null) {
+            float range=(float)Math.hypot(x-strike.x(),z-strike.z());
+            flash=strike.pulse()*(1-smooth(100,3300,range));
+            lightning.draw(cmd,weatherBeam,strike,climate.seed(),range);
+        }
         cmd.env((float)Math.cos(phase),sunY,.39f,day,clock,light.rain,survey ? 0 : s.wet,0,light.overcast,
-                survey ? 0 : flash(s.storm),horizon[0],horizon[1],horizon[2],density,3150,6600,.026f,0,
+                flash,horizon[0],horizon[1],horizon[2],density,3150,6600,.026f,0,
                 1,1,1,.018f*day,Float.NaN,0,0,.049f);
         cmd.sky(sky.zenith(),horizon,sky.sun(),sky.cloudLit(),sky.cloudDark(),1,sky.sunStrength(),true,
                 Island.SEA,land,sky.seaShallow(),sky.seaDeep());

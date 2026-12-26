@@ -1,0 +1,3 @@
+0 coral-mile: 1.6 s, 32 pictures
+   mark    0.0  Storm  day 0  16.3999996 h  E -350.0  N -1639.1  H 4.3
+   nothing obviously broken. Watch it anyway.

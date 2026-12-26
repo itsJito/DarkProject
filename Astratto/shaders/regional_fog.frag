@@ -46,12 +46,25 @@ vec4 air(vec3 dir,float limit,float jitter,float forward) {
         float rain=local.g*(.00043+.00031*terrain.b)*exp(-max(0.,p.y-.9*uClimatePeak)*.026);
         if (mist+rain>.000022) {
             vec3 q=vec3((p.xz-uClimateDrift*.125)/1536.,p.y/260.);
+            // The wind blows a curtain of rain sideways as it falls. Drift must
+            // tile at 16384 m, the point where the Java clock wraps its offset.
+            if (regionalSky()) q=vec3((p.xz+vec2(.43,-.14)*p.y-uClimateDrift*.375)/1024.,p.y/2500.);
             vec3 cell=textureLod(uCloudNoise,q,0.).rgb;
             mist*=.63+.85*cell.g;
             rain*=.45+1.1*cell.r;
+            if (regionalSky()) {
+                rain*=.55+1.3*smoothstep(.32,.73,cell.r+.22*(cell.b-.5));
+                mist*=1.-.43*local.g;
+            }
         }
         float k=haze+mist+rain;
         vec3 light=mix(clearLight,mistLight,(mist+rain)/max(k,1.e-6));
+        if (regionalSky()) {
+            float shaft=skyTransmission(p,uSunDir);
+            light*=mix(vec3(1.),vec3(.46,.65,.88),local.g*(1.-.6*shaft));
+            light+=uSunCol*(.035+.22*forward)*shaft*(1.-terrain.b)*uDay;
+            light+=uLightning*vec3(.15,.19,.32)*terrain.b;
+        }
         scatter(result,light,k*ds);
         if (result.a<.014) break;
     }
@@ -98,6 +111,11 @@ vec4 clouds(vec3 dir,vec2 span,float jitter,float forward) {
         vec3 dark=uCloudDark*(.64+.16*overhead)*(1.-.31*wet);
         vec3 bright=uCloudLit*(1.15+.24*overhead)*(1.-.18*wet);
         vec3 light=mix(dark,bright,shade);
+        if (regionalSky()) {
+            float rim=sun*(1.-.81*density)*(.13+.70*forward);
+            light*=mix(vec3(1.),vec3(.43,.61,.89),wet*(1.-shade));
+            light+=uSunCol*rim*strength*(1.-wet);
+        }
         light+=uSunCol*(.038+.23*forward)*sun*strength*(1.-.58*density);
         light+=vec3(.68,.81,1.)*uLightning*(.25+terrain.b*1.42);
         // Preserve atmospheric depth over a long path and taper gently at the horizon.

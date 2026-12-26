@@ -1,0 +1,2 @@
+camera,quality,day,hour,weather,region,district,rain,wet,cloud,fog,wind_x,wind_z,visibility,framing,frames,readbacks_during_timing,samples,cpu_median_ms,gpu_median_ms,gpu_p95_ms,uploads_median_ms,shadows_median_ms,gbuffer_median_ms,ao_median_ms,ssr_median_ms,lighting_median_ms,fog_median_ms,forward_median_ms,resolve_median_ms,2d_median_ms
+coral-mile,high,0,16.40667,Storm,COUNTY-PC,PC-D3,1.0000,1.0000,1.0000,0.4743,-13.3824,4.8582,0.5500,-1.0000,96,true,72,0.4046,8.9467,11.0623,0.0010,0.7916,3.1365,0.3932,0.1567,0.9411,0.3492,2.5539,0.6943,0.0010

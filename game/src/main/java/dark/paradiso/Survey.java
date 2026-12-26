@@ -16,6 +16,36 @@ final class Survey {
 
     Survey(Ui2D ui,Island map) { this.ui=ui; this.map=map; }
 
+    void weather(int width,int height,Walker p) {
+        float k=Math.min(width/960f,Math.min(1.25f,height/720f));
+        if (p.statusTime>0) {
+            float pad=15*k, size=17*k;
+            float span=ui.width(p.status,size)+2*pad;
+            ui.rect((width-span)/2,height-58*k,span,36*k,0xd30b202c);
+            ui.centered(p.status,width*.5f,height-50*k,size,WHITE);
+        }
+        // The map and slope views have their own neutral light. A rain gauge
+        // on a clear survey made me think I'd broken the clouds again.
+        if (!p.readout || p.overlay!=0) return;
+        var s=p.weather.sample(p.x,p.y,p.z,1);
+        int minutes=Math.min(1439,(int)(p.hour*60));
+        String region=s.county().equals("PD") ? "Open sea" : map.region(s.county()).name();
+        String clock=String.format(Locale.ROOT,"%02d:%02d   /   Day %d   /   %s season%s",
+                minutes/60,minutes%60,p.weather.day(),p.weather.wetSeason()?"Wet":"Dry",p.paused?"   /   Paused":"");
+        float x=38*k, y=32*k;
+        ui.rect(x-16*k,y-12*k,326*k,198*k,0xde0b202c);
+        ui.rect(x-16*k,y-12*k,326*k,3*k,GOLD);
+        ui.shadow(clock,x,y,14*k,GOLD);
+        ui.shadow(region+"   /   "+s.state(),x,y+24*k,21*k,WHITE);
+        ui.shadow(String.format(Locale.ROOT,"Wind %.1f m/s     Visibility %.0f%%",
+                Math.hypot(s.windX(),s.windZ()),s.visibility()*100),x,y+59*k,15*k,BLUE);
+        ui.shadow(String.format(Locale.ROOT,"Rain %.0f%%     Wet ground %.0f%%     Fog %.0f%%",
+                s.rain()*100,s.wet()*100,s.fog()*100),x,y+82*k,14*k,WHITE);
+        ui.rect(x,y+110*k,294*k,k,0x805196aa);
+        ui.shadow("F6   Cycle weather       F7   Auto"+(p.weather.override().equals("auto")?"  (on)":""),x,y+124*k,14*k,GOLD);
+        ui.shadow("[  ]   Time      P   Pause clock      H   Hide",x,y+150*k,14*k,WHITE);
+    }
+
     void draw(int width,int height,Walker player) {
         w=width; h=height;
         f=.5f*h/(float)Math.tan(Math.toRadians(FOV*.5));
@@ -34,7 +64,7 @@ final class Survey {
         ui.rect(x,y,254*k,199*k,0xde0b202c);
         ui.rect(x,y,254*k,3*k,GOLD);
         ui.shadow("PARADISO",x+17*k,y+16*k,29*k,WHITE);
-        ui.shadow("SURVEY   /   MAP 3.0",x+18*k,y+55*k,13*k,GOLD);
+        ui.shadow("SURVEY   /   MAP "+map.mapVersion,x+18*k,y+55*k,13*k,GOLD);
         ui.shadow("10.000 km²   /   MSL 0 m",x+18*k,y+85*k,16*k,WHITE);
         ui.shadow("Mount Paradiso    480 m",x+18*k,y+112*k,16*k,WHITE);
         ui.shadow("Great Lake              65 m",x+18*k,y+136*k,16*k,BLUE);
@@ -61,7 +91,7 @@ final class Survey {
         float x0=margin+15*k, y0=h-margin-30*k;
         float bar=500*f/ALTITUDE;
         ui.rect(margin,y0-42*k,bar+32*k,77*k,0xc5122532);
-        ui.shadow("N   /   500 m",x0,y0-29*k,15*k,WHITE);
+        ui.shadow("N   /   500 m at MSL",x0,y0-29*k,13*k,WHITE);
         for (int b=0;b<4;b++) ui.rect(x0+b*bar/4,y0,bar/4,6*k,(b&1)==0 ? WHITE:GOLD);
         ui.shadow("EAST  +X     NORTH  -Z",x0,y0+13*k,10*k,WHITE);
         if (!player.fixed && map.terrain.contains(player.x,player.z)) {
@@ -80,7 +110,12 @@ final class Survey {
         ui.centered(name,left,top-.58f*size,size,color);
     }
 
-    private float scale(float x,float z) { return f/(ALTITUDE-map.terrain.height(x,z)); }
+    private float surface(float x,float z) {
+        float ground=map.terrain.height(x,z), water=map.water(x,z);
+        return Float.isFinite(water) ? Math.max(water,ground) : ground;
+    }
+
+    private float scale(float x,float z) { return f/(ALTITUDE-surface(x,z)); }
 
     private void path(Island.Point[] line,float weight,int color,boolean ground) {
         float lastX=0,lastY=0;
@@ -89,7 +124,7 @@ final class Survey {
             int n=Math.max(1,(int)Math.ceil(Math.hypot(b.x()-a.x(),b.z()-a.z())/6));
             for (int j=i==1?0:1;j<=n;j++) {
                 float x=(float)(a.x()+j*(b.x()-a.x())/n), z=(float)(a.z()+j*(b.z()-a.z())/n);
-                float y=ground ? map.terrain.height(x,z) : map.water(x,z);
+                float y=ground ? surface(x,z) : map.water(x,z);
                 if (!Float.isFinite(y)) y=map.terrain.height(x,z);
                 float px=w*.5f+(x-EAST)*f/(ALTITUDE-y), py=h*.5f+z*f/(ALTITUDE-y);
                 if (j>0) ui.line(lastX,lastY,px,py,weight,color);

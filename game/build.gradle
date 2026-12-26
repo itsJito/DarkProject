@@ -50,7 +50,7 @@ tasks.named('run', JavaExec) { workingDir = projectDir }
 
 tasks.register('paradiso', JavaExec) {
     group = 'application'
-    description = 'Explore PARADISO, the island map (Shadow 0.0.2.1).'
+    description = 'Explore PARADISO, the island map.'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = application.mainClass
     workingDir = projectDir

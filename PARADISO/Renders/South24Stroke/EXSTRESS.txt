@@ -1,0 +1,13 @@
+0 great-lake: 0.3 s, 6 pictures
+   mark    0.0  Storm  day 0  17.56 h  E 60.0  N -804.0  H 67.5
+   nothing obviously broken. Watch it anyway.
+1 windward: 0.3 s, 6 pictures
+   mark    0.0  Storm  day 0  17.56 h  E 1250.0  N 970.0  H 482.0
+   LOOK    0.0  BLANK: 6 pictures with nothing in them
+2 lake-approach: 0.3 s, 6 pictures
+   mark    0.0  Storm  day 0  17.56 h  E 530.0  N -820.0  H 204.0
+   nothing obviously broken. Watch it anyway.
+3 cam-lake: 0.3 s, 6 pictures
+   mark    0.0  Storm  day 0  17.56 h  E 448.3  N -440.0  H 131.7
+   framing 1.00 on average (0.70 and up is good)
+   nothing obviously broken. Watch it anyway.

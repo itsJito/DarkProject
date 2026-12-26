@@ -1,8 +1,8 @@
 {
-  "build": "0.0.2.1",
+  "build": "0.0.2.4",
   "author": "Shadow",
   "map": "PARADISO",
-  "version": "3.1",
+  "version": "3.2",
   "revision": "7af3b9e1e5a1a9be3a89971a5987872ff8969600",
   "vector_m2": 10000000.000000002,
   "inherited_1m_mask_m2": 10000042,

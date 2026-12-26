@@ -1,3 +1,23 @@
+# Alpha 0.0.2.4 · Branch Office
+
+Astratto South · Shadow, Aaron Rogers, Leslie Mills and Andrew Horton
+
+## New Features
+### Gameplay
+- Added palms, pines and woodland to PARADISO, with ground cover that now changes from beach to hillside
+
+## Changes
+### Gameplay
+- Changed the survey map to show the current map revision and a scale measured at sea level
+
+## Technical Changes
+### Gameplay
+- Changed the survey camera so it now checks for trunks and inland water when picking a view
+
+## Fixed Bugs
+### Gameplay
+- Fixed landing inside a tree when switching off flight in PARADISO
+
 # Alpha 0.0.2.3
 
 Developer: Hoodie

@@ -1,0 +1,2 @@
+build,phase,pass,camera,E,N,eye_H,yaw,pitch,fovY,hour,width,height,triangles,resident_mesh_bytes,uploads,upload_bytes,prepare_ms,cpu_ms,gpu_ms
+0.0.2.4,1,AR24wind,coral-mile,-350.0000,-1639.1000,4.3290,90.000,-1.000,62.000,16.407,1024,576,3344349,111500492,913,88003328,946.181,0.546,8.992

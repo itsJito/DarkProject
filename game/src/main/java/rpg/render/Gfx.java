@@ -3212,16 +3212,6 @@ public final class Gfx implements AutoCloseable {
             unit(headBase, b.head[1] / 2f, b, mesh("helmet:" + military, () -> HairMeshes.helmet(military)), 0xFFFFFF, shadowOnly);
         }
         if (farFigure) return;
-        var lid = look.apparel.at(rpg.actor.Apparel.Position.HAT);
-        if (lid != null && look.hat == Appearance.HAT_CAP) {
-            // a brim you can stand under
-            float wide = switch (lid.cut()) { case SUN_HAT -> 2f; case BUCKET -> 1.45f; case CAP, FIELD_CAP, VISOR -> .8f; default -> 0; };
-            boolean round = wide > 1; int rgb = round ? lid.rgb() : lid.trim();
-            if (wide > 0) {
-                m.set(headBase).translate(0, b.head[1] / 2f, 0).scale(b.head[0], b.head[1], b.head[2]).translate(0, .3f, round ? 0 : -.72f).scale(wide, .06f, round ? wide : .5f);
-                put(faceBit(), shadowOnly ? AstrattoNative.MODEL_SHADOW_ONLY : 0, ((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, 0, 1, .9f, 0);
-            }
-        }
         if (look.mask == 0) unit(headBase, b.head[1] / 2f, b, features(look), look.skinRgb(), shadowOnly);
         if (a.alive && !shadowOnly) {
             int mouth=a instanceof Npc npc && npc.speechTrack!=null ? npc.speechTrack.mouth(clock) : 0;
@@ -3290,10 +3280,9 @@ public final class Gfx implements AutoCloseable {
     private void garments(Actor a, Appearance look, Body b) {
         Outfit.Top t = Outfit.top(look);
         Outfit.Legs l = Outfit.legs(look);
-        Outfit.Shoes sh = Outfit.shoes(look);
         float[] tm = rig.seg[Seg.TORSO.ordinal()];
-        int top = look.topRgb(), cloth = Outfit.skirtRgb(look), shoe = look.shoesRgb();
-        boolean bodyArmor = a.eq.def(Slot.BODY) != null, legArmor = a.eq.def(Slot.LEGS) != null, feetArmor = a.eq.def(Slot.FEET) != null;
+        int top = look.topRgb(), cloth = Outfit.skirtRgb(look);
+        boolean bodyArmor = a.eq.def(Slot.BODY) != null, legArmor = a.eq.def(Slot.LEGS) != null;
         float tw = b.torso[0] * b.girth, td = b.torso[2] * b.depth;
         // how far forward and back the thighs swing (radians), for the panels
         float fwd = 0, back = 0;
@@ -3308,7 +3297,19 @@ public final class Gfx implements AutoCloseable {
         if (skirt > 0) {
             int c = cloth;
             float flare = l.kind() == Outfit.L_PLEATED ? 0.6f : l.kind() == Outfit.L_ROBE ? 0.45f : 0.35f;
-            panels(tm, hipW + flare, hipD + flare, skirt, fwd, back, c, l.kind() == Outfit.L_PLEATED, l.detail() == Outfit.D_SPLIT_FRONT);
+            var dress = look.apparel.at(rpg.actor.Apparel.Position.BASE);
+            var style = dress != null && dress.dress() ? dress : look.apparel.at(rpg.actor.Apparel.Position.LEGS);
+            int panel = box;
+            if (style != null) {
+                panel = mesh("skirt:" + style.id(), () -> ApparelMesh.panel(style));
+                c = 0xFFFFFF; // the panel carries its own colours, including the hem
+                flare = switch (style.cut()) {
+                    case PENCIL_SKIRT, KNIT_DRESS, CRYSTAL_DRESS -> -.22f;
+                    case MAXI_SKIRT -> .64f;
+                    default -> .16f;
+                };
+            }
+            panels(tm, hipW + flare, hipD + flare, skirt, fwd, back, c, l.kind() == Outfit.L_PLEATED, l.detail() == Outfit.D_SPLIT_FRONT, panel);
             if (l.detail() == Outfit.D_LAYERED) panels(tm, hipW + flare + 0.5f, hipD + flare + 0.5f, skirt * 0.55f, fwd, back, Skin.mix(0xFF000000 | cloth, 0xFFF0EBDD, 0.35f) & 0xFFFFFF, false, false);
             if (l.detail() == Outfit.D_WRAPPED) hangBox(tm, -hipW * 0.25f, 0.2f, -hipD / 2 - 0.05f, hipW * 0.55f, skirt * 0.9f, 0.3f, 0.12f + fwd, (Skin.shade(0xFF000000 | cloth, 0.8f) & 0xFFFFFF), 1);
         }
@@ -3322,7 +3323,6 @@ public final class Gfx implements AutoCloseable {
             }
             switch (t.neck()) {
                 case Outfit.NECK_HIGH -> hangBox(tm, 0, b.torso[1] + 1.4f, 0, 4.8f, 1.6f, Math.min(td, 4f) + 0.6f, 0, top, 0.95f);
-                case Outfit.NECK_COLLAR -> { hangBox(tm, -1.6f, b.torso[1] + 0.4f, -td / 2 - 0.2f, 1.6f, 1.6f, 0.4f, -0.35f, (Skin.shade(0xFF000000 | top, 1.12f) & 0xFFFFFF), 1); hangBox(tm, 1.6f, b.torso[1] + 0.4f, -td / 2 - 0.2f, 1.6f, 1.6f, 0.4f, -0.35f, (Skin.shade(0xFF000000 | top, 1.12f) & 0xFFFFFF), 1); }
                 default -> { }
             }
             if (t.detail() == Outfit.T_HOOD && a.eq.def(Slot.HEAD) == null && !HairMeshes.hasFall(look.hair)) {
@@ -3356,23 +3356,7 @@ public final class Gfx implements AutoCloseable {
             m.set(root).mul(seg).translate(0, -Body.SHIN + 0.85f, -ld / 2 - 0.85f).scale(lw * 0.3f, 0.12f, 0.9f);
             put(box, Garments.color(feet, "thread", 0xE6BE4A), 1, 0.4f, 0.6f);
         }
-        // the toes of shoes that have a shape of their own
-        if (!feetArmor && (look.bare & Appearance.BARE_FEET) == 0 && (sh.style() == Outfit.S_POINTED || sh.style() == Outfit.S_ROUNDED || sh.style() == Outfit.S_LACES)) for (Seg s : new Seg[]{Seg.R_LEG_LO, Seg.L_LEG_LO}) {
-            System.arraycopy(rig.seg[s.ordinal()], 0, seg.m, 0, 16);
-            float lw = b.leg[0] * b.limb, ld = b.leg[2] * b.limb;
-            float toe = sh.style() == Outfit.S_POINTED ? 0.74f : 0.88f;
-            float width = (lw - 0.24f) * toe;
-            float front = -ld * 0.46f;
-            int sole = look.shoes == 8 ? 0xD9D6CE : 0x211F21;
-            m.set(root).mul(seg).translate(0, -Body.SHIN + 0.18f, front - 0.43f).scale(width + 0.12f, 0.36f, 1.42f);
-            put(box, sole, 1, 0.91f, 0);
-            m.set(root).mul(seg).translate(0, -Body.SHIN + 0.65f, front - 0.37f).scale(width, 0.65f, 1.18f);
-            put(box, shoe, 1, 0.72f, 0);
-            if (sh.style() == Outfit.S_LACES) {
-                m.set(root).mul(seg).translate(0, -Body.SHIN + 1.04f, front - 0.20f).scale(width * 0.55f, 0.17f, 0.44f);
-                put(box, look.shoes == 8 ? 0xF0EDE4 : 0x4C4540, 1, 0.85f, 0);
-            }
-        }
+
     }
 
     /**
@@ -3588,6 +3572,10 @@ public final class Gfx implements AutoCloseable {
      * corner at the hip). Pleated cloth alternates light and dark strips; a split front leaves the front strip out.
      */
     private void panels(float[] torsoLocal, float w, float d, float len, float fwd, float back, int rgb, boolean pleats, boolean splitFront) {
+        panels(torsoLocal, w, d, len, fwd, back, rgb, pleats, splitFront, box);
+    }
+
+    private void panels(float[] torsoLocal, float w, float d, float len, float fwd, float back, int rgb, boolean pleats, boolean splitFront, int panel) {
         float[] qr = rig.seg[Seg.R_LEG_UP.ordinal()], ql = rig.seg[Seg.L_LEG_UP.ordinal()];
         float angR = thighAngle(qr, torsoLocal), angL = thighAngle(ql, torsoLocal);   // + the thigh forward
         int n = 12;
@@ -3620,7 +3608,7 @@ public final class Gfx implements AutoCloseable {
             System.arraycopy(torsoLocal, 0, seg.m, 0, 16);
             m.set(root).mul(seg).translate(px, 0.8f, pz).rotateY(yaw).rotateX(-out).translate(0, -len / 2, 0).scale(stripW, len, 0.6f);
             float sh = (nf > 0 ? 1f : 0.93f) * (pleats && i % 2 == 1 ? 0.9f : 1f);
-            put(box, 0, r0 * sh, g0 * sh, b0 * sh, 0, 1, 0.9f, 0);
+            put(panel, 0, r0 * sh, g0 * sh, b0 * sh, 0, 1, 0.9f, 0);
         }
     }
 

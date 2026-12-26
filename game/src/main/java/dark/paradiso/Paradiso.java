@@ -118,7 +118,7 @@ public final class Paradiso {
                     w.poll();
                     if (!game.tick(1f/60)) throw new IllegalStateException("Island tick");
                     stats=frame(w,game,gfx,mesh,p,1f/60);
-                    review.frame(i,stats);
+                    review.frame(i,stats,p);
                     if (i==frames-1) Main.shot(gfx,w.width,w.height,folder.resolve(v.name+".png").toFile());
                     w.swap();
                     w.input.endFrame();
@@ -183,9 +183,14 @@ public final class Paradiso {
         if (atlas) cmd.camera(view.m,proj.m,proj.m,Survey.EAST,Survey.ALTITUDE,0,0,-1,0,fov,aspect,12,far,6000,dt,p.reset);
         else cmd.camera(view.m,proj.m,proj.m,p.x,p.y,p.z,ux,uy,uz,fov,aspect,near,far,6000,dt,p.reset);
         p.reset=false;
-        p.weather.render(cmd,p.x,p.y,p.z,p.clock,p.overlay!=0);
+        p.weather.render(cmd,p.x,p.y,p.z,p.clock,p.overlay!=0,meshes.weatherBeam);
         meshes.draw(cmd,p.overlay);
-        if (atlas) { p.ui.begin(cmd); p.survey.draw(w.width,w.height,p); p.ui.end(); }
+        if (atlas || p.readout || p.statusTime>0) {
+            p.ui.begin(cmd);
+            if (atlas) p.survey.draw(w.width,w.height,p);
+            p.survey.weather(w.width,w.height,p);
+            p.ui.end();
+        }
         var stats=gfx.frame(w.width,w.height);
         if (stats==null) throw new IllegalStateException(gfx.renderer().lastError());
         return stats;

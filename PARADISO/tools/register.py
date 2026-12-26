@@ -1,4 +1,4 @@
-"""PARADISO Map 3.1. Resolve §8.2 against the project's unrounded metric records.
+"""PARADISO Map 3.2. Resolve §8.2 against the project's unrounded metric records.
 
 Run with --extract once to recover the inherited geometry from the ALPHA revision.
 Ordinary rebuilds work entirely from the reviewed Phase 1 sources on disk.
@@ -21,8 +21,8 @@ SOURCE = PD / "source"
 GAME = ROOT / "game/src/main/resources/maps/PARADISO"
 QA = PD / "QA/Phase_01"
 BASE = "7af3b9e1e5a1a9be3a89971a5987872ff8969600"
-BUILD = "0.0.2.1"
-VERSION = "3.1"
+BUILD = "0.0.2.4"
+VERSION = "3.2"
 sys.path.insert(0, str(ROOT / "game/build/paradiso-tools"))
 
 import numpy as np
@@ -73,7 +73,7 @@ def pairs(s):
 def geometry():
     """Read the same unrounded rings as Island and convert positive north to -Z."""
     data = json.loads((GAME/"geography.geojson").read_text(encoding="utf8"))
-    require(data["version"] == VERSION, "Rebuild the Map 3.1 geography register first")
+    require(data["version"] == VERSION, "Rebuild the Map 3.2 geography register first")
     result = {}
     for f in data["features"]:
         g = f["geometry"]

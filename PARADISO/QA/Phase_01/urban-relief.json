@@ -1,0 +1,248 @@
+{
+  "version": "3.2",
+  "axes": "X=E, Y=H, Z=-N",
+  "sampling_m": 2,
+  "source": "Unbuilt ground on the 1 m terrain. Includes banks and beaches.",
+  "regions": {
+    "PC-D1": {
+      "samples": 71204,
+      "min_max_m": [
+        9.86,
+        24.98
+      ],
+      "median_p95_max_pct": [
+        2.0,
+        8.01,
+        39.21
+      ]
+    },
+    "PC-D2": {
+      "samples": 69253,
+      "min_max_m": [
+        8.27,
+        35.99
+      ],
+      "median_p95_max_pct": [
+        2.27,
+        9.23,
+        54.54
+      ]
+    },
+    "PC-D3": {
+      "samples": 94467,
+      "min_max_m": [
+        -0.0,
+        19.7
+      ],
+      "median_p95_max_pct": [
+        6.59,
+        17.0,
+        64.81
+      ]
+    },
+    "PC-D4": {
+      "samples": 38487,
+      "min_max_m": [
+        -0.0,
+        24.47
+      ],
+      "median_p95_max_pct": [
+        8.0,
+        19.76,
+        72.82
+      ]
+    },
+    "PC": {
+      "samples": 274396,
+      "min_max_m": [
+        -0.0,
+        35.98
+      ],
+      "median_p95_max_pct": [
+        4.07,
+        15.28,
+        69.68
+      ]
+    },
+    "VT-D1": {
+      "samples": 93211,
+      "min_max_m": [
+        6.09,
+        42.29
+      ],
+      "median_p95_max_pct": [
+        5.13,
+        12.33,
+        44.34
+      ]
+    },
+    "VT-D2": {
+      "samples": 16732,
+      "min_max_m": [
+        21.57,
+        32.32
+      ],
+      "median_p95_max_pct": [
+        1.75,
+        11.45,
+        38.95
+      ]
+    },
+    "VT-D3": {
+      "samples": 18330,
+      "min_max_m": [
+        25.13,
+        28.81
+      ],
+      "median_p95_max_pct": [
+        1.6,
+        3.25,
+        5.49
+      ]
+    },
+    "VT-D4": {
+      "samples": 71696,
+      "min_max_m": [
+        12.16,
+        42.29
+      ],
+      "median_p95_max_pct": [
+        5.06,
+        8.93,
+        12.48
+      ]
+    },
+    "VT": {
+      "samples": 200811,
+      "min_max_m": [
+        6.09,
+        42.29
+      ],
+      "median_p95_max_pct": [
+        4.08,
+        10.36,
+        44.34
+      ]
+    },
+    "RS-D1": {
+      "samples": 27575,
+      "min_max_m": [
+        53.24,
+        87.76
+      ],
+      "median_p95_max_pct": [
+        2.67,
+        48.19,
+        101.01
+      ]
+    },
+    "RS-D2": {
+      "samples": 72103,
+      "min_max_m": [
+        41.68,
+        95.04
+      ],
+      "median_p95_max_pct": [
+        8.03,
+        35.44,
+        75.29
+      ]
+    },
+    "RS-D3": {
+      "samples": 20743,
+      "min_max_m": [
+        51.48,
+        66.6
+      ],
+      "median_p95_max_pct": [
+        2.05,
+        15.76,
+        21.82
+      ]
+    },
+    "RS-D4": {
+      "samples": 21114,
+      "min_max_m": [
+        62.88,
+        94.09
+      ],
+      "median_p95_max_pct": [
+        2.85,
+        10.14,
+        13.34
+      ]
+    },
+    "RS": {
+      "samples": 142182,
+      "min_max_m": [
+        41.76,
+        94.99
+      ],
+      "median_p95_max_pct": [
+        6.45,
+        33.89,
+        101.05
+      ]
+    },
+    "SU-D1": {
+      "samples": 35904,
+      "min_max_m": [
+        7.41,
+        36.33
+      ],
+      "median_p95_max_pct": [
+        5.48,
+        19.47,
+        56.59
+      ]
+    },
+    "SU-D2": {
+      "samples": 15281,
+      "min_max_m": [
+        20.46,
+        31.83
+      ],
+      "median_p95_max_pct": [
+        2.35,
+        9.01,
+        12.4
+      ]
+    },
+    "SU-D3": {
+      "samples": 5778,
+      "min_max_m": [
+        19.05,
+        21.5
+      ],
+      "median_p95_max_pct": [
+        1.58,
+        3.24,
+        5.59
+      ]
+    },
+    "SU-D4": {
+      "samples": 35216,
+      "min_max_m": [
+        3.41,
+        20.21
+      ],
+      "median_p95_max_pct": [
+        2.38,
+        9.86,
+        12.83
+      ]
+    },
+    "SU": {
+      "samples": 92774,
+      "min_max_m": [
+        3.41,
+        36.33
+      ],
+      "median_p95_max_pct": [
+        2.65,
+        13.18,
+        56.59
+      ]
+    }
+  }
+}

@@ -100,7 +100,8 @@ void main() {
     variation += beach*(.12*fleck+.10*grains);
     albedo *= clamp(1.+variation,.42,1.5);
     float damp = (1.-smoothstep(-.5,6.,-coast+1.6*soil+.7*blotch));
-    float moisture=uClimateOn!=0 ? climateAt(vP.xz).a : uWet;
+    vec4 weather=uClimateOn!=0 ? climateAt(vP.xz) : vec4(0.,0.,0.,uWet);
+    float moisture=weather.a;
     float wet = clamp(max(damp,stream*.72)+moisture*.55,0.,1.);
     albedo *= mix(vec3(1.),vec3(.72,.795,.855),wet);
     // Tangent perturbation fades as a feature approaches the pixel footprint.
@@ -119,6 +120,19 @@ void main() {
         albedo *= mix(.78,1.05,smoothstep(.18,.59,veil));
     }
     float rough = clamp(.88-.16*rock+.14*grit-.49*wet,.18,.98);
+    // A downpour leaves a patchwork of sky reflections on level ground. Let
+    // the high spots dry first and keep the vertical faces of the cliffs rough.
+    if (uClimateOn!=0 && moisture>.22 && dist<160.) {
+        float basin=.48*mid.g+.34*stratum.r+.18*fine.a;
+        float pool=smoothstep(.22,.87,moisture)*smoothstep(.986,.999,n.y)*
+                   smoothstep(.77-.27*moisture,.88-.27*moisture,basin)*
+                   (1.-smoothstep(65.,160.,dist))*(1.-.55*grass);
+        vec3 ripple=vec3(grit,0.,grains)*weather.g*.083;
+        N=normalize(mix(N,vec3(0.,1.,0.)+ripple,pool*.91));
+        float grazing=pow(1.-max(dot(N,normalize(uCam-vP)),0.),3.);
+        albedo=mix(albedo,uSkyHorizon*(.38+.32*grazing),pool*(.18+.48*grazing));
+        rough=mix(rough,.12+.05*weather.g,pool);
+    }
     if (uKind == 3) {
         albedo = texture(uDetail,vData.xy).rgb;
         ao = vData.w;

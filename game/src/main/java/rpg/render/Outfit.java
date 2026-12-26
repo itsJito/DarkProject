@@ -157,6 +157,9 @@ public final class Outfit {
             case SWEATSHIRT -> new Top(SLEEVE_LONG, NECK_CREW, HEM_WAIST, false, LAYER_NONE, T_NONE, .2f, false);
             case HOODIE -> TOPS[16];
             case POLO -> TOPS[1];
+            case SCRUB, TUNIC -> new Top(SLEEVE_SHORT, NECK_V, HEM_WAIST, false, LAYER_NONE, T_NONE, .12f, false);
+            case LAB_COAT -> TOPS[11];
+            case DEALER -> TOPS[9];
             case KNIT_DRESS -> new Top(SLEEVE_LONG, NECK_CREW, HEM_WAIST, false, LAYER_NONE, T_NONE, 0f, true);
             default -> top(a.top);
         };

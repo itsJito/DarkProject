@@ -1,4 +1,4 @@
-"""PARADISO · Shadow · Map 3.1
+"""PARADISO · Shadow · Map 3.2
 Build the single terrain shared by Astratto's renderer and contact queries.
 
 A 2 m working surface carries the long wavelengths, erosion and material
@@ -230,7 +230,7 @@ def design_surface(geo):
         valley = center + 2.5 + d*mix(.24,.085,high)
         h = mix(h, valley, s(reach,0,d)*s(0,110,coast))
     h = blur(h, 15)
-    stage("Reconcile the conditioned survey with Map 3.1 district unions")
+    stage("Reconcile the conditioned survey with Map 3.2 district unions")
     cities = {key: g for key, g in geo.items() if g["kind"]=="city"}
     urban,strand = city_relief(h,dem,cover,cities,coast)
     stage("Sculpt ridgelines, gullies, cliffs and dune systems")

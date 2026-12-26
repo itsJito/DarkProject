@@ -1,0 +1,21 @@
+0 atlas: 0.0 s, 1 pictures
+   mark    0.0  Showers  day 0  9.5000000 h  E 50.0  N 0.0  H 3820.0
+   nothing obviously broken. Watch it anyway.
+1 great-lake: 0.0 s, 1 pictures
+   mark    0.0  Partly Cloudy  day 0  9.1000004 h  E 60.0  N -804.0  H 67.5
+   nothing obviously broken. Watch it anyway.
+2 emerald: 0.0 s, 1 pictures
+   mark    0.0  Clear  day 0  16.6000004 h  E 808.0  N -460.0  H 56.6
+   nothing obviously broken. Watch it anyway.
+3 cam-summit: 0.0 s, 1 pictures
+   mark    0.0  Clear  day 0  9.1999998 h  E -187.5  N 75.2  H 536.9
+   framing 1.00 on average (0.70 and up is good)
+   LOOK    0.0  BLANK: 1 pictures with nothing in them
+4 cam-lake: 0.0 s, 1 pictures
+   mark    0.0  Partly Cloudy  day 0  9.1999998 h  E 448.3  N -440.0  H 131.7
+   framing 1.00 on average (0.70 and up is good)
+   nothing obviously broken. Watch it anyway.
+5 cam-canal: 0.0 s, 1 pictures
+   mark    0.0  Clear  day 0  16.2000008 h  E -60.0  N -1354.6  H 11.8
+   framing 1.00 on average (0.70 and up is good)
+   nothing obviously broken. Watch it anyway.

@@ -18,6 +18,8 @@ import java.nio.IntBuffer;
 final class IslandMeshes implements AutoCloseable {
     static final int PATCH = 128;
     private final NativeRenderer renderer;
+    final int weatherBeam;
+    private final IslandFlora flora;
     private final HeightSurface surface;
     private final HeightSurface.Tessellator tessellator;
     private final int nx, nz, tint, material, shelf, detail;
@@ -32,6 +34,8 @@ final class IslandMeshes implements AutoCloseable {
 
     IslandMeshes(Island map, NativeRenderer renderer) throws IOException {
         this.renderer = renderer;
+        weatherBeam=renderer.mesh(rpg.render.Meshes.unitBox(),36);
+        if (weatherBeam==0) throw new IllegalStateException(renderer.lastError());
         surface = map.terrain;
         tessellator = surface.new Tessellator(PATCH);
         nx = surface.width/PATCH; nz = surface.depth/PATCH;
@@ -71,6 +75,8 @@ final class IslandMeshes implements AutoCloseable {
             map.ground.index(verts,elements);
             put(count++, NativeRenderer.ROCK);
         }
+        flora=new IslandFlora(map,renderer);
+        bytes+=flora.meshBytes;
     }
 
     private int texture(byte[] data, int width, int height, int flags) {
@@ -167,8 +173,11 @@ final class IslandMeshes implements AutoCloseable {
     }
 
     void prepare(float x,float y,float z) {
-        uploads=0;
-        transferred=0;
+        triangles-=flora.triangles;
+        flora.prepare(x,y,z);
+        triangles+=flora.triangles;
+        uploads=flora.uploads;
+        transferred=flora.transferred;
         for (int iz=0;iz<nz;iz++) for (int ix=0;ix<nx;ix++) {
             int tile=iz*nx+ix;
             float dx=Math.max(0,Math.abs(surface.x0+(ix+.5f)*PATCH-x)-PATCH*.5f);
@@ -192,6 +201,8 @@ final class IslandMeshes implements AutoCloseable {
     }
 
     @Override public void close() {
+        flora.close();
+        renderer.release(AstrattoNative.RES_MESH,weatherBeam);
         for (int id:list) if (id!=0) renderer.release(AstrattoNative.RES_MESH,id);
         for (int id:new int[]{tint,material,shelf,detail}) renderer.release(AstrattoNative.RES_TEXTURE,id);
         MemoryUtil.memFree(verts);

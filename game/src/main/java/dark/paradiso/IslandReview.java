@@ -22,7 +22,7 @@ final class IslandReview implements AutoCloseable {
     private int count;
     private AstrattoCam.Shot shot;
     private String view;
-    private List<Recorder.Fact> facts;
+    private long markedStrike;
 
     IslandReview(NativeRenderer renderer,int width,int height,int frames,String pass,Path directory) throws IOException {
         this.frames=frames;
@@ -40,18 +40,30 @@ final class IslandReview implements AutoCloseable {
         shot=selected;
         film.roll(view);
         var s=p.weather.sample(p.x,p.y,p.z,1);
-        facts=List.of(new Recorder.Fact(s.county(),s.state(),0,0,p.x,p.z));
-        film.mark(String.format(Locale.ROOT,"%s  day %d  %.2f h  E %.1f  N %.1f  H %.1f",s.state(),p.weather.day(),p.hour,p.x,-p.z,p.y));
+        markedStrike=-1;
+        film.mark(String.format(Locale.ROOT,"%s  day %d  %.7f h  E %.1f  N %.1f  H %.1f",s.state(),p.weather.day(),p.hour,p.x,-p.z,p.y));
     }
 
-    void frame(int frame,NativeRenderer.Stats stats) {
+    void frame(int frame,NativeRenderer.Stats stats,Walker p) {
         if (frame>=Math.min(24,frames/2) && stats.gpuMs>0 && Float.isFinite(stats.gpuMs)) {
             values[0][count]=stats.cpuMs;
             values[1][count]=stats.gpuMs;
             for (int i=0;i<NativeRenderer.GPU_PASSES;i++) values[2+i][count]=stats.passGpuMs[i];
             count++;
         }
-        if (!PROFILE || frame==frames-1) film.frame(frame/60.,facts,shot);
+        if (PROFILE && frame!=frames-1) return;
+        List<Recorder.Fact> facts=List.of();
+        if (film.due()) {
+            var s=p.weather.sample(p.x,p.y,p.z,1);
+            facts=List.of(new Recorder.Fact(s.county(),s.state(),0,0,p.x,p.z));
+            var bolt=p.overlay==0 ? p.weather.strike() : null;
+            if (bolt!=null && bolt.pulse()>=.008f && bolt.event()!=markedStrike) {
+                markedStrike=bolt.event();
+                film.mark(String.format(Locale.ROOT,"Strike %d  E %.1f  N %.1f  H %.1f  %.7f h",
+                        bolt.event(),bolt.x(),-bolt.z(),bolt.y(),p.hour));
+            }
+        }
+        film.frame(frame/60.,facts,shot);
     }
 
     private float percentile(int index,double fraction) {

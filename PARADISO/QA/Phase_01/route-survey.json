@@ -1,17 +1,40 @@
 {
-  "version": "3.1",
-  "routes": 131,
+  "version": "3.2",
+  "routes": 147,
   "by_region": {
     "PC": 35,
     "VT": 29,
     "RS": 33,
     "SU": 25,
-    "national": 9
+    "national": 25
   },
-  "connected_to_R1": 131,
+  "connected_to_R1": 143,
+  "within_print_precision": 147,
+  "trailhead_offsets": [
+    {
+      "route": "TR-LM-03",
+      "parent": "East Lake Trail",
+      "gap_m": 0.003549
+    },
+    {
+      "route": "TR-LM-08",
+      "parent": "R1",
+      "gap_m": 0.018398
+    },
+    {
+      "route": "TR-LM-11",
+      "parent": "R1",
+      "gap_m": 0.039223
+    },
+    {
+      "route": "TR-LM-13",
+      "parent": "TR-LM-11",
+      "gap_m": 0.0
+    }
+  ],
   "highway_length_m": 8898.9334,
-  "total_centerline_m": 78861.057,
-  "largest_length_residual_m": 0.020674,
+  "total_centerline_m": 81063.87,
+  "largest_length_residual_m": 0.064186,
   "crossings": [
     {
       "id": "BR-01",
@@ -174,7 +197,16 @@
       "north": -98.015,
       "structure": "bridge reservation",
       "offset": 3.9e-05
+    },
+    {
+      "id": "BR-19",
+      "route": "MIL-W3",
+      "water": "Avista Creek",
+      "east": -750.0,
+      "north": 345.0,
+      "structure": "bridge reservation",
+      "offset": 0.0
     }
   ],
-  "scope": "Centerline intersections and reserved crossings only. No physical walkability claim."
+  "scope": "Printed lines, including 16 landmark spurs. MIL-W3 is an internal walk. No physical walkability claim."
 }

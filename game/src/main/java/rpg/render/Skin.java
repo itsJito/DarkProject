@@ -34,7 +34,14 @@ public final class Skin {
     private final java.util.Map<Integer, Wounds.Fine> fine = new java.util.HashMap<>();
     public final Body body;
 
-    private Skin(Body body) { this.body = body; }
+    final Appearance look;
+    final Armor cover;
+
+    private Skin(Appearance look, Armor cover) {
+        this.look = look.copy();
+        this.cover = cover;
+        this.body = Body.of(look);
+    }
 
     public int[] dims(Part p) {
         return switch (p) {
@@ -220,7 +227,7 @@ public final class Skin {
 
     /** The skin with the blood on the body painted over it (on the clothes, and on armor where armor covers). */
     public static Skin paint(Appearance look, Armor armor, java.util.List<rpg.actor.Blood.Mark> blood, double now) {
-        Skin s = new Skin(Body.of(look));
+        Skin s = new Skin(look, armor);
         s.seed = 0x51ED + look.skin * 31L + look.hair * 977L + look.top * 7L;
         s.head(look);
         s.torso(look);
@@ -278,13 +285,6 @@ public final class Skin {
                 for (int j = 2; j < 7; j++) set(Part.HEAD, FRONT, 9 + (j & 1), j, 0xFF6E6552);
                 for (int f : new int[]{RIGHT, LEFT}) rect(Part.HEAD, f, 0, 7, 16, 8, 0xFF3A2A20);
             }
-        }
-        if (look.neck > 0) {
-            var chain = look.apparel.at(Apparel.Position.NECK);
-            int gold = chain == null ? 0xFFD8B040 : 0xFF000000 | chain.rgb(), deep = chain == null ? 0xFF9A7420 : shade(gold, .66f);
-            int w = faceW(Part.TORSO, FRONT), cx = w / 2;
-            for (int i = 0; i < w; i++) { int dy = Math.abs(i - cx) < 3 ? 2 - Math.abs(i - cx) / 2 : 0; if (Math.abs(i - cx) <= w / 3) set(Part.TORSO, FRONT, i, dy, (i & 1) == 0 ? gold : deep); }
-            set(Part.TORSO, FRONT, cx, 3, gold);
         }
         if (look.hat == Appearance.HAT_POLICE) {
             // the peaked cap: navy crown, black band and peak, a silver cap badge front and centre
@@ -758,9 +758,6 @@ public final class Skin {
                 int seam = shade(top, 0.75f);
                 for (int side : new int[]{-1, 1}) {
                     int x = cx + (side < 0 ? -3 : 2);
-                    int length = side < 0 ? 9 : 8;
-                    rect(p, FRONT, x, 2, x + 1, length, 0xFFD3D0C1);
-                    set(p, FRONT, x, length, 0xFF787875);
                     for (int j = 0; j < 4; j++) set(p, FRONT, x + side * (j + 1), 13 + j, seam);
                 }
                 for (int j = 0; j < 6; j++)
@@ -858,7 +855,11 @@ public final class Skin {
             case 24 -> {
                 sides(p,21,23,ink,0);
                 rect(p,FRONT,2,7,w-2,11,0xFFBB383C);
-                rect(p,FRONT,4,11,w-4,13,ink);
+                rect(p,FRONT,3,11,w-3,13,ink);
+                rect(p,FRONT,3,8,w-3,10,ink);
+                set(p,FRONT,4,9,ivory);
+                set(p,FRONT,w-5,9,ivory);
+                rect(p,FRONT,cx-1,11,cx+1,12,ivory);
             }
             case 25 -> {
                 rect(p,FRONT,w-5,7,w-2,9,ivory);
@@ -925,7 +926,22 @@ public final class Skin {
             if (was == skin || was >>> 24 == 0) continue;
             int x = i + f * 5, r = Math.floorMod(x * 73 + j * 151 + x * j * 7, 101), c = was;
             switch (s.graphic()) {
-                case HULA -> { int k = Math.floorMod(x * 3 + j * 5, 17); c = k < 3 ? a : k == 7 ? b : was; }
+                case HULA -> {
+                    // A little dancer and a flower share the repeat. Leave enough blue to see both.
+                    int u=(i+4*(j/10))%8, v=j%10;
+                    if (v==1 && u==3 || v==2 && (u==1 || u==5) || v==3 && u>=2 && u<=4
+                            || v==4 && u==3 || v==8 && (u==2 || u==4)) c=b;
+                    if (v>=5 && v<=7 && Math.abs(u-3)<=v-5 || v==0 && u==3
+                            || Math.abs(u-6)+Math.abs(v-5)==1) c=a;
+                }
+                case REFLECTIVE -> {
+                    if(j==11 || j==12 || j==17 || j==18) c=a;
+                    if(j==13 || j==19) c=b;
+                }
+                case BANK, SECURITY, STORE, COURIER, CLINIC, EMT -> {
+                    if(p==Part.TORSO && f==FRONT && i>=faceW(p,f)-5 && i<faceW(p,f)-2 && j>=6 && j<=8)
+                        c=j==6 ? a : b;
+                }
                 case TIGER -> { if (Math.floorMod(j * 2 + (int) (2.4 * Math.sin(x * .9)), 7) < 2) c = a; }
                 case SNAKE, CROC -> c = (x + j) % 4 == 0 || Math.floorMod(x - j, 4) == 0 ? shade(was, .7f) : r < 22 ? mix(was, a, .5f) : was;
                 case LEOPARD -> c = r < 16 ? a : r < 27 ? b : was;
@@ -1210,17 +1226,6 @@ public final class Skin {
         if (sh.sandal()) {
             // a sole, the foot bare, straps of the style
             sides(p, 23, 24, shade(shoe, 0.6f), 0.03f);
-            switch(look.shoes) {
-                case 20 -> sides(p,top,top+3,0xFFF1DFC1,.1f);
-                case 21 -> { sides(p,top,top+2,0xFFBA323E,.02f); rect(p,outside,1,20,7,22,0xFF333C61); }
-                case 22 -> {
-                    for(int f=RIGHT;f<=BACK;f++) for(int i=0;i<faceW(p,f);i++)
-                        for(int j=top;j<23;j++) if((i+j)%2==0) set(p,f,i,j,0xFFF7F3DB);
-                }
-                case 23 -> { sides(p,22,24,0xFFDBB681,.02f); rect(p,outside,1,20,6,22,0xFF222430); }
-                case 24 -> { sides(p,23,24,0xFFF4EBDD,.01f); rect(p,FRONT,0,22,legsW,23,0xFFF4EBDD); }
-                case 25 -> { sides(p,22,23,0xFF5F86B8,.04f); rect(p,outside,1,20,6,22,0xFFD98BA6); rect(p,BACK,1,20,legsW-1,22,0xFFD98BA6); rect(p,FRONT,1,21,3,23,shade(shoe,.66f)); sides(p,23,24,0xFFB9B09C,.05f); }
-            }
             cap(p, BOTTOM, shade(shoe, 0.5f), 0.04f);
             switch (sh.style()) {
                 case Outfit.S_SANDAL_STRAP -> rect(p, FRONT, 0, 21, legsW, 22, shoe);

@@ -57,6 +57,7 @@ public final class CharModel {
                     layer[i + 2] *= 1 - 0.08f * taper;
                 }
         }
+        new ApparelMesh(m, s).fit();
         return m;
     }
 

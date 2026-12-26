@@ -1,0 +1,13 @@
+0 great-lake: 0.8 s, 16 pictures
+   mark    0.0  Storm  day 0  17.5581703 h  E 60.0  N -804.0  H 67.5
+   mark    0.6  Strike 191  E 350.6  N 244.1  H 179.5  17.5607395 h
+   nothing obviously broken. Watch it anyway.
+1 lake-approach: 0.8 s, 16 pictures
+   mark    0.0  Storm  day 0  17.5581703 h  E 530.0  N -820.0  H 204.0
+   mark    0.6  Strike 191  E 350.6  N 244.1  H 179.5  17.5607395 h
+   nothing obviously broken. Watch it anyway.
+2 cam-lake: 0.8 s, 16 pictures
+   mark    0.0  Storm  day 0  17.5581703 h  E 448.3  N -440.0  H 131.7
+   mark    0.6  Strike 191  E 350.6  N 244.1  H 179.5  17.5607395 h
+   framing 1.00 on average (0.70 and up is good)
+   nothing obviously broken. Watch it anyway.

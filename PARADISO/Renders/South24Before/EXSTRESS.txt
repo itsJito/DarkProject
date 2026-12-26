@@ -1,0 +1,21 @@
+0 atlas: 0.2 s, 4 pictures
+   mark    0.0  Showers  day 0  9.50 h  E 50.0  N 0.0  H 3820.0
+   nothing obviously broken. Watch it anyway.
+1 slopes: 0.2 s, 4 pictures
+   mark    0.0  Showers  day 0  9.50 h  E 50.0  N 0.0  H 3820.0
+   nothing obviously broken. Watch it anyway.
+2 summit: 0.2 s, 4 pictures
+   mark    0.0  Overcast  day 0  8.40 h  E -102.5  N 502.5  H 481.6
+   nothing obviously broken. Watch it anyway.
+3 great-lake: 0.2 s, 4 pictures
+   mark    0.0  Partly Cloudy  day 0  9.10 h  E 60.0  N -804.0  H 67.5
+   nothing obviously broken. Watch it anyway.
+4 emerald: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  16.60 h  E 808.0  N -460.0  H 56.6
+   nothing obviously broken. Watch it anyway.
+5 strand: 0.2 s, 4 pictures
+   mark    0.0  Partly Cloudy  day 0  9.70 h  E -128.0  N -1656.0  H 2.6
+   nothing obviously broken. Watch it anyway.
+6 canal: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  16.20 h  E 0.0  N -1353.0  H 12.3
+   nothing obviously broken. Watch it anyway.

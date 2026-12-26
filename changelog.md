@@ -1,5 +1,17 @@
 # DarkProject Changelog
 
+## Alpha 0.0.2.4 · Astratto South
+
+### Shadow (Mark Leonard) · Phase 1 survey and integration
+- Imported the GDD Map 3.2 register and checked the metric coast, lake, six waterways, four counties and sixteen district boundaries. The atlas reads the loaded revision and projects over the water surface. The scale bar uses mean sea level.
+- Updated the terrain survey to 147 route reservations and 19 crossings, including the separate MIL-W3 campus walk. 143 lines connect to Route 1 exactly. Three printed trailheads fall 3.5–39.2 mm short, including the approach to a fourth trail. Preserved the coordinates and recorded the offsets in route-survey.json. No pavement or bridges in Phase 1.
+- Connected trunk contact to walking, sliding and landing from flight. AstrattoCam scouts now check inland water and trunks. Added a compact queued EXSTRESS capture option and a headless check of all 896 terrain patches at four detail levels.
+
+### South team
+- Aaron Rogers worked on regional planting, wind and root placement. Leslie Mills worked on wearable models. Andrew Horton worked on regional weather and lightning. Review in progress.
+
+North's 0.0.2.3 closeout remains under its original credits below.
+
 ## Alpha 0.0.2.3
 
 Developer: Hoodie

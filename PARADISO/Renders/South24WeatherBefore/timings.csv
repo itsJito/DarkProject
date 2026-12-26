@@ -1,0 +1,4 @@
+camera,quality,day,hour,weather,region,district,rain,wet,cloud,fog,wind_x,wind_z,visibility,framing,frames,readbacks_during_timing,samples,cpu_median_ms,gpu_median_ms,gpu_p95_ms,uploads_median_ms,shadows_median_ms,gbuffer_median_ms,ao_median_ms,ssr_median_ms,lighting_median_ms,fog_median_ms,forward_median_ms,resolve_median_ms,2d_median_ms
+great-lake,high,0,9.10000,Storm,COUNTY-PC,,1.0000,1.0000,1.0000,0.5341,-9.1879,5.5189,0.5500,-1.0000,18,true,9,0.5189,17.0547,18.8549,0.0010,0.6564,7.6012,0.6564,0.2232,1.3373,0.5407,4.9541,1.0465,0.0010
+strand,high,0,9.70000,Storm,COUNTY-PC,PC-D3,1.0000,1.0000,1.0000,0.4623,-10.4269,5.3721,0.5500,-1.0000,18,true,9,0.4224,12.9761,13.4042,0.0010,0.5970,4.1329,0.6564,0.1013,1.2841,0.5263,4.6684,1.0434,0.0010
+windward,high,0,8.50000,Storm,COUNTY-VT,,1.0000,1.0000,1.0000,0.4773,-8.9950,3.3915,0.5500,-1.0000,18,true,9,0.5338,15.5976,15.7696,0.0010,0.1731,8.1070,0.6164,0.0901,1.1366,0.6226,3.7427,0.9676,0.0010

@@ -1,0 +1,18 @@
+0 great-lake: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  9.1000004 h  E 60.0  N -804.0  H 67.5
+   nothing obviously broken. Watch it anyway.
+1 emerald: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  16.6000004 h  E 808.0  N -460.0  H 56.6
+   nothing obviously broken. Watch it anyway.
+2 strand: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  9.6999998 h  E -128.0  N -1656.0  H 2.6
+   nothing obviously broken. Watch it anyway.
+3 cascade: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  9.1000004 h  E 300.0  N 0.0  H 101.6
+   nothing obviously broken. Watch it anyway.
+4 coral-mile: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  16.3999996 h  E -350.0  N -1639.1  H 4.3
+   nothing obviously broken. Watch it anyway.
+5 south-shore: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  9.6000004 h  E 40.0  N -1970.0  H 148.0
+   nothing obviously broken. Watch it anyway.

@@ -14,9 +14,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
 
-/** PARADISO · Shadow · 0.0.2.1. Loads the metric source once. All other code sees X,Y,Z. */
+/** Loads the metric source once. All other code sees X,Y,Z. */
 public final class Island {
-    public static final String ID = "PARADISO", BUILD = "0.0.2.1";
+    public static final String ID = "PARADISO", BUILD = "0.0.2.4";
     static final float SEA = 0;
     public final String mapVersion;
     public final HeightSurface terrain;
@@ -37,9 +37,11 @@ public final class Island {
     void clearStems() { stems = null; }
 
     void plantStem(float x,float y,float z,float radius,float height) {
+        if (!terrain.contains(x,z)) throw new IllegalArgumentException("Stem outside PARADISO");
         int columns=terrain.width/CELL;
         if (stems==null) stems=new Stem[columns*(terrain.depth/CELL)];
-        int index=(int)((z-terrain.z0)/CELL)*columns+(int)((x-terrain.x0)/CELL);
+        int index=Math.min(terrain.depth/CELL-1,(int)((z-terrain.z0)/CELL))*columns+
+                  Math.min(columns-1,(int)((x-terrain.x0)/CELL));
         stems[index]=new Stem(x,y,z,radius,y+height,stems[index]);
     }
 
