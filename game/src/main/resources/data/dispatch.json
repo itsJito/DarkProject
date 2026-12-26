@@ -220,11 +220,6 @@
     "Units clear the area. We'll keep the case open.",
     "Cancel the search. Suspect not located."
   ],
-  "custody": [
-    "Suspect in custody. Code four, good work.",
-    "We have one in custody. All units stand down.",
-    "Code four, suspect detained. Resume patrol."
-  ],
   "crimes": {
     "THEFT": [
       "a theft",

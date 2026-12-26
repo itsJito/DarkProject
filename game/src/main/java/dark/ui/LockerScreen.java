@@ -38,6 +38,7 @@ public final class LockerScreen implements Screen {
     static final int BLUE = 0xFF4FA3FF, WHITE = 0xFFE8EAEC, ACC = 0xFFE8A43C;
     static final String[] SLOT_NAMES = {"Sidearm", "Sidearm", "Longarm", "Longarm"};
 
+    public Container locker() { return locker; }
     public LockerScreen(Rpg g, Container locker, String title) {
         this.g = g; this.city = g.city; this.locker = locker; this.title = title;
         catalogue = new GunstoreScreen(g);

@@ -30,7 +30,7 @@ public final class CityFixtures {
         CityItems.init();
         FURNITURE.clear(); DOORS.clear(); Placing.LOOKS.clear(); Placing.turned = 0;
         long id = Ids.CITY_FIXTURES;
-        long extra=Ids.CITY_FIXTURES+100_000;
+        long extra=Ids.CITY_FIXTURES+100_000, mess=Ids.CITY_FIXTURES+185_000, late=Ids.CITY_FIXTURES+191_000;   // the mess came late: numbers of its own, or every chair after it swaps places in an old save
         for (DevCity.Place p : DevCity.PLACES) {
             g.loadingStep();
             for (DevCity.DoorSpec d : p.doors) {
@@ -50,7 +50,7 @@ public final class CityFixtures {
             for (DevCity.Furnish f : p.furniture) {
                 Furniture.Kind kind;
                 try { kind = Furniture.Kind.valueOf(f.kind()); } catch (IllegalArgumentException e) { continue; }
-                Furniture fu = new Furniture(p.extension ? extra++ : id++, kind, f.x0(), f.z0(), f.x1(), f.z1(), f.h(), Placing.facing(g, p, f, kind), 0, false, f.floor());
+                Furniture fu = new Furniture(f.late() ? late++ : p.id.equals("military") ? mess++ : p.extension ? extra++ : id++, kind, f.x0(), f.z0(), f.x1(), f.z1(), f.h(), Placing.facing(g, p, f, kind), 0, false, f.floor());
                 float[] look = Placing.look(p, f, kind); if (look != null) Placing.LOOKS.put(fu, look);
                 fu.name = f.name();
                 g.objects.add(fu);
@@ -105,6 +105,7 @@ public final class CityFixtures {
             f.name = "Bank counter"; g.objects.add(f); g.objects.furniture.add(f); f.place(g, true); FURNITURE.put("bank/Bank counter", f);
         }
         SmartFixtures.install(g);
+        Homes.install(g);
         dark.property.Security.install(g);
         Streets.install(g);
         g.objects.registerDoors();

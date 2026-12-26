@@ -144,6 +144,8 @@ struct Impact {
 
 class Space {
 public:
+    /** Nobody home: no muscles, so nothing in here may make energy (see trim). */
+    bool passive = false;
     explicit Space(JobPool* pool = nullptr) : pool_(pool) {}
 
     /** How fast an overlap (m/s) or a joint bent past its stop (rad/s) may be put right. Unlimited unless set: a limb
@@ -218,6 +220,8 @@ private:
     float step_ = STEP;
     std::vector<int> order_, worldBodies_;   // (2.14) the broadphase's order along x, kept; the bodies that touch the world
     int iterations_ = VELOCITY_ITERATIONS;
+    void trim();
+    std::vector<V3> before_;                   // every body's speed and spin before last step's pushes went back on
     /** (2.10.1) The joints with a waking end this step (the rest are skipped). */
     std::vector<int> active_;
     uint64_t contactTotal_ = 0;

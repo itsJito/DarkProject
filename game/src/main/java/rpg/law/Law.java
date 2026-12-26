@@ -471,6 +471,9 @@ public final class Law {
                 default -> "Leave that alone! Someone call " + force + ".";
             } : g.city != null && g.city.roles.crew(w.id) != null ? w.fightTarget != 0 || rpg.ai.Squads.busy(g, w) || g.city.firearms.shotsNear(w.x, w.z, 45, 12) > 0 || g.city.apprehension.surrendered(w.id) ? null : new String[]{"I didn't see nothing.", "Not our problem. Walk."}[(int) Math.floorMod(w.id, 2L)]   // that lot shouting for the police would be a first
             : kind.equals("THEFT") ? "Thief!" : kind.equals("MURDER") ? "Murder!" : dark.ai.MarketWitness.trade(kind) ? dark.ai.MarketWitness.react(g,w,account) : "Police!";
+            // Jim: seen somebody get hurt. How long that takes to land, and what they do then, is up to them (dark.ai.Shock)
+            if (violent && affected != null && affected != culprit && g.city.alarm.shock.violence(w, culprit, affected, kind.equals("MURDER"))) continue;
+            if (kind.equals("VANDALISM") && g.city != null && g.city.alarm.shock.rampage(w, culprit, incident)) continue;
             w.wantYaw=(float)Math.atan2(-(culprit.x-w.x),-(culprit.z-w.z)); if (protest!=null && (!repeat || w.speech == null)) g.ai.say(w,protest);
             // (0.3.0) a start at it, then fear - or, for the police and the hard, anger
             rpg.render.Faces.startle(g, w, w.combatant() ? rpg.render.Faces.Mood.ANGRY : kind.equals("MURDER") || kind.equals("ASSAULT") ? rpg.render.Faces.Mood.AFRAID : rpg.render.Faces.Mood.DISGUSTED, 4);
@@ -482,8 +485,10 @@ public final class Law {
             if (who != 0 && w.watch())
                 report(w, w.memories.get(w.memories.size() - 1), w);
             // violence is shouted to everyone in earshot at once (word of mouth, not a broadcast)
-            g.ai.rumors.alarm(w, w.memories.get(w.memories.size() - 1));
+            // (not by the one bleeding out: he's in no state to tell the street who it was)
+            if (w != affected || w.hp > w.maxHp() * .35f) g.ai.rumors.alarm(w, w.memories.get(w.memories.size() - 1));
         }
+        if (kind.equals("VANDALISM") && !repeat && g.city != null) g.city.alarm.shock.crash(culprit, incident, seen);   // Jim: the ones with their backs to it have still got ears
         if (culprit == g.player) {
             if (seen.isEmpty()) g.chat.crime("unseen " + kind, "Nobody saw your " + crimeWord(kind) + " in " + jur + ".");
             else g.chat.crime("seen " + kind, names(seen) + (seen.size() == 1 ? " saw" : " all saw") + " your " + crimeWord(kind) + " in " + jur + ". If it reaches the police, a case will be opened.");
@@ -528,6 +533,7 @@ public final class Law {
             m.reported = true;   // never a report: an opinion is not testimony
             w.remember(m, 24);
             g.state.commit("CrimeSuspected", w.id, culprit.id, jur, eventId, kind + " (circumstantial) by " + w.name);
+            if (g.city.alarm.shock.busy(w)) continue;
             if (w.speech == null) g.ai.say(w, kind.equals("MURDER") ? "What did you do to them?" : "What's going on there?");
             w.wantYaw = (float) Math.atan2(-(culprit.x - w.x), -(culprit.z - w.z));
         }

@@ -97,7 +97,7 @@ public final class Wreckage {
     public static synchronized Props.Layer[] model(Furniture f) {
         float w = f.facing % 2 == 0 ? f.width() : f.depth(), d = f.facing % 2 == 0 ? f.depth() : f.width();
         return MODELS.computeIfAbsent(modelKey(f), k -> {
-            if (f.interior != null && f.interior != rpg.render.InteriorModel.FRIDGE) return f.interior.build();
+            if (f.interior != null && f.interior != rpg.render.InteriorModel.FRIDGE) return f.interior.build(f.state);
             Props.Layer[] smart = rpg.render.SmartModels.of(f, w, d);
             if (smart != null) return smart;
             return switch (special(f)) {
@@ -351,12 +351,21 @@ public final class Wreckage {
         if (g.fx != null) g.fx.chips(f.x, f.floor + 0.5f, f.z, 16);
         g.noise(by, f.x, f.floor + 0.5f, f.z, 16, 0.8f);
         var ev = g.state.commit("FurnitureWrecked", by == null ? 0 : by.id, f.id, f.jurisdiction(), 0, f.kind.title);
-        if (by != null && f.owner != 0 && f.owner != by.id && !Places.OUTSIDE.equals(f.jurisdiction())) g.law.crime(by, "VANDALISM", 0, 8, null, ev.id());
+        if (by != null && theirs(f, by) && !Places.OUTSIDE.equals(f.jurisdiction())) g.law.crime(by, "VANDALISM", 0, 8, null, ev.id());
     }
 
     private final java.util.Set<Long> reported = new java.util.HashSet<>();
+    /** Jim: somebody else's. What stands in a shop is the shop's, name on it or not: you could take a bat to every counter in town and it wasn't a crime. */
+    private boolean theirs(Furniture f, Actor by) {
+        if (f.owner != 0) return f.owner != by.id;
+        var s = g.city == null ? null : g.city.storeAt(f.x, f.z);
+        if (s == null || by.id == s.manager || g.city.staffOf(s).contains(by.id)) return false;   // everybody on the payroll, on shift or not
+        // a round that went wide while he was fighting for his life isn't a grudge against the counter
+        Actor foe = by instanceof rpg.ai.Npc n && n.fightTarget != 0 ? g.actor(n.fightTarget) : by.cs.lastAttacker != 0 && g.time - by.cs.lastHurt < 8 ? g.actor(by.cs.lastAttacker) : null;
+        return foe == null || g.law == null || g.law.unlawful(by, foe);
+    }
     private void damaged(Furniture f, Actor by) {
-        if (by == null || f.owner == 0 || f.owner == by.id || Places.OUTSIDE.equals(f.jurisdiction()) || !reported.add(f.id)) return;
+        if (by == null || !theirs(f, by) || Places.OUTSIDE.equals(f.jurisdiction()) || !reported.add(f.id)) return;
         var ev = g.state.commit("FurnitureDamaged", by.id, f.id, f.jurisdiction(), 0, f.kind.title);
         g.law.crime(by, "VANDALISM", 0, 3, null, ev.id());
     }
@@ -453,6 +462,15 @@ public final class Wreckage {
         for (var it = shards.iterator(); it.hasNext(); ) { Shard s = it.next(); var r = g.lastRigids.body(s.body); if (r != null && r.y < -4) { release(s); it.remove(); } }
     }
 
+    /** Jim: the loose piece nearest here, {x, y, z}. Null: floor's clean. */
+    public float[] piece(double x, double z, double within) { Shard s = nearest(x, z, within); if (s == null) return null; var r = g.lastRigids.body(s.body); return new float[]{r.x, r.y, r.z}; }
+    /** Somebody's picked it up. */
+    public void pickUp(double x, double z, double within) { Shard s = nearest(x, z, within); if (s != null) { shards.remove(s); release(s); } }
+    private Shard nearest(double x, double z, double within) {
+        Shard best = null; double d = within;
+        for (Shard s : shards) { var r = s.body == 0 ? null : g.lastRigids.body(s.body); if (r == null) continue; double q = Math.hypot(r.x - x, r.z - z); if (q < d) { d = q; best = s; } }
+        return best;
+    }
     private void release(Shard s) { if (s != null && s.body != 0 && g.game != null) { g.game.commands().release(s.body); s.body = 0; } }
 
     /** A piece's mesh is remade from what is left of it: its parts not knocked off, by layer. */

@@ -165,7 +165,7 @@ final class CityChecksCorner {
             if (rap > 0 && rap != lastRap && raps < 4) { lastRap = rap; t.reel.mark("rap " + ++raps); if (k != null) touch.add(fromDoor(at0.door, k)); }
             if (raps == 4 && g.time - rap > 1) CityChecksReel.hold(false);
             if (k != null && r.setAt >= 0) { seenOf++; if (g.reviewCam == null || !clear(g.reviewCam, k, new float[]{k.x, k.eyeY(), k.z})) covered++; }
-            if (rap > 0 && g.time - rap > 2.5) { t.cut(); at0 = null; }
+            if (rap > 0 && g.time - rap > 2.5 || at0.door.open && r.phase == Raids.Phase.ENTRY && g.time - r.since > 2) { t.cut(); at0 = null; }
             return;
         }
         // the room, from the sofa: running before the door goes, or the first second's missed
@@ -185,7 +185,7 @@ final class CityChecksCorner {
         }
         int up = 0; for (var b : c.breaches.byDoor.values()) up += b.stacked.size();
         if (r.phase == Raids.Phase.STACK && up >= 5 && !had.contains("knock")) for (int dark = 0; dark < 2; dark++) for (var b : c.breaches.byDoor.values()) {
-            Npc k = c.breaches.first(b); if (k == null || b.stacked.size() < 2 || dark == 0 && !lit(b.door)) continue;
+            Npc k = c.breaches.first(b); if (k == null || b.door.open != propped || b.stacked.size() < 2 || dark == 0 && !lit(b.door)) continue;
             List<Npc> mates = new ArrayList<>(); for (long id : b.stacked) if (id != k.id && g.actor(id) instanceof Npc n) mates.add(n);
             left = 0;
             // he's looking along the wall at the door now and square into it when he knocks: his front now is his side then
@@ -333,6 +333,7 @@ frame(); var order = List.of(Narcotics.Stage.TIP, Narcotics.Stage.WATCH, Narcoti
         }
         while (g.time < by && f.stage.ordinal() < Narcotics.Stage.SERVED.ordinal()) frame();
         // where each of them is on the way to the wall, and nobody indoors ahead of the knock
+        if (propped) for (var d : s.ways) if (!d.locked) { d.setOpen(g, true, null, g.state.newRequestId()); d.autoOpened = false; }
         Set<String> early = new TreeSet<>(); double nextLine = 0; Map<Long, Double> got = new LinkedHashMap<>();
         by = Math.min(by, g.time + 45);
         while (g.time < by && f.raid() != null && f.raid().phase == Raids.Phase.STACK && !f.raid().blown) {
@@ -364,11 +365,14 @@ frame(); var order = List.of(Narcotics.Stage.TIP, Narcotics.Stage.WATCH, Narcoti
         }
         StringBuilder order = new StringBuilder(); for (var e : got.entrySet()) order.append(String.format("%s %.1f, ", g.actor(e.getKey()) instanceof Npc n ? n.name : "?", e.getValue()));
         System.out.println("    (wall) got there, first to last: " + order + (off.isEmpty() ? "" : "never: " + off));
-        List<String> ajar = new ArrayList<>(); for (var d : s.ways) if (d.open && !d.removed) ajar.add(d.name);
-        t.need("every door's shut when they knock on it " + ajar, ajar.isEmpty());
-        double took = f.raid() == null ? -1 : when(f.raid(), " KNOCK");
+        List<String> ajar = new ArrayList<>(); for (var b : c.breaches.byDoor.values()) if (b.door.open && !b.door.removed) { if (b.knocker != 0) ajar.add(b.door.name);
+            StringBuilder by2 = new StringBuilder(); for (Npc n : g.npcs) if (n.alive && n.loaded && n.distTo(b.door.x, b.door.z) < 3) by2.append(String.format("%s %.1f m (%s), ", n.name, n.distTo(b.door.x, b.door.z), n.lastOutcome));
+            System.out.printf("    (ajar) %s stood open, shuts itself %b, by it: %s%n", b.door.name, b.door.autoOpened, by2); }
+        t.need("nobody's knocking on an open door " + ajar, ajar.isEmpty());
+        double took = f.raid() == null ? -1 : when(f.raid(), " KNOCK"); boolean early2 = took < 0 && f.raid() != null && f.raid().blown;
+        if (early2) took = when(f.raid(), "shooting before the knock");   // somebody inside opened up first: no knock to wait for
         t.need("all of them at their own place " + off, off.isEmpty()); t.need(String.format("nobody stood in anybody else (%.2f m)", gap), gap > .45);
-        t.need("both doors covered " + at2, at2.size() == 2); t.need(String.format("on the wall inside half a minute (%.1f s)", took), took > 0 && took < 29.5);
+        t.need("both doors covered " + at2, at2.size() == 2); t.need(String.format("on the wall inside half a minute (%.1f s%s)", took, early2 ? ", shot at first, no knock" : ""), took > 0 && took < 29.5);
         t.need("nobody's indoors before the knock " + early, early.isEmpty());
         t.need("the team gets there and goes (" + f.stage + ")", f.stage == Narcotics.Stage.SERVED);
         return f;
@@ -395,6 +399,84 @@ frame(); var order = List.of(Narcotics.Stage.TIP, Narcotics.Stage.WATCH, Narcoti
         t.need("four raps (" + raps + ")", t.shots == null || raps == 4);
         if (t.shots != null) t.need("the knock's on film and nobody's back is in the way (" + covered + " of " + seenOf + " frames covered)", seenOf > 200 && covered * 20 < seenOf);
         t.drawAll = false; }
+    /** Can you walk from one room to the next in there, or is it round the block every time? CITY_ONLY=cornerFloor */
+    static void cornerFloor() {
+        t.section("Corner: room to room"); if (!open(15)) return;
+        floor("quiet"); for (var d : s.inner) { d.setLocked(g, false); d.setOpen(g, true, null, g.state.newRequestId()); } for (int i = 0; i < 40; i++) frame(); floor("doors open"); paces();
+    }
+    private static double onFoot(float[] a, float[] b) {
+        int[] r = g.vox.navigation.route(a[0], F, a[1], b[0], F, b[1], q -> true, false, 0, null, g.time, true); if (r == null) return -1;
+        double m = 0; float px = a[0], pz = a[1]; for (int leg : r) { float[] q = rpg.ai.Waypoints.point(leg); m += Math.hypot(q[0] - px, q[1] - pz); px = q[0]; pz = q[1]; } return m;
+    }
+    /** Same trips counted in rooms and in metres: how far, how long it takes to work out, and does it ever get worse. */
+    private static void paces() {
+        var nav = g.vox.navigation; var dice = new java.util.Random(23); List<float[][]> trips = new ArrayList<>(); trips.add(new float[][]{{279.6f, 417.5f}, {267.5f, 424.5f}});
+        for (int tries = 0; trips.size() < 300 && tries < 60000; tries++) {
+            float ax = 100 + dice.nextInt(400) + .5f, az = 200 + dice.nextInt(400) + .5f; double turn = dice.nextDouble() * Math.PI * 2, far = 8 + dice.nextInt(60); float bx = (float) Math.floor(ax + Math.sin(turn) * far) + .5f, bz = (float) Math.floor(az + Math.cos(turn) * far) + .5f;
+            if (nav.validPoint(ax, F, az, q -> true) && nav.validPoint(bx, F, bz, q -> true)) trips.add(new float[][]{{ax, az}, {bx, bz}});
+        }
+        for (var p : trips) onFoot(p[0], p[1]);   // the map's built now, neither of them pays for it
+        double[][] m = new double[2][trips.size()]; boolean was = rpg.ai.RuntimeNavigation.metres; double[] ms = new double[2], worst = new double[2]; long[] rooms = new long[2], cells = new long[2];
+        try { for (int round = 0; round < 4; round++) for (int k = 0; k < 2; k++) { rpg.ai.RuntimeNavigation.metres = k == 1; long r0 = nav.regionExpansions, c0 = nav.expansions;
+            for (int i = 0; i < trips.size(); i++) { long t0 = System.nanoTime(); m[k][i] = onFoot(trips.get(i)[0], trips.get(i)[1]); double took = (System.nanoTime() - t0) / 1e6; if (round > 0) { ms[k] += took / 3; worst[k] = Math.max(worst[k], took); } }
+            rooms[k] = nav.regionExpansions - r0; cells[k] = nav.expansions - c0; } } finally { rpg.ai.RuntimeNavigation.metres = was; }
+        double a = 0, b = 0; int shorter = 0, longer = 0, lost = 0, found = 0;
+        for (int i = 0; i < trips.size(); i++) { double x = m[0][i], y = m[1][i]; if (x < 0 || y < 0) { if (x >= 0) lost++; if (y >= 0) found++; continue; } a += x; b += y; if (y < x - 2) shorter++; if (y > x + 2) longer++;
+            if (Math.abs(x - y) > 8) { var p = trips.get(i); System.out.printf("    (paces) %.0f,%.0f to %.0f,%.0f: %.1f m in rooms, %.1f m in metres%n", p[0][0], p[0][1], p[1][0], p[1][1], x, y); } }
+        for (int k = 0; k < 2; k++) System.out.printf("    (paces) %s: %.0f m, %.3f ms a trip, worst %.2f ms, %d rooms and %d cells opened%n", k == 0 ? "rooms " : "metres", k == 0 ? a : b, ms[k] / trips.size(), worst[k], rooms[k], cells[k]);
+        System.out.printf("    (paces) %d trips, %d shorter, %d longer, %d lost, %d found%n", trips.size(), shorter, longer, lost, found);
+        t.need(String.format("out of the side room to the front door without going round the building (%.1f m, %.1f m before)", m[1][0], m[0][0]), m[1][0] > 0 && m[1][0] < 26);
+        // the officer who went 37 m for a man 14 m off, and the one at the front door: from there to every tile in the place
+        int silly = 0, still = 0; try { for (float[] from : new float[][]{{279.6f, 417.5f}, {285.2f, 420.6f}}) for (int z = s.z0; z <= s.z1; z++) for (int x = s.x0; x <= s.x1; x++) {
+            if (!nav.validPoint(x + .5f, F, z + .5f, q -> true)) continue; float[] to = {x + .5f, z + .5f}; double off = Math.hypot(to[0] - from[0], to[1] - from[1]); if (off < 3) continue;
+            rpg.ai.RuntimeNavigation.metres = false; double x0 = onFoot(from, to); rpg.ai.RuntimeNavigation.metres = true; double x1 = onFoot(from, to);
+            if (x0 < 0 || x0 > off * 1.8 + 3) silly++; if (x1 < 0 || x1 > off * 1.8 + 3) { still++; System.out.printf("    (paces) still silly: %.1f,%.1f to %d,%d, %.1f m off, %.1f m, was %.1f%n", from[0], from[1], x, z, off, x1, x0); }
+            else if (x0 > off * 1.8 + 3) System.out.printf("    (paces) cured: %.1f,%.1f to %d,%d, %.1f m off, %.1f m, was %.1f%n", from[0], from[1], x, z, off, x1, x0); }
+        } finally { rpg.ai.RuntimeNavigation.metres = was; }
+        System.out.printf("    (paces) inside the clubhouse: %d silly ways in rooms, %d in metres%n", silly, still);
+        t.need("counting metres loses nobody's way (" + lost + ")", lost == 0); t.need(String.format("and it's shorter all in all (%.0f to %.0f m, %d longer)", a, b, longer), b <= a && longer * 5 <= shorter);
+        t.need(String.format("and no dearer to work out (%.3f to %.3f ms)", ms[0] / trips.size(), ms[1] / trips.size()), ms[1] < ms[0] * 1.25);
+    }
+    private static void floor(String when) {
+        var nav = g.vox.navigation; System.out.println("    (floor) " + when + ", plan " + s.plan.name());
+        for (int z = s.z0; z <= s.z1; z++) { StringBuilder l = new StringBuilder(); for (int x = s.x0; x <= s.x1; x++) l.append(nav.validPoint(x + .5f, F, z + .5f, q -> false) ? '.' : nav.validPoint(x + .5f, F, z + .5f, q -> true) ? 'd' : '#'); System.out.printf("    (floor) %3d %s   %s%n", z, l, z - s.z0 < s.plan.d() ? s.plan.rows()[z - s.z0] : ""); }
+        List<String> round = new ArrayList<>();
+        for (var d : s.inner) {
+            System.out.printf("    (floor) %s at %.1f,%.1f open %b locked %b%n", d.name, d.x, d.z, d.open, d.locked);
+            for (int k = 0; k < 2; k++) {
+                float dx = k == 0 ? 2 : 0, dz = k == 0 ? 0 : 2; if (!nav.validPoint(d.x - dx, F, d.z - dz, q -> true) || !nav.validPoint(d.x + dx, F, d.z + dz, q -> true)) continue;
+                for (int way = -1; way < 2; way += 2) for (boolean fine : new boolean[]{false, true}) {
+                    int[] r = nav.route(d.x - dx * way, F, d.z - dz * way, d.x + dx * way, F, d.z + dz * way, q -> true, false, 0, null, g.time, fine);
+                    double m = 0; float px = d.x - dx * way, pz = d.z - dz * way; if (r != null) { for (int leg : r) { float[] q = rpg.ai.Waypoints.point(leg); m += Math.hypot(q[0] - px, q[1] - pz); px = q[0]; pz = q[1]; } m += Math.hypot(d.x + dx * way - px, d.z + dz * way - pz); }
+                    String at = String.format("%s %.0f,%.0f %s%s: %s", d.name, d.x, d.z, way < 0 ? "back" : "through", fine ? ", cell by cell" : "", r == null ? "no way" : String.format("%.1f m", m));
+                    System.out.println("    (floor) " + at); if (r == null || m > 9) round.add(at);
+                }
+            }
+        }
+        for (int z = s.z0; z <= s.z1; z++) for (int x = s.x0; x <= s.x1; x++) if (s.plan.at(x - s.x0, z - s.z0) == '.' && !nav.validPoint(x + .5f, F, z + .5f, q -> true)) System.out.printf("    (floor) shut at %d,%d: block %d over %d, things %s%n", x, z, (int) g.vox.block(x, F, z), (int) g.vox.block(x, F - 1, z), g.objects.near(x + .5f, z + .5f, 1.2f).stream().map(q -> q.getClass().getSimpleName() + String.format(" %.1f,%.1f", q.x, q.z)).toList());
+        t.need(when + ": every room's next door to the one beside it " + round, round.isEmpty());
+    }
+    /** Somebody's left the front door wide open. Nobody knocks on it, somebody shouts through it, and the shut one still gets the fist. CITY_ONLY=cornerOpen */
+    private static boolean propped;
+    static void cornerOpen() {
+        t.section("Corner: the door's already open"); quiet = propped = true;
+        try {
+            var f = wall(); if (f == null || f.raid() == null) return; var r = f.raid();
+            Map<rpg.objects.Door, Double> was = new HashMap<>(); Map<rpg.objects.Door, Integer> hit = new HashMap<>(); int open = 0, shut = 0; double from = g.time, went = -1;
+            for (var b : c.breaches.byDoor.values()) { was.put(b.door, b.door.rapAt); if (b.door.open) open++; else shut++; }
+            t.need("one's open and one's shut (" + open + ", " + shut + ")", open == 1 && shut == 1);
+            List<String> silly = new ArrayList<>(), missed = new ArrayList<>(); Set<rpg.objects.Door> wide = new HashSet<>(); for (var d : was.keySet()) if (d.open) wide.add(d);
+            while (g.time < from + (r.held ? 45 : 14) && (went < 0 || g.time < went + 3)) { frame();   // somebody walking out with his hands up: they wait for him, so do we
+                if (went < 0 && r.phase == Raids.Phase.ENTRY) went = g.time;
+                for (var e : was.entrySet()) if (e.getKey().rapAt != e.getValue()) { e.setValue(e.getKey().rapAt); hit.merge(e.getKey(), 1, Integer::sum); } }
+            for (var d : was.keySet()) { int n = hit.getOrDefault(d, 0); System.out.printf("    (open) %s: %d raps%n", d.name, n); if (wide.contains(d) ? n > 0 : n == 0) (wide.contains(d) ? silly : missed).add(d.name); }
+            t.need("not one rap on the open one " + silly, silly.isEmpty()); t.need("the shut one still got knocked on " + missed, missed.isEmpty());
+            t.need("they noticed", r.log.stream().anyMatch(l -> l.contains("is open already, no knock")));
+            t.need(went < 0 ? "they never went in" : String.format("and they don't stand about by an open door (%.1f s%s)", went - from, r.held ? ", held for somebody coming out" : ""), went > 0 && (went - from < 5 || r.held));
+            int in = 0; for (long id : r.tactical) if (g.actor(id) instanceof Npc n && s.holds(n.x, n.z)) in++;
+            t.need("somebody's inside three seconds after the word (" + in + ")", in > 0);
+        } finally { propped = false; t.drawAll = false; g.reviewCam = null; }
+    }
     /** A raid, a corner, three people on their way past and one copper with his hand up. CITY_ONLY=cornerCrowd */
     static void cornerCrowd() {
         t.section("Corner: the other side of the street"); quiet = crowd = true; var f = wall(); if (f == null || f.raid() == null) return;
@@ -410,16 +492,19 @@ frame(); var order = List.of(Narcotics.Stage.TIP, Narcotics.Stage.WATCH, Narcoti
     }
     /**
      * STAGED. Nobody shoots them, the check puts them on the floor: one dead, then one hit who'll live. It's only here to watch
-     * what the others do about it. CITY_ONLY=cornerDown
+     * what the others do about it. CITY_ONLY=cornerDown, or cornerHit and cornerDead for one of them at a time
      */
-    static void cornerDown() {
-        t.section("Corner STAGED: officer down"); quiet = true; var f = wall(); if (f == null || f.raid() == null) return; had.add("room");
+    static void cornerDown() { down(true, true); }
+    static void cornerHit() { down(true, false); }
+    static void cornerDead() { down(false, true); }
+    private static void down(boolean hit, boolean dead) {
+        t.section("Corner STAGED: officer " + (hit && dead ? "down" : hit ? "hit" : "dead")); quiet = true; var f = wall(); if (f == null || f.raid() == null) return; had.add("room");
         var r = f.raid(); double by = g.time + 40, went = -1;
         while (g.time < by && went < 0) { frame(); for (var b : c.breaches.byDoor.values()) if (b.open) went = b.openedAt; }
         t.need("a door went", went > 0); if (went < 0) return;
         while (g.time < went + 2.5) frame();
         // the one in the doorway first, while there's still somebody in there with a gun up
-        staged(r, false); staged(r, true);
+        if (hit) staged(r, false); if (dead) staged(r, true);
         t.drawAll = false; g.reviewCam = null;
     }
     private static void staged(Raids.Raid r, boolean dead) {
@@ -435,18 +520,20 @@ frame(); var order = List.of(Narcotics.Stage.TIP, Narcotics.Stage.WATCH, Narcoti
             StringBuilder up = new StringBuilder(); for (long id : r.suspects) if (g.actor(id) instanceof Npc q && q.alive && q.restraint == 0 && !q.reacting && c.policeArms.lethal(q)) up.append(String.format("%s %.1f m, ", q.name, q.distTo(d)));
             System.out.println("    (staged) in the doorway; still up with a gun: " + (up.isEmpty() ? "nobody" : up));
         }
+        if (dead) floor("in the middle of it");   // same map as cornerFloor: what's different with a raid on?
         d.cs.lastAttacker = 0; if (dead) { d.cs.lastRanged = true; d.cs.hitPart = 2; d.cs.hitAt = g.time; }
         // a real round out of a real gun, so there's a real hole and real blood
         Npc from2 = null; for (Npc m : mates) if (from2 == null || m.distTo(d) > from2.distTo(d)) from2 = m;
         float bx = d.x - from2.x, bz = d.z - from2.z, bl = Math.max(.1f, (float) Math.hypot(bx, bz));
         g.gore.onHit(null, d, Math.max(1, Math.round(d.hp)), 60, rpg.item.ItemDef.DamageType.PIERCE, d.x, dead ? d.chestY() : d.y + 1.05f, d.z, bx / bl, bz / bl, dead);
-        g.combat.bleedOutNow(d); double at = g.time, near = -1, knelt = -1, left = -1; int past = 0; Npc with = null; double say = 0;
+        g.combat.bleedOutNow(d); double at = g.time, near = -1, knelt = -1, left = -1; int past = 0; Npc with = null; double say = 0, off = -1, inHim = 0;
         System.out.printf("    (staged) %.1f %s put on the floor, %s, at %.1f,%.1f, phase %s%n", since(), d.name, what, d.x, d.z, r.phase); if (rolling) t.reel.mark("he goes down");
         while (g.time < at + 20) {
             t.drawAll = rolling; frame(); Npc n = null; for (Npc m : mates) if (m.alive && m.distTo(d) < 1.6 && (n == null || m.distTo(d) < n.distTo(d))) n = m;
             if (n != null && near < 0) near = g.time - at;
             Npc by2 = null; for (Npc m : mates) if (m.alive && m.tending == d.id && m.distTo(d) < 1.8) by2 = m;
-            if (by2 != null) { if (knelt < 0) { knelt = g.time - at; with = by2; } } else if (with != null && left < 0) { boolean any = false; for (Npc m : mates) if (m.alive && m.tending == d.id) any = true; if (!any) left = g.time - at; }
+            if (by2 != null) { if (knelt < 0) { knelt = g.time - at; with = by2; } } else if (with != null && left < 0) { boolean any = false; for (Npc m : mates) if (m.alive && m.tending == d.id) any = true; if (any) off = -1; else if (off < 0) off = g.time; else if (g.time - off > 1) left = off - at; }   // changing his grip isn't leaving
+            if (by2 != null && by2.distTo(d) < .5) inHim += g.lastDt;
             if (g.time > say) { say = g.time + 1; System.out.printf("    (staged) %.1f s in, %s, nearest %s%n", g.time - at, r.phase, n == null ? "nobody" : n.name + ", " + (n.duty == null ? "no job" : n.duty.why) + (n.tending == d.id ? ", hands on him" : "")); }
         }
         System.out.println("    (staged) ambulance: " + c.ems.describe(d)); var sc = c.ems.sceneOf(d.id);
@@ -455,7 +542,9 @@ frame(); var order = List.of(Narcotics.Stage.TIP, Narcotics.Stage.WATCH, Narcoti
         for (String l : r.log) if (l.contains(d.name)) System.out.println("    (staged) " + l);
         t.need("STAGED " + what + ": it got called", r.log.stream().anyMatch(l -> l.contains(called)));
         t.need(String.format("STAGED %s: somebody got to him inside 8 s (%.1f, %s)", what, knelt, with == null ? "nobody" : with.name), knelt >= 0 && knelt < 8);
-        if (!dead) t.need("STAGED hit: and pulled him out of the doorway first", r.log.stream().anyMatch(l -> l.contains(d2.name + " dragged")));
+        if (!dead) t.need("STAGED hit: and pulled him out of the doorway first", r.log.stream().anyMatch(l -> {   // metres, not words: 0.0 m of 1.6 passed this for a day
+            var m = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(d2.name) + " dragged (-?[0-9.]+) m of ([0-9.]+)").matcher(l); return m.find() && Double.parseDouble(m.group(1)) >= .8 * Double.parseDouble(m.group(2)); }));
+        t.need(String.format("STAGED %s: and nobody stood in him (%.1f s)", what, inHim), inHim < .7);
         if (!dead) t.need(String.format("STAGED hit: and stayed till the end or help came (left at %.1f)", left), left < 0 || d.alive);
     }
     /** The knock and the first six seconds in the room, nothing after. CITY_ONLY=cornerRoom */

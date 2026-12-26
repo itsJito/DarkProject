@@ -76,6 +76,8 @@ public final class Invariants {
             if (o instanceof GroundItem gi) at.accept(gi.stack, "ground #" + gi.id);
             if (o instanceof Fixtures.Stall st) for (ItemStack s : st.goods.stacks()) at.accept(s, "stall");
         }
+        // Jim: fridges, dressers, safes and bins aren't on the object list, what's in them still exists
+        if (g.city != null) for (Container c : g.city.smart.insides()) for (ItemStack s : c.contents.stacks()) at.accept(s, c.name);
         // (the city's shops keep counted stock, dark.econ.Stores: a unit becomes an item only when it leaves the shelf)
         for (CombatSystem.Projectile p : g.combat.projectiles) at.accept(p.ammo, "arrow in flight");
         places = seen;

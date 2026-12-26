@@ -343,10 +343,10 @@ public final class Compounds {
         f.name = name; g.objects.add(f); g.objects.furniture.add(f); f.place(g, true); s.fittings.add(f);
     }
     /** A chair looks at whatever it was pulled up to. The table's blocks aren't down yet, so ask the plan. */
-    private static int toTable(Site s, Anchor a) {
+    private int toTable(Site s, Anchor a) {
         Anchor t = null; double bd = 1e9;
         for (Anchor o : s.anchors) if (o.kind == 'T' || o.kind == 'K') { double d = Math.hypot(o.x - a.x, o.z - a.z); if (d < bd) { bd = d; t = o; } }
-        if (t == null || bd > 3) return 2;
+        if (t == null || bd > 3) return Placing.facing(g, Furniture.Kind.CHAIR, (int) Math.floor(a.x), (int) Math.floor(a.z), s.floor, 1);   // no table: back to the wall
         float dx = t.x - a.x, dz = t.z - a.z;
         return Math.abs(dx) > Math.abs(dz) ? dx < 0 ? 1 : 3 : dz < 0 ? 0 : 2;
     }

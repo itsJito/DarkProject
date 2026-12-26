@@ -680,7 +680,7 @@ final class CityChecksQa {
             t.at(bx + 6, cy, bz + 6, 0);
             float ly = v.ragdoll != 0 || !v.alive ? v.y + 0.35f : v.y + 1.05f;
             g.reviewCam = new float[]{v.x + 1.15f, ly + 0.55f, v.z - 1.75f, v.x, ly, v.z};
-            t.frames(2); t.shot(name); g.reviewCam = null;
+            t.frames(2); t.shot(name);      // and it stays there: the film was thirteen seconds of the player's back
         };
         frame.accept("gore-0-before");
         float rx = (float) Math.cos(v.yaw), rz = (float) -Math.sin(v.yaw);
@@ -700,6 +700,11 @@ final class CityChecksQa {
         G.sever(v, rpg.combat.Gore.Part.ARM_R, rx, rz, g.player);
         t.frames(4); frame.accept("gore-3-arm-off");
         t.frames(120); frame.accept("gore-3-arm-later");
+        // Adam: into the end of it, from below and in front, then the end of the arm
+        g.reviewCam = new float[]{v.x + rx * .62f, v.y + .82f, v.z + rz * .62f - .38f, v.x + rx * .33f, v.y + 1.2f, v.z + rz * .33f}; t.frames(2); t.shot("gore-3-stump-close");
+        if (!G.limbs.isEmpty()) { var cut = G.limbs.get(G.limbs.size() - 1); var b = g.lastRigids.body(cut.body); if (b != null) {
+            float[] mm = new float[16]; b.matrix(mm); float ex = b.x + mm[4] * cut.length / 2, ey = b.y + mm[5] * cut.length / 2, ez = b.z + mm[6] * cut.length / 2, l = Math.max(.1f, (float) Math.hypot(mm[4], mm[6]));
+            g.reviewCam = new float[]{ex + mm[4] / l * .6f, ey + .4f, ez + mm[6] / l * .6f, ex, ey, ez}; t.frames(2); t.shot("gore-3-arm-end"); } }
         int limbs = G.limbs.size();
         G.sever(v, rpg.combat.Gore.Part.LEG_L, -rx, -rz, g.player);
         t.frames(4); frame.accept("gore-4-leg-off");
@@ -708,8 +713,9 @@ final class CityChecksQa {
         if (!G.limbs.isEmpty()) {
             var last = G.limbs.get(G.limbs.size() - 1);
             var r = g.lastRigids.body(last.body);
-            if (r != null) { g.reviewCam = new float[]{r.x + 0.8f, cy + 0.9f, r.z + 0.8f, r.x, cy + 0.1f, r.z}; t.frames(2); t.shot("gore-5-limb"); g.reviewCam = null; }
+            if (r != null) { g.reviewCam = new float[]{r.x + 0.8f, cy + 0.9f, r.z + 0.8f, r.x, cy + 0.1f, r.z}; t.frames(2); t.shot("gore-5-limb"); }
         }
+        g.reviewCam = null;
         System.out.printf("    (gore) chest bleed %.2f, forearm adds %.2f; clothing stains %d -> %d; limbs %d; %s%n", chestBleed, armBleed, stained, v.blood.marks.size(), G.limbs.size(), v.alive ? "alive" : "dead");
         t.need("a chest round bleeds harder than a forearm one (" + chestBleed + " vs " + armBleed + ")", chestBleed > armBleed && chestBleed > 0);
         t.need("the clothes take the blood where it was drawn (" + stained + ")", stained > 0);
@@ -735,10 +741,10 @@ final class CityChecksQa {
         float[] court = dark.world.DevCity.place("court").point("hangout");
         Npc v = CityChecks004.holdTarget(court[0], court[2] - 4);
         v.restraint = 1;
-        long drawn0 = on.drawn, lines0 = on.lines;
+        dark.ai.Onlookers.trace = true; long drawn0 = on.drawn, lines0 = on.lines;
         int most = 0; float closest = 99;
         for (int i = 0; i < 60 * 25; i++) {
-            t.frames(1);
+            v.restraint = 1; t.frames(1);   // nobody's come for him, so the game takes the cuffs off again
             if (i % 30 == 0) {
                 int k = 0;
                 for (Npc n : g.npcs) if (on.watching(n) && n.distTo(v) < 40) { k++; if (on.settled(n)) { float d = (float) Math.hypot(n.x - v.x, n.z - v.z); if (d < closest && d < 6) System.out.printf("    (onlookers) %s %.1f m off at %d s: %s; them at (%.1f, %.1f), the arrest at (%.1f, %.1f)%n", n.name, d, i / 60, on.where(n), n.x, n.z, v.x, v.z); closest = Math.min(closest, d); } }
@@ -750,15 +756,17 @@ final class CityChecksQa {
         System.out.printf("    (onlookers) drawn %d, most at once %d, closest %.1f m, lines %d, filming %d%n", on.drawn - drawn0, most, closest, on.lines - lines0, on.filmed);
         t.need("an arrest in daylight draws a crowd (" + most + ")", most >= 2);
         t.need("nobody stands on top of it (closest " + closest + " m)", closest >= dark.ai.Onlookers.RING - 1.5f);
-        t.need("somebody says something about it", on.lines > lines0);
+        dark.ai.Onlookers.trace = false; t.need("somebody says something about it", on.lines > lines0);
         // the first one's been driven off to the cells by now, and good riddance. somebody else gets cuffed for the second half
         v.restraint = 0; v.arrestedUntil = 0;
         float[] again = CityChecks005.clearSpot(court[0], court[2] - 4, 1, 1);
         Npc next = dark.ai.People.make(g, dark.ai.People.Kind.CIVILIAN, again[0], again[1], 0);
-        next.arrestedUntil = g.state.minutes + 600; next.restraint = 1;
+        next.restraint = 1;   // held by hand below: nobody's come for him, so the game takes the cuffs off again
         // they drift off when they've seen enough: a few more come by, so there's somebody there to scare
         for (int k = 0; k < 6; k++) { float[] by = CityChecks005.clearSpot(next.x + 12 + k, next.z + 6 - k * 2, 0, 0); CityChecksStress.settle(dark.ai.People.make(g, dark.ai.People.Kind.CIVILIAN, by[0], by[1], 0)); }
-        for (int i = 0; i < 60 * 60 && g.npcs.stream().noneMatch(n -> on.settled(n) && n.distTo(next) < 40); i++) t.frames(1);
+        for (int i = 0; i < 60 * 60 && g.npcs.stream().noneMatch(n -> on.settled(n) && n.distTo(next) < 40); i++) { next.restraint = 1; t.frames(1); }
+        long there = g.npcs.stream().filter(n -> on.watching(n) && n.distTo(next) < 40).count(); System.out.println("    (onlookers) stood there before the shot: " + there);
+        if (there == 0) { t.need("didn't start right: nobody came to watch the second one, so there's nobody to scare", false); return; }
         long sc0 = on.scattered;
         on.shot(next.x, next.z);
         t.frames(30);

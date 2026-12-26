@@ -72,8 +72,8 @@ public final class Elapsed {
     private void live(Npc n, double d) {
         Routine r = n.routine;
         if (!n.alive || n.dummy) return;
-        n.hunger = Math.min(1, n.hunger + (float) d / 900f);
-        if (r == null || g.law.inCustody(n) || city.recovery.isDowned(n)) { if (n.hunger > .55f) n.hunger -= .45f; return; }
+        n.hunger = Math.min(1, n.hunger + (float) d / dark.item.CityItems.STARVE);
+        if (r == null || g.law.inCustody(n) || city.recovery.isDowned(n)) { if (n.hunger > .55f) n.hunger -= dark.item.CityItems.PLATE; return; }
         int day = (int) (g.state.minutes / 1440); double h = g.state.hourOfDay();
         Life l = lives.computeIfAbsent(n.id, k -> new Life());
         if (r.visitor == null && r.bedtime(h)) { l.sleep += (int) d; l.slept.set(day); n.fatigue = Math.max(0, n.fatigue - (float) d / 300f); return; }

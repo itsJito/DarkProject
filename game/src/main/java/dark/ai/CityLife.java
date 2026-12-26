@@ -27,7 +27,7 @@ public final class CityLife {
     public final PublicWorks works = new PublicWorks();
     /** The street stopping to stare at a body, an arrest, the police at work. */
     public final Onlookers onlookers;
-    public CityLife(Rpg g, City city) { this.g = g; this.city = city; scenarios = new Scenarios(g,this); onlookers = new Onlookers(g); habits = new Habits(g); motives = new Motives(g); space = new PersonalSpace(g, city); drives = new Drives(g); wary = new Wary(g, city); }
+    public CityLife(Rpg g, City city) { this.g = g; this.city = city; scenarios = new Scenarios(g,this); onlookers = new Onlookers(g); habits = new Habits(g); motives = new Motives(g); space = new PersonalSpace(g, city); drives = new Drives(g); wary = new Wary(g, city); quarrels = new Quarrels(g, city); }
     /** What people do with themselves while they stand about. */
     public final Habits habits;
     /** How scared everybody is, and what they do about it. */
@@ -38,6 +38,8 @@ public final class CityLife {
     public final Wary wary;
     /** Who's had enough of the player standing on their toes. */
     public final PersonalSpace space;
+    /** Who's having it out with who, and how that's going. */
+    public final Quarrels quarrels;
 
     /** The routine's goals, scored beside the brain's reactive ones (a threat, a crime to report and so on outweigh them). */
     public void score(Npc n, List<Brain.Score> s, rpg.actor.Actor threat) {
@@ -48,6 +50,7 @@ public final class CityLife {
         // tiredness shows in the walk (past half-worn, a heavier carriage)
         n.weary += (Math.max(0, Math.min(1, (n.fatigue - 0.5f) * 2)) - n.weary) * 0.2f;
         if (threat != null) { r.eatingUntil = -1; return; }
+        if (quarrels.in(n)) { s.add(new Brain.Score(Brain.Goal.CITY, 0.86f, "in the middle of a row")); return; }   // Simon: lunch can wait, he's not finished shouting
         if (g.time < r.eatingUntil) { s.add(new Brain.Score(Brain.Goal.CITY, 0.75f, "eating")); return; }
         // a visitor keeps no hours and no home: out and about where they came for, a meal when hungry
         if (r.visitor != null && r.schedule == Routine.Schedule.IDLE) {
@@ -92,6 +95,8 @@ public final class CityLife {
         Routine r = n.routine;
         if (r == null) { g.ai.desire(n, AiSystem.A_IDLE); return; }
         if (city.raids.keptBack(n)) return;   // there's a raid on. Work can wait
+        if (city.alarm.shock.after(n)) return;
+        if (quarrels.hold(n)) return;
         if (onlookers.hold(n)) return;
         double hour = g.state.hourOfDay();
         if (snackReady(n)) {
@@ -103,40 +108,148 @@ public final class CityLife {
         }
         if (g.time < r.eatingUntil) { chew(n, r); return; }
         if (petty(n, hour)) { pocket(n, r); return; }
+        // Jim: his hand's nearly on the snack machine. He finishes that before he thinks about a proper dinner
+        var on = scenarios.using(n); if (on != null && scenarios.play(n, on)) { n.lastOutcome = r.doing + " at " + on.name; return; }
         String at = city.trade.peckish(n) ? nextMeal(n) : null;
+        if (at != null && r.standing()) at = Trade.HOME;   // Alex: Carl got hungry at two and walked off the gate to buy lunch. You eat what you brought, stood there
         if (at != null && !at.equals(Trade.HOME)) { eat(n, r, city.stores.get(at)); return; }
         if (at != null && eatIn(n, r, hour)) return;
         r.mealStore = null;
         if (r.visitor != null && r.schedule == Routine.Schedule.IDLE) { visit(n, r); return; }
         // out on a Union stoppage: no work, no shift's pay; they picket outside the door instead
         if (city.roles.striking(n.id) && r.onShift(hour)) { picket(n, r); return; }
+        if (r.standing()) {
+            // Alex: on the gate you're on the gate. No wandering off for a look at the lockers
+            r.activity = Routine.Activity.WORK; if (n.seatFurniture != 0) g.ai.brain().seating.stand(n);
+            boolean gate = !"patrol".equals(city.military.activity.get(n.id));
+            if (travel(n, n.postX, n.postY, n.postZ, gate ? .5f : 1.2f)) { g.ai.desire(n, AiSystem.A_HOLD); if (gate) n.wantYaw = (float) Math.PI / 2; }
+            r.doing = gate ? "on the gate" : "walking the fence"; n.lastOutcome = r.doing; r.workedMinutes += dt * g.minuteRate(); return;
+        }
         if (r.onShift(hour)) {
+            if (tellyOff(n)) return;
             if (r.schedule==Routine.Schedule.CONSTRUCTION && works.act(g,n,this)) return;
             work(n, r, dt); return;
         }
+        if (r.visitor == null && city.smart.rubbish.out(n, r)) return;   // on the way out anyway, so the bag goes first
         if (errand(n, r)) return;
         // done in town? back through the gate. they don't get the run of the parks
         if (r.key.startsWith("military:")) { r.activity = Routine.Activity.LEISURE; r.doing = travel(n, n.postX, n.postY, n.postZ, 1.5f) ? "off duty" : "back to base"; n.lastOutcome = r.doing; return; }
+        if (r.visitor == null && (eveningIn(n, r, hour) || tellyOff(n))) return;
         leisure(n, r);
+    }
+    /** How many evenings somebody with a telly stays in with it (0 to 1). */
+    private static final float EVENINGS_IN = rpg.Tuning.f("ai.eveningsIn", .3f);
+    /** Jim: nobody ever used their own telly. Off shift they walked straight out to a park, whatever they'd started at home. Some evenings they stay in now. */
+    private boolean eveningIn(Npc n, Routine r, double hour) {
+        var on = scenarios.using(n);
+        if (on != null) { if (scenarios.play(n, on)) { n.lastOutcome = r.doing + " at " + on.name; return true; } return false; }
+        if (hour < 18 || hour >= 22 || !Float.isFinite(n.homeX) || g.roll(n.id, (long) (g.state.minutes / 1440) * 31 + 7) > EVENINGS_IN) return false;
+        var p = DevCity.placeAt(n.homeX, n.homeZ);
+        rpg.objects.Furniture tv = p == null ? null : telly(n, p); if (tv == null) return false;
+        if (!p.inside(n.x, n.z) || Math.abs(n.y - n.homeY) > 1.5f) {
+            if (n.failStreak >= 2) return false;
+            if (n.seatFurniture != 0) g.ai.brain().seating.stand(n);
+            r.beat = ""; r.beatUntil = -1; r.activity = Routine.Activity.LEISURE;
+            if (!travel(n, n.homeX, n.homeY, n.homeZ, 2.5f)) { r.doing = "going home for the evening"; n.lastOutcome = r.doing; return true; }
+        }
+        r.activity = Routine.Activity.HOME;
+        if (scenarios.play(n, p)) { n.lastOutcome = r.doing + " at home"; return true; }
+        if (g.time >= r.beatUntil || Float.isNaN(r.beatX)) {
+            // Jim: Rosa sat there all evening looking at a black screen. It goes on first
+            if (tv.state == 0 && n.failStreak < 2 && FixtureActivity.of(g, n, tv) == FixtureActivity.WATCH && scenarios.available(tv, n)) {
+                if (n.seatFurniture != 0) g.ai.brain().seating.stand(n);
+                if (Math.hypot(n.x - tv.x, n.z - tv.z) > 6 && !travel(n, tv.x + tv.front()[0], tv.floor, tv.z + tv.front()[1], 1.2f)) { r.doing = "putting the telly on"; n.lastOutcome = r.doing; return true; }
+                if (scenarios.send(n, p, tv) && scenarios.play(n, p)) { n.lastOutcome = r.doing + " at home"; return true; }
+            }
+            var seat = tv.state == 1 ? city.smart.seatFor(n, tv) : null; if (seat == null) seat = g.ai.brain().seatNear(n, n.homeX, n.homeY, n.homeZ, 8, false);
+            if (seat == null) { if (n.seatFurniture != 0) g.ai.brain().seating.stand(n); return false; }
+            // sat in it already? Then she stays sat
+            if (n.seatFurniture != 0 && n.seatFurniture != seat.id) g.ai.brain().seating.stand(n);
+            r.beatSeat = seat.id;
+            setBeat(n, r, "having a quiet night in", seat.x, seat.z, beatLength(n, r) * 1.4); r.beatSeat = seat.id;
+        }
+        doBeat(n, r); n.lastOutcome = r.doing; return true;
+    }
+    private rpg.objects.Furniture telly(Npc n, DevCity.Place p) {
+        for (var f : g.objects.furniture) if (f.interior == rpg.render.InteriorModel.TV && f.exists() && Math.abs(f.floor - n.homeY) < 1 && p.inside(f.x, f.z)) return f;
+        return null;
+    }
+    private final java.util.Map<Npc, Double> offSince = new java.util.WeakHashMap<>();
+    /** Off to bed or off out, and it's still on: that gets turned off on the way. Not while somebody else is sat watching it. */
+    public boolean tellyOff(Npc n) {
+        if (n.routine == null || n.routine.visitor != null || !n.loaded || n.asleep() || !Float.isFinite(n.homeX)) return false;
+        var p = DevCity.placeAt(n.homeX, n.homeZ); var tv = p == null || !p.inside(n.x, n.z) || Math.abs(n.y - n.homeY) > 1.5f ? null : telly(n, p);
+        if (tv == null || tv.state != 1 || n.failStreak >= 2 || Math.hypot(g.player.x - tv.x, g.player.z - tv.z) < 5) { offSince.remove(n); return false; }
+        for (Npc o : g.npcs) if (o != n && o.alive && o.loaded && !o.asleep() && city.smart.watching(o) == tv) return false;
+        if (g.time - offSince.computeIfAbsent(n, k -> g.time) > 20) return false;   // can't get to it. It goes off by itself in a bit
+        if (n.seatFurniture != 0) g.ai.brain().seating.stand(n);
+        n.routine.doing = n.lastOutcome = "turning the telly off";
+        if (n.using(g.time) > 0) { g.ai.desire(n, AiSystem.A_HOLD); return true; }
+        if (travel(n, tv.x + tv.front()[0] * 1.05f, tv.floor, tv.z + tv.front()[1] * 1.05f, .5f)) { g.ai.desire(n, AiSystem.A_HOLD); city.smart.press(n, tv, () -> city.smart.telly(tv, false)); }
+        return true;
     }
     /** Something out of the cupboard: at home, or at work out of the box they brought. True while they're off home for it. */
     private boolean eatIn(Npc n, Routine r, double hour) {
         r.activity = Routine.Activity.EAT;
-        if (r.visitor == null && !r.working(hour) && n.failStreak < 2 && Float.isFinite(n.homeX)) {
-            if (n.seatFurniture != 0 && Math.hypot(n.x - n.homeX, n.z - n.homeZ) > 8) g.ai.brain().seating.stand(n);
-            if (!travel(n, n.homeX, n.homeY, n.homeZ, 3f)) { r.doing = "going home to eat"; n.lastOutcome = r.doing; return true; }
+        var chair = messChair(n, r);
+        if (chair != null && city.trade.eatIn(n)) {
+            r.mealAsk = 0; r.beatX = Float.NaN; r.beatSeat = chair.id; r.messBy = g.time + 90; r.eatingUntil = g.time + 20;
+            g.state.commit("NpcAteIn", n.id, 0, DevCity.CITY, 0, n.name + " ate in the mess");
+            return true;
         }
-        r.mealAsk = 0; if (!city.trade.eatIn(n)) return false;
+        // home already, and on the way to the cooker or the fridge. That can be further from the bed than the front door is
+        boolean about = r.fridgeFrom >= 0 && g.time - r.fridgeFrom < 30 || r.cookFrom >= 0 && g.time - r.cookFrom < 30;
+        if (!about && r.visitor == null && !r.working(hour) && !r.standing() && n.failStreak < 2 && Float.isFinite(n.homeX)) {
+            if (n.seatFurniture != 0 && Math.hypot(n.x - n.homeX, n.z - n.homeZ) > 8) g.ai.brain().seating.stand(n);
+            if (!travel(n, n.homeX, n.homeY, n.homeZ, r.key.startsWith("military:") ? 1f : 3f)) { r.doing = "going home to eat"; n.lastOutcome = r.doing; return true; }
+        }
+        // Jim: at home it goes through a pan first, if there's a cooker and it's free
+        if (r.visitor == null && !r.working(hour) && !r.standing() && city.trade.larder(n) > 0 && kitchen(n, r)) return true;
+        // then the fridge, if there is one. Nothing comes off what they've got in till the hand's in there
+        if (r.visitor == null && !r.working(hour) && city.trade.larder(n) > 0 && fridge(n, r)) return true;
+        return plate(n, r, hour);
+    }
+    private boolean plate(Npc n, Routine r, double hour) {
+        r.fridgeFrom = -1; r.mealAsk = 0; if (!city.trade.eatIn(n)) return false;
+        if (r.visitor == null && !r.working(hour)) city.smart.rubbish.scraps(n);
         r.beatX = Float.NaN;
-        var seat = g.ai.brain().seatNear(n, n.x, n.y, n.z, 8, true);   // a sandwich at the desk still deserves a chair
+        var seat = r.standing() ? null : g.ai.brain().seatNear(n, n.x, n.y, n.z, 8, true);   // a sandwich at the desk still deserves a chair
         r.beatSeat = seat == null ? 0 : seat.id;
         r.eatingUntil = g.time + 9 + (seat == null ? 0 : Math.hypot(seat.x - n.x, seat.z - n.z) / 1.2);
         g.state.commit("NpcAteIn", n.id, 0, DevCity.CITY, 0, n.name + " ate " + (r.working(hour) ? "what they brought" : "at home"));
         return true;
     }
+    /** Over to the fridge and a hand in it. False: hasn't got one, just cooked, or can't get to it, so it's out of the cupboard like before. */
+    private boolean fridge(Npc n, Routine r) {
+        if (g.time - r.cookedAt < 20) return false;
+        var f = city.smart.fridge(n); if (f == null) return false;
+        if (r.fridgeFrom < 0 || g.time - r.fridgeFrom > 60) r.fridgeFrom = g.time;
+        if (g.time - r.fridgeFrom > 30) return false;
+        r.doing = "getting something out of the fridge"; n.lastOutcome = r.doing;
+        if (n.seatFurniture != 0) g.ai.brain().seating.stand(n);
+        float[] o = f.front(); float off = (f.facing % 2 == 0 ? f.depth() : f.width()) / 2 + .45f;
+        if (!travel(n, f.x + o[0] * off, f.floor, f.z + o[1] * off, .4f)) return true;
+        g.ai.desire(n, AiSystem.A_HOLD); n.wantYaw = (float) Math.atan2(n.x - f.x, n.z - f.z);
+        if (n.using(g.time) <= 0 && !city.smart.busy(f, n)) city.smart.press(n, f, () -> plate(n, r, g.state.hourOfDay()));
+        return true;
+    }
+    /** Over to the cooker and stood at it till it's done. False: it's done, or it's a cold plate today. */
+    private boolean kitchen(Npc n, Routine r) {
+        if (g.time - r.cookedAt < 20) return false;
+        var f = city.smart.stove(n); if (f == null) return false;
+        if (r.cookFrom < 0 || g.time - r.cookFrom > 60) r.cookFrom = g.time;
+        if (g.time - r.cookFrom > 30) return false;   // can't get to it, eat it cold
+        r.doing = "cooking"; n.lastOutcome = r.doing;
+        float[] o = f.front(); float off = (f.facing % 2 == 0 ? f.depth() : f.width()) / 2 + .45f;
+        if (!travel(n, f.x + o[0] * off, f.floor, f.z + o[1] * off, .6f)) return true;
+        g.ai.desire(n, AiSystem.A_HOLD); n.wantYaw = (float) Math.atan2(n.x - f.x, n.z - f.z);
+        if (n.using(g.time) <= 0) city.smart.cook(n, f, () -> { r.cookedAt = g.time; r.cookFrom = -1; g.state.commit("NpcCooked", n.id, f.id, f.jurisdiction(), 0, n.name + " cooked dinner"); });
+        return true;
+    }
     /** Off to buy what they're after today, and what they do about it if there's none. */
     private boolean errand(Npc n, Routine r) {
         var e = city.trade.errand(n); if (e == null) return false;
+        if (e.want == Trade.Want.DINNER && n.hunger < .3f && Double.isNaN(e.since)) return false;   // just ate. Nobody goes straight out for dinner after that
         float[] till = Trade.till(e.shop); if (Double.isNaN(e.since)) e.since = g.time;
         if (till == null || g.time - e.since > 420) { city.trade.drop(n, e); return false; }
         if (n.seatFurniture != 0) g.ai.brain().seating.stand(n);
@@ -164,6 +277,7 @@ public final class CityLife {
 
     private void work(Npc n, Routine r, float dt) {
         r.activity = Routine.Activity.WORK;
+        if (city.smart.counters.working(n)) { r.workedMinutes += dt * g.minuteRate(); return; }
         var place = DevCity.place(r.postPlace);
         boolean atWork = Math.hypot(n.x - r.postX, n.z - r.postZ) < 14 && Math.abs(n.y - r.postY) < 2.5f;
         if (!atWork) {
@@ -172,6 +286,7 @@ public final class CityLife {
             if (travel(n, r.postX, r.postY, r.postZ, 0.8f)) atWork = true;
         }
         if (atWork) {
+            if (city.alarm.shock.mind(n, r)) { r.workedMinutes += dt * g.minuteRate(); return; }
             if (r.schedule == Routine.Schedule.IDLE && place.has("chat0")) {
                 leisureBeat(n,r,place,place.point(r.postPoint));
                 n.lastOutcome=r.doing+" at "+place.name;
@@ -294,7 +409,7 @@ public final class CityLife {
         // only the crew's own graft. Stood with a gun in your face isn't lunch
         if (r == null || op == null || !op.graft(n)) return false;
         if (snacking.contains(n.id)) { if (g.time >= r.eatingUntil) return false; r.beatSeat = 0; r.beatX = Float.NaN; chew(n, r); return true; }
-        if (n.hunger < .7f || g.time < r.breakAsk || kickingOff(n, op, 60)) return false;
+        if (n.hunger < .55f || g.time < r.breakAsk || kickingOff(n, op, 60)) return false;
         r.breakAsk = g.time + 4 + n.id % 3;
         for (long o : op.staff) if (snacking.contains(o)) return false;
         if (city.trade.larder(n) <= 0 && !city.grub.has(n) || !city.trade.eatIn(n)) return false;
@@ -329,16 +444,35 @@ public final class CityLife {
         g.interact.cancel(n, "dropped it"); var food = dark.item.CityItems.SANDWICH;
         g.state.mint(food, 1); g.objects.dropFrom(n, new rpg.item.ItemStack(food, 1), .3f);
     }
+    private static final float BITE = 1.4f;
+    /** Alex: a chair in the mess with nobody in it and nobody on his way to it. Picked before he sets off, or two dozen men run for the same one. */
+    private rpg.objects.Furniture messChair(Npc n, Routine r) {
+        var base = DevCity.placeOrNull("military");
+        if (!r.key.startsWith("military:") || base == null || !base.has("mess") || !base.inside(n.x, n.z) || city.military.minding(n.id)) return null;
+        rpg.objects.Furniture best = null; double near = 1e9;
+        for (var f : g.objects.furniture) {
+            if (!f.exists() || !f.name.equals("Mess chair") || !scenarios.available(f, n)) continue;
+            boolean gone = false; for (Npc o : city.military.roster()) if (o != n && o.routine != null && o.routine.beatSeat == f.id && g.time < o.routine.eatingUntil) { gone = true; break; }
+            double d = Math.hypot(f.x - n.x, f.z - n.z); if (!gone && d < near) { near = d; best = f; }
+        }
+        return best;
+    }
     private void chew(Npc n, Routine r) {
         r.activity = Routine.Activity.EAT;
         r.doing = "eating"; n.lastOutcome = "eating";
-        if (r.beatSeat != 0 && g.objects.get(r.beatSeat) instanceof rpg.objects.Furniture seat && (seat.sitter == 0 || seat.sitter == n.id) && !g.ai.brain().seating.refused(n, seat)) {
+        if (r.messBy > g.time && r.beatSeat != 0 && !n.seated) {
+            r.doing = "off to the mess"; r.eatingUntil = Math.max(r.eatingUntil, g.time + 12);
+            // somebody's in it, or there's no getting to it: the next one along
+            if (g.objects.get(r.beatSeat) instanceof rpg.objects.Furniture f && !scenarios.available(f, n)) { var next = messChair(n, r); r.beatSeat = next == null ? 0 : next.id; }
+        }
+        if (r.beatSeat != 0 && g.objects.get(r.beatSeat) instanceof rpg.objects.Furniture seat && !seat.taken(g, n.id) && !g.ai.brain().seating.refused(n, seat)) {
             if (!g.ai.brain().seating.sitOn(n, seat)) return;   // on the way to it
             if (!n.settled()) { r.eatingUntil = Math.max(r.eatingUntil, g.time + 8); return; }
         } else if (!Float.isNaN(r.beatX) && !travel(n, r.beatX, n.y, r.beatZ, 0.9f)) return;
         else { g.ai.desire(n, AiSystem.A_HOLD); faceRoom(n); }
-        if (Math.hypot(n.vx, n.vz) < 0.2f && g.interact.of(n) == null)
-            g.interact.begin(new rpg.interact.Work(n, rpg.interact.ItemActions.selfTarget(n), "eat", "Eating", 1.4f, false, g.time, rpg.interact.Result::ok));
+        // Alex: no bite they won't finish, or they get up with half a sandwich in their hand and it's gone a second later
+        if (Math.hypot(n.vx, n.vz) < 0.2f && g.interact.of(n) == null && g.time + BITE + .1 <= r.eatingUntil)
+            g.interact.begin(new rpg.interact.Work(n, rpg.interact.ItemActions.selfTarget(n), "eat", "Eating", BITE, false, g.time, rpg.interact.Result::ok));
     }
 
     private static boolean there(Npc n, DevCity.Place p, float[] at) { double d = Math.hypot(n.x - at[0], n.z - at[2]); return d <= 10 || d < 25 && p.inside(n.x, n.z); }
@@ -576,6 +710,34 @@ public final class CityLife {
     /** How far off a door nobody stops (m). Going through's fine, and so is anybody whose job's the door. */
     private static final float DOOR_CLEAR = 2.2f;
     /** Two people stood about near each other: half turned to each other, not lined up like a police parade. */
+    /** Jim: stood in a jeweler's for ten seconds facing nowhere. A few seconds at one thing, then the next. */
+    private void lookAbout(Npc n) {
+        // some fidget, some stare. And not one of them on the same beat as the next
+        double each = 2 + 4 * g.roll(n.id, 611); long k = (long) ((g.time + 6 * g.roll(n.id, 613)) / each);
+        double[] at = looked.get(n.id); if (at != null && at[0] == k) { n.wantYaw = (float) at[1]; return; }
+        // the same shelf twice running is a man asleep on his feet
+        lookAt(n, k); float off = at == null ? 9 : rpg.actor.Actor.wrap(n.wantYaw - (float) at[1]); if (Math.abs(off) < .45f) n.wantYaw = rpg.actor.Actor.wrap((float) at[1] + (off < 0 ? -.8f : .8f));
+        if (looked.size() > 600) looked.clear(); looked.put(n.id, new double[]{k, n.wantYaw});
+    }
+    private final java.util.Map<Long, double[]> looked = new java.util.HashMap<>();
+    private void lookAt(Npc n, long k) {
+        // somebody going past gets a look before the shelf does
+        if (g.roll(n.id, k * 3 + 2) < .5) for (Npc o : g.npcs) if (o != n && o.alive && o.loaded && Math.hypot(o.vx, o.vz) > .6 && o.distTo(n) < 6 && Math.abs(o.y - n.y) < 1.5f && Math.abs(rpg.actor.Actor.wrap((float) Math.atan2(-(o.x - n.x), -(o.z - n.z)) - n.yaw)) < 1.4) { n.wantYaw = (float) Math.atan2(-(o.x - n.x), -(o.z - n.z)); return; }
+        double what = g.roll(n.id, k * 3 + 1); if (what < .2) { halfTurned(n); return; }
+        if (what < .4) { float[] w = window(n); if (w != null) { n.wantYaw = (float) Math.atan2(-(w[0] - n.x), -(w[1] - n.z)); return; } }
+        rpg.objects.Furniture at = null; double best = 9;
+        for (var o : g.objects.near(n.x, n.z, 5)) {
+            if (!(o instanceof rpg.objects.Furniture f) || !f.exists() || f.seat() || Math.abs(f.floor - n.y) > 1.5f) continue;
+            double q = Math.hypot(f.x - n.x, f.z - n.z) + 6 * g.roll(n.id + f.id, k); if (q < best) { best = q; at = f; }
+        }
+        if (at == null) halfTurned(n); else n.wantYaw = (float) Math.atan2(-(at.x - n.x), -(at.z - n.z));
+    }
+    /** The nearest glass at eye height, within a few metres. */
+    private float[] window(Npc n) {
+        int y = (int) Math.floor(n.y) + 1;
+        for (int r = 1; r <= 5; r++) for (int d = 0; d < 4; d++) { int x = (int) Math.floor(n.x) + (d == 0 ? r : d == 1 ? -r : 0), z = (int) Math.floor(n.z) + (d == 2 ? r : d == 3 ? -r : 0); if (rpg.world.Blocks.glass(g.vox.block(x, y, z))) return new float[]{x + .5f, z + .5f}; }
+        return null;
+    }
     private void halfTurned(Npc n) {
         Npc by = null; double near = 2.8;
         for (Npc o : g.npcs) { if (o == n || !o.alive || !o.loaded || Math.abs(o.y - n.y) > 1.5f || Math.hypot(o.vx, o.vz) > .3) continue; double d = Math.hypot(o.x - n.x, o.z - n.z); if (d < near) { near = d; by = o; } }
@@ -615,14 +777,14 @@ public final class CityLife {
             if (g.ai.brain().seating.sitOn(n, seat)) return;
             r.doing = "finding a seat";
             // some other arse got there first, or there's no reaching it: do something else, don't stand over them
-            if (seat.sitter != 0 && seat.sitter != n.id || g.ai.brain().seating.refused(n, seat) || g.time - r.beatSince > BEAT_GIVE_UP) r.beatUntil = g.time;
+            if (seat.taken(g, n.id) || g.ai.brain().seating.refused(n, seat) || g.time - r.beatSince > BEAT_GIVE_UP) r.beatUntil = g.time;
             return;
         }
         if (travel(n, r.beatX, n.y, r.beatZ, 0.9f)) {
             g.ai.desire(n, AiSystem.A_IDLE);
             // a stroll is over when you get there. have a look round, then do something else
             if (r.beat.startsWith("taking ")) r.beatUntil = Math.min(r.beatUntil, g.time + 4 + 6 * g.roll(n.id, r.beats * 53L));
-            if (r.beat.startsWith("taking ")) halfTurned(n); else if (!r.beat.startsWith("stocking") && !r.beat.startsWith("working")) faceRoom(n);
+            if (r.beat.startsWith("taking ")) lookAbout(n); else if (!r.beat.startsWith("stocking") && !r.beat.startsWith("working")) faceRoom(n);
         } else if (g.time - r.beatSince > BEAT_GIVE_UP) r.beatUntil = g.time;   // no way there: the next beat
     }
     /** Nobody stands with their nose against a wall: turn to the most open side. */

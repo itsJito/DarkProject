@@ -145,14 +145,15 @@ public final class Social {
     private rpg.ui.Dialog conv;
     private int convPage;
     /** Who the player is talking with now, if anyone. */
-    public Npc talkingTo() { return conv != null && g.actor(conv.npc) instanceof Npc n && n.alive ? n : null; }
+    public Npc talkingTo() { return answering != null ? answering : conv != null && g.actor(conv.npc) instanceof Npc n && n.alive ? n : null; }
+    private Npc answering;
     /** The conversation running now, if any (the prompt and the checks read it). */
     public rpg.ui.Dialog conversation() { return conv; }
     /** Takes a resident's dialogue onto the prompt instead of a box. False: not one for the prompt (a menu, a shop board). */
     public boolean converse(rpg.ui.Dialog d) {
         if (d == null || d.npc == 0 || d.pauseMenu || d.market != null || d.employment != null || d.offer != null) return false;
         if (!(g.actor(d.npc) instanceof Npc n) || !n.alive) return false;
-        conv = d.choices.isEmpty() ? null : d; convPage = 0;
+        conv = d.choices.isEmpty() ? null : d; convPage = 0; moodAt(n);
         if (d.text != null && !d.text.isBlank()) { n.speech = null; g.ai.say(n, d.text); }
         if (conv == null && d.dismissed != null) d.dismissed.run();
         return true;
@@ -162,6 +163,7 @@ public final class Social {
     /** Ends it, the way the box's close did. */
     public void hangUp() { var d = conv; conv = null; if (d != null && d.dismissed != null) d.dismissed.run(); }
     static final int PER_PAGE = 3;
+    public String page() { int t = conv == null ? 0 : conv.choices.size(); return t <= PER_PAGE ? "" : (convPage + 1) + "/" + (t + PER_PAGE - 2) / (PER_PAGE - 1); }
     private static final Klasp.Slot[] REPLY_KEYS = {Klasp.Slot.POSITIVE, Klasp.Slot.SPECIAL, Klasp.Slot.NEGATIVE};
     private List<Klasp.Action> replies() {
         List<Klasp.Action> l = new ArrayList<>();
@@ -187,12 +189,33 @@ public final class Social {
         if (k >= d.choices.size()) return;
         var choice = d.choices.get(k);
         conv = null;
+        // the hello's cut off here, or their real answer waits behind it and gets dropped
+        double till = n.speechUntil; n.speechUntil = -1; answering = n;
         if (!d.stands(g)) { converse(g.dialogue.talk(n)); return; }
-        choice.action().run();
-        // a reply that didn't end it and didn't lead anywhere new goes back to the top, as the box did
-        if (conv == null && !choice.closes() && !d.event && n.alive && n.distTo(g.player) < 4 && g.ui != null && g.ui.dialog == null) converse(g.dialogue.talk(n));
+        try { choice.action().run(); } finally { answering = null; if (n.speechUntil < 0) n.speechUntil = till; }
+        // David: back to the menu and hush. Sayin' hello again here is what ate every answer in the game
+        if (conv == null && !choice.closes() && !d.event && n.alive && n.distTo(g.player) < 4 && g.ui != null && g.ui.dialog == null) back(g.dialogue.talk(n));
         else if (conv == null && choice.closes() && d.dismissed != null) d.dismissed.run();
     }
+
+    private void back(rpg.ui.Dialog d) { if (d.standoff) { converse(d); return; } if (!d.choices.isEmpty()) conv = d; }
+    /** They say it out loud, over whatever they were on about. A few takes so it ain't a parrot. */
+    public void tell(Npc n, String... lines) { say(n, lines.length == 1 ? lines[0] : pick(n, lines)); }
+
+    // ------------------------------------------------------------------ how they feel about you, for the card
+    public enum Feeling { FURIOUS("Furious", -3), COLD("Cold", -2), WARY("Wary", -1), NEUTRAL("Neutral", 0), FRIENDLY("Friendly", 1), FOND("Fond", 2), LOVES("Loves you", 3);
+        public final String label; public final int level; Feeling(String l, int v) { label = l; level = v; } }
+    private float feltBefore; private double feltAt = -99; private int feltWay;
+    private float felt(Npc n) { History h = history.get(n.id); return city.relations.of(n.id, city.me) + (h == null ? 0 : h.mood * .6f); }
+    private void moodAt(Npc n) { feltBefore = felt(n); feltAt = -99; feltWay = 0; }
+    public Feeling feeling(Npc n) {
+        if (city.relations.partner(n.id) && felt(n) > 0) return Feeling.LOVES;
+        float v = felt(n);
+        return v <= -.6f ? Feeling.FURIOUS : v <= -.25f ? Feeling.COLD : v <= -.08f ? Feeling.WARY : v < .15f ? Feeling.NEUTRAL : v < .5f ? Feeling.FRIENDLY : Feeling.FOND;
+    }
+    /** +1 warming up, -1 cooling off, 0 nothing lately. since() is how long ago it moved. */
+    public int swing(Npc n) { float v = felt(n); if (Math.abs(v - feltBefore) > .02f) { feltWay = v > feltBefore ? 1 : -1; feltAt = g.time; } feltBefore = v; return g.time - feltAt < 3 ? feltWay : 0; }
+    public double since() { return g.time - feltAt; }
 
     public void perform(Npc n, String id, long req) {
         if (id.startsWith("reply:") && conv != null && conv.npc == n.id) { reply(n, id); outcome(n, "reply", id); return; }
@@ -202,6 +225,7 @@ public final class Social {
         History h = of(n);
         if (!id.equals("talk") && !id.equals("lower") && !id.equals("dismiss") && g.time - h.lastAt < COOLDOWN) return;
         h.lastAt = g.time;
+        if (city.life.quarrels.spoken(n, id)) { outcome(n, id, "butted into a row"); return; }   // Simon: they were busy yelling at each other
         // your own face goes with what you're saying to them
         var mine = switch (id) {
             case "greet" -> rpg.render.Faces.Mood.WARM;
@@ -516,8 +540,9 @@ public final class Social {
         Temper t = temper(n);
         boolean again = g.time - h.complimentedAt < 180;
         h.complimentedAt = g.time;
-        if (h.mood < -0.4f || city.relations.of(n.id, city.me) <= -0.35f) { say(n, pick(n, "Save it.", "Flattery won't fix this.", "Uh-huh.")); outcome(n, "compliment", "rebuffed"); return; }
-        if (again) { say(n, pick(n, "You said that already.", "Alright, alright.", "Okay, now you're laying it on thick.")); h.mood -= 0.05f; outcome(n, "compliment", "repeated"); return; }
+        face(n); rpg.render.Faces.react(g, g.player, rpg.render.Faces.Mood.HAPPY, 2.2);
+        if (h.mood < -0.4f || city.relations.of(n.id, city.me) <= -0.35f) { say(n, pick(n, "Save it.", "Flattery won't fix this.", "Uh-huh.")); gesture(n, Npc.Reply.SHAKE); outcome(n, "compliment", "rebuffed"); return; }
+        if (again) { say(n, pick(n, "You said that already.", "Alright, alright.", "Okay, now you're laying it on thick.")); h.mood -= 0.05f; gesture(n, Npc.Reply.SHRUG); outcome(n, "compliment", "repeated"); return; }
         city.relations.compliment(n);
         h.mood = Math.min(1, h.mood + 0.1f);
         say(n, switch (t) {
@@ -528,6 +553,7 @@ public final class Social {
             case OFFICIAL -> pick(n, "Noted. Thank you.", "Appreciate it. Stay out of trouble.", "Thanks. Appreciate it.");
             case RESERVED -> pick(n, "Thanks.", "Oh. Thank you.", "Hm. Thanks.");
         });
+        gesture(n, t == Temper.WARM ? Npc.Reply.LAUGH : Npc.Reply.NOD);
         outcome(n, "compliment", "pleased");
     }
 

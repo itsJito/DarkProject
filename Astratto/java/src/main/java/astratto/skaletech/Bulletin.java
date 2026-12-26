@@ -9,7 +9,9 @@ package astratto.skaletech;
 public final class Bulletin {
     /** When things happen, in seconds: the card opens over `open`, the words start at `talkAt`, read time after them is `hold`, and it lets go over `close`. */
     public record Timing(float open, float talkAt, float hold, float close) {
-        public static final Timing RADIO = new Timing(.26f, .42f, 2.6f, .34f);
+        public static final Timing RADIO = new Timing(.14f, .18f, 1.1f, .18f);
+        /** Same card, more time to read a longer one. */
+        public Timing reading(int letters) { return new Timing(open, talkAt, hold + letters * .011f, close); }
     }
     /** One moment, every value 0..1 except talk (seconds into the speech, negative before it). */
     public record Frame(float open, float slide, float talk, float left, float right, float carrier, float remain, float out) {}

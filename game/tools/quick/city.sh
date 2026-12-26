@@ -12,8 +12,10 @@ snap="build/snap/run"; mkdir -p $snap "build/city-shots-$name" build/logs; par()
 h=0; for i in $(seq 120); do mkdir build/snap/compile.lock 2>/dev/null && { h=1; break; }; sleep 1; done
 trap '[ "$h" = 1 ] && rmdir build/snap/compile.lock 2>/dev/null; free_game' EXIT INT TERM
 [ "$h" = 1 ] || { echo "not starting: the compile lock's been held for two minutes"; exit 5; }
-[ -f build/tmp/jc/.stamp ] || { echo "not starting: the last compile failed, fix that first"; exit 5; }
-par build/tmp/jc $snap/classes; par src/main/resources $snap/resources
+# CITY_BUILD=build/trial/somebody plays a frozen copy of their own (classes in it, resources too if they differ). Everybody else's runs never see it
+B="${CITY_BUILD:-build/tmp/jc}"; R=src/main/resources; [ -n "$CITY_BUILD" ] && { [ -f "$B/classes/rpg/Main.class" ] || { echo "not starting: no game in $B/classes"; exit 5; }; [ -d "$B/resources" ] && R="$B/resources"; B="$B/classes"; echo "playing the copy in $B"; }
+[ -n "$CITY_BUILD" ] || [ -f build/tmp/jc/.stamp ] || { echo "not starting: the last compile failed, fix that first"; exit 5; }
+par "$B" $snap/classes; par "$R" $snap/resources
 rmdir build/snap/compile.lock; h=0
 W="$(cygpath -w "$PWD/$snap")"; CP="$W\\classes;$W\\resources;$(echo "${L[2]}" | tr ';' '\n' | grep '\.jar' | paste -sd';')"
 cores=$(( $(nproc) / 2 )); trap 'kill $J $K 2>/dev/null; free_game' EXIT INT TERM

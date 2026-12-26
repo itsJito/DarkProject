@@ -52,7 +52,7 @@
     "startHour": 9
   },
   "needs": {
-    "hungerPerGameHour": 0.045,
+    "hungerPerGameHour": 0.03125,
     "restPerGameHour": 0.03,
     "fatiguePerSprintSecond": 0.006,
     "fatigueRecoverPerSecond": 0.004,
@@ -160,7 +160,7 @@
   "stores": {
     "store": {
       "account": "biz:store",
-      "feeds": 40,
+      "feeds": 45,
       "supplier": "biz:supplier",
       "restockBelow": 4,
       "restockTo": 14,
@@ -272,7 +272,7 @@
     },
     "diner": {
       "account": "biz:diner",
-      "feeds": 25,
+      "feeds": 37,
       "supplier": "biz:supplier",
       "restockBelow": 3,
       "restockTo": 10,
@@ -300,13 +300,14 @@
     },
     "restaurant": {
       "account": "biz:restaurant",
-      "feeds": 35,
+      "feeds": 18,
       "supplier": "biz:supplier",
       "restockBelow": 10,
       "restockTo": 30,
       "stock": [
         { "sku": "apple", "price": 1, "cost": 1, "qty": 30 },
         { "sku": "coffee", "price": 5, "cost": 4, "qty": 30 },
+        { "sku": "soda", "price": 3, "cost": 1, "qty": 30 },
         { "sku": "empanada", "price": 5, "cost": 4, "qty": 30 },
         { "sku": "sandwich", "price": 5, "cost": 4, "qty": 120 },
         { "sku": "big_bowl", "price": 9, "cost": 6, "qty": 120 },

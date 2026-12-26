@@ -20,6 +20,11 @@ public final class CityItems {
     public record GunStats(Gun kind, float damage, float range, float interval, int magazine, ItemDef ammo) {}
     public static final java.util.Map<String, GunStats> GUNS = new java.util.HashMap<>();
 
+    /** A plate of food, how much of an empty stomach it fills, and minutes from full to starving: three plates a day and a bit over. */
+    public static final float PLATE = .25f, STARVE = 1920;
+    /** Real food, not a snack: a sandwich or better. */
+    public static boolean filling(String sku) { return NUTRITION.getOrDefault(sku, 0f) >= .15f; }
+
     private static ItemDef def(String id, String name, int value, int color, String examine) {
         // an id the inherited table already has (the knife) is the city's item from here on: its value, colour and
         // description are the city's, not the old crafting tool's
@@ -41,16 +46,17 @@ public final class CityItems {
         d.stackable=false;
         return d;
     }
+    public static final ItemDef TRASH_BAG = def("trash_bag", "Trash bag", 0, 0x24262B, "Three dinners, tied in a knot.");
     public static final ItemDef SPHYNX=pack("Sphynx",0x174B70), WOLFE=pack("Wolfe",0xAA303F), GAZELLE=pack("Gazelle",0x18785D);
     public static final java.util.List<ItemDef> PACKS=java.util.List.of(SPHYNX,WOLFE,GAZELLE);
 
-    public static final ItemDef SANDWICH = food("sandwich", "Sandwich", 5, 2, 0.35f, 0xE0B070, "A wrapped deli sandwich.");
+    public static final ItemDef SANDWICH = food("sandwich", "Sandwich", 5, 2, 0.15f, 0xE0B070, "A wrapped deli sandwich.");
     public static final ItemDef SODA = food("soda", "Soda", 3, 0, 0.08f, 0xC03030, "A cold can of soda.");
-    public static final ItemDef COFFEE = food("coffee", "Coffee", 5, 0, 0.06f, 0x5A3A22, "Hot coffee in a paper cup. Eases tiredness a little.");
+    public static final ItemDef COFFEE = food("coffee", "Coffee", 5, 0, 0.05f, 0x5A3A22, "Hot coffee in a paper cup. Eases tiredness a little.");
     public static final ItemDef CHIPS = food("chips", "Bag of chips", 3, 0, 0.12f, 0xE8C040, "Salted potato chips.");
-    public static final ItemDef DONUT = food("donut", "Strawberry donut", 2, 1, 0.18f, 0xF5769F, "A golden ring with strawberry icing and rainbow sprinkles.");
-    public static final ItemDef BURGER = food("burger", "Burger", 12, 3, 0.45f, 0xB06A30, "A diner burger with fries.");
-    public static final ItemDef MEAL = food("meal", "Diner meal", 16, 4, 0.6f, 0xC89060, "A hot plate from the diner.");
+    public static final ItemDef DONUT = food("donut", "Strawberry donut", 2, 1, 0.1f, 0xF5769F, "A golden ring with strawberry icing and rainbow sprinkles.");
+    public static final ItemDef BURGER = food("burger", "Burger", 12, 3, 0.25f, 0xB06A30, "A diner burger with fries.");
+    public static final ItemDef MEAL = food("meal", "Diner meal", 16, 4, 0.25f, 0xC89060, "A hot plate from the diner.");
     public static final ItemDef APPLE = food("apple", "Apple", 1, 1, 0.05f, 0xC23A2E, "A red apple.");
     public static final ItemDef EMPANADA = food("empanada", "Empanada", 5, 2, 0.1f, 0xD9A24E, "Hot pastry. Mind the first bite.");
     public static final ItemDef BIG_BOWL = food("big_bowl", "Big Bowl", 9, 3, 0.25f, 0xB5793A, "A big bowl of the lot.");

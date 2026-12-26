@@ -1167,7 +1167,7 @@ public final class CombatSystem {
         if (damageModel != null && dealt > 0 && !(v == g.player && g.ui != null && (g.ui.console.god || g.ui.console.immortal))) v.hp -= Math.min(dmg, Math.max(0, v.hp));   // fractional: small pellets add up exactly
         else v.hp -= dealt;
         // the wound shows on the body: cuts and stabs
-        if(dealt>0 && (type==DamageType.SLASH || type==DamageType.PIERCE))v.injuries.cut(v,px,py,pz,dealt);
+        if(dealt>0 && (type==DamageType.SLASH || type==DamageType.PIERCE && (proj==null || v instanceof rpg.animal.Animal)))v.injuries.cut(v,px,py,pz,dealt);
         v.cs.lastHurt = g.time;
         v.cs.lastAttacker = a.id;
         a.cs.lastStruck = v.id; a.cs.lastStruckAt = g.time;

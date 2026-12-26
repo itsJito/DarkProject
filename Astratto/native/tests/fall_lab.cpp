@@ -4,6 +4,8 @@
 //
 //   fall_lab run [--only text] [--csv file] [--set name=value,...]     the table
 //   fall_lab dump "case" seed file [--set name=value,...]              every frame's pose, for drawing
+//   fall_lab ten                                                       what ten bodies at once cost
+//   fall_lab elbow                                                     an elbow past its stop comes back the way it went
 //   fall_lab same                                                      each case twice: does it do the same thing?
 // Adam: the old audit only ever dropped dead people. Most of what a player sees is somebody alive having a bad day.
 #define _CRT_SECURE_NO_WARNINGS
@@ -13,6 +15,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -168,6 +171,8 @@ void handOver(Ragdoll& r, SydneyCharacter& sy, const Case& c, int seed) {
     float raw[rd::N * 3]; for (int i = 0; i < rd::N; i++) { raw[i * 3] = pt[i].x; raw[i * 3 + 1] = pt[i].y; raw[i * 3 + 2] = pt[i].z; }
     r.fromPose(raw, f.x * c.speed, 0, f.z * c.speed);
     // stood on whatever's there, a centimetre up: out of it first, then down onto it
+    // Adam: the ramp's a slab with air under it. Started underneath, his feet were "clear" and his chest was in concrete: he left at 20 m/s in pieces
+    if (c.scene == RAMP) r.shift(0, 3.2f, 0);
     auto low = [&]() { return std::min(gapOf(r.body(L_FOOT)), gapOf(r.body(R_FOOT))); };
     for (int k = 0; k < 4000 && low() < .01f; k++) r.shift(0, .002f, 0);
     for (int k = 0; k < 4000 && low() > .012f; k++) r.shift(0, -.002f, 0);
@@ -281,15 +286,49 @@ std::string num(float x, int d) { char b[32]; if (x < 0) return "-"; std::snprin
 }  // namespace
 
 int main(int argc, char** argv) {
+    int mine = 0, of = 1;                                // --share 1/4: every fourth start, so four of these can split a run
     const std::string what = argc > 1 ? argv[1] : "run"; std::string only; FILE* csv = nullptr;
     for (int i = 2; i + 1 < argc; i++) {
         if (!std::strcmp(argv[i], "--set")) knobs = argv[i + 1];
+        if (!std::strcmp(argv[i], "--share")) std::sscanf(argv[i + 1], "%d/%d", &mine, &of);
         if (!std::strcmp(argv[i], "--only")) only = argv[i + 1];
         if (!std::strcmp(argv[i], "--csv")) csv = std::fopen(argv[i + 1], "w");
     }
     if (what == "dump" && argc > 4) {
-        for (const Case& c : CASES) if (!std::strcmp(c.name, argv[2])) { FILE* f = std::fopen(argv[4], "w"); if (!f) return 1; fall(c, std::atoi(argv[3]), f); std::fclose(f); return 0; }
+        for (const Case& c : CASES) if (!std::strcmp(c.name, argv[2])) { FILE* f = std::fopen(argv[4], "w"); if (!f) return 1; std::fprintf(f, "rate %d\n", static_cast<int>(1 / H + .5f)); fall(c, std::atoi(argv[3]), f); std::fclose(f); return 0; }
         std::printf("no case called %s\n", argv[2]); return 1;
+    }
+    if (what == "ten") {                                // what ten dead men at once cost, a sixtieth of a second at a time. ms: all, falling, lying, the worst one
+        std::vector<float> all; float down = 0, lie = 0; int nd = 0, nl = 0, awake = 0; long steps = 0, driven = 0; double spent = 0, led = 0; const Case* c = nullptr; for (const Case& k : CASES) if (!std::strcmp(k.name, "killed, chest")) c = &k;
+        for (int round = 0; round < 6; round++) {
+            makeWorld(FLAT); std::vector<std::unique_ptr<Ragdoll>> r; std::vector<std::unique_ptr<SydneyCharacter>> s;
+            for (int i = 0; i < 10; i++) { r.push_back(std::make_unique<Ragdoll>(1)); s.push_back(std::make_unique<SydneyCharacter>(r.back().get(), SydneyConfig::human())); handOver(*r[i], *s[i], *c, i); s[i]->hit(c->at, 0, .1f, 1, c->J, c->force); s[i]->die(); }
+            for (int k = 0; k < 180; k++) {
+                const auto from = std::chrono::steady_clock::now();
+                int n = 0; bool lead = false; for (auto& b : r) { lead = lead || b->driver != nullptr; for (int q = 0; q < 4; q++) { n += b->update(world, H); b->impacts.clear(); } }
+                const float ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - from).count(); all.push_back(ms); steps += n; spent += ms; if (lead) { driven += n; led += ms; }
+                if (k < 40) { down += ms; nd++; } else { lie += ms; nl++; }
+            }
+            for (auto& b : r) awake += !b->settled;
+        }
+        std::sort(all.begin(), all.end()); float sum = 0; for (float v : all) sum += v;
+        std::printf("ten bodies: average %.3f ms, falling %.3f, lying %.3f, 99%% under %.3f, worst %.3f; still moving after 3 s: %d of 60\n", sum / static_cast<float>(all.size()), down / static_cast<float>(nd), lie / static_cast<float>(nl), all[all.size() * 99 / 100], all.back(), awake);
+        std::printf("a step of one body: %.4f ms with SYDNEY still on it (%ld steps), %.4f ms without (%ld)\n", led / std::max(1L, driven), driven, (spent - led) / std::max(1L, steps - driven), steps - driven);
+        return 0;
+    }
+    if (what == "elbow") {
+        int bad = 0;
+        for (float deg : {145.0f, 160.0f, 179.0f, 181.0f, 200.0f, 216.0f, -5.0f, -30.0f}) {
+            solids.clear(); Ragdoll r(1); Space s; s.setRate(H, syd::ITERATIONS);
+            const Body u = r.body(L_UPPER), f = r.body(L_FORE); impulsis::Joint t = *r.space.joint(r.jointHandle[L_ELBOW]);
+            t.localA = u.toWorld(t.localA); t.axisA = u.R * t.axisA; t.a = 0; t.b = 1; const V3 at = t.localA, ax = t.axisA; s.add(u); s.add(f); s.addJoint(t);
+            Body& g = s.body(1); const V3 arm = g.toLocal(at); g.q = qnorm(axisAngle(ax, deg / 57.29578f) * g.q); g.R = toM3(g.q); g.p = at - g.R * arm; g.wake();
+            float gone = 0; impulsis::Joint* e = s.joint(t.handle);
+            for (int k = 0; k < 480; k++) { s.tick(nullptr, 0); gone += e->speed * H; }
+            const bool back = (deg > 70) == (gone < 0) && std::fabs(gone) > .01f; bad += !back;
+            std::printf("elbow at %.0f: turned %+.0f deg, ends at %.0f, %s\n", deg, gone * 57.29578f, e->angle * 57.29578f, back ? "the way it came" : "THROUGH THE ARM");
+        }
+        return bad;
     }
     if (what == "same") {
         int bad = 0, n = 0; for (const Case& c : CASES) { n++; if (fall(c, 3).sum != fall(c, 3).sum) { bad++; std::printf("  %s: not the same twice\n", c.name); } }
@@ -303,7 +342,7 @@ int main(int argc, char** argv) {
         if (!only.empty() && !std::strstr(c.name, only.c_str())) continue;
         cases++; std::vector<Row> v; int fell = 0, stood = 0, never = 0, prop = 0, steps = 0, part[PARTS] = {}, mostPart = 0, overJ = 0; float over = 0;
         const bool lies = c.after == DEAD || c.after == LEG || c.then == LEG_RISING;
-        for (int seed = 0; seed < SEEDS; seed++) {
+        for (int seed = mine; seed < SEEDS; seed += of) {
             const Row r = fall(c, seed); v.push_back(r);
             fell += r.fell; stood += r.standing; steps += r.steps;
             if (lies && r.settled < 0) never++;

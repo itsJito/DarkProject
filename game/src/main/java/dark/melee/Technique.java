@@ -61,6 +61,7 @@ public final class Technique {
      */
     void calibrate() {
         if (against == Against.DOWN) return;
+        if (fist()) { ideal = gap() + advance; near = Math.max(.4f, gap() - .35f); far = ideal + .35f; return; }
         float[] k = keys[2];
         float px = rpg.actor.Body.PX, reach;
         if (leg()) {
@@ -76,6 +77,24 @@ public final class Technique {
         near = Math.max(0.3f, ideal - 0.3f);
         far = ideal + 0.18f;
     }
+
+    /** Chris: how the fist gets there, which decides where on him it lands and how the elbow goes. */
+    enum Shape { STRAIGHT, HOOK, RISING, OVER }
+    Shape shape() {
+        return switch (family) { case HOOK, SLAP, ELBOW -> Shape.HOOK; case UPPERCUT -> Shape.RISING; case OVERHAND -> Shape.OVER;
+            case BODY -> lead() ? Shape.HOOK : Shape.STRAIGHT; case COUNTER -> id.equals("check_hook") ? Shape.HOOK : id.contains("uppercut") ? Shape.RISING : Shape.STRAIGHT; default -> Shape.STRAIGHT; };
+    }
+    /** One fist, somebody standing. The rest still use the old sweep. */
+    boolean fist() { return !leg() && limb != Limb.BOTH_HANDS && family != Family.ELBOW && against == Against.STANDING; }
+    boolean body() { return family == Family.BODY || limb == Limb.BOTH_HANDS || leg() && family != Family.HIGH_KICK; }
+    /** Centre to centre when it lands with the arm nearly straight. Stand closer than this and you're hugging him, which is all we ever did. */
+    float gap() {
+        if (gap > 0) return gap;
+        float[] k = keys[2]; float px = rpg.actor.Body.PX, arm = switch (shape()) { case HOOK -> lead() ? .38f : .44f; case RISING -> .33f; case OVER -> .23f; default -> body() ? .32f : .31f; };
+        float deep = switch (shape()) { case HOOK -> body() ? .05f : .10f; case RISING -> .17f; default -> body() ? .19f : .28f; };
+        return gap = (lead() ? 6 : -6) * px * (float) Math.sin(k[Pose.TWIST]) + .5f * (float) Math.sin(k[Pose.LEAN]) + k[Pose.SHIFT] * px + arm + deep;
+    }
+    private float gap;
 
     public float contactFrom() { return keyT[2] - 0.35f * (keyT[2] - keyT[1]); }
     public float contactTo() { return keyT[2] + 0.25f * (keyT[3] - keyT[2]); }

@@ -97,7 +97,18 @@ public final class Loadout {
         return added;
     }
 
-    public Container gunstoreLocker() { return locker("gunlocker", "Gunstore Locker", "gunstore"); }
+    public static final int LOCKERS = 3;
+    /** Number one's the one every old save already has, stuff and all. */
+    public Container gunstoreLocker() { return gunstoreLocker(1); }
+    public Container gunstoreLocker(int k) { Container c = locker(k == 1 ? "gunlocker" : "gunlocker" + k, "Gun Locker " + k, "gunstore"); c.y = -40; return c; }   // under the map. Up here it was a ghost box askin' you to pick your own lock
+    /** Which locker it's filed under. */
+    private String fileUnder(Container c) { for (int k = 1; k <= LOCKERS; k++) if (c.def.equals(k == 1 ? "gunlocker" : "gunlocker" + k)) return k == 1 ? "gunstore" : "gunstore" + k; return "personal"; }
+    private Container filed(String r) {
+        Container p = personalLocker();
+        if ("personal".equals(r) && p != null) return p;
+        for (int k = 2; k <= LOCKERS; k++) if (("gunstore" + k).equals(r)) return gunstoreLocker(k);
+        return gunstoreLocker();
+    }
     Container locker(String def, String name, String place) {
         for (var o : g.objects.all()) if (o instanceof Container c && def.equals(c.def) && c.owner == city.me) return c;
         float[] at = DevCity.place(place).point("locker");
@@ -297,7 +308,7 @@ public final class Loadout {
         if (!locker.contents.canAdd(s)) return "Locker full";
         holster().contents.set(i, null);
         locker.contents.add(s);
-        if (owns(city.me, s)) registry.put(s.origin, locker == gunstoreLocker() ? "gunstore" : "personal");
+        if (owns(city.me, s)) registry.put(s.origin, fileUnder(locker));
         return null;
     }
     public String retrieve(ItemStack s, Container locker) {
@@ -311,9 +322,7 @@ public final class Loadout {
     }
     /** Where a gun the player owns goes back to (its registered locker; the Gunstore Locker if the home locker is gone). */
     public Container registeredLocker(ItemStack s) {
-        String r = registry.getOrDefault(s.origin, "gunstore");
-        Container p = personalLocker();
-        return r.equals("personal") && p != null ? p : gunstoreLocker();
+        return filed(registry.getOrDefault(s.origin, "gunstore"));
     }
 
     // ------------------------------------------------------------------ issue, recall, arrest, death
@@ -467,7 +476,7 @@ public final class Loadout {
             for (var o : g.objects.all()) if (o instanceof rpg.objects.GroundItem gi && gi.exists() && gi.stack.origin == d.origin() && gi.stack.owner == city.me) { lying = gi; break; }
             if (lying == null) { it.remove(); city.notices.post("Gone: " + d.name()); continue; }
             String home = registry.get(d.origin());
-            Container target = "personal".equals(home) && personalLocker() != null ? personalLocker() : gunstoreLocker();
+            Container target = filed(home);
             if (target != locker || !locker.contents.canAdd(lying.stack)) continue;
             ItemStack s = lying.stack;
             lying.vanish(g);

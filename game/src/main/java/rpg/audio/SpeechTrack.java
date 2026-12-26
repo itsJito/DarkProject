@@ -14,7 +14,9 @@ public final class SpeechTrack {
     public final double start;
     public int cursor;
     public double lastSound=-10;
-    public SpeechTrack(String line,long id,double start) {
+    public SpeechTrack(String line,long id,double start) { this(line,id,start,1); }
+    /** pace: .5 says it twice as quick. */
+    public SpeechTrack(String line,long id,double start,double pace) {
         this.start=start;
         raw=line;
         text=line.replaceAll("<[^>]+>|\\[(?:/?(?:color|b|i)|color=[^\\]]*)\\]","").strip();
@@ -39,7 +41,7 @@ public final class SpeechTrack {
                 boolean voiced=Character.isLetterOrDigit(c);
                 int mouth=!voiced?0:"ao".indexOf(c)>=0?3:"eiuy".indexOf(c)>=0?2:"mbp".indexOf(c)>=0?0:1;
                 float contour=1+(ask?.22f:stop?-.14f:loud?.09f:0)*(k+1)/count;
-                beats.add(new Beat(words.start()+i,clock,mouth,voiced?Math.floorMod(hash+c+k,8):-1,
+                beats.add(new Beat(words.start()+i,clock*pace,mouth,voiced?Math.floorMod(hash+c+k,8):-1,
                         base*contour,loud?.29f:spell?.24f:.20f));
                 clock+=voiced?step:",;:".indexOf(c)>=0?.115:.035;
             }

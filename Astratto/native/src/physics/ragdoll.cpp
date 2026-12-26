@@ -356,6 +356,7 @@ int Ragdoll::update(const VoxelWorld* w, float dt) {
         if (driver != nullptr) driver->drive(w, h);
         if (live) for (int p = 0; p < PARTS; p++) { Body& b = body(p); b.awake = true; b.sleepTime = 0; }
         if (w != nullptr) water(w, h);
+        space.passive = driver == nullptr;
         space.tick(w, gravity);
         age += h;
         n++;

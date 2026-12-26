@@ -29,7 +29,7 @@ public final class WindowEscape {
         public final float inX, inZ, outX, outZ, drop;
         public final String why;
         final double since;
-        public boolean smashed;
+        public boolean smashed; double runs = -1;
         Plan(int gx, int gy, int gz, int dx, int dz, float drop, String why, double since) {
             this.gx = gx; this.gy = gy; this.gz = gz; this.dx = dx; this.dz = dz; this.drop = drop; this.why = why; this.since = since;
             inX = gx - dx + .5f; inZ = gz - dz + .5f; outX = gx + dx + .5f; outZ = gz + dz + .5f;
@@ -151,6 +151,12 @@ public final class WindowEscape {
     private boolean go(Npc n, Plan p) {
         if (p.smashed) {
             if (g.traversal.busy(n)) return true;
+            // glass down to the floor: there's nothing to climb, he goes straight through it without breaking step
+            if (p.runs >= 0 && (n.x - p.gx - .5f) * p.dx + (n.z - p.gz - .5f) * p.dz < 1.1f) {
+                n.wantYaw = (float) Math.atan2(-p.dx, -p.dz);
+                if (g.time - p.runs < .9) { g.ai.desire(n, AiSystem.A_SPRINT); return true; }
+                p.runs = -1; if (over(n, p, false)) return true;   // something's in the way of his feet. Over it, then
+            }
             plans.remove(n.id);
             n.charging = false; n.hasGoalPos = false; n.legs = null; n.nextThink = 0; n.stuck = false;
             // over the sill and landed (or somebody was stood where they were going, and they're still in here)
@@ -193,12 +199,19 @@ public final class WindowEscape {
         for (int y = p.gy - 1; y <= p.gy + 1; y++) if (Blocks.glass(g.vox.block(p.gx, y, p.gz)))
             g.glass.shatter(p.gx, y, p.gz, p.gx + .5f, y + .5f, p.gz + .5f, p.dx, .05f, p.dz, 1.3f, n, crime);
         boolean sill = g.vox.solid(p.gx, p.gy - 1, p.gz);
+        if (!sill && p.drop < 1) {
+            p.smashed = true; p.runs = g.time; n.gx = p.outX + p.dx * 2; n.gy = p.gy - 1; n.gz = p.outZ + p.dz * 2; n.hasGoalPos = true;
+            g.game.commands().agentGoal(n.agent, n.gx, n.gy, n.gz); g.ai.desire(n, AiSystem.A_SPRINT); return true;
+        }
+        if (!over(n, p, sill)) { drop(n); return false; }
+        p.smashed = true;
+        return true;
+    }
+    private boolean over(Npc n, Plan p, boolean sill) {
         float face = .5f;
         float hx = p.gx + .5f - p.dx * (face + .035f), hz = p.gz + .5f - p.dz * (face + .035f);
         if (p.dx == 0) hx = p.gx + .5f; else hz = p.gz + .5f;
-        if (!g.traversal.through(n, new Traversal.Anchor(hx, sill ? p.gy : p.gy - .5f, hz, -p.dx, -p.dz, p.outX, p.outZ, 0, p.gy - 1 + .03f, true))) { drop(n); return false; }
-        p.smashed = true;
-        return true;
+        return g.traversal.through(n, new Traversal.Anchor(hx, sill ? p.gy : p.gy - .5f, hz, -p.dx, -p.dz, p.outX, p.outZ, 0, p.gy - 1 + .03f, true));
     }
     private void drop(Npc n) { plans.remove(n.id); n.charging = false; n.hasGoalPos = false; n.nextThink = 0; }
 

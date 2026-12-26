@@ -19,13 +19,30 @@ import rpg.objects.Furniture;
 public final class Scenarios {
     private final Rpg g;
     private final CityLife life;
-    private final Map<Npc,Visit> visits=new LinkedHashMap<>();
+    private final Map<Npc,Visit> visits=new LinkedHashMap<>() {
+        @Override public Visit put(Npc n,Visit v) { told(n,"starts",v); return super.put(n,v); }
+        @Override public Visit remove(Object n) { Visit v=super.remove(n); if(v!=null) told((Npc)n,"ends",v); return v; }
+    };
+    /** For the checks: whose comings and goings get written down, with the call behind each of them. */
+    public static Npc traced;
+    private void told(Npc n,String what,Visit v) {
+        if(n!=traced) return;
+        System.out.printf(java.util.Locale.ROOT,"      (visit) %.2f %s %s %s at the %s%s, by %s%n",g.time,n.name,what,v.use==null?v.scene:v.use,v.place.name,v.fixture==null?"":", "+v.fixture.label()+" "+v.fixture.id,
+                StackWalker.getInstance().walk(w->w.skip(2).limit(5).map(e->e.getFileName().replace(".java","")+"."+e.getMethodName()+":"+e.getLineNumber()).toList()));
+    }
+    /** For the checks: everybody down for it, how far they've got, and since when. */
+    public String holding(Furniture f) {
+        var l=new ArrayList<String>();
+        for(var e:visits.entrySet()) if(e.getValue().fixture==f) { Visit v=e.getValue(); Npc n=e.getKey(); l.add(String.format(java.util.Locale.ROOT,"%s since %.1f, %s, asked for it %.2f s ago, runs out in %.1f s, %.1f m off, goal %s, %s",n.name,v.began,v.arrived>=0?"at it":v.waiting>=0?"waiting":"on the way",g.time-v.last,v.deadline-g.time,n.distTo(f.x,f.z),n.goal,n.routine==null?"":n.routine.doing)); }
+        if(f==playerFixture) l.add("the player, having a breather"); if(g.city.smart.holds(f)) l.add("the player's hands");
+        return l.isEmpty() ? "nobody" : String.join("; ",l);
+    }
     private enum Scene { FIXTURE, WALK, CHAT, PHOTO, TEXT, SHELTER, BREAK, GROUP }
     private static final class Visit {
         final DevCity.Place place;
         final Scene scene;
         String slot;
-        double deadline, arrived=-1, last, waiting=-1;
+        double deadline, arrived=-1, last, waiting=-1; final double began;
         float[] aside;
         Npc partner;
         Exchange exchange;
@@ -35,7 +52,7 @@ public final class Scenarios {
         float[] approach;
         Leisure activity=Leisure.NONE;
         boolean second, spoke, raised;
-        Visit(DevCity.Place place,Scene scene,String slot,double now) {
+        Visit(DevCity.Place place,Scene scene,String slot,double now) { began=now;
             this.place=place; this.scene=scene; this.slot=slot;
             last=now; deadline=now+14;
         }
@@ -95,6 +112,8 @@ public final class Scenarios {
     }
     /** On a visit of some kind (the onlookers leave them to it). */
     public boolean busy(Npc n) { return visits.containsKey(n); }
+    /** Where the thing is they're on or on their way to. Null: nothing like that. */
+    DevCity.Place using(Npc n) { Visit v=visits.get(n); return v==null || v.fixture==null ? null : v.place; }
     /** Nothing on that can't be put away to join in. Nobody's ever actually free, they're all pissing about on their phones. */
     private boolean idling(Npc n) {
         Visit v=visits.get(n);
@@ -286,10 +305,17 @@ public final class Scenarios {
     private float startX,startZ;
 
     public boolean available(Furniture f,Actor user) {
-        if (f.sitter!=0 && f.sitter!=user.id || user instanceof Npc n && g.ai.brain().seating.refused(n,f)) return false;
+        if (f.taken(g,user.id) || user instanceof Npc n && g.ai.brain().seating.refused(n,f)) return false;
         boolean player=user==g.player;
+        if(g.city.smart.cookingAt(f,user)) return false;
+        if(g.city.smart.dancing.playing(f)) return user==g.player || g.city.smart.dancing.room(f,user);
+        if(g.city.smart.counters.counter(f)) return g.city.smart.counters.room(f,user);   // there's a line for that
         if(!player && (f==playerFixture || g.city.smart.holds(f))) return false;
         // Jim: hands on it beats having your eye on it. Somebody still walking over loses it to the player, and only to him
+        if(f.places()>1) {
+            long coming=visits.entrySet().stream().filter(e->e.getValue().fixture==f && e.getKey()!=user && e.getKey().seatFurniture!=f.id).count();
+            return player || f.seatedOn(g)-(user instanceof Npc n && n.seatFurniture==f.id ? 1 : 0)+coming<f.places();
+        }
         for(var entry:visits.entrySet()) if(entry.getValue().fixture==f && entry.getKey()!=user && (!player || entry.getValue().arrived>=0)) return false;
         return true;
     }
@@ -300,6 +326,7 @@ public final class Scenarios {
         if(v==null) return;
         if(n.routine!=null) n.routine.beatUntil=g.time+4;
         if(n.seatFurniture!=0) g.ai.brain().seating.stand(n);
+        if(v.fixture!=null) { n.letGo(g.time); n.danceUntil=-1; }   // Jim: hand out of it, or he pays for his crisps while he's running for his life
         if(n.smoking!=null) n.smoking.discarding=true;
         if(v.partner!=null) {
             Visit peer=visits.get(v.partner);
@@ -340,7 +367,7 @@ public final class Scenarios {
             var p=g.player;
             if(g.time>=playerUntil || !p.alive || p.cs.busy() || p.restraint!=0 || p.ragdoll!=0
                     || Math.hypot(p.x-startX,p.z-startZ)>.35 || FixtureActivity.of(playerFixture)==null || g.wreckage.damaged(playerFixture)
-                    || playerFixture.sitter!=0) playerFixture=null;
+                    || playerFixture.sitter!=0 && !playerFixture.seat()) playerFixture=null;
             else if(FixtureActivity.of(playerFixture)==FixtureActivity.REST)
                 p.stamina=Math.min(p.maxStamina(),p.stamina+dt*5);
         }
@@ -355,7 +382,8 @@ public final class Scenarios {
                     || v.activity==Leisure.SUNBATHE && !sunny()) {
                 // Departing visitors may already have lost their routine.
                 if(n.routine!=null) n.routine.beatUntil=-1;
-                if(v.fixture!=null) n.letGo(g.time);   // cuffed with his arm still in the vending machine, brilliant
+                if(v.fixture!=null) { n.letGo(g.time); n.danceUntil=-1; }   // cuffed with his arm still in the vending machine, brilliant
+                told(n,"dropped in the round",v);
                 it.remove();
                 v=null;
             }
@@ -454,9 +482,13 @@ public final class Scenarios {
         Visit best=null;
         double score=Double.MAX_VALUE;
         for(Furniture f:g.objects.furniture) {
-            if(only!=null && f!=only || Math.abs(f.x-n.x)>9 || Math.abs(f.z-n.z)>9) continue;
+            if(only!=null && f!=only) continue;
+            boolean say=only!=null && traced==n;
+            if(say) System.out.printf("      (claim) %s and the %s: %.1f m off, had enough of it %b, wrecked %b, in the place %b%n",n.name,f.label(),Math.hypot(n.x-f.x,n.z-f.z),sick.get(n)!=null && sick.get(n).f==f && g.time<sick.get(n).until,g.wreckage.damaged(f),p.inside(f.x,f.z));
+            if(Math.abs(f.x-n.x)>9 || Math.abs(f.z-n.z)>9) continue;
             Sick s=sick.get(n); if(s!=null && s.f==f && g.time<s.until) continue;
             var use=FixtureActivity.of(g,n,f);
+            if(say) System.out.printf("      (claim) wants %s, free %b, floor %.2f and they're at %.2f%n",use,available(f,n),(float)f.floor,n.y);
             if(use==null || g.wreckage.damaged(f) || !p.inside(f.x,f.z) || Math.abs(f.floor-n.y)>1 || !available(f,n)) continue;
             double distance=Math.hypot(n.x-f.x,n.z-f.z);
             if(distance>9) continue;
@@ -471,9 +503,12 @@ public final class Scenarios {
                 double angle=f.yaw()+i*Math.PI*.5;
                 float x=f.x-(float)Math.sin(angle)*(f.width()*.5f+.55f);
                 float z=f.z-(float)Math.cos(angle)*(f.depth()*.5f+.55f);
-                if(!g.vox.navigation.validPoint(x,f.floor,z,door->false)) continue;
-                if(visits.values().stream().anyMatch(v->v.approach!=null &&
-                        Math.hypot(v.approach[0]-x,v.approach[2]-z)<1)) continue;
+                if(!g.vox.navigation.validPoint(x,f.floor,z,door->false)) { if(say) System.out.println("      (claim) nowhere to stand in front of it"); continue; }
+                if(say) for(var e:visits.entrySet()) if(e.getKey()!=n && e.getValue().approach!=null && Math.hypot(e.getValue().approach[0]-x,e.getValue().approach[2]-z)<1) System.out.println("      (claim) "+e.getKey().name+" is stood there: "+e.getValue().scene+" "+(e.getValue().fixture==null ? "-" : e.getValue().fixture.label()));
+                // his own place doesn't count, he's allowed to change his mind about it
+                // at a counter there's a line for that
+                if(!g.city.smart.counters.counter(f) && visits.entrySet().stream().anyMatch(e->e.getKey()!=n && e.getValue().approach!=null &&
+                        Math.hypot(e.getValue().approach[0]-x,e.getValue().approach[2]-z)<1)) continue;
                 best=new Visit(p,Scene.FIXTURE,"fixture/"+f.id,g.time);
                 best.fixture=f; best.use=use; best.activity=use.pose; best.approach=new float[]{x,f.floor,z};
                 score=cost;
@@ -566,6 +601,14 @@ public final class Scenarios {
                 || v.partner!=null && (!visits.containsKey(v.partner) || visits.get(v.partner).partner!=n))) {
             if(v.arrived>=0 && g.time>=v.deadline && v.scene!=Scene.SHELTER) life.drives.enjoyed(n);   // did it, didn't just turn up
             visits.remove(n);
+            // it's on. Now sit down and watch it, that was the point
+            Furniture seat=v.use==FixtureActivity.WATCH && v.arrived>=0 && v.fixture.state==1 ? g.city.smart.seatFor(n,v.fixture) : null;
+            if(seat!=null && available(seat,n)) {
+                Visit w=new Visit(p,Scene.FIXTURE,"fixture/"+seat.id,g.time);
+                w.fixture=seat; w.use=FixtureActivity.REST; w.approach=new float[]{seat.x,seat.floor,seat.z};
+                take(n,w);
+                return true;
+            }
             r.beatUntil=-1;
             return false;
         }
@@ -587,6 +630,26 @@ public final class Scenarios {
         }
         if(beaten(v)) return queue(n,v);
         if(v.waiting>=0) { v.waiting=-1; v.aside=null; v.deadline=g.time+14; }   // about time
+        if(v.use==FixtureActivity.DANCE) {
+            float[] spot=g.city.smart.dancing.spot(n,v.fixture);
+            if(spot==null) { visits.remove(n); r.beatUntil=-1; return false; }
+            v.approach=spot; r.beatX=spot[0]; r.beatZ=spot[2]; r.doing=r.beat="dancing";
+            if(!life.travel(n,spot[0],spot[1],spot[2],.35f)) return true;
+            if(v.arrived<0) { v.arrived=g.time; v.deadline=g.time+18+22*g.roll(n.id,r.beats*13L); }
+            g.ai.desire(n,AiSystem.A_HOLD); g.city.smart.dancing.move(n);
+            // at whoever's nearest, else at the music, and round a bit as it goes
+            n.wantYaw=(float)(Math.atan2(n.x-v.fixture.x,n.z-v.fixture.z)+.8*Math.sin(g.time*.45+n.id));
+            return true;
+        }
+        if(v.use==FixtureActivity.ORDER) {
+            // been served, or somebody's cleared the line: not straight back to the end of it
+            float[] spot=v.spoke && g.city.smart.counters.place(v.fixture,n)<0 ? null : g.city.smart.counters.wait(n,v.fixture);
+            if(spot==null) { visits.remove(n); r.beatUntil=-1; return false; }
+            v.approach=spot; v.spoke=true; v.deadline=g.time+14;
+            r.beatX=spot[0]; r.beatZ=spot[2]; r.doing=r.beat=g.city.smart.counters.place(v.fixture,n)==0 ? "ordering a drink" : "waiting to be served";
+            if(life.travel(n,spot[0],spot[1],spot[2],.4f)) { g.ai.desire(n,AiSystem.A_HOLD); n.wantYaw=(float)Math.atan2(n.x-v.fixture.x,n.z-v.fixture.z); }
+            return true;
+        }
         float[] at=v.approach!=null ? v.approach : p.point(v.slot);
         r.beatX=at[0]; r.beatZ=at[2];
         r.doing=r.beat=switch(v.scene) {
@@ -618,6 +681,8 @@ public final class Scenarios {
                 Furniture f=v.fixture;
                 if(!f.seat()) n.wantYaw=(float)Math.atan2(n.x-f.x,n.z-f.z);
                 v.deadline=v.arrived+v.use.seconds();
+                Furniture on=f.seat() ? g.city.smart.watching(n) : null;
+                if(on!=null) { v.deadline=v.arrived+40; r.doing=r.beat="watching television"; }
                 if(!v.spoke && elapsed>.8) {
                     v.spoke=true;
                     boolean did=f.service==null ? f.perform(g,n,"fixture_break",g.state.newRequestId()).committed() : v.use.use(g,n,f,0).committed();

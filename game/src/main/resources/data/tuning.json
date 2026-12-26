@@ -102,6 +102,7 @@
   "reportWalk": 60,
   "goalRest": 240,
   "goalFails": 3,
+  "eveningsIn": 0.3,
   "jobMethodRest": 45,
   "tendDwell": 15,
   "spawnApart": 1.6,

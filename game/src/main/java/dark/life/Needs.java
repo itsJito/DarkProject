@@ -26,7 +26,7 @@ public final class Needs {
     public Needs(Rpg g, City city) {
         this.g = g; this.city = city;
         var m = Data.obj("needs");
-        hungerRate = (float) Data.num(m, "hungerPerGameHour", 0.045); restRate = (float) Data.num(m, "restPerGameHour", 0.03);
+        hungerRate = (float) Data.num(m, "hungerPerGameHour", 0.03125); restRate = (float) Data.num(m, "restPerGameHour", 0.03);
         sprintRate = (float) Data.num(m, "fatiguePerSprintSecond", 0.006); recoverRate = (float) Data.num(m, "fatigueRecoverPerSecond", 0.004);
         critical = (float) Data.num(m, "critical", 0.8);
     }
@@ -70,7 +70,7 @@ public final class Needs {
     public void slept(double minutes) {
         rest = clamp(rest - (float) (minutes / 60.0) * 0.14f);
         fatigue = 0;
-        hunger = clamp(hunger + hungerRate * (float) (minutes / 60.0) * 0.5f);
+        hunger = clamp(hunger + hungerRate * (float) (minutes / 60.0));
     }
     /** Game time skipped while awake (not sleeping): the needs grow by it. */
     public void passed(double minutes) {

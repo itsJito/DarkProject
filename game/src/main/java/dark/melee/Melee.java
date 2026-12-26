@@ -68,8 +68,11 @@ public final class Melee {
         public boolean clean, blocked, missedIt;
         /** Evade in progress. */
         public double evadeAt = -9; float evX, evZ, evLeft; int evSide;
-        /** Flinch from a light hit. */
-        float flinch; float flinchX, flinchZ;
+        /** The hit he's wearing: how long ago, how hard, which way, and how much of the shove's left. */
+        float hurt = -1, hurtK, hurtX, hurtZ, hurtUp, goX, goZ, goLeft; boolean hurtBody, hurtBlocked;
+        /** Stuck to each other for a few frames. That's the punch you feel. */
+        float pause; double since; float[] hitPoint; float gap = 1; int serial;
+        final Stance.Feet feet = new Stance.Feet(); final float[] carry = new float[Pose.N], worn = new float[Pose.N]; int poseOf;
         /** Went down; gets some balance back on the way up. */
         boolean wentDown;
         /** Last time anything hostile happened. */
@@ -167,6 +170,11 @@ public final class Melee {
         if (tech == null) return false;
         return begin(a, f, t, tech);
     }
+    /** Who they're squared up to, if they are. */
+    public Actor rival(Actor a) {
+        Fighter f = fighters.get(a.id); if (f == null || f.stance < .25f || grapple.of(a) != null || g.time > f.engagedUntil && g.time > f.focusUntil) return null;
+        Actor t = g.actor(f.target); return t != null && t.alive ? t : null;
+    }
     /** NPC swing. Same rules as the player. */
     public boolean npcAttack(Npc n, Actor t, boolean heavy) {
         Fighter f = fighter(n);
@@ -175,9 +183,22 @@ public final class Melee {
         Rules.Style st = style(n);
         if (t != null && grapple.of(n) == null && !f.busy() && n.distTo(t) < 1.0f && n.stamina >= 20
                 && g.roll(n.id * 13 + f.combo, (long) (g.time * 1000)) < st.grab && grapple.take(n, t) != null) return true;
-        // combo cap by style
-        if (f.combo >= st.combo && g.time < f.comboUntil && !f.busy()) { f.comboUntil = 0; f.combo = 0; return false; }
+        // combo cap by style, then by how pushy they are
+        float push = profile(n).pressure; int most = Math.max(1, st.combo + (push > .66f ? 1 : push < .25f ? -1 : 0));
+        if (f.combo >= most && g.time < f.comboUntil && !f.busy()) { f.comboUntil = 0; f.combo = 0; return false; }
         return attack(n, heavy, n.yaw, 0, 0);
+    }
+
+    /** Chris: how long this one leaves it between goes. A pushy one's on you, a quiet one has a think. We rolled these for the whole town and nobody ever read them. */
+    public float tempo(Npc n) { return 1.45f - .9f * profile(n).pressure; }
+    /** How close they like to stand. */
+    public float stand(Npc n) { return 1.12f - .24f * profile(n).pressure; }
+    /** He's on the floor. Some people stop there. */
+    public boolean finishes(Npc n, Actor t) { return !down(t) || profile(n).pressure > .5f; }
+    /** Hands up, let him come, then answer. In turns, or two of them would stand there till Christmas. */
+    public boolean baits(Npc n, Actor t) {
+        Fighter f = fighter(n); float c = profile(n).counters; if (c < .2f || down(t) || f.token(t.id, g.time) || g.time < f.comboUntil) return false;
+        return g.roll(n.id * 17, (long) (g.time / 1.4)) < Math.min(.65f, c * 1.1f);
     }
 
     /** Force a specific move (checks, console). */
@@ -345,7 +366,7 @@ public final class Melee {
         float prof = proficiency(p, tech);
         if (a.cs.blocking) g.combat.setBlock(a, false);   // can't punch through your own gloves
         if ("shell".equals(f.plan)) f.plan = "none";
-        f.tech = tech; f.fam = fam; f.t = 0; f.struck.clear(); f.prevStrike = null; f.paneHit=false;
+        f.tech = tech; f.fam = fam; f.t = 0; f.struck.clear(); f.prevStrike = null; f.paneHit=false; f.hitPoint = null; f.gap = tech.gap(); f.serial++;
         f.quality = prof; f.clean = f.blocked = f.missedIt = false;
         // untrained or gassed = slower
         float k = (1.1f - 0.2f * prof) * (a.stamina < 20 ? 1.1f : 1);
@@ -354,11 +375,11 @@ public final class Melee {
         f.advanceLeft = tech.advance;
         if (t != null) {
             float d = (float) Math.hypot(t.x - a.x, t.z - a.z);
-            // small step-in to reach, capped
-            float contactGap = Math.max(a.radius + t.radius, tech.ideal - tech.advance - 0.10f);
+            // to where the arm's long when it lands, no nearer. It used to walk him in until their noses touched
+            float contactGap = Stance.mark(a, t, tech, p.southpaw) != null ? f.gap : Math.max(a.radius + t.radius, tech.ideal - tech.advance - 0.10f);
             // a body on the floor slides: walk onto it
             float cap = tech.against == Technique.Against.DOWN ? 1.6f : 0.6f;
-            f.advanceLeft = Math.min(tech.advance + cap, Math.max(tech.advance, d - contactGap));
+            f.advanceLeft = Stance.mark(a, t, tech, p.southpaw) != null ? tech.advance + cap : Math.min(tech.advance + cap, Math.max(tech.advance, d - contactGap));
             f.target = t.id;
         }
         a.stamina = Math.max(0, a.stamina - fam.stamina);
@@ -419,7 +440,9 @@ public final class Melee {
                 Technique next = choose(a, f, t, heavy, 0, 0);
                 if (next != null) { if (f.tech != null) f.comboUntil = g.time + COMBO; f.tech = null; begin(a, f, t, next); }
             }
-            if (f.flinch > 0) f.flinch = Math.max(0, f.flinch - dt * 4.5f);
+            if (f.pause <= 0 || f.hurt < Stance.SNAPPED) { if (f.hurt >= 0) f.hurt += dt; }
+            if (f.pause > 0) f.pause -= dt; else if (f.goLeft > 0) reel(a, f, dt);
+            else if (a instanceof Npc && a != g.player && f.tech == null) elbowRoom(a, f, dt);
             boolean engaged = f.gripPosed || able && (g.time < f.engagedUntil || g.time < f.focusUntil || f.tech != null || f.evading(g.time));
             // nobody hostile nearby for 2s: drop the stance
             if (engaged && f.tech == null && !f.gripPosed && g.time - f.hostileAt > Rules.DISENGAGE_SECONDS && !threatNear(a)) f.engagedUntil = Math.min(f.engagedUntil, g.time);
@@ -447,7 +470,8 @@ public final class Melee {
 
     void step(Actor a, Fighter f, float dt) {
         Technique x = f.tech;
-        float s0 = f.s();
+        if (f.hitPoint != null) f.since += dt;
+        if (f.pause > 0) return;
         f.t += dt;
         float s = f.s();
         Actor t = g.actor(f.target);
@@ -462,8 +486,14 @@ public final class Melee {
             a.yaw += turn;
             if (a instanceof Npc n) n.wantYaw = a.yaw;
         }
+        // Chris: distance first. Get to where the arm's long, and if he's in your face make some room
+        boolean fist = t != null && t.alive && Stance.mark(a, t, x, profile(a).southpaw) != null;
+        if (fist && a.grounded) {
+            float m = Stance.close(f, (float) Math.hypot(t.x - a.x, t.z - a.z), dt), nx = a.x - (float) Math.sin(a.yaw) * m, nz = a.z - (float) Math.cos(a.yaw) * m;
+            if (m != 0 && g.vox.navigation.validPoint(nx, a.y, nz, door -> false)) { g.nudge(a, nx, nz); if (m > 0) f.advanceLeft -= m; }
+        }
         // step in, not through them or walls
-        if (f.advanceLeft > 0 && f.t > f.W * 0.4f && f.t - dt < f.W + f.A) {
+        if (!fist && f.advanceLeft > 0 && f.t > f.W * 0.4f && f.t - dt < f.W + f.A) {
             // Budget the step against remaining time so the foot reaches its plant at contact.
             float remaining=Math.max(dt,f.W+f.A*.8f-f.t+dt);
             float m = Math.min(4.2f*dt, f.advanceLeft*dt/remaining);
@@ -482,7 +512,7 @@ public final class Melee {
         execution(f);
         // sweep the fist through the active window
         // drawn joints trail the pose a frame or two: give the sweep a hair longer so fast jabs don't ghost through
-        boolean active = f.t >= f.W && f.t - dt <= f.W + f.A + LAG;
+        boolean active = f.t >= f.W && f.t - dt <= f.W + f.A + LAG && !(f.hitPoint != null && !x.leg());   // one punch, one face
         if (f.t < f.W) {
             f.prevStrike = strikePoint(a, f);
         } else if (active) {
@@ -506,10 +536,20 @@ public final class Melee {
                     }
                 }
             }
+            if (t != null && t.alive && t.ragdoll == 0 && x.fist() && !f.struck.contains(t.id)) {
+                float[] at = met(f, t, from, now);
+                if (at != null) {
+                    float l = Math.max(1e-3f, (float) Math.hypot(t.x - a.x, t.z - a.z)); float[] m = Stance.mark(a, t, x, profile(a).southpaw);
+                    f.struck.add(t.id); land(a, f, t, at[0], at[1], at[2], m == null ? (t.x - a.x) / l : m[3], m == null ? (t.z - a.z) / l : m[5]); f.prevStrike = now;
+                    if (f.tech != null) { f.since = 0; f.hitPoint = m == null ? null : new float[]{at[0] - m[3] * Stance.FIST, at[1] - m[4] * Stance.FIST, at[2] - m[5] * Stance.FIST, m[3], m[4], m[5]}; }
+                    return;
+                }
+            }
             if (len > 1e-4f) for (Actor v : g.actors()) {
+                if (v == t && x.fist() && t.ragdoll == 0) continue;   // he's had his look above
                 if (v == a || !v.alive || f.struck.contains(v.id) || v instanceof rpg.animal.Animal && v != t) continue;
                 if (Math.hypot(v.x - a.x, v.z - a.z) > 2.6f) continue;
-                float hit = HitVolumes.ray(g, v, from[0], from[1], from[2], dx / len, dy / len, dz / len, len, 2 * Body.PX);
+                float hit = HitVolumes.ray(g, v, from[0], from[1], from[2], dx / len, dy / len, dz / len, len, (x.fist() ? 1 : 2) * Body.PX);
                 if (!Float.isFinite(hit)) continue;
                 if (!g.vox.clear(a.x, a.y + a.height * 0.65f, a.z, from[0] + dx / len * hit, from[1] + dy / len * hit, from[2] + dz / len * hit)) continue;
                 f.struck.add(v.id);
@@ -588,7 +628,13 @@ public final class Melee {
             lz = -f.pose[hand + 2] * k + (float) Math.sin(lean) * 0.55f;
             if (x.family == Technique.Family.ELBOW) lz -= 0.18f;
         }
-        return new float[]{a.x + rx * lx + fx * lz, a.y + ly, a.z + rz * lx + fz * lz};
+        float[] at = {a.x + rx * lx + fx * lz, a.y + ly, a.z + rz * lx + fz * lz};
+        // nobody's looking, so no joints. Send it where the drawn one goes, if his arm's long enough
+        Actor t = g.actor(f.target); float[] m = t == null ? null : Stance.mark(a, t, x, p.southpaw);
+        if (m != null && Math.hypot(t.x - a.x, t.z - a.z) < f.gap + .12f) {
+            float w = Stance.weight(f); for (int i = 0; i < 3; i++) at[i] += (m[i] + m[3 + i] * Stance.FIST - at[i]) * w;
+        }
+        return at;
     }
 
     /** Strike point now, or null. */
@@ -626,7 +672,7 @@ public final class Melee {
             f.t = Math.max(f.t, f.W + f.A); f.length = Math.max(f.length, f.t + f.R + 0.2f); f.comboUntil = 0; f.blocked = true;
             a.cs.staggered = Math.max(a.cs.staggered, 0.3f);
             vf.tokenOn = a.id; vf.tokenUntil = g.time + Rules.COUNTER_WINDOW;
-            f.flinch = 0.6f; f.flinchX = -ax / al; f.flinchZ = -az / al;
+            Stance.hurt(f, .45f, ax / al, az / al, 0, false, true, .12f, .05f); vf.pause = .05f;
             if (g.sfx != null) g.sfx.play("parry", px, py, pz, 0.7f, 1.15f, 10);
             if (g.fx != null) g.fx.text("Parry", v.x, v.y + v.height + 0.3f, v.z, 0xFFFFE070);
             g.ai.onAttacked(v, a);
@@ -654,6 +700,7 @@ public final class Melee {
         city.ballistics.meleeShare = -1;
         if (d == Defended.HIT) landed.merge(x.id, 1, Integer::sum);   // clean contact, hurt or not (a push hurts nobody)
         if (!v.alive || !person) return;
+        feel(a, f, v, vf, d, dx, dz);
         boolean broke = d == Defended.GUARD && fam == Rules.Fam.HEAVY && vf.balance <= 0;
         v.cs.blocking = wasBlocking && !broke;
         if (broke && g.fx != null) g.fx.text("Guard broken", v.x, v.y + v.height + 0.3f, v.z, 0xFFFF8040);
@@ -681,23 +728,42 @@ public final class Melee {
             return;
         }
         if (broke || clean && (fam == Rules.Fam.HEAVY || fam == Rules.Fam.SHOVE || fam == Rules.Fam.PUSH || fam == Rules.Fam.KICK && v.cs.staggered > 0)) {
-            // stagger back
+            // stagger back, on his feet. The ragdoll's for people who are actually going down
             staggers++;
-            v.cs.staggered = Math.max(v.cs.staggered, broke ? 0.8f : 0.55f);
-            if (v instanceof Npc) g.reactions.struck(v, dx, 0.1f, dz, 30f + 1.4f * fam.balance, 12f + fam.balance * 0.4f, px, py, pz);
-            else stepBack(v, dx, dz, fam == Rules.Fam.PUSH || fam == Rules.Fam.SHOVE ? 0.55f : 0.35f);
+            v.cs.staggered = Math.max(v.cs.staggered, broke ? 0.8f : 0.6f);
+            vf.tech = null; vf.queued = null;
             return;
         }
         if (clean) {
-            // light hit: flinch
             flinches++;
-            vf.flinch = fam == Rules.Fam.SLAP ? 1 : 0.8f; vf.flinchX = dx; vf.flinchZ = dz;
+            // caught winding up: that one's not coming. Already on its way: they both get hit, like in the pub
+            if (vf.tech != null && vf.t < vf.W * .7f) { vf.tech = null; vf.queued = null; }
+            if (v instanceof Npc) v.cs.staggered = Math.max(v.cs.staggered, .16f);
         }
     }
-    /** Small stumble back. */
-    void stepBack(Actor v, float dx, float dz, float m) {
-        float nx = v.x + dx * m, nz = v.z + dz * m;
-        if (g.vox.navigation.validPoint(nx, v.y, nz, door -> false)) g.nudge(v, nx, nz);
+    /** What he feels, before anybody decides whether he's still standing: how hard, which way it turns him, how far it sends him, how long they stick. */
+    void feel(Actor a, Fighter f, Actor v, Fighter vf, Defended d, float dx, float dz) {
+        boolean blocked = d == Defended.GUARD, weighty = Stance.blow(f, vf, blocked, dx, dz);
+        v.cs.flash = Math.min(v.cs.flash, .22f);   // lit up like a pinball machine otherwise
+        if (g.fx != null && (a == g.player || v == g.player) && !blocked) g.fx.shake = Math.max(g.fx.shake, weighty ? .5f : .26f);
+    }
+    void reel(Actor a, Fighter f, float dt) {
+        if (a.ragdoll != 0 || a.reacting || !a.grounded || grapple.of(a) != null) { f.goLeft = 0; return; }
+        float[] go = Stance.thrown(f, dt); if (go == null) return;
+        if (g.vox.navigation.validPoint(a.x + go[0], a.y, a.z + go[1], door -> false)) g.nudge(a, a.x + go[0], a.z + go[1]); else f.goLeft = 0;
+    }
+    /** Nose to nose and nothing coming: shuffle back to where a punch works again. */
+    void elbowRoom(Actor a, Fighter f, float dt) {
+        Actor t = g.actor(f.target); if (t == null || !t.alive || g.aiDisabled() || of(t) != null && of(t).tech != null || f.stance < .5f || down(t) || a.ragdoll != 0 || a.reacting || !a.grounded || grapple.of(a) != null || grapple.of(t) != null) return;
+        float dx = a.x - t.x, dz = a.z - t.z, d = (float) Math.hypot(dx, dz); if (d > .95f || d < .05f) return;
+        float m = Math.min(1.1f * dt, .95f - d), nx = a.x + dx / d * m, nz = a.z + dz / d * m;
+        if (g.vox.navigation.validPoint(nx, a.y, nz, door -> false)) g.nudge(a, nx, nz);
+    }
+    /** Where along its way this frame the fist met him, or null. In small steps, so a fast one can't skip through his head. */
+    static float[] met(Fighter f, Actor t, float[] from, float[] now) {
+        float dx = now[0] - from[0], dy = now[1] - from[1], dz = now[2] - from[2]; int n = Math.max(1, (int) Math.ceil(Math.sqrt(dx * dx + dy * dy + dz * dz) / .03));
+        for (int i = 0; i <= n; i++) { float u = i / (float) n; float[] p = {from[0] + dx * u, from[1] + dy * u, from[2] + dz * u}; if (Stance.touch(t, p, f.tech)) return p; }
+        return null;
     }
     static boolean behind(Actor v, Actor a) {
         float fx = (float) -Math.sin(v.yaw), fz = (float) -Math.cos(v.yaw), dx = a.x - v.x, dz = a.z - v.z, l = (float) Math.hypot(dx, dz);
@@ -793,9 +859,9 @@ public final class Melee {
                 float toContact = in.W - in.t;
                 float skill = p.defence * (0.55f + 0.45f * p.composure);
                 // style picks the answer, skill decides if it comes off. everyone can cover up; only the trained parry or slip
-                float parry = st == Rules.Style.INEXPERIENCED ? 0 : skill * (st == Rules.Style.DEFENSIVE ? 0.45f : 0.25f);
+                float parry = st == Rules.Style.INEXPERIENCED ? 0 : skill * (st == Rules.Style.DEFENSIVE ? 0.45f : 0.25f) * (.7f + 1.2f * p.counters);
                 float cover = parry + st.guard + 0.35f * skill;
-                float slip = cover + (st == Rules.Style.INEXPERIENCED ? 0.15f : p.footwork * (st == Rules.Style.DEFENSIVE ? 0.4f : 0.2f));
+                float slip = cover + (st == Rules.Style.INEXPERIENCED ? 0.15f : p.footwork * (st == Rules.Style.DEFENSIVE ? 0.4f : 0.2f) + .3f * p.counters);
                 float ax = n.x - in.a.x, az = n.z - in.a.z, l = Math.max(0.01f, (float) Math.hypot(ax, az));
                 boolean legs = n.stamina > Rules.EVADE_COST + 5;
                 if (roll < parry && !in.tech.leg() && toContact < Rules.PARRY_WINDOW + 0.05f && f.tech == null) { g.combat.setBlock(n, false); guard(n, true); f.plan = "parry"; }
@@ -832,7 +898,6 @@ public final class Melee {
     void write(Actor a, Fighter f) {
         float[] p = f.tech != null || f.gripPosed ? f.pose : Pose.GUARD;
         boolean posed = f.gripPosed;
-        f.gripPosed = false;
         if (f.tech == null && !posed) {
             // idle guard: bounce, slump when tired, wobble when off balance
             System.arraycopy(Pose.GUARD, 0, f.pose, 0, Pose.N);
@@ -845,8 +910,7 @@ public final class Melee {
             f.pose[Pose.ROLL] += 0.08f * shaky * (float) Math.sin(g.time * 5.3 + a.id);
             f.pose[Pose.LEAD_FOOT] += 0.4f * shaky; f.pose[Pose.REAR_FOOT] += 0.4f * shaky;
             if (a.cs.blocking) {   // the guard up tight: both forearms in front of the face
-                Pose.set(f.pose, Pose.LEAD_HAND, -1.3f, 1.9f, -3.4f); Pose.set(f.pose, Pose.REAR_HAND, -1.6f, 2.0f, -2.8f);
-                f.pose[Pose.CROUCH] += 0.6f; f.pose[Pose.LEAN] += 0.08f;
+                cover(f.pose);
             }
             if (f.evading(g.time)) {
                 // slip or step back pose
@@ -854,43 +918,23 @@ public final class Melee {
                 if (f.evSide != 0) { f.pose[Pose.ROLL] += 0.32f * f.evSide * e; f.pose[Pose.CROUCH] += 1.8f * e; f.pose[Pose.TWIST] += 0.2f * f.evSide * e; }
                 else { f.pose[Pose.LEAN] -= 0.16f * e; f.pose[Pose.CROUCH] += 0.6f * e; }
             }
-            float moving = Math.min(1, (float) Math.hypot(a.vx, a.vz) / 1.5f);
-            f.pose[Pose.LEAD_FOOT_W] *= 1 - moving; f.pose[Pose.REAR_FOOT_W] *= 1 - moving;
             p = f.pose;
         }
-        if (f.flinch > 0) {
-            // flinch pose
-            if (p != f.pose) { System.arraycopy(p, 0, f.pose, 0, Pose.N); p = f.pose; }
-            float fl = f.flinch * f.flinch;
-            float fxw = (float) -Math.sin(a.yaw), fzw = (float) -Math.cos(a.yaw);
-            float back = -(f.flinchX * fxw + f.flinchZ * fzw), across = f.flinchX * -fzw + f.flinchZ * fxw;
-            p[Pose.LEAN] -= 0.18f * fl * Math.max(0.3f, back);
-            p[Pose.ROLL] += 0.16f * fl * across;
-            p[Pose.TWIST] += 0.2f * fl * across;
-            p[Pose.LEAD_HAND + 1] -= 1.0f * fl; p[Pose.REAR_HAND + 1] -= 0.8f * fl;
-        }
-        float rate = f.tech != null ? 32 : posed ? 14 : 18, k = 1 - (float) Math.exp(-rate * (float) g.lastDt);
-        if (!f.shownInit) { System.arraycopy(p, 0, f.shown, 0, Pose.N); f.shownInit = true; }
-        for (int i = 0; i < Pose.N; i++) f.shown[i] += (p[i] - f.shown[i]) * k;
-        p = f.shown;
-        boolean leadLeft = !profile(a).southpaw;
-        int lead = leadLeft ? 1 : 0, rear = 1 - lead;   // rig sides: 0 right, 1 left
-        a.mW = f.stance;
+        boolean south = profile(a).southpaw; float hips = p[Pose.TWIST];
+        if (f.tech != null) { float[] ahead = f.shownInit ? f.worn : new float[Pose.N]; Pose.eval(f.tech, Math.min(1, f.s() + .07f), ahead); hips = ahead[Pose.TWIST]; }   // hips first, then the shoulder, then the fist
+        Actor t = g.actor(f.target);
+        Stance.wear(f, t, p, hips, south, true, f.pause > 0 ? 0 : (float) g.lastDt, g.time);
+        f.gripPosed = false;
         float drive = 0;
-        if (f.tech != null && f.tech.family == Technique.Family.ELBOW) {
-            float delta = (f.s() - f.tech.keyT[2]) / 0.26f;
-            drive = (float) Math.exp(-delta * delta * 2);
-        }
-        a.mElbow += ((rear == 0 ? drive : -drive) - a.mElbow) * k;
-        System.arraycopy(p, Pose.LEAD_HAND, a.mHand, lead * 3, 3);
-        System.arraycopy(p, Pose.REAR_HAND, a.mHand, rear * 3, 3);
-        System.arraycopy(p, Pose.LEAD_FOOT, a.mFoot, lead * 3, 3);
-        System.arraycopy(p, Pose.REAR_FOOT, a.mFoot, rear * 3, 3);
-        a.mFootW[lead] = p[Pose.LEAD_FOOT_W]; a.mFootW[rear] = p[Pose.REAR_FOOT_W];
-        a.mHandW[0] = a.mHandW[1] = 1;
-        a.mTwist = p[Pose.TWIST] * (leadLeft ? -1 : 1); a.mLean = p[Pose.LEAN]; a.mCrouch = p[Pose.CROUCH]; a.mRoll = p[Pose.ROLL] * (leadLeft ? 1 : -1);
+        if (f.tech != null && f.tech.family == Technique.Family.ELBOW) { float delta = (f.s() - f.tech.keyT[2]) / 0.26f; drive = (float) Math.exp(-delta * delta * 2); a.mFlare = 0; }
+        a.mElbow = Stance.hand(Techniques.byId("cross"), south) == 0 ? drive : -drive;
     }
-    void clear(Actor a) { a.mW = a.mElbow = 0; }
+    /** Forearms up in front of the face. */
+    static void cover(float[] p) {
+        Pose.set(p, Pose.LEAD_HAND, -2.6f, 4.6f, -5.0f); Pose.set(p, Pose.REAR_HAND, -3.2f, 4.4f, -4.6f);
+        p[Pose.CROUCH] += 1.6f; p[Pose.LEAN] += 0.1f; p[Pose.TWIST] = .2f; p[Pose.SHIFT] = -.5f;
+    }
+    void clear(Actor a) { a.mW = a.mElbow = a.mFlare = a.mHip = a.mShift = a.mNod = a.mTurn = a.mTilt = a.mLookW = a.mAimW[0] = a.mAimW[1] = 0; }
     /** Drop whatever they were throwing (cops switching to cuffs). */
     public void stand(Actor a) {
         Fighter f = fighters.get(a.id);

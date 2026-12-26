@@ -51,35 +51,38 @@ public final class SmartFixtures {
             add(g, s.place, f, s.name);
         }
     }
-    private static void add(Rpg g, String place, Furniture f, String name) {
+    static void add(Rpg g, String place, Furniture f, String name) {
         f.name = name; g.objects.add(f); g.objects.furniture.add(f); f.place(g, true);
         CityFixtures.FURNITURE.put(place + "/" + name, f);
     }
 
-    private static final int[][] BACK = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
+    static final int[][] BACK = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
     /** Back to a real wall, a clear way to its front, nobody's doorway or standing spot blocked. {x0, z0, x1, z1, facing} */
-    private static int[] wall(Rpg g, DevCity.Place p, Spec s, int floor) {
+    static int[] wall(Rpg g, DevCity.Place p, Spec s, int floor) {
         float[] near = s.near != null && p.has(s.near) ? p.point(s.near) : new float[]{p.cx(), floor, p.cz()};
         int[] best = null; double score = 1e9;
         for (int x = p.x0; x <= p.x1; x++) for (int z = p.z0; z <= p.z1; z++) for (int f = 0; f < 4; f++) {
             int sx = f % 2 == 0 ? 1 : 0, sz = 1 - sx, x1 = x + sx * (s.w - 1), z1 = z + sz * (s.w - 1);
-            boolean fits = true;
-            for (int i = 0; fits && i < s.w; i++) {
-                int cx = x + sx * i, cz = z + sz * i, bx = BACK[f][0], bz = BACK[f][1];
-                fits = p.inside(cx + .5, cz + .5) && clear(g, cx, cz, floor, s.h) && g.vox.solid(cx, floor - 1, cz);
-                for (int y = 0; fits && y < s.h; y++) fits = g.vox.solid(cx + bx, floor + y, cz + bz) && !Blocks.glass(g.vox.block(cx + bx, floor + y, cz + bz)) && g.objects.furnitureAt(cx + bx, floor + y, cz + bz) == null;
-                for (int k = 1; fits && k <= 2; k++) fits = clear(g, cx - bx * k, cz - bz * k, floor, 2);
-                if (fits) for (var d : p.doors) for (int[] c : d.cells()) if (Math.hypot(c[0] - cx, c[1] - cz) < 2.2) fits = false;
-                if (fits) for (var other : DevCity.PLACES) if (other != p && other.x1 >= p.x0 && other.x0 <= p.x1) for (var d : other.doors) for (int[] c : d.cells()) if (Math.hypot(c[0] - cx, c[1] - cz) < 1.8) fits = false;
-                if (fits) for (float[] pt : p.points.values()) if (Math.abs(pt[1] - floor) < 1 && Math.hypot(pt[0] - cx - .5, pt[2] - cz - .5) < .95) fits = false;
-            }
-            if (!fits) continue;
+            if (!fits(g, p, x, z, f, s.w, s.h, floor)) continue;
             double d = Math.hypot((x + x1 + 1) / 2.0 - near[0], (z + z1 + 1) / 2.0 - near[2]);
             if (d < score) { score = d; best = new int[]{x, z, x1, z1, f}; }
         }
         return best;
     }
-    private static boolean clear(Rpg g, int x, int z, int floor, int h) {
+    static boolean fits(Rpg g, DevCity.Place p, int x, int z, int f, int w, int h, int floor) {
+        int sx = f % 2 == 0 ? 1 : 0, sz = 1 - sx; boolean fits = true;
+            for (int i = 0; fits && i < w; i++) {
+                int cx = x + sx * i, cz = z + sz * i, bx = BACK[f][0], bz = BACK[f][1];
+                fits = p.inside(cx + .5, cz + .5) && clear(g, cx, cz, floor, h) && g.vox.solid(cx, floor - 1, cz);
+                for (int y = 0; fits && y < h; y++) fits = g.vox.solid(cx + bx, floor + y, cz + bz) && !Blocks.glass(g.vox.block(cx + bx, floor + y, cz + bz)) && g.objects.furnitureAt(cx + bx, floor + y, cz + bz) == null;
+                for (int k = 1; fits && k <= 2; k++) fits = clear(g, cx - bx * k, cz - bz * k, floor, 2);
+                if (fits) for (var d : p.doors) for (int[] c : d.cells()) if (Math.hypot(c[0] - cx, c[1] - cz) < 2.2) fits = false;
+                if (fits) for (var other : DevCity.PLACES) if (other != p && other.x1 >= p.x0 && other.x0 <= p.x1) for (var d : other.doors) for (int[] c : d.cells()) if (Math.hypot(c[0] - cx, c[1] - cz) < 1.8) fits = false;
+                if (fits) for (float[] pt : p.points.values()) if (Math.abs(pt[1] - floor) < 1 && Math.hypot(pt[0] - cx - .5, pt[2] - cz - .5) < .95) fits = false;
+            }
+        return fits;
+    }
+    static boolean clear(Rpg g, int x, int z, int floor, int h) {
         for (int y = 0; y < h; y++) if (g.vox.solid(x, floor + y, z) || g.objects.furnitureAt(x, floor + y, z) != null) return false;
         return true;
     }

@@ -751,15 +751,16 @@ public final class Arrests {
     boolean canLetKneel(Npc by) { for (Escort e : escorts.values()) if (e.officer == by.id && (e.stage.equals("CUFFING") || e.stage.equals("WALKING")) && g.actor(e.suspect) instanceof Npc s && s.restraint == Actor.CUFFED) return true; return false; }
     /** Arm's length from them, on a side with floor and nothing in between. Shortest walk first, and not the one that's just failed. */
     float[] beside(Npc s, Npc o, float[] not) {
-        float[] best = null; double bd = 1e9;
+        float[] best = null; double bd = 1e9; StringBuilder no = new StringBuilder();
         for (int k = 0; k < 16; k++) {
             float x = s.x + 1.05f * (float) Math.sin(k * Math.PI / 8), z = s.z + 1.05f * (float) Math.cos(k * Math.PI / 8);
-            if (not != null && Math.hypot(x - not[0], z - not[1]) < .7 || !g.vox.navigation.validPoint(x, s.y, z, d -> false) || !g.vox.clear(x, s.y + .5f, z, s.x, s.y + .5f, s.z)) continue;
-            int[] way = g.vox.navigation.route(o.x, o.y, o.z, x, s.y, z, d -> true, false, o.id, o.routeBook, g.time, true); if (way == null) continue;
+            if (not != null && Math.hypot(x - not[0], z - not[1]) < .7 || !g.vox.navigation.validPoint(x, s.y, z, d -> false) || !g.vox.clear(x, s.y + .5f, z, s.x, s.y + .5f, s.z)) { no.append(String.format("%.1f,%.1f %s; ", x, z, g.vox.navigation.validPoint(x, s.y, z, d -> false) ? "something between" : "no floor")); continue; }
+            int[] way = g.vox.navigation.route(o.x, o.y, o.z, x, s.y, z, d -> true, false, o.id, o.routeBook, g.time, true); if (way == null) { no.append(String.format("%.1f,%.1f no way; ", x, z)); continue; }
             double m = 0; float px = o.x, pz = o.z; for (int leg : way) { float[] p = rpg.ai.Waypoints.point(leg); m += Math.hypot(p[0] - px, p[1] - pz); px = p[0]; pz = p[1]; }
             m += Math.hypot(x - px, z - pz); if (m < bd) { bd = m; best = new float[]{x, z}; }
         }
         float l = Math.max(.1f, o.distTo(s));
+        if (best == null || bd > l * 1.5 + 3) System.out.printf("    (beside) %s to %s: %.1f m off, %.1f m on foot, not: %s%n", o.name, s.name, l, best == null ? -1 : bd, no);
         return best != null ? best : new float[]{s.x + (o.x - s.x) / l * 1.05f, s.z + (o.z - s.z) / l * 1.05f};
     }
     /** Knelt on top of somebody who's been shot: this one gets them off. */

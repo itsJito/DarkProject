@@ -73,4 +73,36 @@ final class CityChecksUi {
         }
         t.need(name + ": all " + n + " make a noise when pressed, " + hovers + " when pointed at" + (silent.isEmpty() ? "" : ", silent: " + silent), n > 0 && silent.isEmpty());
     }
+
+    /** Three doors, three lockers. Open one and only that one swings. CITY_ONLY=gunLockers */
+    static void gunLockers() {
+        t.section("Gun lockers: one at a time");
+        CityChecksEvents.bind(); c.loadout.holsterHand(); c.smart.instant = false; g.ui.console.core.set("ai_disabled", "1");
+        var ids = new java.util.HashSet<Long>();
+        try {
+            for (int k = 1; k <= dark.combat.Loadout.LOCKERS; k++) {
+                var f = furniture("gunstore/Gun locker " + k); ids.add(f.id); t.need("locker " + k + "'s number outlives a load (" + f.id + ")", rpg.Ids.fixture(f.id));
+                g.ui.closeAll(); t.frames(60); float[] at = {f.x, f.z - 1.05f}; t.at(at[0], f.floor, at[1], (float) Math.atan2(-(f.x - at[0]), -(f.z - at[1]))); t.frames(12);
+                if (k == 2) { g.controller.camPitch = -.05f; for (int i = 0; i < 40; i++) t.draw(); t.shot("lockers-shut"); }
+                g.interact.request(g.player, f, "svc"); int w = 0; while (g.ui.screen == null && w++ < 200) t.frames(1);
+                var box = g.ui.screen instanceof dark.ui.LockerScreen l ? l.locker() : null;
+                t.need("locker " + k + " opens its own box", box == c.loadout.gunstoreLocker(k));
+                int open = 0; for (int j = 1; j <= dark.combat.Loadout.LOCKERS; j++) if (furniture("gunstore/Gun locker " + j).ajar()) open++;
+                t.need("only that door's open (" + open + ")", open == 1 && f.ajar());
+                var was = g.ui.screen; g.reviewCam = new float[]{f.x + 1.1f, f.floor + 1.8f, f.z - 2.4f, f.x, f.floor + 1f, f.z}; g.ui.screen = null; for (int i = 0; i < 20; i++) t.draw(); t.shot("lockers-open-" + k); g.ui.screen = was; g.reviewCam = null;
+            }
+            g.ui.closeAll(); t.frames(60);
+            t.need("three separate pieces", ids.size() == 3);
+            // a gun in number two stays in number two, through a save
+            var one = c.loadout.gunstoreLocker(1); var two = c.loadout.gunstoreLocker(2); c.loadout.devStock(); int had = one.contents.stacks().size(); t.need("something in number one", had > 3);
+            var gun = one.contents.stacks().stream().filter(q -> dark.item.CityItems.firearm(q.def) && c.loadout.owns(c.me, q)).findFirst().orElseThrow(); long serial = gun.origin;
+            t.need("a gun out of one", c.loadout.retrieve(gun, one) == null); var mine = c.loadout.carried().stream().filter(q -> q.origin == serial).findFirst().orElseThrow(); t.need("into two", c.loadout.store(mine, two) == null); t.need("and it's filed there", c.loadout.registeredLocker(mine) == two);   // it's a fresh copy every time it moves
+            new rpg.SaveSystem(g).save(rpg.SaveSystem.slot("city-lockers")); new rpg.SaveSystem(g).load(rpg.SaveSystem.slot("city-lockers")); t.frames(5);
+            t.need("after a load it's still in two", c.loadout.gunstoreLocker(2).contents.stacks().stream().anyMatch(q -> q.origin == serial)); t.need("and one's got the rest", c.loadout.gunstoreLocker(1).contents.stacks().size() == had - 1);
+            // a save from before there were three. LOCKER_SAVE=a real old one
+            String old = System.getenv("LOCKER_SAVE");
+            if (old != null) { new rpg.SaveSystem(g).load(rpg.SaveSystem.slot(old)); t.frames(5); var l = c.loadout.gunstoreLocker(1).contents.stacks(); System.out.println("    (old save) " + l.stream().map(q -> q.amount + " " + q.def.name).toList());
+                t.need("an old save's locker still has its stuff (" + l.size() + ")", l.size() == Integer.parseInt(System.getenv("LOCKER_HAD"))); for (int k = 1; k <= 3; k++) t.need("locker " + k + " is there after an old save", g.objects.get(furniture("gunstore/Gun locker " + k).id) != null && furniture("gunstore/Gun locker " + k).exists()); }
+        } finally { g.reviewCam = null; g.ui.closeAll(); c.smart.instant = true; g.ui.console.core.set("ai_disabled", "0"); }
+    }
 }

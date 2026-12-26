@@ -70,6 +70,9 @@ public final class Gore {
         double jetUntil = -1; float jet, jetX, jetZ;
         public boolean any() { for (boolean b : severed) if (b) return true; return false; }
         public boolean lost(Part p) { return severed[p.ordinal()]; }
+        /** Burnt off, so there's nothing left in there to run out. */
+        final boolean[] burnt = new boolean[Part.values().length];
+        public boolean burnt(Part p) { return burnt[p.ordinal()]; }
         void stop() { bleed = 0; spurtUntil = 0; openings.clear(); }
     }
 
@@ -79,7 +82,7 @@ public final class Gore {
         Wounds w = wounds.get(a.id);
         if (w != null) {
             var parts = new ArrayList<Object>();
-            for (int i=0;i<w.hurt.length;i++) parts.add(List.of(w.hurt[i],w.severed[i]));
+            for (int i=0;i<w.hurt.length;i++) parts.add(List.of(w.hurt[i],w.severed[i],w.burnt[i]));
             var holes = new ArrayList<Object>();
             for (Opening o : w.openings) holes.add(List.of(o.part.name(),o.joint,o.side,o.height,o.back,o.strength,Math.max(0,o.due-g.time),o.end));
             actor.put("wounds",Map.of("parts",parts,"openings",holes,"last",w.last.name(),"by",w.by,
@@ -87,7 +90,7 @@ public final class Gore {
                     "drip",Math.max(0,w.nextDrip-g.time),"beat",Math.max(0,w.nextSpurt-g.time)));
         }
         if (a.blood.any()) actor.put("stains",a.blood.marks.stream().map(m -> List.of(m.part(),m.face(),m.u(),m.v(),
-                m.radius(),m.wet(),m.seed(),g.time-m.at(),m.scorch())).toList());
+                m.radius(),m.wet(),m.seed(),g.time-m.at(),m.scorch(),m.kind(),m.cap(),m.run())).toList());
     }
     public void loadInjuries(Actor a, Map<String,Object> actor) {
         a.bloodied=actor.get("bloodied") instanceof Number amount ? amount.floatValue() : 0;
@@ -108,6 +111,7 @@ public final class Gore {
                 if (i==w.hurt.length) break;
                 List<?> r=(List<?>)row;
                 w.hurt[i]=((Number)r.get(0)).floatValue();
+                w.burnt[i]=r.size()>2 && (boolean)r.get(2);
                 w.severed[i++]=(boolean)r.get(1);
             }
             for (Object row : (List<?>)m.get("openings")) {
@@ -124,7 +128,8 @@ public final class Gore {
             List<?> r=(List<?>)row;
             a.blood.restore(new rpg.actor.Blood.Mark(((Number)r.get(0)).intValue(),((Number)r.get(1)).intValue(),
                     ((Number)r.get(2)).floatValue(),((Number)r.get(3)).floatValue(),((Number)r.get(4)).floatValue(),
-                    (boolean)r.get(5),((Number)r.get(6)).intValue(),g.time-((Number)r.get(7)).doubleValue(),(boolean)r.get(8)));
+                    (boolean)r.get(5),((Number)r.get(6)).intValue(),g.time-((Number)r.get(7)).doubleValue(),(boolean)r.get(8),
+                    r.size()>11 ? ((Number)r.get(9)).intValue() : rpg.actor.Blood.WOUND,((Number)r.get(r.size()>11 ? 10 : 4)).floatValue(),r.size()>11 ? ((Number)r.get(11)).floatValue() : 0));
         }
     }
     static final class Opening {
@@ -438,18 +443,36 @@ public final class Gore {
         // (the striking hand and forearm, and the chest for a heavy cut)
         if (!animal) {
             float[] at = rpg.actor.Blood.locate(v, px, py, pz);
-            v.blood.add((int) at[0], (int) at[1], at[2], at[3], 1.4f + Math.min(4.6f, share * 16 * bleedy), g.time);
+            // Adam: the stain is as big as what's coming out of it. A graze weeps, a chest pours
+            float leaks = flow(part, type, share);
+            boolean round = type == DamageType.PIERCE && !(a != null && v.cs.lastAttacker == a.id && !v.cs.lastRanged && v.cs.lastHurt == g.time);
+            // a knife: the shirt first, and a hand on it before he knows what it is. Body or face, an arm's on its own
+            if (!round && type != DamageType.BLUNT) {
+                v.blood.stab((int) at[0], (int) at[1], at[2], at[3], .9f + Math.min(4.2f, leaks * 18), g.time);
+                var plan = v.plan(); boolean head = at[0] == rpg.actor.Blood.HEAD; float hw = head ? plan.head[0] / 2f : plan.torso[0] * plan.girth / 2f, hd = head ? plan.head[2] / 2f : plan.torso[2] * plan.depth / 2f; int face = (int) at[1];
+                if (leaks > .05f && face >= rpg.actor.Blood.RIGHT && face != rpg.actor.Blood.BACK && (head || at[0] == rpg.actor.Blood.TORSO)) {
+                    v.stabbedAt = g.time; v.clutchRed = 0; v.clutchY = head ? 2 + (1 - at[3]) * plan.head[1] : 2 - at[3] * plan.torso[1];
+                    v.clutchX = face == rpg.actor.Blood.FRONT ? (1 - 2 * at[2]) * hw : (face == rpg.actor.Blood.RIGHT ? 1 : -1) * (hw + 1.2f);
+                    v.clutchZ = face == rpg.actor.Blood.FRONT ? -hd - 1.4f : face == rpg.actor.Blood.RIGHT ? (1 - 2 * at[2]) * hd : (2 * at[2] - 1) * hd;
+                    if (!head && !deadly) fold(v, share, dirX, dirZ); else if (!deadly) flinch(v, dirX, dirZ);
+                } else if (leaks > .05f && !deadly && (at[0] == rpg.actor.Blood.R_ARM || at[0] == rpg.actor.Blood.L_ARM)) nurse(v, at[0] == rpg.actor.Blood.R_ARM ? 1 : 2, share, dirX, dirZ);
+            } else v.blood.wound((int) at[0], (int) at[1], at[2], at[3], type == DamageType.BLUNT ? Math.min(1.2f, share * 5) : .9f + Math.min(4.2f, leaks * 18), g.time);
+            if (round) v.injuries.hole((int) at[0], (int) at[1], at[2], at[3], Math.min(.42f, .24f + share * .5f), rpg.actor.Injuries.ENTRY);
             // a round that hits hard comes out the other side, and that hole is the worse one
             if (type == DamageType.PIERCE && share > 0.1f && a != null && Math.hypot(a.x - v.x, a.z - v.z) > 1.8) {
-                float[] out = rpg.actor.Blood.locate(v, px + dirX * v.radius * 1.6f, py, pz + dirZ * v.radius * 1.6f);
-                if ((int) out[0] == (int) at[0] && (int) out[1] != (int) at[1]) {
-                    v.blood.add((int) out[0], (int) out[1], out[2], out[3], 2 + Math.min(5, share * 19), g.time);
+                float[] out = rpg.actor.Blood.through(v, px, py, pz, dirX, dirZ);
+                if (out != null && (int) out[0] == (int) at[0] && (int) out[1] != (int) at[1]) {
+                    v.blood.wound((int) out[0], (int) out[1], out[2], out[3], 1.5f + Math.min(4.8f, leaks * 24), g.time);
+                    v.injuries.hole((int) out[0], (int) out[1], out[2], out[3], Math.min(1.35f, .75f + share * 1.5f), rpg.actor.Injuries.EXIT);
                     // and it leaks like one
-                    open(v, w, part, px + dirX * v.radius * 1.6f, py, pz + dirZ * v.radius * 1.6f, flow(part, type, share) * .45f);
+                    open(v, w, part, px + dirX * out[4], py, pz + dirZ * out[4], flow(part, type, share) * .45f);
                 }
             }
         }
         if (a != null && !(a instanceof rpg.animal.Animal) && close < 1.7f) {
+            // it was in him, so it's on the knife
+            var held = a.eq.get(a.cs.offHand ? rpg.item.ItemDef.Slot.OFF : rpg.item.ItemDef.Slot.MAIN);
+            if (held != null && type != DamageType.BLUNT && !v.cs.lastRanged && !dark.item.CityItems.firearm(held.def)) held.red = Math.min(1, Math.max(.45f, held.red + share));
             int arm = a.cs.offHand ? rpg.actor.Blood.L_ARM : rpg.actor.Blood.R_ARM;
             a.blood.add(arm, rpg.actor.Blood.FRONT, 0.35f + rnd.nextFloat() * 0.3f, 0.72f + rnd.nextFloat() * 0.22f, 1 + Math.min(3, share * 10), g.time);
             if (share * bleedy > 0.12f) a.blood.add(rpg.actor.Blood.TORSO, rpg.actor.Blood.FRONT, 0.25f + rnd.nextFloat() * 0.5f, 0.1f + rnd.nextFloat() * 0.5f, 1 + Math.min(3.5f, share * 9), g.time);
@@ -515,7 +538,10 @@ public final class Gore {
         }
         spatter(px, py, pz, dirX, dirZ, share * wet, body.id, a == null ? 0 : a.id);
         float[] at = rpg.actor.Blood.locate(body, px, py, pz);
-        body.blood.add((int) at[0], (int) at[1], at[2], at[3], 1.2f + Math.min(3.5f, share * 12 * wet), g.time);
+        // no pressure left in him: it seeps
+        body.blood.wound((int) at[0], (int) at[1], at[2], at[3], .8f + Math.min(2.4f, share * 8 * wet), g.time);
+        if (type == DamageType.PIERCE) body.injuries.hole((int) at[0], (int) at[1], at[2], at[3], Math.min(.42f, .24f + share * .5f), rpg.actor.Injuries.ENTRY);
+        else if (type == DamageType.SLASH) body.injuries.cut(body, px, py, pz, Math.max(1, Math.round(share * body.maxHp())));
         if (g.sfx != null) g.sfx.play(type == DamageType.SLASH ? "soft.heavy" : "hit", px, py, pz, 0.5f);
         // the body moves with what struck it
         if (body.ragdoll != 0 && g.game != null && pellet != null) pellet.apply(g, body, body.ragdoll);
@@ -558,8 +584,11 @@ public final class Gore {
     private float[] severFrom;
 
     /** The stump a fire left is charred, not raw: a scorch where the part was. */
+    private static int region(Part p) { return switch (p) { case HEAD -> rpg.actor.Blood.HEAD; case ARM_R -> rpg.actor.Blood.R_ARM; case ARM_L -> rpg.actor.Blood.L_ARM; case LEG_R -> rpg.actor.Blood.R_LEG; case LEG_L -> rpg.actor.Blood.L_LEG; default -> rpg.actor.Blood.TORSO; }; }
+    /** Cooked already: two scorches on the same bit of him. */
+    private static boolean cooked(Actor v, Part p) { int r = region(p), n = 0; for (var m : v.blood.marks) if (m.scorch() && m.part() == r) n++; return n >= 2; }
     private void charStump(Actor v, Part p) {
-        int region = switch (p) { case HEAD -> rpg.actor.Blood.TORSO; case ARM_R -> rpg.actor.Blood.R_ARM; case ARM_L -> rpg.actor.Blood.L_ARM; case LEG_R -> rpg.actor.Blood.R_LEG; case LEG_L -> rpg.actor.Blood.L_LEG; default -> rpg.actor.Blood.TORSO; };
+        int region = p == Part.HEAD ? rpg.actor.Blood.TORSO : region(p);
         float vv = p == Part.HEAD ? 0.05f : 0.15f;
         v.blood.scorch(region, rpg.actor.Blood.TOP, 0.5f, 0.5f, 1.6f, g.time);
         v.blood.scorch(region, rpg.actor.Blood.FRONT, 0.5f, vv, 1.2f, g.time);
@@ -624,12 +653,13 @@ public final class Gore {
             float sx = dx + (rnd.nextFloat() - 0.5f) * 0.9f, sz = dz + (rnd.nextFloat() - 0.5f) * 0.9f, sy = (rnd.nextFloat() - 0.55f) * 1.3f;
             Voxels.Hit h = g.vox.ray(px, py, pz, sx, sy, sz, 4.2f, true);
             if (!h.hit || h.block == Blocks.WATER) continue;
-            float size = (.09f + rnd.nextFloat()*.24f)*Math.min(1,amount*3);
+            // Adam: a few big ones and a lot of small ones, thrown on the way the blow went. Every splash the same size is a rubber stamp
+            float size = (.06f + .27f * (float) Math.pow(rnd.nextFloat(), 2.2))*Math.min(1,amount*3), fast = (float) Math.max(1e-3, Math.hypot(sx, sz)), wx = sx / fast, wz = sz / fast;
             surfaceStain(h.x,h.y,h.z,h.nx,h.ny,h.nz,size);
-            for(int drop=0;drop<2;drop++) {
-                float u=(rnd.nextFloat()-0.5f)*0.7f,v=(rnd.nextFloat()-0.5f)*0.7f;
-                float x=h.x+(h.nx==0?u:0),y=h.y+(h.ny==0?v:0),z=h.z+(h.nx!=0?u:h.ny!=0?v:0);
-                surfaceStain(x,y,z,h.nx,h.ny,h.nz,size*(0.12f+rnd.nextFloat()*0.15f));
+            for(int drop=0;drop<4;drop++) {
+                float far=(.4f+1.8f*rnd.nextFloat())*size+.05f,off=(rnd.nextFloat()-.5f)*far*.8f,drip=size*(.1f+.28f*rnd.nextFloat())*(1-.12f*drop);
+                if(h.ny!=0) surfaceStain(h.x+wx*far-wz*off,h.y,h.z+wz*far+wx*off,h.nx,h.ny,h.nz,drip);
+                else surfaceStain(h.x+(h.nx==0?off*2:0),h.y+(rnd.nextFloat()-.6f)*far,h.z+(h.nx!=0?off*2:0),h.nx,h.ny,h.nz,drip);
             }
             if (h.ny == 0 && amount > 0.12f) {
                 // on a wall it runs: a streak of smaller stains below the splash, the heavier the blow the longer
@@ -643,8 +673,73 @@ public final class Gore {
      * The heart pushing blood out of an opened artery: a gout thrown up and out with each beat (about a second apart),
      * weakening as the body fails, landing as spatter beyond and pooling below.
      */
+    /**
+     * A knife in the belly takes the wind out of him: he folds over it and goes back a step, and a deep one puts him on his knees.
+     * In a fight he's back in it within the second, or whoever has the knife wins every time. There it's only his knees when he's nearly done for anyway,
+     * and once a fight. The player keeps his legs, he only looks it.
+     */
+    /** Off only for the ten fights that count what it does to a fight. */
+    public static boolean FOLDS = true;
+    private void fold(Actor v, float share, float dirX, float dirZ) {
+        if (g.time - v.foldAt < 4 || v.ragdoll != 0 || v.riding != 0 || v.reacting) return;
+        long foe = v instanceof Npc n ? n.fightTarget : v == g.player ? g.player.id : 0; boolean fighting = foe != 0;
+        v.foldAt = g.time; v.foldDeep = Math.clamp(share / .3f, .2f, 1); v.foldFor = fighting ? .6f + .3f * v.foldDeep : 4;
+        if (v == g.player || !FOLDS) return;
+        v.cs.cancel(); v.cs.staggered = Math.max(v.cs.staggered, .6f + .3f * v.foldDeep);
+        float l = (float) Math.hypot(dirX, dirZ);
+        if (l > .01f && v.body != 0) g.game.commands().moverPlace(v.body, v.x, v.y, v.z, dirX / l * 2.2f, 0, dirZ / l * 2.2f);
+        boolean knees = fighting ? v.hp < v.maxHp() * .2f && (v.kneltFor != foe || g.time - v.kneltAt > 60) : v.foldDeep > .6f;
+        if (knees) { v.kneltFor = foe; v.kneltAt = g.time; v.foldFor = fighting ? 3 : 2 + 3 * v.foldDeep; v.kneesUntil = g.time + v.foldFor; v.cs.staggered = v.foldFor; }
+    }
+    /** The arm got in the way of the knife. He snatches it back, half a step with it, and the other hand goes round it. In a fight he's only got time to snatch. */
+    private void nurse(Actor v, int arm, float share, float dirX, float dirZ) {
+        if (g.time - v.armHitAt < 1.5 || v.ragdoll != 0 || v.riding != 0 || v.reacting) return;
+        boolean fighting = v == g.player || v instanceof Npc n && n.fightTarget != 0;
+        v.armHitAt = g.time; v.armHit = arm; v.armFor = fighting ? .35f : 2.5f + 4 * Math.min(.5f, share);
+        flinch(v, dirX, dirZ);
+    }
+    /** Half a step away from it. Arm or face, nobody stands there and takes it, unless he's fighting back. */
+    private void flinch(Actor v, float dirX, float dirZ) {
+        if (v == g.player || !FOLDS || v.ragdoll != 0 || v.riding != 0 || v.reacting || v instanceof Npc n && n.fightTarget != 0) return;
+        v.cs.cancel(); v.cs.staggered = Math.max(v.cs.staggered, .4f); float l = (float) Math.hypot(dirX, dirZ);
+        if (l > .01f && v.body != 0) g.game.commands().moverPlace(v.body, v.x, v.y, v.z, dirX / l * 2f, 0, dirZ / l * 2f);
+    }
+    /** A hand on the hole for as long as it bleeds. The left one; the right if the left is hurt, gone or busy; neither if he hasn't got one free. */
+    private void clutch(Actor a, float dt) {
+        boolean holding = false;
+        if (a.alive && a.ragdoll == 0 && g.time - a.stabbedAt > .12 && g.time - a.stabbedAt < 90) {
+            Wounds w = wounds.get(a.id);
+            if (w != null && w.bleed > .05f) {
+                boolean left = !w.lost(Part.ARM_L) && w.hurt[Part.ARM_L.ordinal()] < .25f && a.off() == null, right = !w.lost(Part.ARM_R) && w.hurt[Part.ARM_R.ordinal()] < .25f && (a.main() == null || a.sheathed);
+                int hand = left ? 1 : right ? 0 : -1;
+                if (a.clutch < .02f) a.clutchHand = hand;
+                a.clutchBoth = left && right;
+                holding = hand >= 0 && hand == a.clutchHand;
+            }
+        }
+        if (!holding && a.clutch <= 0) return;
+        a.clutch = Math.clamp(a.clutch + (holding ? dt / .28f : -dt / .5f), 0, 1);
+        // it runs out between his fingers
+        if (holding && a.clutch >= 1 && g.fx != null && g.time - a.stabbedAt < 20 && a.posePts != null && rnd.nextFloat() < dt * 5) { int j = (a.clutchHand == 1 ? RD_L_WRIST : RD_R_WRIST) * 3; if (j + 2 < a.posePts.length) g.fx.drip(a.posePts[j], a.posePts[j + 1] - .06f, a.posePts[j + 2]); }
+        // and it comes away red: at once, then more
+        int arm = a.clutchHand == 1 ? rpg.actor.Blood.L_ARM : rpg.actor.Blood.R_ARM;
+        // bent over it nobody sees his belly. His hands, his sleeves and his thighs are what's left to look at, so that's where it has to be
+        if (holding && a.clutch >= 1 && a.clutchRed >= 3 && a.clutchRed < 7 && g.time - a.stabbedAt > .45 + a.clutchRed * .45) {
+            int n = a.clutchRed++, leg = n % 2 == 0 ? rpg.actor.Blood.R_LEG : rpg.actor.Blood.L_LEG, other = arm == rpg.actor.Blood.L_ARM ? rpg.actor.Blood.R_ARM : rpg.actor.Blood.L_ARM;
+            a.blood.wound(leg, rpg.actor.Blood.FRONT, n % 2 == 0 ? .7f : .3f, .08f + .1f * (n - 3), 3.4f, g.time);
+            if (n < 5) { a.blood.add(arm, rpg.actor.Blood.FRONT, .5f, .74f, 2.6f, g.time); if (a.clutchBoth) a.blood.add(other, rpg.actor.Blood.FRONT, .5f, .78f, 2.4f, g.time); }
+        }
+        if (holding && a.clutch >= 1 && a.clutchRed < 3 && g.time - a.stabbedAt > .45 + a.clutchRed * .45) {
+            if (a.clutchBoth) { int other = arm == rpg.actor.Blood.L_ARM ? rpg.actor.Blood.R_ARM : rpg.actor.Blood.L_ARM; a.blood.add(other, a.clutchRed == 1 ? rpg.actor.Blood.BOTTOM : a.clutchRed == 0 ? rpg.actor.Blood.FRONT : other == rpg.actor.Blood.L_ARM ? rpg.actor.Blood.LEFT : rpg.actor.Blood.RIGHT, .5f, a.clutchRed == 1 ? .5f : .9f, 2.4f + a.clutchRed * .4f, g.time); }
+            a.blood.add(arm, a.clutchRed == 1 ? rpg.actor.Blood.BOTTOM : a.clutchRed == 0 ? rpg.actor.Blood.FRONT : arm == rpg.actor.Blood.L_ARM ? rpg.actor.Blood.RIGHT : rpg.actor.Blood.LEFT, .5f, a.clutchRed == 1 ? .5f : .93f, 2.4f + a.clutchRed * .4f, g.time);
+            a.clutchRed++;
+        }
+    }
+
     /** How long one beat squirts for (s). */
-    static final double JET = .34;
+    static final double JET = .42;
+    /** How hard it comes through one beat (0..1 of it): all of it at once, then it sags to a dribble. Let it swell first and the slow start drops straight down: a stream with a corner in it. Let it sag too far and it hangs down his shirt like a bit of red string. */
+    private static float beat(float t) { return .5f + .5f * (float) Math.pow(1 - Math.clamp(t, 0, 1), .8); }
     private void spurt(Actor a, Wounds w) {
         float beat = (float) Math.max(0.25, (w.spurtUntil - g.time) / 6);
         // out of the end of what's left: sideways off a shoulder or a hip, ahead from anywhere else
@@ -653,7 +748,7 @@ public final class Gore {
         float yaw = a.yaw + turn + (rnd.nextFloat() - 0.5f) * (turn == 0 ? 1.2f : 0.7f), dx = (float) -Math.sin(yaw), dz = (float) -Math.cos(yaw);
         float[] at = outlet(a,w.openings.isEmpty() ? null : w.openings.getLast());
         w.jetUntil = g.time + JET; w.jet = beat; w.jetX = dx; w.jetZ = dz;
-        spatter(at[0],at[1],at[2],dx*1.6f,dz*1.6f,.25f*beat,a.id,w.by);
+        spatter(at[0],at[1],at[2],dx*1.6f,dz*1.6f,.5f*beat,a.id,w.by);
     }
 
     /** Rain's work on blood: seconds of a downpour to rinse a blade clean, the chance a stain on the body goes each two seconds, a pool's size lost a second. */
@@ -757,11 +852,13 @@ public final class Gore {
         float rx = (float) Math.cos(v.yaw), rz = (float) -Math.sin(v.yaw);
         float side = part == Part.ARM_R || part == Part.LEG_R ? 1 : part == Part.ARM_L || part == Part.LEG_L ? -1 : 0;
         float lx, ly, lz, hx, hy, hz, len;
+        // Adam: what's left on him isn't on the floor as well. The box starts at the tear
+        float kept = part == Part.HEAD ? 0 : -rpg.render.Stump.at(part == Part.ARM_R || part == Part.ARM_L ? rpg.render.CharModel.Seg.R_ARM_UP : rpg.render.CharModel.Seg.R_LEG_UP);
         switch (part) {
             case HEAD -> { len = b.head[1] * px; lx = v.x; ly = v.y + (b.neckY() + b.head[1] / 2f) * px; lz = v.z; hx = b.head[0] * px / 2; hy = len / 2; hz = b.head[2] * px / 2; }
-            case ARM_R, ARM_L -> { len = (Body.UPPER_ARM + Body.FOREARM) * px; lx = v.x + rx * side * b.shoulderX() * px; ly = v.y + b.shoulderY() * px - len / 2; lz = v.z + rz * side * b.shoulderX() * px;
+            case ARM_R, ARM_L -> { len = (-Body.ARM_END - kept) * px; lx = v.x + rx * side * b.shoulderX() * px; ly = v.y + (b.shoulderY() - kept) * px - len / 2; lz = v.z + rz * side * b.shoulderX() * px;
                 hx = b.arm[0] * b.limb * px / 2; hy = len / 2; hz = b.arm[2] * px / 2; }
-            default -> { len = (Body.THIGH + Body.SHIN) * px; lx = v.x + rx * side * b.hipX() * px; ly = v.y + len / 2; lz = v.z + rz * side * b.hipX() * px;
+            default -> { len = (Body.THIGH + Body.SHIN - kept) * px; lx = v.x + rx * side * b.hipX() * px; ly = v.y + len / 2; lz = v.z + rz * side * b.hipX() * px;
                 hx = b.leg[0] * b.limb * px / 2; hy = len / 2; hz = b.leg[2] * px / 2; }
         }
         if (severFrom != null) { lx = severFrom[0]; ly = Math.max(severFrom[1], v.y + hy); lz = severFrom[2]; }
@@ -774,11 +871,12 @@ public final class Gore {
         Limb cut = new Limb(body, v.id, part, v.look.copy(), len);
         limbs.add(cut);
         evidence(Kind.LIMB, lx, rpg.world.Ground.at(lx, lz), lz, 0.6f, v.id, by == null ? 0 : by.id);
-        // the gush
-        w.spurtUntil = g.time + 6;
-        w.bleed = Math.min(2.5f, w.bleed + (part == Part.HEAD ? 2f : 0.75f));
-        if (g.fx != null) for (int i = 0; i < 6; i++) g.fx.blood(lx, ly, lz, dirX * 0.5f, dirZ * 0.5f);
-        for (int i = 0; i < 3; i++) spatter(lx, ly, lz, dirX + (rnd.nextFloat() - 0.5f), dirZ + (rnd.nextFloat() - 0.5f), 0.5f, v.id, by == null ? 0 : by.id);
+        // the gush. Unless it was cooked before it came off, then there's sod all left to gush
+        boolean burnt = cooked(v, part); w.burnt[part.ordinal()] = burnt;
+        if (burnt) { charStump(v, part); w.openings.removeIf(o -> o.part == part); }
+        else { w.spurtUntil = g.time + 6; w.bleed = Math.min(2.5f, w.bleed + (part == Part.HEAD ? 2f : 0.75f)); }
+        if (g.fx != null) { for (int i = 0; i < 10; i++) g.fx.blood(lx, ly, lz, dirX * (.35f + .06f * i), dirZ * (.35f + .06f * i)); g.fx.bloodMist(lx, ly, lz, dirX, dirZ, .8f); }
+        for (int i = 0; i < 5; i++) spatter(lx, ly, lz, dirX + (rnd.nextFloat() - 0.5f), dirZ + (rnd.nextFloat() - 0.5f), 0.5f, v.id, by == null ? 0 : by.id);
         if (g.sfx != null) {
             g.sfx.play("soft.heavy", lx, ly, lz, 0.9f);
             if (part != Part.HEAD && v.alive && !(v instanceof rpg.animal.Animal)) g.sfx.voice(v.look.female ? "hurt.female" : "hurt.male", v.x, v.y + 1.6f, v.z, 1f, 0.9f);
@@ -787,6 +885,8 @@ public final class Gore {
         soak(v, part);
         if (part == Part.ARM_R) dropHeld(v, ItemDef.Slot.MAIN);
         if (part == Part.ARM_L) dropHeld(v, ItemDef.Slot.OFF);
+        // nobody stands there with an arm off
+        if (v.alive && !(v instanceof rpg.animal.Animal) && (part == Part.ARM_R || part == Part.ARM_L)) { v.foldAt = -99; v.clutchX = part == Part.ARM_R ? 1 : -1; fold(v, 1, dirX, dirZ); }
         if (part == Part.LEG_R || part == Part.LEG_L) { v.cs.cancel(); v.cs.staggered = Math.max(v.cs.staggered, 2.5f); offTheirFeet(v, part, dirX, dirZ); }
         if (v instanceof Npc n && v.alive && part != Part.HEAD) { n.say(part == Part.ARM_R || part == Part.ARM_L ? "My arm!" : "My leg!", g.time + 3); n.nextThink = 0; }
         if (v instanceof Npc n) limbsToBody(n);
@@ -881,15 +981,17 @@ public final class Gore {
         int torso = rpg.actor.Blood.TORSO, front = rpg.actor.Blood.FRONT, back = rpg.actor.Blood.BACK, right = rpg.actor.Blood.RIGHT, left = rpg.actor.Blood.LEFT;
         boolean r = part == Part.ARM_R || part == Part.LEG_R;
         switch (part) {
-            case HEAD -> { b.add(torso, rpg.actor.Blood.TOP, 0.5f, 0.5f, 6, t); b.add(torso, front, 0.5f, 0.05f, 5, t); b.add(torso, back, 0.5f, 0.05f, 4, t); }
+            case HEAD -> { b.wound(torso, rpg.actor.Blood.TOP, 0.5f, 0.5f, 6, t); b.wound(torso, front, 0.5f, 0.05f, 5, t); b.wound(torso, back, 0.5f, 0.05f, 4, t); }
             case ARM_R, ARM_L -> {
-                b.add(torso, r ? right : left, 0.5f, 0.2f, 6, t);
-                b.add(torso, front, r ? 0.06f : 0.94f, 0.2f, 4.5f, t); b.add(torso, back, r ? 0.94f : 0.06f, 0.2f, 4, t);
-                b.add(r ? rpg.actor.Blood.R_LEG : rpg.actor.Blood.L_LEG, r ? right : left, 0.5f, 0.12f, 3, t);
+                // the shirt's wet before the arm's on the floor. It used to start as a dot and be white for a second
+                b.add(torso, r ? right : left, .5f, .16f, 3.8f, t); b.add(torso, front, r ? .08f : .92f, .14f, 2.8f, t);
+                b.stab(torso, r ? right : left, 0.5f, 0.2f, 6.5f, t);
+                b.stab(torso, front, r ? 0.06f : 0.94f, 0.2f, 5.5f, t); b.wound(torso, back, r ? 0.94f : 0.06f, 0.2f, 4, t);
+                b.wound(r ? rpg.actor.Blood.R_LEG : rpg.actor.Blood.L_LEG, r ? right : left, 0.5f, 0.12f, 3, t);
             }
             case LEG_R, LEG_L -> {
-                b.add(torso, front, r ? 0.22f : 0.78f, 0.93f, 4.5f, t); b.add(torso, back, r ? 0.78f : 0.22f, 0.93f, 4, t);
-                b.add(r ? rpg.actor.Blood.L_LEG : rpg.actor.Blood.R_LEG, r ? right : left, 0.5f, 0.2f, 4.5f, t);
+                b.wound(torso, front, r ? 0.22f : 0.78f, 0.93f, 4.5f, t); b.wound(torso, back, r ? 0.78f : 0.22f, 0.93f, 4, t);
+                b.wound(r ? rpg.actor.Blood.L_LEG : rpg.actor.Blood.R_LEG, r ? right : left, 0.5f, 0.2f, 4.5f, t);
             }
             default -> { }
         }
@@ -993,7 +1095,7 @@ public final class Gore {
         water.advance(dt,g.fluids == null ? null : g.fluids.field);
         slipCheck();
         // fresh blood on bodies runs down them for a few seconds before it dries
-        for (Actor a : g.actors()) if (a.blood.any()) a.blood.trickle(g.time);
+        for (Actor a : g.actors()) if (a.blood.any()) a.blood.trickle(g.time, a.ragdoll == 0 && a.alive);
         // bleeding: life runs out of a body that bleeds; it drips as it goes, and clots in time unless a part is gone
         for (Iterator<Map.Entry<Long, Wounds>> it = wounds.entrySet().iterator(); it.hasNext(); ) {
             var e = it.next();
@@ -1025,10 +1127,11 @@ public final class Gore {
             // hard at the start of the beat, dribbling by the end of it
             if (a.alive && w.jetUntil > g.time && g.fx != null) {
                 float[] at = outlet(a, w.openings.isEmpty() ? null : w.openings.getLast());
-                float left = (float) ((w.jetUntil - g.time) / JET);
-                g.fx.jet(at[0], at[1], at[2], w.jetX, w.jetZ, w.jet * (.35f + .65f * left), dt);
+                float now = beat(1 - (float) ((w.jetUntil - g.time) / JET)), was = beat(1 - (float) ((w.jetUntil - g.time + dt) / JET));
+                g.fx.jet(at[0], at[1], at[2], w.jetX, w.jetZ, w.jet * was, w.jet * now, dt);
             }
-            if (a.alive && w.spurtUntil > g.time && g.time >= w.nextSpurt) { w.nextSpurt = g.time + 0.85 + rnd.nextFloat() * 0.25; spurt(a, w); }
+            if (a.alive && w.spurtUntil > g.time && g.time >= w.nextSpurt) { w.nextSpurt = g.time + .58 + rnd.nextFloat() * .12;   // his heart's going like mad
+                spurt(a, w); }
             // Divide the clotted supply among openings. A graze must never delay a deeper wound.
             float total = 0;
             for (Opening hole : w.openings) total += hole.strength;
@@ -1058,10 +1161,14 @@ public final class Gore {
         // the body and the blade a little at a time, and runs out of the open ground's pools; a roof keeps both
         float rain = g.timeSystem == null || g.timeSystem.weather == null ? 0 : g.timeSystem.weather.rain;
         for (Actor a : g.actors()) {
-            if (a.bloodied <= 0 && !a.blood.any()) continue;
+            clutch(a, dt);
+            var held = a.eq == null ? null : a.eq.get(rpg.item.ItemDef.Slot.MAIN);
+            if (a.bloodied <= 0 && !a.blood.any() && (held == null || held.red <= 0)) continue;
             boolean water = g.fluids.in(a.x,a.y+.3f,a.z);
             boolean rained = rain > 0.15f && !water && g.vox.skyLight((int) Math.floor(a.x), (int) Math.floor(a.eyeY()), (int) Math.floor(a.z)) > 0.7f;
             a.bloodied = water ? 0 : Math.max(0, a.bloodied - dt / 400f - (rained ? dt * rain / RINSE_BLADE : 0));
+            // the blade: the rain has it off, a river has it off, and half a minute put away in its sheath wipes it
+            if (held != null && held.red > 0) held.red = water ? 0 : Math.max(0, held.red - (rained ? dt * rain / RINSE_BLADE : 0) - (a.sheathed ? dt / 30 : 0));
             // blood on the body: water washes it all off; otherwise it dries, darker, and in time flakes away
             if (water) a.blood.wash();
             else if (ageing) { a.blood.age(g.time); if (rained && rnd.nextFloat() < rain * RINSE_CHANCE) a.blood.rinse(); }
@@ -1132,20 +1239,22 @@ public final class Gore {
     private void passing(Npc n) {
         if (n.watch() || n.role == Npc.Role.MEDIC || n.hostileToPlayer || n.goal == rpg.ai.Brain.Goal.FIGHT || n.goal == rpg.ai.Brain.Goal.FLEE) return;
         if (g.time < uneasyAt.getOrDefault(n.id, -99.0)) return;
-        float bestD = UNEASY_NEAR; float bx = 0, bz = 0; boolean person = false, fresh = false, found = false;
+        long who = 0; float bestD = UNEASY_NEAR; float bx = 0, bz = 0; boolean person = false, fresh = false, found = false;
         for (Npc d : g.npcs) {
             if (d.alive || d.ragdoll == 0 || d.carriedBy != 0) continue;
             float dist = (float) Math.hypot(d.x - n.x, d.z - n.z);
             if (dist >= bestD) continue;
-            bestD = dist; bx = d.x; bz = d.z; person = true; fresh = g.time - d.cs.lastHurt < 600; found = true;
+            bestD = dist; bx = d.x; bz = d.z; person = true; fresh = g.time - d.cs.lastHurt < 600; found = true; who = d.id;
         }
         if (g.animals != null) for (rpg.animal.Animal a : g.animals.all()) {
             if (!a.loaded || !a.carcass() || a.butchered || a.carriedBy != 0) continue;
             float dist = (float) Math.hypot(a.x - n.x, a.z - n.z);
             if (dist >= bestD) continue;
-            bestD = dist; bx = a.x; bz = a.z; person = false; fresh = false; found = true;
+            bestD = dist; bx = a.x; bz = a.z; person = false; fresh = false; found = true; who = 0;
         }
         if (!found || rpg.ai.Squads.busy(g, n) || !g.vox.sight(n.x, n.eyeY(), n.z, bx, rpg.world.Ground.at(bx, bz) + 0.3f, bz)) return;
+        // it has to have sunk in before there's anything to remark on (dark.ai.Shock)
+        if (person && g.city != null && g.city.roles.crew(n.id) == null && (g.city.alarm.shock.busy(n) || !g.city.alarm.shock.been(n, who))) return;
         uneasyAt.put(n.id, g.time + UNEASY_AGAIN);
         if (uneasyAt.size() > 400) uneasyAt.entrySet().removeIf(en -> g.time > en.getValue());
         n.wantYaw = (float) Math.atan2(-(bx - n.x), -(bz - n.z));
@@ -1185,7 +1294,7 @@ public final class Gore {
 
     /** A body is revived (a bandit back at camp): its wounds and lost parts heal. */
     public void healed(Actor a) {
-        wounds.remove(a.id); a.injury = null; a.blood.clear(); a.bloodied = 0;
+        wounds.remove(a.id); a.injury = null; a.injuries.clear(); a.blood.clear(); a.bloodied = 0; a.clutch = 0; a.stabbedAt = a.foldAt = a.kneesUntil = a.armHitAt = -99;
         limbs.removeIf(limb -> { if (limb.owner != a.id) return false; g.game.commands().release(limb.body); return true; });
         evidence.removeIf(e -> e.source == a.id && e.kind == Kind.LIMB);
     }
@@ -1449,6 +1558,8 @@ public final class Gore {
                 && (n.duty.kind == rpg.ai.Duty.Kind.TREAT || n.duty.kind == rpg.ai.Duty.Kind.RECOVER_BODY)) return;
         // anyone else: cries out, and goes to tell the law (a report with no culprit sends the guards to search); how they
         // take it follows how grave the scene is - a stain is looked at, a body is reported, a massacre is fled
+        // Jim: ordinary people take a moment to believe it (dark.ai.Shock). They were doing it twice, once here and once there
+        if (g.city != null && g.city.roles.crew(n.id) == null && n.restraint == 0 && !g.city.ems.onCrew(n) && !g.law.inCustody(n)) return;
         float grave = severity(e);
         if (e.kind == Kind.BLOOD && e.size < 0.35f && grave < 0.4f) { g.ai.say(n, "Is that... blood?"); n.wantYaw = (float) Math.atan2(-(e.x - n.x), -(e.z - n.z)); return; }
         int rot = g.actor(e.source) instanceof Npc dead ? g.city.remains.stage(dead) : -1;

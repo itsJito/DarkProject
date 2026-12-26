@@ -455,16 +455,19 @@ public final class Population {
      * person, by the same back ways as everybody else, and walk in. False if they can't: no room, or nowhere to come from.
      */
     boolean callIn(Npc n, float[] till) {
-        Visitor v = visitors.get(n.id); if (v == null || !v.settled || v.active || v.pinned || n.loaded || !n.alive || g.law.inCustody(n)) return false;
+        Visitor v = visitors.get(n.id); if (v == null || !v.settled || v.active || v.pinned || n.loaded || !n.alive || g.law.inCustody(n)) return cant(v == null ? "not one of the locals who come and go" : !v.settled ? "only visiting" : v.active ? "already out" : v.pinned ? "held where they are" : n.loaded ? "on the map" : "dead or locked up");
         int out = 0; for (Visitor o : visitors.values()) if (o.active) out++;
-        if (out >= CEILING) return false;
+        if (out >= CEILING) return cant("town full");
         Zone near = null; for (Zone z : zones()) if (near == null || Math.hypot(z.x() - till[0], z.z() - till[2]) < Math.hypot(near.x() - till[0], near.z() - till[2])) near = z;
-        float[] at = near == null ? null : anchorFor(near); if (at == null) return false;
+        float[] at = near == null ? null : anchorFor(near); if (at == null) return cant("nowhere to come from");
         v.zone = near.id(); v.active = true; v.arrived = g.state.minutes; v.here = v.arrived + 90; v.leaveAt = v.arrived + STAY_MIN + (STAY_MAX - STAY_MIN) * g.roll(v.seed, 2);
         bind(v, at[0], at[1], at[2]); admitted++; calledIn++;
         return true;
     }
     public int calledIn;
+    /** Alex: why somebody who wanted to walk into a shop in front of the player never turned up. For the checks. */
+    public final Map<String, Integer> cant = new java.util.TreeMap<>();
+    private boolean cant(String why) { cant.merge(why, 1, Integer::sum); return false; }
     /** Time's being skipped: everybody whose stay is up goes, and the next lot come in. Same rules, no waiting about. */
     void turnOver() {
         for (int k = 0; k < 40; k++) { int was = admitted + departed; evaluate(); if (admitted + departed == was) return; }

@@ -49,7 +49,7 @@ public final class Placing {
     }
     /** For a piece somebody sets down themselves. */
     public static int facing(Rpg g, Kind kind, int x, int z, int floor, int h) {
-        return Facing.solve(room(g), x, z, x, z, floor, h, front(kind, 1, 1, h), 0, null);
+        return Facing.solve(room(g), x, z, x, z, floor, h, SmartModels.kind(kind).isEmpty() ? front(kind, 1, 1, h) : Facing.FRONT_NEG_Z, 0, null);   // same rule as front(Furniture), or the check and the builder disagree
     }
     /** A chair looks at its table, a desk at its chair, a till at its clerk. */
     static float[] look(DevCity.Place p, DevCity.Furnish f, Kind kind) {

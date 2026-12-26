@@ -39,10 +39,14 @@ public final class SmartModels {
     public static String kind(Furniture f) {
         if (f.interior == InteriorModel.FRIDGE) return "fridge";
         if (f.interior != null) return "";
-        return switch (f.kind) {
+        if (f.kind == Furniture.Kind.DRESSER) return f.name != null && f.name.toLowerCase(java.util.Locale.ROOT).contains("locker") ? "locker" : "";
+        return kind(f.kind);
+    }
+    /** By kind alone, before there's a piece to ask. */
+    public static String kind(Furniture.Kind kind) {
+        return switch (kind) {
             case WARDROBE -> "wardrobe"; case SAFE -> "safe"; case JEWEL_CASE -> "jewels"; case VENDING -> "vending"; case JUKEBOX -> "jukebox";
             case DUMBBELLS -> "dumbbells"; case FLOOR_LAMP -> "lamp";
-            case DRESSER -> f.name != null && f.name.toLowerCase(java.util.Locale.ROOT).contains("locker") ? "locker" : "";
             default -> "";
         };
     }

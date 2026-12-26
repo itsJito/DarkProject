@@ -83,7 +83,7 @@ Alright! Here, here! | Aight! Here, here! | Alright, ese! Here! | Hai! Here, her
 Please... please, I've got kids... | Please, man... I got kids... | Please, homes... I got morritos, man... | Please... I have children...
 No, no, no... please don't... | Nah, nah... please don't... | No, no, homes... don't do it... | No, no... please no...
 I don't want to die... please... | I don't wanna die, man... please... | I don't wanna die, ese... please... | I not want die... please...
-Somebody call the police! | Somebody help me out here! | Homies! Get over here! | Somebody! Call police!
+Somebody call the police! | Somebody help me out here! | Homies! Get over here! | Somebody! Get my brothers!
 No - get away from me! | Nah, get away from me! | Get the fuck away from me, ese! | No! Stay away!
 Help! | Help! / Yo, help! | Help me out, homes! | Tasukete! Help!
 Two can play that game. | I got one too. | I got a cuete too, ese. | You have gun. I have gun. Good.
@@ -211,7 +211,7 @@ Let's not do this. | We ain't gotta do this. | We don't gotta do this, homes. | 
 I'm not going to rise to that. | I ain't even gon' entertain that. | I ain't even gonna trip, ese. | You not make me angry.
 Have a good day. | Aight. Be easy. | Órale. Ay te watcho. | Good day.
 That's it - I'm calling someone. | That's it. I'm callin' my people. | That's it. I'm callin' the homies. | Enough. I call somebody.
-Enough. The police can deal with you. | Enough. I'm callin' my cousins. | Enough, ese. The homies can deal with you. | Enough. Police can have you.
+Enough. The police can deal with you. | Enough. I'm callin' my cousins. | Enough, ese. The homies can deal with you. | Enough. My brothers deal with you.
 You want to go? Let's go! | You wanna go? Let's go then! | You wanna throw chingazos? Let's go, puto! | You want fight? Come, teme!
 That's it! | That's it! | That's it, ese! | Mou ii! Enough!
 You asked for this! | You asked for it! | You asked for it, vato! | You ask for this!
@@ -276,9 +276,9 @@ Somebody there? | Somebody out there? | Somebody there, homes? | Somebody there?
 Hm? | Hm? | Hm? | Hm?
 What was that? | What was that? | What was that, homes? | Nani? What is that?
 Must have been nothing. | Wasn't nothin'. | It was nothin', homes. | Is nothing.
-Where's a cop when you need one? | Where everybody at? | Where the homies at? | Need police, no police. Always.
+Where's a cop when you need one? | Where everybody at? | Where the homies at? | Where is everybody? Where?
 Leave me alone! I mean it! | Leave me alone! I mean it! | Leave me alone, ese! I mean it! | Leave me alone! I mean it!
-Somebody's going to call the police on you! | Somebody gon' handle you! | The homies are gonna handle you, vato! | Somebody will call police on you!
+Somebody's going to call the police on you! | Somebody gon' handle you! | The homies are gonna handle you, vato! | Somebody will come for you!
 You. I know what you did to them. | You. I know what you did to 'em. | You. I know what you did to my homie. | You. I know what you do to them.
 You've got some nerve coming around here. | You got some nerve comin' 'round here. | You got huevos comin' to this barrio. | You come here? Big nerve.
 You! Give me back what you took! | You! Gimme back what you took! | You! Gimme back my shit, puto! | You! Give back what you take!
@@ -302,10 +302,10 @@ That's not paint. | That ain't paint. | That ain't paint, homes. | Not paint.
 Mind where you step. | Watch where you step. | Watch your step, homes. | Careful where you step.
 What the hell happened here? | What the hell happened here? | What the hell happened here, ese? | Nani? What happen here?
 That's fresh. That's still wet. | That's fresh. That's still wet. | That's fresh, homes. | Fresh. Still wet.
-Oh my God. Someone call the police! | Oh my God. Who did this? | Ay Dios. Who did this, homes? | Yabai! Somebody call police!
+Oh my God. Someone call the police! | Oh my God. Who did this? | Ay Dios. Who did this, homes? | Yabai! Who did this?
 Are they - are they dead? | They dead? | Is he - is he dead, homes? | They... they dead?
-Somebody call 911! | Somebody get help! | Somebody get help, ese! | Somebody call 911!
-That's a lot of blood. I'm calling the cops. | That's a lot of blood. I ain't stickin' around. | That's a lotta sangre. I'm out, homes. | Too much blood. I call police.
+Somebody call 911! | Somebody get help! | Somebody get help, ese! | Somebody! Get help!
+That's a lot of blood. I'm calling the cops. | That's a lot of blood. I ain't stickin' around. | That's a lotta sangre. I'm out, homes. | Too much blood. We go. Now.
 Something bad happened here. | Somethin' bad happened here. | Somethin' heavy went down here, ese. | Bad thing happen here.
 Run! Everybody run! | Run! Everybody run! | Run, homes! Everybody run! | Nigero! Run!
 Oh God, oh God - they're dead! | Oh God, they dead! | Ay Dios, they're dead! | Yabai, yabai! They dead!
@@ -328,13 +328,13 @@ Who the hell did this?! | Who the hell did this?! | What puto did this?! | Who d
 Somebody's gonna pay for this. | Somebody gon' pay for this. | Some vato's gonna pay for this. | Somebody will pay for this.
 Are you kidding me? Here? | You kiddin' me? On our block? | You kiddin' me, ese? In our barrio? | Here? In our shima?
 Okay. Okay. I'm calling it in. | Aight. Aight. I'm callin' the big homie. | Órale. I'm callin' the homies. | Okay. Okay. I call.
-Stay calm. Calling the police. | Stay calm. I'm callin' somebody. | Stay calm. I'm callin' the homies. | Calm. I call police.
+Stay calm. Calling the police. | Stay calm. I'm callin' somebody. | Stay calm. I'm callin' the homies. | Calm. I call the boss.
 Right. 911, then. | Aight. I'm callin' somebody. | Órale. I'm callin' somebody, homes. | Okay. 911.
-I'd better call the police. | I better call somebody. | I better call the homies. | Better I call police.
-That's it, I'm telling the police. | That's it, I'm tellin' my people. | That's it, I'm tellin' the homies. | Enough. I tell police.
+I'd better call the police. | I better call somebody. | I better call the homies. | Better I call the boss.
+That's it, I'm telling the police. | That's it, I'm tellin' my people. | That's it, I'm tellin' the homies. | Enough. The boss will hear this.
 No, I'm calling somebody. | Nah, I'm callin' somebody. | Chale, I'm callin' somebody. | No. I call somebody.
 There it is again. I'm getting an officer. | There it go again. I'm gettin' somebody. | There it is again. I'm gettin' the homies. | Again that noise. I get officer.
-I'm not going over there. Police! | I ain't goin' over there. Nope. | I ain't goin' over there, homes. | I not go there. Police!
+I'm not going over there. Police! | I ain't goin' over there. Nope. | I ain't goin' over there, homes. | I not go there. No.
 Okay. Okay. I think it's over. | Aight. Aight. I think it's over. | Órale. I think it's over, homes. | Okay... I think is over.
 My hands won't stop shaking. | My hands won't stop shakin'. | My hands won't stop shakin', ese. | My hands, still shaking.
 Is it done? Is everybody alright? | It's over? Everybody good? | It's over? The homies good? | Finish? Everybody okay?
@@ -368,7 +368,7 @@ Somebody should call this in. | Somebody oughta say somethin'. | Somebody oughta
 God, it's still there. | Damn, it's still there. | Damn, homes, it's still there. | Still there. Shame.
 Thief! | Ay! Thief! | Rata! Get that rata! | Dorobo!
 Murder! | They killed 'em! They killed 'em! | They smoked him, homes! | Hitogoroshi! Murder!
-Police! | Ay! Ay! | Ey! What the fuck, ese! | Police!
+Police! | Ay! Ay! | Ey! What the fuck, ese! | Oi! Oi!
 Keep that noise away from me. | Keep that noise away from me. | Take that noise somewhere else, ese. | Noise. Far from me.
 Leave that alone! Someone call *. | Leave that alone! That ain't yours! | Leave that alone, ese! That ain't yours! | Oi! No touch! Somebody call {1}.
 What did you do to them? | What you do to 'em? | What'd you do to him, ese? | What you do to them?
@@ -606,4 +606,34 @@ We held it. They won't be back. | We held it down. They ain't comin' back. | We 
 # --- somebody's been in the compound
 Somebody's been in the stash! | Somebody been in the stash! | Somebody been in the clavo, homes! | Somebody touch our goods!
 Back up off me. | Back up off me. | Back the fuck up, homes. | Back. Now.
+Stay the hell away from me! | Stay the hell away from me, man! | Stay the fuck away from me, ese! | Stay away from me, teme!
+Not here. Not now. | Not here, bruh. Not now. | Not here, homes. Not now. | Not here. Not now.
+You don't want this problem. | You don't want this smoke. | You don't want this problem, vato. | You not want this trouble.
+You're bringing heat down here. Knock it off. | You bringin' heat down here. Cut it out. | You're heatin' up the block, ese. Knock it off. | You bring satsu here. Stop it.
+You're bringing heat down here. Put it away. | You bringin' heat down here. Put that up. | You're heatin' up the block, homes. Put it away. | You bring satsu here. Put away.
 Take it somewhere else! | Take that somewhere else! | Take that shit somewhere else, ese! | Go fight other place!
+
+# --- how's it going
+Honestly? Everything hurts. | Man, I'm hurtin', no lie. | I'm all messed up, homes. | Everything hurt.
+I've been better. I took a bad knock. | Been better. Somebody rocked me. | Been better, ese. I took a bad one. | Not good. I take big hit.
+Not great. I lost somebody. | Not good. I lost somebody, man. | Not good, homes. I lost somebody. | Not good. I lose somebody.
+I'm getting through it. Thanks for asking. | I'm gettin' through it. 'Preciate you askin'. | I'm getting through it, homes. Gracias. | I go on. Thank you.
+Starving. I haven't eaten all day. | Man, I'm starvin'. Ain't ate all day. | I'm starving, homes. No food all day. | Very hungry. No eat today.
+Beat. I need my bed. | I'm beat. I need my bed, for real. | I'm dead, homes. I need my bed. | Very tired. I want bed.
+Running on coffee, mostly. | Runnin' on fumes, man. | Pure coffee right now, ese. | Only coffee today.
+Wet. This rain won't quit. | Wet, man. This rain ain't lettin' up. | Wet, homes. This rain don't stop. | Wet. Too much rain.
+I'd be better if I'd brought an umbrella. | I'd be better if I had me an umbrella. | I need an umbrella, ese. | I forget umbrella.
+Oh, don't get me started. How long have you got? | Oh, don't get me started. You got all day? | Don't get me started, homes. You got time? | Long story. You have time?
+Busy day! I love it. | Busy day! I love it, though. | Busy day, homes! I love it. | Busy day. Is good.
+Did you see who moved into the apartments? | You see who moved in them apartments? | You see who moved in the apartments, ese? | You see who move in apartment?
+The police have been busy lately. | Twelve been busy lately. | The placa's been busy lately, homes. | Police very busy now.
+Did you hear that? | You hear that? | You hear that, ese? | You hear?
+I'm upright, aren't I? | I'm standin', ain't I? | I'm standing, ese. | I stand. So, good.
+That's all I got, really. | That's all I got, man. | That's all I got, homes. | No more to say.
+I should get back to it. | I gotta get back to it. | I gotta get back to work, ese. | I go back to work.
+Let's pick this up later. | Holla at me later. | Later, homes. | Later we talk.
+Me? You barely know me. That's sweet, though. | Me? You don't even know me like that. You sweet, though. | Me? You don't even know me, homes. That's sweet. | Me? You not know me. But, kind.
+I'm not looking for that. Sorry. | I ain't lookin' for all that. My bad. | I'm not looking for that, homes. Sorry. | I not look for this. Sorry.
+Sure. I'm in. | Bet. I'm in. | Simón. I'm in, homes. | Yes. I do it.
+Okay. No hard feelings. | It's cool. No hard feelin's. | Está bien. No hard feelings, homes. | Okay. No problem.
+Here's the deal. You in? | Here's the deal. You in or what? | Here's the deal, homes. You in? | This is offer. You take?

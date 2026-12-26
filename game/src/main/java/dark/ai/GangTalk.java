@@ -63,8 +63,17 @@ public final class GangTalk {
     public static String say(Rpg g, Npc n, String text) {
         Role r = text == null ? null : crew(g, n);
         if (r == null && text != null && g != null && g.city != null && g.city.roles != null && n != null && g.city.roles.record(n.id, Role.YAKUZA) != null) r = Role.YAKUZA;
-        return r == null ? text : put(r, n.id, text);
+        String out = r == null ? text : put(r, n.id, text);
+        // Simon: a made guy yelling for the cops, are you shitting me? Dies here, whoever wrote the line
+        return out != null && wantsCops(out) && g != null && g.city != null && g.city.roles != null && n != null && g.city.roles.tight(n.id) ? tough(r, n.id, out) : out;
     }
+    private static final Pattern COPS = Pattern.compile("(?i)\\b(call|calls|calling|phone|phoning|ring|fetch|get|need|tell|telling)\\b[^.!?]{0,20}\\b(cops?|police|policeman|satsu|law|guards?|911)\\b"
+            + "|^(help[!,. ]+)?(police|officer|911)[!?.]*$|^officer[!?,]|where's a cop|\\bpolice can (deal|have)\\b|[.!] police[!.]$");
+    private static final Pattern NOT = Pattern.compile("(?i)\\b(don't|do not|never|nobody|no one|no police|did you|you (call|tell|get))\\b");
+    /** Asking for the law, as opposed to moaning about it. */
+    static boolean wantsCops(String line) { return COPS.matcher(line).find() && !NOT.matcher(line).find(); }
+    private static final String[] TOUGH = {"Back up off me.", "Stay the hell away from me!", "Not here. Not now.", "You don't want this problem."};
+    private static String tough(Role r, long who, String line) { String l = pick(TOUGH, who, line); return r == null ? l : put(r, who, l); }
 
     public static String put(Role r, long who, String text) {
         String line = text.trim(), tail = "";

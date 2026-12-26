@@ -26,6 +26,8 @@ public final class ItemStack {
     public int charges;
     /** How worn a tool is (0 new .. 1 spent): a lockpick's strain, carried between locks until it snaps. */
     public float wear;
+    /** Adam: how much of somebody is on the blade (0..1). Not saved: after loading it is clean. */
+    public float red;
     /** A signed bounty scroll names a reported case, its subject and the last location known to the police. */
     /** An individual firearm's state: fitted attachments, upgrade level and finish by slot; null when none. */
     public java.util.Map<String, String> mods;

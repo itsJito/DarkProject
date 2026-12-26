@@ -42,9 +42,18 @@ public class Actor {
     public boolean charging;
     /** (0.3.1) Contextual carriage, eased 0..1 by the game: cowering from a blow close by; a hand over the brow in rain. */
     public float cower, rainCover;
+    /** Stabbed in the body: how far the hand has got to it (0..1), which hand (0 right, 1 left, -1 neither), and where, in torso pixels from the middle at shoulder height. */
+    public float clutch, clutchX, clutchY, clutchZ; public int clutchHand = -1, clutchRed;
+    public double stabbedAt = -99;
+    /** Adam: when he folded over the blade, how deep it went (0..1), how long he's on his knees with it, and whether both hands are free to go there. */
+    public double foldAt = -99, kneesUntil = -99, kneltAt = -99; public float foldDeep, foldFor; public long kneltFor; public boolean clutchBoth;
+    /** Stabbed in the arm: which one (1 right, 2 left), when, and how long he nurses it. */
+    public double armHitAt = -99; public int armHit; public float armFor;
     /** Hands raised open beside the head (a gun on them), and both hands over the face (crying): eased 0..1 toward
      *  whatever the game last asked for, until the given time. */
     public float handsUp, sob;
+    /** Adam: which arm is gone: 1 right, 2 left, 3 both. Only for drawing, Gfx reads it off the wounds every frame. */
+    public int armOff;
     /** On a call: the phone held to the ear rather than up in front of the face to be looked at. */
     public boolean phoneEar;
     public double handsUpUntil = -99, sobUntil = -99, duckUntil = -99;
@@ -252,11 +261,16 @@ public class Actor {
         public boolean bothHands() { return this == DOORS || this == RUMMAGE || this == LEAN || this == TYPE || this == WASH || this == COUNT; }
     }
     public transient Use use;
+    /** On a chair, for them that haven't got a routine to say so (the player). */
+    public transient boolean sat;
+    /** Dancing till then. */
+    public transient double danceUntil = -1;
     public transient double useAt = -99, useTill = -99;
     public transient float useX, useY, useZ;
     public void use(double now, Use how, float seconds, float x, float y, float z) { use = how; useAt = now; useTill = now + seconds; useX = x; useY = y; useZ = z; }
     /** Hands off: they come back over the next moment rather than vanish. */
-    public void letGo(double now) { if (use != null && useTill > now + .3) useTill = now + .3; }
+    public transient double letGoAt = -99;
+    public void letGo(double now) { letGoAt = now; if (use != null && useTill > now + .3) useTill = now + .3; }
     /** How much of the pose is on, 0..1. */
     public float using(double now) {
         if (use == null || now < useAt || now >= useTill) return 0;
@@ -336,6 +350,11 @@ public class Actor {
      */
     public transient final float[] mHand = new float[6], mFoot = new float[6], mHandW = new float[2], mFootW = new float[2];
     public transient float mW, mElbow, mTwist, mLean, mCrouch, mRoll;
+    /** Chris: where the fist is actually going (world), how much each hand means it, hips, weight forward, and the head on its own. */
+    public transient final float[] mAim = new float[3], mAimW = new float[2];
+    /** Which way he's watching (world yaw) and how hard he's staring. */
+    public transient float mLook, mLookW;
+    public transient float mFlare, mHip, mShift, mNod, mTurn, mTilt;
     public static final int HOLDING = 1, HELD = 2, CUFFED = 3;
     public transient float restraintBlend, struggle, restrainX, restrainY, restrainZ;
     public transient float wallBraceDepth;

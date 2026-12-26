@@ -13,6 +13,10 @@ import java.util.Random;
 public final class Fx {
     static final class P {
         float x, y, z, vx, vy, vz, size, r, g, b, a, life, age, gravity, drag, seed;
+        /** The shader draws a drop out by its speed. This makes it think it is faster: a stream is drawn longer than a drip. */
+        float drawn = 1;
+        /** A stream comes apart on the way down: a few drops drink the rest. How big this one ends up; 0: it was never in a stream. */
+        float tears;
         /** How lit the spot it's in is; under zero until it's been looked up. */
         float lit = -1;
         int kind;
@@ -98,7 +102,10 @@ public final class Fx {
             data[o + 8] = p.seed * 6.28f; data[o + 9] = p.kind; data[o + 10] = t; data[o + 11] = p.seed;
             // a liquid drop carries its velocity instead (the shader draws it along it): x in the rotation, y in
             // the alpha, z in the seed
-            if (p.kind == 9) { data[o + 8] = p.vx; data[o + 7] = p.vy; data[o + 11] = p.vz; }
+            if (p.kind == 9) {
+                float d = p.drawn;
+                if (p.tears > 0) { float u = Math.clamp((p.age - .1f) / .2f, 0, 1); data[o + 3] *= 1 + (p.tears - 1) * u; d += (2 - d) * u; }
+                data[o + 8] = p.vx * d; data[o + 7] = p.vy * d; data[o + 11] = p.vz * d; }
         }
         return n;
     }
@@ -208,13 +215,20 @@ public final class Fx {
     }
 
     /** One frame of an artery letting go: fine drops close enough together that they draw as a thread, not a string of beads. */
-    public void jet(float x, float y, float z, float dx, float dz, float strength, float dt) {
-        int n = (int) (dt * 420 * (.5f + strength) + rnd.nextFloat());
-        for (int i = 0; i < n; i++) {
-            float back = rnd.nextFloat() * dt, sp = (2.9f + s() * .22f) * strength, vx = dx * sp + s() * .09f, vy = 1.9f * strength + s() * .12f, vz = dz * sp + s() * .09f;
-            liquid(x + vx * back, y + vy * back, z + vz * back, vx, vy, vz, i % 5 == 0 ? .0085f : .004f + rnd.nextFloat() * .0025f, 1.6f);
+    public void jet(float x, float y, float z, float dx, float dz, float from, float to, float dt) {
+        // Adam: every drop used to pick its own direction, so it came out as red confetti. One stream, one direction, waving a bit the way a hose does.
+        // And a drop that came out earlier in the frame has already been falling that long. Forget that and every frame's lot hangs crooked,
+        // with ten centimetres of nothing up to the next one: beads on a string. The small wobble in speed is what tears it into drops further down
+        float n = dt * 850 * (.4f + (from + to) / 2); int k = (int) (n + rnd.nextFloat()); double t0 = jetClock; jetClock += dt;
+        for (int i = 0; i < k; i++) {
+            float back = (i + rnd.nextFloat()) / k * dt, hard = to + (from - to) * back / dt; double t = t0 + dt - back;
+            float wave = (float) (Math.sin(t * 23) * .09 + Math.sin(t * 41 + 1) * .04), lift = (float) Math.sin(t * 31 + 2) * .1f, sp = 2.7f * hard * (1 + .03f * (float) Math.sin(t * 119) + .02f * (float) Math.sin(t * 195 + 2)),
+                    vx = (dx - dz * wave) * sp, vy = (1.9f + lift) * sp / 2.7f, vz = (dz + dx * wave) * sp;
+            P p = liquid(x + vx * back, y + vy * back - FALL * back * back / 2, z + vz * back, vx, vy - FALL * back, vz, .0075f + rnd.nextFloat() * .0012f, 1.6f);
+            p.r *= .7f; p.drawn = 6; p.tears = rnd.nextFloat() < .22f ? 1.5f + rnd.nextFloat() * .9f : .5f + rnd.nextFloat() * .3f;
         }
     }
+    private double jetClock;
 
     /** One drop falling from a wound: a drop of blood, lengthening as it falls, splatting where it lands. */
     public void drip(float x, float y, float z) {

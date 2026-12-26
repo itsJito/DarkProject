@@ -332,7 +332,7 @@ public final class Rpg implements GameModule {
         boolean frozen = aiDisabled();
         if (frozen && !wasFrozen) { ai.holdAll(); animals.holdAll(); }
         wasFrozen = frozen;
-        if (!frozen) { repairs.update(); ai.update(dt); city.life.scenarios.update(dt); city.life.onlookers.update(dt); city.life.habits.update(); city.life.motives.update(); city.life.space.update(); city.life.wary.update(); riding.update(dt); animals.update(dt); riding.landings(); }
+        if (!frozen) { repairs.update(); ai.update(dt); city.life.scenarios.update(dt); city.life.onlookers.update(dt); city.life.habits.update(); city.life.motives.update(); city.life.space.update(); city.life.quarrels.update(); city.life.wary.update(); riding.update(dt); animals.update(dt); riding.landings(); }
         if (PROF) mark(6);
         carrying.update();
         if (PROF) mark(7);
@@ -375,7 +375,7 @@ public final class Rpg implements GameModule {
         if (m != null && !player.reacting && player.riding == 0 && !swimming.active(player) && !(ui != null && ui.console.noclip)) {
             float traveled = (float) Math.hypot(m.x - player.x, m.z - player.z);
             player.walked += traveled;
-            player.x = m.x; player.y = m.y; player.z = m.z; player.vx = m.vx; player.vz = m.vz; player.grounded = m.grounded; player.crouched = m.crouched; player.onLadder=rpg.world.Blocks.ladder(vox.block((int)Math.floor(m.x),(int)Math.floor(m.y),(int)Math.floor(m.z))) || rpg.world.Blocks.ladder(vox.block((int)Math.floor(m.x),(int)Math.floor(m.y)-1,(int)Math.floor(m.z))); player.climbVelocity=m.vy;
+            player.x = m.x; player.y = m.y; player.z = m.z; player.vx = m.vx; player.vz = m.vz; player.grounded = m.grounded || player.sat; player.crouched = m.crouched; player.onLadder=rpg.world.Blocks.ladder(vox.block((int)Math.floor(m.x),(int)Math.floor(m.y),(int)Math.floor(m.z))) || rpg.world.Blocks.ladder(vox.block((int)Math.floor(m.x),(int)Math.floor(m.y)-1,(int)Math.floor(m.z))); player.climbVelocity=m.vy;
         }
         lastAgents = ctx.agents();
         ai.afterFrame(lastBodies, lastAgents);
@@ -571,7 +571,11 @@ public final class Rpg implements GameModule {
         if (a.body != 0) game.commands().moverPlace(a.body, x, y, z, 0, 0, 0);
         a.x = x; a.y = y; a.z = z;
     }
+    /** Jim, for the checks: whoever this is, say who moves them and from where. */
+    public static Actor traced;
     public void teleport(Actor a, float x, float y, float z) {
+        if (a == traced && a != null) System.out.printf(java.util.Locale.ROOT, "      (moved) %.2f %s from %.2f, %.2f to %.2f, %.2f by %s%n", time, a.name, a.x, a.z, x, z,
+                StackWalker.getInstance().walk(w -> w.skip(1).limit(5).map(e -> e.getFileName().replace(".java", "") + "." + e.getMethodName() + ":" + e.getLineNumber()).toList()));
         if (a == player && city != null) city.cover.cancel("relocated");
         // a sight sample taken before the move no longer describes what can be seen: the next look is a fresh one
         // (the cached exposure from the old spot read a person in plain view as unseen, or one now hidden as seen)
@@ -651,7 +655,7 @@ public final class Rpg implements GameModule {
         state.commit("TimeAdvanced", player.id, 0, null, 0, String.format("+%.0f min (%s) -> %s", minutes, why, state.clockText()));
         for (Npc n : npcs) {
             if (lived) { n.nextThink = 0; continue; }
-            n.hunger = Math.min(1, n.hunger + (float) minutes / 900f);   // the same rate as in play: full in fifteen hours
+            n.hunger = Math.min(1, n.hunger + (float) minutes / dark.item.CityItems.STARVE);   // the same rate as in play
             // long enough to get hungry is long enough to have eaten, and not all at the same bloody minute
             if (minutes >= 60 && n.hunger > 0.55f) n.hunger = (float) (roll(n.id, (long) state.minutes) * 0.65);
             n.nextThink = 0;

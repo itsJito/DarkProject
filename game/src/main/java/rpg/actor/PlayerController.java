@@ -115,6 +115,12 @@ public final class PlayerController {
             in.clearEdges();
             return;
         }
+        // Jim: sat down, or on the way. The looking about and the button are still his
+        if (g.city.smart.sitting.drive(in, dt)) {
+            queuedMelee = null; mainWas = in.mainDown; offWas = in.offDown;
+            if (in.interact) { if (g.interact.focus != null) g.interact.primary(p, g.interact.focus); else g.city.smart.sitting.stand(); }
+            g.game.commands().listener(cx, cy, cz, camYaw); in.clearEdges(); return;
+        }
         hands(p, dt);
         move(p, dt);
         face(p, dt);
@@ -711,7 +717,28 @@ public final class PlayerController {
         aimYaw = (float) Math.atan2(-ax, -az);
         aimPitch = (float) Math.atan2(ay, Math.hypot(ax, az));
         if(focus)g.interact.computeFocus(p, cx, cy, cz, fx, fy, fz);
+        ringside(p, focus);
     }
+    /** How far the camera's gone over to watching the fight. */
+    private float ringside;
+    /** Chris: in a scrap you could only see your own back. Out to the side and in close, so you get to see his face when it lands. */
+    private void ringside(Player p, boolean tick) {
+        Actor t = p.alive && p.riding == 0 && g.city != null ? g.city.melee.rival(p) : null;
+        float d = t == null ? 9 : (float) Math.hypot(t.x - p.x, t.z - p.z), ahead = t == null ? 0 : ((t.x - p.x) * (float) -Math.sin(camYaw) + (t.z - p.z) * (float) -Math.cos(camYaw)) / Math.max(.05f, d);
+        float want = t == null ? 0 : Math.clamp((ahead - .2f) / .5f, 0, 1) * Math.clamp((3.4f - d) / .8f, 0, 1);
+        if (tick) ringside += (want - ringside) * (1 - (float) Math.exp(-(float) g.lastDt / (want > ringside ? .1f : .22f)));
+        if (ringside < .004f || t == null && !tick && ringside < .02f) return;
+        float k = ringside, side = 2.1f * shoulder, back = 1.6f, rx = (float) Math.cos(camYaw), rz = (float) -Math.sin(camYaw), bx = (float) Math.sin(camYaw), bz = (float) Math.cos(camYaw);
+        float ex = p.x, ey = p.eyeY(), ez = p.z, wx = ex + rx * side + bx * back, wy = ey + .34f - fy * back * .8f, wz = ez + rz * side + bz * back, l = (float) Math.sqrt((wx - ex) * (wx - ex) + (wy - ey) * (wy - ey) + (wz - ez) * (wz - ez));
+        Voxels.Hit h = g.vox.ray(ex, ey, ez, (wx - ex) / l, (wy - ey) / l, (wz - ez) / l, l + .25f, false);
+        if (h.hit) { float s = Math.max(.25f, h.dist - .25f) / l; wx = ex + (wx - ex) * s; wy = ey + (wy - ey) * s; wz = ez + (wz - ez) * s; if (s < .55f) k *= s / .55f; }   // no room, no fancy angles
+        cx += (wx - cx) * k; cy += (wy - cy) * k; cz += (wz - cz) * k;
+        if (t != null) { ringX = (p.x + t.x) * .5f; ringY = p.y + p.height * .72f; ringZ = (p.z + t.z) * .5f; }
+        float mx = ringX - cx, my = ringY - cy, mz = ringZ - cz, ml = Math.max(.1f, (float) Math.sqrt(mx * mx + my * my + mz * mz)), q = .85f * k;
+        float ny = my / ml; fx += (mx / ml - fx) * q; fz += (mz / ml - fz) * q; fy += (ny - fy) * q * .7f;
+        float n = (float) Math.sqrt(fx * fx + fy * fy + fz * fz); fx /= n; fy /= n; fz /= n;
+    }
+    private float ringX, ringY, ringZ;
 
     /** The nearest living body (an upright capsule, not the player's own) the camera's ray passes through short of max. */
     private float bodyOnRay(Player p, float ox, float oy, float oz, float dx, float dy, float dz, float max) {

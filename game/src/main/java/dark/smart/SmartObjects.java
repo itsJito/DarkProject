@@ -36,11 +36,20 @@ public final class SmartObjects {
     private java.util.concurrent.CompletableFuture<float[]> track;
 
     public final Paying paying;
-    public SmartObjects(Rpg g, City city) { this.g = g; this.city = city; paying = new Paying(g, city); }
+    public final Sitting sitting;
+    public final dark.ai.Rubbish rubbish;
+    public final Counters counters;
+    public final Dancing dancing;
+    public final dark.ai.Exits exits;
+    public SmartObjects(Rpg g, City city) { this.g = g; this.city = city; paying = new Paying(g, city); sitting = new Sitting(g); rubbish = new dark.ai.Rubbish(g, city); counters = new Counters(g, city); dancing = new Dancing(g, city); exits = new dark.ai.Exits(g); }
 
     // ------------------------------------------------------------------ hands
     private static float wide(Furniture f) { return f.facing % 2 == 0 ? f.width() : f.depth(); }
     private static Pose pose(Furniture f) {
+        if (f.interior == rpg.render.InteriorModel.TV) return new Pose(Actor.Use.PRESS, .3f, .72f, -.36f, .5f, -1);
+        if (f.interior == rpg.render.InteriorModel.RANGE) return new Pose(Actor.Use.SINGLE, .2f, .8f, -.42f, .5f, -1);
+        if (dark.ai.Rubbish.bin(f)) return new Pose(Actor.Use.LEAN, 0, Math.min(1.05f, f.h * .9f), 0, .5f, -1);
+        if (washer(f)) return new Pose(Actor.Use.RUMMAGE, 0, .5f, -.44f, 1.6f, -1);
         String k = rpg.render.SmartModels.kind(f);
         switch (k) {
             case "wardrobe": return new Pose(Actor.Use.DOORS, 0, 1.2f, -.36f, .8f, .2f);
@@ -88,6 +97,8 @@ public final class SmartObjects {
         reach(a, f, p.use, p.u, p.y, p.v, p.seconds + 1.4f);
         sound(p.use == Actor.Use.CARD ? "metal.light" : f.kind == Furniture.Kind.JUKEBOX || f.kind == Furniture.Kind.VENDING ? "coins" : "cloth", f, .3f);
     }
+    /** Jim: nothing happens till the hand's got there. Stopped before that, it never happened. Anything you press goes through here. */
+    public void press(Actor a, Furniture f, Runnable lands) { Pose p = pose(f); hands(a, f); if (p == null) lands.run(); else then(a, p.seconds, true, lands); }
     /** The next bit of something that takes more than one move. Hit, cuffed, dragged off or let go of: the rest never happens. */
     private record Step(Actor a, double at, double from, double use, boolean hands, float x, float z, Runnable run) {}
     private final List<Step> steps = new ArrayList<>();
@@ -95,7 +106,7 @@ public final class SmartObjects {
     private void steps() {
         for (Step s : List.copyOf(steps)) {
             Actor a = s.a;
-            boolean off = !a.alive || a.ragdoll != 0 || a.restraint != 0 || a.cs.lastHurt > s.from || Math.hypot(a.x - s.x, a.z - s.z) > .6 || s.hands && (a.useAt != s.use || a.useTill < s.at);
+            boolean off = !a.alive || a.ragdoll != 0 || a.restraint != 0 || a.cs.lastHurt > s.from || Math.hypot(a.x - s.x, a.z - s.z) > .6 || s.hands && (a.useAt != s.use || a.useTill < s.at || a.letGoAt > s.from);
             if (!off && g.time < s.at) continue;
             steps.remove(s); if (!off) s.run.run();
         }
@@ -116,7 +127,7 @@ public final class SmartObjects {
     /** The player's bought something off it. He picks it up when he's done looking at the glass. */
     public void fell(Furniture f) { fallen = f; }
     /** The player's got his hands on it, or his arse in it. Everybody else waits their turn. */
-    public boolean holds(Furniture f) { return job != null && job.f == f || worked == f || lying == f; }
+    public boolean holds(Furniture f) { return job != null && job.f == f || worked == f || lying == f || sitting.on() == f && f.places() == 1; }
     /** Properly smashed. A chipped counter still sells you a sandwich. */
     public boolean wrecked(Furniture f) { var s = g.wreckage == null ? null : g.wreckage.states.get(f.id); return s != null && s.wrecked; }
     /** Still at it with nothing on the screen: the dumbbell, the tap. */
@@ -127,6 +138,7 @@ public final class SmartObjects {
 
     public void update(float dt) {
         Actor me = g.player;
+        if (loaded) { loaded = false; dark.world.Homes.clearOut(g); }
         for (Actor a : g.actors()) if (a.use != null && a.using(g.time) > 0 && (Math.hypot(a.vx, a.vz) > .8 || a.ragdoll != 0 || !a.alive || a.restraint != 0 || a.cs.lastHurt > a.useAt)) a.letGo(g.time);
         steps();
         if (job != null) {
@@ -139,10 +151,11 @@ public final class SmartObjects {
             }
         } else if (worked != null && !screenUp() && !handsBusy()) finish();
         shutting.entrySet().removeIf(e -> { if (g.time < e.getValue()) return false; e.getKey().open(g.time, false); sound("door", e.getKey(), .3f); return true; });
-        if (me.use == Actor.Use.WASH && me.using(g.time) > .5f && g.time > splashAt) { splashAt = g.time + .55; if (g.sfx != null) g.sfx.play("step.water", me.useX, me.useY, me.useZ, .3f); }
+        if (me.use == Actor.Use.WASH && !cooking.containsValue(me) && me.using(g.time) > .5f && g.time > splashAt) { splashAt = g.time + .55; if (g.sfx != null) g.sfx.play("step.water", me.useX, me.useY, me.useZ, .3f); }
         paying.update(screenUp());
         bedtime();
-        if (g.time >= syncAt) { syncAt = g.time + .5; sync(); }
+        counters.update(); dancing.update();
+        if (g.time >= syncAt) { syncAt = g.time + .5; sync(); house(); }
         music();
     }
     /** Put the screen away: hands back, doors to. */
@@ -211,22 +224,152 @@ public final class SmartObjects {
     private Use act(String label, java.util.function.Supplier<String> refusal, Act act) { return new Use(f -> label, refusal, act); }
 
     public void bind() {
+        counters.bind();
+        for (Furniture f : g.objects.furniture) if (dark.ai.Rubbish.bin(f)) f.service = new Bin();
         for (var e : CityFixtures.FURNITURE.entrySet()) {
             Furniture f = e.getValue(); String place = e.getKey().substring(0, e.getKey().indexOf('/'));
             var unit = city.leases.units.get(place);
             java.util.function.Supplier<String> home = unit == null ? null : () -> unit.access(city.me) ? null : "This isn't your home.";
+            if (dark.world.Homes.ours(f.id)) home = () -> dark.world.Homes.lives(place, city.me) ? null : "This isn't your home.";
+            var keep = home;
             switch (f.kind) {
                 case VENDING -> { String id = "vend_" + place; if (city.stores.get(id) != null) f.service = act("Buy", null, (a, x) -> show(new dark.ui.VendingScreen(g, id, x))); }
-                case JUKEBOX -> f.service = new Use(x -> x.state == 1 ? "Stop" : "Play", null, (a, x) -> { x.show(1 - x.state); sound("coins", x, .4f); });
-                case FLOOR_LAMP -> f.service = new Use(x -> x.state == 1 ? "Off" : "On", home, (a, x) -> { x.show(1 - x.state); if (g.sfx != null) g.sfx.play("metal.light", x.x, x.floor + 1.2f, x.z, .25f); });
-                case DUMBBELLS -> f.service = act("Lift", home, this::lift);
-                case SAFE -> { if (unit != null) f.service = act("Open", home, (a, x) -> show(new dark.ui.SafeScreen(g, unit, larder(x, unit.name + " safe", false)))); }
+                case JUKEBOX -> f.service = new Juke(new Use(x -> x.state == 1 ? "Stop" : "Play", null, (a, x) -> { x.show(1 - x.state); sound("coins", x, .4f); }));
+                case FLOOR_LAMP -> f.service = new Use(x -> x.state == 1 ? "Off" : "On", keep, (a, x) -> { x.show(1 - x.state); if (g.sfx != null) g.sfx.play("metal.light", x.x, x.floor + 1.2f, x.z, .25f); });
+                case DUMBBELLS -> f.service = act("Lift", keep, this::lift);
+                case SAFE -> { if (unit != null) f.service = act("Open", keep, (a, x) -> show(new dark.ui.SafeScreen(g, unit, larder(x, unit.name + " safe", false)))); }
                 case JEWEL_CASE -> f.service = new Case();
                 default -> {
-                    if (f.interior == rpg.render.InteriorModel.FRIDGE) f.service = act("Open", home, (a, x) -> { if (g.ui != null) g.ui.openContainer(larder(x, "Fridge", true)); });
-                    else if (f.interior == rpg.render.InteriorModel.SINK) f.service = act("Wash", home, (a, x) -> { reach(a, x, Actor.Use.WASH, 0, .98f, -.06f, 3.2f); });
+                    if (dark.world.Homes.ours(f.id) && f.name.equals("Dresser")) f.service = act("Open", keep, (a, x) -> { if (g.ui != null) g.ui.openContainer(larder(x, "Dresser", false)); });
+                    else if (f.interior == rpg.render.InteriorModel.RANGE) f.service = new Use(x -> "Cook", () -> { String no = keep == null ? null : keep.get(); return no != null ? no : f.state == 1 ? "In use" : raw(g.player) == null ? "Nothing to cook" : null; }, (a, x) -> cook(a, x, null));
+                    else if (f.interior == rpg.render.InteriorModel.FRIDGE) f.service = act("Open", keep, (a, x) -> { if (g.ui != null) g.ui.openContainer(larder(x, "Fridge", true)); });
+                    else if (f.interior == rpg.render.InteriorModel.SINK) f.service = act("Wash", keep, (a, x) -> { reach(a, x, Actor.Use.WASH, 0, .98f, -.06f, 3.2f); });
+                    else if (f.interior == rpg.render.InteriorModel.TV) f.service = new Use(x -> x.state == 1 ? "Off" : "On", keep, (a, x) -> telly(x, x.state != 1));
+                    else if (washer(f)) f.service = new Use(x -> x.state == 2 ? "Collect" : "Wash", () -> { String no = keep == null ? null : keep.get(); return no != null ? no : f.state == 1 ? "Running" : null; }, this::wash);
                 }
             }
+        }
+    }
+    // ------------------------------------------------------------------ the telly and the washing
+    /** How near you have to sit to be watching it (m), and how long it plays to an empty room (s). */
+    private static final float WATCH = 7;   // the settee in the flats is 6.1 from the set, and that's where they put it
+    private static final double EMPTY = 30;
+    private final Map<Furniture, Double> alone = new HashMap<>();
+    public void telly(Furniture f, boolean on) { f.show(on ? 1 : 0); alone.remove(f); sound("metal.light", f, .2f); }
+    /** What's on from where they are sat. Null: nothing. */
+    public Furniture watching(Actor a) {
+        for (var o : g.objects.near(a.x, a.z, WATCH))
+            if (o instanceof Furniture f && f.interior == rpg.render.InteriorModel.TV && f.state == 1 && whole(f) && Math.abs(f.floor - a.y) < 1 && Math.hypot(f.x - a.x, f.z - a.z) < WATCH && g.vox.sight(a.x, a.y + 1, a.z, f.x + f.front()[0] * .6f, f.floor + 1, f.z + f.front()[1] * .6f)) return f;
+        return null;
+    }
+    /** Somewhere to sit that you can see it from, for this one. */
+    public Furniture seatFor(rpg.ai.Npc n, Furniture tv) { return g.ai.brain().seatNear(n, tv.x + tv.front()[0], tv.floor, tv.z + tv.front()[1], WATCH - 1, false); }
+
+    private static boolean washer(Furniture f) { return f.interior == rpg.render.InteriorModel.WASHER; }
+    /** Whose washing it is, and when it's done (game minutes). */
+    private record Load(long owner, double until) {}
+    private final Map<Long, Load> loads = new HashMap<>();
+    private static final double CYCLE = 40;
+    public boolean theirs(Furniture f, Actor a) { Load l = loads.get(f.id); return l != null && l.owner == a.id; }
+    /** In it goes, or out it comes. The clothes on anybody's back are nothing to do with it. */
+    public void wash(Actor a, Furniture f) {
+        if (f.state == 1) return;
+        if (f.state == 2) { loads.remove(f.id); f.show(0); sound("cloth", f, .4f); g.state.commit("LaundryDone", a.id, f.id, f.jurisdiction(), 0, "took the washing out"); return; }
+        loads.put(f.id, new Load(a.id, g.state.minutes + CYCLE)); f.show(1); sound("door", f, .3f);
+        g.state.commit("LaundryStarted", a.id, f.id, f.jurisdiction(), 0, "put a wash on");
+    }
+    /** Nobody leaves the picture on for the furniture, and the drum stops when it's done. */
+    private void house() {
+        rubbish.update();
+        cooking.entrySet().removeIf(e -> { if (e.getValue().using(g.time) > 0 && e.getValue().alive) return false; e.getKey().show(0); return true; });
+        reseat();
+        for (var e : CityFixtures.FURNITURE.values()) {
+            if (e.interior == rpg.render.InteriorModel.TV && e.state == 1) {
+                boolean seen = !whole(e) || Math.hypot(g.player.x - e.x, g.player.z - e.z) < WATCH + 2;
+                if (!whole(e)) { e.show(0); continue; }
+                for (var n : g.npcs) if (!seen && n.alive && n.loaded && !n.asleep() && Math.abs(n.y - e.floor) < 1 && Math.hypot(n.x - e.x, n.z - e.z) < WATCH) seen = true;
+                if (seen) alone.remove(e); else if (g.time - alone.computeIfAbsent(e, k -> g.time) > EMPTY) telly(e, false);
+            } else if (washer(e) && e.state == 1) {
+                Load l = loads.get(e.id);
+                if (!whole(e) || l == null) { loads.remove(e.id); e.show(0); }
+                else if (g.state.minutes >= l.until) { e.show(2); sound("metal.light", e, .4f); }
+                else if (Math.hypot(g.player.x - e.x, g.player.z - e.z) < 9) sound("cloth", e, .12f);
+            }
+        }
+    }
+    // ------------------------------------------------------------------ the stove and the bin
+    /** How long it's in the pan (s). */
+    private static final float FRY = 6;
+    /** The first thing on him that needs cooking and turns into something. */
+    private static rpg.item.ItemDef raw(Actor a) { for (ItemStack s : a.inv.stacks()) if (done(s.def) != null) return s.def; return null; }
+    private static rpg.item.ItemDef done(rpg.item.ItemDef d) {
+        if (d == rpg.item.Items.RAW_DUCK) return rpg.item.Items.ROAST_DUCK;
+        if (!d.id.startsWith("raw_")) return null;
+        var c = rpg.item.Items.find(d.id.substring(4)); return c != null ? c : rpg.item.Items.find("cooked_" + d.id.substring(4));
+    }
+    private final Map<Furniture, Actor> cooking = new HashMap<>();
+    /** Somebody else's pan is on it. */
+    public boolean cookingAt(Furniture f, Actor not) { Actor a = cooking.get(f); return a != null && a != not; }
+    /** Ring on, stand over it, off again. Pulled away halfway: nothing's cooked and nothing's lost. A resident's dinner comes out of the cupboard, so for them it's what happens after. */
+    public boolean cook(Actor a, Furniture f, Runnable after) {
+        if (cookingAt(f, a) || !whole(f)) return false;
+        cooking.put(f, a); f.show(1); sound("metal.light", f, .35f);
+        reach(a, f, Actor.Use.WASH, 0, .98f, -.12f, FRY + .3f);
+        then(a, FRY, true, () -> {
+            cooking.remove(f); f.show(0);
+            if (after != null) { after.run(); return; }
+            var in = raw(a); if (in == null) return;
+            ItemStack out = new ItemStack(done(in), 1);
+            a.takeItems(in, 1); g.state.burn(in, 1); g.state.mint(out.def, 1);
+            if (a.canStore(out)) a.store(out); else g.objects.dropFrom(a, out, 0);
+            g.state.commit("Cooked", a.id, f.id, f.jurisdiction(), 0, in.name + " into " + out.def.name);
+        });
+        return true;
+    }
+    /** The one at home. Somebody else with his head in it: not now. */
+    public Furniture fridge(rpg.ai.Npc n) {
+        for (var o : g.objects.near(n.x, n.z, 14)) if (o instanceof Furniture f && f.interior == rpg.render.InteriorModel.FRIDGE && whole(f) && Math.abs(f.floor - n.y) < 1) {
+            var p = dark.world.DevCity.placeAt(f.x, f.z); if (p != null && p.inside(n.homeX, n.homeZ)) return f;
+        }
+        return null;
+    }
+    public boolean busy(Furniture f, Actor not) {
+        for (var q : g.npcs) if (q != not && q.loaded && q.using(g.time) > 0 && Math.hypot(q.useX - f.x, q.useZ - f.z) < .7) return true;
+        return not != g.player && holds(f);
+    }
+    /** The one in their own kitchen. */
+    public Furniture stove(rpg.ai.Npc n) {
+        Furniture best = null; double d = 12;
+        for (var o : g.objects.near(n.x, n.z, 12)) if (o instanceof Furniture f && f.interior == rpg.render.InteriorModel.RANGE && whole(f) && Math.abs(f.floor - n.y) < 1 && !cookingAt(f, n) && !holds(f)) {
+            var p = dark.world.DevCity.placeAt(f.x, f.z); if (p == null || !p.inside(n.homeX, n.homeZ)) continue;
+            double q = Math.hypot(f.x - n.x, f.z - n.z); if (q < d) { d = q; best = f; }
+        }
+        return best;
+    }
+    public java.util.Collection<Container> insides() { return larders.values(); }
+    public boolean hasLarder(Furniture f) { return larders.containsKey(f.id); }
+    /** Over the rim, let go, then whatever that means. */
+    public void throwIn(Actor a, Furniture f, Runnable gone) {
+        Pose p = pose(f); reach(a, f, p.use, p.u, p.y, p.v, 1.3f); sound("cloth", f, .3f);
+        then(a, .7, true, () -> { gone.run(); sound("metal.light", f, .35f); });
+    }
+    /** In it goes, or have a look what somebody else threw away. */
+    private final class Bin implements Furniture.Service {
+        private ItemStack held(Actor a) { ItemStack s = a.eq.get(rpg.item.ItemDef.Slot.MAIN); return s == null || s.def.natural ? null : s; }
+        @Override public boolean alone(Furniture f, String action) { return true; }
+        @Override public List<Option> options(Rpg g, Actor a, Furniture f) {
+            if (a != g.player || !whole(f)) return List.of();
+            var o = new ArrayList<Option>(); if (held(a) != null) o.add(Option.on("bin", "Trash", 12, g.cfg.interactRange + .3f));
+            o.add(Option.on("rummage", "Search", 5, g.cfg.interactRange + .3f)); return o;
+        }
+        @Override public Result perform(Rpg g, Actor a, Furniture f, String action, long req) {
+            if (!action.equals("bin") && !action.equals("rummage")) return null;
+            if (!whole(f)) return Result.no("Broken");
+            if (action.equals("rummage")) { work(f, () -> { if (g.ui != null) g.ui.openContainer(rubbish.inside(f)); }); return Result.ok(); }
+            ItemStack s = held(a); if (s == null) return Result.no("Empty hands");
+            if (!rubbish.inside(f).contents.copy().add(s)) return Result.no("Full");
+            throwIn(a, f, () -> { if (held(a) != s) return; if (dark.item.CityItems.firearm(s.def)) city.firearms.interruptReload(g.player); a.eq.set(rpg.item.ItemDef.Slot.MAIN, null); String no = rubbish.toss(a, f, s); if (no != null) { a.eq.set(rpg.item.ItemDef.Slot.MAIN, s); city.notices.refuse(no); } });
+            return Result.ok();
         }
     }
     private void show(rpg.ui.Screen s) { if (g.ui != null) g.ui.openScreen(s); }
@@ -239,6 +382,18 @@ public final class SmartObjects {
     public void pump(Actor a, Furniture f) { hands(a, f); then(a, .9, true, () -> lift(a, f)); }
     private void curl(Actor a) { a.use(g.time, Actor.Use.CURL, 11.2f, a.x - (float) Math.sin(a.yaw) * .4f, a.y + 1, a.z - (float) Math.cos(a.yaw) * .4f); a.stamina = Math.max(0, a.stamina - a.maxStamina() * .3f); }
 
+    /** Buttons, and what you do about it once it's on. */
+    private final class Juke implements Furniture.Service {
+        final Use keys; Juke(Use keys) { this.keys = keys; }
+        @Override public boolean alone(Furniture f, String action) { return keys.alone(f, action); }
+        @Override public List<Option> options(Rpg g, Actor a, Furniture f) {
+            var o = new ArrayList<>(keys.options(g, a, f)); if (a == g.player && dancing.playing(f)) o.add(Option.on("dance", "Dance", 11, g.cfg.interactRange + 2)); return o;
+        }
+        @Override public Result perform(Rpg g, Actor a, Furniture f, String action, long req) {
+            if (!action.equals("dance")) return keys.perform(g, a, f, action, req);
+            String no = dancing.start(f); return no == null ? Result.ok() : Result.no(no);
+        }
+    }
     /** Two ways at a jewelry case: ask, or don't. */
     private final class Case implements Furniture.Service {
         @Override public List<Option> options(Rpg g, Actor a, Furniture f) {
@@ -274,7 +429,7 @@ public final class SmartObjects {
     private static final class Larder extends Container {
         Larder(long id, String name, Furniture f, boolean food) {
             super(id, name, "vault", f.x, f.floor + .5f, f.z, 0, new Inventory(6, food ? 5 : 3));
-            if (food) contents.only = s -> CityItems.NUTRITION.containsKey(s.def.id) || CityItems.drink(s.def);
+            if (food) contents.only = s -> CityItems.NUTRITION.containsKey(s.def.id) || CityItems.drink(s.def) || s.def.heal > 0 || done(s.def) != null;   // you could cook a trout and not put it in the fridge
         }
     }
     public Container larder(Furniture f, String name, boolean food) { return larders.computeIfAbsent(f.id, k -> new Larder(k + 1_000_000_000L, name, f, food)); }
@@ -331,20 +486,61 @@ public final class SmartObjects {
     }
 
     // ------------------------------------------------------------------ saves
+    /** Who was sat where, near enough for the player to have seen it: they're put back, not sent for a walk first. */
+    private static final double SEEN = 40;
+    private record Sat(long who, long seat, int place, double eating) {}
+    private boolean loaded;
+    private final List<Sat> seats = new ArrayList<>(); private double seatsTill;
+    private void reseat() {
+        if (seats.isEmpty()) return;
+        if (g.time > seatsTill) { seats.clear(); return; }
+        seats.removeIf(s -> {
+            if (!(g.objects.get(s.seat) instanceof Furniture f)) return true;
+            // him as well, once the rest of the save's done putting him places
+            if (s.who == g.player.id) { if (g.player.body == 0) return false; sitting.back(f, s.place); return true; }
+            if (!(g.actor(s.who) instanceof rpg.ai.Npc n) || !n.alive || n.routine == null) return true;
+            if (!n.loaded || n.body == 0) return false;
+            if (n.duty == null && n.restraint == 0 && !g.law.inCustody(n) && g.ai.brain().seating.put(n, f, s.place)) { n.routine.beatSeat = f.id; n.routine.beatX = Float.NaN; n.routine.eatingUntil = g.time + Math.max(6, s.eating); n.goal = rpg.ai.Brain.Goal.CITY; }
+            return true;
+        });
+    }
     public Map<String, Object> save() {
         Map<String, Object> m = new HashMap<>(), l = new HashMap<>();
         for (var e : larders.entrySet()) if (!e.getValue().contents.stacks().isEmpty()) l.put(Long.toString(e.getKey()), e.getValue().save());
         if (!l.isEmpty()) m.put("inside", l);
+        m.put("rubbish", rubbish.save());
+        List<Object> down = new ArrayList<>();
+        for (var n : g.npcs) if (n.alive && n.seated && n.seatDown && n.distTo(g.player) < SEEN && g.objects.get(n.seatFurniture) instanceof Furniture f) down.add(List.of(Long.toString(n.id), Long.toString(f.id), f.spot(g, n.id), n.routine == null ? 0d : Math.max(0, n.routine.eatingUntil - g.time)));
+        if (sitting.settled()) down.add(List.of(Long.toString(g.player.id), Long.toString(sitting.on().id), sitting.on().spot(g, g.player.id), 0d));
+        if (!down.isEmpty()) m.put("seats", down);
+        Map<String, Object> w = new HashMap<>(); for (var e : loads.entrySet()) w.put(Long.toString(e.getKey()), List.of(Long.toString(e.getValue().owner), e.getValue().until));
+        if (!w.isEmpty()) m.put("washing", w);
+        List<Object> lit = new ArrayList<>(); for (Furniture f : g.objects.furniture) if (f.interior == rpg.render.InteriorModel.TV && f.state == 1) lit.add(Long.toString(f.id));
+        if (!lit.isEmpty()) m.put("tellies", lit);
         return m;
     }
     @SuppressWarnings("unchecked")
     public void load(Map<String, Object> m) {
+        sitting.let();
         for (Furniture f : shutting.keySet()) f.open(g.time, false);
         if (worked != null) worked.open(g.time, false);
         if (job != null) job.f.open(g.time, false);
-        if (job != null || worked != null) g.player.letGo(g.time);
+        loaded = true;
+        // whoever had a hand on something, that was in the other life
+        g.player.use = null; g.player.useTill = -99; for (var n : g.npcs) { n.use = null; n.useTill = -99; }
         shutting.clear(); steps.clear(); fallen = null; doorAt = -1; larders.clear(); job = null; worked = null; lying = null; wakeAt = -1;
+        for (Furniture f : CityFixtures.FURNITURE.values()) if ((washer(f) || f.interior == rpg.render.InteriorModel.TV) && f.state != 0) f.show(0);
+        loads.clear(); alone.clear(); cooking.clear(); counters.clear(); dancing.clear(); seats.clear(); seatsTill = g.time + 5;
+        for (Furniture f : g.objects.furniture) { if (f.seat()) f.vacate(); if (f.interior == rpg.render.InteriorModel.RANGE) f.show(0); }
+        rubbish.load((Map<String, Object>) m.getOrDefault("rubbish", Map.of()));
+        for (Object o : (List<Object>) m.getOrDefault("tellies", List.of())) if (g.objects.get(Long.parseLong(o.toString())) instanceof Furniture f && f.interior == rpg.render.InteriorModel.TV) f.show(1);
+        for (Object o : (List<Object>) m.getOrDefault("seats", List.of())) if (o instanceof List<?> v && v.size() == 4) {
+            Sat s = new Sat(Long.parseLong(v.get(0).toString()), Long.parseLong(v.get(1).toString()), ((Number) v.get(2)).intValue(), ((Number) v.get(3)).doubleValue());
+            seats.add(s);
+        }
+        for (var e : ((Map<String, Object>) m.getOrDefault("washing", Map.of())).entrySet())
+            if (e.getValue() instanceof List<?> v && v.size() == 2 && g.objects.get(Long.parseLong(e.getKey())) instanceof Furniture f) { loads.put(f.id, new Load(Long.parseLong(v.get(0).toString()), ((Number) v.get(1)).doubleValue())); f.show(1); }
         for (var e : ((Map<String, Object>) m.getOrDefault("inside", Map.of())).entrySet())
-            if (g.objects.get(Long.parseLong(e.getKey())) instanceof Furniture f) larder(f, f.kind == Furniture.Kind.SAFE ? "Safe" : "Fridge", f.kind != Furniture.Kind.SAFE).load(g, (Map<String, Object>) e.getValue());
+            if (g.objects.get(Long.parseLong(e.getKey())) instanceof Furniture f) larder(f, f.kind == Furniture.Kind.SAFE ? "Safe" : dark.ai.Rubbish.bin(f) ? "Trash" : f.interior == null ? "Dresser" : "Fridge", f.interior == rpg.render.InteriorModel.FRIDGE).load(g, (Map<String, Object>) e.getValue());
     }
 }

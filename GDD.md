@@ -2,7 +2,7 @@
 
 **Game Design**
 **Version:** 5.0
-**Map Version:** 3.1
+**Map Version:** 3.2
 **Technology:** Astratto engine  
 **World:** The Island of Paradiso.
 
@@ -397,6 +397,9 @@
   - [8.10. Compound site allocation and map requirements](#sec-8-10)
   - [8.11. Contract encounter commissioning](#sec-8-11)
   - [8.12. Octavia Grand Manner and island-wide authoring](#sec-8-12)
+  - [8.13. Town squares and district landmarks](#sec-8-13)
+  - [8.14. Wilderness landmarks, camps and abandoned sites](#sec-8-14)
+  - [8.15. Level design standards and Map 3.2 corrections](#sec-8-15)
 
 ---
 
@@ -6757,11 +6760,11 @@ Numerical defaults and economy anchors remain authoritative. Design validation i
 <a id="sec-8-1"></a>
 ### 8.1. Scope, coordinate system and authority
 
-Map Version 3.1 defines the authored map of Paradiso. Sections 8.2–8.12 govern national and district polygons, roads and paths, statutory and commercial facilities, properties, room reservations, campuses, recreation, contract encounters and compound allocations. These records govern spatial authoring and lot-specific property values; Sections 3–7 govern simulation, legal ownership, gameplay, staffing, funding, interactions, rendering and release validation. DevMap is the non-shipped implementation and validation environment. Preserve stable identifiers, district populations, geometry, prices, capacities and service coverage.
+Map Version 3.2 defines the authored map of Paradiso. Sections 8.2–8.15 govern national and district polygons, roads and paths, statutory and commercial facilities, properties, room reservations, campuses, recreation, contract encounters and compound allocations. These records govern spatial authoring and lot-specific property values; Sections 3–7 govern simulation, legal ownership, gameplay, staffing, funding, interactions, rendering and release validation. DevMap is the non-shipped implementation and validation environment. Preserve stable identifiers, district populations, geometry, prices, capacities and service coverage. Map 3.2 keeps every county, city and district boundary, existing name, price and population; it adds the compound register, town squares, district landmarks and wilderness sites, and corrects the spatial conflicts listed in §8.15.
 
 **Coordinate system.** One voxel is one meter per axis; baseline character scale is approximately 1.8 m high. Geographic coordinates use local metric east (E) and north (N), with origin (0,0) near the island center. Height H is meters relative to mean sea level. Engine convention: X=E, Y=H, Z=−N; do not treat local coordinates as latitude/longitude or geographic GIS CRS. Confirm Astratto axis and scale adapters before import. Every building footprint uses southwest minimum (E,N), width in E and depth in N; plan-local axes use W/D as in its room definition. When the placed W/D is swapped, rotate the floor-plan geometry by 90° and translate to the footprint; preserve unit and operation IDs. Room-zone diagrams are gross construction reservations; walls, door apertures, stairs, accessible paths, structural clearances and actual object assets must fit within them without moving the agreed exterior envelope. Fractional road vertices are spline/control-point planning data; voxel final geometry must preserve the specified centerline within a documented tolerance.
 
-The engineering deliverable is a Map 3.1 companion containing editable source geometry, terrain, street/facility/property/room inventories, landmark reservations, entrance indexes, land-use samples, service anchors, facade/signage records and QA results. Produce the complete companion before final import, using the coordinates and functional reservations specified here, including all protected commercial sites (FAC-095–105). Printed coordinates use up to 0.001 m precision; resolve full-precision source geometry in the companion. Validate collision, accessibility, terrain, staffing and gameplay in DevMap and then Paradiso. Document measured results separately from design targets. No duplicate residents, objects, facilities or services, automatically funded businesses or additional playable vehicles.
+The engineering deliverable is a Map 3.2 companion containing editable source geometry, terrain, street/facility/property/room inventories, landmark reservations, entrance indexes, land-use samples, service anchors, facade/signage records and QA results. Produce the complete companion before final import, using the coordinates and functional reservations specified here, including all protected commercial sites (FAC-095–105). Printed coordinates use up to 0.001 m precision; resolve full-precision source geometry in the companion. Validate collision, accessibility, terrain, staffing and gameplay in DevMap and then Paradiso. Document measured results separately from design targets. No duplicate residents, objects, facilities or services, automatically funded businesses or additional playable vehicles.
 
 <a id="sec-8-2"></a>
 ### 8.2. National geography, counties and districts
@@ -6858,7 +6861,7 @@ Use canonical district, street, property and facility names throughout signage, 
 
 Route 1 (Paradise Highway) is a single continuous 8,898.93 m measured closed ring, nominal 16 m corridor. No duplicate city frontage segments are built over its mainline. Every city connects directly to Route 1. Streets and paths have stable route IDs independent of names and a named display identity. Use two-way walking navigation on designed public paths, crossings and sidewalks; no vehicles are required for current gameplay. Build roads with pavement, sidewalks, drainage, signed junctions and vegetation setback appropriate to context. Route 1 reserves highway cross-section while pedestrian travel remains current scope. Indoor/controlled access links use existing authorization; a geometric connection never grants entry. Route 1 is the sole highway mainline through the VT, RS and SU frontage areas; do not duplicate its route or geometry.
 
-Paradise City: long coast-parallel Pelican Promenade, Ocean Avenue, Sundown Boulevard, Peacock Lane and Bishop Terrace form a coastal grid with canal crossings and contrasting shaded cross streets. Starlight Plaza is the inner resort promenade, and Paradise Boardwalk runs along the water at the island’s southern edge, with cross streets reaching down to it; Palmera / Ventura: a compact, original roleplay-city grid of rail-era blocks and warm brick and concrete, organized around Main Street, Ventura Boulevard, Grand Avenue and cross streets. Main Street (stable route ID VT-Police Row) is the continuous east–west commercial and civic spine through Downtown Ventura into Ivy Square; its existing centerline crosses the district boundary at (1422, -40). Grand Avenue marks the shared downtown/government boundary, with public pedestrian crossings at Main Street and Ventura Boulevard. The Ventura Police Department (FAC-020) fronts Main Street immediately east of Grand Avenue, inside Ivy Square near downtown, with a public entrance connected to the Main Street sidewalk. Preserve the four distinct neighborhoods, accessible storefronts, housing, social venues, clear public routes and service alley alternatives to support dense, legible roleplay circulation.  Lutetia: a cardinal grid of compact blocks is crossed by the straight diagonal Vittoria Avenue and Rialto Avenue, converging at Concordia Square. Government House stands at the northeastern visual terminus of Vittoria Avenue, beyond Palatine Plaza. Plankton Square anchors the northwestern end of Rialto Avenue; San Lorenzo Gate marks its highway approach. Verona Boulevard and Concordia Boulevard form the cardinal axes; Palatine Terrace, Belvedere Drive and the smaller neighborhood grid provide ordinary circulation. See §8.12 for precise landmark reservations and design rules. Avista: Suerte Boulevard (locally the Suerte Strip) is the principal north–south thoroughfare; parallel Montoya Street retains the historic hotel and casino frontages in Old Suerte, including The Monarch and The Sundown Hotel. Cabrera Avenue and Maravilla Avenue link the entertainment blocks to the larger street grid. English street suffixes, Hispanic and Anglo-American historical names, the surviving numbered grid and shaded low-water landscapes reflect successive phases of settlement and development. Named alley and trail links provide alternate public walking routes without duplicating a street. Each city has eight authored mid-block links (four pedestrian/service alleys and four footpaths); four additional interurban/outlying trails connect to the original lake/ridge/shore system. Map 3.1 has 131 public road/path records (25 more than Map 3.0, including Paradise Boardwalk and the city expansion streets); the regenerated network must form one connected component, including all expansion streets, and provide 175 separate addressed-shell entry links. Campus walk records are separate internal route identities. Entries reserve the approach to a door, not an authorization grant or room reveal.
+Paradise City: long coast-parallel Pelican Promenade, Ocean Avenue, Sundown Boulevard, Peacock Lane and Bishop Terrace form a coastal grid with canal crossings and contrasting shaded cross streets. Starlight Plaza is the inner resort promenade, and Paradise Boardwalk runs along the water at the island’s southern edge, with cross streets reaching down to it; Palmera / Ventura: a compact, original roleplay-city grid of rail-era blocks and warm brick and concrete, organized around Main Street, Ventura Boulevard, Grand Avenue and cross streets. Main Street (stable route ID VT-Police Row) is the continuous east–west commercial and civic spine through Downtown Ventura into Ivy Square; its existing centerline crosses the district boundary at (1422, -40). Grand Avenue marks the shared downtown/government boundary, with public pedestrian crossings at Main Street and Ventura Boulevard. The Ventura Police Department (FAC-020) fronts Main Street immediately east of Grand Avenue, inside Ivy Square near downtown, with a public entrance connected to the Main Street sidewalk. Preserve the four distinct neighborhoods, accessible storefronts, housing, social venues, clear public routes and service alley alternatives to support dense, legible roleplay circulation.  Lutetia: a cardinal grid of compact blocks is crossed by the straight diagonal Vittoria Avenue and Rialto Avenue, converging at Concordia Square. Government House stands at the northeastern visual terminus of Vittoria Avenue, beyond Palatine Plaza. Plankton Square anchors the northwestern end of Rialto Avenue; San Lorenzo Gate marks its highway approach. Verona Boulevard and Concordia Boulevard form the cardinal axes; Palatine Terrace, Belvedere Drive and the smaller neighborhood grid provide ordinary circulation. See §8.12 for precise landmark reservations and design rules. Avista: Suerte Boulevard (locally the Suerte Strip) is the principal north–south thoroughfare; parallel Montoya Street retains the historic hotel and casino frontages in Old Suerte, including The Monarch and The Sundown Hotel. Cabrera Avenue and Maravilla Avenue link the entertainment blocks to the larger street grid. English street suffixes, Hispanic and Anglo-American historical names, the surviving numbered grid and shaded low-water landscapes reflect successive phases of settlement and development. Named alley and trail links provide alternate public walking routes without duplicating a street. Each city has eight authored mid-block links (four pedestrian/service alleys and four footpaths); four additional interurban/outlying trails connect to the original lake/ridge/shore system. Map 3.2 has 147 public road/path records (the 131 from Map 3.1 plus 16 landmark spurs in §8.14). Map 3.1 had 131 (25 more than Map 3.0, including Paradise Boardwalk and the city expansion streets); the regenerated network must form one connected component, including all expansion streets, and provide 175 title and facility entry links, plus 64 compound entry links (§8.10). Campus walk records are separate internal route identities. Entries reserve the approach to a door, not an authorization grant or room reveal.
 
 | Route ID | Name | Local region | Kind | Width m | Length m | Centerline vertices (E,N) |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -6993,6 +6996,22 @@ Paradise City: long coast-parallel Pelican Promenade, Ocean Avenue, Sundown Boul
 | SU-Sixth Street | Sixth Street | SU | road | 10 | 644.00 | (-1650, -652) → (-1650, -8) |
 | SU-Seventh Street | Seventh Street | SU | road | 10 | 644.00 | (-1740, -652) → (-1740, -8) |
 | PC-Paradise Boardwalk | Paradise Boardwalk | PC | road | 8 | 1764.17 | (-840, -1509) → (-700, -1562.4) → (-625, -1590.9) → (-495, -1640.5) → (-350, -1639.1) → (-220, -1636) → (-80, -1632.8) → (60, -1629.5) → (200, -1626.2) → (346, -1621.8) → (480, -1585) → (625, -1545.3) → (760, -1508.2) → (880, -1475.3) |
+| TR-LM-01 | Cinder Fire Lookout Trail | national | trail | 3 | 21.83 | (129.2, 323.3) → (150, 330) |
+| TR-LM-02 | Belluno Hunters’ Camp Trail | national | trail | 3 | 29.55 | (-250.4, 712.2) → (-270, 690) |
+| TR-LM-03 | Loon Point Camp Trail | national | trail | 3 | 42.94 | (700.2, -161.9) → (720, -200) |
+| TR-LM-04 | Coyote Sea Arch Trail | national | trail | 3 | 45.54 | (-1762, -235) → (-1805, -250) |
+| TR-LM-05 | Summit Saddle Shrine Trail | national | trail | 3 | 50.00 | (0, 560) → (30, 600) |
+| TR-LM-06 | Orchard Packing Shed Trail | national | trail | 3 | 70.00 | (620, -970) → (620, -900) |
+| TR-LM-07 | Mirage Drive-In Trail | national | trail | 3 | 90.74 | (-1399.2, 255.7) → (-1320, 300) |
+| TR-LM-08 | Sweetwater Sugar Mill Trail | national | trail | 3 | 92.40 | (1219.9, -499.6) → (1150, -560) |
+| TR-LM-09 | Stillwater Campground Trail | national | trail | 3 | 100.63 | (-677.1, -402.0) → (-700, -500) |
+| TR-LM-10 | Wreck of the Marigold Trail | national | trail | 3 | 170.19 | (1730, -552) → (1890, -610) |
+| TR-LM-11 | Old Lutetia Aqueduct Trail | national | trail | 3 | 172.58 | (446.2, 1160.8) → (480, 1330) |
+| TR-LM-12 | Navarro Homestead Trail | national | trail | 3 | 183.85 | (-1480, 400) → (-1650, 330) |
+| TR-LM-13 | Northwatch Beacon Trail | national | trail | 3 | 192.35 | (480, 1330) → (650, 1420) |
+| TR-LM-14 | Paradiso Relay Station Trail | national | trail | 3 | 210.95 | (1030, 220) → (850, 330) |
+| TR-LM-15 | Dry Wash Camp Trail | national | trail | 3 | 347.34 | (-778.9, -378.3) → (-700, -40) |
+| TR-LM-16 | Black Basalt Quarry Trail | national | trail | 3 | 381.84 | (-700, -40) → (-430, 230) |
 
 **Bridge/crossing reservations.** Each centerline-waterway intersection must have a physically traversable authorized deck or culvert as appropriate. No ford assumed.
 
@@ -7016,6 +7035,7 @@ Paradise City: long coast-parallel Pelican Promenade, Ocean Avenue, Sundown Boul
 | BR-16 | Great Lake Loop | Cascade River | 249.306 | -100.889 | bridge reservation |
 | BR-17 | Great Lake Loop | Emerald River | 549.909 | -426.372 | bridge reservation |
 | BR-18 | Montclair Trail | Cascade River | 250.415 | -98.015 | bridge reservation |
+| BR-19 | Service Walk (MIL-W3) | Avista Creek | -750.000 | 345.000 | bridge reservation |
 
 <a id="sec-8-4"></a>
 ### 8.4. Environmental detail, landscape, architectural identity
@@ -7230,7 +7250,7 @@ All four counties retain separate city police and county sheriff police, jail, h
 | FAC-001 | Tropica / Civic Key | Paradise City Police Department / 100 Palm Court Avenue, Paradise City, Tropica | (277, -1242) | 28×24 / 2 / 0 | Lobby; duty; evidence; staff; administration |
 | FAC-002 | Tropica / Civic Key | Tropica County Sheriff's Office / 105 Peacock Lane, Paradise City, Tropica | (331, -1292) | 24×20 / 2 / 0 | Public desk; duty; records; equipment |
 | FAC-003 | Tropica / Civic Key | Tropica Detention Center / 110 Peacock Lane, Paradise City, Tropica | (361, -1246) | 30×24 / 2 / 0 | Intake; cells; common space; kitchen; laundry; cleaning; reclaim |
-| FAC-004 | Tropica / Civic Key | Tropica Medical Center / 106 Peacock Lane, Paradise City, Tropica | (329, -1246) | 34×28 / 2 / 0 | Reception; treatment; recovery; supplies; EMT duty |
+| FAC-004 | Tropica / Civic Key | Tropica Medical Center / 106 Peacock Lane, Paradise City, Tropica | (327, -1246) | 34×28 / 2 / 0 | Reception; treatment; recovery; supplies; EMT duty |
 | FAC-005 | Tropica / Civic Key | First & Foremost — Tropica Branch / 109 Peacock Lane, Paradise City, Tropica | (359, -1290) | 20×18 / 1 / 0 | Public teller hall; staff office |
 | FAC-006 | Tropica / Civic Key | Paradise City Post Office / 109 Bishop Terrace, Paradise City, Tropica | (389, -1218) | 16×12 / 1 / 0 | Public payment counter; staff workstation |
 | FAC-007 | Tropica / Coral Mile | Needy's — Paradise City / 108 Pelican Promenade, Paradise City, Tropica | (-110, -1510) | 14×12 / 1 / 0 | Sales floor; checkout; stock |
@@ -7244,7 +7264,7 @@ All four counties retain separate city police and county sheriff police, jail, h
 | FAC-015 | Tropica / Coral Mile | Coral Mile Apartments / 117 Ocean Avenue, Paradise City, Tropica | (-86, -1494) | 24×20 / 3 / 12 | 12 units; shared stair; entry; private storage |
 | FAC-016 | Tropica / Coral Mile | Coral Mile Court Apartments / 118 Ocean Avenue, Paradise City, Tropica | (-74, -1444) | 24×20 / 3 / 12 | 12 units; shared stair; entry; private storage |
 | FAC-017 | Tropica / Tideworks | Tideworks Apartments / 127 Ocean Avenue, Paradise City, Tropica | (489, -1496) | 24×20 / 3 / 12 | 12 units; shared stair; entry; private storage |
-| FAC-018 | Tropica / Civic Key | Civic Key Apartments / 112 Peacock Lane, Paradise City, Tropica | (389, -1246) | 24×20 / 3 / 12 | 12 units; shared stair; entry; private storage |
+| FAC-018 | Tropica / Civic Key | Civic Key Apartments / 112 Peacock Lane, Paradise City, Tropica | (391, -1246) | 24×20 / 3 / 12 | 12 units; shared stair; entry; private storage |
 | FAC-019 | Tropica / Civic Key | Civic Key Court Apartments / 106 Bishop Terrace, Paradise City, Tropica | (331, -1180) | 24×20 / 3 / 12 | 12 units; shared stair; entry; private storage |
 | FAC-020 | Palmera / Ivy Square | Ventura Police Department / 122 Main Street, Ventura, Palmera | (1435, -31) | 28×24 / 2 / 0 | Lobby; duty; evidence; staff; administration |
 | FAC-021 | Palmera / Ivy Square | Palmera County Sheriff's Office / 129 Main Street, Ventura, Palmera | (1595, -75) | 24×20 / 2 / 0 | Public desk; duty; records; equipment |
@@ -7285,9 +7305,9 @@ All four counties retain separate city police and county sheriff police, jail, h
 | FAC-056 | Avista / Cabrera Square | Avista County Detention Center / 108 Calder Avenue, Suerte, Avista | (-1321, -397) | 30×24 / 2 / 0 | Intake; cells; common space; kitchen; laundry; cleaning; reclaim |
 | FAC-057 | Avista / Cabrera Square | Avista Regional Medical Center / 101 Fourth Street, Suerte, Avista | (-1323, -349) | 34×28 / 2 / 0 | Reception; treatment; recovery; supplies; EMT duty |
 | FAC-058 | Avista / Cabrera Square | First & Foremost — Suerte Branch / 101 Fifth Street, Suerte, Avista | (-1257, -397) | 20×18 / 1 / 0 | Public teller hall; staff office |
-| FAC-059 | Avista / Cabrera Square | Suerte Post Office / 104 Fifth Street, Suerte, Avista | (-1291, -331) | 16×12 / 1 / 0 | Public payment counter; staff workstation |
+| FAC-059 | Avista / Cabrera Square | Suerte Post Office / 104 Fifth Street, Suerte, Avista | (-1289, -331) | 16×12 / 1 / 0 | Public payment counter; staff workstation |
 | FAC-060 | Avista / Old Suerte | Needy's — Suerte / 112 Montoya Street, Suerte, Avista | (-1529, -195) | 14×12 / 1 / 0 | Sales floor; checkout; stock |
-| FAC-061 | Avista / Old Suerte | Bread & Butter — Suerte / 100 Maravilla Avenue, Suerte, Avista | (-1461, -287) | 24×20 / 1 / 0 | Sales; checkout; stock; management |
+| FAC-061 | Avista / Old Suerte | Bread & Butter — Suerte / 100 Maravilla Avenue, Suerte, Avista | (-1457, -287) | 24×20 / 1 / 0 | Sales; checkout; stock; management |
 | FAC-062 | Avista / Old Suerte | Cabrera's Café / 102 Cabrera Avenue, Suerte, Avista | (-1457, -223) | 20×16 / 1 / 0 | Ordering; kitchen; seating; stock |
 | FAC-063 | Avista / Old Suerte | Ramirez Barber Shop / 105 Carmona Avenue, Suerte, Avista | (-1475, -195) | 12×10 / 1 / 0 | Reception; service; supplies |
 | FAC-064 | Avista / Old Suerte | Del Sol Clothiers / 100 Cabrera Avenue, Suerte, Avista | (-1567, -223) | 16×12 / 1 / 0 | Retail; fitting; stock |
@@ -7500,7 +7520,7 @@ Both campuses are fictional playable institutional sites in Avista County. Their
 | MIL-07 | Supply Depot | (-1010, 360) | 76×46 / 1 | 0 | Actual supply manifests and funded delivery tasks |
 | MIL-08 | Medical and Welfare Center | (-910, 360) | 56×36 / 1 | 0 | Routine welfare and authorized medical care |
 | MIL-09 | Facilities Workshop | (-820, 360) | 62×38 / 1 | 0 | Facilities maintenance and grounds work |
-| MIL-10 | Community Emergency Training Center | (-730, 360) | 70×40 / 1 | 0 | Public assistance training and funded incident response exercises |
+| MIL-10 | Community Emergency Training Center | (-720, 490) | 70×40 / 1 | 0 | Public assistance training and funded incident response exercises |
 | PR-01 | Reception and Administration | (-1080, 55) | 92×44 / 1 | 0 | Intake, custody commit, public reception, discharge and reclaim |
 | PR-02 | Resident Housing A | (-1080, -65) | 88×86 / 1 | 24 | 24 assigned sleeping spaces, dayroom, rest and routine |
 | PR-03 | Resident Housing B | (-960, -65) | 88×86 / 1 | 24 | 24 assigned sleeping spaces, dayroom and routine |
@@ -7604,12 +7624,20 @@ All eleven GDD activities map to an identified venue or access anchor. Golf is a
 
 The companion register is the exact planning manifest and must implement the coordinates, identities, approaches and reservations in this section. Bind canonical display names to stable city, district, route, site, property, unit, campus and facility identifiers. FAC-020 is in Ivy Square with its Main Street footprint and entrance. Verify all protected facilities, Octavia routes, geometry, addresses, and public approach links. Commission on DevMap: verify the coordinate adapter, heightfield, water, voxel collision, physical entrances, stable identity and streaming; import Paradiso only after applicable checks pass. Instance and scenario records carry revision and canonical ownership rather than mapping by display name. Do not manually infer geometry from rendered images. Use audited ProjectRPG/Astratto placement/import interfaces or compatible adapters.
 
-**Gates.** SmartObject commissioning QA: pass SO-Q01–SO-Q10 in §4.20.11 on DevMap before importing Paradiso; author actual fixture/anchor manifests, state/permission bindings, animation/contact markers, clearances and occupancy for each facility. Protected-brand QA: verify FAC-095–105 reservations and entry links, all 105 facility records and 175 urban addresses, RERUN-01/02 concession fixtures/egress and starter availability, operator and security bindings, minimum viable staffing and funded demand, all four county civic-service sets, and all 70 transferable titles. Compute sampled land-use and open-space quantities from the commissioned geometry; reference estimates require final sampling. Verify no facility duplicates or added residents; test each protected service and seven/28-day economy continuity. Ventura civic-site QA: confirm FAC-020 lies wholly in Ivy Square, its west edge is 13 m east of the Downtown Ventura boundary, its Main Street approach is continuous from downtown, and its footprint, front door and crossing are clear of other shells and road corridors. Validate current names and addresses in street signage, UI, maps, property catalogs, floor-plan labels, search and NPC routing; preserve identities, prices, capacities and populations. Use Suerte Strip as a search and wayfinding alias while retaining Suerte Boulevard for formal addressing. These checks are required before acceptance. Design QA: 10,000,000 m² vector coastline, four county polygons partition island, all 175 urban addresses unique, all 70 ownable IDs/empty zone plans retained, no mapped surface shell overlaps or shell-road/water corridor overlaps, 131 public routes linked geometrically to Route 1, all 175 shell entries direct geometric links, 18 campus buildings within campus and no overlapping mapped campus shells/paths, 18 campus entry links, 9+9 golf hole reservations. Gameplay QA is separate: 1m terrain mesh and roads, bridge/culvert grades, physical entrances/stairs, public facility doors/room clearances, simulation capacities, drainage, housing/tenant manifests, underground portals, security and other authored object interactions, operation and funding, NPC route execution, staffing and all applicable acceptance tests. A geometrically connected line does not prove a walkable path; a functional zone does not establish built furniture or engine behavior. Record engine verification results before release. Keep engineering issues explicit; final geometry changes require a versioned map revision, not a silent mutation.
+**Gates.** SmartObject commissioning QA: pass SO-Q01–SO-Q10 in §4.20.11 on DevMap before importing Paradiso; author actual fixture/anchor manifests, state/permission bindings, animation/contact markers, clearances and occupancy for each facility. Protected-brand QA: verify FAC-095–105 reservations and entry links, all 105 facility records and 175 urban addresses, RERUN-01/02 concession fixtures/egress and starter availability, operator and security bindings, minimum viable staffing and funded demand, all four county civic-service sets, and all 70 transferable titles. Compute sampled land-use and open-space quantities from the commissioned geometry; reference estimates require final sampling. Verify no facility duplicates or added residents; test each protected service and seven/28-day economy continuity. Ventura civic-site QA: confirm FAC-020 lies wholly in Ivy Square, its west edge is 13 m east of the Downtown Ventura boundary, its Main Street approach is continuous from downtown, and its footprint, front door and crossing are clear of other shells and road corridors. Validate current names and addresses in street signage, UI, maps, property catalogs, floor-plan labels, search and NPC routing; preserve identities, prices, capacities and populations. Use Suerte Strip as a search and wayfinding alias while retaining Suerte Boulevard for formal addressing. These checks are required before acceptance. Design QA: 10,000,000 m² vector coastline, four county polygons partition island, all 175 title and facility addresses plus 32 compound addresses unique, all 70 ownable IDs/empty zone plans retained, no mapped surface shell overlaps or shell-road/water corridor overlaps, 147 public routes linked geometrically to Route 1, all 175 shell entries direct geometric links, 18 campus buildings within campus and no overlapping mapped campus shells/paths, 18 campus entry links, 9+9 golf hole reservations. Gameplay QA is separate: 1m terrain mesh and roads, bridge/culvert grades, physical entrances/stairs, public facility doors/room clearances, simulation capacities, drainage, housing/tenant manifests, underground portals, security and other authored object interactions, operation and funding, NPC route execution, staffing and all applicable acceptance tests. A geometrically connected line does not prove a walkable path; a functional zone does not establish built furniture or engine behavior. Record engine verification results before release. Keep engineering issues explicit; final geometry changes require a versioned map revision, not a silent mutation.
 
 <a id="sec-8-10"></a>
 ### 8.10. Compound site allocation and map requirements
 
-Final Paradiso includes 32 authored Compound-type locations as a release requirement (one to three per district), with the following stable site reservation IDs. These are planning/site IDs, not new real-estate titles, coordinates, resident slots or fabricated facility entries. Existing mapped shell may qualify only after versioned manifest binding/approval, lawful access, two physical entrance routes, room capacity, service and housing continuity. The companion must supply exact building/property ID, subtype, two distinct portal and approach records, floor/zone/anchor/clearance manifests, navigation, marker linkage and dependent geometry/land-use/entry changes. Until that engineering authoring is performed, these are reserved design slots, not claims that existing geometry already satisfies the two-entrance requirement. Existing 70 transferable titles, 105 protected facility records, 175 urban addresses, housing capacity and the authored geometry govern commissioning. Do not convert protected public buildings, remove essential commercial services, evict occupants, duplicate sites or silently alter coordinates. If the existing registry cannot satisfy the reservation count, map-team versioned additional nonprotected shell reservations with full geometry/addresses and impact validation are required; do not force occupied housing conversion or invent a coordinate. Select eligible existing properties first, without promising their ownership or availability. Keep ordinary commercial services where their lawful requirements coexist.
+Final Paradiso includes 32 authored Compound locations (one to three per district). Each is a **new, dedicated, nonprotected shell** with its own site ID, name, footprint, address and two physical entrances. They take no existing title, facility, home or commercial service. They are not purchasable titles and add no residents, homes, stock, cash or staff. Guest rooms and park homes are guest-stay capacity for compatible activities only and do not count toward residential unit totals.
+
+**Every site suits every Organization.** Each of the 32 supports at least one signature activity for all four. Where the primary subtype alone would not, the site includes a small office zone (listed with it below) that carries the office activity set; it needs its own validated anchors under §4.9.9.1.
+
+**Neutral by design.** A compound’s name, signage and architecture describe the property and never an Organization. Any of the four Organizations may operate any site whose subtype supports the chosen activity; operators add only subtle, removable palette cues (§4.9.9.6). A site may also be vacant or run lawfully. “Compatible signature activities” lists what the building supports, subject to §4.9.9; it assigns no operator. An asterisk marks an activity that needs a warehouse conversion (KFN-03) or equipped food service (KFN-05).
+
+**Size bands** follow §4.9.9.3 staffing targets and are ceilings for planning, not spawn quotas: 7 small, 15 medium, 6 large and 4 strongholds (one per county). All 32 are never expected to be fully staffed at once.
+
+**Open-yard variants.** Triggerfish RV Park (lodging), La Caimán Motel (lodging) and Yucca Salvage Yard (workshop) are walled outdoor-led layouts. Park homes and containers are fixed architecture, never vehicles.
 
 | County / district | Reservation IDs | Count | Preferred compatible authoring focus |
 |---|---|---:|---|
@@ -7631,7 +7659,126 @@ Final Paradiso includes 32 authored Compound-type locations as a release require
 | Avista / Southgate | CMP-AVI-CF-01 through 02 | 2 | Warehouse/depot |
 | **Total** | **32 unique reserved site IDs in 16 districts** | **32** | Physical allocation, not active operation count |
 
-Candidate examples, not binding approvals: OP-020 Brickworks Warehouse, OP-021 Plankton Mercantile, OP-037 Pier Nine Dispatch and OP-070 Calder Storage Annex may suit relevant warehouse/depot activity if the current property, required existing title-transfer fixture, clearance and both entrance/approach routes are preserved and validated. Existing HQ anchors may qualify if independently validated; do not duplicate HQ or assign a historical property to a faction automatically. Author site occupancy initial scenario from real starting assets and available residents, or leave vacant; mark district/site reservations in content inspector only, not an omniscient player map. Validate §7.2.12 CMP-Q01 and all §8.9 geometry/continuity tests against the companion, including shell/entry/path indexes and sample land-use calculations. Complete the companion manifests and Astratto import validation before release.
+#### Compound register
+
+| Site ID | Name | County / district | Subtype | Size (staff) | Shell SW E,N | W×D m / floors |
+|---|---|---|---|---|---|---|
+| CMP-TRO-CM-01 | **Humpback Hotel** | Tropica / Coral Mile | Residence / estate / lodging | Large (7–10) | (-345, -1510) | 30×22 / 3 |
+| CMP-TRO-CM-02 | **The Electric Manta** | Tropica / Coral Mile | Nightclub | Medium (4–7) | (93, -1495) | 26×20 / 2 |
+| CMP-TRO-CM-03 | **Kingfisher Charters** | Tropica / Coral Mile | Office | Small (2–4) | (-528, -1507) | 16×12 / 2 |
+| CMP-TRO-PH-01 | **Triggerfish RV Park** | Tropica / Palmhaven | Residence / estate / lodging | Large (7–10) | (-607, -1098) | 48×36 / 1 |
+| CMP-TRO-PH-02 | **Hermit Crab Social Club** | Tropica / Palmhaven | Bar / social clubhouse | Small (2–4) | (-109, -1098) | 18×14 / 1 |
+| CMP-TRO-CK-01 | **Lanai Title & Escrow** | Tropica / Civic Key | Office | Small (2–4) | (545, -1098) | 18×14 / 2 |
+| CMP-TRO-TW-01 | **Harbor Boatworks** | Tropica / Tideworks | Workshop | Stronghold (10–14) | (699, -1506) | 40×30 / 2 |
+| CMP-TRO-TW-02 | **Dalmer Fishing Warehouse** | Tropica / Tideworks | Warehouse / depot | Large (7–10) | (636, -1374) | 36×26 / 1 |
+| CMP-TRO-TW-03 | **Ocean Beach Lab** | Tropica / Tideworks | Workshop | Medium (4–7) | (837, -1455) | 24×20 / 2 |
+| CMP-PAL-DV-01 | **Velvet Hour Ballroom** | Palmera / Downtown Ventura | Nightclub | Medium (4–7) | (1317, -101) | 26×20 / 2 |
+| CMP-PAL-DV-02 | **Needle & Groove Records** | Palmera / Downtown Ventura | Retail premises | Small (2–4) | (1077, 37) | 16×12 / 2 |
+| CMP-PAL-WC-01 | **Porchlight Fellowship Hall** | Palmera / Woodcrest | Bar / social clubhouse | Medium (4–7) | (1488, 191) | 24×20 / 2 |
+| CMP-PAL-WC-02 | **Whitcomb Boarding House** | Palmera / Woodcrest | Residence / estate / lodging | Medium (4–7) | (1590, 404) | 22×18 / 3 |
+| CMP-PAL-IS-01 | **The Ledbetter Building** | Palmera / Ivy Square | Office | Medium (4–7) | (1589, -101) | 24×18 / 3 |
+| CMP-PAL-FW-01 | **April Warehouse** | Palmera / First Ward | Warehouse / depot | Stronghold (10–14) | (1578, -405) | 44×30 / 2 |
+| CMP-PAL-FW-02 | **Hampton Bay Warehouse** | Palmera / First Ward | Warehouse / depot | Medium (4–7) | (1677, -510) | 28×22 / 1 |
+| CMP-PAL-FW-03 | **Ironclad Bottling Co.** | Palmera / First Ward | Workshop | Large (7–10) | (1314, -399) | 32×24 / 2 |
+| CMP-PUE-PA-01 | **Osteria del Gallo** | Lutetia / Plankton | Restaurant premises | Small (2–4) | (-889, 1192) | 18×14 / 2 |
+| CMP-PUE-PA-02 | **Serafina Antiques** | Lutetia / Plankton | Retail premises | Medium (4–7) | (-592, 1330) | 24×18 / 2 |
+| CMP-PUE-OS-01 | **Palazzo Ferrante** | Lutetia / Aventine | Residence / estate / lodging | Stronghold (10–14) | (-898, 1065) | 36×28 / 2 |
+| CMP-PUE-OS-02 | **Il Frantoio** | Lutetia / Aventine | Bar / social clubhouse | Small (2–4) | (-589, 1065) | 18×14 / 1 |
+| CMP-PUE-FH-01 | **Aquila Chambers** | Lutetia / Cortes | Office | Medium (4–7) | (-193, 1411) | 24×18 / 3 |
+| CMP-PUE-KS-01 | **Fornace Glassworks** | Lutetia / San Lorenzo | Workshop | Medium (4–7) | (-214, 1077) | 26×20 / 1 |
+| CMP-PUE-KS-02 | **Brambilla Provisions** | Lutetia / San Lorenzo | Warehouse / depot | Medium (4–7) | (-13, 1113) | 26×22 / 2 |
+| CMP-AVI-MR-01 | **La Caimán Motel** | Avista / Old Suerte | Residence / estate / lodging | Medium (4–7) | (-1717, -363) | 34×24 / 2 |
+| CMP-AVI-MR-02 | **El Espejismo** | Avista / Old Suerte | Nightclub | Large (7–10) | (-1636, -141) | 30×24 / 2 |
+| CMP-AVI-MR-03 | **La Herradura Steakhouse** | Avista / Old Suerte | Restaurant premises | Medium (4–7) | (-1711, -69) | 24×18 / 1 |
+| CMP-AVI-MG-01 | **Avista Bowling** | Avista / Las Palmas | Recreation premises | Medium (4–7) | (-1255, -130) | 32×22 / 1 |
+| CMP-AVI-MG-02 | **Hacienda Salazar** | Avista / Las Palmas | Residence / estate / lodging | Large (7–10) | (-1381, -73) | 36×28 / 2 |
+| CMP-AVI-MC-01 | **Quintana & Reyes Accounting** | Avista / Cabrera Square | Office | Small (2–4) | (-1249, -372) | 18×14 / 2 |
+| CMP-AVI-CF-01 | **Sangre Shipping Facility** | Avista / Southgate | Warehouse / depot | Stronghold (10–14) | (-1723, -586) | 48×32 / 2 |
+| CMP-AVI-CF-02 | **Yucca Salvage Yard** | Avista / Southgate | Workshop | Medium (4–7) | (-1309, -634) | 34×26 / 1 |
+
+#### Identity, entrances and compatible activities
+
+**Tropica / Coral Mile** — Waterfront glamour: Deco hotels, neon, charter trade.
+
+- **Humpback Hotel** (CMP-TRO-CM-01), 150 Plumeria Street, Paradise City, Tropica. Faded-turquoise Deco hotel with a whale-tail marquee; lobby bar, eight guest rooms, roof sun deck. Office zone: manager’s office and safe behind the lobby bar. Entrance A, arcaded lobby: (-315, -1499) → PC-Cross 3 at (-299.9, -1502.4). Entrance B, laundry court and back stair to the roof deck: (-330, -1510) → PC-Ocean Drive at (-329.7, -1526.3). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-06, YAK-03, YAK-04, YAK-06, LDM-04, KFN-01, KFN-02, KFN-06.
+- **The Electric Manta** (CMP-TRO-CM-02), 150 Frangipani Avenue, Paradise City, Tropica. Low black-glass club under a wing-shaped canopy; sunken dance floor, mezzanine office. Office zone: mezzanine office. Entrance A, velvet-rope front: (119, -1485) → PC-Cross 6 at (128.5, -1487.1). Entrance B, keg door and mezzanine stair: (106, -1475) → PC-Coral Avenue at (106.4, -1454.9). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-06, YAK-03, YAK-04, LDM-02, LDM-04, KFN-01, KFN-02, KFN-06.
+- **Kingfisher Charters** (CMP-TRO-CM-03), 150 Pelican Promenade, Paradise City, Tropica. Weathered fishing-charter booking office with trophy wall, map room and upstairs safe room. Entrance A, booking counter: (-520, -1507) → PC-Ocean Drive at (-519.6, -1529.3). Entrance B, tackle porch and outside stair: (-520, -1495) → PC-Coral Avenue at (-520.5, -1463.3). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-06, YAK-03, YAK-04, LDM-04, KFN-01, KFN-02, KFN-06.
+
+**Tropica / Palmhaven** — Verandas and gardens: hideouts that pass for neighbors.
+
+- **Triggerfish RV Park** (CMP-TRO-PH-01), 150 Banyan Street, Paradise City, Tropica. Walled court of ten permanently parked park homes, a manager’s trailer, fire pit and striped common awning. Office zone: park manager’s office trailer. Entrance A, office-trailer gate: (-559, -1080) → PC-Cross 1 at (-550, -1080). Entrance B, gap in the rear fence through the shower block: (-583, -1062) → PC-Mango Street at (-583, -1050). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-06, YAK-03, YAK-04, YAK-06, LDM-04, KFN-01, KFN-02, KFN-06.
+- **Hermit Crab Social Club** (CMP-TRO-PH-02), 150 Conch Street, Paradise City, Tropica. Shell-pink neighborhood clubhouse with a domino porch and a working kitchen. Office zone: back office behind the kitchen. Entrance A, front porch: (-100, -1098) → PC-Conch Street at (-100, -1122). Entrance B, kitchen garden door: (-109, -1091) → PC-Cross 4 at (-137.5, -1091.0). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-05, IMF-06, YAK-03, YAK-04, LDM-03, LDM-04, KFN-01, KFN-02, KFN-04, KFN-06.
+
+**Tropica / Civic Key** — Quiet paper trail beside the courts.
+
+- **Lanai Title & Escrow** (CMP-TRO-CK-01), 150 Trade Wind Avenue, Paradise City, Tropica. Tidy two-story title office near the courts: records room, vault closet, shaded second-floor veranda. Entrance A, reception veranda: (563, -1091) → PC-Cross 9 at (575, -1091). Entrance B, records loading door: (554, -1098) → PC-Harbor Road at (575, -1098). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-06, YAK-03, YAK-04, LDM-04, KFN-01, KFN-02, KFN-06.
+
+**Tropica / Tideworks** — Salt, rust and cargo: the working shore.
+
+- **Harbor Boatworks** (CMP-TRO-TW-01), 150 Pearl Avenue, Paradise City, Tropica. Boat-repair hall with a hull cradled on blocks, sail loft, catwalk and crane beam. Office zone: yardmaster’s office. Entrance A, roll-up hull doors: (699, -1491) → PC-Pearl Avenue at (690, -1491). Entrance B, sail-loft stair from the yard: (719, -1476) → PC-Coral Avenue at (719, -1465). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-06, YAK-01, YAK-02, YAK-03, YAK-04, YAK-05, LDM-01, LDM-04, LDM-05, KFN-01, KFN-02, KFN-06.
+- **Dalmer Fishing Warehouse** (CMP-TRO-TW-02), 150 Sundown Boulevard, Paradise City, Tropica. Ice-house and net store with cold lockers, fish-crate maze and dispatcher’s perch. Entrance A, receiving dock: (654, -1374) → PC-Paradise Boulevard at (654.0, -1390.2). Entrance B, ice-chute side door: (672, -1361) → PC-Pearl Avenue at (690, -1361). Compatible signature activities: IMF-03, YAK-01, YAK-02, YAK-03, YAK-04, YAK-05, LDM-01, LDM-04, LDM-05, LDM-06, KFN-01, KFN-03*, KFN-05*.
+- **Ocean Beach Lab** (CMP-TRO-TW-03), 150 Ocean Avenue, Paradise City, Tropica. Closed marine research station: drained touch tanks, specimen freezer, rooftop weather mast. Office zone: director’s office. Entrance A, public aquarium foyer: (849, -1455) → PC-Coral Avenue at (849, -1465). Entrance B, seawater pump room: (861, -1445) → PC-Paradise Boardwalk at (870.1, -1478.0). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-06, YAK-01, YAK-02, YAK-03, YAK-04, YAK-05, LDM-01, LDM-04, LDM-05, KFN-01, KFN-02, KFN-06.
+
+**Palmera / Downtown Ventura** — Music and market streets.
+
+- **Velvet Hour Ballroom** (CMP-PAL-DV-01), 150 Canton Road, Ventura, Palmera. Old brick dance hall with a sprung floor, horseshoe balcony and band green room. Office zone: bookkeeper’s office off the balcony. Entrance A, marquee doors: (1330, -101) → VT-Foundry Road at (1330, -130). Entrance B, stage door and balcony stair: (1330, -81) → VT-Police Row at (1330, -40). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-06, YAK-03, YAK-04, LDM-02, LDM-04, KFN-01, KFN-02, KFN-06.
+- **Needle & Groove Records** (CMP-PAL-DV-02), 150 Jefferson Street, Ventura, Palmera. Crate-stacked record shop with listening booths and a basement-style studio loft. Entrance A, shop front: (1093, 43) → VT-Market Street at (1100, 43). Entrance B, alley studio door: (1085, 49) → VT-Ventura Boulevard at (1085, 60). Compatible signature activities: IMF-03, YAK-04, LDM-03, KFN-02.
+
+**Palmera / Woodcrest** — Porches, lodges and boarding rooms.
+
+- **Porchlight Fellowship Hall** (CMP-PAL-WC-01), 150 Mercer Avenue, Ventura, Palmera. Fraternal hall with a wraparound porch, supper kitchen and upstairs meeting room. Office zone: lodge secretary’s office. Entrance A, porch steps: (1512, 201) → VT-Canopy Avenue at (1534, 201). Entrance B, kitchen and exterior fire stair: (1500, 211) → VT-Magnolia Street at (1500, 250). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-05, IMF-06, YAK-03, YAK-04, LDM-03, LDM-04, KFN-01, KFN-02, KFN-04, KFN-06.
+- **Whitcomb Boarding House** (CMP-PAL-WC-02), 150 Montego Road, Ventura, Palmera. Creaking three-story porch house: parlor, seven let rooms, widow’s walk. Office zone: landlady’s study. Entrance A, front porch: (1612, 413) → VT-Riverside Drive at (1646, 413). Entrance B, rear sleeping porch: (1601, 404) → VT-Hickory Street at (1601, 360). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-06, YAK-03, YAK-04, YAK-06, LDM-04, KFN-01, KFN-02, KFN-06.
+
+**Palmera / Ivy Square** — Brick respectability.
+
+- **The Ledbetter Building** (CMP-PAL-IS-01), 152 Canton Road, Ventura, Palmera. Red-brick professional block with a frosted-glass corridor, law library and walk-in vault. Entrance A, lobby on the civic side: (1601, -101) → VT-Foundry Road at (1601, -130). Entrance B, service stair to the file floor: (1613, -92) → VT-Riverside Drive at (1646, -92). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-06, YAK-03, YAK-04, LDM-04, KFN-01, KFN-02, KFN-06.
+
+**Palmera / First Ward** — Rail-era industry and freight.
+
+- **April Warehouse** (CMP-PAL-FW-01), 152 Montego Road, Ventura, Palmera. Vast rail-era brick store with a sawtooth roof, freight mezzanine and foreman’s glass office. Entrance A, double freight doors: (1622, -390) → VT-Riverside Drive at (1646, -390). Entrance B, old rail-siding platform: (1600, -405) → VT-Cooper Street at (1600, -440). Compatible signature activities: IMF-03, YAK-01, YAK-02, YAK-03, YAK-04, YAK-05, LDM-01, LDM-04, LDM-05, LDM-06, KFN-01, KFN-03*, KFN-05*.
+- **Hampton Bay Warehouse** (CMP-PAL-FW-02), 150 Hawthorne Avenue, Ventura, Palmera. Importer’s bonded floor of caged bays and pallet lanes under faded nautical signage. Entrance A, truck-era dock, now walk-up: (1705, -499) → VT-Hawthorne Avenue at (1730, -499). Entrance B, customs-office door: (1677, -499) → VT-Riverside Drive at (1646, -499). Compatible signature activities: IMF-03, YAK-01, YAK-02, YAK-03, YAK-04, YAK-05, LDM-01, LDM-04, LDM-05, LDM-06, KFN-01, KFN-03*, KFN-05*.
+- **Ironclad Bottling Co.** (CMP-PAL-FW-03), 150 Cooper Street, Ventura, Palmera. Shuttered soda works with a dead conveyor line, syrup room and roof tanks. Office zone: front sales office. Entrance A, tasting-counter front: (1330, -399) → VT-Cooper Street at (1330, -440). Entrance B, loading yard and tank ladder: (1330, -375) → VT-Linden Street at (1330, -330). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-06, YAK-01, YAK-02, YAK-03, YAK-04, YAK-05, LDM-01, LDM-04, LDM-05, KFN-01, KFN-02, KFN-06.
+
+**Lutetia / Plankton** — Old merchant families, arcades and back rooms.
+
+- **Osteria del Gallo** (CMP-PUE-PA-01), 150 Valence Street, Octavia, Lutetia. Family trattoria with rooster tilework, wine cellar room and private upstairs dining. Office zone: upstairs family office. Entrance A, street terrace: (-880, 1206) → RS-Republic Street at (-880, 1217). Entrance B, kitchen courtyard: (-889, 1199) → RS-Lucca Street at (-920, 1199). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-05, IMF-06, YAK-03, YAK-04, LDM-04, LDM-05, KFN-01, KFN-02, KFN-05, KFN-06.
+- **Serafina Antiques** (CMP-PUE-PA-02), 150 Corsica Street, Octavia, Lutetia. Arcaded antiques gallery: statue-crowded showroom, appraisal desk, skylit upper gallery. Entrance A, arcade windows: (-592, 1339) → RS-Historic 0.36 at (-600, 1339). Entrance B, crating-room door: (-580, 1348) → RS-North link at (-580, 1368). Compatible signature activities: IMF-03, YAK-04, LDM-03, KFN-02.
+
+**Lutetia / Aventine** — Walled gardens and villas.
+
+- **Palazzo Ferrante** (CMP-PUE-OS-01), 150 Belvedere Drive, Octavia, Lutetia. Walled terraced villa with fountain court, loggia, library and a belvedere roof. Office zone: library study. Entrance A, iron garden gate: (-880, 1065) → RS-Terrace Drive at (-880, 1057). Entrance B, lemon-terrace service door: (-880, 1093) → RS-South link at (-880, 1105). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-06, YAK-03, YAK-04, YAK-06, LDM-04, KFN-01, KFN-02, KFN-06.
+- **Il Frantoio** (CMP-PUE-OS-02), 152 Belvedere Drive, Octavia, Lutetia. Stone press house turned card-and-espresso club, millstone still in the floor. Office zone: cellar office. Entrance A, vine pergola: (-580, 1065) → RS-Terrace Drive at (-580, 1057). Entrance B, cellar-ramp door: (-589, 1072) → RS-Forum Avenue at (-605.8, 1088.8). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-06, YAK-03, YAK-04, LDM-03, LDM-04, KFN-01, KFN-02, KFN-04, KFN-06.
+
+**Lutetia / Cortes** — Formal chambers off the ceremonial axis.
+
+- **Aquila Chambers** (CMP-PUE-FH-01), 150 Modena Street, Octavia, Lutetia. Colonnaded private chambers with an eagle pediment, archive stacks and a skylit boardroom. Entrance A, colonnade: (-169, 1420) → RS-Modena Street at (-150, 1420). Entrance B, archive court: (-181, 1429) → RS-Ravenna Street at (-181, 1460). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-06, YAK-03, YAK-04, LDM-04, KFN-01, KFN-02, KFN-06.
+
+**Lutetia / San Lorenzo** — Craft workshops and provision stores.
+
+- **Fornace Glassworks** (CMP-PUE-KS-01), 150 Siena Road, Octavia, Lutetia. Glass studio with a cold furnace dome, mold racks and a brick chimney visible district-wide. Office zone: order office. Entrance A, showroom door: (-201, 1097) → RS-South link at (-201, 1105). Entrance B, furnace yard: (-201, 1077) → RS-Terrace Drive at (-201, 1057). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-06, YAK-01, YAK-02, YAK-03, YAK-04, YAK-05, LDM-01, LDM-04, LDM-05, KFN-01, KFN-02, KFN-06.
+- **Brambilla Provisions** (CMP-PUE-KS-02), 152 Siena Road, Octavia, Lutetia. Insulated provisions store: meat-rail lanes, thick-doored lockers, rooftop compressor deck. Entrance A, dispatch hatch: (0, 1113) → RS-South link at (0, 1105). Entrance B, compressor stair: (0, 1135) → RS-Crown Boulevard at (0, 1157). Compatible signature activities: IMF-03, YAK-01, YAK-02, YAK-03, YAK-04, YAK-05, LDM-01, LDM-04, LDM-05, LDM-06, KFN-01, KFN-03*, KFN-05*.
+
+**Avista / Old Suerte** — Neon, motor courts and showmanship.
+
+- **La Caimán Motel** (CMP-AVI-MR-01), 150 Seventh Street, Suerte, Avista. Horseshoe motor court with a neon caiman, dry pool and eight doors off an open gallery. Office zone: night clerk’s back office. Entrance A, reception arch: (-1717, -351) → SU-Seventh Street at (-1740, -351). Entrance B, boiler-room passage behind the pool: (-1683, -351) → SU-Sixth Street at (-1650, -351). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-06, YAK-03, YAK-04, YAK-06, LDM-04, KFN-01, KFN-02, KFN-06.
+- **El Espejismo** (CMP-AVI-MR-02), 150 Sixth Street, Suerte, Avista. Mirror-clad desert nightclub with a fiber-optic ceiling, VIP glass box and show corridor. Office zone: talent office off the show corridor. Entrance A, neon portico: (-1636, -129) → SU-Sixth Street at (-1650, -129). Entrance B, performers’ entrance: (-1606, -129) → SU-Local 0.05 at (-1580, -129). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-06, YAK-03, YAK-04, LDM-02, LDM-04, KFN-01, KFN-02, KFN-06.
+- **La Herradura Steakhouse** (CMP-AVI-MR-03), 150 Saguaro Avenue, Suerte, Avista. Horseshoe-booth steakhouse with a cabaret riser, meat locker and owner’s back room. Office zone: owner’s back-room office. Entrance A, awning entrance: (-1699, -69) → SU-Saguaro Avenue at (-1699, -90). Entrance B, kitchen yard: (-1699, -51) → SU-Juniper Avenue at (-1699, -30). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-05, IMF-06, YAK-03, YAK-04, LDM-04, LDM-05, KFN-01, KFN-02, KFN-05, KFN-06.
+
+**Avista / Las Palmas** — Ranch heritage and mid-century leisure.
+
+- **Avista Bowling** (CMP-AVI-MG-01), 150 Fifth Street, Suerte, Avista. Mothballed neighborhood alley with six lanes, pinsetter crawlway and a sunken snack bar; separate from Suerte Bowl. Office zone: league secretary’s office above the shoe counter. Entrance A, shoe-counter doors: (-1255, -119) → SU-Local 0.83 at (-1268, -119). Entrance B, mechanic’s door behind the pinsetters: (-1239, -108) → SU-Saguaro Avenue at (-1239, -90). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-06, YAK-03, YAK-04, LDM-04, KFN-01, KFN-02, KFN-03, KFN-06.
+- **Hacienda Salazar** (CMP-AVI-MG-02), 150 Fourth Street, Suerte, Avista. Old ranch-family compound: thick stucco walls, central patio, bell arch and tack-room wing. Office zone: ranch estate office. Entrance A, carved zaguán gate: (-1345, -59) → SU-Local 0.66 at (-1336, -59). Entrance B, stable-wing postern: (-1363, -45) → SU-Juniper Avenue at (-1363, -30). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-06, YAK-03, YAK-04, YAK-06, LDM-04, KFN-01, KFN-02, KFN-06.
+
+**Avista / Cabrera Square** — Desert-modern discretion.
+
+- **Quintana & Reyes Accounting** (CMP-AVI-MC-01), 152 Fifth Street, Suerte, Avista. Desert-modern accountants’ block with breeze-block screens and a windowless records core. Entrance A, plaza door: (-1249, -365) → SU-Local 0.83 at (-1268, -365). Entrance B, screened rear court: (-1231, -365) → West Lake Trail at (-1200, -350). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-06, YAK-03, YAK-04, LDM-04, KFN-01, KFN-02, KFN-06.
+
+**Avista / Southgate** — Freight yards and scrap.
+
+- **Sangre Shipping Facility** (CMP-AVI-CF-01), 150 Ocotillo Avenue, Suerte, Avista. Red-oxide freight complex with container stacks, gantry walk and a dispatch tower. Entrance A, weigh-station gate: (-1699, -586) → SU-Ocotillo Avenue at (-1699, -600). Entrance B, container-yard breach lane: (-1723, -570) → SU-Seventh Street at (-1740, -570). Compatible signature activities: IMF-03, YAK-01, YAK-02, YAK-03, YAK-04, YAK-05, LDM-01, LDM-04, LDM-05, LDM-06, KFN-01, KFN-03*, KFN-05*.
+- **Yucca Salvage Yard** (CMP-AVI-CF-02), 154 Fifth Street, Suerte, Avista. Scrap yard of stacked appliances and signage around a tin-roof repair shed. Office zone: weigh-ticket office. Entrance A, chain-link gate: (-1275, -621) → SU-Local 0.83 at (-1268, -621). Entrance B, dog-run gap behind the shed: (-1292, -608) → SU-Ocotillo Avenue at (-1292, -600). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-06, YAK-01, YAK-02, YAK-03, YAK-04, YAK-05, LDM-01, LDM-04, LDM-05, KFN-01, KFN-02, KFN-06.
+
+**Commissioning.** The companion must still supply floor, zone, anchor, clearance and navigation manifests for each site, and record its title holder and lease terms before any operation can obtain lawful access; this revision sets no compound prices or rents. Validate §7.2.12 CMP-Q01 and all §8.9 geometry and continuity tests. Initial occupancy comes from real starting assets and available residents, or the site stays vacant. Site and district reservations appear only in the content inspector, never as an omniscient player map.
 
 
 <a id="sec-8-11"></a>
@@ -7718,7 +7865,7 @@ These identifiers describe scenario families and reservations. Bind actual geome
 | Suerte / Avista | Maintain the Suerte Strip nickname, named resort frontage, low-water planting, painted wayfinding, distinctive neon and 2007 road/service signage; connect quieter residential and logistics streets without duplicating highway segments. |
 | Rural and national | Preserve ridge habitat and trails, shoreline buffers, lake loop, all protected campuses, golf and mini-golf, calibrated bridges and culverts, and route-to-city wayfinding. Do not invent new water crossings or imply buildable land inside water/steep terrain. |
 
-**Map acceptance gates.** Produce the complete companion archive using the exact planar reservation coordinates and full source geometry. Validate all 131 route IDs (including interurban routes), all 70 OP and 105 FAC IDs and their address links, 32 compound reservations, 18 campus shells, 18 existing crossing reservations and 9+9 recreation holes; preserve initial 500 resident allocation and property prices. Check each shell footprint and parcel spacing, district containment, central plaza pedestrian connectivity, legal approach continuity, floor plan rotation, terrain clearance and unbroken vista to Government House at pedestrian eye level. Generate the terrain/geometry bundle and pass DevMap tests before final import. Save/load resolves physical anchors by ID. When a saved position cannot be resolved, use a safe authorized placement at the next load; retain ownership, money, tenancy, roster, records and contract state. Do not silently reinitialize saved worlds.
+**Map acceptance gates.** Produce the complete companion archive using the exact planar reservation coordinates and full source geometry. Validate all 147 route IDs (including interurban routes), all 70 OP and 105 FAC IDs and their address links, 32 compound reservations, 18 campus shells, 19 crossing reservations and 9+9 recreation holes; preserve initial 500 resident allocation and property prices. Check each shell footprint and parcel spacing, district containment, central plaza pedestrian connectivity, legal approach continuity, floor plan rotation, terrain clearance and unbroken vista to Government House at pedestrian eye level. Generate the terrain/geometry bundle and pass DevMap tests before final import. Save/load resolves physical anchors by ID. When a saved position cannot be resolved, use a safe authorized placement at the next load; retain ownership, money, tenancy, roster, records and contract state. Do not silently reinitialize saved worlds.
 
 | ID | Acceptance requirement |
 |---|---|
@@ -7732,3 +7879,81 @@ These identifiers describe scenario families and reservations. Bind actual geome
 | MAP31-08 | Companion manifests and DevMap tests pass before Paradiso import; verify 2007-compatible art, island legibility and safe save migration. |
 | MAP31-09 | Paradise City’s southern district boundaries coincide with the coastline; Paradise Boardwalk is walkable end to end, and beachfront lots are clear of the waterline after terrain import. |
 | MAP31-10 | All four city polygons match §8.2, district built coverage meets the §8.4 minimums, and no frontage fabric blocks a route, entrance, sightline or compound clearance. |
+| MAP32-01 | All 32 compound shells lie in their district, overlap no shell, road or water corridor, and have two navigable entrances on different faces. |
+| MAP32-02 | The 14 new district landmarks and 16 wilderness sites are reachable on foot, readable on approach and add no title, resident, stock or service. |
+| MAP32-03 | All 147 routes and 19 crossings pass connectivity and terrain tests; the six §8.15 corrections are verified in the companion. |
+| MAP32-04 | Each compound offers at least one anchor-validated signature activity for each of the four Organizations. |
+
+<a id="sec-8-13"></a>
+### 8.13. Town squares and district landmarks
+
+Every district needs one thing a player can name, see and give directions by. Octavia keeps Concordia Square as Cortes’s landmark and Plankton Square as Plankton’s (§8.12); the other fourteen districts gain one each below. These are public exterior design reservations, not facility or title IDs. Towers are not climbable. Squares host existing social, rest and election activity and add no vendor, service, job or event system.
+
+| Landmark ID | Name | District | SW (E,N) | W×D | Design and purpose |
+|---|---|---|---|---|---|
+| LMK-U01 | Ventura Town Square | Downtown Ventura | (1311, 1) | 40×36 | Clock tower, bandstand, market lawn and benches on Main Street; Palmera’s gathering place for festivals and election talk. Walk link from VT-Ventura Boulevard. |
+| LMK-U02 | Flamingo Circle | Coral Mile | (-111, -1426) | 32×28 | Tiled roundel with a flamingo fountain and dusk neon; the meeting point between resort fronts and the beach. Walk link from PC-Paradise Boulevard. |
+| LMK-U03 | Grandmother Banyan | Palmhaven | (-391, -1101) | 22×22 | One enormous banyan with a ring bench; a soft, memorable pin in the residential grid. Walk link from PC-Conch Street. |
+| LMK-U04 | Tide Clock Tower | Civic Key | (194, -1158) | 14×14 | Coral-stone clock tower with a painted tide dial, visible down the civic cross streets. Walk link from PC-Conch Street. |
+| LMK-U05 | Point Paradise Lighthouse | Tideworks | (873, -1446) | 14×14 | Striped lighthouse; the island’s southeastern bearing and the end view of Lighthouse Avenue. Walk link from PC-Coral Avenue. |
+| LMK-U06 | Storyteller’s Oak | Woodcrest | (1467, 290) | 24×22 | Broad oak, swing and porch-style benches for block cookouts. Walk link from VT-Magnolia Street. |
+| LMK-U07 | Ivy Arch | Ivy Square | (1484, -26) | 16×10 | Vine-covered brick memorial arch framing the walk into the civic campus. Walk link from VT-AL-03. |
+| LMK-U08 | First Ward Water Tower | First Ward | (1443, -306) | 14×14 | Riveted tank with hand-painted ward lettering; readable from Route 1. Walk link from VT-Charter Avenue. |
+| LMK-U09 | Aventine Campanile | Aventine | (-766, 1038) | 10×10 | Slender bell tower that pulls the eye uphill among the villas. Walk link from RS-Terrace Drive. |
+| LMK-U10 | San Lorenzo Washhouse | San Lorenzo | (-85, 1068) | 18×12 | Open arcaded public washhouse and fountain where the working quarter trades news. Walk link from RS-Terrace Drive. |
+| LMK-U11 | Lady Luck Sign | Old Suerte | (-1447, -21) | 12×8 | Towering neon welcome sign with a kneeling-height photo plinth at the north end of the Suerte Strip. Walk link from SU-Juniper Avenue. |
+| LMK-U12 | Navarro Windmill | Las Palmas | (-1324, -265) | 10×10 | Surviving ranch windmill and stock trough remembering the land before the subdivision. Walk link from SU-Local 0.66. |
+| LMK-U13 | Cabrera Fountain Court | Cabrera Square | (-1231, -393) | 20×16 | Low star-tile fountain and shade sails between the public-service buildings. Walk link from SU-Meridian Boulevard. |
+| LMK-U14 | Calder Gantry | Southgate | (-1546, -466) | 18×10 | Preserved freight gantry spanning a pedestrian yard; Southgate’s skyline signature. Walk link from SU-AL-07. |
+
+<a id="sec-8-14"></a>
+### 8.14. Wilderness landmarks, camps and abandoned sites
+
+Sixteen destinations give the countryside a reason to be walked. Each has a signed spur trail (route IDs TR-LM-01 to 16, listed in §8.3). Camps provide rest and social anchors only and are never safehouses or ownable beds. Ruins are exterior exploration spaces with authored safe footing; they contain no guaranteed loot, spawn, resident or mission state. Wrecks and water features add no swimming, boating or climbing systems. Hunting remains limited to the permitted Belluno Ridge contract.
+
+| Site ID | Name | Type | Centre (E,N) | Radius m | Spur | Design |
+|---|---|---|---|---|---|---|
+| LMK-R01 | Stillwater Campground | Camp | (-700, -500) | 18 | TR-LM-09 | Six tent pads, fire ring and a plank fishing bench west of the Great Lake. |
+| LMK-R02 | Loon Point Camp | Camp | (720, -200) | 16 | TR-LM-03 | Lean-tos and a canoe rack with no playable boats; morning-mist views east of the lake. |
+| LMK-R03 | Belluno Hunters’ Camp | Camp | (-270, 690) | 15 | TR-LM-02 | Log shelter, skinning rack and permit noticeboard below the ridge. |
+| LMK-R04 | Dry Wash Camp | Camp | (-700, -40) | 15 | TR-LM-15 | Ringed stones and a tarp ramada in the dry grass; a waypoint between the Great Lake and Suerte. |
+| LMK-R05 | Sweetwater Sugar Mill | Ruin | (1150, -560) | 30 | TR-LM-08 | Roofless brick mill and leaning chimney from the plantation era, strangled by figs. |
+| LMK-R06 | Wreck of the Marigold | Ruin | (1890, -610) | 22 | TR-LM-10 | Rusted coaster split on the southeast strand; walkable bow at the dry end only. |
+| LMK-R07 | Old Lutetia Aqueduct | Ruin | (480, 1330) | 35 | TR-LM-11 | Seven standing arches striding across the northern hills. |
+| LMK-R08 | Cinder Fire Lookout | Lookout | (150, 330) | 10 | TR-LM-01 | Timber tower with a long stair and a view of all four counties; the island’s orientation lesson. |
+| LMK-R09 | Mirage Drive-In | Ruin | (-1320, 300) | 35 | TR-LM-07 | Blank screen, rusted speaker posts and a boarded snack bar in the haze. |
+| LMK-R10 | Navarro Homestead | Ruin | (-1650, 330) | 22 | TR-LM-12 | Collapsed adobe ranch house, corral and dry well west of Avista Creek. |
+| LMK-R11 | Paradiso Relay Station | Abandoned | (850, 330) | 18 | TR-LM-14 | Padlock-scarred radio hut beneath a guyed mast with a blinking red lamp. |
+| LMK-R12 | Orchard Packing Shed | Abandoned | (620, -900) | 20 | TR-LM-06 | Tin shed, crate towers and a faded fruit mural among overgrown rows. |
+| LMK-R13 | Black Basalt Quarry | Ruin | (-430, 230) | 30 | TR-LM-16 | Terraced quarry bowl with a rusted derrick and echoing walls. |
+| LMK-R14 | Coyote Sea Arch | Natural | (-1805, -250) | 18 | TR-LM-04 | Wind-cut stone arch and tide pools on the western shore. |
+| LMK-R15 | Northwatch Beacon | Lookout | (650, 1420) | 12 | TR-LM-13 | Whitewashed signal beacon and bench on the north coast. |
+| LMK-R16 | Summit Saddle Shrine | Natural | (30, 600) | 12 | TR-LM-05 | Cairn field and weathered pavilion where the ridge trails meet. |
+
+<a id="sec-8-15"></a>
+### 8.15. Level design standards and Map 3.2 corrections
+
+**Wayfinding hierarchy.** (1) Mount Paradiso orients the whole island. (2) Each city has one skyline signature: Point Paradise Lighthouse, the First Ward Water Tower, Government House and the Calder Gantry. (3) Each district has one named landmark. (4) Each compound has one silhouette or light cue readable from its public approach. Validate levels 1–3 at pedestrian eye height and adjust massing, not coordinates, where a view is blocked.
+
+**Exploration rhythm.** Along trails, aim for something new to see about every 60–90 seconds of travel: a landmark, water view, ruin, camp or vista. Frame each ruin or lookout so it is seen before it is reached. Vary long open views with enclosed woodland approaches.
+
+**Compound encounter grammar.** Every compound is built with: a public face that reads as its lawful business; a second approach with a different character (service yard, stair or court); an outside observation spot reachable without trespass; a social heart, a work floor and a secure core that are distinct rooms or zones; at least one loop between the two entrances so no fight or sneak route is a single corridor; and a clear way to withdraw. No two compounds in a district share a floor plan or silhouette.
+
+**District identity kit.** For each district author a ground material, a street-furniture set, a planting palette, a night-light color and an ambient sound bed, following the county language in §8.4. A player dropped on any street should be able to name the county from these without the HUD.
+
+**Crossing note.** GOLF-H07 passes over Calder Trail. Keep both routes and author a signed crossing with sightlines to the tee, or screen the trail below the line of play.
+
+**Corrections from Map 3.1.** Geometry checks found conflicts with the §8.9 no-overlap and crossing rules. Map 3.2 resolves them as follows.
+
+| Item | Conflict | Correction (SW E,N) |
+|---|---|---|
+| FAC-004 | Overlapped FAC-003 | Moved to (327, -1246) |
+| FAC-018 | Overlapped FAC-003 | Moved to (391, -1246) |
+| FAC-059 | Overlapped FAC-057 | Moved to (-1289, -331) |
+| FAC-061 | Overlapped FAC-090 | Moved to (-1457, -287) |
+| MIL-10 | Sat on Avista Creek | Moved to (-720, 490) |
+| MIL-W3 | Crossed Avista Creek without a crossing | Added BR-19 |
+
+Re-author the entry links and floor-plan placement for moved shells in the companion.
+
+

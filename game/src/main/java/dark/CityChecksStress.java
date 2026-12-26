@@ -2552,7 +2552,7 @@ final class CityChecksStress {
         t.need("officer names are distinct on the duty roster",names.size()==sworn);
         var fixtures=g.objects.furniture.stream().filter(f->dark.ai.FixtureActivity.of(f)!=null).toList();
         t.need("at least two dozen shared objects, found "+fixtures.size(),fixtures.size()>=24);
-        var f=fixtures.stream().filter(o->o.seat() && o.sitter==0 && o.floor==DevCity.FLOOR
+        var f=fixtures.stream().filter(o->o.seat() && o.seatedOn(g)==0 && o.floor==DevCity.FLOOR
                 && c.life.scenarios.available(o,g.player)).findFirst().orElseThrow();
         var front=f.front();
         g.teleport(g.player,f.x+front[0]*(f.width()/2+.65f),f.floor,f.z+front[1]*(f.depth()/2+.65f));

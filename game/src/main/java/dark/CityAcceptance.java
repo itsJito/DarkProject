@@ -206,12 +206,19 @@ public final class CityAcceptance {
     }
     /** Wall time spent stepping the world and drawing it (for the section times). */
     long tickNs, drawNs;
-    void draw() { rpg.MainAccess.drawGame(g, gfx, ui, hud, win.width, win.height, 1 / 60f); }
+    /** Adam: just before and just after a picture is taken. For showing a pose that isn't the game's own, like a fall out of the lab. */
+    Runnable dress, undress;
+    void draw() { if (dress == null) shoot(); else { dress.run(); try { shoot(); } finally { undress.run(); } } }
+    private void shoot() { rpg.MainAccess.drawGame(g, gfx, ui, hud, win.width, win.height, 1 / 60f); }
     void shot(String name) {
         if (shots == null) return;
         // while somebody's joints are on the clock a picture mustn't move them on a step: it reads as a snapped knee
-        rpg.MainAccess.drawGame(g, gfx, ui, hud, win.width, win.height, motion.recording() || drawAll || reel.rolling() ? 1e-4f : 1 / 60f);
-        rpg.MainAccess.shot(gfx, win.width, win.height, new File(shots, name + ".png"));
+        // Adam: a still is a picture of its own, so it needs the bodies put in place like any other. Without this every "last picture" had them back on their feet
+        if (dress != null) dress.run();
+        try {
+            rpg.MainAccess.drawGame(g, gfx, ui, hud, win.width, win.height, motion.recording() || drawAll || reel.rolling() ? 1e-4f : 1 / 60f);
+            rpg.MainAccess.shot(gfx, win.width, win.height, new File(shots, name + ".png"));
+        } finally { if (dress != null) undress.run(); }
     }
     /** A screen of interface alone (a menu before play), drawn over a dark backdrop and captured. */
     void shotUi(String name, java.util.function.Consumer<Ui2D> paint) {

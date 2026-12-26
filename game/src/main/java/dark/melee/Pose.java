@@ -4,12 +4,12 @@ package dark.melee;
  * The channels of a fighting pose (Technique keys, the controller's output, the rig's input) and the guard they start and
  * end at. Hands {out, up, back} from their own shoulder; feet {out, up, back} from the hip line, with how much the pose
  * owns each foot (0: the gait's step, 1: the pose's); the body's twist (radians, the lead shoulder forward), lean
- * (forward), crouch (figure px down) and roll (toward the lead side).
+ * (forward), crouch (figure px down), roll (toward the lead side) and shift (the weight, figure px forward).
  */
 public final class Pose {
     private Pose() {}
     public static final int LEAD_HAND = 0, REAR_HAND = 3, LEAD_FOOT = 6, REAR_FOOT = 9, TWIST = 12, LEAN = 13, CROUCH = 14, ROLL = 15,
-            LEAD_FOOT_W = 16, REAR_FOOT_W = 17, N = 18;
+            LEAD_FOOT_W = 16, REAR_FOOT_W = 17, SHIFT = 18, N = 19;
     public static final int X = 0, Y = 1, Z = 2;
 
     /**
@@ -18,11 +18,12 @@ public final class Pose {
      */
     public static final float[] GUARD = new float[N];
     static {
-        set(GUARD, LEAD_HAND, -0.7f, 1.0f, -4.4f);
-        set(GUARD, REAR_HAND, -1.2f, 1.7f, -2.6f);
-        set(GUARD, LEAD_FOOT, 0.15f, 0, -2.3f);
-        set(GUARD, REAR_FOOT, 0.55f, 0, 1.9f);
-        GUARD[TWIST] = 0.38f; GUARD[LEAN] = 0.07f; GUARD[CROUCH] = 0.8f; GUARD[ROLL] = 0;
+        // Chris: fists by the chin. They used to sit on his chest like he was carrying a tray
+        set(GUARD, LEAD_HAND, -1.3f, 2.3f, -5.2f);
+        set(GUARD, REAR_HAND, -2.4f, 2.5f, -3.9f);
+        set(GUARD, LEAD_FOOT, 0.3f, 0, -3.1f);
+        set(GUARD, REAR_FOOT, 0.9f, 0, 2.9f);
+        GUARD[TWIST] = 0.45f; GUARD[LEAN] = 0.11f; GUARD[CROUCH] = 1.0f; GUARD[ROLL] = 0;
         GUARD[LEAD_FOOT_W] = 0.75f; GUARD[REAR_FOOT_W] = 0.75f;
     }
     static void set(float[] p, int at, float x, float y, float z) { p[at] = x; p[at + 1] = y; p[at + 2] = z; }

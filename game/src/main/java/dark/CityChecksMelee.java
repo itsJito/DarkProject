@@ -61,6 +61,91 @@ final class CityChecksMelee {
     static MotionQa.Limits struck(boolean lying) { return new MotionQa.Limits().pop(lying ? 1600 : 1100).clip(lying ? 0.15f : 0.03f).knee(lying ? 1 : 0.03f).torso(0.03f).life(lying ? 0.05f : 0); }
     static void grade(MotionQa.Track tr, List<String> faults) { var r = tr.report(); if (!r.ok()) faults.add(tr.name + " " + r.faults); }
 
+    /** Chris: one punch at a time, from the side and from behind the player's shoulder, then two strangers left to it. CITY_ONLY=fightFilm */
+    static void fightFilm() {
+        t.section("Melee: the basic exchange on film"); CityChecks.daytime(); CityChecks004.fresh(); ring = null; Melee m = c.melee;
+        String only = System.getenv().getOrDefault("FIGHT_VIEWS", "side,player,npcs");
+        for (String view : new String[]{"side", "player"}) if (only.contains(view)) {
+            g.ui.console.core.set("ai_disabled", "1");
+            for (String beat : System.getenv().getOrDefault("FIGHT_BEATS", "jab,heavy,block,taken").split(",")) {
+                squareUp(1.15f); frame(view); t.frames(30); boolean theirs = beat.startsWith("taken");
+                m.focus(g.player, 0); t.frames(10); t.reel.roll(beat + " " + view); t.frames(12);
+                var a = theirs ? partner : g.player; var v = theirs ? g.player : partner; float hp = v.hp, gap = a.distTo(v);
+                var tr = t.motion.track(beat + " " + view + " striker", a, striker()); var tv = t.motion.track(beat + " " + view + " struck", v, struck(false));
+                if (beat.equals("block")) { m.fighter(v).target = a.id; for (int i = 0; i < 20; i++) { m.guard(v, true); t.frames(1); } }
+                t.reel.mark(beat); boolean threw = m.force(a, v, Techniques.byId(beat.contains("heavy") ? "overhand" : theirs || beat.equals("block") ? "cross" : "jab"));
+                Melee.Fighter f = m.of(a); double at = g.time; boolean on = false;
+                for (int i = 0; i < 100; i++) {
+                    if (beat.equals("block")) m.guard(v, true);
+                    t.frames(1); if (!on && f != null && (f.clean || f.blocked)) { on = true; t.reel.mark("contact"); System.out.printf(java.util.Locale.ROOT, "    (fight) %s %s: %s contact at %.3f s, %.2f m from %.2f, hp %.1f -> %.1f%n", beat, view, f.clean ? "clean" : "blocked", g.time - at, a.distTo(v), gap, hp, v.hp); }
+                }
+                System.out.printf(java.util.Locale.ROOT, "    (fight) %s %s: gap after %.2f m%n", beat, view, a.distTo(v));
+                m.guard(v, false); t.cut(); tr.report(); tv.report(); t.need(beat + " " + view + ": thrown and it connects", threw && on);
+            }
+        }
+        g.ui.console.core.set("ai_disabled", "0"); g.reviewCam = null;
+        if (only.contains("npcs")) brawl(Integer.parseInt(System.getenv().getOrDefault("FIGHT_SECONDS", "10")));
+        partner = null;
+    }
+    private static void frame(String view) {
+        float x = ring[0], z = ring[1] - .57f; g.reviewCam = view.equals("side") ? new float[]{x + 2.5f, DevCity.FLOOR + 1.45f, z, x, DevCity.FLOOR + 1.12f, z} : null;
+    }
+    private static Npc[] pair() {
+        Npc[] two = new Npc[2]; for (int i = 0; i < 2; i++) { Npc n = two[i] = dark.ai.People.make(g, dark.ai.People.Kind.CIVILIAN, ring[0] + (i == 0 ? -1f : 1f), ring[1], 0); n.duty = null; n.hostileToPlayer = false; for (var s : new rpg.item.ItemDef.Slot[]{rpg.item.ItemDef.Slot.MAIN, rpg.item.ItemDef.Slot.OFF}) n.eq.set(s, null); }
+        return two;
+    }
+    /** Chris: same two bodies, different tempers. If you can't tell them apart from the numbers the player won't either. */
+    static void tempers() {
+        t.section("Melee: pushy, quiet, patient"); CityChecks.daytime(); CityChecks004.fresh(); ring = null; Melee m = c.melee; g.ui.console.core.set("ai_disabled", "0"); g.ui.console.core.set("ai_ignore_player", "1");
+        float[][] got = new float[3][]; String[] who = {"pushy", "quiet", "patient"}; float[][] set = {{.95f, 0}, {.05f, 0}, {.5f, .6f}};
+        for (int k = 0; k < 3; k++) {
+            got[k] = new float[5];
+            for (int round = 0; round < 3; round++) {
+                squareUp(1.2f); g.teleport(partner, ring[0] + 20, DevCity.FLOOR, ring[1] + 20); g.teleport(g.player, ring[0], DevCity.FLOOR, ring[1] + 7); Npc[] two = pair();
+                for (int i = 0; i < 2; i++) { var p = m.profile(two[i]); p.pressure = set[k][0]; p.counters = set[k][1]; p.skill.put(dark.melee.Discipline.BOXER, .6f); p.striking = p.footwork = .6f; p.defence = .5f; p.grappling = p.clinch = .1f; g.teleport(two[i], ring[0] + (i == 0 ? -.8f : .8f), DevCity.FLOOR, ring[1]); two[i].yaw = two[i].wantYaw = i == 0 ? -(float) Math.PI / 2 : (float) Math.PI / 2; }
+                int thrown = m.thrown.values().stream().mapToInt(Integer::intValue).sum(), countered = m.counters; g.ai.provoked(two[0], two[1]); g.ai.provoked(two[1], two[0]);
+                for (int i = 0; i < 480; i++) {
+                    t.frames(1); got[k][1] += two[0].distTo(two[1]) / 1440;
+                    for (Npc n : two) { if ("wait for theirs".equals(n.lastOutcome)) got[k][2]++; if ("let them get up".equals(n.lastOutcome)) got[k][3]++; }
+                }
+                got[k][0] += m.thrown.values().stream().mapToInt(Integer::intValue).sum() - thrown; got[k][4] += m.counters - countered; for (Npc n : two) { g.ai.calm(n); g.ai.discard(n); } t.frames(10);
+            }
+            System.out.printf(java.util.Locale.ROOT, "    (tempers) %s: %.0f thrown in 24 s, %.2f m apart, waiting %.0f frames, letting him up %.0f, %.0f counters%n", who[k], got[k][0], got[k][1], got[k][2], got[k][3], got[k][4]);
+        }
+        g.ui.console.core.set("ai_ignore_player", "0"); partner = null;
+        t.need("the pushy ones throw more than the quiet ones (" + (int) got[0][0] + " to " + (int) got[1][0] + ")", got[0][0] > got[1][0] * 1.25f);
+        t.need("only the patient ones wait for it", got[2][2] > 60 && got[0][2] == 0 && got[1][2] == 0);
+        t.need("the pushy ones never wait for him to get up", got[0][3] == 0);
+    }
+    /** Chris: a dozen coppers put down hard. The gun goes, unless it was in the holster. */
+    static void gunSlips() {
+        t.section("Reactions: the gun leaves the hand"); CityChecks.daytime(); CityChecks004.fresh(); ring = null; squareUp(1.2f); g.ui.console.core.set("ai_disabled", "1"); g.teleport(partner, ring[0] + 20, DevCity.FLOOR, ring[1] + 20);
+        int gone = 0, held = 0, kept = 0, fell = 0; String[] how = {"knocked out", "thrown over", "holstered"};
+        for (int k = 0; k < 3; k++) for (int i = 0; i < 6; i++) {
+            Npc n = dark.ai.People.make(g, dark.ai.People.Kind.POLICE, ring[0], ring[1], 0); n.duty = null; n.eq.set(rpg.item.ItemDef.Slot.MAIN, new rpg.item.ItemStack(rpg.item.Items.find("pistol"), 1)); g.teleport(n, ring[0], DevCity.FLOOR, ring[1]); t.frames(25);
+            n.sheathed = k == 2; n.sheatheAt = -99; n.cs.hitPart = 1; if (k == 0 || k == 2) c.consciousness.knockOut(n, g.player, 1, 0, 1); g.reactions.struck(n, 0, .1f, 1, 160, 1, n.x, n.y + 1.4f, n.z); boolean down = false;
+            for (int f = 0; f < 110; f++) { t.frames(1); down |= n.wentDown; }
+            boolean has = n.eq.get(rpg.item.ItemDef.Slot.MAIN) != null; if (down) { fell++; if (k == 2) { if (has) kept++; } else if (has) held++; else gone++; }
+            System.out.printf("    (gun) %s %d: %s, %s (holstered now " + n.sheathed + ")%n", how[k], i, down ? "went down" : "stayed up", has ? "still has it" : n.dropped != null ? "on the floor" : "not in the hand, not on the floor"); g.ai.discard(n); t.frames(5);
+        }
+        partner = null; g.ui.console.core.set("ai_disabled", "0");
+        t.need("they actually go down (" + fell + " of 18)", fell >= 14); t.need("a drawn gun's mostly gone (" + gone + " gone, " + held + " kept)", gone >= held * 4); t.need("a holstered one stays put (" + kept + ")", kept >= 4);
+    }
+    /** Two strangers, one grudge, nobody's hand on the wheel. */
+    private static void brawl(int seconds) {
+        squareUp(1.2f); Melee m = c.melee; g.ui.console.core.set("ai_ignore_player", "1");
+        Npc[] two = pair();
+        g.teleport(partner, ring[0] + 20, DevCity.FLOOR, ring[1] + 20); g.teleport(g.player, ring[0], DevCity.FLOOR, ring[1] + 7);
+        for (int i = 0; i < 2; i++) { two[i].yaw = two[i].wantYaw = i == 0 ? -(float) Math.PI / 2 : (float) Math.PI / 2; g.teleport(two[i], ring[0] + (i == 0 ? -1f : 1f), DevCity.FLOOR, ring[1]); }
+        t.frames(20); int thrown = m.thrown.values().stream().mapToInt(Integer::intValue).sum(), landed = m.landed.values().stream().mapToInt(Integer::intValue).sum();
+        g.ai.provoked(two[0], two[1]); g.ai.provoked(two[1], two[0]);
+        boolean seen = CityChecksReel.film("strangers", astratto.cam.AstrattoCam.Size.FULL, astratto.cam.AstrattoCam.Angle.SIDE, List.of(two[0], two[1]), List.of());
+        t.frames(60 * seconds); if (seen) t.cut(); g.ui.console.core.set("ai_ignore_player", "0");
+        thrown = m.thrown.values().stream().mapToInt(Integer::intValue).sum() - thrown; landed = m.landed.values().stream().mapToInt(Integer::intValue).sum() - landed;
+        System.out.printf(java.util.Locale.ROOT, "    (fight) strangers: %d thrown, %d clean, %.2f m apart at the end%n", thrown, landed, two[0].distTo(two[1]));
+        t.need("somewhere to film them from", seen); t.need("strangers trade punches (" + thrown + ")", thrown > 1); for (Npc n : two) { g.ai.calm(n); g.ai.discard(n); }
+    }
+
     static void postFightKlasp() {
         t.section("KLASP: held target recovers after melee disengagement");
         CityChecks004.fresh();

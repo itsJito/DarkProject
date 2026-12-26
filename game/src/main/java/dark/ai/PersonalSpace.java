@@ -90,7 +90,7 @@ public final class PersonalSpace {
 
     /** Anybody it would bother: not someone serving, talking to, patching up, fighting or sleeping next to the player. */
     private boolean minds(Npc n) {
-        return n.companionOf == 0 && n.duty == null && n.hunt == null && n.fightTarget == 0 && n.fearOf == 0 && n.ragdoll == 0 && n.restraint == 0
+        return n.companionOf == 0 && city.life.quarrels.of(n) == null && n.duty == null && n.hunt == null && n.fightTarget == 0 && n.fearOf == 0 && n.ragdoll == 0 && n.restraint == 0
                 && n.seatFurniture == 0 && n.working == null && !n.asleep() && !n.soldier && n != city.klasp.locked && g.interact.of(n) == null && !g.law.inCustody(n)
                 && !city.ems.out(n) && !city.relations.partner(n.id) && city.relations.of(n.id, city.me) < .45f && n.goal != Brain.Goal.FIGHT && n.goal != Brain.Goal.FLEE && n.goal != Brain.Goal.HIDE
                 && !(n.routine != null && n.routine.onShift(g.state.hourOfDay()) && n.role == Npc.Role.MERCHANT);

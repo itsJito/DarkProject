@@ -2,6 +2,9 @@
 # RenderCommands is in here because the engine jar is older than South's weather command. Out again once the jar is new.
 # Compiles what changed since last time into build/tmp/jc. Add "all" for a full compile. Not while Gradle is compiling.
 cd "$(dirname "$0")/../.."
+# Hoodie: one compile at a time, or two people swap each other's stamps. Whoever's caller already holds the game's compile lock isn't held up by this one
+C=build/snap/javac.lock; mkdir -p build/snap; for i in $(seq 120); do mkdir $C 2>/dev/null && { echo $$ > $C/pid; break; }; o=$(cat $C/pid 2>/dev/null); [ -n "$o" ] && ! kill -0 "$o" 2>/dev/null && rm -rf $C; sleep 1; done
+[ "$(cat $C/pid 2>/dev/null)" = $$ ] || { echo "somebody's been compiling for two minutes, not starting"; exit 5; }; trap 'rm -rf build/snap/javac.lock' EXIT
 [ "$1" = all ] && rm -rf build/tmp/jc
 if [ ! -d build/tmp/jc ]; then
   mapfile -t L < build/city-launch.txt; mkdir -p build/tmp/jc; find src/main/java ../Astratto/java/src/main/java/astratto/skaletech ../Astratto/java/src/main/java/astratto/terrain ../Astratto/java/src/main/java/astratto/exstress ../Astratto/java/src/main/java/astratto/cam ../Astratto/java/src/main/java/astratto/bridge/RenderCommands.java ../Astratto/java/src/main/java/astratto/render/Shaders.java -name "*.java" > build/tmp/jc.txt; touch build/tmp/jc.next

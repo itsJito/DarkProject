@@ -25,12 +25,11 @@ public final class Gunsmith {
 
     public Gunsmith(Rpg g, City city) { this.g = g; this.city = city; }
 
-    /** The guns the resident owns and can reach here: carried, then those in their Gunstore Locker. */
+    /** The guns the resident owns and can reach here: carried, then those in their gun lockers. */
     public List<ItemStack> accessible() {
         List<ItemStack> l = new ArrayList<>();
         for (ItemStack s : city.loadout.carried()) if (city.loadout.owns(city.me, s)) l.add(s);
-        var locker = city.loadout.gunstoreLocker();
-        if (locker != null) for (ItemStack s : locker.contents.stacks()) if (CityItems.firearm(s.def) && city.loadout.owns(city.me, s)) l.add(s);
+        for (int k = 1; k <= Loadout.LOCKERS; k++) for (ItemStack s : city.loadout.gunstoreLocker(k).contents.stacks()) if (CityItems.firearm(s.def) && city.loadout.owns(city.me, s)) l.add(s);
         return l;
     }
 

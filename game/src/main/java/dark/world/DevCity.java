@@ -84,7 +84,9 @@ public final class DevCity {
     /** One door: its cells (x, z) on its floor. */
     public record DoorSpec(String name, int[][] cells, int floor, boolean locked, String placeId) {}
     /** One piece of furniture to stand in a place (Furniture.Kind by name; facing 0..3; floor is the cell it stands in). */
-    public record Furnish(String kind, String name, int x0, int z0, int x1, int z1, int h, int facing, int floor, String placeId) {}
+    public record Furnish(String kind, String name, int x0, int z0, int x1, int z1, int h, int facing, int floor, String placeId, boolean late) {
+        Furnish(String kind, String name, int x0, int z0, int x1, int z1, int h, int facing, int floor, String placeId) { this(kind, name, x0, z0, x1, z1, h, facing, floor, placeId, false); }
+    }
 
     /** A place: its walls' footprint (inclusive), storeys, its doors, its furniture and its named points. */
     public static final class Place {
@@ -491,6 +493,7 @@ public final class DevCity {
                 }
                 for (int i=0;i<25;i++) {
                     int x=west+4+(i%9)*4, z=mid+side*(5+i/9*3);
+                    if (i%9 >= 6 && i < 9) { x = west+6+(i%9-6)*4; z = mid+side*7; }   // these three would be stood in the soup
                     pt(base,"post"+(i+(side>0?25:0)),x+.5f,z+.5f);
                 }
             }
@@ -503,7 +506,21 @@ public final class DevCity {
             pt(base,"gate0",west+1.5f,mid-2.5f); pt(base,"gate1",west+1.5f,mid+3.5f);
             float[][] loop = {{west+3,mid},{east-2,mid},{east-2,north+1},{west+2,north+1},{west+2,mid-1},{east-2,mid+1},{east-2,south-1},{west+2,south-1},{west+2,mid+1}};
             for (int k=0;k<loop.length;k++) pt(base,"patrol"+k,loop[k][0]+.5f,loop[k][1]+.5f);
-            for (int k=0;k<12;k++) pt(base,"yard"+k,west+14+(k%6)*5+.5f,mid+(k<6?-2:2)+.5f);
+            for (int k=0;k<12;k++) pt(base,"yard"+k,west+12+(k%6)*2.4f+.5f,mid+(k<6?-2:2)+.5f);
+            mess(base, east-14, mid);
+        }
+        /** Alex: somewhere for the army to sit down. The dead end of the base road, roofed over: four tables, four to a table, and every chair's got its own way in past the end of the table. Nobody has to climb behind anybody: a way in from the road and one from each barracks. */
+        void mess(Place base, int x, int mid) {
+            shell(x, mid-6, x+10, mid+6, 1, CONCRETE, LIGHT_BLUE_GLASS, FLOOR_TILE, false);
+            fill(x, FLOOR, mid-1, x, FLOOR+2, mid+1, AIR);
+            for (int side : new int[]{-6, 6}) fill(x+5, FLOOR, mid+side, x+5, FLOOR+2, mid+side, AIR);
+            furnish(base, "COUNTER", "Serving counter", x+9, mid-1, x+9, mid+1, 1, 3);
+            for (int side : new int[]{-1, 1}) for (int at : new int[]{x+2, x+6}) {
+                int row = mid+side*4;
+                furnish(base, "TABLE", "Mess table", at, row, at+1, row, 1, 0);
+                for (int k = 0; k < 2; k++) { furnish(base, "CHAIR", "Mess chair", at+k, row-1, at+k, row-1, 1, 2); furnish(base, "CHAIR", "Mess chair", at+k, row+1, at+k, row+1, 1, 0); }
+            }
+            pt(base, "mess", x+1.5f, mid+.5f);
         }
 
         /**
@@ -833,7 +850,8 @@ public final class DevCity {
             furnish(g, "COUNTER", "Gun counter", gx0 + 5, gz0 + 2, gx0 + 5, gz0 + 11, 1, 1);
             furnish(g, "WEAPON_RACK", "Gun rack", gx1 - 1, gz0 + 2, gx1 - 1, gz0 + 5, 2, 3);
             furnish(g, "DISPLAY_CABINET", "Display case", gx1 - 1, gz0 + 8, gx1 - 1, gz0 + 10, 2, 3);
-            furnish(g, "DRESSER", "Gunstore lockers", gx0 + 1, gz1 - 1, gx0 + 3, gz1 - 1, 2, 0);
+            // three doors, three lockers. The first keeps its old number, the new two get late ones so saves don't shuffle
+            for (int i = 0; i < 3; i++) g.furniture.add(new Furnish("DRESSER", "Gun locker " + (i + 1), gx0 + 1 + i, gz1 - 1, gx0 + 1 + i, gz1 - 1, 2, 0, FLOOR, g.id, i > 0));
             pt(g, "clerk", gx0 + 7.0f, gz0 + 6.5f);
             pt(g, "counter", gx0 + 3.6f, gz0 + 6.5f);
             pt(g, "locker", gx0 + 2.5f, gz1 - 2.0f);

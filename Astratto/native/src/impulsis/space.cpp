@@ -426,6 +426,35 @@ void Space::warmStart() {
     }
 }
 
+// Adam: the warm start may move the dead but not speed them up. A folded arm sits with its shoulder and its elbow both on
+// their stops, pushing against each other. Last step's push went back on whole every step and nothing ever bled it off: 940 N s
+// in an arm of a few kilos, lying still. Then the balance slips and he's all over the street. So the dead keep the share of
+// last step's push that leaves the least energy behind. Not the living: their muscles are supposed to add energy.
+void Space::trim() {
+    float along = 0, size = 0;
+    for (size_t i = 0; i < bodies_.size(); i++) {
+        const Body& b = bodies_[i];
+        if (!b.dynamic() || b.invMass <= 0) continue;
+        const V3 v0 = before_[2 * i], dv = b.v - v0, w0 = transpose(b.R) * before_[2 * i + 1], dw = transpose(b.R) * b.w - w0, I(1 / b.invInertiaLocal.x, 1 / b.invInertiaLocal.y, 1 / b.invInertiaLocal.z);
+        along += b.mass * dot(v0, dv) + I.x * w0.x * dw.x + I.y * w0.y * dw.y + I.z * w0.z * dw.z;
+        size += b.mass * len2(dv) + I.x * dw.x * dw.x + I.y * dw.y * dw.y + I.z * dw.z * dw.z;
+    }
+    if (size < 1e-9f || -along >= size) return;
+    const float keep = std::max(0.0f, -along / size);
+    for (size_t i = 0; i < bodies_.size(); i++) {
+        Body& b = bodies_[i];
+        if (!b.dynamic()) continue;
+        b.v = before_[2 * i] + (b.v - before_[2 * i]) * keep; b.w = before_[2 * i + 1] + (b.w - before_[2 * i + 1]) * keep;
+    }
+    for (Manifold& m : manifolds_) for (int i = 0; i < m.count; i++) { m.pts[i].Pn *= keep; m.pts[i].Pt1 *= keep; m.pts[i].Pt2 *= keep; }
+    for (int k : active_) {
+        Joint& j = joints_[static_cast<size_t>(k)];
+        j.Pp = j.Pp * keep; j.Pang = j.Pang * keep; j.Plimit *= keep; j.Pmotor *= keep; j.Pswing *= keep;
+        for (float& p : j.Pslide) p *= keep;
+        for (float& p : j.Pdamp) p *= keep;
+    }
+}
+
 void Space::solveVelocities() {
     for (Manifold& m : manifolds_) {
         Body& A = bodies_[static_cast<size_t>(m.a)];
@@ -517,6 +546,11 @@ void Space::prepareJoint(Joint& j, float dt) {
     }
     // limits, speculative: a limit within reach this step is already in force, and lets the joint come up to it and
     // no further (no overshoot to be pushed back out of, so a stop does not bounce)
+    // Adam: an elbow pushed past half a turn read -179 instead of 181, picked the other stop and got shoved right through the arm
+    if (j.type == ASTRATTO_JOINT_HINGE && (j.flags & ASTRATTO_JOINT_LIMITED)) {
+        const float mid = 0.5f * (j.lo + j.hi), pi = 3.14159265f;
+        if (j.angle > mid + pi) j.angle -= 2 * pi; else if (j.angle < mid - pi) j.angle += 2 * pi;
+    }
     j.limitState = 0;
     if ((j.flags & ASTRATTO_JOINT_LIMITED) && (j.type == ASTRATTO_JOINT_HINGE || j.type == ASTRATTO_JOINT_SLIDER)) {
         const float margin = j.type == ASTRATTO_JOINT_HINGE ? 0.15f : 0.08f;
@@ -795,6 +829,7 @@ void Space::step(const VoxelWorld* w, float gravity) {
     // (2.10.1, optimisation) a joint between bodies that are all asleep (a shut door on its hinge, a settled chain) has
     // nothing to solve: it is passed over until something wakes one end. Every hinge in the world was prepared and solved
     // ten times a step, asleep or not - most of the rigid bodies' time
+    if (passive) { before_.resize(bodies_.size() * 2); for (size_t i = 0; i < bodies_.size(); i++) { before_[2 * i] = bodies_[i].v; before_[2 * i + 1] = bodies_[i].w; } }
     active_.clear();
     for (size_t k = 0; k < joints_.size(); k++) {
         Joint& j = joints_[k];
@@ -807,6 +842,7 @@ void Space::step(const VoxelWorld* w, float gravity) {
         active_.push_back(static_cast<int>(k));
     }
     warmStart();
+    if (passive) trim();
     for (int it = 0; it < iterations_; it++) {
         for (int k : active_) solveJoint(joints_[static_cast<size_t>(k)]);
         solveVelocities();

@@ -37,7 +37,7 @@ public final class Routine {
     /** A meal being bought: the store and what. */
     public String mealStore, mealSku;
     /** Where the next meal's coming from, and when to ask again. */
-    String mealAt; double mealAsk;
+    public String mealAt; public double mealAsk;
     /** The shelf they're having a look at on the way to the counter (0: none, -1: seen enough). */
     public transient long mealShelf; public transient double mealShelfTill;
     /** Time the current meal route began failing, so an inaccessible shop cannot pin the errand indefinitely. */
@@ -67,6 +67,12 @@ public final class Routine {
     public double lastSnack = -100;
     /** Food in hand until then, and how close the last walk to it got (so only getting nowhere counts as getting nowhere). */
     public double eatingUntil = -1;
+    /** The day they last had a wash on. */
+    public transient int washedOn = -1;
+    /** When dinner came off the cooker, and when they started for it. */
+    /** The last time they had a drink over a bar (game minutes). */
+    public transient double lastDrink = -1e9;
+    public transient double cookedAt = -99, cookFrom = -1, fridgeFrom = -1;
     /** When they last thought about a break on a long job. */
     transient double breakAsk;
     public float mealNearest = Float.MAX_VALUE;
@@ -90,8 +96,16 @@ public final class Routine {
 
     /** Today's number, by the town clock. */
     public static int today;
+    /** The town clock (game minutes), and how long they've been told to stand where they are: nobody eats out, shops or sleeps off a guard. */
+    public static double minute; public double standTo = -1;
+    public boolean standing() { return minute < standTo; }
+    /** For whoever works nights: when they turn in instead (h, under nought: like everybody else). */
+    public double sleepFrom = -1;
+    static final double SLEEP = 7.5;
     /** The only one who can do the job: no days off, poor sod. And one of a pair of watches (0: works the whole day). */
     public boolean alone = true; public int watch;
+    /** On the way to a chair in the mess, and when to give up on it. */
+    public double messBy = -1;
     /** What time their shift starts on each day of the rota (under nought: a day off), and where they come in on it. */
     public double[] rota; public int slot;
     /** A standard shift (h). */
@@ -100,13 +114,15 @@ public final class Routine {
     /** Two days off in seven, back to back, not everybody's at once. Nobody skives on the very first day. */
     public boolean rests(int day) { if (rota != null) return start(day) < 0; if (alone || visitor != null || schedule == Schedule.IDLE || day <= 0) return false; int k = Math.floorMod(day + (int) (early * 1023) % 7, 7); return k < 2; }
 
+    /** Alex: one person and a till. They used to lock up at six with OPEN TILL 20:00 on the door and half the town outside. */
+    private static final java.util.Set<String> ONE_KEEPER = java.util.Set.of("clothing", "jeweler", "gunstore");
     /** The working hours of a schedule: {start, end} in hours of the day. */
     public double[] hours() {
         if (rota != null) { double at = start(today); for (int d = 1; at < 0 && d < rota.length; d++) at = start(today + d); return new double[]{at, at + SHIFT}; }
         if (watch != 0) return watch == 1 ? new double[]{7, 13.4} : new double[]{12.6, 19};
         return switch (schedule) {
             case CONSTRUCTION -> new double[]{7, 19};
-            case SHOP -> new double[]{8, 18};
+            case SHOP -> ONE_KEEPER.contains(postPlace) && "clerk".equals(postPoint) ? dark.econ.Trade.hours(postPlace) : new double[]{8, 18};
             case OFFICE -> new double[]{9, 17};
             case BANK -> new double[]{9, 17};
             case POLICE, PATROL -> new double[]{7, 19};
@@ -120,11 +136,13 @@ public final class Routine {
     /** How long their walk to work takes (h), and how early they like to be on top of it. */
     public double walk = 0;
     static final double WALK_MOST = 2;
-    public boolean onShift(double hour) { if (rests(today)) return false; double[] h = hours(); return hour >= h[0] - Math.min(WALK_MOST, walk) - early * 0.3 && hour < Math.min(24, h[1] + late * 0.6); }
+    public boolean onShift(double hour) { if (standing()) return true; if (rests(today)) return false; double[] h = hours(); return hour >= h[0] - Math.min(WALK_MOST, walk) - early * 0.3 && hour < Math.min(24, h[1] + late * 0.6); }
     /** On the clock for real: idling in a park keeps hours too, but nobody's paying for it. */
     public boolean working(double hour) { return schedule != Schedule.IDLE && onShift(hour); }
     /** Bedtime: the hours they sleep (a little later for the night owls). */
     public boolean bedtime(double hour) {
+        if (standing()) return false;
+        if (sleepFrom >= 0) return ((hour - sleepFrom - late * .3) % 24 + 24) % 24 < SLEEP;
         double sleep = schedule == Schedule.LATE || schedule == Schedule.STREET ? 1 : 23, wake = schedule == Schedule.LATE || schedule == Schedule.STREET ? 9 : 6.5;
         sleep += late * 0.8 - 0.1; wake -= 0.15 + early * 0.6; double[] on = hours(); if (schedule != Schedule.IDLE && on[0] < 10) wake = Math.min(wake, on[0] - Math.min(WALK_MOST, walk) - early * 0.3 - 0.4);   // up before the earliest anyone clocks in
         return sleep > wake ? hour >= sleep || hour < wake : hour >= sleep && hour < wake;

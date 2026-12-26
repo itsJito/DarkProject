@@ -428,6 +428,7 @@ public final class Breaches {
     }
     private static float side(Breach b, Npc n) { return (n.x - b.door.x) * b.ax + (n.z - b.door.z) * b.az >= 0 ? 1 : -1; }
     void knock(Breach b) {
+        if (b.door.open) return;   // nothing there to knock on
         Npc who = first(b);
         if (who == null) { if (g.sfx != null) g.sfx.play("heavyhit", b.door.x, b.door.floor + 1, b.door.z, .5f); return; }
         float[] f = fist(b, who), to = reach(b, who);
@@ -475,7 +476,8 @@ public final class Breaches {
             b.last.entrySet().removeIf(e -> !(g.actor(e.getKey()) instanceof Npc n) || !toTheWall(b, n, e.getValue(), dt));
             if (b.knocker != 0 && g.actor(b.knocker) instanceof Npc k) {
                 float t = k.entry == Actor.Entry.KNOCK ? k.entryT(g.time) : -1;
-                if (t < 0 || b.open || k.reacting || !k.alive) { b.knocker = 0; if (k.entry == Actor.Entry.KNOCK) k.entry = null; }
+                // somebody's opened it with his fist still going: that's an answer
+                if (t < 0 || b.open || d.open || k.reacting || !k.alive) { b.knocker = 0; if (k.entry == Actor.Entry.KNOCK) k.entry = null; }
                 else if (b.raps < RAPS && t >= Actor.Entry.KNOCK.contact + b.raps * RAP) { b.raps++; if (g.sfx != null) g.sfx.play("heavyhit", k.entryX, k.entryY, k.entryZ, .5f); d.rapAt = g.time; }
                 if (b.knocker != 0) lean(b, k, t, dt);
             }

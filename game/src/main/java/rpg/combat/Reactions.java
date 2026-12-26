@@ -156,6 +156,24 @@ public final class Reactions {
     /** How long (s) a ragdolled body may hang caught off the ground, and stay down at all, before it is got up. */
     static final float CAUGHT_LIMIT = rpg.Tuning.f("reactions.caughtLimit", 0.9f), DOWN_LIMIT = rpg.Tuning.f("reactions.downLimit", 6f);
 
+    /** How likely it leaves his hand on the way down. Shot in the leg he may well hang on to it; in a holster it's going nowhere. */
+    private float slips(Actor n) {
+        if (!(n instanceof Npc)) return .45f;
+        if (n.sheathed) return 0;
+        return n.cs.hitPart == 0 && g.time - n.cs.hitAt < 2 ? .45f : n.cs.hitPart == 2 ? 1 : .85f;
+    }
+    private void fly(Actor n, rpg.item.ItemStack w, Snapshots.Ragdoll rd) {
+        // it skids out of the hand, clear of the body - under the wrist it was hidden under them and the
+        // player's F always landed on the body instead
+        float hx = rd.p[RD_R_WRIST * 3], hz = rd.p[RD_R_WRIST * 3 + 2];
+        float ox = hx - rd.comX, oz = hz - rd.comZ, ol = (float) Math.hypot(ox, oz);
+        if (ol < 0.05f) { ox = (float) Math.sin(rd.yaw); oz = (float) Math.cos(rd.yaw); ol = 1; }
+        float skid = 0.7f + Math.floorMod(n.id * 31 + (long) (g.time * 7), 50) / 100f;
+        float tx = hx + ox / ol * skid, tz = hz + oz / ol * skid;
+        if (!g.vox.clear(hx, n.y + 0.3f, hz, tx, n.y + 0.3f, tz)) { tx = hx; tz = hz; }
+        n.dropped = g.objects.drop(w, tx, n.y + 0.05f, tz);
+        n.eq.set(rpg.item.ItemDef.Slot.MAIN, null);
+    }
     /** After the engine's frame: where each held body is, and whether it is back on its feet. */
     public void afterFrame(Snapshots.Bodies bodies) {
         for (int i = held.size() - 1; i >= 0; i--) {
@@ -179,21 +197,11 @@ public final class Reactions {
             if (n.body != 0) g.game.commands().moverPlace(n.body, rd.comX, n.y, rd.comZ, 0, 0, 0);
             if ((rd.state == SYDNEY_FALL || rd.state == SYDNEY_DOWN) && !n.wentDown) {
                 n.wentDown = true;
-                // going down hard, the weapon may be knocked from the hand: it falls where the hand was
                 var w = n.eq.get(rpg.item.ItemDef.Slot.MAIN);
-                if (w != null && Math.floorMod(n.id * 7919 + (long) (g.time * 13), 100) < 45) {   // (about half the time; deterministic for a replay)
-                    // it skids out of the hand, clear of the body - under the wrist it was hidden under them and the
-                    // player's F always landed on the body instead
-                    float hx = rd.p[RD_R_WRIST * 3], hz = rd.p[RD_R_WRIST * 3 + 2];
-                    float ox = hx - rd.comX, oz = hz - rd.comZ, ol = (float) Math.hypot(ox, oz);
-                    if (ol < 0.05f) { ox = (float) Math.sin(rd.yaw); oz = (float) Math.cos(rd.yaw); ol = 1; }
-                    float skid = 0.7f + Math.floorMod(n.id * 31 + (long) (g.time * 7), 50) / 100f;
-                    float tx = hx + ox / ol * skid, tz = hz + oz / ol * skid;
-                    if (!g.vox.clear(hx, n.y + 0.3f, hz, tx, n.y + 0.3f, tz)) { tx = hx; tz = hz; }
-                    n.dropped = g.objects.drop(w, tx, n.y + 0.05f, tz);
-                    n.eq.set(rpg.item.ItemDef.Slot.MAIN, null);
-                }
+                if (w != null && Math.floorMod(n.id * 7919 + (long) (g.time * 13), 100) < 100 * slips(n)) fly(n, w, rd);
             }
+            // Chris: nobody keeps hold of a gun in his sleep
+            if (n.wentDown && n instanceof Npc && !n.sheathed && g.time < n.unconsciousUntil && n.eq.get(rpg.item.ItemDef.Slot.MAIN) != null) fly(n, n.eq.get(rpg.item.ItemDef.Slot.MAIN), rd);
             // back: Sydney says so - or, having gone down, they have stood steadily on both feet again for a moment (the
             // strict verdict waits for a body standing quite still, which a winded one swaying on its feet may not give
             // for seconds: held that long, the player was left lying in wait for it)

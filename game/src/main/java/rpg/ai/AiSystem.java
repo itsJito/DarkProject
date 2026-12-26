@@ -49,7 +49,7 @@ public final class AiSystem {
         n.roundAt = g.time + 2.5;
         for (Npc o : g.npcs) if (o != n && o.alive && o.loaded && Math.abs(o.y - n.y) < 1.5f && Math.hypot(o.x - n.x, o.z - n.z) < 1.1) {
             if (Math.hypot(o.vx, o.vz) < .3f && o.held <= 0) g.game.commands().avoid(o.x, o.y, o.z, .9f, 3);
-            else if (n.id > o.id) n.waitUntil = g.time + .9;
+            else if (n.id > o.id) n.waitUntil = g.time + .9;   // Hoodie: tried backing out of the doorway too. Half as slow again, leave it
         }
     }
     static final float NPC_ACCEL = System.getenv("RPG_NPC_ACCEL") != null ? Float.parseFloat(System.getenv("RPG_NPC_ACCEL")) : 14f;
@@ -267,6 +267,7 @@ public final class AiSystem {
      * everything they carried - pack, worn, lodged in them, on their corpse - leaves the item ledger with them.
      */
     public void discard(Npc n) {
+        if (n.seatFurniture != 0) brain.seating.drop(n);   // Jim: gone home, the chair stays
         // gone mid-fall: stop waiting for them to get up, or they do, grab their gun off the floor and take it to nowhere
         if (g.reactions != null) g.reactions.cancel(n);
         if (n.ragdoll != 0) { g.game.commands().release(n.ragdoll); n.ragdoll = 0; }
@@ -457,7 +458,7 @@ public final class AiSystem {
         int first = count == 0 ? 0 : Math.floorMod(g.state.tick, count);
         for (int i = 0; i < count; i++) {
             Npc n = g.npcs.get((first + i) % count);
-            if (!n.alive) continue;   // (the city's dead stay dead: a body for the police, never a respawn)
+            if (!n.alive) { if (n.seatFurniture != 0) brain.seating.drop(n); continue; }   // (the city's dead stay dead: a body for the police, never a respawn). Jim: he doesn't keep the chair either
             if (!n.loaded) continue;
             nightTorch(n);
             keepArms(n);
@@ -743,6 +744,7 @@ public final class AiSystem {
     public void agentStuck(long agent) {
         Npc n = byAgent(agent);
         if (n == null) return;
+        if (g.city != null && g.city.life.quarrels.in(n)) { n.hasGoalPos = false; return; }   // Simon: he's not lost, there's a bloke in front of him. That's the point
         stuckEvents++;
         if (n.goal != Brain.Goal.SLEEP && offFurniture(n)) return;
         n.navPauseUntil=Math.min(g.time+2,n.routeBook.failed(n,g.time));
@@ -1044,11 +1046,15 @@ public final class AiSystem {
         }
         return null;
     }
+    /** Simon: he said enough and meant it. An old punch doesn't get to start round two. */
+    private boolean over(Npc n, Actor t) { return g.city != null && g.city.life.quarrels.settled(n, t); }
     public Actor threatFor(Npc n) {
         if (n.companionOf != 0) return brain.companions.foe(n);
         // hands up means hands up: he doesn't go for the bloke arresting his mate with them still in the air
         if (g.city != null && !n.watch() && (g.city.raids.shaken(n) || g.city.apprehension.surrendered(n.id) || g.city.streetSales.gaveUp(n))) return null;
 
+        // Hoodie: he's got a bleeding man by the vest. Somebody shooting at somebody else is somebody else's problem. Shooting at him is his
+        if (g.city != null && g.city.raids.helping(n) && !(n.cs.lastAttacker != 0 && g.time - n.cs.lastHurt < 3)) { if (n.fightTarget != 0) { n.fightTarget = 0; n.cs.cancel(); } return null; }
         boolean law = n.role == Npc.Role.GUARD || n.role == Npc.Role.OFFICER;
         // nobody knows where a foe is unless their senses say so: in sight (or out of it for a heartbeat, behind a post)
         // it is still the fight; lost for longer, all that is left is where they were last placed - a search (Hunt)
@@ -1058,7 +1064,7 @@ public final class AiSystem {
         if (n.fightTarget != 0 && alliedWatch(n, g.actor(n.fightTarget))) { n.fightTarget = 0; n.hunt = null; n.cs.cancel(); }
         if (n.cs.lastAttacker != 0 && g.time - n.cs.lastHurt < 0.6 && n.cs.attackerKnown) {
             Actor recent = g.actor(n.cs.lastAttacker);
-            if (recent != null && recent.alive && !alliedWatch(n, recent) && !(law && gaveUp(recent)) && !g.law.shielded(recent) && !(law && g.law.settled(recent.id, n.cs.lastHurt))) { n.fightTarget = recent.id; return recent; }
+            if (recent != null && recent.alive && !over(n, recent) && !alliedWatch(n, recent) && !(law && gaveUp(recent)) && !g.law.shielded(recent) && !(law && g.law.settled(recent.id, n.cs.lastHurt))) { n.fightTarget = recent.id; return recent; }
         }
         if (n.fightTarget != 0) {
             Actor t = g.actor(n.fightTarget);
@@ -1085,7 +1091,7 @@ public final class AiSystem {
         if (n.cs.lastAttacker != 0 && g.time - n.cs.lastHurt < 12) {
             Actor t = g.actor(n.cs.lastAttacker);
             // a blow struck before the striker's arrest is answered by the sentence, not by the guard
-            if (t != null && t.alive && !alliedWatch(n, t) && !g.law.shielded(t) && !(law && g.law.settled(t.id, n.cs.lastHurt)) && !(law && gaveUp(t))) {
+            if (t != null && t.alive && !over(n, t) && !alliedWatch(n, t) && !g.law.shielded(t) && !(law && g.law.settled(t.id, n.cs.lastHurt)) && !(law && gaveUp(t))) {
                 // (0.4.0) a striker only once placed: seen since, or the blow felt from beside them
                 if (placed(n, t) || g.time - n.cs.lastHurt < 0.6 && n.cs.attackerKnown) return t;
                 if (n.combatant() && n.cs.attackerKnown) lose(n, t, "struck by someone unseen");
@@ -1172,6 +1178,7 @@ public final class AiSystem {
     public void lose(Npc n, Actor t, String why) {
         if (!n.combatant() && n.role != Npc.Role.OFFICER || t == n) return;
         if (n.hunt != null && n.hunt.target == t.id || g.law.inCustody(n)) return;   // nobody goes looking for anybody in cuffs
+        if (g.city != null && g.city.raids.helping(n)) return;   // or drops a bleeding man to go looking
         Stealth.Aware w = stealth.of(n, t);
         float x = w != null ? w.x : t.x, z = w != null ? w.z : t.z;
         if (w == null) {
@@ -1764,6 +1771,8 @@ public final class AiSystem {
     public void unload(Npc n) {
         n.riseSince = -1; n.seatFrontX = n.seatFrontZ = Float.NaN;   // (0.4.9) no rise carried off-stage
         if (!n.loaded || !n.alive) return;
+        // Jim: nobody's looking, so he's up already, stood beside it, and the seat's free
+        if (n.seatFurniture != 0) { if (n.seated) { n.x = n.standX; n.z = n.standZ; } brain.seating.drop(n); }
         g.reactions.cancel(n);
         despawnBody(n);
         n.loaded = false;

@@ -19,7 +19,9 @@ public enum InteriorModel {
 
     private static final int OAK_FACE=0xB27E52, INK=0x222933, STEEL=0x9AA5AB, BONE=0xE3DFD2, TEAL=0x296669;
 
-    public Props.Layer[] build() {
+    public Props.Layer[] build() { return build(0); }
+    /** Jim: 1 is on (a picture, a light on the washer), 2 is a finished load. */
+    public Props.Layer[] build(int state) {
         Meshes.Boxes frame=new Meshes.Boxes(), hardware=new Meshes.Boxes(), soft=new Meshes.Boxes();
         float h=switch(this) {
             case COFFEE_TABLE -> .43f;
@@ -93,6 +95,7 @@ public enum InteriorModel {
                     if(this==DISHWASHER) hardware.rgb(0,.83f,-.402f,.8f,.06f,.02f,INK);
                 }
                 case RANGE -> {
+                    if(state==1) { hardware.rgb(-.2f,h+.012f,-.14f,.2f,.012f,.2f,0xF0641E); hardware.rgb(-.2f,h+.045f,-.14f,.27f,.05f,.27f,INK); hardware.rgb(-.2f,h+.05f,-.36f,.04f,.03f,.2f,INK); }   // ring, pan, handle
                     hardware.rgb(0,.4f,-.405f,.68f,.38f,.035f,INK);
                     for(int x:new int[]{-1,1}) for(int z:new int[]{-1,1})
                         hardware.rgb(.23f*x,h+.012f,.19f*z,.28f,.025f,.25f,INK);
@@ -118,7 +121,13 @@ public enum InteriorModel {
                 case WORKSTATION, TV -> {
                     hardware.rgb(0,h+.1f,.15f,.12f,.2f,.12f,INK);
                     hardware.rgb(0,h+.37f,.15f,.94f,.53f,.07f,INK);
-                    hardware.rgb(0,h+.37f,.108f,.89f,.47f,.016f,0x334B5B);
+                    hardware.rgb(0,h+.37f,.108f,.89f,.47f,.016f,state==1?0x8FC4E8:0x334B5B);
+                    if(this==TV && state==1) {
+                        hardware.rgb(0,h+.23f,.098f,.89f,.19f,.006f,0x5E9A58);
+                        hardware.rgb(-.21f,h+.34f,.095f,.1f,.24f,.006f,0xD8A27A);
+                        hardware.rgb(.2f,h+.32f,.095f,.13f,.2f,.006f,0xC24A3A);
+                        hardware.rgb(.3f,h+.53f,.095f,.1f,.06f,.006f,0xF5E9A0);
+                    }
                     if(this==WORKSTATION) for(int i=0;i<5;i++) hardware.rgb(0,h+.02f,-.27f+i*.04f,.49f,.032f,.035f,INK);
                 }
                 case PRINTER -> {

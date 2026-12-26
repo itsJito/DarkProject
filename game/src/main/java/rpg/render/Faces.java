@@ -104,6 +104,8 @@ public final class Faces {
     public static Mood mood(Rpg g, Actor actor) {
         if (g == null || !actor.alive) return Mood.NEUTRAL;
         if (g.time - actor.cs.lastHurt < 0.7) return Mood.HURT;
+        // Adam: nobody waits for the bus with an arm off
+        if (g.gore != null && g.time >= actor.unconsciousUntil && (actor.armOff != 0 || g.gore.lost(actor, rpg.combat.Gore.Part.LEG_R) || g.gore.lost(actor, rpg.combat.Gore.Part.LEG_L))) return Mood.HURT;
         if (actor.emote >= 0) {
             if (g.time < actor.emoteUntil) return Mood.values()[actor.emote];
             if (actor.emoteNext >= 0) { int next = actor.emoteNext; react(g, actor, Mood.values()[next], actor.emoteNextFor); return Mood.values()[next]; }
@@ -192,7 +194,8 @@ public final class Faces {
                 to.bit(cx, .07f - h / 2, -.5175f, .262f, h, .012f, 0, lid);
                 to.bit(cx, .07f - h, -.5195f, .262f, .011f, .012f, 0, crease);
             }
-            if (f[LOW_L + k] > .03f) { float h = .06f * f[LOW_L + k]; to.bit(cx, -.108f + h / 2, -.5175f, .262f, h, .012f, 0, lid); }
+            // Adam: from under the eye, not from halfway up it. The bottom row used to look out below, so whoever squinted had three eyes
+            if (f[LOW_L + k] > .03f) { float h = .06f * f[LOW_L + k] + .021f; to.bit(cx, -.129f + h / 2, -.5175f, .262f, h, .012f, 0, lid); }
             if (f[BAGS] > .03f) to.bit(cx, -.135f, -.5145f, .2f, .024f * f[BAGS], .012f, 0, mix(skin, 0x4A3550, .38f));
             if (f[TEARS] > .03f) {
                 to.bit(cx + side * .03f, -.105f - .085f * f[TEARS], -.5175f, .03f, .17f * f[TEARS], .014f, 0, 0xA9D3EA);

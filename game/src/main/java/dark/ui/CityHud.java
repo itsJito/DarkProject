@@ -47,6 +47,7 @@ public final class CityHud {
         hud.addFragment(h.new QtePrompt(), "hud", Fragment.Placement.at(Fragment.Anchor.BOTTOM, 0, 170));
         hud.addFragment(h.new FightBars(), "hud", Fragment.Placement.at(Fragment.Anchor.BOTTOM, 0, 120));
         hud.addFragment(h.prompts = h.new Prompts(), "hud", Fragment.Placement.at(Fragment.Anchor.BOTTOM_RIGHT, 16, 84));
+        hud.addFragment(new TalkCard(g, h), "hud", Fragment.Placement.at(Fragment.Anchor.BOTTOM_RIGHT, 16, 84));
         hud.addFragment(h.new Glyphs(), "world", Fragment.Placement.at(Fragment.Anchor.SCREEN, 0, 0));
         hud.addFragment(h.new Queue(), "hud", Fragment.Placement.at(Fragment.Anchor.TOP, 0, 100));
         hud.addFragment(h.radio = new DispatchCard(g), "hud", Fragment.Placement.at(Fragment.Anchor.TOP_LEFT, 24, 20));
@@ -775,10 +776,12 @@ public final class CityHud {
         private rpg.objects.Corpse loot;
         Prompts() { super("city.klasp"); fadeIn = 0.1f; fadeOut = 0.14f; }
         String title = "", sub = ""; int accent = Cue.BLUE;
+        /** Where the panel starts, for whatever stacks on it. */
+        float top;
         final java.util.List<dark.klasp.Klasp.Action> rows = new java.util.ArrayList<>();
         @Override protected boolean active() {
             var k = city.klasp;
-            return hud.scene == Hud.Scene.WORLD && g.player.alive && !hud.modal() && (k.targeting || !k.directActions.isEmpty() || !k.armedActions.isEmpty() || !k.eventActions.isEmpty());
+            return hud.scene == Hud.Scene.WORLD && g.player.alive && !hud.modal() && (k.targeting || k.social.talkingTo() != null || !k.directActions.isEmpty() || !k.armedActions.isEmpty() || !k.eventActions.isEmpty());
         }
         @Override public float width() { return side(320); }
         @Override public float height() { return 130; }
@@ -794,6 +797,9 @@ public final class CityHud {
             else if (!k.armedActions.isEmpty() && k.aimedAt != null) { title = k.nameOf(k.aimedAt); sub = wanted(k.aimedAt, "At gunpoint"); accent = Cue.RED; rows.addAll(k.armedActions); }
             else if (!k.eventActions.isEmpty() && k.confronted != null && (!k.targeting || k.locked == null || k.locked == k.confronted)) {
                 title = k.nameOf(k.confronted); sub = city.events.subtitle(k.confronted); accent = Cue.RED; rows.addAll(k.eventActions);
+            }
+            else if (k.social.talkingTo() != null) {   // David: let go of aim and the replies used to vanish with the keys still live
+                title = "Reply"; sub = k.social.page(); accent = Cue.BLUE; rows.addAll(k.socialActions);
             }
             else if (k.targeting) {
                 if (k.locked == null) { title = "Nobody there"; accent = Cue.MUTED; }
@@ -841,11 +847,11 @@ public final class CityHud {
             float tx = pad + keys + 9, w = ui.width(ui.menu, title, big) + (sub.isEmpty() ? 0 : 18 + ui.width(ui.body, sub, small)) + pad + 12;
             for (var r : rows) w = Math.max(w, tx + ui.width(ui.menu, word(r), text) + (r.enabled() || r.reason() == null ? 0 : 30 + small + ui.width(ui.body, r.reason(), small)) + 12);
             // locked on, it holds one width while the actions come and go
-            w = Math.min(width(), Math.max(ts(loot != null || city.klasp.targeting && city.klasp.locked != null ? 230 : 150), w));
+            w = Math.min(width(), Math.max(ts(loot != null || city.klasp.targeting && city.klasp.locked != null || city.klasp.social.talkingTo() != null ? 250 : 150), w));
             // a why that won't fit beside its action goes under it
             float h = head + (rows.isEmpty() ? 0 : rows.size() * row + 8); var under = new boolean[rows.size()];
             for (int i = 0; i < rows.size(); i++) { var r = rows.get(i); under[i] = !r.enabled() && r.reason() != null && tx + ui.width(ui.menu, word(r), text) + 30 + small + ui.width(ui.body, r.reason(), small) * .8f + 12 > w; if (under[i]) h += ts(17); }
-            x += width() - w; float up = y + height() - h;   // hangs off the right edge, grows upward
+            x += width() - w; float up = top = y + height() - h;   // hangs off the right edge, grows upward
             Cue.slab(ui, x, up, w, h, accent); Cue.head(ui, x, up, w, head);
             float sw = sub.isEmpty() ? 0 : Cue.right(ui, ui.body, sub, x + w - 10, up + ts(8), small, w * .5f, sub.equals("Stranger") || accent == Cue.GREEN ? Cue.MUTED : accent) + 12;
             Cue.line(ui, ui.menu, title, x + pad, up + ts(5.5f), big, w - pad - 10 - sw, rows.isEmpty() ? Cue.MUTED : Cue.TEXT);

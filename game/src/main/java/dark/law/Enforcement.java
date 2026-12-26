@@ -166,6 +166,8 @@ public final class Enforcement {
         public float x, z, r; public String status = "ACTIVE"; public double expires; public int revision;
         public final Set<Long> units = new LinkedHashSet<>();
         public long backup, interviewing;
+        /** Stood in the middle of it when we walked in. Gets asked before anybody shoos them out. */
+        long found; double lookUntil, foundUntil;
         public int warnings;
         double nextStaff, nextStatement;
         public boolean charged;
@@ -695,6 +697,9 @@ public final class Enforcement {
         tally();
         followShots();
         ladder();
+        for (Npc n:g.npcs) if (n.loaded && n.watch() && n.duty!=null && n.duty.incident!=0 && (n.duty.kind==rpg.ai.Duty.Kind.RESPOND || n.duty.kind==rpg.ai.Duty.Kind.SCENE)
+                && collar(n,n.duty.incident)) { n.duty=null; n.nextThink=0; }
+        stumbled();
         investigate(dt);
         controlScenes();
         if (city.law.state == CityLaw.State.INCARCERATED) { dispatch(); return; }
@@ -1196,8 +1201,10 @@ public final class Enforcement {
             officer.duty.until = g.time + 1.5;
             if (Math.hypot(officer.x - pm.x, officer.z - pm.z) > pm.r) continue;
             pm.units.add(officer.id);
+            boolean asking=foundThere(pm,in,officer);
             Npc cover=staffBoundary(pm,in,officer);
-            if ("Interview witnesses".equals(task.kind)) interview(pm,in,officer);
+            if (asking) { }
+            else if ("Interview witnesses".equals(task.kind)) interview(pm,in,officer);
             else pm.interviewing=0;
             if (g.time >= pm.nextCrowd) {
                 // Each officer directs residents they can actually see. Keep the interviewer on task.
@@ -1277,7 +1284,7 @@ public final class Enforcement {
     private boolean fitForScene(Npc n,long incident) {
         return n.alive && n.watch() && !g.law.inCustody(n) && !city.narcotics.holds(n.id) && !assigned.containsKey(n.id) && n.ragdoll==0
                 && n.fightTarget==0 && (n.hunt==null || idleSearch(n,incident)) && n.goal!=rpg.ai.Brain.Goal.AID
-                && g.law.homicide.workedBy(n.id)==null
+                && g.law.homicide.workedBy(n.id)==null && !collar(n,incident)
                 && (n.duty==null || n.duty.incident==incident &&
                     (n.duty.kind==rpg.ai.Duty.Kind.SCENE || n.duty.kind==rpg.ai.Duty.Kind.RESPOND));
     }
@@ -1346,6 +1353,48 @@ public final class Enforcement {
         return null;
     }
 
+    /**
+     * Hoodie: she's stood in the broken glass and we wave her out with the customers. Whoever's right there when the first
+     * officer walks in gets held and asked. Being there proves nothing: no name, no link, no bounty comes of it.
+     */
+    private boolean foundThere(Perimeter pm,Incident in,Npc lead) {
+        if (pm.lookUntil==0) pm.lookUntil=g.time+4;
+        if (pm.found==0 && g.time<pm.lookUntil) {
+            double near=3;
+            if (in.kind.equals("VANDALISM")) for (Npc n:g.npcs) {
+                double d=Math.hypot(n.x-in.x,n.z-in.z);
+                if (d>=near || !n.loaded || !n.alive || n.watch() || n.id==in.victim || n.duty!=null && !city.alarm.shock.busy(n) || n.asleep() || n.ragdoll!=0 || Math.abs(n.y-lead.y)>2
+                        || in.links.containsKey(n.id) || city.alarm.shock.standingBy(n) || g.law.inCustody(n) || !g.vox.clear(lead.x,lead.eyeY(),lead.z,n.x,n.eyeY(),n.z,true,true)   // he can turn his head. He had his back to her and picked the bloke behind her
+                        // he's the one who rang us. Asking him gets "I don't know" out of a man who's just told us her name
+                        || n.memories.stream().anyMatch(k -> k.eventId==in.id && k.subject!=0 && k.witnessed())) continue;
+                near=d; pm.found=n.id; pm.foundUntil=g.time+12; pm.nextStatement=g.time+.7+(lead.id%5)*.12; pm.lookUntil=-1;
+            }
+        }
+        if (pm.found==0) return false;
+        // gone, fighting, legging it, or somebody's named them by now: not a chat any more
+        if (g.time>pm.foundUntil || !(g.actor(pm.found) instanceof Npc n) || !n.loaded || !n.alive || n.ragdoll!=0 || n.fightTarget!=0 || n==city.klasp.locked
+                || n.goal==rpg.ai.Brain.Goal.FLEE || g.law.inCustody(n) || in.links.containsKey(n.id)) { pm.found=0; pm.interviewing=0; return false; }
+        n.waitUntil=g.time+.5;
+        var duty=lead.duty; double d=n.distTo(lead);
+        duty.faceYaw=(float)Math.atan2(lead.x-n.x,lead.z-n.z); duty.focusUntil=g.time+2;
+        if (d>2.7) { duty.x=n.x; duty.z=n.z; duty.arrivedAt=-1; return true; }
+        if (pm.interviewing!=n.id) {
+            // turn round first, then open your mouth. He was shouting at her with the back of his head
+            if (g.time<pm.nextStatement || !g.ai.canSee(lead,n)) return true;
+            pm.interviewing=n.id; pm.nextStatement=g.time+2.2;
+            g.ai.reply(lead,pickLine(lead,"You there, stay where you are. What happened here?","Hold on, you're not going yet. Were you here when it broke?","Hands where I can see them. What are you doing in the middle of this?"));
+            return true;
+        }
+        if (g.time<pm.nextStatement) return true;
+        // heard it, or found it like that: he says so, he's probably been telling everybody else
+        boolean heard=n.memories.stream().anyMatch(k -> k.eventId==in.id && k.subject==0);
+        g.ai.reply(n,heard ? pickLine(n,"I heard it go. I didn't see who.","There was a bang and it was like this. I never saw anybody.","Heard it, turned round, and there it was. That's all I've got.")
+                : pickLine(n,"I was just stood here.","Don't look at me, I was shopping.","I don't know, alright? Can I go?"));
+        g.state.commit("SceneQuestioned",n.id,lead.id,DevCity.CITY,in.id,"found at the scene, asked and let go");
+        pm.nextStatement=g.time+2; pm.found=0; pm.interviewing=0;
+        return true;
+    }
+
     private void interview(Perimeter pm,Incident in,Npc lead) {
         if (g.time<pm.nextStatement) return;
         Npc chosen=null;
@@ -1396,7 +1445,8 @@ public final class Enforcement {
     private int clearBystanders(Perimeter pm, Incident in, Npc officer, int budget) {
         int moved = 0;
         for (Npc n : g.npcs) {
-            if (!n.loaded || !n.alive || n.watch() || n.id == in.victim || n.duty != null || n.id==pm.interviewing || n.hunt != null
+            if (!n.loaded || !n.alive || n.watch() || n.id == in.victim || n.duty != null || n.id==pm.interviewing || n.id==pm.found || n.hunt != null
+                    || city.alarm.shock.standingBy(n)   // Jim: it's his shop, he takes himself outside
                     || city.ems.out(n)   // shooing the bloody paramedics off, brilliant policing
                     || n.fightTarget != 0 || n.asleep() || n.ragdoll != 0 || g.law.inCustody(n)
                     || n.goal == rpg.ai.Brain.Goal.AID || n.goal == rpg.ai.Brain.Goal.FLEE
@@ -1404,6 +1454,8 @@ public final class Enforcement {
             float dx = n.x - pm.x, dz = n.z - pm.z;
             if (dx*dx + dz*dz > pm.r*pm.r || Math.abs(n.y - officer.y) > 2 || !g.ai.canSee(officer,n)) continue;
             if (account(n,in.id)!=null) continue;
+            // he's named her himself and holds the door open for her. No
+            if (in.links.get(n.id) instanceof Link l && !l.cleared) continue;
             double angle = Math.atan2(dz, dx);
             // A nearby point can be on the far side of a fence. Prefer a clear walk before routing around obstacles.
             for (int attempt = 0; attempt < 16; attempt++) {
@@ -1424,6 +1476,51 @@ public final class Enforcement {
             if (moved >= budget) break;
         }
         return moved;
+    }
+
+    /** Hoodie: he watched her do it and she's right there. Then he's got an arrest to make, not a scene to tape off. */
+    private boolean collar(Npc o,long incident) {
+        Incident in=incidents.get(incident);
+        if (in==null || g.state.minutes-in.minutes>20) return false;
+        for (var k:o.memories) if (k.eventId==incident && k.subject!=0 && k.witnessed() && g.actor(k.subject) instanceof Npc s && s!=o
+                && s.alive && s.loaded && !s.watch() && s.ragdoll==0 && !g.law.inCustody(s) && s.distTo(o)<15 && g.ai.canSee(o,s)) return true;
+        return false;
+    }
+    private double nextStumble;
+    /** Hoodie: he's stood two metres from a smashed shop and strolls off on patrol. His scene now, no phone call needed. */
+    private void stumbled() {
+        if (g.time<nextStumble) return;
+        nextStumble=g.time+.4;
+        for (Incident in:new ArrayList<>(incidents.values())) {
+            if (!in.kind.equals("VANDALISM") || g.state.minutes-in.minutes>30 || in.discovered && !investigating(in) || attended(in)) continue;
+            for (String key:rosters.getOrDefault("patrol",List.of())) {
+                Long id=Residents.IDS.get(key);
+                if (id==null || !(g.actor(id) instanceof Npc n) || !n.loaded || n.asleep() || n.duty!=null || busy(id) || !fitForScene(n,in.id)
+                        || Math.hypot(n.x-in.x,n.z-in.z)>8 || !g.vox.clear(n.x,n.eyeY(),n.z,in.x,n.y+1.2f,in.z,true,true)) continue;
+                // the mess is all he's got: nobody's name comes with it
+                if (!in.discovered) report(in.id,"evidence:wreck",0,null,1,1);
+                Task t=null; for (Task x:in.tasks) if (!x.done()) { t=x; break; }
+                if (t==null) break;
+                // whoever dispatch had on the way can turn round
+                if (t.officer!=0 && g.actor(t.officer) instanceof Npc old) release(old);
+                for (Npc o:g.npcs) if (o!=n && o.duty!=null && o.duty.incident==in.id && o.duty.kind==rpg.ai.Duty.Kind.RESPOND) { o.duty=null; o.nextThink=0; }
+                t.officer=n.id; t.bestDistance=Float.POSITIVE_INFINITY; t.advancedAt=g.time;
+                send(n,t.tx(in),t.tz(in));
+                g.state.commit("SceneFound",n.id,0,DevCity.CITY,in.id,"walked in on it");
+                break;
+            }
+        }
+    }
+    /** An officer's already standing there, for this one or for another case on the same spot. */
+    private boolean attended(Incident in) {
+        for (Incident o:incidents.values()) {
+            if (o!=in && (!investigating(o) || Math.hypot(o.x-in.x,o.z-in.z)>SAME_SCENE)) continue;
+            for (Task t:o.tasks) if (!t.done()) {
+                if (t.officer!=0 && g.actor(t.officer) instanceof Npc n && n.loaded && Math.hypot(n.x-in.x,n.z-in.z)<10) return true;
+                break;
+            }
+        }
+        return false;
     }
 
     /** Somebody's already working another case on the same patch of ground; this one's theirs to get to next. */
@@ -2182,7 +2279,7 @@ public final class Enforcement {
             if (jurisdiction!=null && !jurisdiction.equals(n.homeJurisdiction)) continue;
             if (n.ragdoll!=0 || n.hunt!=null || n.asleep() || n.goal==rpg.ai.Brain.Goal.AID) continue;
             if (n.duty!=null && n.duty.kind==rpg.ai.Duty.Kind.RESPOND && n.duty.incident==incidentId) return n;
-            if (n.duty!=null || busy(n.id)) continue;
+            if (n.duty!=null || busy(n.id) || collar(n,incidentId)) continue;
             free.add(n);
         }
         if (free.isEmpty()) { log("urgent call (" + what + ") for incident " + incidentId + " deferred: no unit free"); return null; }

@@ -50,6 +50,24 @@ final class CityChecksCompound {
         t.frames(6); c.compounds.fit(s); t.frames(20);
         return s;
     }
+    /** Every plan put up once, every piece in it: which way it would have gone before, which way it goes now. */
+    static void compoundFacings() {
+        t.section("Compounds: everything the right way round"); int all = 0, turned = 0; var bad = new ArrayList<String>();
+        for (String plan : c.compounds.plans.keySet()) {
+            Site s = stand("facings_" + plan, plan);
+            try {
+                rpg.world.Facing.Room room = (x, y, z) -> g.vox.solid(x, y, z) && g.objects.furnitureAt(x, y, z) == null;
+                for (var f : s.fittings) {
+                    all++; int was;
+                    if (f.kind == rpg.objects.Furniture.Kind.CHAIR) { double d = 99; for (char k : new char[]{'T', 'K'}) for (var a : s.at(k)) d = Math.min(d, Math.hypot(a.x() - f.x, a.z() - f.z)); was = d > 3 ? 2 : f.facing; }
+                    else { var boxes = new ArrayList<float[]>(); for (var l : rpg.render.Props.furniture(f.kind, 1, 1, f.h, 7)) boxes.addAll(l.boxes().list); was = rpg.world.Facing.solve(room, f.x0, f.z0, f.x1, f.z1, f.floor, f.h, rpg.world.Facing.front(boxes), 0, null); }
+                    if (was != f.facing) { turned++; System.out.println("    (turned) " + plan + ": " + f.name + " at " + (f.x0 - s.x0) + "," + (f.z0 - s.z0) + " was " + was + ", now " + f.facing); }
+                }
+                for (String w : dark.world.Placing.wrong(g)) if (s.fittings.stream().anyMatch(f -> w.startsWith(f.name + " at " + f.x0 + "," + f.z0 + " "))) { bad.add(w); System.out.println("    (facing) " + plan + ": " + w); }
+            } finally { done(s); }
+        }
+        System.out.println("    (turned) " + turned + " of " + all + " pieces go another way than before"); t.need("every piece in every compound faces the right way (" + bad.size() + " don't)", bad.isEmpty());
+    }
     private static List<Npc> crew(People.Kind k, int n, Site s) {
         List<Npc> l = new ArrayList<>(); var spots = s.at('P');
         for (int i = 0; i < n; i++) { var a = spots.get(i % spots.size()); Npc o = make(k, a.x() + (i >= spots.size() ? .8f : 0), a.z()); l.add(o); }

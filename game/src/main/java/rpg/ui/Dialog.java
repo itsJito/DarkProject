@@ -24,6 +24,8 @@ public final class Dialog {
      * means - Escape, or walking off: a halting officer's fine put off is that answer, not a question left hanging.
      */
     public Runnable dismissed;
+    /** Small print for the card: label, value. Nobody says this part out loud. */
+    public String[][] sheet = {};
     public int focusedChoice, choiceOffset, textOffset;
     /** An item held out to the player (gamefixes): the box becomes the offer card, Accept or Decline. */
     public rpg.item.ItemStack offer;

@@ -103,4 +103,40 @@ final class CityChecksDispatch {
         for (var s : c.wardrobe.shop.values()) { var l = c.wardrobe.lookOf(s.sku); if (s.slot.equals(slot) && l != null && l.type().contains(type)) { c.wardrobe.wear(c.wardrobe.add(s.sku, s.name, s.slot, s.index, s.color, "scenario")); return; } }
         t.need("something to wear: " + type, false);
     }
+
+    /** Your crimes only, quick, and dead air once you're dead or booked. CITY_ONLY=dispatchHush */
+    static void dispatchHush() {
+        t.section("Dispatch: minds its business");
+        g.ui.console.core.set("ai_disabled", "1"); CityChecks004.fresh(); CityChecksEvents.hour(13);
+        var d = c.dispatch; var e = c.enforcement; float[] at = CityChecks005.clearSpot(dark.world.DevCity.spawnX, dark.world.DevCity.spawnZ, 3, 4);
+        g.teleport(g.player, at[0], dark.world.DevCity.FLOOR, at[1]); dress("hoodie", "top"); dress("jeans", "legs"); run(1);
+        int before = d.log.size(); var other = CityChecks005.res("officer2");
+        // somebody else's crime, and a witness who swears it was you
+        var in = e.incident(e.newIncidentId("CHECK", 0), "ASSAULT", other, at[0], at[1]);
+        e.reportWith(in.id, "witness:" + CityChecks005.res("officer").id, c.me, Map.of(), .9f, 1f); run(4);
+        t.need("somebody else did it: not a word, even with your name on it", d.now == null && d.log.size() == before); e.incidents.remove(in.id);
+        // how long one takes, for real
+        long id = crime("ROBBERY"); double t0 = g.time; while (d.now == null && g.time - t0 < 5) t.frames(1); double on = g.time;
+        t.need("it comes on within a second (" + r(on - t0) + " s)", d.now != null && on - t0 < 1);
+        int len = d.now == null ? 0 : d.now.text.length(); while (d.now != null && d.now.read(g.time) < len && g.time - on < 20) t.frames(1); double typed = g.time - on;
+        if (d.now != null) { for (int i = 0; i < 30; i++) t.draw(); t.shot("hush-1-card"); }
+        while (d.now != null && g.time - on < 30) t.frames(1); double all = g.time - on;
+        System.out.println("[Dispatch] " + len + " letters: typed in " + r(typed) + " s, gone after " + r(all) + " s");
+        t.need("typed in under four seconds, gone in under nine", typed < 4 && all < 9);
+        // dead, mid-sentence
+        crime("MURDER"); run(1.5); t.need("the radio's on you", d.now != null); int said = d.log.size();
+        g.combat.bleedOut(g.player, 0); t.frames(3); t.need("dead: the card's gone that second", !g.player.alive && d.now == null); g.ui.draw(t.ui, t.win.width, t.win.height, false, 1 / 60f);
+        for (int i = 0; i < 60 * 25 && (g.death.active || !g.player.alive); i++) { if (g.death.choosing()) g.death.proceed(); t.frames(1); }
+        t.need("back on your feet", g.player.alive); e.reportWith(id, "camera:late", c.me, Map.of("weapon", "CROSSBOW"), .95f, 1f); run(12);
+        t.need("nothing about it at the hospital door (" + d.log.subList(Math.min(said, d.log.size()), d.log.size()) + ")", d.now == null && d.log.size() == said); t.shot("hush-2-hospital");
+        // booked, mid-sentence
+        CityChecks004.fresh(); g.teleport(g.player, at[0], dark.world.DevCity.FLOOR, at[1]); run(1); crime("ASSAULT"); run(1.5); t.need("a new crime still gets read out", d.now != null); said = d.log.size();
+        c.law.devCustody(false, 3); t.frames(5); t.need("booked: the card's gone", d.now == null); run(8); t.shot("hush-3-cell"); c.law.release(); run(12);
+        t.need("and nothing when they let you out (" + d.log.subList(Math.min(said, d.log.size()), d.log.size()) + ")", d.now == null && d.log.size() == said);
+        crime("THEFT"); run(1.5); t.need("a fresh one after that does", d.now != null);
+        CityChecks004.fresh(); g.ui.console.core.set("ai_disabled", "0");
+    }
+    private static long n = 0;
+    private static long crime(String kind) { long id = c.enforcement.newIncidentId("CHECK", 0); c.enforcement.incident(id, kind, g.player, g.player.x, g.player.z); c.enforcement.reportWith(id, "camera:till" + n++, c.me, Map.of(), .95f, 1f); return id; }
+    private static String r(double v) { return String.format(Locale.ROOT, "%.1f", v); }
 }

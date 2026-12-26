@@ -51,8 +51,8 @@ final class DispatchCard extends Fragment {
         ui.rect(x + 4, y, 60, HEAD, argb(RED, .10f * f.left())); ui.rect(x + 4, y, 60, HEAD, argb(BLUE, .14f * f.right()));
         ui.rect(x, y + HEAD - 1, W, 1, 0x30FFFFFF);
         ui.text(ui.menu, c.dept.toUpperCase() + " DISPATCH", x + PAD + 2, y + 8, 14, TEXT);
-        String tag = switch (c.kind) { case REPORT -> c.tier >= 4 ? "PRIORITY 1" : c.tier >= 2 ? "PRIORITY 2" : "NEW CALL"; case UPDATE -> "UPDATE"; case NAMED -> "ID"; case CONTACT -> "VISUAL"; case LOST -> "LOST"; case RAISE -> "UPGRADE"; case CLEAR, CUSTODY -> "CODE 4"; };
-        int hue = switch (c.kind) { case CLEAR, CUSTODY -> 0xFF7FD69A; case LOST, UPDATE, NAMED -> 0xFFFFC46B; default -> c.tier >= 2 ? 0xFFFF6A5C : 0xFF8FC7FF; };
+        String tag = switch (c.kind) { case REPORT -> c.tier >= 4 ? "PRIORITY 1" : c.tier >= 2 ? "PRIORITY 2" : "NEW CALL"; case UPDATE -> "UPDATE"; case NAMED -> "ID"; case CONTACT -> "VISUAL"; case LOST -> "LOST"; case RAISE -> "UPGRADE"; case CLEAR -> "CODE 4"; };
+        int hue = switch (c.kind) { case CLEAR -> 0xFF7FD69A; case LOST, UPDATE, NAMED -> 0xFFFFC46B; default -> c.tier >= 2 ? 0xFFFF6A5C : 0xFF8FC7FF; };
         float tw = ui.width(ui.menu, tag, 11);
         ui.rect(x + W - PAD - tw - 12, y + 7, tw + 12, 17, hue & 0x30FFFFFF); ui.text(ui.menu, tag, x + W - PAD - tw - 6, y + 9, 11, hue);
         wave(ui, x + W - PAD - tw - 84, y + HEAD / 2, f.carrier(), hue, calm);

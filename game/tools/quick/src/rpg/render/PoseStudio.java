@@ -37,6 +37,11 @@ public class PoseStudio {
                 System.arraycopy(rig.seg[s.ordinal()], 0, sg.m, 0, 16); m.set(root).mul(sg);
                 tris(im, zb, body.base[s.ordinal()], m.m, az, el); tris(im, zb, body.outer[s.ordinal()], m.m, az, el);
             }
+            if (look.hair != 0) {   // David: "hair14:pistol" is style 14 all the way round
+                System.arraycopy(rig.seg[CharModel.Seg.HEAD.ordinal()], 0, sg.m, 0, 16); int rgb = Appearance.hairColor(look.hairColor); int[] hd = Skin.paint(look, null).body.head; float hs = hd[1];
+                for (int k = 0; k < 2; k++) { m.set(root).mul(sg).translate(0, k == 0 ? hs / 2 : 0, 0).scale(hd[0], hs, hd[2]);
+                    float[] v = (k == 0 ? Meshes.hair(look.female, look.hair) : Meshes.hairHang(look.female, look.hair)).vertices(); for (int i = 0; i + 30 <= v.length; i += 10) { v[i + 3] *= (rgb >> 16 & 255) / 255f; v[i + 4] *= (rgb >> 8 & 255) / 255f; v[i + 5] *= (rgb & 255) / 255f; } tris(im, zb, v, m.m, az, el); }
+            }
             var away = a.stowing(t); boolean in = a.inHand(t);
             if (in || away != null) {
                 ItemDef d = (away != null ? away : gun).def; int ph = GunHolds.phase(d, a, t, gun);
@@ -87,9 +92,13 @@ public class PoseStudio {
         for (String what : x[1].split(",")) GunHolds.of(Items.find(what.split(":")[1]));
         var pool = java.util.concurrent.Executors.newFixedThreadPool(4); var jobs = new ArrayList<java.util.concurrent.Future<?>>();
         for (String what : x[1].split(",")) jobs.add(pool.submit(() -> {
-            String[] w = what.split(":"); String gun = w[1]; Gait.Style style = w.length > 2 ? Gait.Style.valueOf(w[2]) : Gait.Style.values()[0];
+            String[] w = what.split(":"); String hair = w[0].startsWith("hair") ? w[0].substring(4) : ""; if (!hair.isEmpty()) w[0] = "hair"; String gun = w[1]; Gait.Style style = w.length > 2 ? Gait.Style.valueOf(w[2]) : Gait.Style.values()[0];
             List<BufferedImage[]> c = new ArrayList<>(); List<String> n = new ArrayList<>();
             switch (w[0]) {
+                case "hair" -> {
+                    for (int sex = 0; sex < 2; sex++) { Shot s = new Shot(gun, style, false); s.a.eq.set(ItemDef.Slot.MAIN, null); s.look.female = sex == 1; s.look.hair = Integer.parseInt(hair); s.look.hairColor = 3; s.body = CharModel.build(Skin.paint(s.look, null)); s.step(1);
+                        for (float az : new float[]{0, .8f, 1.57f, 2.4f, 3.14f}) { c.add(new BufferedImage[]{s.draw(az, .05f), s.draw(az, .4f), s.draw(az, -.15f)}); n.add((sex == 1 ? "f " : "m ") + Math.round(az * 57)); } }
+                }
                 case "hold" -> { Shot s = new Shot(gun, style, true); c.add(all(s)); n.add("carry"); s.aimTo = 1; for (int i = 0; i < 3; i++) { s.step(.05f); c.add(all(s)); n.add("raise " + (i + 1) * 50 + "ms"); } s.step(.8f); c.add(all(s)); n.add("aim"); s.a.pitch = .5f; s.step(.4f); c.add(all(s)); n.add("aim up"); s.a.pitch = -.4f; s.step(.4f); c.add(all(s)); n.add("aim down"); }
                 case "fire" -> { Shot s = new Shot(gun, style, true); s.aimTo = 1; s.step(1); s.a.gunShotAt = s.t; for (float f : new float[]{.017f, .017f, .033f, .033f, .05f, .1f, .2f}) { s.step(f); c.add(all(s)); n.add(Math.round((s.t - s.a.gunShotAt) * 1000) + "ms"); } }
                 case "auto" -> { Shot s = new Shot(gun, style, true); s.aimTo = 1; s.step(1); s.fireEvery = .1; for (int i = 0; i < 7; i++) { s.step(.05f); c.add(all(s)); n.add("burst " + i); } }

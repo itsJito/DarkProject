@@ -204,6 +204,9 @@ public final class Rumors {
     }
     public boolean tell(Npc teller, Npc hearer, Memory m, boolean shout) {
         if (busyTalking(teller) || busyTalking(hearer) || Squads.busy(g, teller) || Squads.busy(g, hearer) || snitching(teller, hearer, m) || walking(teller, hearer, m)) return false;
+        // Jim: half a second after it goes bang nobody's telling anybody anything. A scream's different. And whoever did it doesn't bring it up
+        if (!shout && g.city != null && (g.city.alarm.shock.busy(teller) || g.city.alarm.shock.busy(hearer))) return false;
+        if (g.city != null && g.city.enforcement.incidents.get(m.eventId) instanceof dark.law.Enforcement.Incident in && in.truth() == teller.id && teller.id != 0) return false;
         if (teller == hearer || !news(m) || m.subject == hearer.id || m.confidence < 0.25f ||
                 !teller.memories.contains(m) || knows(hearer, m) || !audible(teller, hearer, shout ? 14 : 4.5f)) return false;
         hearer.remember(m.rumorFrom(teller), 24);

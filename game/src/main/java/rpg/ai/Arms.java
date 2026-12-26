@@ -115,7 +115,7 @@ public final class Arms {
                     if (seen) n.wantYaw = (float) Math.atan2(-(p.x - n.x), -(p.z - n.z));
                     word = kind == Kind.SHOT ? "Were those gunshots?" : "Is that a fight?";
                 }
-                if (times >= 3 && town) { word = "Somebody call the cops! This guy's waving a weapon around!"; callGuard(n, p); }
+                if (times >= 3 && town) { word = tight(n) ? "You're bringing heat down here. Knock it off." : "Somebody call the cops! They're waving a weapon around!"; callGuard(n, p); }
             }
         }
         if (!quiet && word != null && !word.isEmpty()) { ai.say(n, word); n.armsSaidAt = g.time; }
@@ -137,7 +137,7 @@ public final class Arms {
                 if (n.employer != null && p == g.player) { n.wantYaw = (float) Math.atan2(-(p.x - n.x), -(p.z - n.z)); word = pick(n, "Expecting trouble?", "Something going on, boss?", "Say the word if you need a hand."); break; }
                 if (d < 3) { n.fearOf = p.id; n.fearX = p.x; n.fearZ = p.z; n.fearSeenAt = g.time - 9; n.hideSet = false; n.nextThink = 0; }
                 else n.wantYaw = (float) Math.atan2(-(p.x - n.x), -(p.z - n.z));
-                word = times >= 3 ? "Somebody call the cops - they won't put that away!" : pick(n, "Why's that out?", "Put that away, would you? You're scaring people.", "Whoa - easy with that thing!");
+                word = times >= 3 ? tight(n) ? "You're bringing heat down here. Put it away." : "Somebody call the cops - they won't put that away!" : pick(n, "Why's that out?", "Put that away, would you? You're scaring people.", "Whoa - easy with that thing!");
                 if (times >= 3 && town) callGuard(n, p);
             }
         }
@@ -148,8 +148,10 @@ public final class Arms {
 
     private static String pick(Npc n, String... lines) { return lines[(int) Math.floorMod(n.id + n.conversations, (long) lines.length)]; }
 
+    private boolean tight(Npc n) { return g.city != null && g.city.roles.tight(n.id); }
     /** A shout for the police: the nearest officer of the place within earshot comes to keep an eye on the player. */
     private void callGuard(Npc caller, Actor p) {
+        if (tight(caller)) return;   // Simon: nobody in a crew fetches a cop. Ever
         Npc best = null; float bd = 30;
         for (Npc o : g.npcs) if (o.alive && o.loaded && o.watch() && o.homeJurisdiction.equals(Places.jurisdiction(p.x, p.z)) && o.distTo(caller) < bd) { best = o; bd = o.distTo(caller); }
         if (best == null || best.goal == Brain.Goal.FIGHT) return;

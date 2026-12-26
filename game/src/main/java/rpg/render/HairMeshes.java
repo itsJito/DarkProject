@@ -189,12 +189,11 @@ public final class HairMeshes {
                 box(b, -0.44f, TOP + 3.1f * U, -0.6f, 0.44f, TOP + 5.1f * U, -0.36f, 1.04f);     // the roll's crest
                 box(b, -0.44f, TOP - 2 * U, -0.5f - 1.3f * U, 0.44f, TOP + 3.1f * U, -0.48f, 0.97f);
             }
-            case 14 -> {                                           // Ponytail: pulled back tight, tied at the nape
+            case 14 -> {                                           // Ponytail: pulled back tight, tied high enough to swing
                 cap(b, U * 1.1f, EAR_TOP - 2 * U, EAR_TOP, -0.36f, 0.97f);
                 box(b, -0.5f, TOP, -0.5f, 0.5f, TOP + 1.5f * U, 0.5f, 0.98f);
                 for (float x = -0.36f; x <= 0.37f; x += 0.12f) box(b, x - 0.2f * U, TOP + 0.3f * U, -0.5f, x + 0.2f * U, TOP + 1.7f * U, 0.5f, 0.84f);   // drawn back
-                box(b, -0.13f, -0.14f, 0.5f, 0.13f, 0.12f, 0.5f + 3 * U, 0.4f);           // the tie
-                box(b, -0.11f, -0.1f, 0.5f + 3 * U, 0.11f, 0.1f, 0.5f + 5 * U, 0.98f);
+                gather(b);
             }
             case 15 -> {                                           // Small Afro: a rounded, even halo of tight curls
                 float r = 3 * U;
@@ -273,13 +272,21 @@ public final class HairMeshes {
     public static Boxes underCap(int style) {
         Boxes b = new Boxes();
         if (style == 14) {
-            box(b, -0.105f, JAW, 0.48f, 0.105f, 0.16f, 0.72f, 0.94f);
+            gather(b);
+            box(b, -0.525f, -0.14f, 0.47f, 0.525f, 0.4f, 0.545f, 0.92f);   // or the tail's growin' outta bare scalp
         } else if (hasFall(style)) {
             box(b, -0.53f, JAW, 0.48f, 0.53f, 0.28f, 0.575f, 0.91f);
             for (int side : new int[]{-1, 1})
                 box(b, side * 0.49f, JAW, -0.29f, side * 0.60f, 0.28f, 0.49f, 0.96f);
         }
         return b;
+    }
+
+    /** Hair pulled into the tie, and the tie. Same spot with a hat on. */
+    private static void gather(Boxes b) {
+        box(b, -0.3f, -0.12f, 0.5f, 0.3f, 0.24f, 0.585f, 0.95f);
+        box(b, -0.19f, -0.07f, 0.5f, 0.19f, 0.19f, 0.61f, 1f);
+        box(b, -0.115f, -0.035f, 0.55f, 0.115f, 0.145f, 0.675f, 0.35f);
     }
 
     public static Boxes hang(boolean female, int style) {
@@ -324,9 +331,17 @@ public final class HairMeshes {
                 for (int sd = -1; sd <= 1; sd += 2) for (int i = 0; i < 3; i++) box(b, sd * 0.56f - U, -0.45f + i * 0.06f, -0.2f + i * 0.12f, sd * 0.56f + U, 0.0f, -0.12f + i * 0.12f, 0.84f);
             }
             case 14 -> {
-                float len = female ? 0.95f : 0.7f;
-                box(b, -0.1f, -len, back + 0.14f, 0.1f, 0.05f, back + 0.3f, 0.97f);
-                box(b, -0.07f, -len - 0.12f, back + 0.16f, 0.07f, -len, back + 0.28f, 0.9f);
+                // David: zero down here is the bottom of the head, so the tail starts half a head UP, out the tie. It used to float
+                float up = 0.5f, end = female ? -0.9f : -0.6f, mid = (up - 0.4f + end) / 2;
+                box(b, -0.12f, up - 0.12f, 0.64f, 0.12f, up + 0.17f, 0.8f, 1f);
+                box(b, -0.155f, up - 0.42f, 0.5f, 0.155f, up + 0.08f, 0.83f, 0.98f);
+                box(b, -0.17f, mid, 0.49f, 0.17f, up - 0.38f, 0.79f, 0.95f);
+                box(b, -0.14f, end, 0.43f, 0.14f, mid + 0.04f, 0.72f, 0.92f);
+                for (int i = -1; i <= 1; i++) {
+                    box(b, i * 0.092f - 0.045f, end - 0.15f + Math.abs(i) * 0.06f, 0.45f, i * 0.092f + 0.045f, end + 0.03f, 0.67f, 0.86f + i * 0.04f);   // the ends, uneven
+                    box(b, i * 0.1f - 0.014f, up - 0.4f, 0.8f, i * 0.1f + 0.014f, up + 0.05f, 0.838f, 0.8f);
+                    box(b, i * 0.11f - 0.014f, mid + 0.02f, 0.76f, i * 0.11f + 0.014f, up - 0.4f, 0.798f, 0.78f);
+                }
             }
             default -> { }
         }

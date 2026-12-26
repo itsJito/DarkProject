@@ -164,10 +164,14 @@ final class CityChecks010 {
         g.gore.evidence.removeIf(e -> e.kind == rpg.combat.Gore.Kind.BLOOD);   // nor their blood (an earlier gunfight's trail across town)
         float[] sp = DevCity.place("plaza").point("gather");
         float x = sp[0] + 3, z = sp[2] + 10;
+        CityChecksEvents.jump(13);   // whatever ran before this left it dark, and nobody sees blood in the dark
         // the player well away, so nothing they do enters into it
         t.at(sp[0] - 30, DevCity.FLOOR, sp[2] - 30, 0);
         java.util.List<Npc> folk = new java.util.ArrayList<>();
-        for (Npc n : g.npcs) if (n.alive && n.loaded && !n.watch() && !n.soldier && !n.combatant() && n.companionOf == 0 && c.roles.org(n.id) == null && !n.asleep()) { folk.add(n); if (folk.size() == 2) break; }
+        for (Npc n : g.npcs) if (n.alive && n.loaded && !n.watch() && !n.soldier && !n.combatant() && n.companionOf == 0 && c.roles.org(n.id) == null && !n.asleep()) { folk.add(n); }
+        // somebody who'd scream, or there's no scream to hear
+        var loud = java.util.List.of(dark.social.Temperament.ANXIOUS, dark.social.Temperament.TIMID, dark.social.Temperament.CAUTIOUS, dark.social.Temperament.VOLATILE, dark.social.Temperament.CURIOUS, dark.social.Temperament.MEDIATOR);
+        folk.sort(java.util.Comparator.comparingInt(n -> { int k = loud.indexOf(dark.social.Temperament.of(n)); return k < 0 ? 99 : k; }));
         Npc w = folk.get(0), other = folk.get(1);
         java.util.function.BiConsumer<Npc, float[]> stand = (n, at) -> { g.teleport(n, at[0], DevCity.FLOOR, at[1]); n.duty = null; n.fearOf = 0; n.yaw = at[2]; n.speech = null; };
         // the witness 7 m south of the spot, facing it (yaw 0 faces -z); the other behind them facing away
@@ -175,25 +179,37 @@ final class CityChecks010 {
         stand.accept(other, new float[]{x + 2, z + 16, (float) Math.PI});
         int u0 = A.uneasy;
         g.gore.pool(x, z, 0.7f, other.id, 0);
-        A.update(1);
+        A.update(1); t.run(3);
         System.out.println("    (scenario) scenes " + A.lastScenes + "; witness says " + w.speech);
         t.need("a little blood makes a passer-by uneasy", A.uneasy > u0 && A.worst() == dark.ai.Alarm.Step.UNEASY && w.fearOf == 0);
         var in = c.enforcement.incident(c.enforcement.newIncidentId("ASSAULT", 0), "ASSAULT", other, x, z);
         c.enforcement.anonymous(in.id, "a fight");
         for (int i = 0; i < 5; i++) g.gore.pool(x + 1.2f * (i - 2), z - 1, 0.9f, other.id, 0);
         stand.accept(w, new float[]{x, z + 7, 0});
-        int a0 = A.alarmed, r0 = A.reports; A.update(1);
+        int a0 = A.alarmed, r0 = A.reports, d0 = A.shock.ran + A.shock.froze + A.shock.stared + A.shock.helped + A.shock.rang; A.update(1); boolean early = A.reports > r0;
+        for (int i = 0; i < 40 && A.reports == r0; i++) t.run(1);
         System.out.println("    (scenario) worst " + A.worst() + "; witness says " + w.speech);
-        t.need("a lot of blood alarms them: they back away and call it in", A.alarmed > a0 && w.fearOf != 0 && A.reports > r0);
+        t.need("a lot of blood alarms them, and it takes them a moment", A.alarmed > a0 && !early);
+        t.need("and somebody does something about it", A.reports > r0 || A.shock.ran + A.shock.froze + A.shock.stared + A.shock.helped + A.shock.rang > d0);
         t.need("the same scene is not reacted to twice", !reactsAgain(A, w));
         for (int i = 0; i < 4; i++) c.firearms.gunfire.add(new double[]{x, z, g.time});
         stand.accept(w, new float[]{x, z + 7, 0});
         stand.accept(other, new float[]{x + 2, z + 16, (float) Math.PI});
-        int p0 = A.panicked, e0 = c.enforcement.escalations; A.update(1);
+        int p0 = A.panicked, h0 = A.shock.heard, s0 = A.shock.screams, e0 = c.enforcement.escalations; A.update(1); t.run(5);
         System.out.println("    (scenario) worst " + A.worst() + "; witness says " + w.speech + "; the one behind fears " + other.fearOf);
+        System.out.printf("    (scenario) %s is %s, %d screamed, %d heard one; %s behind is %.1f m off, goal %s, duty %s, busy with something %b%n", w.name, dark.social.Temperament.of(w), A.shock.screams - s0, A.shock.heard - h0, other.name, other.distTo(w), other.goal, other.duty == null ? "none" : other.duty.why, A.shock.busy(other));
+        System.out.printf("    (scenario) in %s's head: %s; fears %d, duty %s, goal %s%n", w.name, A.shock.of(w), w.fearOf, w.duty == null ? "none" : w.duty.why, w.goal);
         t.need("blood with gunfire sets off panic", A.panicked > p0 && A.worst() == dark.ai.Alarm.Step.PANICKED);
-        t.need("a scream sends those nearby running, unseen or not", other.fearOf != 0);
+        t.need("a scream reaches whoever's near, seen or not", A.shock.screams > s0 && A.shock.heard > h0);
+        for (int i = 0; i < 40 && c.enforcement.escalations == e0; i++) t.run(1);
         t.need("the open case's scene is widened and secured", c.enforcement.escalations > e0);
+        // shots two streets away and blood at his feet: he doesn't wait for them to finish first
+        Npc third = folk.get(2); float[] far = DevCity.place("plaza").point("gather"); float qx = far[0] - 9, qz = far[2] - 9; for (Npc n : g.npcs) if (!folk.contains(n) && n.alive && n.loaded && !n.dummy && n.routine != null && n.routine.pet == null && !n.watch() && !n.soldier && c.roles.crew(n.id) == null && n.fearOf == 0 && n.duty == null && n.restraint == 0 && !n.asleep() && !A.shock.busy(n)) { third = n; break; }   // the others have had their fill of this street
+        stand.accept(third, new float[]{qx, qz + 6, 0}); for (int i = 0; i < 5; i++) g.gore.pool(qx + 1.2f * (i - 2), qz, .9f, other.id, 0);
+        double t0 = g.time, took = -1; int fired = 0; A.update(1);
+        for (int i = 0; i < 60 * 7 && took < 0; i++) { if (i % 12 == 0) { c.firearms.gunfire.add(new double[]{qx, qz - 34, g.time}); fired++; } t.frames(1); String of = A.shock.of(third); if (of.startsWith("REALISE") || of.startsWith("SEARCH") || third.fearOf != 0) took = g.time - t0; }
+        System.out.printf("    (scenario) shots 40 m off, %d of them: %s has it after %.1f s; %s%n", fired, third.name, took, A.shock.of(third));
+        t.need("shots two streets off don't hold him up", took >= 0 && took < 5);
         CityChecks.daytime();
         t.at(x - 7, DevCity.FLOOR, z + 13, 0);
         g.reviewCam = new float[]{x - 6, DevCity.FLOOR + 4, z + 12, x, DevCity.FLOOR + 0.5f, z + 4};

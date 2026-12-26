@@ -17,6 +17,13 @@ public final class CharModel {
     /** Vertices (10 floats each: position, colour, normal) per segment, base and outer layer. */
     public final float[][] base = new float[SEGS][], outer = new float[SEGS][];
 
+    /** Adam: the torn ends, only for whoever lost something: what's left on him and what's on the floor, two layers each, by the limb's upper segment. */
+    public final float[][][] torn = new float[4][SEGS][];
+    void tear(Skin s, Seg up, boolean burnt) {
+        float[][] a = Stump.build(s, up, false, burnt), b = Stump.build(s, up, true, burnt);
+        torn[0][up.ordinal()] = a[0]; torn[1][up.ordinal()] = a[1]; torn[2][up.ordinal()] = b[0]; torn[3][up.ordinal()] = b[1];
+    }
+
     public static CharModel build(Skin s) {
         CharModel m = new CharModel();
         Body b = s.body;
@@ -163,8 +170,17 @@ public final class CharModel {
         int[] r = s.face(p, f);
         int cols = r[2];
         if (cols <= 0 || rows <= 0) return;
-        int[] grid = new int[cols * rows];float[] depth=new float[grid.length];
-        for (int j = 0; j < rows; j++) for (int i = 0; i < cols; i++) {grid[j * cols + i] = s.get(p, f, i, rowOffset + j);depth[j*cols+i]=s.depth(p,f,i,rowOffset+j);}
+        // Adam: a face with a wound on it is built from cells six times finer. A bullet hole in 28 mm texels is a red brick
+        Wounds.Fine hurt = s.fine(p, f);
+        int k0 = hurt == null ? 1 : Wounds.FINE;
+        cols *= k0; rows *= k0; rowOffset *= k0;
+        int[] grid = new int[cols * rows];float[] depth=new float[grid.length], wet = new float[grid.length];
+        for (int j = 0; j < rows; j++) for (int i = 0; i < cols; i++) {
+            if (hurt == null) { grid[j * cols + i] = s.get(p, f, i, rowOffset + j); continue; }
+            int at = (rowOffset + j) * cols + i;
+            if (at >= hurt.px().length) continue;
+            grid[j * cols + i] = hurt.px()[at]; depth[j * cols + i] = hurt.deep()[at]; wet[j * cols + i] = hurt.wet()[at];
+        }
         float[] u = {(tr[0] - tl[0]) / cols, (tr[1] - tl[1]) / cols, (tr[2] - tl[2]) / cols};
         float[] v = {(bl[0] - tl[0]) / rows, (bl[1] - tl[1]) / rows, (bl[2] - tl[2]) / rows};
         boolean[] used = new boolean[grid.length];
@@ -172,23 +188,24 @@ public final class CharModel {
             int k = j * cols + i, col = grid[k];
             if (used[k] || (col >>> 24) == 0) continue;
             int w = 1;
-            while (i + w < cols && !used[k + w] && grid[k + w] == col && depth[k+w]==depth[k]) w++;
+            while (i + w < cols && !used[k + w] && grid[k + w] == col && depth[k+w]==depth[k] && wet[k + w] == wet[k]) w++;
             int h = 1;
             grow:
             while (j + h < rows) {
-                for (int x = 0; x < w; x++) { int kk = (j + h) * cols + i + x; if (used[kk] || grid[kk] != col || depth[kk]!=depth[k]) break grow; }
+                for (int x = 0; x < w; x++) { int kk = (j + h) * cols + i + x; if (used[kk] || grid[kk] != col || depth[kk]!=depth[k] || wet[kk] != wet[k]) break grow; }
                 h++;
             }
             for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) used[(j + y) * cols + i + x] = true;
             float[] a = {tl[0] + u[0] * i + v[0] * j-nx*depth[k], tl[1] + u[1] * i + v[1] * j-ny*depth[k], tl[2] + u[2] * i + v[2] * j-nz*depth[k]};
             float[] b = {a[0] + u[0] * w, a[1] + u[1] * w, a[2] + u[2] * w};
             float[] d = {a[0] + v[0] * h, a[1] + v[1] * h, a[2] + v[2] * h};
-            q.quad(a, b, d, col, nx, ny, nz);
+            q.quad(a, b, d, col, nx, ny, nz, wet[k]);
         }
+        if (hurt == null) return;
         // Connect the recessed texels to their neighbors: actual stepped voxel grooves with closed walls.
         float ul=(float)Math.sqrt(u[0]*u[0]+u[1]*u[1]+u[2]*u[2]),vl=(float)Math.sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);
         for(int j=0;j<rows;j++)for(int i=0;i<cols;i++) {
-            int cell=j*cols+i;if(depth[cell]<=0 || (grid[cell]>>>24)==0)continue;
+            int cell=j*cols+i;if((grid[cell]>>>24)==0)continue;
             for(int side=0;side<4;side++) {
                 int ni=i+(side==0?-1:side==1?1:0),nj=j+(side==2?-1:side==3?1:0);
                 float neighbor=ni<0 || ni>=cols || nj<0 || nj>=rows?0:depth[nj*cols+ni];
@@ -199,7 +216,7 @@ public final class CharModel {
                 float[] d=surface(tl,u,v,x,y,nx,ny,nz,depth[cell]);
                 float sign=side==0 || side==2?1:-1;
                 float[] tangent=side<2?u:v;float length=side<2?ul:vl;
-                q.quad(a,b,d,0xFF5B1B15,tangent[0]/length*sign,tangent[1]/length*sign,tangent[2]/length*sign);
+                q.quad(a,b,d,Skin.shade(grid[cell],.8f),tangent[0]/length*sign,tangent[1]/length*sign,tangent[2]/length*sign,wet[cell]);
             }
         }
     }
@@ -208,19 +225,21 @@ public final class CharModel {
     }
 
     /** A growing vertex list. */
-    private static final class Quads {
+    static final class Quads {
         float[] v = new float[60 * 64];
         int n;
 
         /** The parallelogram a, b, d (and b + d - a), wound to face its normal. */
-        void quad(float[] a, float[] b, float[] d, int argb, float nx, float ny, float nz) {
+        void quad(float[] a, float[] b, float[] d, int argb, float nx, float ny, float nz) { quad(a, b, d, argb, nx, ny, nz, 0); }
+        /** wet: 0 dry to 1 dripping. It rides on top of the alpha, model_gbuffer.frag turns it into shine. */
+        void quad(float[] a, float[] b, float[] d, int argb, float nx, float ny, float nz, float wet) {
             float[] c = {b[0] + d[0] - a[0], b[1] + d[1] - a[1], b[2] + d[2] - a[2]};
             float e1x = b[0] - a[0], e1y = b[1] - a[1], e1z = b[2] - a[2], e2x = c[0] - a[0], e2y = c[1] - a[1], e2z = c[2] - a[2];
             float dot = (e1y * e2z - e1z * e2y) * nx + (e1z * e2x - e1x * e2z) * ny + (e1x * e2y - e1y * e2x) * nz;
             float[][] tri = dot >= 0 ? new float[][]{a, b, c, a, c, d} : new float[][]{a, c, b, a, d, c};
             if (n + 60 > v.length) v = Arrays.copyOf(v, v.length * 2);
             float r = ((argb >> 16) & 255) / 255f, g = ((argb >> 8) & 255) / 255f, bl = (argb & 255) / 255f;
-            for (float[] p : tri) { v[n++] = p[0]; v[n++] = p[1]; v[n++] = p[2]; v[n++] = r; v[n++] = g; v[n++] = bl; v[n++] = 1; v[n++] = nx; v[n++] = ny; v[n++] = nz; }
+            for (float[] p : tri) { v[n++] = p[0]; v[n++] = p[1]; v[n++] = p[2]; v[n++] = r; v[n++] = g; v[n++] = bl; v[n++] = 1 + wet; v[n++] = nx; v[n++] = ny; v[n++] = nz; }
         }
 
         float[] array() { return Arrays.copyOf(v, n); }

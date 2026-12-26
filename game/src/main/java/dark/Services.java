@@ -76,7 +76,7 @@ public final class Services {
         Furniture till = CityFixtures.FURNITURE.get("store/Store counter");
         if (till != null) till.service = new Register(till.service, "store");
         bind("gunstore/Gun counter", "Shop", () -> staffedOr("gunstore"), this::gunCounter);
-        solo("gunstore/Gunstore lockers", "Open", null, () -> gunLocker(city.loadout.gunstoreLocker(), "Gunstore Locker"));
+        for (int i = 1; i <= dark.combat.Loadout.LOCKERS; i++) { int k = i; solo("gunstore/Gun locker " + k, "Open", null, () -> gunLocker(city.loadout.gunstoreLocker(k), "Gun Locker " + k)); }
         bind("clothing/Shop counter", "Shop", () -> city.wardrobe.clothingStaffed() ? null : "Nobody serving", () -> clothes(false));
         solo("clothing/Fitting room mirror", "Try on", null, () -> wardrobeMenu(true));
         solo("clothing/Salon chair", "Haircut", () -> city.wardrobe.clothingStaffed() ? null : "The stylist isn't in.", this::salon);
@@ -335,11 +335,15 @@ public final class Services {
     /** A line spoken on a call, as a page (in the phone when it's open, otherwise a dialog). */
     public void phonePage(String who, String line) { open(new Dialog(who, line).closeChoice("Hang up", () -> city.phone.decline())); }
     /** What a contact says when called. */
-    public String phoneLine(Npc n) { return about(n); }
+    public String phoneLine(Npc n) { return dark.ai.GangTalk.say(g, n, city.relations.kind(n.id) == dark.social.Relations.Kind.STRANGER ? "Hello? Who's this?" : "Hey. What's up?") + " " + dark.ai.GangTalk.say(g, n, smallTalk(n)); }
     private void result(String refusal, String ok, Runnable then) { result(refusal, ok); if (refusal == null) then.run(); }
     public void show(Dialog d) { open(d); }
-    public void say(String who, String text) { open(new Dialog(who, text).closeChoice("Close", () -> {})); }
-    public void result(String refusal, String ok) { if (refusal != null) city.notices.refuse(refusal); else if (ok != null) city.say(ok); }
+    public void say(String who, String text) {
+        Npc n = city.klasp.social.talkingTo();
+        if (n != null && n.name.equals(who)) { tell(n, text); return; }
+        open(new Dialog(who, text).closeChoice("Close", () -> {}));
+    }
+    public void result(String refusal, String ok) { if (refusal != null) city.notices.refuse(refusal); else if (ok != null) city.notices.post(ok); }   // the chat box is gone, sayin' it there was talkin' to nobody
 
     // ------------------------------------------------------------------ the ATM
     void atm() {
@@ -653,7 +657,7 @@ public final class Services {
     }
     void jailMeal() {
         if (city.ledger.balance("pub:police") >= 5) city.ledger.transfer("pub:police", "ext:imports", 5, "jail meal", city.ledger.newEvent());
-        city.needs.hunger = Math.max(0, city.needs.hunger - 0.4f);
+        city.needs.hunger = Math.max(0, city.needs.hunger - dark.item.CityItems.PLATE);
         city.say("You eat the jail food. It's filling, at least.");
     }
     /** The prison's designed way out: workshop duty gets an inmate near the cart that leaves by the loading door. */
@@ -992,16 +996,16 @@ public final class Services {
             case "landlord" -> landlordChoices(d);
             case "omar" -> errand(d, n, "errand");
             case "lena" -> errand(d, n, "errand2");
-            case "unionSteward" -> d.choice("The Union", () -> { city.roles.discover(city.me, "union_intro", "Mika at the Union Hall"); g.ai.say(n, "We stand up for working people. Members get paid better than the rest - the bosses cover it, not you. If you've got a job, talk to Mr. Arai in the back."); });
-            case "gangMember" -> d.choice("Any news?", () -> { city.roles.discover(city.me, "illicit_work", "Tasha"); g.ai.say(n, "Nobody runs me. You want cash work, Kip in the alley behind the restaurant pays for deliveries."); });
-            case "mafiaMember" -> d.choice("The owner?", () -> { if (rel.of(n.id, city.me) >= 0.3f || city.profile.tierIndex() >= 1) { city.roles.discover(city.me, "mafia_intro", "a word from Sal"); g.ai.say(n, "The boss might have a use for someone like you. Ask at the social club."); } else g.ai.say(n, "He's busy. Enjoy your meal."); });
-            case "grace" -> d.choice("Gossip", () -> { city.roles.discover(city.me, "illicit_work", "Grace's gossip"); g.ai.say(n, "That Kip boy in the alley behind the restaurant? Pays cash for 'deliveries'. Nothing good, mark my words."); });
+            case "unionSteward" -> d.choice("The Union", () -> { city.roles.discover(city.me, "union_intro", "Mika at the Union Hall"); tell(n, "We stand up for working people. Members get paid better than the rest - the bosses cover it, not you. If you've got a job, talk to Mr. Arai in the back."); });
+            case "gangMember" -> d.choice("Any news?", () -> { city.roles.discover(city.me, "illicit_work", "Tasha"); tell(n, "Nobody runs me. You want cash work, Kip in the alley behind the restaurant pays for deliveries."); });
+            case "mafiaMember" -> d.choice("The owner?", () -> { if (rel.of(n.id, city.me) >= 0.3f || city.profile.tierIndex() >= 1) { city.roles.discover(city.me, "mafia_intro", "a word from Sal"); tell(n, "The boss might have a use for someone like you. Ask at the social club."); } else tell(n, "He's busy. Enjoy your meal."); });
+            case "grace" -> d.choice("Gossip", () -> { city.roles.discover(city.me, "illicit_work", "Grace's gossip"); tell(n, "That Kip boy in the alley behind the restaurant? Pays cash for 'deliveries'. Nothing good, mark my words."); });
             default -> { }
         }
         // a market contact: the introduction in person, then business
         var dealer = city.market.dealerFor(n);
         if (dealer != null && dealer.revealed) {
-            if (!dealer.discovered) d.choice("For sale?", () -> { String why = city.market.introduce(dealer); if (why != null) g.ai.say(n, why.startsWith("They don't") ? "Don't know you. Keep walking." : why); else { g.ai.say(n, "Keep it quiet and we'll get along. Come find me when I'm around."); trade(dealer); } });
+            if (!dealer.discovered) d.choice("For sale?", () -> { String why = city.market.introduce(dealer); if (why != null) tell(n, why.startsWith("They don't") ? "Don't know you. Keep walking." : why); else { tell(n, "Keep it quiet and we'll get along. Come find me when I'm around."); trade(dealer); } });
             else d.choice("Business", () -> trade(dealer));
         }
         // the police on duty: grounds-based powers
@@ -1011,24 +1015,26 @@ public final class Services {
             d.choice(grounds == null ? "Fine (no grounds)" : "Fine", () -> result(city.law.officerFine(n), "Fine issued."));
         }
         // the relationship: one conversation (it counts as time spent together), a compliment, an insult
-        d.choice("Chat", () -> { String why = rel.chat(n); say(n.name, (why == null ? dark.ai.GangTalk.say(g, n, smallTalk(n)) + " " : "") + about(n)); });
+        d.choice("Chat", () -> { if (rel.chat(n) == null) tell(n, smallTalk(n)); else tell(n, "That's all I got, really.", "I should get back to it.", "Let's pick this up later."); });
         d.choice("Compliment", () -> city.klasp.social.compliment(n));
         if (g.player.has(CityItems.FLOWERS, 1)) d.choice("Give flowers", () -> result(rel.gift(n, CityItems.FLOWERS), null));
         var kind = rel.kind(n.id);
-        if (kind == dark.social.Relations.Kind.FRIEND || kind == dark.social.Relations.Kind.CLOSE_FRIEND) d.choice("Ask out", () -> { String why = rel.askOut(n); if (why != null) city.notices.refuse(why); else { g.ai.say(n, "I'd really like that."); city.notices.post("New partner: " + n.name); } });
+        if (kind == dark.social.Relations.Kind.FRIEND || kind == dark.social.Relations.Kind.CLOSE_FRIEND) d.choice("Ask out", () -> { String why = rel.askOut(n); if (why == null) { tell(n, "I'd really like that."); city.notices.post("New partner: " + n.name); } else if (why.startsWith("You're")) city.notices.refuse(why); else if (rel.of(n.id, city.me) < 0.55f) tell(n, "Me? You barely know me. That's sweet, though."); else tell(n, "I'm not looking for that. Sorry."); });
         Leases.Unit home = city.leases.home(city.me);
         if (home != null && home.tenant == city.me && !home.roommates.contains(n.id) && (kind == dark.social.Relations.Kind.CLOSE_FRIEND || kind == dark.social.Relations.Kind.PARTNER || rel.of(n.id, city.me) >= 0.6f))
             d.choice("Invite home", () -> result(city.leases.invite(home, n), n.name + " moves in. They'll let themselves in from now on."));
-        if (city.roles.can(city.me, "recruit") && city.roles.org(city.me) != null && city.roles.org(city.me).helper == 0) d.choice("Recruit", () -> result(city.roles.recruit(n), n.name + " agrees to work for you."));
+        if (city.roles.can(city.me, "recruit") && city.roles.org(city.me) != null && city.roles.org(city.me).helper == 0) d.choice("Recruit", () -> { String why = city.roles.recruit(n); if (why != null) city.notices.refuse(why); else { tell(n, "Sure. I'm in."); city.notices.post("Hired: " + n.name); } });
         if (city.roles.org(city.me) != null && city.roles.org(city.me).helper == n.id) {
-            d.choice("Follow me", () -> result(city.roles.command("follow", 0, null), "\"Right behind you.\""));
-            d.choice("Parcel to Omar", () -> result(city.roles.command("deliver", Residents.id("omar"), null), "\"I'll get it to Omar.\""));
-            d.choice("Stand down", () -> result(city.roles.command("dismiss", 0, null), "\"Sure thing.\""));
+            d.choice("Follow me", () -> order(n, "follow", 0, "Right behind you."));
+            d.choice("Parcel to Omar", () -> order(n, "deliver", Residents.id("omar"), "I'll get it to Omar."));
+            d.choice("Stand down", () -> order(n, "dismiss", 0, "Sure thing."));
         }
         d.closeChoice(city.klasp.social.wouldProvoke(n) ? "Provoke" : "Insult", () -> city.klasp.social.insult(n));
         d.closeChoice("Goodbye", () -> {});
         return d;
     }
+    private void tell(Npc n, String... lines) { city.klasp.social.tell(n, lines); }
+    private void order(Npc n, String what, long to, String yes) { String why = city.roles.command(what, to, null); if (why != null) city.notices.refuse(why); else tell(n, yes); }
     /** A task's pay as offered: its range, the Union rate where it applies, or that it is unpaid (a nonmonetary duty). */
     String payText(Tasks.Def t) {
         if (t.payMax() <= 0) return "unpaid";
@@ -1057,7 +1063,7 @@ public final class Services {
         }
         if (st == null || st == Roles.Stage.DECLINED || st == Roles.Stage.RESIGNED || st == Roles.Stage.DISMISSED) {
             if (st == Roles.Stage.DISMISSED) return;
-            d.choice("Any work?", () -> { R.discover(city.me, o.id(), "talking to " + n.name); g.ai.say(n, pitch(o)); });
+            d.choice("Any work?", () -> { R.discover(city.me, o.id(), "talking to " + n.name); tell(n, pitch(o)); });
             return;
         }
         if (st == Roles.Stage.DISCOVERED || st == Roles.Stage.ELIGIBLE) {
@@ -1067,12 +1073,13 @@ public final class Services {
             return;
         }
         if (st == Roles.Stage.OFFERED) {
-            String terms = o.role().title() + " (" + R.ranks(o.role())[0] + "). Pay: " + o.pay() + ". Obligations: " + o.obligations() + ". Conflicts: " + R.conflicts(city.me, o) + ".";
             d.choice("Hear offer", () -> {
-                Dialog off = new Dialog(n.name, terms);
+                Dialog off = new Dialog(n.name, "Here's the deal. You in?");
+                // the fine print's for the card, ain't nobody readin' a contract out loud
+                off.sheet = new String[][]{{"Job", o.role().title() + ", " + R.ranks(o.role())[0]}, {"Pay", o.pay()}, {"Duties", o.obligations()}, {"Rules out", R.conflicts(city.me, o)}};
                 off.npc = n.id;
                 off.choice("Accept", () -> result(R.accept(city.me, o.id()), null));
-                off.choice("Decline", () -> { R.decline(city.me, o.id()); city.say("You decline. You stay as you are."); });
+                off.choice("Decline", () -> { R.decline(city.me, o.id()); tell(n, "Okay. No hard feelings."); });
                 open(off);
             });
         }
@@ -1162,25 +1169,7 @@ public final class Services {
             default -> "Hi. I don't think we've met - I'm " + n.name.split(" ")[0] + ".";
         };
     }
-    String smallTalk(Npc n) {
-        String[] lines = switch (trait(n)) {
-            case "lonely" -> new String[]{"It's nice to have someone to talk to.", "Most days nobody stops to chat."};
-            case "talkative" -> new String[]{"You should try the meal special - I make it fresh.", "Busy day! Everyone's hungry."};
-            case "nosy" -> new String[]{"Did you see who moved into the apartments?", "The police have been busy lately."};
-            case "romantic" -> new String[]{"This city looks lovely at night.", "Do you believe in fate?"};
-            case "gruff" -> new String[]{"Deliveries don't unload themselves.", "Hmph."};
-            default -> new String[]{"Nice day for it.", "Keeping busy?", "Same as always round here."};
-        };
-        return lines[(int) Math.floorMod(n.id + (long) (g.time / 30), lines.length)];
-    }
+    String smallTalk(Npc n) { return dark.klasp.SmallTalk.line(g, n, trait(n)); }
     /** A resident's temperament ("" for someone with no daily routine, such as a person just arrived). */
     static String trait(Npc n) { return n.routine == null || n.routine.trait == null ? "" : n.routine.trait; }
-    String about(Npc n) {
-        var who = city.roles.role(n.id);
-        String title = n.routine == null ? n.title : n.routine.title, ambition = n.routine == null || n.routine.ambition == null ? "" : n.routine.ambition;
-        return n.name + ", " + title.toLowerCase() + " (" + (who == Roles.Role.CIVILIAN ? "Citizen" : who.title() + ", " + city.roles.rankName(n.id)) + ")."
-                + (trait(n).isEmpty() ? "" : " They're " + trait(n) + (ambition.isEmpty() ? "." : ", and right now they want to " + ambition + "."))
-                + " "
-                + "They regard you as: " + city.relations.kind(n.id).name().toLowerCase().replace('_', ' ') + String.format(" (%.2f).", city.relations.of(n.id, city.me));
-    }
 }

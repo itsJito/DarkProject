@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import dark.social.Temperament;
 import rpg.Rpg;
 import rpg.actor.Actor;
 import rpg.ai.AiSystem;
@@ -25,7 +26,7 @@ public final class Onlookers {
     /** One gawper: what they're watching, where they stand, when they came and when they'll lose interest. */
     static final class Watch {
         Spectacle s; float x, z; final double since; double until; final boolean films;
-        boolean spoke, arrived;
+        boolean spoke, arrived; double cheer = -1;
         Watch(Spectacle s, float x, float z, double since, double until, boolean films) { this.s = s; this.x = x; this.z = z; this.since = since; this.until = until; this.films = films; }
     }
 
@@ -37,6 +38,8 @@ public final class Onlookers {
     private final Map<Npc, Watch> watching = new HashMap<>();
     private final Map<Long, Double> calmFrom = new HashMap<>();
     private double nextLook;
+    /** For the checks: say who comes, who goes, and why. */
+    public static boolean trace;
     /** A fire worth crossing the road for. It keeps its key while it spreads, so the crowd doesn't re-introduce itself every second. */
     static final class Blaze { long key; float x, y, z; int cells; double seen; }
     private final List<Blaze> blazes = new ArrayList<>();
@@ -55,9 +58,13 @@ public final class Onlookers {
     /** A save was loaded: there's nothing to look at any more. */
     public void forget() { for (Npc n : watching.keySet()) { n.filming = false; n.phoneUp = 0; } watching.clear(); calmFrom.clear(); blazes.clear(); spectacles.clear(); nextLook = 0; shotAt = -99; }
 
-    public boolean watching(Npc n) { return watching.containsKey(n); }
+    public boolean watching(Npc n) { Watch w = watching.get(n); return w != null && g.time >= w.since; }
     /** Watching from their place in the ring (not still on the way to it). */
     public boolean settled(Npc n) { Watch w = watching.get(n); return w != null && w.arrived; }
+    /** They've got something better to do than stand there. */
+    void leave(Npc n) { if (watching.remove(n) != null) { n.filming = false; n.phoneUp = 0; if (n.routine != null) n.routine.beatUntil = -1; } }
+    /** How far back they stand. Nobody watches a slapping match from across the road. */
+    private static float ring(Spectacle s) { return s.kind().equals("row") || s.kind().equals("fight") ? 4.4f : RING; }
     /** What they're gawping at and from where, for the checks. */
     public String where(Npc n) { Watch w = watching.get(n); return w == null ? "-" : String.format("%s at (%.1f, %.1f) from (%.1f, %.1f)", w.s.kind(), w.s.x(), w.s.z(), w.x, w.z); }
     public int crowd(long key) { int k = 0; for (Watch w : watching.values()) if (w.s.key() == key) k++; return k; }
@@ -85,7 +92,8 @@ public final class Onlookers {
             boolean gone = spectacles.stream().noneMatch(s -> s.key() == w.s.key());
             if (!n.alive || !n.loaded || n.goal != Brain.Goal.CITY || n.fightTarget != 0 || n.fearOf != 0 || n.duty != null || g.time > w.until || gone) {
                 n.filming = false;
-                if (gone && n.alive && n.goal == Brain.Goal.CITY && g.roll(n.id, w.s.key()) < 0.35) { g.ai.say(n, pick(n, "Show's over, I suppose.", "Right. Well.", "Glad that's done.")); lines++; }
+                if (trace) System.out.printf("      (crowd) %.1f %s off again after %.1f s: goal %s, duty %s, fears %d, fighting %d, bored %b, nothing left to see %b, %s%n", g.time, n.name, g.time - w.since, n.goal, n.duty == null ? "none" : n.duty.why, n.fearOf, n.fightTarget, g.time > w.until, gone, n.lastOutcome);
+                if (gone && g.time > w.since && !w.s.kind().equals("body") && !w.s.kind().equals("hurt") && n.alive && n.goal == Brain.Goal.CITY && g.roll(n.id, w.s.key()) < 0.35) { g.ai.say(n, pick(n, "Show's over, I suppose.", "Right. Well.", "Glad that's done.")); lines++; }
                 if (n.routine != null) n.routine.beatUntil = -1;
                 it.remove();
                 continue;
@@ -100,7 +108,7 @@ public final class Onlookers {
      */
     public boolean hold(Npc n) {
         Watch w = watching.get(n);
-        if (w == null) return false;
+        if (w == null || g.time < w.since) return false;   // hasn't caught their eye yet
         float d = (float) Math.hypot(n.x - w.x, n.z - w.z);
         if (d > 1.1f) {
             g.ai.brain().travel(n, w.x, w.s.y(), w.z, false, 0.8f);   // (true only once they're there)
@@ -112,13 +120,21 @@ public final class Onlookers {
         if (!w.arrived) { w.arrived = true; if (w.films && !n.filming) filmed++; n.filming = w.films; }
         if (n.routine != null) n.routine.doing = w.films ? "filming the " + noun(w.s) : "watching the " + noun(w.s);
         if (!w.spoke && g.time - w.since > 3 + (n.id % 5)) { w.spoke = true; String l = line(n, w); if (l != null) { g.ai.say(n, l); lines++; } }
+        if (w.s.kind().equals("fight") && !n.filming && g.time > w.cheer) cheer(n, w);
         return true;
+    }
+    /** Simon: a crowd that just stands there is a bus queue. Some of them want blood, and say so. */
+    private void cheer(Npc n, Watch w) {
+        boolean first = w.cheer < 0; w.cheer = g.time + 3.5 + 5 * g.roll(n.id, (long) g.time); if (first) return;
+        boolean kind = switch (n.routine.trait) { case "nervous", "wary", "calm", "practical" -> true; default -> false; };
+        n.reply = kind ? Npc.Reply.STOP : (n.id + (long) g.time) % 3 == 0 ? Npc.Reply.POINT : Npc.Reply.CLAP; n.replyAt = g.time;
+        if (g.roll(n.id * 3, (long) g.time) < .5) { String l = line(n, w); if (l != null) { g.ai.say(n, l); lines++; } }
     }
 
     private static boolean armed(Actor a) { return a.main() != null && !a.sheathed; }
 
     private static String noun(Spectacle s) {
-        return switch (s.kind()) { case "fight" -> "fight"; case "body" -> "body"; case "hurt" -> "injured"; case "arrest" -> "arrest"; case "fire" -> "fire"; case "raid" -> "raid"; default -> "police"; };
+        return switch (s.kind()) { case "fight" -> "fight"; case "row" -> "argument"; case "body" -> "body"; case "hurt" -> "injured"; case "arrest" -> "arrest"; case "fire" -> "fire"; case "raid" -> "raid"; default -> "police"; };
     }
 
     /** What the street has to look at, from the systems that own it. */
@@ -139,9 +155,12 @@ public final class Onlookers {
             Actor o = g.actor(n.fightTarget);
             if (o == null || !o.alive || o.id != g.player.id && !(o instanceof Npc) || n.distTo(o) > 4) continue;
             if (o instanceof Npc m && (m.watch() || m.soldier || m.fightTarget == n.id && m.id < n.id)) continue;   // (one fight, not two)
-            if (armed(n) || armed(o)) continue;
+            if (armed(n) || armed(o) || g.time - Math.max(o.cs.lastHurt, n.cs.lastHurt) > 8) continue;   // and it isn't a fight till somebody's landed one
             spectacles.add(new Spectacle(Math.min(n.id, o.id) * 31 + 4, "fight", (n.x + o.x) / 2, n.y, (n.z + o.z) / 2, o.id));
         }
+        // Simon: same key as the fight it might turn into, so nobody has to find their seat twice
+        for (var r : g.city.life.quarrels.rows) if (r.step == Quarrels.Step.WORDS && r.hottest() > .5f || r.step == Quarrels.Step.BLOWS && spectacles.stream().noneMatch(s -> s.key() == Math.min(r.a.id, r.b.id) * 31 + 4))
+            spectacles.add(new Spectacle(Math.min(r.a.id, r.b.id) * 31 + 4, r.step == Quarrels.Step.WORDS ? "row" : "fight", r.x(), r.a.y, r.z(), r.b.id));
         var enf = g.city.enforcement;
         if (enf != null) for (var in : enf.incidents.values()) if (enf.working(in)) {
             boolean near = false;
@@ -158,7 +177,7 @@ public final class Onlookers {
             for (Spectacle now : spectacles) if (now.key() == w.s.key()) {
                 w.s = now;
                 double gap = Math.hypot(w.x - now.x(), w.z - now.z());
-                float keep = now.kind().equals("fire") ? HEAT : RING;
+                float keep = now.kind().equals("fire") ? HEAT : ring(now);
                 if (gap >= keep - .5f && gap <= keep + RING_SPREAD + 3) break;
                 float[] spot = spot(now, n, 0);
                 if (spot != null) { w.x = spot[0]; w.z = spot[1]; w.arrived = false; }
@@ -175,17 +194,19 @@ public final class Onlookers {
             if (have >= cap) continue;
             for (Npc n : g.npcs) {
                 if (have >= cap) break;
-                if (!free(n) || Math.hypot(n.x - s.x(), n.z - s.z()) > DRAW || n.id == s.subject()) continue;
+                if (!free(n) || Math.hypot(n.x - s.x(), n.z - s.z()) > DRAW || n.id == s.subject() || had(n, s) || !aware(n, s)) continue;
                 // each person's own nature decides: the nosy come, the timid hang back
                 double want = 0.5 * pull + (switch (n.routine.trait) { case "nosy" -> 0.4; case "talkative", "cheerful", "restless" -> 0.15; case "nervous", "wary" -> -0.3; default -> 0; });
                 if (g.roll(n.id, s.key() * 7 + (long) (g.time / 20)) > want) continue;
                 float[] spot = spot(s, n, have);
                 if (spot == null) continue;
                 double stay = 25 + 35 * g.roll(n.id, s.key());
+                // each in their own time, and no two at once
+                double from = g.time + .3 + 2.2 * g.roll(n.id, s.key() * 5 + 2) * g.roll(n.id, s.key() * 11 + 3) + have * .13;
                 boolean films = g.roll(n.id ^ 0x5F, s.key()) < (s.kind().equals("body") ? 0.25 : s.kind().equals("fight") ? 0.65 : 0.45) && rain < 0.15f;
-                watching.put(n, new Watch(s, spot[0], spot[1], g.time, g.time + stay, films));
+                watching.put(n, new Watch(s, spot[0], spot[1], from, from + stay, films));
                 if (n.routine != null) n.routine.beatUntil = -1;
-                have++; drawn++;
+                have++; drawn++; if (trace) System.out.printf("      (crowd) %.1f %s comes to see the %s, %.1f m off%n", g.time, n.name, noun(s), Math.hypot(n.x - s.x(), n.z - s.z()));
             }
         }
     }
@@ -209,12 +230,26 @@ public final class Onlookers {
 
     /** Free to stop and stare: out about the city, not working, not hurt or frightened, not already doing something. */
     private boolean free(Npc n) {
+        if (g.city.alarm.shock.standingBy(n) || g.city.alarm.shock.settling(n)) return false;   // his own shop, or he was in there when it went. That's not a show
         if (g.city.compounds.of(n.id) != null || g.city.streetSales.of(n.id) != null) return false;   // they've got a place to mind, and it isn't a show when it's yours
-        return n.alive && n.loaded && n.goal == Brain.Goal.CITY && n.routine != null && !"quiet".equals(n.routine.trait)
+        return n.alive && n.loaded && n.goal == Brain.Goal.CITY && n.routine != null && g.city.life.quarrels.of(n) == null && !g.city.alarm.shock.busy(n) && !"quiet".equals(n.routine.trait)
                 && !watching.containsKey(n) && !n.watch() && !g.city.ems.onCrew(n) && n.duty == null && n.fightTarget == 0 && n.fearOf == 0 && n.ragdoll == 0 && n.restraint == 0
                 && n.seatFurniture == 0 && n.smoking == null && n.drugAction == null && n.hp > 0.6f * n.maxHp()
                 && g.time >= calmFrom.getOrDefault(n.id, -1.0) && g.time >= n.routine.eatingUntil
                 && g.city.life.motives.choose(n) != Motives.Choice.RUN && !g.city.life.scenarios.busy(n) && !g.law.inCustody(n);
+    }
+
+    /** Been through it already and it wasn't a show to them. The nosy ones do come back. */
+    private boolean had(Npc n, Spectacle s) {
+        if (s.subject() != 0 && g.gore != null) for (var e : g.gore.evidence) if (e.source == s.subject() && e.culprit == n.id) return true;   // he did it. He's not coming back for a look
+        if (s.kind().equals("police") && g.city.enforcement.incidents.get((s.key() - 3) / 31) instanceof dark.law.Enforcement.Incident in && in.truth() == n.id) return true;   // his own mess. He knows what's happened
+        boolean there = s.kind().equals("police") && g.city.alarm.shock.been(n, -((s.key() - 3) / 31));   // stood right there when it was smashed
+        return (there || s.subject() != 0 && g.city.alarm.shock.been(n, s.subject())) && (Temperament.of(n).objective != Temperament.Objective.OBSERVE || g.city.alarm.shock.suspect(n) != null); }
+    /** They can see it from here, or there's somebody close by already stood staring. */
+    private boolean aware(Npc n, Spectacle s) {
+        if (g.vox.sight(n.x, n.eyeY(), n.z, s.x(), s.y() + .8f, s.z())) return true;
+        for (var e : watching.entrySet()) if (e.getValue().s.key() == s.key() && e.getValue().arrived && e.getKey().distTo(n) < 4) return true;
+        return s.kind().equals("fire") || s.kind().equals("raid");   // the noise does it
     }
 
     /** A place in the ring round it, on open ground with a clear view, not on anybody else's toes. */
@@ -223,7 +258,7 @@ public final class Onlookers {
         for (int k = 0; k < 8; k++) {
             float a = base + (k % 2 == 0 ? 1 : -1) * (k / 2) * 0.45f + (slot % 3 - 1) * 0.2f;
             Blaze fire = blaze(s.key());
-            float r = (fire != null ? HEAT : RING) + (float) g.roll(n.id + k, s.key()) * RING_SPREAD;
+            float r = (fire != null ? HEAT : ring(s)) + (float) g.roll(n.id + k, s.key()) * (ring(s) < RING ? 1.8f : RING_SPREAD);
             float x = s.x() + (float) Math.sin(a) * r, z = s.z() + (float) Math.cos(a) * r, y = s.y();
             if (g.city.raids.inside(x, z)) continue;   // in the yard with the shooting is not a spectator seat
             if (!g.vox.navigation.validPoint(x, y, z, door -> false) 
@@ -231,7 +266,7 @@ public final class Onlookers {
                         : g.vox.clear(s.x(), y + 1.2f, s.z(), x, y + 1.2f, z))) continue;
             boolean crowded = false;
             // back from this one shouldn't mean on top of the next one along
-            for (Spectacle o : spectacles) if (o.key() != s.key() && Math.hypot(o.x() - x, o.z() - z) < (o.kind().equals("fire") ? HEAT : RING) - 1) { crowded = true; break; }
+            for (Spectacle o : spectacles) if (o.key() != s.key() && Math.hypot(o.x() - x, o.z() - z) < (o.kind().equals("fire") ? HEAT : ring(o)) - 1) { crowded = true; break; }
             for (Watch w : watching.values()) if (Math.hypot(w.x - x, w.z - z) < 1.1) { crowded = true; break; }
             if (!crowded) return new float[]{x, z};
         }
@@ -242,6 +277,11 @@ public final class Onlookers {
     private String line(Npc n, Watch w) {
         float rain = g.timeSystem.weather.rain;
         double hour = g.state.hourOfDay();
+        if (w.s.kind().equals("row")) {
+            if (w.films) return pick(n, "Wait for it. Wait for it.", "They're about to go. Look.");
+            return switch (n.routine.trait) { case "nervous", "wary", "calm", "practical" -> pick(n, "Just walk away, both of you.", "Somebody's going to get hurt.", "Not in front of everybody, come on.");
+                default -> pick(n, "Ten bucks says somebody swings.", "Oh, here we go.", "What's it even about?", "Uh-oh."); };
+        }
         if (w.s.kind().equals("fight")) {
             boolean kids = switch (n.routine.trait) { case "nervous", "wary", "calm", "practical" -> true; default -> false; };
             Actor hit = g.actor(w.s.subject());

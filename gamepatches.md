@@ -1,11 +1,11 @@
-# Alpha 0.0.2.3 - In progress
+# Alpha 0.0.2.3
 
 Developer: Hoodie
 
 ## Team News
 - Jim Greene, Adam White and Alex Brown have joined Astratto North
-- Jim Greene is working on smart objects
-- Adam White is working on ragdolls
+- Jim Greene is working on smart objects and how people react to crimes
+- Adam White is working on ragdolls and gore
 - Alex Brown is working on daily life and the economy
 - Astratto South is Shadow (Mark Leonard), Aaron Rogers, Leslie Mills and Andrew Horton
 
@@ -21,6 +21,42 @@ Developer: Hoodie
 - Machines show "In use" while a resident is using them. You can still rob them (Jim Greene)
 - You let go of what you're using when you get hit (Jim Greene)
 - AE-01098: Fixed your arm dropping at once when lifting weights (Jim Greene)
+- You can now sit down on a bench next to other people (Jim Greene)
+- You and residents can now watch TV and use the stove and the fridge in rented apartments (Jim Greene)
+- You can now throw things in the trash, and residents take out their garbage (Jim Greene)
+- The restaurant's bar now serves coffee (Jim Greene)
+- AE-01110: Fixed the fridge refusing fish you've cooked (Jim Greene)
+
+## Police
+- AE-01099: Fixed police knocking on a door that's already open. They shout through it and go in (Hoodie)
+- AE-01100: Fixed officers running past a wounded colleague or being sent off to arrest somebody instead (Hoodie)
+- Whoever can reach a wounded officer fastest on foot now goes to help (Hoodie)
+- Officers now drag a wounded colleague out of a doorway and stay with them (Hoodie)
+- Officers now arrest somebody they see smashing up a shop (Hoodie)
+- Officers who only hear it now turn around and question whoever is standing in the wreckage (Hoodie)
+
+## Residents
+- Residents now eat at mealtimes, each at their own time (Alex Brown)
+- Shops now keep the hours on their sign, though somebody working alone may still step out for dinner (Alex Brown)
+- People near a stabbing now react in their own way, get to safety and call the police from there (Jim Greene)
+- Scared people now find a way out that doesn't lead past whoever they're running from (Jim Greene)
+- AE-01101: Fixed residents never calling the police about a body they found (Jim Greene)
+- AE-01102: Fixed residents walking around buildings instead of through the next room (Hoodie)
+- AE-01103: Fixed residents getting hungry more than twice as fast as they should (Alex Brown)
+- AE-01104: Fixed the town's shops having almost no food after loading an old save (Alex Brown)
+- AE-01106: Fixed the restaurant saying "Nobody serving" with a waiter standing there (Alex Brown)
+- AE-01107: Fixed the store and the diner running out of food in the first days of a new game (Alex Brown)
+- AE-01108: Fixed the army base's gate standing empty at night and in the afternoon. Guards now take turns (Alex Brown)
+- AE-01109: Fixed soldiers standing inside each other at dinner. They now sit down in a mess hall (Alex Brown)
+
+## Physics
+- AE-01105: Fixed dead bodies sometimes jerking or flying apart (Adam White)
+
+## Gore
+- Bullets now leave entry and exit wounds, and blood soaks into clothes, runs down and dries (Adam White)
+- Lost arms and legs now show torn cloth, muscle and bone (Adam White)
+- People who lose an arm or get stabbed now react to it (Adam White)
+- AE-01111: Fixed squinting faces showing two slits for each eye (Adam White)
 
 ## Weather
 - Added new clouds, fog and rain to DevCity (Andrew Horton, Hoodie)
@@ -32,6 +68,7 @@ Developer: Hoodie
 
 ## Behind the Scenes
 - Measured how people fall when they're shot, to make it look more human in a later update (Adam White)
+- 2 of 82 smart objects are finished, and 57 more work partly. They come first in the next update (Jim Greene)
 - Simulated three months of town life to find out who goes hungry and where the money goes (Alex Brown)
 
 # Alpha 0.0.2.2

@@ -40,13 +40,270 @@ final class CityChecksGore {
         g.ui.console.core.set("ai_disabled", "0"); halfUp("chair", 0, 0, -1);
         cleared();
     }
+    /** Adam: one round in at the front and out at the back, one that only grazes him. By day close enough to see into it, from where you'd be standing, and again at night. */
+    static void woundFilm() {
+        int[] lot = lot("Gore: a wound, up close and from the street");
+        float x = lot[0] + 6f, z = lot[1] + 6f, high = F + 1.17f;
+        for (boolean night : new boolean[]{false, true}) {
+            if (night) CityChecksEvents.hour(22.5);
+            String when = night ? "night" : "day";
+            Npc v = People.make(g, People.Kind.CIVILIAN, x, z, 0); g.teleport(v, x, F, z); v.duty = null; v.yaw = v.wantYaw = 0; g.teleport(g.player, x + 3, F, z - 3); t.frames(30);
+            for (Npc o : g.npcs) if (o != v && o.alive && o.loaded && Math.hypot(o.x - x, o.z - z) < 12) g.teleport(o, 20.5f, F, 20.5f);
+            // enough health that one point is a scratch, and turned a bit: nobody ever stands square to the gun
+            v.skills.setLevel(rpg.skill.Skill.HEALTH, 40); v.hp = v.maxHp(); if (night) v.yaw = v.wantYaw = .35f;
+            float in = v.plan().torso[2] * v.plan().depth / 2f * rpg.actor.Body.PX;
+            // the lens: in his face, over your shoulder, behind him
+            float[] close = {x + .42f, high + .12f, z - .95f, x, high - .08f, z}, street = {x + 1.3f, F + 1.65f, z - 3.1f, x, F + 1f, z}, back = {x - .42f, high + .12f, z + 1f, x, high - .08f, z};
+            g.reviewCam = close; t.frames(6); float[] clean = cost(); t.reel.roll("wound " + when); t.frames(20);
+            g.gore.onHit(g.player, v, Math.round(v.maxHp() * .2f), rpg.item.ItemDef.DamageType.PIERCE, x - .06f, high, z - in, 0, 1, false);
+            v.hp = v.maxHp() * .8f; t.reel.mark("hit"); t.frames(30); t.shot("wound-" + when + "-half-second");
+            g.gore.onHit(g.player, v, 1, rpg.item.ItemDef.DamageType.PIERCE, x + .08f, high - .2f, z - in, 0, 1, false);
+            t.frames(210); t.shot("wound-" + when + "-4s");
+            g.reviewCam = street; t.frames(3); t.shot("wound-" + when + "-street-4s"); t.frames(400); t.shot("wound-" + when + "-street-11s");
+            g.reviewCam = close; t.frames(30); t.shot("wound-" + when + "-11s"); g.reviewCam = back; t.frames(30); t.shot("wound-" + when + "-exit");
+            t.cut(); g.reviewCam = close; t.frames(10); float[] hurt = cost(); System.out.printf("    (cost) %s: clean gpu %.2f cpu %.2f ms, shot gpu %.2f cpu %.2f ms, shaders %s%n", when, clean[0], clean[1], hurt[0], hurt[1], System.getenv("ASTRATTO_SHADERS") == null ? "the jar's" : "trial");
+            var marks = v.blood.marks; System.out.printf("    (gore) %s: %d marks, holes %d, bleed %.2f; %s%n", when, marks.size(), v.injuries.snapshot().size(), g.gore.of(v).bleed, marks.stream().map(m -> String.format("part %d face %d cap %.1f soaked %.1f ran %.1f", m.part(), m.face(), m.cap(), m.radius(), m.run())).toList());
+            t.need(when + ": a hole in, a hole out and a graze", v.injuries.snapshot().size() == 3);
+            t.need(when + ": the hole pours, the graze doesn't", marks.stream().anyMatch(m -> m.run() > 2) && marks.stream().anyMatch(m -> m.cap() < rpg.actor.Blood.POURS && m.run() == 0));
+            g.gore.healed(v); g.ai.discard(v);
+        }
+        cleared();
+    }
+    /** An arm off, then a leg: the end that's left on them and the end on the road, from three metres and from half of one, day and night. */
+    static void stumpFilm() {
+        int[] lot = lot("Gore: what's left of an arm"); float x = lot[0] + 6f;
+        for (boolean night : new boolean[]{false, true}) {
+            if (night) CityChecksEvents.hour(22.5); String when = night ? "night" : "day";
+            // a clean bit of road each, or he starts off in the last one's blood
+            float z = lot[1] + (night ? 25f : 15f), d = 1, face = 0;
+            Npc v = People.make(g, People.Kind.CIVILIAN, x, z, 0); g.teleport(v, x, F, z); v.duty = null; v.yaw = v.wantYaw = face; g.teleport(g.player, x + 1.7f * d, F, z - 4 * d); t.frames(30);
+            for (Npc o : g.npcs) if (o != v && o.alive && o.loaded && Math.hypot(o.x - x, o.z - z) < 12) g.teleport(o, 20.5f, F, 20.5f);
+            g.ui.console.core.set("ai_disabled", "1"); v.skills.setLevel(rpg.skill.Skill.HEALTH, 40); v.hp = v.maxHp(); v.yaw = v.wantYaw = face;
+            float[] far = {x + 1f * d, F + 1.5f, z - 2.85f * d, x + .15f * d, F + .95f, z}; int before = g.gore.limbs.size();
+            g.reviewCam = far; t.frames(10); t.reel.roll("stump " + when); t.frames(15); g.gore.sever(v, rpg.combat.Gore.Part.ARM_R, d, .2f * d, g.player); t.reel.mark("arm"); t.frames(12); t.shot("stump-" + when + "-3m");
+            t.frames(50); t.shot("stump-" + when + "-hand"); t.need(when + ": his face says so", rpg.render.Faces.mood(g, v) == rpg.render.Faces.Mood.HURT);
+            float[] at = shoulder(v); g.reviewCam = new float[]{at[0] + .95f * d, at[1] + .3f, at[2] - .75f * d, at[0] - .1f * d, at[1] + .05f, at[2]}; t.frames(3); t.shot("stump-" + when + "-eye"); t.frames(20);
+            at = shoulder(v); g.reviewCam = new float[]{at[0] + .6f * d, at[1] - .3f, at[2] - .35f * d, at[0], at[1], at[2]}; t.frames(3); t.shot("stump-" + when + "-low"); t.frames(20);
+            end(when + "-arm"); g.reviewCam = far; t.frames(10); g.gore.sever(v, rpg.combat.Gore.Part.LEG_L, -1, -.2f, g.player); t.reel.mark("leg"); t.frames(150); t.shot("stump-" + when + "-leg-3m"); end(when + "-leg"); t.cut();
+            t.need(when + ": both of them on the road", g.gore.limbs.size() == before + 2);
+            t.need(when + ": and not on him", g.gore.lost(v, rpg.combat.Gore.Part.ARM_R) && g.gore.lost(v, rpg.combat.Gore.Part.LEG_L));
+            g.ui.console.core.set("ai_disabled", "0"); g.gore.healed(v); g.ai.discard(v);
+        }
+        cleared();
+    }
+    /** Three people it hurts, right in their faces, by day and by night: one slit an eye, please. */
+    static void painFace() {
+        int[] lot = lot("Gore: does it hurt"); float x = lot[0] + 6f, z = lot[1] + 6f;
+        for (boolean night : new boolean[]{false, true}) {
+            if (night) CityChecksEvents.hour(22.5); String when = night ? "night" : "day"; Npc[] who = new Npc[3];
+            for (int i = 0; i < 3; i++) { who[i] = People.make(g, People.Kind.CIVILIAN, x + i * .8f - .8f, z, 0); g.teleport(who[i], x + i * .8f - .8f, F, z); who[i].duty = null; who[i].yaw = who[i].wantYaw = 0; }
+            g.teleport(g.player, x, F, z - 3); g.ui.console.core.set("ai_disabled", "1");
+            for (int i = 0; i < 3; i++) { g.reviewCam = new float[]{who[i].x, F + 1.62f, z - .95f, who[i].x, F + 1.6f, z}; for (int k = 0; k < 40; k++) { for (Npc n : who) n.cs.lastHurt = g.time; t.frames(1); } t.shot("pain-" + when + "-" + (i + 1)); }
+            t.need(when + ": all three of them feel it", java.util.Arrays.stream(who).allMatch(n -> rpg.render.Faces.mood(g, n) == rpg.render.Faces.Mood.HURT));
+            g.ui.console.core.set("ai_disabled", "0"); for (Npc n : who) g.ai.discard(n);
+        }
+        cleared();
+    }
+    /** Face to face the knife hand is opposite his left arm, and that is what it goes into, six times out of six. This far over, it is opposite his belly. */
+    private static final float BESIDE = .33f;
+    /** Walks up to him and does it. A mugger, or the knife goes straight through: two ordinary people are on the same side until one of them starts it. */
+    private static boolean stab(Npc v, Npc k) {
+        float face = v.yaw;
+        float was = v.hp;
+        for (int i = 0; i < 240 && v.hp >= was; i++) { k.yaw = k.wantYaw = (float) Math.PI; v.yaw = v.wantYaw = face; if (!k.cs.busy()) g.combat.attack(k, false, rpg.actor.Actor.Combat.Move.THRUST); t.frames(1); }
+        return v.hp < was;
+    }
+    /**
+     * Two people face to face, one with a knife. The film and the dry run both use this one, or the dry run proves nothing about the film.
+     * Freezing the minds doesn't stop the legs: whoever was wandering goes on wandering. So they're told to stand still first.
+     */
+    private static Npc[] knifeScene(float x, float at, float beside) { return knifeScene(x, at, beside, 1, 0); }
+    private static Npc[] knifeScene(float x, float at, float beside, float gap, float turned) {
+        g.ui.console.core.set("ai_disabled", "1");
+        Npc v = People.make(g, People.Kind.CIVILIAN, x, at, 0), k = People.make(g, People.Kind.CIVILIAN, x + beside, at - gap, 0); v.duty = k.duty = null; k.team = 3;
+        var knife = new rpg.item.ItemStack(rpg.item.Items.find("knife"), 1); k.eq.set(knife.def.slot, knife); g.state.mint(knife.def, 1); k.sheathed = false;
+        g.teleport(g.player, x + 5, F, at - 4);
+        for (Npc o : g.npcs) if (o != v && o != k && o.alive && o.loaded && Math.hypot(o.x - x, o.z - at) < 12) g.teleport(o, 20.5f, F, 20.5f);
+        for (Npc n : new Npc[]{v, k}) g.ai.desire(n, rpg.ai.AiSystem.A_IDLE);
+        t.frames(20); g.teleport(v, x, F, at); g.teleport(k, x + beside, F, at - gap); v.yaw = v.wantYaw = turned; k.yaw = k.wantYaw = (float) Math.PI; t.frames(10);
+        v.skills.setLevel(rpg.skill.Skill.HEALTH, 40); v.hp = v.maxHp(); g.gore.of(v);
+        return new Npc[]{v, k};
+    }
+    private static rpg.item.ItemStack knife(Npc k) { return k.eq.get(rpg.item.ItemDef.Slot.MAIN); }
+    private static void knifeOver(Npc v, Npc k) { g.gore.healed(v); g.ai.discard(v); g.ai.discard(k); g.ui.console.core.set("ai_disabled", "0"); t.frames(5); }
+    static void stabDry() {
+        int[] lot = lot("Gore: does the knife hit"); float x = lot[0] + 6f, z = lot[1] + 6f; int body = 0, bent = 0, back = 0;
+        int arm = 0, armOk = 0, face = 0, faceOk = 0, of = 12; var rnd = new java.util.Random(24);
+        for (int n = 0; n < of; n++) {
+            // no two alike. Six from the same spot were one stab, six times
+            float beside = .2f + .26f * rnd.nextFloat(), gap = .85f + .3f * rnd.nextFloat(), turned = (rnd.nextFloat() - .5f) * .9f, up = (rnd.nextFloat() - .5f) * .3f;
+            float at = z + (n % 2) * 6; Npc[] two = knifeScene(x, at, beside, gap, turned); two[1].pitch = up; Npc v = two[0], k = two[1]; float apart = (float) Math.hypot(v.x - k.x, v.z - k.z), full = v.hp;
+            double t0 = g.time; boolean hit = stab(v, k); double in = g.time; float zs = v.z, xs = v.x;
+            var mark = v.blood.marks.stream().filter(m -> m.kind() == rpg.actor.Blood.STAB).findFirst().orElse(null); if (hit && mark != null && mark.part() == rpg.actor.Blood.TORSO) body++;
+            boolean inArm = hit && mark != null && (mark.part() == rpg.actor.Blood.R_ARM || mark.part() == rpg.actor.Blood.L_ARM); if (inArm) arm++; boolean inHead = hit && mark != null && mark.part() == rpg.actor.Blood.HEAD; if (inHead) face++;
+            var out = new StringBuilder(); for (double when : new double[]{.3, 1}) { while (g.time - in < when) t.frames(1);
+                out.append(String.format(java.util.Locale.ROOT, " %.1f s: back %.2f m, hand %.2f%s%s;", when, v.z - zs, v.clutch, v.clutchBoth ? " both" : "", (g.time < v.kneesUntil ? ", knees" : "") + (g.time - v.armHitAt < v.armFor ? ", arm " + v.armHit + " held" : ""))); }
+            float went = (float) Math.hypot(v.x - xs, v.z - zs); if (v.foldAt > 0) bent++; if (v.foldAt > 0 && went > .12f) back++; if (inArm && v.armHitAt > 0 && went > .06f) armOk++; if (inHead && v.clutch > .9f && went > .06f) faceOk++;
+            System.out.printf(java.util.Locale.ROOT, "    (stab) %d: hit %b after %.2f s, apart %.2f, %s, took %.0f of %.0f, depth %.2f, bleeding %.2f, blade %.2f;%s%n", n + 1, hit, in - t0, apart, mark == null ? "no stab mark" : String.format(java.util.Locale.ROOT, "%.2f beside, turned %.2f, aimed %.2f, part %d face %d at %.2f/%.2f", beside, turned, up, mark.part(), mark.face(), mark.u(), mark.v()), full - v.hp, full, v.foldDeep, g.gore.of(v).bleed, knife(k) == null ? 0 : knife(k).red, out);
+            knifeOver(v, k);
+        }
+        t.need("the knife finds him every time, in the body (" + body + "), the face (" + face + ") or the arm he's got in the way (" + arm + "), of " + of, body + arm + face == of);
+        t.need("in the face: hands to it and half a step (" + faceOk + " of " + face + ")", faceOk == face);
+        t.need("an arm gets snatched away (" + armOk + " of " + arm + ")", armOk == arm);
+        t.need("in the body he folds over it (" + bent + " of " + body + ") and goes back a step (" + back + ")", bent == body && back == body);
+        cleared();
+    }
+    /** Two men, a knife each, to the end: ten times with the folding over and ten without. If the first stab decides it more often than it used to, he's bent too long. */
+    /** A real fight, provoked and then left to them. It's over when one's dead, out cold or off. FIGHTS: how many each way. */
+    static void knifeFights() {
+        int[] lot = lot("Gore: who wins a knife fight"); float x = lot[0] + 6f, z = lot[1] + 6f; int of = Integer.parseInt(System.getenv().getOrDefault("FIGHTS", "10")); float[] mean = new float[2]; int[] firsts = new int[2];
+        g.ui.console.core.set("ai_disabled", "0");     // lot() freezes everybody. I left it on once and got two statues with knives
+        for (int way = 0; way < 2; way++) {
+            String how = way == 0 ? "folding" : "not folding"; rpg.combat.Gore.FOLDS = way == 0; int first = 0, done = 0; float took = 0;
+            try {
+                for (int n = 0; n < of; n++) {
+                    // the first ten were all opened by the same man, so 'the first to stab won' only said he was better off. Now they take turns: who stands where, and who gets provoked first
+                    int north = n & 1, angry = n >> 1 & 1;
+                    Npc[] two = {People.make(g, People.Kind.MUGGER, x, z - 2.5f * (north == 0 ? 0 : 1), 0), People.make(g, People.Kind.MUGGER, x, z - 2.5f * (north == 1 ? 0 : 1), 0)}; float[] was = new float[2]; int[] hits = new int[2]; int hitFirst = -1, lost = -1; double t0, off = 0; float shut = 0; String end = "still at it";
+                    for (int i = 0; i < 2; i++) { Npc m = two[i]; m.duty = null; m.team = 3 + i; g.teleport(m, x, F, z - 2.5f * (i == north ? 0 : 1)); var knife = new rpg.item.ItemStack(rpg.item.Items.find("knife"), 1); m.eq.set(knife.def.slot, knife); g.state.mint(knife.def, 1); m.sheathed = false;
+                        m.skills.setLevel(rpg.skill.Skill.HEALTH, 40); m.hp = was[i] = m.maxHp(); g.gore.of(m); }
+                    for (Npc o : g.npcs) if (o != two[0] && o != two[1] && o.alive && o.loaded && Math.hypot(o.x - x, o.z - z) < 14) g.teleport(o, 20.5f, F, 20.5f);
+                    g.teleport(g.player, x + 9, F, z); t0 = g.time; g.ai.provoked(two[angry], two[1 - angry]); g.ai.provoked(two[1 - angry], two[angry]);
+                    while (lost < 0 && g.time - t0 < 25) {
+                        t.frames(1);
+                        for (int i = 0; i < 2; i++) { if (two[i].hp < was[i] - .5f) { hits[1 - i]++; if (hitFirst < 0) hitFirst = 1 - i; } was[i] = two[i].hp; }
+                        for (int i = 0; i < 2; i++) if (!two[i].alive || g.city.consciousness.unconscious(two[i])) { lost = i; end = two[i].alive ? "out cold" : "dead"; }
+                        int gone = two[0].goal == rpg.ai.Brain.Goal.FLEE ? 0 : two[1].goal == rpg.ai.Brain.Goal.FLEE ? 1 : -1; off = gone < 0 ? 0 : off + g.lastDt; if (lost < 0 && off > 1) { lost = gone; end = "ran"; }
+                    }
+                    float s = (float) (g.time - t0); if (lost >= 0) { done++; took += s; if (hitFirst == 1 - lost) first++; }
+                    System.out.printf(java.util.Locale.ROOT, "    (fight) %s %d: %.1f s, %s, north %d, provoked %d, first stab by %d, lost by %d, hits %d/%d, hp %.0f/%.0f, goals %s/%s, on each other %b/%b, %.1f m apart, knives %b/%b%n", how, n + 1, s, end, north, angry, hitFirst, lost, hits[0], hits[1], two[0].hp, two[1].hp, two[0].goal, two[1].goal,
+                        two[0].fightTarget == two[1].id, two[1].fightTarget == two[0].id, Math.hypot(two[0].x - two[1].x, two[0].z - two[1].z), knife(two[0]) != null && !two[0].sheathed, knife(two[1]) != null && !two[1].sheathed);
+                    for (Npc m : two) { g.gore.healed(m); g.ai.discard(m); } t.frames(5);
+                }
+            } finally { rpg.combat.Gore.FOLDS = true; }
+            mean[way] = took / Math.max(1, done); firsts[way] = first;
+            System.out.printf(java.util.Locale.ROOT, "    (fight) %s: %d of %d decided, %.1f s each, the first to stab won %d%n", how, done, of, mean[way], first);
+            t.need(how + ": the fights got decided (" + done + " of " + of + ")", done >= of * .8f);
+        }
+        cleared();
+    }
+    /** He's got his knife back and he doesn't stay to look. His mind's frozen for the film, so somebody has to walk him. */
+    private static void leaves(Npc k, double since) { if (since > .55 && since < 1.7 && k.body != 0) g.game.commands().moverPlace(k.body, k.x, k.y, k.z, .5f, 0, -1.3f); }
+    /** What comes out of a shoulder, two seconds of it, from straight in front, so it goes across the picture. */
+    static void jetFilm() {
+        int[] lot = lot("Gore: what comes out"); float x = lot[0] + 6f, z = lot[1] + 8f;
+        Npc v = People.make(g, People.Kind.CIVILIAN, x, z, 0); v.duty = null; g.ai.desire(v, rpg.ai.AiSystem.A_IDLE); t.frames(20); g.teleport(v, x, F, z); v.yaw = v.wantYaw = 0; g.teleport(g.player, x + 5, F, z - 5);
+        for (Npc o : g.npcs) if (o != v && o.alive && o.loaded && Math.hypot(o.x - x, o.z - z) < 12) g.teleport(o, 20.5f, F, 20.5f);
+        v.skills.setLevel(rpg.skill.Skill.HEALTH, 40); v.hp = v.maxHp();
+        g.reviewCam = new float[]{x + .75f, F + 1.05f, z - 1.9f, x + .55f, F + .95f, z}; t.frames(8); t.reel.roll("jet"); t.frames(6);
+        g.gore.sever(v, rpg.combat.Gore.Part.ARM_R, 1, .2f, g.player); t.reel.mark("arm"); double t0 = g.time;
+        for (double when : new double[]{.1, .25, .7, 1.4, 2}) { while (g.time - t0 < when) t.frames(1); t.shot("jet-" + when + "s"); }
+        t.cut(); t.need("it's his arm that's off", g.gore.lost(v, rpg.combat.Gore.Part.ARM_R)); g.gore.healed(v); g.ai.discard(v); cleared();
+    }
+    static void stabFilm() {
+        int[] lot = lot("Gore: a knife in the belly"); float x = lot[0] + 6f, z = lot[1] + 6f;
+        // front at 3 m, front close, half from his side, and one the arm catches
+        for (int n = 0; n < 4; n++) {
+            boolean near = n == 1, arm = n == 3; String view = new String[]{"3m", "close", "side", "arm"}[n]; float at = z + (n % 2) * 6; Npc[] two = arm ? knifeScene(x, at, .28f, 1, -.11f) : knifeScene(x, at, n == 2 ? .15f : BESIDE, 1, n == 2 ? .9f : 0); if (arm) two[1].pitch = -.14f; Npc v = two[0], k = two[1]; var knife = knife(k);
+            // his free side, and low: he folds over it, so from eye height all there is to see is the back of his head
+            g.reviewCam = near ? new float[]{x - 1f, F + .52f, at - .85f, x, F + .74f, at + .1f} : new float[]{x - 2.5f, F + 1.62f, at - 1.6f, x, F + .85f, at + .1f};
+            t.frames(5); t.reel.roll("stab " + view); t.need(view + ": the knife's clean before", knife != null && knife.red == 0);
+            boolean hit = stab(v, k); double t0 = g.time; if (hit) t.reel.mark("in"); t.need(view + ": he got him", hit);
+            for (double when : n < 2 ? new double[]{.3, .5, 1, 2, 4} : new double[]{.3, 1, 2.5}) { while (g.time - t0 < when) { leaves(k, g.time - t0); t.frames(1); } t.shot("stab-" + view + "-" + when + "s"); }
+            if (hit) { t.need(view + ": it's on the knife", knife.red > .4f); boolean held = v.clutch >= 1 || v.armHitAt > t0 - 1; System.out.printf(java.util.Locale.ROOT, "    (stab) film %s: belly or face %.2f, arm %d%n", view, v.clutch, v.armHitAt > 0 ? v.armHit : 0); t.need(view + ": and there's a hand on it", held); }
+            float[] tip = k.hand; g.reviewCam = new float[]{tip[0] - .75f, tip[1] + .28f, tip[2] + .3f, tip[0], tip[1], tip[2] + .12f}; t.frames(3); t.shot("stab-" + view + "-blade"); t.cut();
+            knifeOver(v, k);
+        }
+        cleared();
+    }
+    /**
+     * The lab's own falls, played by two people next to each other: the engine as it is on the left, the other one on the right.
+     * Every point is out of fall_lab's dump, nothing here is simulated. FALLS: the folder with NAME-old.txt and NAME-new.txt.
+     */
+    /** Which engine this run is really on. Windows won't let anybody write to a library that's in use, so that's how we know it's this file and not just the one we asked for. */
+    /** Adam: reads the file the game really loaded, not the one somebody says it loaded. ENGINE_SHA: how it's supposed to start */
+    private static boolean engine() throws java.io.IOException {
+        var f = java.nio.file.Path.of(astratto.bridge.AstrattoNative.path()); String sha, want = System.getenv().getOrDefault("ENGINE_SHA", "");
+        try { sha = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(java.nio.file.Files.readAllBytes(f))); } catch (java.security.NoSuchAlgorithmException e) { throw new java.io.IOException(e); }
+        System.out.println("    (engine) loaded " + f + " sha256 " + sha); return want.isBlank() || t.need("this runs on the engine it's meant to, " + want, sha.startsWith(want));
+    }
+    private static final int RATE = 240;
+    static void replayFilm() throws java.io.IOException {
+        engine();
+        int[] lot = lot("Falls out of the lab, old next to new"); float x = lot[0] + 6f, z = lot[1] + 6f;
+        var dir = java.nio.file.Path.of(System.getenv().getOrDefault("FALLS", "build/keep/fall-replay"));
+        Npc[] who = new Npc[2];
+        for (int k = 0; k < 2; k++) { who[k] = People.make(g, People.Kind.CIVILIAN, x + (k == 0 ? 1.3f : -1.3f), z, 0); g.teleport(who[k], x + (k == 0 ? 1.3f : -1.3f), F, z); who[k].duty = null; }
+        who[1].look = who[0].look; g.teleport(g.player, x + 5, F, z - 6); g.ui.console.core.set("ai_disabled", "1");
+        for (Npc o : g.npcs) if (o != who[0] && o != who[1] && o.alive && o.loaded && Math.hypot(o.x - x, o.z - z) < 14) g.teleport(o, 20.5f, F, 20.5f);
+        // FALL_LIST: "name from to;name from to"
+        String[][] falls = java.util.Arrays.stream(System.getenv().getOrDefault("FALL_LIST", "broken-walking 0 4;broken-running 6.5 9;ordinary-chest 0 3.5;ordinary-walking 0 5").split(";")).map(l -> l.trim().split(" ")).toArray(String[][]::new);
+        final long[] fake = {Long.MAX_VALUE - 71, Long.MAX_VALUE - 72}; final int[] at = {0}; var film = new java.util.ArrayList<java.util.List<float[]>>();
+        t.undress = () -> { for (Npc n : who) { n.ragdoll = 0; n.alive = true; } };
+        t.dress = () -> {
+            if (film.size() < 2) return;
+            for (int k = 0; k < 2; k++) {
+                float[] row = film.get(k).get(Math.min(at[0], film.get(k).size() - 1)), first = film.get(k).get(0); var rd = new astratto.bridge.Snapshots.Ragdoll(); rd.handle = fake[k]; rd.state = 5;
+                for (int i = 0; i < rd.p.length; i += 3) { rd.p[i] = row[i + 2] - first[2 + RD_PELVIS * 3] + who[k].x; rd.p[i + 1] = row[i + 3] - 4 + F; rd.p[i + 2] = row[i + 4] - first[4 + RD_PELVIS * 3] + who[k].z; }
+                if (g.lastBodies.ragdoll(rd.handle) == null) { g.lastBodies = with(g.lastBodies, rd); }
+                who[k].ragdoll = rd.handle; who[k].alive = false;
+            }
+        };
+        try {
+            // name, from and to in seconds. Normal speed, all of it
+            for (String[] c : falls) {
+                film.clear();
+                for (String end : new String[]{"old", "new"}) { var rows = new java.util.ArrayList<float[]>(); var lines = java.nio.file.Files.readAllLines(dir.resolve(c[0] + "-" + end + ".txt"));
+                    // Adam: I once showed Hoodie two falls at 60 steps a second and called it our game
+                    if (!lines.getFirst().trim().equals("rate " + RATE)) { t.need(c[0] + "-" + end + " ran at " + RATE + " steps a second, like the game (it says: " + lines.getFirst().split(" ")[0] + ")", false); return; }
+                    for (String l : lines.subList(1, lines.size())) { String[] f = l.trim().split(" "); float[] v = new float[f.length]; for (int i = 0; i < f.length; i++) v[i] = Float.parseFloat(f[i]); rows.add(v); } film.add(rows); }
+                at[0] = Math.round(Float.parseFloat(c[1]) * 60); int to = Math.round(Float.parseFloat(c[2]) * 60); float mid = 0; for (var rows : film) mid += (rows.get(Math.min(at[0] + 60, rows.size() - 1))[4 + RD_PELVIS * 3] - rows.get(0)[4 + RD_PELVIS * 3]) / 2;
+                g.reviewCam = new float[]{x, F + 1.9f, z + mid - 4.6f, x, F + .5f, z + mid}; t.frames(4); t.reel.roll(c[0] + " at " + RATE); t.reel.mark("ours left, the other right, " + RATE + " steps/s");
+                while (at[0] < to) { t.frames(1); at[0]++; }
+                t.shot("replay-" + c[0]);
+                // how they end up, each one big
+                for (int k = 0; k < 2; k++) {
+                    var rows = film.get(k); float[] last = rows.get(Math.min(at[0], rows.size() - 1)), first = rows.get(0); int o = 2 + RD_PELVIS * 3;
+                    float bx = last[o] - first[o] + who[k].x, bz = last[o + 2] - first[o + 2] + who[k].z, out = k == 0 ? 1.5f : -1.5f;
+                    g.reviewCam = new float[]{bx + out, F + 1.15f, bz - 1.5f, bx, F + .25f, bz}; t.frames(3); t.shot("end-" + c[0] + (k == 0 ? "-ours-" : "-other-") + RATE);
+                }
+                t.cut();
+            }
+            t.need(falls.length + " falls out of the lab played through", film.size() == 2);
+        } finally { t.dress = null; t.undress.run(); t.undress = null; g.ui.console.core.set("ai_disabled", "0"); for (Npc n : who) g.ai.discard(n); }
+        cleared();
+    }
+    private static astratto.bridge.Snapshots.Bodies with(astratto.bridge.Snapshots.Bodies b, astratto.bridge.Snapshots.Ragdoll rd) {
+        var out = new astratto.bridge.Snapshots.Bodies(); out.movers.addAll(b.movers); out.ragdolls.addAll(b.ragdolls); out.ragdolls.add(rd); out.softBodies.addAll(b.softBodies); out.vehicles.addAll(b.vehicles); return out;
+    }
+    /** Half a metre off the torn end of the last thing that came off. */
+    /** Where his right shoulder really is. He's bent double, it isn't where it was when he stood. */
+    private static float[] shoulder(Npc v) { int j = RD_R_SHOULDER * 3; return v.posePts == null ? new float[]{v.x, v.y + 1.2f, v.z} : new float[]{v.posePts[j], v.posePts[j + 1], v.posePts[j + 2]}; }
+    private static void end(String name) {
+        var cut = g.gore.limbs.get(g.gore.limbs.size() - 1); var b = g.lastRigids.body(cut.body); if (b == null) return;
+        float[] m = new float[16]; b.matrix(m); float ex = b.x + m[4] * cut.length / 2, ey = b.y + m[5] * cut.length / 2, ez = b.z + m[6] * cut.length / 2, l = Math.max(.1f, (float) Math.hypot(m[4], m[6]));
+        g.reviewCam = new float[]{ex + m[4] / l * .42f + m[6] / l * .18f, ey + .28f, ez + m[6] / l * .42f - m[4] / l * .18f, ex, ey, ez}; t.frames(3); t.shot("stump-" + name + "-end"); t.frames(25);
+    }
+    /** The middle one of 90 frames, card and processor. Averages lie the moment anything hiccups */
+    private static float[] cost() {
+        float[] gpu = new float[90], cpu = new float[90];
+        for (int i = 0; i < 90; i++) { t.frames(1); var st = t.gfx.last; gpu[i] = st == null ? 0 : st.gpuMs; cpu[i] = st == null ? 0 : st.cpuMs; }
+        java.util.Arrays.sort(gpu); java.util.Arrays.sort(cpu); return new float[]{gpu[45], cpu[45]};
+    }
+    /** Adam: two people shot dead standing up, whatever engine's loaded. For how the dead go down and how they come to rest. */
+    static void deathFilm() {
+        int[] lot = lot("Gore: shot dead"); dying = true;
+        try { body("death a", lot[0] + 8f, lot[1] + 7.5f, false); body("death b", lot[0] + 3f, lot[1] + 7.5f, false); } finally { dying = false; }
+        cleared();
+    }
+    private static boolean dying;
     private static void body(String name, float x, float z, boolean shove) {
         Npc v = People.make(g, People.Kind.CIVILIAN, x, z, 0); var p = g.player;
         g.teleport(v, x, F, z); v.duty = null; v.yaw = v.wantYaw = 0; t.frames(12);
         for (Npc o : g.npcs) if (o != v && o.alive && o.loaded && Math.hypot(o.x - x, o.z - z) < 12) g.teleport(o, 20.5f, F, 20.5f);
         g.teleport(p, x, F, z - 5); p.yaw = (float) Math.PI; g.controller.snapTo(p.yaw); CityChecks005.arm("pistol"); t.frames(45);
         var s = c.loadout.drawn(); if (s != null) s.charges = dark.item.Guns.magazine(s);
-        far(v); t.frames(2); t.reel.roll(name); t.frames(10); float hp = v.hp;
+        if (dying) v.hp = 2; far(v); t.frames(2); t.reel.roll(name); t.frames(10); float hp = v.hp;
         if (shove) g.reactions.knockDown(v, 0, 1, 110, v.x, v.y + 1.1f, v.z);
         else for (int i = 0; i < 60 && v.alive && v.hp >= hp; i++) {
             var eye = g.controller; float[] j = v.posePts; if (j == null) { t.frames(1); continue; }
@@ -183,6 +440,56 @@ final class CityChecksGore {
         t.need(name + ": it was a leg shot", leg);
         t.need(String.format("%s: down again and stays there (hips %.2f m at most after 2 s, %d frames not lying)", name, hipTop, up), hipTop < .3f && up == 0);   // Jon: back to .20 the day the hurt pose is in the engine
         g.gore.healed(v); v.blood.clear(); g.reactions.cancel(v); g.teleport(v, 16.5f, F, 16.5f); v.hp = v.maxHp(); g.ai.discard(v); c.enforcement.pardon(c.me, "scenario reset");
+    }
+    /** Adam: the leg shot for real, no lab: hip and knee, standing and on the move, one of them till he's back on his feet, and one in the belly to hold it against. */
+    static void legFilm() throws java.io.IOException {
+        if (!engine()) return;
+        int[] lot = lot("Gore: shot in the leg, in the game"); float x = lot[0] + 7f, z = lot[1] + 7f;
+        leg("hip standing", x, z, .2f, false, false); leg("knee standing", x, z, .9f, false, true);
+        leg("hip walking", x, z, .2f, true, false); leg("knee walking", x, z, .9f, true, false);
+        body("belly", x, z, false);
+        cleared();
+    }
+    /** along: 0 is the hip, 1 the knee. walks: he's coming at you. rises: wait for him to get up and film that too */
+    private static void leg(String name, float x, float z, float along, boolean walks, boolean rises) {
+        float z0 = walks ? z + 4 : z; var p = g.player; var eye = g.controller; Npc v = People.make(g, People.Kind.CIVILIAN, x, z0, 0);
+        g.teleport(v, x, F, z0); v.duty = null; v.yaw = v.wantYaw = 0; t.frames(12);
+        for (Npc o : g.npcs) if (o != v && o.alive && o.loaded && Math.hypot(o.x - x, o.z - z) < 12) g.teleport(o, 20.5f, F, 20.5f);
+        g.teleport(p, x, F, z - 5); p.yaw = (float) Math.PI; eye.snapTo(p.yaw); CityChecks005.arm("pistol"); t.frames(45);
+        var s = c.loadout.drawn(); if (s != null) s.charges = dark.item.Guns.magazine(s);
+        far(v); t.frames(2); t.reel.roll(name); t.frames(10);
+        // his mind's off, his legs aren't: they go where they're told
+        if (walks) { v.gx = x; v.gy = F; v.gz = z - 4; v.hasGoalPos = true; g.game.commands().agentGoal(v.agent, x, F, z - 4); g.ai.desire(v, rpg.ai.AiSystem.A_GOTO); for (int i = 0; i < 240 && v.z > z + 1; i++) { far(v); t.frames(1); } }
+        float hp = v.hp, speed = 0; long was = c.firearms.shots;
+        for (int i = 0; i < 60 && v.alive && v.hp >= hp; i++) {
+            far(v); float[] j = v.posePts; if (j == null) { t.frames(1); continue; } float[] l = new float[3];
+            for (int k = 0; k < 3; k++) l[k] = j[RD_R_HIP * 3 + k] * (1 - along) + j[RD_R_KNEE * 3 + k] * along - (k == 0 ? eye.cx : k == 1 ? eye.cy : eye.cz);
+            float len = (float) Math.sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]), yaw = (float) Math.atan2(-l[0], -l[2]), pitch = (float) Math.atan2(l[1], Math.hypot(l[0], l[2])); eye.camYaw = yaw; eye.camPitch = pitch;
+            if (i < 4) { t.frames(1); continue; }
+            speed = (float) Math.hypot(v.vx, v.vz); p.yaw = yaw; p.cs.aim = 1; p.cs.reload = 0; eye.fx = l[0] / len; eye.fy = l[1] / len; eye.fz = l[2] / len; eye.aimHeld = true; g.combat.shootCrossbow(p, yaw, pitch); t.frames(1);
+        }
+        t.reel.mark("hit"); boolean hit = v.hp < hp, shot = hit && g.gore.legShot(v); long shots = c.firearms.shots - was; eye.aimHeld = false;
+        float down = -1, high = 0; int last = -9; var states = new StringBuilder();
+        for (int i = 1; i <= 360; i++) {
+            far(v); t.frames(1); var b = v.ragdoll == 0 ? null : g.lastBodies.ragdoll(v.ragdoll); int st = b == null ? -1 : b.state; float hips = b == null ? .9f : b.p[RD_PELVIS * 3 + 1] - F;
+            if (st != last) { states.append(String.format(" %d@%.2f", st, i / 60f)); last = st; } if (down < 0 && hips < .3f) down = i / 60f; if (i > 150) high = Math.max(high, hips);
+        }
+        t.shot("leg-" + name.replace(' ', '-')); near(v); t.frames(20); t.shot("leg-" + name.replace(' ', '-') + "-near"); t.cut();
+        System.out.printf("    (leg) %-13s %d shots, hit in %s, hp %.0f of %.0f, he was doing %.2f m/s, hips down after %.2f s, %.2f m at most after 2.5 s, states%s%n", name, shots, g.gore.of(v).last, v.hp, v.maxHp(), speed, down, high, states);
+        t.need(name + ": it was his leg", shot); t.need(name + ": down and staying there", down > 0 && high < .3f); if (walks) t.need(name + ": he was walking", speed > .8f);
+        if (rises && v.alive) {
+            for (int i = 0; i < 2400 && g.gore.legShot(v); i++) t.frames(1);
+            t.reel.roll(name + " gets up"); float up = -1, air = 0; states.setLength(0); last = -9;
+            for (int i = 1; i <= 540; i++) {
+                far(v); t.frames(1); var b = v.ragdoll == 0 ? null : g.lastBodies.ragdoll(v.ragdoll); int st = b == null ? -1 : b.state;
+                if (st != last) { states.append(String.format(" %d@%.2f", st, i / 60f)); last = st; } if (b == null) { if (up < 0) up = i / 60f; }
+                else if (b.state == 4) air = Math.max(air, Math.min(b.p[RD_L_ANKLE * 3 + 1], b.p[RD_R_ANKLE * 3 + 1]) - F);
+            }
+            t.shot("leg-" + name.replace(' ', '-') + "-up"); t.cut();
+            System.out.printf("    (leg) %s: own feet after %.2f s, his lower ankle never more than %.2f m up on the way, states%s%n", name, up, air, states); t.need(name + ": he got up again", up > 0);
+        }
+        g.gore.healed(v); v.blood.clear(); if (!v.alive) g.ai.recoverDowned(v, 16.5f, F, 16.5f); else { g.reactions.cancel(v); g.teleport(v, 16.5f, F, 16.5f); }
+        v.hp = v.maxHp(); g.ai.discard(v); c.enforcement.pardon(c.me, "scenario reset");
     }
     /** Somewhere to shoot from: out to his side, two and a bit metres off, three metres of bare floor behind it, no other chair in the way. Null if there isn't one. */
     private static float[] spot(Npc v, float floor) {

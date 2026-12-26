@@ -17,7 +17,11 @@ public enum FixtureActivity {
     SNACK("Buy","buying a snack",Npc.Leisure.NONE),
     MUSIC("Play","picking a song",Npc.Leisure.NONE),
     LIFT("Lift","lifting weights",Npc.Leisure.NONE),
-    CASH("Withdraw","getting cash out",Npc.Leisure.NONE);
+    CASH("Withdraw","getting cash out",Npc.Leisure.NONE),
+    WATCH("Watch","putting the television on",Npc.Leisure.NONE),
+    WASH("Wash","doing the washing",Npc.Leisure.NONE),
+    ORDER("Order","waiting to be served",Npc.Leisure.NONE),
+    DANCE("Dance","dancing",Npc.Leisure.NONE);
 
     public final String label;
     final String doing;
@@ -46,17 +50,33 @@ public enum FixtureActivity {
         if(plain!=null || !f.exists() || f.service==null) return plain;
         return switch(f.kind) {
             case VENDING -> n.hunger>.2f && snack(g,n,f)!=null ? SNACK : null;
-            case JUKEBOX -> f.state==0 && g.city.money.pocketOf(n.id)>1 ? MUSIC : null;
+            // not everybody. The quiet ones and the knackered ones sit it out
+            case JUKEBOX -> f.state==0 ? g.city.money.pocketOf(n.id)>1 ? MUSIC : null
+                    : n.fatigue<.6f && n.routine!=null && !"quiet".equals(n.routine.trait) && !"stern".equals(n.routine.trait) && g.city.smart.dancing.room(f,n) ? DANCE : null;
             case DUMBBELLS -> {
                 var unit=g.city.leases.units.get(place(f));
                 yield (unit==null || unit.access(n.id)) && n.fatigue<.6f && n.stamina>n.maxStamina()*.6f ? LIFT : null;
+            }
+            case COUNTER -> g.city.smart.counters.counter(f) && !g.city.smart.counters.shut(f) && g.city.smart.counters.room(f,n) && n.routine!=null
+                    && g.state.minutes-n.routine.lastDrink>240 && g.city.smart.counters.drink(n,place(f))!=null ? ORDER : null;
+            case DRESSER -> {
+                var unit=g.city.leases.units.get(place(f));
+                if(unit!=null && !unit.access(n.id) || f.interior==null) yield null;
+                if(dark.world.Homes.ours(f.id) && !dark.world.Homes.lives(place(f),n.id)) yield null;
+                yield switch(f.interior) {
+                    case TV -> f.state==0 && g.city.smart.seatFor(n,f)!=null ? WATCH : null;
+                    // one load a day does anybody
+                    case WASHER -> f.state==2 ? g.city.smart.theirs(f,n) ? WASH : null
+                            : f.state==0 && n.routine!=null && n.routine.washedOn!=(int)(g.state.minutes/1440) ? WASH : null;
+                    default -> null;
+                };
             }
             default -> "ATM".equals(f.name) && g.city.money.pocketOf(n.id)<40 && g.city.money.checkingOpen(n.id) && g.city.money.checkingOf(n.id)>=60 ? CASH : null;
         };
     }
     /** Mid-use the reason for it goes away (the song's on, the pocket's full). Don't drop it halfway because of that. */
     boolean still(Furniture f) { return f.exists() && (ordinal()>=SNACK.ordinal() ? f.service!=null : of(f)==this); }
-    float seconds() { return switch(this) { case SNACK,MUSIC -> 4; case LIFT -> 14.5f; case CASH -> 7; default -> 9; }; }
+    float seconds() { return switch(this) { case SNACK,MUSIC -> 4; case LIFT -> 14.5f; case CASH -> 7; case WATCH -> 2.2f; case WASH -> 3.4f; default -> 9; }; }
     private static String place(Furniture f) {
         for(var e:dark.world.CityFixtures.FURNITURE.entrySet()) if(e.getValue()==f) return e.getKey().substring(0,e.getKey().indexOf('/'));
         return "";
@@ -70,37 +90,43 @@ public enum FixtureActivity {
     }
     /** Same money, same stock, same machine as anybody else. */
     private Result working(Rpg g,Npc n,Furniture f) {
-        String[] said={};
         switch(this) {
             case SNACK -> {
                 String sku=snack(g,n,f);
                 Runnable swear=()->g.ai.say(n,g.ai.fresh(n,"Sold out. Of course.","It's never got the one I want."));
                 if(sku==null) { swear.run(); return Result.no("nothing left"); }
                 g.city.smart.vend(n,f,()->{ boolean paid=g.city.trade.sell(n,"vend_"+place(f),sku,1)==null; if(!paid) swear.run(); return paid; },()->{
-                n.hunger=Math.max(0,n.hunger-Math.max(.2f,dark.item.CityItems.NUTRITION.getOrDefault(sku,.2f)));
+                n.hunger=Math.max(0,n.hunger-dark.item.CityItems.NUTRITION.getOrDefault(sku,.1f));
                 if(n.routine!=null) { n.routine.beatSeat=0; n.routine.beatX=Float.NaN; n.routine.eatingUntil=g.time+13; }
                 g.state.commit("NpcSnack",n.id,f.id,f.jurisdiction(),0,n.name+" bought "+sku+" from the machine");
                 });
             }
-            case MUSIC -> {
-                g.city.smart.hands(n,f); f.show(1);
-                said=new String[]{"This one's good.","About time somebody put something on.","Better than nothing."};
+            case MUSIC -> g.city.smart.press(n,f,()->{
+                f.show(1);
+                if(n.speech==null) g.ai.say(n,g.ai.fresh(n,"This one's good.","About time somebody put something on.","Better than nothing."));
                 // somebody'll have an opinion
                 for(Npc o:g.npcs) if(o!=n && o.alive && o.loaded && o.speech==null && o.fightTarget==0 && o.distTo(n)<7 && g.ai.canSee(o,n)) {
                     o.wantYaw=(float)Math.atan2(o.x-n.x,o.z-n.z);
                     g.ai.say(o,g.ai.fresh(o,"Good pick.","Oh, I know this one.","Not this again.","Turn it up!"));
                     break;
                 }
-            }
+            });
             case LIFT -> { n.wantYaw=n.yaw; g.city.smart.pump(n,f); g.city.life.drives.enjoyed(n); }
             case CASH -> {
                 long want=Math.min(100,g.city.money.checkingOf(n.id)/20*20);
-                if(want<20 || !g.city.money.withdraw(n.id,want).ok()) { g.ai.say(n,"Declined? Come on.");return Result.no("declined"); }
-                g.city.smart.hands(n,f);
+                if(want<20) { g.ai.say(n,"Declined? Come on."); return Result.no("declined"); }
+                g.city.smart.press(n,f,()->{ if(!g.city.money.withdraw(n.id,want).ok()) g.ai.say(n,"Declined? Come on."); });
+            }
+            case WATCH -> g.city.smart.press(n,f,()->g.city.smart.telly(f,true));
+            case WASH -> {
+                boolean out=f.state==2;
+                g.city.smart.press(n,f,()->{
+                    g.city.smart.wash(n,f);
+                    if(!out && n.routine!=null) n.routine.washedOn=(int)(g.state.minutes/1440);
+                });
             }
             default -> { }
         }
-        if(said.length>0 && n.speech==null) g.ai.say(n,g.ai.fresh(n,said));
         g.state.commit(g.state.newRequestId(),"FixtureUsed",n.id,f.id,f.jurisdiction(),0,doing);
         return Result.ok();
     }

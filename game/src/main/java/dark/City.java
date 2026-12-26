@@ -268,6 +268,7 @@ public final class City {
         military.initialize();
         ems.initialize();
         population.initialize();
+        trade.opening();   // counts heads, so everybody has to be here
         flags.raise("officers.snacks", g.state.minutes);   // the roster was issued theirs
         notices.journal("Arrived in DevCity with $" + money.pocketOf(me) + " cash and $" + money.checkingOf(me) + " in Checking. The notice board on the square lists work.");
         // the short, optional introduction: where things are, nothing forced
@@ -293,17 +294,23 @@ public final class City {
         }
         return false;
     }
+    /** Whose shop that is. Goes by the shop's own building and not the building's name: the jeweler's is called something else. */
+    public Stores.Store storeAt(double x, double z) {
+        var p = DevCity.placeAt(x, z); if (p == null) return null;
+        for (var s : stores.stores.values()) if (!s.machine() && DevCity.placeOrNull(s.id) == p) return s;
+        return null;
+    }
     public List<Long> staffOf(Stores.Store s) {
         List<Long> l = new java.util.ArrayList<>();
         if (s.clerk != 0) l.add(s.clerk);
-        for (var e : Residents.IDS.entrySet()) if (g.actor(e.getValue()) instanceof Npc n && n.routine != null && s.id.equals(n.routine.employer) && !l.contains(n.id)) l.add(n.id);
+        for (var e : Residents.IDS.entrySet()) if (g.actor(e.getValue()) instanceof Npc n && dark.econ.Trade.worksAt(n, s.id) && !l.contains(n.id)) l.add(n.id);   // Alex: Joey waits tables for the family, so no employer on him. Residents got served, you got "Nobody serving"
         return l;
     }
 
     /** Everything that goes by the clock and not by the second. */
     public void clock() {
         double now = g.state.minutes;
-        dark.ai.Routine.today = (int) (now / 1440);
+        dark.ai.Routine.today = (int) (now / 1440); dark.ai.Routine.minute = now;
         wardrobe.deliver(now);
         for (var o : stores.deliver(now)) {
             g.state.commit("ImportDelivered", 0, 0, DevCity.CITY, o.event(), o.qty() + " " + o.sku() + " to " + o.store() + " ($" + o.cost() + ")");
@@ -474,6 +481,7 @@ public final class City {
         section("leases", () -> leases.load((Map<String, Object>) m.getOrDefault("leases", Map.of())));
         section("bills", () -> bills.load((Map<String, Object>) m.getOrDefault("bills", Map.of())));
         section("households", () -> households.load((Map<String, Object>) m.getOrDefault("households", Map.of())));
+        if (!m.containsKey("trade")) section("shelves", stores::openingShelves);   // from here on every save has a trade, so this can't happen twice
         section("trade", () -> trade.load((Map<String, Object>) m.getOrDefault("trade", Map.of())));
         section("adversaries", () -> adversaries.load((Map<String, Object>) m.getOrDefault("adversaries", m.getOrDefault("rivalries", Map.of()))));
         section("wallets", () -> { wallets.load((Map<String, Object>) m.getOrDefault("wallets", Map.of())); flags.raise("wallets.seeded", g.state.minutes); });

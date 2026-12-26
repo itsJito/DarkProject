@@ -7,6 +7,17 @@ import rpg.combat.Gore;
 import static org.junit.jupiter.api.Assertions.*;
 
 class InjuryGeometryTest {
+    // Adam: shot in the chest while turned away a bit, it still has to come out of his back, not vanish past his arm
+    @Test void aRoundComesOutOfTheBodyItWentIntoHoweverHeIsTurned() {
+        Actor actor=new Actor(72,"Exit test",40);actor.look=Appearance.henric();actor.restore();
+        for(float yaw=-.7f;yaw<=.7f;yaw+=.1f){
+            actor.yaw=yaw;float y=actor.y+1.17f,z=actor.z-.12f;
+            float[] in=Blood.locate(actor,actor.x,y,z),out=Blood.through(actor,actor.x,y,z,0,1);
+            assertEquals(Blood.TORSO,(int)in[0]);assertEquals(Blood.TORSO,(int)out[0],"yaw "+yaw);
+            assertNotEquals((int)in[1],(int)out[1],"yaw "+yaw);
+            assertTrue(out[2]>=0&&out[2]<=1&&out[4]>.05f&&out[4]<.6f,"yaw "+yaw+" went "+out[4]);
+        }
+    }
     @Test void humanCutsRecessTheMeshAndHealingRestoresItsOriginalVertices() {
         Actor actor=new Actor(71,"Surface test",40);actor.look=Appearance.henric();actor.restore();actor.hp=actor.maxHp()*0.2f;
         actor.injuries.cut(actor,actor.x,actor.y+1.1f,actor.z-actor.radius,6);

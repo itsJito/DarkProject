@@ -112,7 +112,8 @@ public final class Remains {
                 if ((tick & 15) != 0) return;
                 if (c.inCare || scene(d)) { report(b, "the police at the scene"); return; }
                 for (Npc w : g.npcs) {
-                    if (w == d || !w.alive || !w.loaded || w.hostileToPlayer || w.distTo(d) > SEE) continue;
+                    // Jim: a badge or a medic has a radio. Everybody else has to pick up a phone first (dark.ai.Shock)
+                    if (w == d || !w.alive || !w.loaded || w.hostileToPlayer || !w.watch() && w.role != Npc.Role.MEDIC || w.distTo(d) > SEE) continue;
                     // the one who did it doesn't phone it in, and the Family doesn't phone anybody
                     if (w.id == d.cs.lastAttacker || w.fightTarget != 0 || city.recovery.isDowned(w) || city.roles.crew(w.id) != null) continue;
                     if (!g.vox.sight(w.x, w.eyeY(), w.z, d.x, d.y + 0.3f, d.z)) continue;

@@ -73,6 +73,7 @@ public final class Motives {
     public void recovered(Npc n) {
         if (stress(n) <= 0 || n.combatant() || n.asleep()) return;
         came++;
+        for (rpg.ai.Memory m : n.memories) if (m.pendingReport()) return;   // they've got a call to make, the first words on the phone aren't about their knees
         if (Math.floorMod(n.id, 5L) > 1) return;   // not a chorus
         say(n, line(n, "Okay. Okay. I think it's over.", "My hands won't stop shaking.", "Is it done? Is everybody alright?", "I need to sit down.", "I'm going home. I'm just going home."));
     }

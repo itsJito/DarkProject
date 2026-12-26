@@ -38,7 +38,7 @@ public final class Grub {
     /** On the way back with it: what the hand shows. Only a look, there's no parcel in his pockets for a copper to find. */
     public static boolean carrying(Npc n) { return n.duty != null && ERRAND.equals(n.duty.why) && !foods(n).isEmpty(); }
     public boolean running(long who) { for (Run r : runs.values()) if (r.who == who) return true; return false; }
-    private static boolean food(ItemDef d) { return CityItems.NUTRITION.getOrDefault(d.id, 0f) >= .25f; }
+    private static boolean food(ItemDef d) { return CityItems.filling(d.id); }
     public int left(Compounds.Operation op) {
         int k = 0; for (Container c : op.site.stores) if (!c.removed) for (ItemStack s : c.contents.stacks()) if (s != null && food(s.def)) k += s.amount;
         return k;
@@ -120,7 +120,7 @@ public final class Grub {
     private double walk(Compounds.Operation op) { float[] t = Trade.till("store"); return t == null ? 0 : (Math.abs(t[0] - op.site.cx()) + Math.abs(t[2] - op.site.cz())); }
     private dark.econ.Stores.Line line() {
         dark.econ.Stores.Line best = null; var s = city.stores.get("store");
-        if (s != null) for (var l : s.lines.values()) if (l.qty > 0 && CityItems.NUTRITION.getOrDefault(l.sku, 0f) >= .25f && rpg.item.Items.find(l.sku) != null && (best == null || l.price < best.price)) best = l;
+        if (s != null) for (var l : s.lines.values()) if (l.qty > 0 && CityItems.filling(l.sku) && rpg.item.Items.find(l.sku) != null && (best == null || l.price < best.price)) best = l;
         return best;
     }
     private long cost(dark.econ.Stores.Store s, Npc n, dark.econ.Stores.Line l, int k) { return city.money.tax.total(city.stores.quote(s, n.id, l, k)); }

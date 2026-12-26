@@ -81,6 +81,8 @@ public final class Stores {
         }
         /** Its share of what the town eats, in hundredths (0: not a food shop). */
         public int feeds;
+        /** Platefuls sold since midnight, and what a normal day comes to lately. */
+        double today, pace;
         public Line line(String sku) { return lines.get(sku); }
         public int stock(String sku) { Line l = lines.get(sku); return l == null ? 0 : l.qty; }
     }
@@ -125,6 +127,14 @@ public final class Stores {
         }
     }
     public Store get(String id) { return stores.get(id); }
+    /** Alex: a save from before people did their own shopping has a dozen sandwiches for the whole town. It gets the shelves a new town starts with, once, or two days of famine. */
+    public void openingShelves() {
+        for (var e : Data.obj("stores").entrySet()) {
+            Store s = stores.get(e.getKey()); if (s == null || s.feeds <= 0 || s.manager != 0) continue;   // the player's own shelves are the player's business
+            @SuppressWarnings("unchecked") Map<String, Object> d = (Map<String, Object>) e.getValue();
+            for (Map<String, Object> l : Data.list(d, "stock")) { Line x = s.line(Data.str(l, "sku", "?")); if (x != null && staple(x)) x.qty = Math.max(x.qty, (int) Data.lng(l, "qty", 0)); }
+        }
+    }
 
     /** The player's own shop in the leased storefront: its own lines (empty until stock is ordered), its own account. */
     public Store addPlayerStore(String id, String name, String account, long manager) {
@@ -199,7 +209,7 @@ public final class Stores {
     public boolean take(Store s, String sku, int n, long subtotal) {
         Line l = s.line(sku);
         if (l == null || l.qty < n || n <= 0) return false;
-        l.qty -= n; s.sales += n; s.revenue += subtotal;
+        l.qty -= n; s.sales += n; s.revenue += subtotal; if (s.feeds > 0 && staple(l)) s.today += plate(l) * n;
         return true;
     }
 
@@ -226,7 +236,9 @@ public final class Stores {
     /** What n of a line cost wholesale. Food's seven tenths of what it sells for, rounded once for the lot. */
     public static long cost(Line l, int n) { return dark.item.CityItems.NUTRITION.containsKey(l.sku) ? (l.base * n * 70 + 50) / 100 : l.cost * n; }
     /** Something you'd call a meal. */
-    static boolean staple(Line l) { return dark.item.CityItems.NUTRITION.getOrDefault(l.sku, 0f) >= .25f; }
+    static boolean staple(Line l) { return dark.item.CityItems.filling(l.sku); }
+    /** How much of a plateful one of these is. A sandwich is three fifths. */
+    static double plate(Line l) { return dark.item.CityItems.NUTRITION.getOrDefault(l.sku, 0f) / dark.item.CityItems.PLATE; }
     private int coming(Store s, Line l) { int n = 0; for (Order o : orders) if (o.store().equals(s.id) && o.sku().equals(l.sku)) n += o.qty(); return n; }
     public static final int PORTIONS = 4, DAYS = 3, BATCH = 500;
     /**
@@ -235,34 +247,45 @@ public final class Stores {
      * order ten. For a whole bloody town.
      */
     private int wanted;
-    private int target(Store s, int lines) { return (int) Math.ceil(wanted * s.feeds / 100.0 / lines); }
+    private int target(Store s, Line l, int lines) { return (int) Math.ceil(wanted * share(s) / lines / plate(l)); }
+    /** Alex: the town's food goes where the town eats. Fixed shares had the diner sold out by eight while the shop sat on a mountain of sandwiches. */
+    private double share(Store s) { double all = 0; for (Store o : stores.values()) if (o.feeds > 0) all += o.pace; return all <= 0 ? s.feeds / 100.0 : s.pace / all; }
+    /** Midnight: today goes into the average. Day one starts from what the shop was built to feed. */
+    private void pace(int mouths) { for (Store s : stores.values()) if (s.feeds > 0) { if (s.pace <= 0) s.pace = mouths * (PORTIONS - 1) * s.feeds / 100.0; s.pace = s.pace * .75 + s.today * .25; s.today = 0; } }
+    /** Day one's shelves, by the midnight sum. It's what the town starts with, like the money in the tills: nobody's billed for it. The restaurant's never run out, so it keeps the shelf it was given. */
+    void opening() {
+        for (Store s : stores.values()) {
+            if (s.feeds <= 0 || s.manager != 0 || s.id.equals("restaurant")) continue;
+            var food = food(s); for (Line l : food) l.qty = Math.max(l.qty, target(s, l, food.size()));
+        }
+    }
     private List<Line> food(Store s) { List<Line> food = new ArrayList<>(); for (Line l : s.lines.values()) if (staple(l)) food.add(l); return food; }
     /** A shift behind the counter, or on your feet with a tray. */
     public static long shift(String shop) { return shop.equals("diner") || shop.equals("restaurant") ? 150 : 165; }
     /** Not a dinner on the shelf and none on the way. */
     public boolean empty(Store s) { if (s.feeds <= 0) return false; for (Line l : food(s)) if (l.qty + coming(s, l) > 0) return false; return true; }
-    void expect(int mouths, int cupboards) { wanted = Math.max(0, mouths * PORTIONS * DAYS - cupboards); }
+    /** In platefuls. The cupboards are full of sandwiches, so they don't count for one each. */
+    void expect(int mouths, int cupboards) { wanted = Math.max(0, mouths * PORTIONS * DAYS - (int) (cupboards * dark.item.CityItems.NUTRITION.get("sandwich") / dark.item.CityItems.PLATE)); }
     /** What it'd still cost to fill that till's shelves. Nobody gets a share of the business out of the food money. */
     long shelfMoney(String account) {
         long bill = 0;
-        for (Store s : stores.values()) if (s.feeds > 0 && s.account.equals(account)) { var food = food(s); for (Line l : food) bill += cost(l, Math.max(0, target(s, food.size()) - l.qty - coming(s, l))); }
+        for (Store s : stores.values()) if (s.feeds > 0 && s.account.equals(account)) { var food = food(s); for (Line l : food) bill += cost(l, Math.max(0, target(s, l, food.size()) - l.qty - coming(s, l))); }
         return bill;
     }
     /** Shelf, van and till of every food shop. */
     String count() {
         StringBuilder out = new StringBuilder();
-        for (Store s : stores.values()) { if (s.feeds <= 0) continue; int shelf = 0, van = 0; var food = food(s); for (Line l : food) { shelf += l.qty; van += coming(s, l); } out.append(s.id).append(" shelf ").append(shelf).append(" van ").append(van).append(" of ").append(target(s, food.size()) * food.size()).append(" $").append(ledger.balance(s.account)).append("; "); }
+        for (Store s : stores.values()) { if (s.feeds <= 0) continue; int shelf = 0, van = 0, full = 0; var food = food(s); for (Line l : food) { shelf += l.qty; van += coming(s, l); full += target(s, l, food.size()); } out.append(s.id).append(" shelf ").append(shelf).append(" van ").append(van).append(" of ").append(full).append(" $").append(ledger.balance(s.account)).append("; "); }
         return out.toString();
     }
     public int review(double nowMinute, int mouths, int cupboards, java.util.function.ToLongFunction<String> kept) {
-        int placed = 0; expect(mouths, cupboards);
+        int placed = 0; expect(mouths, cupboards); pace(mouths);
         for (Store s : stores.values()) {
             if (s.feeds <= 0 || s.manager != 0) continue;
             List<Line> food = food(s);
             if (food.isEmpty()) continue;
-            int target = target(s, food.size());
             long bill = 0; int[] need = new int[food.size()];
-            for (int i = 0; i < need.length; i++) { Line l = food.get(i); need[i] = Math.max(0, target - l.qty - coming(s, l)); bill += cost(l, need[i]); }
+            for (int i = 0; i < need.length; i++) { Line l = food.get(i); need[i] = Math.max(0, target(s, l, food.size()) - l.qty - coming(s, l)); bill += cost(l, need[i]); }
             long funds = ledger.balance(s.account) - kept.applyAsLong(s.account);
             if (bill <= 0 || funds <= 0) continue;
             // short of money, everything gets cut the same: half of each beats a shop with nothing but bowls
@@ -329,7 +352,7 @@ public final class Stores {
             for (Line l : s.lines.values()) { q.put(l.sku, l.qty); p.put(l.sku, l.price); }
             d.put("drawer", java.util.Arrays.stream(s.drawer).boxed().toList());
             d.put("drawerOpen", s.drawerOpen);
-            d.put("qty", q); d.put("price", p); d.put("clerk", s.clerk); d.put("manager", s.manager); d.put("sales", s.sales); d.put("revenue", s.revenue); d.put("imports", s.importsCost);
+            d.put("qty", q); d.put("price", p); d.put("clerk", s.clerk); d.put("manager", s.manager); d.put("sales", s.sales); d.put("revenue", s.revenue); d.put("imports", s.importsCost); if (s.pace > 0) { d.put("pace", s.pace); d.put("today", s.today); }
             st.put(s.id, d);
         }
         m.put("stores", st);
@@ -368,7 +391,7 @@ public final class Stores {
             } else s.openingFloat(ledger.balance(s.account));
             s.drawerOpen = Data.bool(d, "drawerOpen", false);
             s.reconcileDrawer(ledger.balance(s.account));
-            s.clerk = Data.lng(d, "clerk", 0); s.manager = Data.lng(d, "manager", 0); s.sales = Data.lng(d, "sales", 0); s.revenue = Data.lng(d, "revenue", 0); s.importsCost = Data.lng(d, "imports", 0);
+            s.clerk = Data.lng(d, "clerk", 0); s.manager = Data.lng(d, "manager", 0); s.sales = Data.lng(d, "sales", 0); s.revenue = Data.lng(d, "revenue", 0); s.importsCost = Data.lng(d, "imports", 0); s.pace = d.get("pace") instanceof Number n ? n.doubleValue() : 0; s.today = d.get("today") instanceof Number n ? n.doubleValue() : 0;
         }
         orders.clear();
         for (Object o : (List<Object>) m.getOrDefault("orders", List.of())) {

@@ -18,7 +18,7 @@ final class CityChecksPrompts {
     /** Pinned to things in the world, or the whole screen: these are allowed to pass under the rest. */
     private static final Set<String> WORLD = Set.of("", "overlays", "city.glyphs", "city.signs", "city.laser", "prompt", "radial", "death", "arrested", "pause", "menu", "dialogue", "offer", "city.map", "frame", "grids", "resident", "container", "vault");
     /** These sit on a panel of their own, so every letter has to be on it. */
-    private static final Set<String> SLAB = Set.of("city.klasp", "city.queue", "city.qte", "city.cover", "city.task", "city.custody", "city.needs", "city.fight", "city.dispatch", "target", "sneak", "work", "offer", "dialogue", "menu", "city.range");
+    private static final Set<String> SLAB = Set.of("city.talk", "city.klasp", "city.queue", "city.qte", "city.cover", "city.task", "city.custody", "city.needs", "city.fight", "city.dispatch", "target", "sneak", "work", "offer", "dialogue", "menu", "city.range");
     private static final List<String> seen = new ArrayList<>();
     private static String when = "day";
 
@@ -40,7 +40,7 @@ final class CityChecksPrompts {
     }
     private static Ui2D.Trace last;
     /** What's wrong with the frame, in words. Nothing: all good. */
-    private static List<String> faults(int w, int h) {
+    static List<String> faults(int w, int h) {
         var at = measure(w, h); var bad = new ArrayList<String>();
         var ids = at.keySet().stream().filter(k -> !WORLD.contains(k)).toList();
         for (String id : ids) {
@@ -88,7 +88,7 @@ final class CityChecksPrompts {
     private static void ai(boolean on) { g.ui.console.core.set("ai_disabled", on ? "0" : "1"); }
     private static Npc plain() { for (Npc n : g.npcs) if (n.alive && n.loaded && !n.watch() && !n.soldier && n.routine != null && c.recovery != null && !c.recovery.isDowned(n) && c.roles.role(n.id) == dark.role.Roles.Role.CIVILIAN) return n; return null; }
     /** Somebody in front of you on open ground. */
-    private static float[] stage(Npc n, float gap) {
+    static float[] stage(Npc n, float gap) {
         float[] p = CityChecks005.clearSpot(DevCity.spawnX, DevCity.spawnZ, 4, 5);
         t.at(p[0], DevCity.FLOOR, p[1], 0); g.controller.camPitch = -.12f;
         for (Npc o : g.npcs) if (o != n && o.alive && Math.hypot(o.x - p[0], o.z - p[1]) < 9) g.teleport(o, p[0] + 26, DevCity.FLOOR, p[1] + 20 + o.id % 9);

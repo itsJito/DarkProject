@@ -17,7 +17,7 @@ import rpg.audio.SpeechTrack;
  * gets read out is what's in the case file and nothing else: no witness, no broadcast; a mask, no face.
  */
 public final class Dispatch {
-    public enum Kind { REPORT, UPDATE, NAMED, CONTACT, LOST, RAISE, CLEAR, CUSTODY }
+    public enum Kind { REPORT, UPDATE, NAMED, CONTACT, LOST, RAISE, CLEAR }
     /** A few words that mean something, where they are, and what colour they were. part: which bit of the figure. */
     public record Mark(int from, int to, int rgb, String part) {}
     public record Part(int rgb, String type) {}
@@ -34,7 +34,7 @@ public final class Dispatch {
     private static final class Told { double seenAt; boolean said, named, contact; int stars; Map<String, String> desc = Map.of(); double nextAt; float x, z, px, pz; double movedAt; Enforcement.Pursuit pursuit; }
 
     /** Let the reports come in before opening your mouth, and leave a gap between calls (s). */
-    static final double SETTLE = 1.2, GAP = 2.5, AGAIN = 14;
+    static final double SETTLE = .5, GAP = .8, AGAIN = 14, TYPING = 3.2;
     private final Rpg g; private final City city;
     private final Map<String, Object> book;
     private final Map<Long, Told> told = new HashMap<>();
@@ -42,7 +42,9 @@ public final class Dispatch {
     private final Random dice = new Random();
     private final Deque<Call> waiting = new ArrayDeque<>();
     public Call now; public final List<String> log = new ArrayList<>();
-    private double next, quietTill; private boolean primed; private String jail = "";
+    private double next, quietTill; private boolean primed;
+    /** Everything up to here is old news: you died or got booked over it. */
+    private double oldNews = -1;
 
     public Dispatch(Rpg g, City city) {
         this.g = g; this.city = city;
@@ -53,9 +55,13 @@ public final class Dispatch {
     }
 
     /** Whatever's on file already has been read out already. */
-    public void loaded() { told.clear(); waiting.clear(); now = null; primed = false; }
+    public void loaded() { told.clear(); waiting.clear(); now = null; primed = false; oldNews = -1; }
+    private boolean done() { return !g.player.alive || city.law.state == CityLaw.State.INCARCERATED || g.law.inCustody(g.player); }
+    /** Dead or in cuffs, the radio shuts up. David: hearin' about yourself at the hospital door was wild. */
+    private void hush() { waiting.clear(); now = null; if (!g.player.alive || city.law.state == CityLaw.State.INCARCERATED) oldNews = g.state.minutes; }
 
     public void update() {
+        if (done()) hush();
         if (now != null) {
             float t = (float) (g.time - now.start);
             speak(now);
@@ -66,8 +72,10 @@ public final class Dispatch {
     }
     private void begin(Call c) {
         now = c; c.start = g.time;
-        c.track = new SpeechTrack(c.text, 911, g.time + Bulletin.Timing.RADIO.talkAt());
-        c.card = new Bulletin(Bulletin.Timing.RADIO, (float) c.track.duration());
+        // however much they got to say, it's typed out in about three seconds
+        double full = new SpeechTrack(c.text, 911, 0).duration();
+        c.track = new SpeechTrack(c.text, 911, g.time + Bulletin.Timing.RADIO.talkAt(), Math.min(.6, TYPING / full));
+        c.card = new Bulletin(Bulletin.Timing.RADIO.reading(c.text.length()), (float) c.track.duration() - .65f);
         log.add(c.kind + ": " + c.text); if (log.size() > 80) log.removeFirst();
         city.notices.journal("Dispatch: " + c.text);
         if (g.sfx != null) g.sfx.ui("wanted_identifieradded", .5f);
@@ -87,25 +95,25 @@ public final class Dispatch {
     // ------------------------------------------------------------------ what's changed
     private void look() {
         var e = city.enforcement;
-        String state = city.law.state.name();
-        boolean inside = city.law.state == CityLaw.State.INCARCERATED || g.law.inCustody(g.player);
-        if (primed && inside && jail.isEmpty() && told.values().stream().anyMatch(t -> t.said)) { waiting.clear(); queue(Kind.CUSTODY, null, null, null); }
-        jail = inside ? state : "";
+        boolean quiet = done();
         told.keySet().removeIf(id -> !e.incidents.containsKey(id));
         for (var in : e.incidents.values()) {
             var l = in.links.get(city.me);
             Told t = told.get(in.id);
             // it's only news to you if it's about you
-            if (l == null || l.cleared || !in.discovered) { if (t != null && t.said && !inside) { queue(Kind.CLEAR, in, null, t); } told.remove(in.id); continue; }
+            if (in.truth() != city.me) { told.remove(in.id); continue; }   // somebody else did it. Not your problem, not your radio
+            if (l == null || l.cleared || !in.discovered) { if (t != null && t.said && !quiet && in.minutes > oldNews) { queue(Kind.CLEAR, in, null, t); } told.remove(in.id); continue; }
             if (t == null) { t = new Told(); t.seenAt = g.time; t.x = t.px = in.lastX; t.z = t.pz = in.lastZ; told.put(in.id, t); if (!primed) { t.said = true; mark(in, l, t); } }
             if (Math.hypot(in.lastX - t.x, in.lastZ - t.z) > 2.5) { t.px = t.x; t.pz = t.z; t.x = in.lastX; t.z = in.lastZ; t.movedAt = g.time; }
-            if (inside) { mark(in, l, t); t.said = true; continue; }
+            if (quiet) { mark(in, l, t); t.said = true; continue; }
             if (!t.said) {
                 if (g.time - t.seenAt < SETTLE) continue;
                 t.said = true; queue(Kind.REPORT, in, l, t); mark(in, l, t); t.nextAt = g.time + AGAIN; continue;
             }
             boolean live = in.pursuit == Enforcement.Pursuit.PURSUING || in.pursuit == Enforcement.Pursuit.CONTAINMENT;
             boolean was = t.pursuit == Enforcement.Pursuit.PURSUING || t.pursuit == Enforcement.Pursuit.CONTAINMENT;
+            // an old case only comes back on the air if they're right on you again
+            if (in.minutes <= oldNews && !(live && !was)) { mark(in, l, t); t.said = true; continue; }
             boolean over = in.pursuit == Enforcement.Pursuit.DORMANT || in.pursuit == Enforcement.Pursuit.RESOLVED;
             boolean wasOver = t.pursuit == Enforcement.Pursuit.DORMANT || t.pursuit == Enforcement.Pursuit.RESOLVED;
             boolean named = l.stage.ordinal() >= Enforcement.Stage.CONFIRMED.ordinal();
@@ -129,7 +137,7 @@ public final class Dispatch {
         // old news about the same thing doesn't get read out late
         waiting.removeIf(c -> in != null && c.incident == in.id && (k != Kind.UPDATE && c.kind != Kind.REPORT || c.kind == k));
         Call c = compose(k, in, l, t);
-        if (k == Kind.RAISE || k == Kind.CUSTODY) waiting.addFirst(c); else waiting.addLast(c);
+        if (k == Kind.RAISE) waiting.addFirst(c); else waiting.addLast(c);
         while (waiting.size() > 3) waiting.pollLast();
     }
 
@@ -168,7 +176,7 @@ public final class Dispatch {
     /** Said before, or going on a bit? Have another go. */
     private Call compose(Kind k, Enforcement.Incident in, Enforcement.Link l, Told t) {
         Call c = draft(k, in, l, t);
-        for (int i = 0; i < 24 && (c.text.length() > 340 || said.contains(c.text)); i++) { Call d = draft(k, in, l, t); if (said.contains(c.text) || d.text.length() < c.text.length() && !said.contains(d.text)) c = d; }
+        for (int i = 0; i < 24 && (c.text.length() > 210 || said.contains(c.text)); i++) { Call d = draft(k, in, l, t); if (said.contains(c.text) || d.text.length() < c.text.length() && !said.contains(d.text)) c = d; }
         said.add(c.text); if (said.size() > 2000) said.remove(said.iterator().next());
         return c;
     }
@@ -210,7 +218,6 @@ public final class Dispatch {
             case LOST -> { s.add(pick("lost")); describe(s, l, true, null); s.add(remark(l)); }
             case RAISE -> { s.add(pick("open", level)); s.add(pick("raise", String.valueOf(Math.clamp(tier, 2, 6)))); if (dice.nextBoolean()) describe(s, l, true, null); weapon(s, l); }
             case CLEAR -> s.add(pick("clear"));
-            case CUSTODY -> s.add(pick("custody"));
         }
         return new Call(k, in == null ? 0 : in.id, tier, dept, s.done(), List.copyOf(s.marks), new LinkedHashMap<>(s.figure));
     }

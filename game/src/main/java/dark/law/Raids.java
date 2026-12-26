@@ -32,6 +32,8 @@ public final class Raids {
     /** From the knock to the door going in (s). */
     /** How long they get to come to the door (s), and the least they get when somebody can be heard getting rid of it. */
     static final double WAIT = 9, FLUSH = 3;
+    /** The same with a door stood wide open: they can see each other, nobody's walking over to answer anything (s). */
+    static final double WIDE = 3.5;
     /** Between the last one getting to the wall and the first knock (s). */
     static final double BREATH = 3.3;
     /** How long the boss waits for the last man once most of them are on the wall (s). */
@@ -57,7 +59,7 @@ public final class Raids {
         public double since = g.time, stackedAt = -1;
         public final double began = g.time;
         final List<float[]> rooms = new ArrayList<>(), posts = new ArrayList<>();
-        double mostAt = -1; public double setAt = -1; public boolean made; boolean fist; final Set<String> did = new HashSet<>();
+        double mostAt = -1; public double setAt = -1; public boolean made, wide; boolean fist; final Set<String> did = new HashSet<>();
         final Set<Integer> cleared = new HashSet<>();
         final Map<Long, Integer> assigned = new HashMap<>(), first = new HashMap<>(); final Map<Long, Double> firstAt = new HashMap<>(); final java.util.Set<Long> been = new java.util.HashSet<>(); final java.util.Set<String> longWay = new java.util.TreeSet<>();
         final Set<Long> met = new HashSet<>(), searched = new HashSet<>();
@@ -291,6 +293,7 @@ public final class Raids {
         if (r.phase == Phase.ENTRY) city.breaches.tryHandles(r.tactical);
         muzzles(r);
         r.nerve.jolts();   // a third of a second's too quick for four looks a second
+        hauls(r);
         if (g.time < next) return;
         next = g.time + 0.25;
         if (tac(r).isEmpty() && r.phase != Phase.SEARCH && r.phase != Phase.REGROUP) { if (r.phase == Phase.ENTRY && !r.pulled && pat(r).size() >= 3) pull(r); else { finish(r, "no team left to finish it"); return; } }
@@ -304,7 +307,7 @@ public final class Raids {
                 if (r.nerve.anyoneComing() && t < WAIT + COMING) { if (!r.held) { r.held = true; r.note("holding: somebody's coming out"); order(r, "Hold! Hold! Someone's coming out!"); } }
                 else if (r.blown || loud(r)) { r.blown = true; order(r, "Shots fired! Go, go!"); phase(r, Phase.ENTRY); }
                 else if (t > FLUSH && r.dumped > 0) { order(r, "They're flushing it! Take the door!"); phase(r, Phase.ENTRY); }
-                else if (t > WAIT) { order(r, "No answer. Take it!"); phase(r, Phase.ENTRY); }
+                else if (t > (r.wide ? WIDE : WAIT)) { order(r, r.wide ? "Door's open. Go, go!" : "No answer. Take it!"); phase(r, Phase.ENTRY); }
             }
             case REGROUP -> regroup(r);
             case ENTRY -> entry(r);
@@ -404,7 +407,16 @@ public final class Raids {
         if (!all) for (Npc n : tac(r)) if (city.breaches.byDoor.values().stream().noneMatch(b -> b.stacked.contains(n.id))) { r.astray++;
             r.note(String.format("never stacked: %s at %.1f,%.1f, %s, in the way %s%s", n.name, n.x, n.z, n.lastOutcome, city.breaches.inTheWay(n), n.duty == null ? "" : String.format(", for %.1f,%.1f: ", n.duty.x, n.duty.z) + city.breaches.why(n, n.duty.x, n.duty.y, n.duty.z))); }
         Npc lead = Command.lead(g, r.tactical, (r.x0 + r.x1) / 2f, (r.z0 + r.z1) / 2f);
-        if (lead != null) { lead.speechUntil = g.time - 1; g.ai.say(lead, "Police! Search warrant! Open the door!"); }
+        // Hoodie: they stood there and knocked on a door that was wide open. Who the fuck does that. An open one gets shouted through,
+        // a shut one still gets the fist
+        boolean shut = false;
+        for (var b : city.breaches.byDoor.values()) if (!b.open && !b.stacked.isEmpty()) {
+            if (!b.door.open) { shut = true; continue; }
+            r.wide = true; r.note(b.door.name + " is open already, no knock");
+            Npc front = city.breaches.first(b);
+            if (front != null && front != lead) { front.speechUntil = g.time - 1; g.ai.say(front, "Police! We can see you! Hands up, all of you!"); }
+        }
+        if (lead != null) { lead.speechUntil = g.time - 1; g.ai.say(lead, shut ? "Police! Search warrant! Open the door!" : "Police! Search warrant! Come out with your hands up!"); }
         if (!r.fist) for (var b : city.breaches.byDoor.values()) if (!b.open) city.breaches.knock(b);
         phase(r, Phase.KNOCK);
         heard(r); rattle(r);
@@ -651,8 +663,7 @@ public final class Raids {
             if (n == null) {
                 lookedUp.remove(id);
                 if (tender.remove(id) instanceof Long was && g.actor(was) instanceof Npc w) w.tending = 0;
-                for (Npc t : tac(r)) if (!busy(t) && t.distTo(d) < 20 && (n == null || t.distTo(d) < n.distTo(d))) n = t;
-                if (n == null) for (Npc t : pat(r)) if (!busy(t) && t.distTo(d) < 20 && (n == null || t.distTo(d) < n.distTo(d))) n = t;
+                n = quickest(r, d);
                 // somebody with a man in cuffs right there beats somebody free on the other side of the building
                 Npc held = null; for (Npc t : tac(r)) if (t.fightTarget == 0 && !t.reacting && t.distTo(d) < 7 && city.arrests.canLetKneel(t) && (held == null || t.distTo(d) < held.distTo(d))) held = t;
                 if (held != null && (n == null || n.distTo(d) > held.distTo(d) + 4) && city.arrests.letKneel(held)) { n = held; r.note(n.name + " left his prisoner for " + d.name); }
@@ -667,14 +678,43 @@ public final class Raids {
             if (!dead && drag(r, n, d)) { if (with < 0) called.put(id, g.time); continue; }
             if (n.tending != id && !city.arrests.getTo(n, d, n.duty)) continue;
             if (gone) { n.tending = id; n.tendStyle = Actor.TEND_SIT; n.tendX = d.x; n.tendY = d.y + .25f; n.tendZ = d.z; n.wantYaw = (float) Math.atan2(-(d.x - n.x), -(d.z - n.z)); if (vigil.add(id)) { g.ai.say(n, "I'll stop with him. You lot finish up."); r.note(n.name + " stays with " + d.name); } continue; }
-            if (n.tending != id) { n.tending = id; if (with < 0) called.put(id, g.time); n.speechUntil = g.time - 1; g.ai.say(n, "Stay with me! Come on, stay with me!"); r.note(n.name + " with " + d.name); cover(r, n, d, by); }
+            if (n.tending != id || stay.remove(id)) { n.tending = id; if (with < 0) called.put(id, g.time); n.speechUntil = g.time - 1; g.ai.say(n, "Stay with me! Come on, stay with me!"); r.note(n.name + " with " + d.name); cover(r, n, d, by); }
             n.tendStyle = Actor.TEND_PRESS; n.tendX = d.x; n.tendY = d.y + .2f; n.tendZ = d.z; n.wantYaw = (float) Math.atan2(-(d.x - n.x), -(d.z - n.z));
             if (!dead) city.recovery.press(d);
         }
     }
+    /**
+     * Hoodie: whoever's there first on his own two feet. We went by the ruler, picked a man sixteen metres off through a wall, and he
+     * ran round the whole fucking building. Patrol only if they beat the team by a good bit, they've got a street to hold.
+     */
+    private Npc quickest(Raid r, Npc d) {
+        List<Npc> near = new ArrayList<>(); for (long m : both(r)) if (m != d.id && g.actor(m) instanceof Npc t && !out(t) && !busy(t) && t.distTo(d) < 20) near.add(t);
+        near.sort(java.util.Comparator.comparingDouble(t -> t.distTo(d)));
+        Npc best = null; double bd = 1e9;
+        for (Npc t : near.subList(0, Math.min(5, near.size()))) {
+            double extra = r.tactical.contains(t.id) ? 0 : 4; if (t.distTo(d) + extra >= bd) continue;
+            int[] way = t.distTo(d) < 2 ? new int[0] : g.vox.navigation.route(t.x, t.y, t.z, d.x, d.y, d.z, q -> true, false, t.id, t.routeBook, g.time, true);
+            double m = 0; float px = t.x, pz = t.z;
+            if (way == null) m = 30; else for (int leg : way) { float[] p = rpg.ai.Waypoints.point(leg); m += Math.hypot(p[0] - px, p[1] - pz); px = p[0]; pz = p[1]; }
+            m += Math.hypot(d.x - px, d.z - pz) + extra;
+            System.out.printf("    (helper) %s, %.1f m off, %.1f m on foot%s%n", t.name, t.distTo(d), m - extra, way == null ? ", no way found" : "");
+            if (m - extra > t.distTo(d) * 1.8 + 3) detour(t, d.x, d.z);
+            if (m < bd) { bd = m; best = t; }
+        }
+        return best;
+    }
+    /** For checks: is it the building that's in his way, or something he remembers about it? */
+    private void detour(Npc t, float x, float z) {
+        int[] way = g.vox.navigation.route(t.x, t.y, t.z, x, t.y, z, q -> true, false, t.id, null, g.time, true); double m = 0; float px = t.x, pz = t.z;
+        if (way != null) for (int leg : way) { float[] p = rpg.ai.Waypoints.point(leg); m += Math.hypot(p[0] - px, p[1] - pz); px = p[0]; pz = p[1]; }
+        StringBuilder bad = new StringBuilder(); for (var r : t.routeBook.routes) if (r.failures > 0 && r.avoidUntil > g.time) bad.append(String.format("%.1f,%.1f failed %d, %.0f s left; ", r.blockedX, r.blockedZ, r.failures, r.avoidUntil - g.time));
+        System.out.printf("    (detour) %s from %.1f,%.1f to %.1f,%.1f: %s if he'd forgotten, remembers [%s]%n", t.name, t.x, t.z, x, z, way == null ? "no way" : String.format("%.1f m", m + Math.hypot(x - px, z - pz)), bad);
+    }
     /** Hurt man -> the pull: which way, where he lay, since when, the last word on it, done, said. */
-    private static final class Pull { float dx, dz, far, x, z; double at, toldAt; boolean done, said; }
+    private static final class Pull { float dx, dz, far, x, z; double at, toldAt, last; boolean done, said; }
     private final Map<Long, Pull> pulls = new HashMap<>();
+    /** Just been pulled clear: same hands, now get him talking. */
+    private final Set<Long> stay = new HashSet<>();
     /** Whoever's pulling -> {x, z, facing, when}. */
     private final Map<Long, double[]> back = new HashMap<>();
     private boolean inDoorway(double x, double z, double near) { for (Door w : now.nerve.ways()) if (Math.hypot(w.x - x, w.z - z) < near) return true; return false; }
@@ -697,22 +737,39 @@ public final class Raids {
                 double room = 2; for (Npc m : g.npcs) if (m != d && m != n && m.loaded && m.distTo(d) < 6) room = Math.min(room, m.distTo(x, z));
                 double s = his * 2 + room - .5 * l; if (s > best) { best = s; p.dx = ux; p.dz = uz; p.far = l; }
             }
-            p.x = d.x; p.z = d.z; p.at = p.toldAt = g.time; p.done = best < -8; pulls.put(d.id, p);
+            p.x = d.x; p.z = d.z; p.at = p.toldAt = p.last = g.time; p.done = best < -8; pulls.put(d.id, p);
             r.note(p.done ? "nowhere to drag " + d.name : String.format("%s dragging %s clear, %.1f m", n.name, d.name, p.far));
         }
-        if (p.done) return false;
+        return !p.done;
+    }
+    /**
+     * Hoodie: the pull itself, every single frame. It used to sit in the four-looks-a-second part with an order that went stale after
+     * a tenth, so he got one tug, forgot what he was doing and legged it the long way round. David moved a whole fucking centimetre.
+     */
+    private void hauls(Raid r) {
+        for (var e : tender.entrySet()) {
+            Pull p = pulls.get(e.getKey());
+            if (p != null && !p.done && g.actor(e.getKey()) instanceof Npc d && g.actor(e.getValue()) instanceof Npc n && n.duty != null && !out(n) && !n.reacting && n.fightTarget == 0) haul(r, n, d, p);
+        }
+    }
+    private void haul(Raid r, Npc n, Npc d, Pull p) {
         double moved = (d.x - p.x) * p.dx + (d.z - p.z) * p.dz;
         if (g.time - p.toldAt > 1) { p.toldAt = g.time; System.out.printf("    (drag) %s %.2f m of %.1f, %s %.2f m from him%n", d.name, moved, p.far, n.name, n.distTo(d)); }
         // not a word about it till he's actually shifted
         if (!p.said && moved > .25) { p.said = true; n.speechUntil = g.time - 1; g.ai.say(n, "I've got you. Moving you, moving you!"); }
-        if (moved > p.far - .2 || g.time - p.at > 8) { p.done = true; n.tending = 0; back.remove(n.id); r.note(String.format("%s dragged %.1f m of %.1f in %.1f s", d.name, moved, p.far, g.time - p.at)); return false; }
-        // he backs off and the weight comes after him, never faster than he can walk it
+        if (moved > p.far - .2 || g.time - p.at > 8) { p.done = true; n.tendStyle = Actor.TEND_PRESS; stay.add(d.id); back.remove(n.id); r.note(String.format("%s dragged %.1f m of %.1f in %.1f s", d.name, moved, p.far, g.time - p.at)); return; }
+        // he backs off and the weight comes after him, never faster than he can walk it. Any softer than this and the floor wins:
+        // friction took nearly all of it back every frame, a second of hauling was worth eight centimetres
         float ahead = (n.x - d.x) * p.dx + (n.z - d.z) * p.dz;
-        float bx = d.x + p.dx * 1.25f, bz = d.z + p.dz * 1.25f, yaw = (float) Math.atan2(-(d.x - n.x), -(d.z - n.z));
+        // Hoodie: his legs won't get out of bed for less than a metre and a half, so he stood in the man's ribs. Aim well past it till
+        // there's room between them, never further than the floor we looked at
+        float room = ahead < 1.2f ? (float) Math.max(1.6, Math.min(2.8, p.far + 1 - moved)) : 1.6f;
+        float bx = d.x + p.dx * room, bz = d.z + p.dz * room, yaw = (float) Math.atan2(-(d.x - n.x), -(d.z - n.z));
         back.put(n.id, new double[]{bx, bz, yaw, g.time}); n.duty.x = bx; n.duty.z = bz; n.duty.arrivedAt = -1; n.wantYaw = yaw;
+        n.nextThink = Math.min(n.nextThink, g.time + (ahead < .8f ? 0 : .15));
         n.tending = d.id; n.tendStyle = Actor.TEND_DRAG; n.tendX = d.x + p.dx * .3f; n.tendY = d.y + .4f; n.tendZ = d.z + p.dz * .3f;
-        if (g.time - p.at > .35 && ahead > .35f && n.distTo(d) < 1.9f) g.game.commands().ragdollCarry(d.ragdoll, p.dx * .75f, 0, p.dz * .75f, .3f);
-        return true;
+        if (g.time - p.at > .35 && ahead > .35f && n.distTo(d) < 1.9f) g.game.commands().ragdollCarry(d.ragdoll, p.dx, 0, p.dz, 1 - (float) Math.exp(-100 * Math.min(.1, g.time - p.last)));
+        p.last = g.time;
     }
     /** Nobody steps over one of their own without looking down. */
     private final Set<Long> lookedDown = new HashSet<>();
@@ -1225,7 +1282,7 @@ public final class Raids {
     private final java.util.Set<Long> wentIn = new java.util.HashSet<>();
     /** Nobody else's to deal with: no fight, no other arrest, nobody in his hands. */
     boolean handsFree(Npc n, long suspect) {
-        if (n.fightTarget != 0 || n.reacting || n.restraint != 0 || city.melee.grapple.of(n) != null || n.duty != null && n.duty.kind == Duty.Kind.ESCORT) return false;
+        if (helping(n) || n.fightTarget != 0 || n.reacting || n.restraint != 0 || city.melee.grapple.of(n) != null || n.duty != null && n.duty.kind == Duty.Kind.ESCORT) return false;
         for (var c : city.apprehension.cases.values()) if (c.suspect != suspect && c.officers.contains(n.id)) return false;
         return true;
     }
@@ -1248,6 +1305,7 @@ public final class Raids {
     private final Map<Long, double[]> cameFor = new HashMap<>();
     /** Whoever he's busy with has no gun and somebody else on them. */
     private boolean canLeave(Npc n, long suspect) {
+        if (helping(n)) return false;   // Hoodie: Joseph got sent off a bleeding man three times in two seconds to nick somebody
         // Hoodie: Larry went back and forth between two of them twice a second and cuffed neither. Finish one first
         double[] w = cameFor.get(n.id);
         if (w != null && (long) w[0] != suspect && g.time - w[1] < 12 && g.actor((long) w[0]) instanceof Npc t && t.alive && t.restraint == 0) return false;

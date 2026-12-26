@@ -67,6 +67,8 @@ final class CityChecksEvents {
     }
     static long s0(rpg.item.ItemStack s) { return s.origin; }
     static void hour(double h) { double now = g.state.hourOfDay(), to = ((h - now) % 24 + 24) % 24; if (to > 0.05) g.advanceTime(to * 60, "the test waits for the hour"); t.frames(3); }
+    /** Jim: and everybody's where that hour wants them. With hour() alone they set off at one o'clock from wherever they were at breakfast. */
+    static void jump(double h) { double was = g.state.minutes; hour(h); if (g.state.minutes - was >= 59) { c.morning(); t.frames(3); } }
     static Mugging.Run startMugging() {
         String why = c.events.force(Mugging.KIND);
         if (why != null) System.out.println("    (scenario) mugging held: " + why);

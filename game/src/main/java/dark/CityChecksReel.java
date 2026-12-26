@@ -30,7 +30,7 @@ final class CityChecksReel {
      * film("knock", Size.FULL, Angle.SIDE, List.of(knocker), team). False if there's nowhere to see them from.
      */
     static boolean film(String name, AstrattoCam.Size size, AstrattoCam.Angle angle, List<? extends rpg.actor.Actor> lead, List<? extends rpg.actor.Actor> rest) {
-        t.cut(); if (cam == null) cam = new AstrattoCam(new AstrattoCam.Sight() {
+        t.cut(); tripod = false; if (cam == null) cam = new AstrattoCam(new AstrattoCam.Sight() {
             public boolean clear(float a, float b, float c, float x, float y, float z) { return g.vox.sight(a, b, c, x, y, z) && g.vox.clear(a, b, c, x, y, z); }   // sight looks straight through hedges and furniture, a lens can't
             public boolean solid(float x, float y, float z) { return g.vox.solid((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)); }
         });
@@ -72,12 +72,15 @@ final class CityChecksReel {
     }
     /** The town's only drawn round the player, so he comes along and stands behind the camera like a good assistant. */
     private static void stand(AstrattoCam.Shot s) {
-        g.reviewCam = s.eyeLook(); float dx = s.ex() - s.lx(), dz = s.ez() - s.lz(), l = Math.max(.1f, (float) Math.hypot(dx, dz)), y = leads.getFirst().y;
+        g.reviewCam = s.eyeLook(); if (leads.contains(g.player) || others.contains(g.player)) return;   // Jim: he's in the picture, he stays where he is
+        float dx = s.ex() - s.lx(), dz = s.ez() - s.lz(), l = Math.max(.1f, (float) Math.hypot(dx, dz)), y = leads.getFirst().y;
         for (float d : new float[]{2, 3, 1.2f}) { float x = s.ex() + dx / l * d, z = s.ez() + dz / l * d; if (!g.vox.solid((int) Math.floor(x), (int) Math.floor(y + .1f), (int) Math.floor(z)) && !g.vox.solid((int) Math.floor(x), (int) Math.floor(y + 1.1f), (int) Math.floor(z))) { g.teleport(g.player, x, y, z); return; } }
     }
     private static float lost;
     private static float[] spot; private static rpg.actor.Actor watched;
-    static void aim(float dt) { if (leads == null || !t.reel.rolling()) return; var s = cam.follow(cast(), brief, dt);
+    /** Jim: on a tripod. For a street full of people running off in five directions, chasing them only gets you rooftops. Off again at the next film(). */
+    static boolean tripod;
+    static void aim(float dt) { if (leads == null || !t.reel.rolling() || tripod) return; var s = cam.follow(cast(), brief, dt);
         var lead = leads.getFirst(); if (lead == watched && spot != null && Math.hypot(lead.x - spot[0], lead.z - spot[1]) > 5) { System.out.printf(Locale.ROOT, "    (cam) %s went from %.1f,%.1f to %.1f,%.1f in one frame%n", lead.name, spot[0], spot[1], lead.x, lead.z); lost = 1; }
         watched = lead; spot = new float[]{(float) lead.x, (float) lead.z};
         // whoever it was filming walked out, and it filmed the wallpaper for two seconds: pick somebody still in the room

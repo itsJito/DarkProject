@@ -945,12 +945,6 @@ public final class Gfx implements AutoCloseable {
             if (inFog(o.x, o.z, FOG_PAD)) object(g, o, dt);
         }
         sect(8);
-        if (g.interact.focus != null && g.interact.focus != (Object) g.player) {
-            var f = g.interact.focus;
-            float bob = (float) Math.sin(g.time * 4) * 0.05f;
-            m.identity().translate(f.ax(), f.ay() + f.focusRadius() + 0.35f + bob, f.az()).rotateY((float) g.time * 2).rotateZ(0.785f).rotateX(0.615f).scale(0.12f, 0.12f, 0.12f);
-            put(box, 0, 1f, 0.85f, 0.2f, 1.4f, 1, 0.4f, 0);
-        }
         for (CombatSystem.Projectile pr : g.combat.projectiles) projectile(pr);
         chargedWater(g);
         guideCount = 0;
@@ -1720,8 +1714,20 @@ public final class Gfx implements AutoCloseable {
         put(mm[0], 0, 1, 1, 1, 0, 1, 0.3f, 0.9f);
         put(mm[1], 0, 1, 1, 1, 0, 1, 0.82f, 0);
     }
+    /** How much blood is on the thing being drawn (ItemStack.red). */
+    private float bladeRed;
     /** Draws an item's model at the current matrix: its metal reflects as metal, the rest does not. */
     private void drawItem(ItemDef d, int flags) {
+        int level = bladeRed < .05f ? 0 : bladeRed < .35f ? 1 : bladeRed < .7f ? 2 : 3;
+        if (level > 0) {
+            // Adam: the steel that's still steel shines, what's covered in him doesn't
+            int[] red = itemMeshes.get(d.id + "~" + level);
+            if (red == null) { float[][] v = VoxMesh.bloodied(VoxMesh.build(ItemModels.of(d)), level); red = new int[]{upload(v[0]), upload(v[1]), upload(v[2])}; itemMeshes.put(d.id + "~" + level, red); }
+            put(red[0], flags, 1, 1, 1, 0, 1, 0.3f, 0.9f);
+            put(red[1], flags, 1, 1, 1, 0, 1, 0.82f, 0);
+            put(red[2], flags, 1, 1, 1, 0, 1, 0.24f, 0);
+            return;
+        }
         int[] mm = itemMesh(d);
         put(mm[0], flags, 1, 1, 1, 0, 1, 0.3f, 0.9f);
         put(mm[1], flags, 1, 1, 1, 0, 1, 0.82f, 0);
@@ -1771,8 +1777,8 @@ public final class Gfx implements AutoCloseable {
         try { cm = job.get(); }
         catch (InterruptedException | java.util.concurrent.ExecutionException e) { building.remove(key); throw new IllegalStateException("figure for " + a.name, e); }
         building.remove(key);pendingFigure.remove(a.id);
-        f = new int[2][CharModel.SEGS];
-        for (int i = 0; i < CharModel.SEGS; i++) { f[0][i] = upload(cm.base[i]); f[1][i] = upload(cm.outer[i]); }
+        f = new int[6][CharModel.SEGS];
+        for (int i = 0; i < CharModel.SEGS; i++) { f[0][i] = upload(cm.base[i]); f[1][i] = upload(cm.outer[i]); for (int l = 0; l < 4; l++) if (cm.torn[l][i] != null) f[2 + l][i] = upload(cm.torn[l][i]); }
         figures.put(key, f);
         shownLook.put(a.id, outfit);
         shown.put(a.id,f);
@@ -1809,10 +1815,17 @@ public final class Gfx implements AutoCloseable {
         return h;
     }
 
-    private static long figureKey(Actor a, long h) {
+    /** Adam: which limbs are off, a bit each, and the next six say which of those were burnt off. */
+    private int tornOff(Actor a) {
+        var w = gore == null ? null : gore.wounds.get(a.id); if (w == null || !w.any() || a instanceof rpg.animal.Animal) return 0;
+        int off = 0; for (var p : rpg.combat.Gore.Part.values()) if (w.lost(p) && segsOf(p).length > 0) off |= 1 << p.ordinal() | (w.burnt(p) ? 64 << p.ordinal() : 0);
+        return off;
+    }
+    private long figureKey(Actor a, long h) {
         // blood is this body's own: a bloodied figure is nobody else's (a clean one is shared by everyone who looks alike)
         if (a.blood.any()) h = (h ^ a.id * 0x9E3779B97F4A7C15L ^ (long) a.blood.version << 40) * 0x100000001B3L + 17;
         if(a.injuries.version(a)!=0)h=(h ^ a.id ^ (long)a.injuries.version(a)<<32)*0x100000001B3L;
+        int off=tornOff(a); if(off!=0)h=(h ^ a.id * 0x9E3779B97F4A7C15L ^ off * 0x2545F4914F6CDD1DL)*0x100000001B3L;
         return h;
     }
 
@@ -1823,11 +1836,13 @@ public final class Gfx implements AutoCloseable {
         Appearance copy = look.copy();
         var blood = a.blood.any() ? a.blood.snapshot() : null;
         var injuries = a.injuries.snapshot();
-        int severity = a.injuries.severity(a);
+        int severity = a.injuries.severity(a), off = tornOff(a); double at = clock;
         return builder.submit(() -> {
-            Skin skin = Skin.paint(copy, armor, blood);
+            Skin skin = Skin.paint(copy, armor, blood, at);
             skin.injure(injuries, severity);
-            return CharModel.build(skin);
+            CharModel cm = CharModel.build(skin);
+            for (var p : rpg.combat.Gore.Part.values()) if ((off >> p.ordinal() & 1) != 0) cm.tear(skin, segsOf(p)[0], (off >> p.ordinal() + 6 & 1) != 0);
+            return cm;
         });
     }
 
@@ -2477,6 +2492,7 @@ public final class Gfx implements AutoCloseable {
         if (a.poseReset) { anim.remove(a.id); a.poseReset = false; }
         Rig.State st = anim.computeIfAbsent(a.id, k -> new Rig.State());
         rig.chill = sceneGame == null || sceneGame.weatherSystem == null ? 0 : Math.max(0, Math.min(1, (6 - sceneGame.weatherSystem.temperature()) / 10f));
+        a.armOff = gore == null ? 0 : (gore.lost(a, rpg.combat.Gore.Part.ARM_R) ? 1 : 0) + (gore.lost(a, rpg.combat.Gore.Part.ARM_L) ? 2 : 0);
         rig.pose(a, st, dt, clock, bed != null);
         if (a.id == probeId) {
             // the review's twitch probe: knees, ankles and hands in figure space (pixels), and the feet in the world
@@ -2686,7 +2702,11 @@ public final class Gfx implements AutoCloseable {
                     }
                     else drawItem(holds, 0);
                 }
-                else held(holds, grip, dir, yaw, true);   // carried edge-forward
+                else {
+                    var on = a.eq.get(k == 0 ? Slot.MAIN : Slot.OFF);
+                    bladeRed = on != null && on.def == holds ? on.red : 0;
+                    try { held(holds, grip, dir, yaw, true); } finally { bladeRed = 0; }   // carried edge-forward
+                }
                 if (holds.family == Family.TORCH) torchFlame(a, grip, dir);
                 if(k==0 && holds.family==Family.CROSSBOW && sceneGame!=null &&
                         dark.item.Guns.hasLight(a.eq.get(Slot.MAIN)) &&
@@ -2749,6 +2769,7 @@ public final class Gfx implements AutoCloseable {
                 if (Rig.eating(a) >= 0 && a.working.action.equals("eat")) held(dark.item.CityItems.SANDWICH, grip, dir, yaw, true);
                 else if (diner.settled() && Rig.dining(diner)) held(rpg.item.Items.WATER_BOTTLE, grip, dir, yaw, true);
                 else if (dark.role.Grub.carrying(diner)) held(dark.item.CityItems.PACKAGE, grip, dir, yaw, true);
+                else if (dark.ai.Rubbish.carrying(diner)) held(dark.item.CityItems.TRASH_BAG, grip, new float[]{0, 1, 0}, yaw, true);   // Jim: hangs, whichever way his hand's pointing
             }
             ItemDef ammo = a.eq.def(Slot.AMMO);
             if (k == 0 && ammo != null) {
@@ -2798,6 +2819,12 @@ public final class Gfx implements AutoCloseable {
      * end of it (the current matrix is the lost segment's). A neck is only the meat.
      */
     private void stump(Seg s, int[][] fig, float shade) {
+        // Adam: the real thing's in with the figure. What's under here only shows for the frame or two until that's built
+        if (fig[2][s.ordinal()] != 0) {
+            put(fig[2][s.ordinal()], 0, shade, shade, shade, 0, 1, .8f, 0);
+            if (fig[3][s.ordinal()] != 0) put(fig[3][s.ordinal()], 0, shade, shade, shade, 0, 1, .85f, 0);
+            return;
+        }
         float cut = 0, wide = 3.9f;
         if (s != Seg.HEAD) {
             boolean arm = s == Seg.R_ARM_UP || s == Seg.L_ARM_UP;
@@ -2874,6 +2901,7 @@ public final class Gfx implements AutoCloseable {
                 put(fig[1][Seg.HEAD.ordinal()], 0, 0.9f, 0.9f, 0.9f, 0, 1, 0.85f, 0);
                 headBase.set(m);
                 headFace(owner, l.look, Body.of(l.look), true, false);
+                if (fig[4][Seg.HEAD.ordinal()] != 0) { m.set(root).translate(0, -l.length / 2, 0).scale(px, px, px); put(fig[4][Seg.HEAD.ordinal()], 0, 0.9f, 0.9f, 0.9f, 0, 1, .7f, 0); continue; }
                 m.set(root).translate(0, -l.length / 2 - 0.004f, 0).scale(0.24f, 1, 0.24f);
                 put(mesh("wound", Meshes::wound), 0xFFFFFF, 1, 0.55f, 0);
                 continue;
@@ -2881,6 +2909,15 @@ public final class Gfx implements AutoCloseable {
             // a limb hangs down from its top joint: upper segment from the box's top, the lower one where it ends
             float upper = (l.part == rpg.combat.Gore.Part.ARM_R || l.part == rpg.combat.Gore.Part.ARM_L ? Body.UPPER_ARM : Body.THIGH) * px;
             System.arraycopy(m16, 0, root.m, 0, 16);
+            // only what isn't still on him: the tear's at the top of the box
+            if (fig[4][segs[0].ordinal()] != 0) {
+                float top = l.length / 2 - Stump.at(segs[0]) * px;
+                m.set(root).translate(0, top, 0).scale(px, px, px);
+                for (int k = 4; k < 6; k++) if (fig[k][segs[0].ordinal()] != 0) put(fig[k][segs[0].ordinal()], 0, 0.9f, 0.9f, 0.9f, 0, 1, 0.85f, 0);
+                m.set(root).translate(0, top - upper, 0).scale(px, px, px);
+                for (int k = 0; k < 2; k++) if (fig[k][segs[1].ordinal()] != 0) put(fig[k][segs[1].ordinal()], 0, 0.9f, 0.9f, 0.9f, 0, 1, 0.85f, 0);
+                continue;
+            }
             m.set(root).translate(0, l.length / 2, 0).scale(px, px, px);
             put(fig[0][segs[0].ordinal()], 0, 0.9f, 0.9f, 0.9f, 0, 1, 0.85f, 0);
             put(fig[1][segs[0].ordinal()], 0, 0.9f, 0.9f, 0.9f, 0, 1, 0.85f, 0);
@@ -2954,7 +2991,7 @@ public final class Gfx implements AutoCloseable {
         for (int i = from; i < gore.stains.size(); i++) {
             var st = gore.stains.get(i);
             // fresh blood is bright, and darkens a little with each layer on the same spot
-            decals.add(astratto.decal.DecalAtlas.BLOOD, st.x(), st.y(), st.z(), st.nx(), st.ny(), st.nz(), st.size(), st.rot(), 1800, 0x9A1010, 0.92f);
+            decals.add(astratto.decal.DecalAtlas.BLOOD, st.x(), st.y(), st.z(), st.nx(), st.ny(), st.nz(), st.size(), st.rot(), 1800, st.size() < .06f ? 0x5A0808 : 0x780B0A, 0.92f);   // Adam: it was paint red. What's thin has dried already
         }
         stainsLaid = gore.stainCount;
         // soot where fire has been on the world's surfaces
@@ -3851,8 +3888,10 @@ public final class Gfx implements AutoCloseable {
         if (fu.display != null) drawLayers(fu.displayKey, () -> SmartModels.jewels(w, fu.display));
     }
 
+    private static final float[] SCREEN = {5.5f, .7f, 1.1f, 1.9f, 1.05f};
     private void furnitureLight(Rpg g, Furniture fu) {
         float[] l = fu.kind.light();
+        if (fu.interior == InteriorModel.TV && fu.state == 1) l = SCREEN;   // Jim: the telly, blue on the wall opposite and out of the window
         if (l == null || !inFog(fu.x, fu.z, 10)) return;
         if ((fu.kind == Furniture.Kind.FLOOR_LAMP || fu.kind == Furniture.Kind.JUKEBOX) && fu.state == 0) return;
         if (fu.kind.failure != null) {
@@ -3883,6 +3922,7 @@ public final class Gfx implements AutoCloseable {
         }
         // a sconce's flame stands out from its wall, not at the cell's middle
         float lx = fu.x, lz = fu.z;
+        if (l == SCREEN) { lx += fu.front()[0] * .6f; lz += fu.front()[1] * .6f; }
         if (fu.kind == Furniture.Kind.SCONCE) { lx += (float) Math.sin(fu.yaw()) * 0.3f; lz += (float) Math.cos(fu.yaw()) * 0.3f; }
         pointLight(lx, y, lz, l[0], l[1] * flick, l[2] * flick, l[3] * flick, fu.kind == Furniture.Kind.CHANDELIER && (float) Math.hypot(fu.x - camX, fu.z - camZ) < 12 ? AstrattoNative.LIGHT_SHADOW : 0);
     }

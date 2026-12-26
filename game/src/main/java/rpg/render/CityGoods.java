@@ -26,6 +26,7 @@ public final class CityGoods {
             case "bandage" -> bandage();
             case "flowers" -> flowers();
             case "pet_food" -> petFood();
+            case "trash_bag" -> trashBag();
             default -> null;
         };
     }
@@ -249,6 +250,15 @@ public final class CityGoods {
     }
 
     /** A tin of pet food: a squat steel can with ridged sides, a ring-pull lid and a printed orange label with a paw. */
+    /** Jim: black plastic, three dinners in it, held by the knot. Stand-in till South's back. */
+    static ItemModels.Model trashBag() {
+        int c = 9, h = 28; VoxModel m = new VoxModel(19, h, 19); int bag = mat(0x24262B);
+        for (int y = 0; y < h; y++) {
+            float r = y < 3 ? 6 + y * .8f : y < 14 ? 8.2f : y < 22 ? 8.2f - (y - 14) * .85f : y < 24 ? 1.2f : 1.2f + (y - 24) * .6f;
+            layer(m, c, y, r, sh(bag, y % 5 == 0 ? 1.3f : y % 3 == 0 ? .8f : 1));
+        }
+        return new ItemModels.Model(m, m.sx / 2f, 23, m.sz / 2f);
+    }
     static ItemModels.Model petFood() {
         int w = 11, c = 5, h = 7;
         VoxModel m = new VoxModel(w, h, w);

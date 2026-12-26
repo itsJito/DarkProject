@@ -25,7 +25,13 @@ public final class Skin {
 
     /** ARGB; alpha 0 is a hole (the outer layer is mostly holes). */
     public final int[] px = new int[N * N];
-    private float[] cuts;
+    /** Adam: whatever has been done to them. Painted when the model's built, at FINE times the resolution, only on faces that need it. */
+    private java.util.List<rpg.actor.Blood.Mark> blood = java.util.List.of();
+    private java.util.List<rpg.actor.Injuries.Cut> holes = java.util.List.of();
+    private double now;
+    /** Skin with nothing over it, noted before the light goes on. Blood soaks into cloth. It runs off skin. */
+    private final boolean[] bare = new boolean[N * N];
+    private final java.util.Map<Integer, Wounds.Fine> fine = new java.util.HashMap<>();
     public final Body body;
 
     private Skin(Body body) { this.body = body; }
@@ -54,26 +60,15 @@ public final class Skin {
         return new int[]{r[0] * T, r[1] * T, r[2] * T, r[3] * T};
     }
 
-    public float depth(Part part,int face,int x,int y) {
-        if(cuts==null)return 0;int[] area=face(part,face);
-        return x<0 || y<0 || x>=area[2] || y>=area[3]?0:cuts[(area[1]+y)*N+area[0]+x];
-    }
     public void injure(java.util.List<rpg.actor.Injuries.Cut> wounds,int severity) {
-        if(severity==0 || wounds.isEmpty())return;cuts=new float[N*N];
-        for(var wound:wounds)for(Part layer:BLOOD_PARTS[wound.part()]) {
-            int[] face=face(layer,wound.face());int w=face[2],h=face[3];
-            float cx=wound.u()*w,cy=wound.v()*h,angle=wound.seed()*2.39996f;
-            for(int y=0;y<h;y++)for(int x=0;x<w;x++) {
-                float dx=x+0.5f-cx,dy=y+0.5f-cy;
-                float across=Math.abs(dx*(float)Math.cos(angle)+dy*(float)Math.sin(angle));
-                float along=Math.abs(-dx*(float)Math.sin(angle)+dy*(float)Math.cos(angle));
-                if(across>0.7f || along>wound.radius())continue;
-                int index=(face[1]+y)*N+face[0]+x;if((px[index]>>>24)==0)continue;
-                cuts[index]=Math.max(cuts[index],Math.min(0.75f,0.15f+severity*0.075f));
-                px[index]=0xFF000000 | (mix(px[index],0xFF6B221C,0.8f)&0xFFFFFF);
-            }
-        }
+        holes = severity == 0 ? java.util.List.of() : wounds; fine.clear();
     }
+    /** A face close up, with its holes and its blood; null when there's nothing wrong with it. */
+    Wounds.Fine fine(Part p, int f) {
+        if (blood.isEmpty() && holes.isEmpty()) return null;
+        return fine.computeIfAbsent(p.ordinal() * 6 + f, k -> Wounds.paint(this, p, f, partOf(p), blood, holes, now, bare));
+    }
+    private static int partOf(Part p) { for (int i = 0; i < BLOOD_PARTS.length; i++) if (BLOOD_PARTS[i][0] == p || BLOOD_PARTS[i][1] == p) return i; return -1; }
 
     public int get(Part p, int f, int i, int j) {
         int[] r = face(p, f);
@@ -133,6 +128,7 @@ public final class Skin {
      */
     private void light(Appearance look) {
         int skin = look.skinRgb();
+        if (look.mask == 0) for (int f = TOP; f <= BACK; f++) { int[] r = face(Part.HEAD, f); for (int j = 0; j < r[3]; j++) java.util.Arrays.fill(bare, (r[1] + j) * N + r[0], (r[1] + j) * N + r[0] + r[2], true); }
         for (Part p : Part.values()) for (int f = RIGHT; f <= BACK; f++) {
             if ((p == Part.HEAD || p == Part.HAT) && f == FRONT) continue;
             int[] r = face(p, f);
@@ -145,6 +141,7 @@ public final class Skin {
                 float k = 0.28f - v * 0.58f;
                 if (w > 2 && (i == 0 || i == w - 1)) k -= 0.22f;
                 if (j == h - 1 && h > 2) k -= 0.15f;
+                if (p != Part.HEAD) bare[(r[1] + j) * N + r[0] + i] = near(c, skin);
                 if (!near(c, skin)) k += folds(p, f, i, v, h);
                 px[(r[1] + j) * N + r[0] + i] = paint(c, k);
             }
@@ -219,10 +216,10 @@ public final class Skin {
         private static String id(ItemDef d) { return d == null ? "-" : d.id; }
     }
 
-    public static Skin paint(Appearance look, Armor armor) { return paint(look, armor, null); }
+    public static Skin paint(Appearance look, Armor armor) { return paint(look, armor, null, 0); }
 
     /** The skin with the blood on the body painted over it (on the clothes, and on armor where armor covers). */
-    public static Skin paint(Appearance look, Armor armor, java.util.List<rpg.actor.Blood.Mark> blood) {
+    public static Skin paint(Appearance look, Armor armor, java.util.List<rpg.actor.Blood.Mark> blood, double now) {
         Skin s = new Skin(Body.of(look));
         s.seed = 0x51ED + look.skin * 31L + look.hair * 977L + look.top * 7L;
         s.head(look);
@@ -237,7 +234,8 @@ public final class Skin {
         s.outer(look);
         if (armor != null) s.armor(armor);
         s.light(look);
-        if (blood != null) for (rpg.actor.Blood.Mark m : blood) s.blood(m);
+        if (blood != null) for (rpg.actor.Blood.Mark m : blood) if (m.scorch()) s.scorch(m);
+        if (blood != null) { s.blood = blood.stream().filter(m -> !m.scorch()).toList(); s.now = now; }
         return s;
     }
 
@@ -540,52 +538,6 @@ public final class Skin {
 
     private static final Part[][] BLOOD_PARTS = {{Part.HEAD, Part.HAT}, {Part.TORSO, Part.JACKET}, {Part.R_ARM, Part.R_SLEEVE}, {Part.L_ARM, Part.L_SLEEVE},
             {Part.R_LEG, Part.R_PANTS}, {Part.L_LEG, Part.L_PANTS}};
-
-    /**
-     * One splash: a ragged blot round its centre (soaked in the middle, thinner at the edge), and - wet blood running -
-     * a drip or two down the face below it. On the base layer and on whatever armor texels lie over it.
-     */
-    private void blood(rpg.actor.Blood.Mark m) {
-        if (m.part() < 0 || m.part() >= BLOOD_PARTS.length) return;
-        if (m.scorch()) { scorch(m); return; }
-        int[] r = face(BLOOD_PARTS[m.part()][0], m.face());
-        int w = r[2], h = r[3];
-        if (w <= 0 || h <= 0) return;
-        float cx = m.u() * w, cy = m.v() * h, rad = m.radius();
-        int base = m.wet() ? 0xFF8A100C : 0xFF4A0C0A;
-        long sd = m.seed() * 0x9E3779B97F4A7C15L;
-        for (int layer = 0; layer < 2; layer++) {
-            Part p = BLOOD_PARTS[m.part()][layer];
-            for (int j = (int) Math.floor(cy - rad - 1); j <= cy + rad + 1; j++) for (int i = (int) Math.floor(cx - rad - 1); i <= cx + rad + 1; i++) {
-                if (i < 0 || j < 0 || i >= w || j >= h) continue;
-                long hh = (sd + i * 0x632BE59BD9B4E019L + j * 0x85EBCA77C2B2AE63L);
-                hh ^= hh >>> 31; hh *= 0xBF58476D1CE4E5B9L; hh ^= hh >>> 29;
-                float noise = (hh & 1023) / 1023f;
-                float d = (float) Math.hypot(i + 0.5f - cx, (j + 0.5f - cy) * 1.15f) / Math.max(0.5f, rad);
-                float edge = .7f + noise * .55f;
-                if (d > edge + (m.wet() && rad >= 1.4f ? .32f : 0)) continue;
-                int c = get(p, m.face(), i, j);
-                if ((c >>> 24) == 0) continue;
-                // Wet fabric darkens beyond the opaque centre of the stain.
-                if (d > edge) {
-                    set(p, m.face(), i, j, shade(c, .66f + (d-edge)));
-                    continue;
-                }
-                float t = Math.max(0.35f, Math.min(0.9f, 1.05f - d * 0.6f));
-                set(p, m.face(), i, j, mix(c, shade(base, 0.85f + noise * 0.3f), t));
-            }
-            // a wet splash runs: one or two thin drips down from its lower edge (not on the top or bottom of a part)
-            if (m.wet() && m.face() != TOP && m.face() != BOTTOM) for (int k = 0; k < 1 + (m.seed() & 1); k++) {
-                int i = (int) (cx + ((sd >>> (8 + k * 5)) % 5 - 2) * rad * 0.25f);
-                int len = (int) (rad * (0.8f + ((sd >>> (20 + k * 3)) & 7) / 7f * 1.2f));
-                for (int j = (int) cy; j < Math.min(h, cy + rad + len); j++) {
-                    if (i < 0 || i >= w) break;
-                    int c = get(p, m.face(), i, j);
-                    if ((c >>> 24) != 0) set(p, m.face(), i, j, mix(c, base, 0.75f));
-                }
-            }
-        }
-    }
 
     /**
      * A scorch: charred black at its heart, a ring of browned, singed cloth or skin round it, flecked with grey ash; while

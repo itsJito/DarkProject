@@ -161,7 +161,7 @@ public class Npc extends Actor implements Interactable {
     public boolean provokedBy(long id, double now) { return provokedBy == id && now < provokedUntil; }
     public float fearX, fearZ, hideX, hideZ;
     public double fearSeenAt = -99;
-    public boolean hideSet;
+    public boolean hideSet; public double hideAt = -99;
     /** A guard keeping an eye on a player he has heard bad things about, until (then a while before he does again). */
     public double watchUntil = -999;
     /**

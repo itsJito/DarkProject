@@ -74,8 +74,8 @@ public final class Households {
         for (Npc n : g.npcs) if (n.alive && !n.dummy && n.routine != null && n.routine.visitor == null && city.ledger.has(Money.checking(n.id)) && (day < 0 || !n.routine.rests(day))) { Pay p = pay(n); if (p != null && p.from.equals(budget)) t += city.roles.unionGross(n.id, p.gross); }
         return budget.equals(Tax.CIVIC) ? t + 3L * city.military.living() * ration() : t;
     }
-    /** What a plain dinner costs before anybody makes a penny on it. */
-    private long ration() { var s = city.stores.get("store"); long c = 0; if (s != null) for (var l : s.lines.values()) if (dark.item.CityItems.NUTRITION.getOrDefault(l.sku, 0f) >= .25f && (c == 0 || Stores.cost(l, 1) < c)) c = Stores.cost(l, 1); return c; }
+    /** What a plateful costs before anybody makes a penny on it. A sandwich isn't a plateful, so it's one and a bit. */
+    private long ration() { var s = city.stores.get("store"); double c = 0; if (s != null) for (var l : s.lines.values()) if (dark.item.CityItems.filling(l.sku)) { double p = Stores.cost(l, 100) / 100.0 / Stores.plate(l); if (c == 0 || p < c) c = p; } return Math.round(c); }
     /** Howard: the army marches on its stomach, and now it pays for it. Shipped in, so that money's gone. */
     private void rations() {
         long due = city.trade.rations * ration();

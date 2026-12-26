@@ -32,9 +32,20 @@ class BloodWaterTest {
 
     @Test void runoffDoesNotSpawnMoreRunoff() {
         var blood = new rpg.actor.Blood();
-        blood.add(1, 3, .5f, .2f, 6, 0);
-        for (int i=1; i<=14; i++) blood.trickle(i);
-        assertEquals(5,blood.marks.size());
+        blood.wound(3, 3, .5f, .2f, 6, 0);
+        for (int i=1; i<=14; i++) blood.trickle(i, true);
+        assertEquals(1,blood.marks.size());
+        assertTrue(blood.marks.getFirst().radius()>4 && blood.marks.getFirst().run()>2);
+        // on his back it soaks but it doesn't run to his feet
+        var lying = new rpg.actor.Blood();
+        lying.wound(3, 3, .5f, .2f, 6, 0);
+        for (int i=1; i<=14; i++) lying.trickle(i, false);
+        assertEquals(0,lying.marks.getFirst().run());
+        // a graze never runs, whichever way up he is
+        var graze = new rpg.actor.Blood();
+        graze.wound(3, 3, .5f, .2f, 1.2f, 0);
+        for (int i=1; i<=14; i++) graze.trickle(i, true);
+        assertEquals(0,graze.marks.getFirst().run());
         blood.wash();
         assertFalse(blood.any());
     }

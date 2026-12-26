@@ -140,7 +140,8 @@ public final class Brain {
         // covering, above the fight the threat would otherwise start, until the standoff says otherwise
         else if (n.duty != null && n.duty.kind == Duty.Kind.STANDOFF) s.add(new Score(Goal.DUTY, 1.5f, n.duty.why));
         // a foe lost from sight, or the culprit behind something found: search where they were last placed
-        if (n.hunt != null && threat == null) {
+        // Hoodie: not with his hands on a mate who's bleeding. He got a fresh chase twice a second and ran off on it
+        if (n.hunt != null && threat == null && (g.city == null || !g.city.raids.helping(n))) {
             Hunt h = n.hunt;
             String who = h.target == 0 ? "whoever did it" : g.nameOf(h.target);
             // (0.2.2) a known foe is hunted hard; a culprit nobody saw is looked for while the trail is fresh, and with no
@@ -152,7 +153,8 @@ public final class Brain {
         }
         // dread (gamefixes: dynamic reactions): someone they know for a killer, or a beast, close and in sight - they run;
         // once it is out of sight they keep hidden a while; when it is safe, whoever can tell the guard does
-        Actor feared = threat == null ? fearFor(n) : null;
+        boolean unaware = g.city != null && g.city.alarm.shock.unaware(n);
+        Actor feared = threat == null && !unaware ? fearFor(n) : null;
         if (feared != null) {
             n.fearOf = feared.id; n.fearX = feared.x; n.fearZ = feared.z; n.fearSeenAt = g.time; n.hideSet = false;
             s.add(new Score(Goal.FLEE, 0.88f, "afraid of " + feared.name + (feared == g.player ? " (I know what they did)" : "") + "; running"));
@@ -222,11 +224,11 @@ public final class Brain {
             else s.add(new Score(Goal.FIGHT, 0.9f, "engaging " + threat.name + (n.hostileToPlayer ? " (hostile)" : "") + (friends > 0 ? String.format(" (%.1fx, %d at my side)", odds, friends) : "")));
         }
         // a crime it saw with its own eyes, not yet reported, in a jurisdiction with a officer
-        Memory unreported = unreportedCrime(n);
+        Memory unreported = unaware ? null : unreportedCrime(n);
         // (with the culprit standing right there, the report waits until it is safe to make)
         Actor culprit = unreported == null ? null : g.actor(unreported.subject);
         // nobody dives behind a bin because a man offered them weed: they walk off, then they ring
-        boolean petty = unreported != null && (unreported.kind.equals("OFFER") || unreported.kind.equals("DEALING"));
+        boolean petty = unreported != null && (unreported.kind.equals("OFFER") || unreported.kind.equals("DEALING") || fists(unreported, culprit));
         boolean exposed = culprit != null && culprit.alive && n.distTo(culprit) < 15 && ai.canSee(n, culprit) && !n.combatant() && !ai.allies(n, culprit);
         if (unreported != null && exposed && !petty) {
             // (0.3.7, gamefixes: people in hiding watched a killer cut down the townsfolk round them and stayed put) whom
@@ -238,6 +240,8 @@ public final class Brain {
             if (violent && n.distTo(culprit) < DANGER_CLOSE) s.add(new Score(Goal.FLEE, 0.89f, culprit.name + " is doing violence right here; running"));
             else s.add(new Score(Goal.HIDE, 0.82f, "keeping out of " + culprit.name + "'s sight before reporting"));
         }
+        // Simon: two clowns throwing fists across the road. You can ring that in from where you're stood
+        if (exposed && fists(unreported, culprit) && n.distTo(culprit) > 5) exposed = false;
         if (unreported != null && !exposed && ai.lawmanTo(unreported.jurisdiction, n) != null && unreported.subject != n.id)
             s.add(new Score(Goal.REPORT_CRIME, 0.78f, unreported.subject == 0 ? "discovered " + unreported.detail + "; must tell the law" : "saw " + g.nameOf(unreported.subject) + " commit " + unreported.kind.toLowerCase() + "; must tell the law"));
         // (0.3.9, gamefixes: homicide investigations) an officer with a murder case works it when nothing more pressing calls
@@ -394,11 +398,12 @@ public final class Brain {
     public static boolean canReport(Rpg game, Npc n, Memory m) {
         // An eyewitness can describe what they saw, never a rumour or a fight of their own.
         return m.pendingReport() && (m.witness==0 || m.witness==n.id) && m.subject!=n.id
-                && n.provokedBy!=m.subject && n.fightTarget!=m.subject
-                && !game.ai.allies(n,game.actor(m.subject))
+                // Jim: 0 is "nobody seen doing it", and it's also "not fighting anybody". So nobody who found a body ever rang it in
+                && (m.subject==0 || n.provokedBy!=m.subject && n.fightTarget!=m.subject && !game.ai.allies(n,game.actor(m.subject)))
                 && game.city.roles.crew(n.id)==null;
     }
 
+    private boolean fists(Memory m, Actor who) { return m != null && m.kind.equals("DISORDERLY") && who instanceof Npc && who.main() == null; }
     private Memory unreportedCrime(Npc n) {
         Memory first=null;
         for (Memory m:n.memories) if (canReport(g,n,m)) {
@@ -453,7 +458,7 @@ public final class Brain {
         // a raised crossbow is requested again only while engaging a visible target; (0.3.7) it comes down as it went up,
         // not in a frame
         n.cs.aim = Math.max(0, n.cs.aim - dt * AIM_EASE);
-        n.hunger = Math.min(1, n.hunger + dt * (float) g.minuteRate() / 900f);   // by the clock, however fast that's running
+        n.hunger = Math.min(1, n.hunger + dt * (float) g.minuteRate() / dark.item.CityItems.STARVE);   // by the clock, however fast that's running
         n.social = Math.min(1, n.social + (n.combatant() ? 0 : dt / 300f));
         n.fatigue = n.asleep() ? Math.max(0, n.fatigue - dt / 60f) : Math.min(1, n.fatigue + dt / 2400f);
         n.sneaking = n.goal == Goal.STEAL;   // a thief at work creeps
@@ -483,7 +488,7 @@ public final class Brain {
             case CASE -> detective.work(n);
             case CITY -> g.city.life.act(n, dt);
             case HOME -> home(n);
-            case SLEEP -> { if (goTo(n, n.homeX, homeLevel(n), n.homeZ, false, 1.2f)) ai.desire(n, AiSystem.A_IDLE); }
+            case SLEEP -> { if (g.city != null && g.city.life.tellyOff(n)) return; if (goTo(n, n.homeX, homeLevel(n), n.homeZ, false, 1.2f)) ai.desire(n, AiSystem.A_IDLE); }
             case SOCIALIZE -> socialize(n);
             case REPORT_CRIME -> report(n);
             case REPORT_DAMAGE -> {
@@ -638,7 +643,7 @@ public final class Brain {
      */
     boolean rangedPosition(Npc n,Actor target,boolean visible){return tactics.move(n,target,visible);}
     /** Violence nearer than this is run from rather than hidden from; a hiding place nearer than HIDE_BLOWN to what is feared, in its plain view, is no hiding place; a hide chosen against a threat that has since moved HIDE_STALE is chosen again (m). */
-    static final float DANGER_CLOSE = 10, HIDE_BLOWN = 7, HIDE_STALE = 5;
+    static final float DANGER_CLOSE = 10, HIDE_BLOWN = 7, HIDE_STALE = 5, HIDE_ROOM = 14;
     /** How far round its mark an archer goes for a line clear of its own side (radians). */
     static final float FRESH_ANGLE = 0.9f;
     /** How fast a crossbow comes up to the shoulder and down again (the share of the way per second). */
@@ -1185,7 +1190,7 @@ public final class Brain {
     public rpg.objects.Furniture seatNear(Npc n, float x, float y, float z, float reach, boolean chairsFirst) {
         rpg.objects.Furniture best = null; float bd = Float.MAX_VALUE;
         for (var o : g.objects.near(x, z, reach)) {
-            if (!(o instanceof rpg.objects.Furniture f) || !f.seat() || !f.exists() || f.sitter != 0 && f.sitter != n.id || seating.refused(n, f) || Math.abs(f.floor - y) > 1.2f) continue;
+            if (!(o instanceof rpg.objects.Furniture f) || !f.seat() || !f.exists() || f.taken(g, n.id) || seating.broken(f) || seating.refused(n, f) || Math.abs(f.floor - y) > 1.2f) continue;
             float d = (float) Math.hypot(f.x - x, f.z - z);
             if (d > reach) continue;
             if (chairsFirst && f.kind == rpg.objects.Furniture.Kind.CHAIR) d -= 3;
@@ -1467,15 +1472,19 @@ public final class Brain {
         java.util.Random rnd = new java.util.Random(n.id * 977 + (long) g.time);
         float bestScore = -1e9f, bx = n.x, bz = n.z;
         for (int i = 0; i < 24; i++) {
-            double a = rnd.nextDouble() * Math.PI * 2, d = 5 + rnd.nextDouble() * 9;
+            double a = rnd.nextDouble() * Math.PI * 2, d = 5 + rnd.nextDouble() * 17;
             float x = n.x + (float) (Math.cos(a) * d), z = n.z + (float) (Math.sin(a) * d);
             if (!standable(x, z)) continue;
             x = (float) Math.floor(x) + 0.5f; z = (float) Math.floor(z) + 0.5f;
             // Cover beyond the threat is not safety: do not cross its reach to get there.
-            if (!safeRetreat(n,fx,fz,x,z)) continue;
+            if (!safeRetreat(n,fx,fz,x,z) || g.city != null && g.city.smart.exits.stayOut(n, x, z)) continue;
             float score = 0;
-            if (!g.vox.sight(fx, rpg.world.Ground.at(fx, fz) + 1.5f, fz, x, rpg.world.Ground.at(x, z) + 1.0f, z)) score += 4;
+            if (!g.vox.sight(fx, rpg.world.Ground.at(fx, fz) + 1.5f, fz, x, rpg.world.Ground.at(x, z) + 1.0f, z)) score += 9;   // out of sight comes first, twenty metres off in the open is only a head start
             score += (float) Math.hypot(x - fx, z - fz) * 0.25f;
+            // Jim: a bush two steps from the man with the knife isn't a hiding place, it's where they find you
+            score -= (float) Math.max(0, HIDE_ROOM - Math.hypot(x - fx, z - fz)) * .8f;
+            // twenty metres clear of him already, and the best bush was eight metres back his way
+            score -= (float) Math.max(0, Math.hypot(n.x - fx, n.z - fz) - Math.hypot(x - fx, z - fz)) * .8f;
             int cover = 0;
             for (int ox = -1; ox <= 1; ox++) for (int oz = -1; oz <= 1; oz++) if ((ox != 0 || oz != 0) && g.vox.solid((int) Math.floor(x) + ox, rpg.world.Ground.cell((int) Math.floor(x) + ox, (int) Math.floor(z) + oz), (int) Math.floor(z) + oz)) cover++;
             score += Math.min(3, cover) * 0.7f;
@@ -1532,11 +1541,33 @@ public final class Brain {
             && g.vox.navigation.validLeg(n.x,n.y,n.z,x,n.y,z,d->d.open && !d.locked);
     }
 
+    private boolean knows(Npc n, Actor f) { return g.city == null ? g.vox.sight(f.x, f.eyeY(), f.z, n.x, n.chestY(), n.z) : g.city.smart.exits.knows(n, f); }
+    /** Jim: out of the door, or if that's where they're stood, away from them till it's clear. False when neither applies. */
+    private boolean leave(Npc n, Actor f) {
+        if (g.city == null || n.watch() || n.soldier) return false;
+        var ex = g.city.smart.exits; float[] to = ex.leave(n, f);
+        if (ex.stopped(n)) {   // out of the door and there he is. Nobody's legs go straight on
+            n.sneaking = false; ai.desire(n, AiSystem.A_HOLD); n.wantYaw = (float) Math.atan2(-(f.x - n.x), -(f.z - n.z)); n.lastOutcome = "stopped dead, there's " + f.name; return true;
+        }
+        if (to == null) return false;
+        n.sneaking = false;
+        if (!ex.stuck(n)) { ex.used++; goTo(n, to[0], n.y, to[1], true, .8f); n.lastOutcome = "getting out of there"; return true; }
+        n.lastOutcome = "waiting for a way out";
+        if (goTo(n, to[0], n.y, to[1], true, .6f)) {
+            ai.desire(n, AiSystem.A_HOLD); n.wantYaw = (float) Math.atan2(-(n.fearX - n.x), -(n.fearZ - n.z));
+            n.sneaking = !g.vox.sight(n.fearX, n.y + 1.5f, n.fearZ, n.x, n.y + 1, n.z);   // no use ducking when they're looking at you
+        }
+        return true;
+    }
     private void runFrom(Npc n, Actor f) {
         if (n.speech == null && g.time - n.goalSince < 0.5) g.ai.say(n, f instanceof rpg.animal.Animal an ? beastCry(n, an) : "Stay away from me!");
         n.sneaking = false;
         // a scene with nobody to blame (the body, the blood) is feared as a place: away from where it was seen
-        float fx = f == n ? n.fearX : f.x, fz = f == n ? n.fearZ : f.z;
+        // Jim: and somebody he can't see or hear is where he saw them last
+        boolean lost = f == n || n.fearOf == f.id && !knows(n, f);
+        float fx = lost ? n.fearX : f.x, fz = lost ? n.fearZ : f.z;
+        // Jim: indoors you go for the door, not the far corner
+        if (leave(n, f)) return;
         float ax = n.x - fx, az = n.z - fz, al = Math.max(0.1f, (float) Math.hypot(ax, az));
         ax /= al; az /= al;
         float bx = n.x, bz = n.z, best = -1e9f;
@@ -1575,18 +1606,32 @@ public final class Brain {
     private void hide(Npc n) {
         if (!n.hideSet) {
             float[] h = hideSpot(n, n.fearX, n.fearZ);
-            n.hideX = h[0]; n.hideZ = h[1]; n.hideSet = true;
+            n.hideX = h[0]; n.hideZ = h[1]; n.hideSet = true; n.hideAt = g.time;
         }
         // (0.3.7) a hiding place is one only while it hides: with what they fear in plain view and close, they are found -
         // up and away from it, and somewhere else is looked for once there is room again
         Actor feared = g.actor(n.fearOf);
-        if (feared != null && feared != n && feared.alive && n.distTo(feared) < HIDE_BLOWN && g.vox.sight(feared.x, feared.eyeY(), feared.z, n.x, n.chestY(), n.z)) {
+        // Jim: only hiding because the door was taken. Keep an eye on it
+        if (feared != null && feared != n && feared.alive && g.city != null && (g.city.smart.exits.stuck(n) || g.city.smart.exits.leaving(n)) && leave(n, feared)) { n.hideSet = false; return; }
+        if (feared != null && feared != n && feared.alive && n.distTo(feared) < HIDE_BLOWN && knows(n, feared)) {
             n.fearX = feared.x; n.fearZ = feared.z; n.fearSeenAt = g.time; n.hideSet = false;
             n.lastOutcome = "found by " + feared.name + "; running";
             runFrom(n, feared);
             return;
         }
-        n.sneaking = true;
+        // Jim: he's moved and he can see them again. Not on top of them yet, so they find somewhere better instead of stood there hoping
+        if (feared != null && feared != n && feared.alive && g.time - n.hideAt > .7 && n.distTo(feared) < 30 && Math.hypot(n.x - n.hideX, n.z - n.hideZ) < 1.5
+                && knows(n, feared)) {
+            n.fearX = feared.x; n.fearZ = feared.z; float[] h = hideSpot(n, n.fearX, n.fearZ); n.hideX = h[0]; n.hideZ = h[1]; n.hideAt = g.time;
+        }
+        // Jim: nowhere found, so "hide" meant stood in the middle of the road. Then it's legs, not luck
+        if (feared != null && feared != n && feared.alive && n.distTo(feared) < HIDE_ROOM && Math.hypot(n.x - n.hideX, n.z - n.hideZ) < 1.5
+                && knows(n, feared)) { n.fearX = feared.x; n.fearZ = feared.z; n.hideSet = false; runFrom(n, feared); return; }
+        // Jim: you creep from a man with a gun. A dead one you just walk away from, quickly
+        n.sneaking = n.fearOf != n.id || g.city.firearms.shotsNear(n.fearX, n.fearZ, 45, 20) > 0;
+        // and nobody creeps while he can still see them. Get out first, be quiet after
+        if (Math.hypot(n.x - n.fearX, n.z - n.fearZ) < HIDE_ROOM && Math.hypot(n.x - n.hideX, n.z - n.hideZ) > 1.5) n.sneaking = false;
+        if (n.sneaking && n.fearOf != n.id && g.vox.sight(n.fearX, n.y + 1.5f, n.fearZ, n.x, n.y + 1, n.z)) n.sneaking = false;   // ducking where they can see you isn't hiding
         n.lastOutcome = n.fearOf == n.id ? "hiding from the scene" : "hiding from " + g.nameOf(n.fearOf);
         if (goTo(n, n.hideX, n.hideZ, true, 0.9f)) { ai.desire(n, AiSystem.A_HOLD); n.wantYaw = (float) Math.atan2(-(n.fearX - n.x), -(n.fearZ - n.z)); }
         if (n.speech == null && (n.id + (long) g.time) % 23 == 0) { String l = g.city.life.motives.hiding(n); if (l != null) g.ai.say(n, l); }
@@ -1757,6 +1802,7 @@ public final class Brain {
     private void duty(Npc n) {
         Duty d = n.duty;
         if (d == null) { ai.desire(n, AiSystem.A_IDLE); return; }
+        if (g.city != null && g.city.alarm.shock.acting(n)) return;
         if (g.city != null && g.city.raids.hauling(n) instanceof float[] back) { n.legs = null; ai.combatGoal(n, back[0], back[1]); n.wantYaw = back[2]; n.lastOutcome = "dragging one of ours clear"; return; }
         if (g.city != null && g.city.raids.goingIn(n) instanceof float[] in) { n.legs = null; ai.combatGoal(n, in[0], in[1]); n.wantYaw = (float) Math.atan2(-(in[0] - n.x), -(in[1] - n.z)); n.lastOutcome = "going in"; return; }
         // the suspect went to ground behind a locked door: the stack comes before walking circles round the block
@@ -1829,6 +1875,8 @@ public final class Brain {
             case MOVE_ASIDE -> {
                 n.wantYaw = d.faceYaw;
                 if (held > 4 && (g.city.enforcement.perimeters.stream().noneMatch(pm -> pm.incident == d.incident && pm.active() && pm.type.equals("SCENE")))) { n.duty = null; n.nextThink = 0; }
+                // Jim: sent out of a shop he was only browsing in. He has a look and goes, he doesn't stand to attention till they're done
+                else if (d.incident != 0 && n.routine != null && n.routine.visitor != null && held > 1.5 + 2.5 * g.roll(n.id, d.incident)) { n.duty = null; n.nextThink = 0; }
             }
             case CORDON -> {
                 float face = Float.isNaN(d.faceYaw) ? n.yaw : d.faceYaw;
@@ -2277,11 +2325,13 @@ public final class Brain {
         // find an officer: a short call (stopped, phone to the ear), then the report reaches the department
         if (n.distTo(officer) > PHONE_REPORT || g.time-n.goalSince > PHONE_CALL && n.distTo(officer)>2.5f) {
             ai.desire(n, AiSystem.A_HOLD);
-            String call = switch ((int) Math.floorMod(n.id, 4L)) { case 0 -> "Police? I want to report a crime."; case 1 -> "Officer! Officer, over here!"; case 2 -> "Excuse me. You need to hear this."; default -> "I need to talk to somebody. Something's happened."; };
+            String told = g.city == null ? null : g.city.alarm.shock.onThePhone(n, m, g.time - n.goalSince);
+            String call = told != null ? told : switch ((int) Math.floorMod(n.id, 4L)) { case 0 -> "Police? I want to report a crime."; case 1 -> "Officer! Officer, over here!"; case 2 -> "Excuse me. You need to hear this."; default -> "I need to talk to somebody. Something's happened."; };
             if (n.speech == null && g.time - n.lastSaid(call) > 20) ai.say(n, call);
             n.lastOutcome = "on the phone to the police";
             if (g.time - n.goalSince < PHONE_CALL) return;
             Result r = g.law.report(n, m, officer, true);
+            if (g.city != null && m.reported) g.city.alarm.shock.gotThrough(n, m);
             n.lastOutcome = "phoned in " + m.kind.toLowerCase() + " by " + g.nameOf(m.subject) + " -> " + r.status() + (r.reason() == null ? "" : " (" + r.reason() + ")");
             return;
         }
@@ -2546,12 +2596,12 @@ public final class Brain {
         } else if (n.hp < n.maxHp() * 0.45f && hasFood(n) && d > 3.5f && !n.cs.busy()) {
             choice = "eat to recover";
             eatInFight(n);
-        } else if (d < Math.min(0.55f, reach * 0.5f) && !n.cs.busy()) {
+        } else if (d < (fists ? .5f : Math.min(0.55f, reach * 0.5f)) && !n.cs.busy()) {
             // pressed chest to chest: no blow can be thrown from there - a step back makes room for one (to well past
             // reach: the way back in passes through striking distance; a target nearer than a cell would not move him)
             choice = "make room";
             block(n, false);
-            backOff(n, t, Math.max(1.6f, reach + 0.9f));
+            backOff(n, t, fists ? 1.2f : Math.max(1.6f, reach + 0.9f));
         } else if (readIt && hasGuard && n.stamina > 15 && (t.cs.move != Move.HEAVY || n.off() != null) && !fists) {
             choice = "guard against " + t.cs.move;
             block(n, true);
@@ -2579,12 +2629,20 @@ public final class Brain {
             choice = "find a way " + (t.y > n.y ? "up" : "down") + " to " + t.name;
             block(n, hasGuard);
             if (!goTo(n, t.x, t.y, t.z, true, Math.max(1.0f, reach))) ai.desire(n, ai.pace(n, t.x, t.z, 0));
-        } else if (facing && d <= reach + 0.55f && !n.cs.busy() && !opening && g.time < n.nextSwingAt) {
+        } else if (fists && d < 2.2f && !n.cs.busy() && !g.city.melee.finishes(n, t)) {
+            choice = "let them get up";   // Chris: not everybody puts the boot in
+            block(n, false);
+            if (d < 1.4f) backOff(n, t, 1.8f); else ai.desire(n, AiSystem.A_HOLD);
+        } else if (fists && facing && d <= 1.5f && !n.cs.busy() && !opening && g.city.melee.baits(n, t)) {
+            choice = "wait for theirs";
+            block(n, false);
+            circle(n, t, 1.2f);
+        } else if (facing && d <= reach + (fists ? .75f : .55f) && !n.cs.busy() && !opening && g.time < n.nextSwingAt) {
             // (0.3.0) between blows: a step to the side, guard up - not a blow the instant one is ready, nor standing still
             choice = "measure the next blow";
             block(n, hasGuard && t.cs.phase != Actor.Combat.Phase.IDLE);
-            circle(n, t, reach + 0.25f);
-        } else if (facing && (d <= reach + 0.55f && !n.cs.busy() && n.stamina > 12 && !t.cs.blocking || opening && d <= reach + 0.55f && !n.cs.busy())) {
+            circle(n, t, fists ? 1.15f : reach + 0.25f);   // Chris: arm's length. .85 is a cuddle
+        } else if (facing && !n.cs.busy() && d <= reach + (fists ? .75f : .55f) && (opening || n.stamina > 12 && !t.cs.blocking)) {
             boolean heavy = n.powerNext || opening || t.cs.blocking || n.role == Npc.Role.THUG && (n.id + (long) (g.time * 2)) % 3 == 0;
             if (n.powerNext) { n.powerNext = false; if (n.speech == null) ai.say(n, "Hah!"); }   // (0.3.9) the power strike called for
             // one star, no gun on them: cops go hands-on, they don't throw punches
@@ -2603,6 +2661,7 @@ public final class Brain {
             // the tempo: a beat before the next, shorter the better the fighter - and the turn passed on now and then
             float skill = Math.min(1, n.skills.level(Skill.ATTACK) / 80f);
             n.nextSwingAt = g.time + 0.35 + (0.55 - 0.35 * skill) * (0.5 + 0.5 * Math.abs(Math.sin(g.time * 3.1 + n.id)));
+            if (fists) n.nextSwingAt = g.time + (n.nextSwingAt - g.time) * g.city.melee.tempo(n);
             if (g.time + 1.2 > n.pressUntil) ai.yieldPress(n);
         } else if (n.stamina < 22) {
             choice = "back off to catch breath";
@@ -2617,7 +2676,7 @@ public final class Brain {
             block(n, n.off() != null && n.off().family == ItemDef.Family.SHIELD && d < reach + 2 && !n.cs.busy());
             // (to striking distance - within reach, but not in the target's own cell: a goal there walks into them)
             // The mover stops short of its goal. Leave room for that tolerance when approaching unarmed.
-            float stand = g.city != null && g.city.melee.handles(n) ? 0.5f
+            float stand = g.city != null && g.city.melee.handles(n) ? g.city.melee.stand(n)
                     : Math.min(reach + 0.3f, Math.max(0.9f, reach * 0.8f));
             ai.closeIn(n, t.x + (n.x - t.x) / Math.max(0.1f, d) * stand, t.z + (n.z - t.z) / Math.max(0.1f, d) * stand);
         }

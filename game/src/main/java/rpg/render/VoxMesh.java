@@ -41,6 +41,24 @@ final class VoxMesh {
         return out;
     }
 
+    /** Adam: a blade that's been in somebody: {clean metal, the rest, blood}. From the point down, in runs, further with every level (1..3). */
+    static float[][] bloodied(float[][] v, int level) {
+        float lo = 1e9f, hi = -1e9f;
+        for (int i = 1; i < v[0].length; i += 10) { lo = Math.min(lo, v[0][i]); hi = Math.max(hi, v[0][i]); }
+        float[] clean = new float[v[0].length], red = new float[v[0].length]; int c = 0, r = 0;
+        for (int f = 0; f + 60 <= v[0].length; f += 60) {
+            float x = 0, y = 0, z = 0;
+            for (int i = 0; i < 60; i += 10) { x += v[0][f + i] / 6; y += v[0][f + i + 1] / 6; z += v[0][f + i + 2] / 6; }
+            // each run of it stops somewhere else
+            int column = Math.round(x * 97) * 31 + Math.round(z * 97) * 57; float ragged = ((column * 0x9E3779B9 >>> 16) & 255) / 255f, down = (hi - y) / Math.max(1e-4f, hi - lo);
+            boolean wet = down < .22f + .2f * level + (ragged - .5f) * .3f;
+            float[] to = wet ? red : clean; int at = wet ? r : c;
+            System.arraycopy(v[0], f, to, at, 60);
+            if (wet) { for (int i = 0; i < 60; i += 10) { float k = .8f + .4f * ragged; to[at + i + 3] = .3f * k; to[at + i + 4] = .014f * k; to[at + i + 5] = .016f * k; } r += 60; } else c += 60;
+        }
+        return new float[][]{java.util.Arrays.copyOf(clean, c), v[1], java.util.Arrays.copyOf(red, r)};
+    }
+
     static boolean isMetal(int argb) { return (argb >>> 24) == ItemModels.METAL; }
 
     private static final int[][] N = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};

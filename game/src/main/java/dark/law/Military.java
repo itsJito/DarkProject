@@ -66,7 +66,7 @@ public final class Military {
             String name = rpg.ai.Names.drawn(id, g.roll(id,1)<0.5);
             Npc n = g.ai.addPerson(id,name,Npc.Role.WORKER,rank,at[0],at[2],id);
             n.loaded = false;
-            n.routine = new Routine("military:"+i,rank,Routine.Schedule.OFFICE,base.id,point,null,"",""); n.routine.alone = false;
+            n.routine = new Routine("military:"+i,rank,Routine.Schedule.OFFICE,base.id,point,null,"",""); n.routine.alone = false; rota(n.routine, i);
             n.postX = n.dutyX = n.spawnX = n.homeX = n.routine.postX = at[0];
             n.postZ = n.dutyZ = n.spawnZ = n.homeZ = n.routine.postZ = at[2];
             n.postY = n.homeY = n.y = n.routine.postY = at[1];
@@ -518,6 +518,67 @@ public final class Military {
     private final Map<Long,Integer> waypoint = new HashMap<>();
     static final String[] ROTATION = {"drill", "rounds", "barracks", "yard"};
 
+    /** The ones who eat where they stand: somebody's got to be on the gate. */
+    public boolean minding(long id) { for (int k = 0; k < SLOTS; k++) if (guard[k] != null && guard[k].id == id || relief[k] != null && relief[k].id == id) return true; return false; }
+    // ------------------------------------------------------------------ the guard
+    // Alex: the same two men had the gate every hour of every day, so at eleven they went to bed and it stood open. Four watches now,
+    // ten men each, two days off in seven. The relief turns up first and only then does the old one go. Nobody turns up? He stays.
+    /** Two on the gate, four round the fence. */
+    private static final int SLOTS = 6, FIRST = 10, WATCH = 10;
+    /** How long before the hour the next one sets off (h), and when to give up on him and send another (min). */
+    private static final double LEAD = .6, LATE = 60;
+    private final Npc[] guard = new Npc[SLOTS], relief = new Npc[SLOTS]; private final double[] sent = new double[SLOTS]; private double kept = -1e9;
+    /** Six hours stood there: an hour on his bunk. His place in the yard's four metres from the gate, so it looked like he'd never gone. */
+    private static final double BREAK = 60; private final Map<Long, Double> off = new HashMap<>();
+    private static void rota(dark.ai.Routine r, int i) {
+        if (i < FIRST || i >= FIRST + 4 * WATCH) return;
+        int w = (i - FIRST) / WATCH; double s = w * 6;
+        r.rota = new double[]{s, s, s, s, s, -1, -1}; r.slot = (i - FIRST) % WATCH; r.sleepFrom = new double[]{7.5, 21, -1, 1}[w];
+    }
+    private static int watchOf(int i) { return i < FIRST || i >= FIRST + 4 * WATCH ? -1 : (i - FIRST) / WATCH; }
+    private boolean fit(Npc n) {
+        return n.alive && n.routine != null && !assignments.containsKey(n.id) && !returning.containsKey(n.id) && n.duty == null && n.fightTarget == 0 && n.hunt == null && n.ragdoll == 0
+                && !g.law.inCustody(n) && !city.recovery.isDowned(n) && DevCity.place("military").inside(n.x, n.z);
+    }
+    private Npc pick(int want, int day, int k) {
+        for (int pass = 0; pass < 2; pass++) for (int j = 0; j < posts.size(); j++) {
+            int i = (j + k + (int) (g.state.minutes / 5)) % posts.size(); Npc n = posts.get(i);
+            if (pass == 0 ? watchOf(i) != want || n.routine.rests(day) : i < 3 || n.goal == rpg.ai.Brain.Goal.SLEEP) continue;
+            if (!minding(n.id) && fit(n)) return n;
+        }
+        return null;
+    }
+    private float[] post(DevCity.Place base, int k) { return base.point("gate" + k); }
+    private void watch(DevCity.Place base, double hour, int points) {
+        double now = g.state.minutes, ahead = hour + LEAD; int want = (int) (ahead % 24 / 6), day = (int) (now / 1440) + (ahead >= 24 ? 1 : 0);
+        boolean fresh = now - kept > 10 || now < kept; kept = now;
+        if (fresh) { Arrays.fill(guard, null); Arrays.fill(relief, null); }   // nobody was looking for a while: whoever's on now is just on
+        for (int k = 0; k < SLOTS; k++) {
+            Npc h = guard[k], r = relief[k];
+            if (h != null && !fit(h)) h = guard[k] = null;
+            if (r != null && (!fit(r) || now - sent[k] > LATE)) r = relief[k] = null;
+            if (h != null && watchOf(posts.indexOf(h)) == want) { relief[k] = null; continue; }
+            if (r == null) { r = relief[k] = pick(want, day, k); sent[k] = now; if (r == null) continue; }
+            boolean there = fresh || !r.loaded;
+            if (!there && k < 2) { float[] p = post(base, k); there = Math.hypot(r.x - p[0], r.z - p[2]) < 2.2; }
+            else if (!there) { float[] p = h == null ? base.point("patrol" + way(k, points)) : new float[]{h.x, 0, h.z}; there = Math.hypot(r.x - p[0], r.z - p[2]) < 3; }
+            if (!there) continue;
+            if (k >= 2) waypoint.put(r.id, h == null ? way(k, points) : waypoint.getOrDefault(h.id, way(k, points)));
+            if (h != null) { h.routine.standTo = -1; off.put(h.id, now + BREAK); }
+            guard[k] = r; relief[k] = null;
+        }
+        for (int k = 0; k < SLOTS; k++) { if (guard[k] != null) guard[k].routine.standTo = now + 3; if (relief[k] != null) relief[k].routine.standTo = now + 3; }
+    }
+    /** Where round the fence the relief waits: the corner the old one's walking to. */
+    private int way(int k, int points) { return guard[k] == null ? k * 2 % points : waypoint.getOrDefault(guard[k].id, k * 2 % points); }
+    /** Which half of dinner they're in: 0 or 1. */
+    public int sitting(long id) { for (int i = 0; i < posts.size(); i++) if (posts.get(i).id == id) return i & 1; return 0; }
+    /** Saved where there's a wall now. Out you come. */
+    private void clear(rpg.actor.Actor a, float[] to) {
+        if (a == null) return; int x = (int) Math.floor(a.x), y = (int) Math.floor(a.y + .5f), z = (int) Math.floor(a.z);
+        if (g.vox.solid(x, y, z) && g.objects.furnitureAt(x, y, z) == null) g.teleport(a, to[0], to[1], to[2]);   // a chair's solid too, and that's where he's supposed to be
+    }
+    private boolean loaded;
     /** The whole base to this hour's posts at once. */
     public void muster() { nextGarrison = 0; garrison(); }
     void garrison() {
@@ -525,16 +586,21 @@ public final class Military {
         nextGarrison = g.time + 0.5;
         var base = DevCity.place("military");
         if (!base.has("gate0")) return;
+        if (loaded) { loaded = false; if (g.player != null && base.inside(g.player.x, g.player.z)) clear(g.player, base.point("gather")); for (Npc n : posts) if (n.alive && !n.seated && base.inside(n.x, n.z)) clear(n, base.point("gather")); }
         double hour = g.state.hourOfDay();
         int patrolPoints = 0; while (base.has("patrol"+patrolPoints)) patrolPoints++;
+        watch(base, hour, patrolPoints);
         for (int i=0; i<posts.size(); i++) {
             Npc n = posts.get(i);
             if (!n.alive || assignments.containsKey(n.id) || returning.containsKey(n.id) || n.duty!=null || n.fightTarget!=0 || n.hunt!=null
                     || n.ragdoll!=0 || g.law.inCustody(n) || n.routine==null) continue;
-            String act = activityFor(i, hour);
+            String act = activityFor(i, hour); int slot = -1, coming = -1;
+            for (int k = 0; k < SLOTS; k++) { if (guard[k] == n) slot = k; if (relief[k] == n) coming = k; }
+            if (slot >= 0) act = slot < 2 ? "gate" : "patrol"; else if (coming >= 0) act = "relief"; else if (g.state.minutes < off.getOrDefault(n.id, 0d) && !act.equals("mess")) act = "barracks";
             float[] at;
             switch (act) {
-                case "gate" -> at = base.point("gate"+(i%2));
+                case "gate" -> at = post(base, slot);
+                case "relief" -> { float[] p = coming < 2 ? post(base, coming) : base.point("patrol" + way(coming, patrolPoints)); at = coming < 2 ? new float[]{p[0] + 1.6f, p[1], p[2]} : p; }
                 case "patrol", "rounds" -> {
                     int w = waypoint.getOrDefault(n.id, (i*3) % patrolPoints);
                     float[] p = base.point("patrol"+w);
@@ -542,8 +608,8 @@ public final class Military {
                     else waypoint.putIfAbsent(n.id, w);
                     at = p;
                 }
-                case "barracks", "mess" -> at = base.point("bunk"+((i+(act.equals("mess")?7:0))%52));
-                case "yard" -> at = base.point("yard"+(i%12));
+                case "barracks", "mess" -> at = base.point("bunk"+i%52);   // Alex: his own. Dinner used to be at the bunk of the man seven along, who was stood in it
+                case "yard" -> at = base.point("yard"+(i/4%12));   // every fourth man's out here at once: i%12 put eleven of them on three spots
                 default -> at = new float[]{n.routine.postX, n.routine.postY, n.routine.postZ};
             }
             String was = activity.put(n.id, act);
@@ -555,8 +621,6 @@ public final class Military {
     }
     /** What soldier i is doing at this hour (off-shift hours leave them to the ordinary routine: the bunk, a meal). */
     static String activityFor(int i, double hour) {
-        if (i==18 || i==19) return "gate";
-        if (i>=20 && i<=23) return "patrol";
         if (i<3) return "post";
         if (hour>=7.5 && hour<8.5 || hour>=13 && hour<13.5) return "post";
         if (hour>=12 && hour<13 || hour>=18 && hour<19) return "mess";
@@ -581,7 +645,7 @@ public final class Military {
         return m;
     }
     public void load(Map<String,Object> m) {
-        authorizations.clear(); assignments.clear();
+        authorizations.clear(); assignments.clear(); loaded = true;
         if (m.get("incidents") instanceof List<?> ids) for (Object id:ids) authorizations.add(((Number)id).longValue());
         nextCheck=0;
         returning.clear();

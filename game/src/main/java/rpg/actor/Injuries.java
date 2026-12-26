@@ -5,12 +5,22 @@ import java.util.List;
 
 /** Bounded surface injuries. Missing health controls their depth; healing rebuilds the original surface. */
 public final class Injuries {
-    public record Cut(int part,int face,float u,float v,float radius,int seed) {}
+    public record Cut(int part,int face,float u,float v,float radius,int seed,int kind) {
+        public Cut(int part,int face,float u,float v,float radius,int seed) {this(part,face,u,v,radius,seed,SLIT);}
+    }
+    /** Adam: a blade opens a slit, a round punches a hole, and on its way out it tears a much worse one. A bullet used to leave a 20 cm slash. */
+    public static final int SLIT=0,ENTRY=1,EXIT=2;
+    private static final int MOST=16;
+    /** A hole, its radius in texels. */
+    public void hole(int part,int face,float u,float v,float radius,int kind) {
+        if(cuts.size()>=MOST)cuts.removeFirst();
+        cuts.add(new Cut(part,face,Math.clamp(u,.04f,.96f),Math.clamp(v,.03f,.97f),radius,++serial,kind));
+    }
     private final List<Cut> cuts=new ArrayList<>();
     private int serial;
     public void cut(Actor actor,float x,float y,float z,int damage) {
         float[] location=actor instanceof rpg.animal.Animal animal?animalLocation(animal,x,y,z):Blood.locate(actor,x,y,z);
-        if(cuts.size()==10)cuts.removeFirst();
+        if(cuts.size()>=MOST)cuts.removeFirst();
         cuts.add(new Cut((int)location[0],(int)location[1],location[2],location[3],Math.min(4,1+damage*0.15f),++serial));
     }
     private static float[] animalLocation(rpg.animal.Animal animal,float x,float y,float z) {
@@ -38,14 +48,14 @@ public final class Injuries {
     public List<Cut> snapshot() { return List.copyOf(cuts); }
     public void clear() { cuts.clear(); }
     public List<Object> save() {
-        List<Object> out=new ArrayList<>();for(Cut cut:cuts)out.add(List.of(cut.part,cut.face,cut.u,cut.v,cut.radius,cut.seed));return out;
+        List<Object> out=new ArrayList<>();for(Cut cut:cuts)out.add(List.of(cut.part,cut.face,cut.u,cut.v,cut.radius,cut.seed,cut.kind));return out;
     }
     public void load(List<Object> records) {
         clear();serial=0;if(records==null)return;
-        for(Object record:records)if(record instanceof List<?> values && values.size()==6 && cuts.size()<10) {
+        for(Object record:records)if(record instanceof List<?> values && values.size()>=6 && cuts.size()<MOST) {
             int part=((Number)values.get(0)).intValue(),face=((Number)values.get(1)).intValue();
             if(part<0 || part>5 || face<0 || face>5)continue;
-            Cut cut=new Cut(part,face,((Number)values.get(2)).floatValue(),((Number)values.get(3)).floatValue(),((Number)values.get(4)).floatValue(),((Number)values.get(5)).intValue());
+            Cut cut=new Cut(part,face,((Number)values.get(2)).floatValue(),((Number)values.get(3)).floatValue(),((Number)values.get(4)).floatValue(),((Number)values.get(5)).intValue(),values.size()>6?((Number)values.get(6)).intValue():SLIT);
             cuts.add(cut);serial=Math.max(serial,cut.seed);
         }
     }
