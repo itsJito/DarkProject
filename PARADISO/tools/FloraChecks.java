@@ -15,6 +15,9 @@ public final class FloraChecks {
         float[] data=IslandPlants.mesh(k,detail);
         check(data.length>0 && data.length%30==0,"Incomplete plant mesh");
         boolean root=false, movable=false;
+        float maxSway=0;
+        if (detail>0) check(data.length<IslandPlants.mesh(k,detail-1).length,
+                k+" no mesh reduction on level "+detail);
         for (int offset=0;offset<data.length;offset+=10) {
             for (int j=0;j<10;j++) check(Float.isFinite(data[offset+j]),"Bad vertex");
             float y=data[offset+1],wind=data[offset+9];
@@ -22,9 +25,46 @@ public final class FloraChecks {
                 check(wind==0,"Moving root on "+k);
                 root=true;
             }
+            check(wind>=0,k+" negative wind weight");
+            maxSway=Math.max(maxSway,wind);
             movable|=wind>.15f;
         }
+        if (k==Kind.RAILROAD_VINE) check(maxSway<.4f,"Vine lifts off the sand");
+        if (k==Kind.SEA_OATS) check(maxSway>1,"Seed heads should nod in the wind");
         check(root && movable,k+" missing root or flexible tips on level "+detail);
+    }
+
+    // Follow actual plants through two days. This checks the wind sent to
+    // foliage.vert, including its clock wrap, without opening a second game.
+    private static void wind(Island map,EnumMap<Kind,IslandFlora.Plant> samples) {
+        var weather=new IslandWeather(map,IslandClimate.DEFAULT_SEED,0,"auto");
+        var plants=samples.values().toArray(IslandFlora.Plant[]::new);
+        var last=new IslandWeather.Sample[plants.length];
+        int changes=0, wraps=0;
+        double largest=0, maxSpeed=0;
+        boolean storm=false;
+        for (int tick=0;tick<=2*IslandClimate.DAY;tick++) {
+            double seconds=(IslandClimate.START*IslandClimate.HOUR+tick)/15;
+            if (tick>0 && seconds%4096==0) wraps++;
+            for (int i=0;i<plants.length;i++) {
+                var p=plants[i];
+                var now=weather.sample(p.x(),p.y(),p.z(),1);
+                storm|=now.storm()>.99;
+                maxSpeed=Math.max(maxSpeed,Math.hypot(now.windX(),now.windZ()));
+                if (last[i]!=null) {
+                    if (!now.state().equals(last[i].state())) changes++;
+                    double step=Math.hypot(now.windX()-last[i].windX(),now.windZ()-last[i].windZ());
+                    largest=Math.max(largest,step);
+                    if (!(step<.5)) throw new AssertionError(p.kind()+" wind jumped "+step+" at "+seconds);
+                }
+                last[i]=now;
+            }
+            weather.advance(1);
+        }
+        check(changes>0 && wraps>=2 && maxSpeed>0,"No wind transitions");
+        System.out.printf(java.util.Locale.ROOT,
+                "PASS 48 h, %d plants, %d local transitions, %d clock wraps, peak %.2f m/s, largest step %.3f m/s, storm=%b%n",
+                plants.length,changes,wraps,maxSpeed,largest,storm);
     }
 
     public static void main(String[] args) throws Exception {
@@ -33,12 +73,15 @@ public final class FloraChecks {
         check(IslandFlora.species(false,1,.6f,0,0,.17f,.65f)==Kind.SEA_OATS,"Low beach");
         check(IslandFlora.species(false,23,0,.5f,0,.72f,.2f)==Kind.SILVER_THATCH,"Dry scrub");
         check(IslandFlora.species(false,70,0,0,.6f,.24f,.8f)==Kind.HELICONIA,"Damp gully");
+        check(IslandFlora.species(false,1.4f,.7f,0,0,.22f,.1f)==Kind.RAILROAD_VINE,"Dune runner");
+        check(IslandFlora.species(false,65,0,.75f,0,.8f,.7f)==Kind.PALMETTO,"Pineyard fans");
         Island map=new Island();
         var rocks=new Outcrops(map);
         var verts=FloatBuffer.allocate(200000);
         var indices=IntBuffer.allocate(100000);
         for (int i=0;i<rocks.batches();i++) if (rocks.geometry(i,verts,indices)) map.ground.index(verts,indices);
         var count=new EnumMap<Kind,Integer>(Kind.class);
+        var samples=new EnumMap<Kind,IslandFlora.Plant>(Kind.class);
         try (var forest=new IslandFlora(map,null)) {
             for (int i=0;i<forest.plots.length;i++) {
                 var plot=forest.plots[i];
@@ -52,8 +95,10 @@ public final class FloraChecks {
                     check(!Float.isFinite(map.water(p.x(),p.z())),"Under water");
                     check(!IslandFlora.reserved(plot,p.x(),p.z()),"Inside route");
                     check(Math.abs(map.ground.height(p.x(),p.z())-p.y())<.031f,"On rock");
+                    check(Math.abs(p.phase())<=(p.kind().tree()?.725f:.38f),"Gust delay outside canopy range");
                     if (p.kind().tree()) check(map.trunkAt(p.x(),p.y(),p.z(),0),"Missing trunk");
                     count.merge(p.kind(),1,Integer::sum);
+                    samples.putIfAbsent(p.kind(),p);
                 }
                 plot.herbs=null;
             }
@@ -64,5 +109,6 @@ public final class FloraChecks {
         }
         check(count.size()==Kind.values().length,"Missing species");
         System.out.println("PARADISO "+map.mapVersion+" PASS "+count);
+        wind(map,samples);
     }
 }

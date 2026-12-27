@@ -128,6 +128,42 @@ def districts(rows, county, route):
     return {key: [resolved[p] for p in ring] for key, ring in rings.items()}
 
 
+def bends(line, profile, crossings):
+    """Keep survey stations and deck approaches fixed. Interpolate in chainage."""
+    points = np.asarray(line.coords)
+    distances = np.r_[0., np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
+    decks = [line.project(c) for c in crossings]
+    out, levels, controls = [], [], []
+    for i, (a, b) in enumerate(zip(points, points[1:])):
+        controls.append(len(out))
+        length = distances[i+1]-distances[i]
+        normal = np.array([a[1]-b[1], b[0]-a[0]]) / length
+        # Let the current carry on round a corner instead of folding the
+        # banks like a sheet of paper. Keep the mouth aimed at the shore.
+        def tangent(j):
+            if j == 0 or j == len(points)-1:
+                return 0.
+            chord = points[j+1]-points[j-1]
+            return np.clip(chord @ normal / np.linalg.norm(chord), -.43, .43)
+        for t in np.arange(n := max(2, round(length/7))) / n:
+            d = length*t
+            fade = min([1.] + [np.clip((abs(distances[i]+d-x)-11)/65, 0, 1) for x in decks])
+            phase = i*2.37 + line.length*.019
+            drift = min(14., length*.04, length**2*.00018)*np.sin(t*np.pi)**2 * (
+                np.sin(2*np.pi*t+phase) + .16*np.sin(5*np.pi*t-phase))
+            turn = d*(1-t)**2*tangent(i) - (length-d)*t*t*tangent(i+1)
+            offset = (drift + turn)*fade**2*(3-2*fade)
+            out.append((a+t*(b-a)+normal*offset).tolist())
+            levels.append([(1-t)*u+t*v for u,v in zip(profile[i],profile[i+1])])
+    controls.append(len(out))
+    out.append(points[-1].tolist())
+    levels.append(profile[-1])
+    curve = LineString(out)
+    require(curve.is_simple and np.array_equal(np.array(out)[controls],points), "river controls")
+    require(all(abs(curve.distance(c)-line.distance(c))<1e-6 for c in crossings), f"crossing moved {[(line.distance(c),curve.distance(c)) for c in crossings]}")
+    return curve, levels, controls
+
+
 def build():
     source = json.loads((SOURCE / "metric.json").read_text(encoding="utf8"))
     gdd = (ROOT / "GDD.md").read_text(encoding="utf8")
@@ -222,6 +258,12 @@ def build():
         curve = record("canal" if canal else "river", name, name, coords, width=float(width),
                        profile=profile, provisional=canal)
         if not canal:
+            decks = [Point(float(row[3]),float(row[4])) for row in
+                     ([s.strip() for s in line.strip("|").split("|")]
+                      for line in gdd.splitlines() if re.match(r"^\| BR-\d{2} \|",line)) if row[2]==name]
+            shaped, grades, controls = bends(curve,profile,decks)
+            features[-1]["geometry"] = shaped.__geo_interface__
+            features[-1]["properties"].update(profile=grades,controls=controls)
             start, end = Point(curve.coords[0]), Point(curve.coords[-1])
             if profile[0][0] == 65:
                 require(lake.exterior.distance(start) < .00001, name + " outlet")
@@ -229,6 +271,10 @@ def build():
             require(target.exterior.distance(end) < .00001, name + " mouth")
         waterways[name] = {"stations": len(coords), "length_m": round(curve.length, 4), "width_m": int(width),
                            "surface_m": [p[0] for p in profile], "provisional": canal}
+        if not canal:
+            waterways[name].update(interpolated_length_m=round(shaped.length,4),
+                                   interpolated_stations=len(grades),
+                                   crossing_offsets_m=[round(shaped.distance(c),6) for c in decks])
     require(len(waterways) == 6 and len(features) == 32, "incomplete register")
     GAME.mkdir(parents=True, exist_ok=True)
     QA.mkdir(parents=True, exist_ok=True)

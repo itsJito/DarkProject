@@ -153,7 +153,12 @@
         153.43,
         65.0
       ],
-      "provisional": false
+      "provisional": false,
+      "interpolated_length_m": 786.2435,
+      "interpolated_stations": 112,
+      "crossing_offsets_m": [
+        9.4e-05
+      ]
     },
     "Cascade River": {
       "stations": 4,
@@ -165,7 +170,13 @@
         138.06,
         65.0
       ],
-      "provisional": false
+      "provisional": false,
+      "interpolated_length_m": 858.8091,
+      "interpolated_stations": 121,
+      "crossing_offsets_m": [
+        0.0,
+        0.000246
+      ]
     },
     "Emerald River": {
       "stations": 7,
@@ -180,7 +191,13 @@
         4.98,
         0.0
       ],
-      "provisional": false
+      "provisional": false,
+      "interpolated_length_m": 1431.5419,
+      "interpolated_stations": 202,
+      "crossing_offsets_m": [
+        0.0,
+        9.1e-05
+      ]
     },
     "Lutetia River": {
       "stations": 4,
@@ -192,7 +209,12 @@
         24.15,
         0.0
       ],
-      "provisional": false
+      "provisional": false,
+      "interpolated_length_m": 854.31,
+      "interpolated_stations": 122,
+      "crossing_offsets_m": [
+        0.000104
+      ]
     },
     "Avista Creek": {
       "stations": 5,
@@ -205,7 +227,13 @@
         34.18,
         0.0
       ],
-      "provisional": false
+      "provisional": false,
+      "interpolated_length_m": 1306.5352,
+      "interpolated_stations": 186,
+      "crossing_offsets_m": [
+        0.000381,
+        0.29361
+      ]
     },
     "Palm Canal": {
       "stations": 4,

@@ -145,15 +145,15 @@ def capture(args,folder):
                    SOURCES/"rpg/Main.java",SOURCES/"rpg/world/WorldMap.java"]
             if args.check:
                 files.extend(Path(__file__).with_name(name+".java") for name in
-                             ("IslandChecks","Traverse","Check","FloraChecks","WeatherChecks"))
+                             ("IslandChecks","Traverse","Check","FloraChecks","WeatherChecks","ShotChecks"))
             compiler=Path(java).with_name("javac.exe" if os.name=="nt" else "javac")
             with compile_lock():
                 subprocess.run([str(compiler),"-J-XX:ActiveProcessorCount=3","-encoding","UTF-8","-d",str(overlay),
                                 "-classpath",cp,*[str(f) for f in files]],cwd=GAME,check=True)
         cp=os.pathsep.join([str(overlay),str(GAME/"src/main/resources"),cp])
         if args.check:
-            for suite in ("Check","FloraChecks","WeatherChecks"):
-                subprocess.run([java,"-Xmx640m","-XX:ActiveProcessorCount=2","-cp",cp,"dark.paradiso."+suite],cwd=GAME,check=True)
+            for suite in ("astratto.exstress.ShotChecks","dark.paradiso.Check","dark.paradiso.FloraChecks","dark.paradiso.WeatherChecks"):
+                subprocess.run([java,"-Xmx640m","-XX:ActiveProcessorCount=2","-cp",cp,suite],cwd=GAME,check=True)
             return
     dest=ROOT/"PARADISO/Renders"/args.name
     if dest.exists() and any(dest.glob("*.png")):

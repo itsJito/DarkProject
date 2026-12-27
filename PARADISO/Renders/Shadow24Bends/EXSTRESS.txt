@@ -1,0 +1,80 @@
+0 overhead: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  9.5000000 h  E 50.0  N 0.0  H 3820.0
+   capture 5.00/5 over 4 pictures | best 5.00/5 at 0.000s | worst 5.00/5 at 0.000s (luma P90-P10 48, clipped 0.0%)
+   nothing obviously broken. Watch it anyway.
+1 atlas: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  9.5000000 h  E 50.0  N 0.0  H 3820.0
+   capture 5.00/5 over 4 pictures | best 5.00/5 at 0.000s | worst 5.00/5 at 0.000s (luma P90-P10 100, clipped 0.0%)
+   nothing obviously broken. Watch it anyway.
+2 south: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  9.3999996 h  E 20.0  N -3200.0  H 1330.0
+   capture 5.00/5 over 4 pictures | best 5.00/5 at 0.000s | worst 5.00/5 at 0.000s (luma P90-P10 46, clipped 0.0%)
+   nothing obviously broken. Watch it anyway.
+3 east: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  8.2500000 h  E 3240.0  N -105.0  H 1420.0
+   capture 5.00/5 over 4 pictures | best 5.00/5 at 0.000s | worst 5.00/5 at 0.000s (luma P90-P10 67, clipped 0.0%)
+   nothing obviously broken. Watch it anyway.
+4 north: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  16.3999996 h  E -85.0  N 3200.0  H 1340.0
+   capture 5.00/5 over 4 pictures | best 5.00/5 at 0.000s | worst 5.00/5 at 0.000s (luma P90-P10 69, clipped 0.0%)
+   nothing obviously broken. Watch it anyway.
+5 west: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  16.5000000 h  E -3280.0  N -200.0  H 1290.0
+   capture 5.00/5 over 4 pictures | best 5.00/5 at 0.000s | worst 5.00/5 at 0.000s (luma P90-P10 55, clipped 0.0%)
+   nothing obviously broken. Watch it anyway.
+6 summit: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  8.3999996 h  E -102.5  N 502.5  H 481.6
+   capture 5.00/5 over 4 pictures | best 5.00/5 at 0.000s | worst 5.00/5 at 0.000s (luma P90-P10 76, clipped 0.0%)
+   nothing obviously broken. Watch it anyway.
+7 great-lake: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  9.1000004 h  E 60.0  N -804.0  H 67.5
+   capture 5.00/5 over 4 pictures | best 5.00/5 at 0.000s | worst 5.00/5 at 0.000s (luma P90-P10 56, clipped 0.0%)
+   nothing obviously broken. Watch it anyway.
+8 emerald: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  16.6000004 h  E 808.0  N -460.0  H 58.5
+   capture 5.00/5 over 4 pictures | best 5.00/5 at 0.000s | worst 5.00/5 at 0.000s (luma P90-P10 127, clipped 0.0%)
+   nothing obviously broken. Watch it anyway.
+9 strand: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  9.6999998 h  E -128.0  N -1656.0  H 2.6
+   capture 5.00/5 over 4 pictures | best 5.00/5 at 0.000s | worst 5.00/5 at 0.000s (luma P90-P10 105, clipped 0.0%)
+   nothing obviously broken. Watch it anyway.
+10 avista: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  16.6000004 h  E -1360.0  N 470.0  H 148.0
+   capture 5.00/5 over 4 pictures | best 5.00/5 at 0.000s | worst 5.00/5 at 0.000s (luma P90-P10 70, clipped 0.0%)
+   nothing obviously broken. Watch it anyway.
+11 cascade: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  9.1000004 h  E 300.0  N 0.0  H 104.1
+   capture 5.00/5 over 4 pictures | best 5.00/5 at 0.000s | worst 5.00/5 at 0.000s (luma P90-P10 100, clipped 0.0%)
+   nothing obviously broken. Watch it anyway.
+12 canal: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  16.2000008 h  E 0.0  N -1353.0  H 12.3
+   capture 5.00/5 over 4 pictures | best 5.00/5 at 0.000s | worst 5.00/5 at 0.000s (luma P90-P10 72, clipped 0.0%)
+   nothing obviously broken. Watch it anyway.
+13 coral-mile: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  16.3999996 h  E -350.0  N -1639.1  H 4.3
+   capture 5.00/5 over 4 pictures | best 5.00/5 at 0.000s | worst 5.00/5 at 0.000s (luma P90-P10 75, clipped 0.0%)
+   nothing obviously broken. Watch it anyway.
+14 cam-summit: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  9.1999998 h  E -187.5  N 75.2  H 536.9
+   capture 5.00/5 over 4 pictures | best 5.00/5 at 0.000s | worst 5.00/5 at 0.000s (luma P90-P10 80, clipped 0.0%)
+   framing 5.00/5 on average (3.50/5 and up is good)
+   nothing obviously broken. Watch it anyway.
+15 cam-lake: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  9.1999998 h  E -637.3  N -448.0  H 67.6
+   capture 4.93/5 over 4 pictures | best 4.93/5 at 0.000s | worst 4.93/5 at 0.000s (luma P90-P10 121, clipped 0.0%)
+   framing 4.93/5 on average (3.50/5 and up is good)
+   nothing obviously broken. Watch it anyway.
+16 cam-canal: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  16.2000008 h  E -60.0  N -1354.6  H 11.8
+   capture 5.00/5 over 4 pictures | best 5.00/5 at 0.000s | worst 5.00/5 at 0.000s (luma P90-P10 114, clipped 0.0%)
+   framing 5.00/5 on average (3.50/5 and up is good)
+   nothing obviously broken. Watch it anyway.
+17 emerald-bends: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  10.5000000 h  E 1000.0  N -550.0  H 390.0
+   capture 5.00/5 over 4 pictures | best 5.00/5 at 0.000s | worst 5.00/5 at 0.000s (luma P90-P10 55, clipped 0.0%)
+   nothing obviously broken. Watch it anyway.
+18 cam-emerald: 0.2 s, 4 pictures
+   mark    0.0  Clear  day 0  10.5000000 h  E 1179.9  N -575.6  H 46.3
+   capture 4.91/5 over 4 pictures | best 4.91/5 at 0.000s | worst 4.91/5 at 0.000s (luma P90-P10 73, clipped 0.0%)
+   framing 4.91/5 on average (3.50/5 and up is good)
+   nothing obviously broken. Watch it anyway.

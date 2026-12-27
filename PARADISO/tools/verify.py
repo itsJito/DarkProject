@@ -89,6 +89,7 @@ def verify():
         channels=profile is not None
         r=water.get("width",0)*.5
         parts=[]
+        controls=water.get("controls",range(len(water["points"])))
         for i,(a,b) in enumerate(zip(water["points"],water["points"][1:])):
             vec=b-a
             length=np.linalg.norm(vec)
@@ -102,7 +103,8 @@ def verify():
                     rim=sample(*(q+side*r*right).T)-w
                     bank=sample(*(q+side*(r+.75)*right).T)-w
                     interior=sample(*(q+side*(r-.75)*right).T)-w
-                    ok=(t*length>r+1)&((1-t)*length>r+1)
+                    # A sample added to round a bend is not a new river mouth.
+                    ok=(t*length>(r+1 if i in controls else 0))&((1-t)*length>(r+1 if i+1 in controls else 0))
                     parts.append(np.stack([depth,rim,bank,interior,ok,*q.T],axis=-1))
             else:
                 level=water.get("surface",0.)

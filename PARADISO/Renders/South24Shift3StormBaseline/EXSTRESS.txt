@@ -1,0 +1,9 @@
+﻿0 windward: 0.6 s, 13 pictures
+   mark    0.0  Storm  day 0  17.5607796 h  E 1250.0  N 970.0  H 482.0; Strike 191  E 350.6  N 244.1  H 179.5  17.5608482 h
+   capture 1.11/5 over 13 pictures | best 1.88/5 at 0.000s | worst 0.75/5 at 0.350s (luma P90-P10 6, clipped 0.0%)
+   LOOK    0.0  BLANK: 13 frames
+1 cam-strike: 0.6 s, 13 pictures
+   mark    0.0  Storm  day 0  17.5607796 h  E 576.5  N -94.0  H 357.4; Strike 191  E 350.6  N 244.1  H 179.5  17.5608482 h
+   capture 2.40/5 over 13 pictures | best 4.50/5 at 0.000s | worst 1.38/5 at 0.250s (luma P90-P10 11, clipped 0.0%)
+   framing 5.00/5 on average (3.50/5 and up is good)
+   LOOK    0.5  LOW DETAIL: inspect silhouette and exposure (3 samples)

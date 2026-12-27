@@ -55,6 +55,11 @@ vec4 air(vec3 dir,float limit,float jitter,float forward) {
             if (regionalSky()) {
                 rain*=.29+1.85*smoothstep(.36,.69,cell.r+.32*(cell.b-.5));
                 mist*=1.-.43*local.g;
+                // Up on the ridge we were looking through the same water twice.
+                // Let the cloud march take over from the falling rain at its base.
+                float inDeck=terrain.b*smoothstep(.48,.90,p.y/uClimatePeak);
+                rain*=1.-.81*inDeck;
+                mist*=1.-.66*inDeck;
             }
         }
         float k=haze+mist+rain;
@@ -64,6 +69,9 @@ vec4 air(vec3 dir,float limit,float jitter,float forward) {
             light*=mix(vec3(1.),vec3(.46,.65,.88),local.g*(1.-.6*shaft));
             light*=mix(vec3(1.),vec3(.48,.65,.83),terrain.b*(1.-shaft));
             light+=uSunCol*(.035+.22*forward)*shaft*(1.-terrain.b)*uDay;
+            // Leave a little reflected skylight in the curtains after the
+            // return stroke. Otherwise the far slope goes black with the bolt.
+            light+=mix(uSkyZenith,uSkyHorizon,.28)*terrain.b*(.20+.50*forward);
             light+=uLightning*vec3(.15,.19,.32)*terrain.b;
         }
         scatter(result,light,k*ds);
@@ -117,12 +125,30 @@ vec4 clouds(vec3 dir,vec2 span,float jitter,float forward) {
             light*=mix(vec3(1.),vec3(.43,.61,.89),wet*(1.-shade));
             light*=mix(vec3(1.),vec3(.32,.48,.74),terrain.b*(1.-sun)*(1.-overhead));
             light+=uSunCol*rim*strength*(1.-wet);
+            // The last light over Biscayne Bay catches the edge of the rain
+            // while the belly of the cloud still picks up blue from the water.
+            float broken=1.-density*.72;
+            float twilight=smoothstep(-.10,.05,uSunDir.y)*(1.-smoothstep(.13,.42,uSunDir.y));
+            vec3 bounce=mix(uSkyZenith,vec3(.25,.44,.72)*uDay,.67);
+            light+=bounce*terrain.b*(.12+.33*broken+.17*overhead);
+            light+=uCloudLit*twilight*broken*(.13+.66*forward)*(.18+.82*sun);
         }
         light+=uSunCol*(.038+.23*forward)*sun*strength*(1.-.58*density);
-        light+=vec3(.68,.81,1.)*uLightning*(.25+terrain.b*1.42);
+        float flash=.25+terrain.b*1.42;
+        if (regionalSky()) flash*=.36+.54*overhead+.28*(1.-density);
+        light+=vec3(.68,.81,1.)*uLightning*flash;
         // Preserve atmospheric depth over a long path and taper gently at the horizon.
         light=mix(light,uSkyHorizon,.68*smoothstep(600.,8750.,t));
         float extinction=density*(.011+.005*wet)*(1.-smoothstep(6100.,9600.,t));
+        if (regionalSky()) {
+            // Let the ragged scud under the main deck break up in the wind.
+            // The upper core should still swallow the far side of the island.
+            // A shelf hangs much lower where moist air runs up the hills.
+            // Over the flats leave room to see the separate curtains below it.
+            float ceiling=1.10-.32*terrain.g;
+            float scud=terrain.b*(1.-smoothstep(ceiling,ceiling+.28,p.y/uClimatePeak));
+            extinction*=mix(1.,(.044+.18*terrain.g)*(.32+.68*density),scud);
+        }
         scatter(result,light,extinction*stepLength);
         if (result.a<.015) break;
     }

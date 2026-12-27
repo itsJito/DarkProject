@@ -1,3 +1,30 @@
+# Alpha 0.0.2.4 · Round the Bend
+
+Astratto South · Shadow, Aaron Rogers, Leslie Mills and Andrew Horton
+
+## New Features
+### Gameplay
+- Added a river camera that now looks along Emerald River
+
+## Changes
+### Gameplay
+- Changed the island’s five natural waterways so they now curve between surveyed points
+- Changed coastal planting so trailing vines and sea oats now move differently in the breeze
+- Changed storm lighting so the ridges now stay visible longer after a flash
+
+### Items
+- Changed shirts, denim and shoes so seams and panels now catch the light as you move
+
+## Technical Changes
+### Gameplay
+- Changed film reviews so they now rate framing and the recorded picture on a five-point scale
+
+## Fixed Bugs
+### Items
+- Changed seated skirts to follow the thighs more closely
+
+---
+
 # Alpha 0.0.2.4 · Branch Office
 
 Astratto South · Shadow, Aaron Rogers, Leslie Mills and Andrew Horton

@@ -29,6 +29,7 @@ final class IslandPlants {
             case HELICONIA -> m.heliconia();
             case BEACH_SUNFLOWER -> m.sunflowers();
             case TI -> m.ti();
+            case RAILROAD_VINE -> m.vine();
             case SEA_OATS, BUNCHGRASS -> m.tuft(k==Kind.SEA_OATS);
         }
         return Arrays.copyOf(m.vertices,m.used);
@@ -119,7 +120,7 @@ final class IslandPlants {
             // leaflets near the player, keeping the same arch in the middle distance.
             // From the far bank of Cascade, a single flat diamond looked
             // like a road sign. Even the last fern keeps two bends.
-            int pairs=level==1?(fern?3:5):fern?10:16;
+            int pairs=level==1?(fern?4:7):fern?15:29;
             P rib=top;
             for (int j=1;j<=pairs;j++) {
                 float t=j/(float)pairs;
@@ -127,12 +128,18 @@ final class IslandPlants {
                 P next=top.offset(angle,length*t,0,lift,scale*.49f*t);
                 float width=scale*(.012f+.122f*(float)Math.sin(t*3.02));
                 for (int side=-1;side<=1;side+=2) {
-                    float shred=level==0 ? .91f+.17f*(float)Math.cos(j*2.8+side*i) : 1;
-                    P a=rib.offset(angle,width*.93f,width*side*shred,width*(side*twist-.54f),.19f);
-                    P b=next.offset(angle,width*.53f,width*side*shred*.92f,width*(side*twist-.71f),.24f);
+                    // The split starts partway out. Keep a band of green by the
+                    // midrib, even on the old fronds down below the coconuts.
+                    float shred=.91f+.16f*(float)Math.cos(j*2.8+side*i);
+                    float hang=side*twist-.54f;
                     float tone=(side<0?.69f:.8f)+t*.20f;
+                    float reach=width*(.66f+.64f*t);
+                    P a=rib.offset(angle,reach*.41f,width*side*.57f,width*hang*.39f,.09f);
+                    P b=next.offset(angle,reach*.38f,width*side*.57f,width*hang*.4f,.1f);
+                    P tip=next.offset(angle,reach*shred,width*side*shred,width*(hang-.18f)*shred,.32f);
                     face(rib,next,a,rgb,tone,true);
                     face(next,b,a,rgb,tone+.07f,true);
+                    face(a,b,tip,rgb,tone+.1f,true);
                 }
                 rib=next;
             }
@@ -150,16 +157,18 @@ final class IslandPlants {
             float w=.033f*scale;
             face(top,hub.offset(a,0,-w,0,0),hub.offset(a,0,w,0,0),0x647439,1,true);
             face(top,hub.offset(a,0,0,-w,0),hub.offset(a,0,0,w,0),0x647439,1,true);
-            int folds=level==0?11:4;
+            int folds=level==0?15:6;
             for (int j=0;j<folds;j++) {
                 float s=2f*j/folds-1,t=s+2f/folds;
-                P l=hub.offset(a,scale*(.21f-.15f*s*s),s*.39f*scale,scale*(lift*.46f-.23f*s*s),scale*.36f);
-                P r=hub.offset(a,scale*(.21f-.15f*t*t),t*.39f*scale,scale*(lift*.46f-.23f*t*t),scale*.36f);
+                float pleat=j%2==0?.032f:-.032f;
+                P l=hub.offset(a,scale*(.21f-.15f*s*s+pleat),s*.39f*scale,scale*(lift*.46f-.23f*s*s-pleat),scale*.36f);
+                P r=hub.offset(a,scale*(.21f-.15f*t*t-pleat),t*.39f*scale,scale*(lift*.46f-.23f*t*t+pleat),scale*.36f);
                 float u=(s+t)*.5f;
-                P tip=hub.offset(a,scale*(.32f-.23f*u*u),u*.5f*scale,scale*(lift*.61f-.37f*u*u),scale*.71f);
+                float curl=.055f*(float)Math.sin(j*4.2+i);
+                P tip=hub.offset(a,scale*(.35f-.23f*u*u+curl),u*.5f*scale,scale*(lift*.61f-.37f*u*u+curl),scale*.71f);
                 int rgb=silver ? (i%3==0?0xAFCABD:0x659E89) : i%3==0?0x719248:0x47845C;
                 face(hub,l,r,rgb,j%2==0?.72f:.94f,true);
-                if (level==0) face(l,tip,r,rgb,1,true);
+                face(l,tip,r,rgb,1,true);
             }
         }
     }
@@ -200,7 +209,10 @@ final class IslandPlants {
             stem(new P(0,-.18f,0,0),top,.11f,.085f,4,0x704332);
         } else top=trunk(k,.08f);
         int rgb=grape?0x5C813D:pine?0x436339:0x376634;
-        if (level==2) { crown(top,pine?2.6f:4.7f,pine?3.1f:2.8f,rgb,5); return; }
+        if (level==2) {
+            crown(top,pine?2.25f:4.45f,pine?2.6f:2.25f,rgb,6);
+            return;
+        }
         int n=level==0?10:grape?4:6;
         for (int i=0;i<n;i++) {
             float a=i*GOLDEN,p=i/(float)n;
@@ -217,28 +229,49 @@ final class IslandPlants {
             stem(fork,limb,radius,radius*.38f,level==0?5:3,0x594334);
             int color=i%3==0 ? (grape?0x84903E:pine?0x557735:0x57823D) : rgb;
             float width=span*(level==1?.77f:.62f);
-            crown(limb,width,width*(pine?.82f:.63f),color,level==1?4:7);
-            if (grape && level==0) {
-                // Sea grape leaves are almost round. The rusty ones shouldn't
-                // read as a second, autumn-coloured shrub at a distance.
-                for (int j=0;j<14;j++) {
+            if (grape) {
+                crown(limb,width*.8f,width*.5f,color,level==1?4:6);
+                int leaves=level==0?16:4;
+                for (int j=0;j<leaves;j++) {
                     float angle=a+j*GOLDEN;
-                    P base=limb.offset(angle,width*.7f,0,width*.19f*(j%4-1),.12f);
-                    leaf(base,angle,.4f,.18f,.17f,j==2?0xA95532:j%3==0?0x52774B:0x749744);
+                    P base=limb.offset(angle,width*.54f,0,width*.17f*(j%4-1),.07f);
+                    int green=j==2 && level==0?0xA95532:j%3==0?0x52774B:0x749744;
+                    if (level==0) leaf(base,angle,.45f,.22f,.19f-.09f*(j%3),green);
+                    else spray(base,angle,.54f,.25f,.14f,green);
                 }
-            } else if (level==0) for (int j=0;j<7;j++) {
-                float angle=a+j*GOLDEN;
-                P edge=limb.offset(angle,width*.69f,0,.22f*width*(j%3-1),.12f);
-                crown(edge,width*.47f,width*.37f,color,5);
-                for (int q=0;q<5;q++) {
-                    float dir=angle+GOLDEN*q;
-                    P start=edge.offset(dir,width*.28f,0,width*.17f*(q%3-1),.15f);
-                    P end=start.offset(dir,width*.49f,0,-width*.26f,.46f);
-                    P side=start.offset(dir,width*.27f,width*.23f,-width*.11f,.34f);
-                    face(start,end,side,color,.9f,true);
+            } else {
+                // Keep some daylight between the boughs. The old koa and pine
+                // shared the same solid green lumps, right down to their edges.
+                crown(limb,width*.79f,width*(pine?.57f:.35f),color,level==0?6:4);
+                int clusters=level==0?8:5;
+                for (int j=0;j<clusters;j++) {
+                    float angle=a+j*GOLDEN;
+                    float lift=width*.15f*(j%3-1);
+                    // The small satellite crowns drop out across the river.
+                    // Tuck their remaining leaves back into the main canopy.
+                    P edge=level==0 ? limb.offset(angle,width*.67f,0,lift,.13f)
+                            : limb.offset(angle,width*.35f,0,lift*.47f,.05f);
+                    if (level==0) crown(edge,width*.4f,width*(pine?.35f:.22f),color,5);
+                    int tips=level==0?9:2;
+                    for (int q=0;q<tips;q++) {
+                        float dir=angle+GOLDEN*q;
+                        float rise=width*(pine?.2f+.14f*(q%3):.1f-.12f*(q%4));
+                        float reach=width*(level==0?.57f:.84f);
+                        float w=pine?(level==0?.095f:.24f):(level==0?.17f:.29f);
+                        spray(edge,dir,reach,width*w,rise,color);
+                    }
                 }
             }
         }
+    }
+
+    private void spray(P base,float a,float span,float width,float rise,int rgb) {
+        float flex=Math.min(.42f,span*.5f);
+        P l=base.offset(a,span*.54f,-width,rise*.64f+.07f,flex*.5f);
+        P r=base.offset(a,span*.6f,width,rise*.64f,flex*.55f);
+        P tip=base.offset(a,span,0,rise,flex);
+        face(base,l,r,rgb,.82f,true);
+        face(l,r,tip,rgb,1,true);
     }
 
     private void leaf(P base,float a,float length,float w,float rise,int rgb) {
@@ -256,18 +289,23 @@ final class IslandPlants {
 
     private void heliconia() {
         for (int i=0;i<(level==0?9:5);i++) {
-            float a=i*GOLDEN,h=1.35f-i*.095f;
+            float a=i*GOLDEN,h=1.14f-i*.074f;
             P stem=ROOT.offset(a,.25f,0,h,.47f*h);
             face(ROOT.offset(a,0,-.04f,0,0),ROOT.offset(a,0,.04f,0,0),stem,0x68873A,1,true);
             leaf(stem,a,.62f+i*.043f,.18f,.86f-i*.16f,i%3==0?0x689E37:0x39824D);
         }
-        P spike=new P(0,1.67f,0,.85f);
+        P spike=new P(0,2.01f,0,.97f);
         stem(ROOT,spike,.031f,.018f,3,0x719239);
         for (int i=0;i<6;i++) {
             float a=i*TAU*.5f;
             P bud=spike.offset(a,0,0,-i*.087f,-i*.042f);
-            face(bud,bud.offset(a,.05f,0,.12f,.04f),bud.offset(a,.18f,0,.18f,.13f),
-                    i<2?0xFFAF26:0xF3441D,1,true);
+            P tip=bud.offset(a,.19f+.016f*i,0,.18f,.13f);
+            int color=i<2?0xFFAF26:0xF3441D;
+            for (int side=-1;side<=1;side+=2) {
+                P rim=bud.offset(a,.088f,.052f*side,.043f,.06f);
+                face(bud,rim,tip,color,.92f,true);
+                if (level==0) face(bud.offset(a,0,0,.094f,.045f),rim,tip,0xFF8925,1,true);
+            }
         }
     }
 
@@ -291,36 +329,85 @@ final class IslandPlants {
     }
 
     private void ti() {
-        int count=level==0?16:7;
+        int count=level==0?17:10;
+        P top=new P(0,.66f,0,.28f);
+        stem(ROOT,top,.048f,.027f,level==0?5:3,0x674332);
         for (int i=0;i<count;i++) {
             float a=i*GOLDEN,p=i/(float)count;
-            float span=.15f+.61f*p,h=1.58f-.89f*p;
-            P tip=ROOT.offset(a,span,0,h-.19f*p,.88f);
-            P l=ROOT.offset(a,span*.46f,-.12f,h*.76f,.5f),r=ROOT.offset(a,span*.46f,.12f,h*.76f,.5f);
-            int rgb=i<3?0xAD3941:i<6?0x822D41:0x3A7137;
-            P rib=ROOT.offset(a,span*.46f,0,h*.86f,.53f);
-            face(ROOT,l,rib,rgb,.69f,true); face(ROOT,r,rib,rgb,.82f,true);
-            face(l,tip,rib,rgb,.81f,true); face(r,tip,rib,rgb,1,true);
+            float span=.22f+.68f*p,h=1.05f-1.36f*p;
+            P root=top.offset(a,0,0,-.31f*p,-.13f*p);
+            int rgb=p<.21f?0xBC4051:p<.45f?0x892F49:i%3==0?0x56833B:0x327449;
+            int bends=level==0?5:3;
+            P l=root,r=root;
+            for (int j=1;j<=bends;j++) {
+                float t=j/(float)bends;
+                float w=j==bends?0:(level==0?.14f:.17f)*(float)Math.sin(t*Math.PI);
+                float lift=h*t+(.69f+.86f*p)*t*(1-t);
+                P next=root.offset(a,span*t,0,lift,.57f*t);
+                P u=next.offset(a,0,-w,w*.33f,0),v=next.offset(a,0,w,-w*.25f,0);
+                face(l,u,r,rgb,.8f+.2f*t,true);
+                face(r,u,v,rgb,.74f+.2f*t,true);
+                l=u; r=v;
+            }
+        }
+    }
+
+    private void vine() {
+        int count=level==0?6:4;
+        for (int i=0;i<count;i++) {
+            float a=i*GOLDEN;
+            P prev=ROOT;
+            int nodes=level==0?5:3;
+            for (int j=1;j<=nodes;j++) {
+                float t=j/(float)nodes;
+                float side=j%2==0?1:-1;
+                P node=ROOT.offset(a,t*(.77f+.07f*i),.045f*side,.052f+.027f*t,.04f*t);
+                face(prev,node.offset(a,0,-.019f,0,0),node.offset(a,0,.019f,0,0),0x747234,1,true);
+                int rgb=j%2==0?0x488643:0x729C37;
+                if (level==0) leaf(node,a+side,.24f,.108f,.04f,rgb);
+                else spray(node,a+side,.34f,.14f,.07f,rgb);
+                if (i%2==0 && j==nodes-1) {
+                    int petals=level==0?8:5;
+                    for (int k=0;k<petals;k++) {
+                        float b=k*TAU/petals,c=(k+1)*TAU/petals;
+                        P l=node.offset(b,.091f,0,.108f,.16f);
+                        P r=node.offset(c,.091f,0,.108f,.16f);
+                        face(node,l,r,0xE758B6,k%2==0?.88f:1,true);
+                    }
+                }
+                prev=node;
+            }
         }
     }
 
     private void tuft(boolean oats) {
-        int n=level==0?17:7;
+        // On the dunes at Key Biscayne you can see the seed heads nodding
+        // above the blades. Give the grass a low arch and let the stalks stand up.
+        int n=level==0?24:8;
         for (int i=0;i<n;i++) {
             float a=i*GOLDEN,p=i/(float)n;
-            float h=(oats?1.23f:.73f)*(1-.77f*p);
-            float span=.06f+p*.62f;
-            float w=level==0?.036f:.071f;
-            P root=ROOT.offset(a,span*.16f,0,-.08f,0);
-            P tip=ROOT.offset(a,span,0,h,h*1.24f);
-            int rgb=oats?0xB8A054:i%3==0?0xA69347:0x859449;
-            face(root.offset(a,0,-w,0,0),root.offset(a,0,w,0,0),tip,rgb,1,true);
-            if (oats && i<4 && level==0) {
-                for (int j=0;j<5;j++) {
-                    P grain=tip.offset(a,0,j%2==0?.018f:-.018f,j*.036f,.02f*j);
-                    crown(grain,.025f,.065f,0xD6A961,3);
-                }
-            }
+            float h=(oats?.89f:.69f)*(1-.85f*p);
+            float span=.12f+p*.66f;
+            float w=level==0?.029f:.063f;
+            P root=ROOT.offset(a,span*.21f,0,-.08f,0);
+            P bend=ROOT.offset(a,span*.55f,0,h*.65f+.18f*p,h*.48f);
+            P tip=ROOT.offset(a,span,0,h,h*.91f+.24f*p);
+            int rgb=oats?(i%3==0?0xACA34E:0x949A4F):i%3==0?0xA69347:0x859449;
+            P l=bend.offset(a,0,-w,0,0),r=bend.offset(a,0,w,0,0);
+            face(root,l,r,rgb,.87f,true);
+            face(l,r,tip,rgb,1,true);
+        }
+        if (oats) for (int i=0;i<(level==0?7:3);i++) {
+            float a=i*GOLDEN,h=1.34f-i*.088f;
+            P tip=ROOT.offset(a,.11f+.063f*i,0,h,h*1.1f);
+            float w=level==0?.013f:.027f;
+            // The old single triangle disappeared edge-on at Strand, leaving
+            // little tufts of grain floating above the beach.
+            stem(ROOT,tip,w*1.26f,w,3,0xB8A054);
+            if (level==0) for (int j=0;j<6;j++) {
+                P grain=tip.offset(a,.013f*j,j%2==0?.018f:-.018f,j*.032f,.02f*j);
+                crown(grain,.025f,.054f,0xD6A961,3);
+            } else spray(tip,a,.11f,.052f,.19f,0xD6A961);
         }
     }
 }

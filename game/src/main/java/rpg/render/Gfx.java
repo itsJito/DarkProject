@@ -2475,7 +2475,7 @@ public final class Gfx implements AutoCloseable {
     /** The offset for a shared mattress, or zero for a single sleeper. */
     private int bedSide;
 
-    private final Mat4 root = new Mat4(), seg = new Mat4();
+    private final Mat4 root = new Mat4(), seg = new Mat4(), lap = new Mat4();
 
     /**
      * Draws a human: the figure posed by the rig at the actor (or lying in a bed), its hair and facial hair, skirt or
@@ -3309,7 +3309,19 @@ public final class Gfx implements AutoCloseable {
                     default -> .16f;
                 };
             }
-            panels(tm, hipW + flare, hipD + flare, skirt, fwd, back, c, l.kind() == Outfit.L_PLEATED, l.detail() == Outfit.D_SPLIT_FRONT, panel);
+            float[] waist=tm;
+            if (panel!=box && !ragdollCloth) {
+                // Both knees come up together when somebody sits down. Tip the whole
+                // skirt across the lap before the individual pleats follow each leg.
+                float common=Math.min(thighPitch(rig.seg[Seg.R_LEG_UP.ordinal()],tm),
+                                      thighPitch(rig.seg[Seg.L_LEG_UP.ordinal()],tm));
+                if (common>.22f) {
+                    float tilt=Math.min(1.6f,common)*Math.min(1,(common-.22f)/.55f);
+                    System.arraycopy(tm,0,lap.m,0,16);
+                    waist=lap.rotateX(tilt).m;
+                }
+            }
+            panels(waist, hipW + flare, hipD + flare, skirt, fwd, back, c, l.kind() == Outfit.L_PLEATED, l.detail() == Outfit.D_SPLIT_FRONT, panel);
             if (l.detail() == Outfit.D_LAYERED) panels(tm, hipW + flare + 0.5f, hipD + flare + 0.5f, skirt * 0.55f, fwd, back, Skin.mix(0xFF000000 | cloth, 0xFFF0EBDD, 0.35f) & 0xFFFFFF, false, false);
             if (l.detail() == Outfit.D_WRAPPED) hangBox(tm, -hipW * 0.25f, 0.2f, -hipD / 2 - 0.05f, hipW * 0.55f, skirt * 0.9f, 0.3f, 0.12f + fwd, (Skin.shade(0xFF000000 | cloth, 0.8f) & 0xFFFFFF), 1);
         }
@@ -3627,11 +3639,14 @@ public final class Gfx implements AutoCloseable {
      * hem flung out flat. Held to what cloth hanging from the hips can follow (a crouch's knees drape it, not lift it).
      */
     private static float thighAngle(float[] thigh, float[] torso) {
+        return Math.clamp(thighPitch(thigh,torso),-.75f,1f);
+    }
+
+    private static float thighPitch(float[] thigh, float[] torso) {
         float yl = (float) Math.sqrt(torso[4] * torso[4] + torso[5] * torso[5] + torso[6] * torso[6]), zl = (float) Math.sqrt(torso[8] * torso[8] + torso[9] * torso[9] + torso[10] * torso[10]);
         float up = (thigh[4] * torso[4] + thigh[5] * torso[5] + thigh[6] * torso[6]) / Math.max(1e-4f, yl);
         float back = (thigh[4] * torso[8] + thigh[5] * torso[9] + thigh[6] * torso[10]) / Math.max(1e-4f, zl);
-        float a = (float) Math.atan2(back, up);
-        return Math.max(-0.75f, Math.min(1.0f, a));
+        return (float) Math.atan2(back, up);
     }
 
     /** A box hung from a point on the torso frame: its top there, tilted about the frame's x, w x len x d pixels. */

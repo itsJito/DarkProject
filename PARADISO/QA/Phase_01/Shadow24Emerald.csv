@@ -1,0 +1,2 @@
+build,phase,pass,camera,E,N,eye_H,yaw,pitch,fovY,hour,width,height,triangles,resident_mesh_bytes,uploads,upload_bytes,prepare_ms,cpu_ms,gpu_ms
+0.0.2.4,1,Shadow24Emerald,cam-emerald,1235.6195,-666.8102,110.4188,-77.799,-51.072,52.000,10.500,1280,720,3877652,114827536,907,89318192,1761.474,4.712,545.882

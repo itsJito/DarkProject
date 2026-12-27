@@ -959,7 +959,7 @@ public final class Skin {
                     if(p==Part.TORSO && f==FRONT && i>=faceW(p,f)-5 && i<faceW(p,f)-2 && j>=6 && j<=8)
                         c=j==6 ? a : b;
                 }
-                case TIGER -> { if (Math.floorMod(j * 2 + (int) (2.4 * Math.sin(x * .9)), 7) < 2) c = a; }
+                case TIGER -> { if (s.position()!=Apparel.Position.BASE && Math.floorMod(j * 2 + (int) (2.4 * Math.sin(x * .9)), 7) < 2) c = a; }
                 case SNAKE, CROC -> c = (x + j) % 4 == 0 || Math.floorMod(x - j, 4) == 0 ? shade(was, .7f) : r < 22 ? mix(was, a, .5f) : was;
                 case LEOPARD -> c = r < 16 ? a : r < 27 ? b : was;
                 case CAMO -> { int k = Math.floorMod((x / 2) * 5 + (j / 2) * 3 + (x / 3) * (j / 3), 7); c = k < 2 ? a : k == 3 ? b : was; }
@@ -997,15 +997,46 @@ public final class Skin {
         }
     }
 
+    // Keep the whole drawing on the chest. The old single disc made a sunset,
+    // a piece of fruit and the tourist tank indistinguishable from the sidewalk.
+    private void print(Part p,int a,int b,int g,String... rows) {
+        int x=(faceW(p,FRONT)-rows[0].length())/2;
+        for(int j=0;j<rows.length;j++) for(int i=0;i<rows[j].length();i++) {
+            char ink=rows[j].charAt(i);
+            if(ink!='.') set(p,FRONT,x+i,j+4,ink=='a' ? a : ink=='b' ? b : g);
+        }
+    }
+
     /** The bit on the chest. Short words get spelled out, the rest is a picture you can make out across the street. */
     private void badge(Part p, Apparel.Style s, int cloth) {
         int a = 0xFF000000 | s.trim(), b = 0xFF000000 | s.accent(), w = faceW(p, FRONT), cx = w / 2;
-        String word = switch (s.graphic()) { case CITY -> "CITY"; case FLYY -> "FLYY"; case XYZ -> "XYZ"; case SWAGGYS -> "SWAG"; case CLOKKED -> "CLKD"; case RADIO -> "FM"; case WRESTLING -> "MAIN"; default -> ""; };
+        String word = switch (s.graphic()) { case CITY -> "CITY"; case FLYY -> "FLYY"; case XYZ -> "XYZ"; case SWAGGYS -> "SWAG"; default -> ""; };
         if (!word.isEmpty()) { letters(p, FRONT, word, 7, a); rect(p, FRONT, 2, 13, w - 2, 14, b); return; }
         switch (s.graphic()) {
-            case ORANGE, BEACH, SOUVENIR, SUN -> {
-                for (int j = -3; j <= 3; j++) for (int i = -3; i <= 3; i++) if (i * i + j * j <= 10) set(p, FRONT, cx + i, 9 + j, s.graphic() == Apparel.Graphic.ORANGE ? 0xFFF08A24 : j > 1 ? a : b);
-                rect(p, FRONT, cx - 4, 13, cx + 4, 14, a);
+            case ORANGE -> print(p,a,b,0xFF9EC873,
+                    ".......gggg..","....gg.ggg...",".....aga.....","...aaabbbaa..","..aabbbbbaba.",
+                    "..ababbababb.",".abbbabbbbbba",".abbbbbbbbbba","..abbbbbbbba.","...aabbbbba..",".....aaaaa...");
+            case BEACH, SOUVENIR -> print(p,a,b,shade(cloth,.58f),
+                    "...gg.ggg....",".gggggg..bb..","...gggg.bbbb.",".gg.g.ggbbbb.","....g...bbbb.",
+                    "...g...aabbaa","...g.........","aagggaaa..aaa","..gg....aa...","aggggaaa..aa.");
+            case SUN -> print(p,a,b,b,
+                    "......a......","..a...a...a..","...a.....a...",".....aaa.....","....aabaa....",
+                    "aa..aaaaa..aa","....aaaaa....",".....aaa.....","...a.....a...","..a...a...a..","......a......");
+            case WRESTLING -> print(p,a,b,0xFFF4E1BD,
+                    "..aa.....aa..","..bbaaaaabb..","..abbbbbba...","..abbaabbba..","..ggbaabbgg..",
+                    "...ggbbggg...","...abaabb....","..ggbaabbgg..",".gbbaaaaabbg.","gbbbgggggbbbg","aaggg...gggaa");
+            case TIGER -> print(p,a,b,0xFFF6E7CD,
+                    "aaa.......aaa","abbaaabaaabba",".abbabababba.",".babbaaabbab.",".abbbaabbbaa.",
+                    "..aggbaagga..","..baababaab..","...bggaggb...","...ggaaagg...","....agaga....",".....aaa.....");
+            case RADIO -> print(p,a,b,0xFF392D38,
+                    "..........a..","........aa...","......aa.....",".ggggggggggg.","gaaaaaaaaaaag",
+                    "gabbbagggggag","gabbbabaaabag","gabbbagggggag","gaaaaaaaaaaag",".ggggggggggg.");
+            case CRYSTAL -> print(p,a,b,shade(a,.8f),
+                    ".....b.......","..aaaabaaaa..",".abggbgbggba.","baggbgggbggab",".aabbbaabbba.",
+                    "..a.b...b.a..","...a.b.b.a...","....a.b.a....",".....aba.....","......b......");
+            case CLOKKED -> {
+                rect(p,FRONT,w-6,6,w-2,8,a);
+                rect(p,FRONT,w-5,6,w-3,7,b);
             }
             case HAZARD -> { for (int j = 7; j < 11; j++) for (int i = 2; i < w - 2; i++) set(p, FRONT, i, j, (i + j) / 2 % 2 == 0 ? 0xFF17181B : 0xFFF5D13B); }
             default -> { }

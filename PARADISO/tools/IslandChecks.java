@@ -113,7 +113,8 @@ final class IslandChecks {
                 if (!(Math.abs(map.water(x,z)-level)<.001 && map.ground.height(x,z)<level))
                     throw new AssertionError(c.name()+" axis at E,N "+x+","+-z);
                 samples++;
-                if (d<=r+1 || d>=length-r-1) continue;
+                // Leave the original survey exclusion at the control points only.
+                if (d==0 || c.controls()[i-1] && d<=r+1 || c.controls()[i] && d>=length-r-1) continue;
                 for (int side=-1;side<=1;side+=2) {
                     double ux=-dz*side/length, uz=dx*side/length;
                     float innerX=(float)(x+ux*(r-.75)), innerZ=(float)(z+uz*(r-.75));

@@ -2,6 +2,22 @@
 
 ## Alpha 0.0.2.4 · Astratto South
 
+### 26 December · South shift 3 closed at 21:54 ET · Amber
+
+- Verified packed geography and terrain. The broader test build stopped at 11 existing RouteBook compilation errors. All 49,614 bank probes passed. Visual review of the wardrobe retry and the replacement river angle carries forward.
+
+### 26 December · South shift 3 · Shadow (Mark Leonard)
+
+- Rebuilt the one-metre terrain, water geometry, survey and collision for all five natural waterways. Added intermediate bends with fixed survey coordinates and grade controls. Retained existing crossing offsets and Palm Canal’s four stations.
+- The first bank check found three wet outer probes. Reduced curvature on short reaches and sampled bends roughly every seven metres. The repeat passed 26,316 channel stations and the 17,142 m circuit through all 16 districts.
+- Extended North’s AstrattoCam with headroom, lateral clearance and footroom by shot size, collision checks along the camera path, five-point grades and an Emerald River subject. EXSTRESS now checks contrast and clipping, reports best and worst sample times and reads older reels. [Survey notes](PARADISO/QA/Phase_01/South24Shift3.md)
+
+### 26 December · South shift 3 · Team
+
+- Leslie Mills refined the island foliage and wind response, including coconut leaflets, flowers, coastal runners and distant crowns. All 32 meshes passed on the revised terrain with 22,717 tree stems. His 48-hour CPU check of shader inputs covered 192 local weather changes and peak wind of 12.72 m/s. [Plant studies](PARADISO/Renders/South24Shift3Foliage)
+- Aaron Rogers revised clothing construction, shading, shoes, prints and the seated skirt. Revised knee drape and shoe tread after motion review. All 1,650 fittings passed. Indexed 275 items across 92 outfits and isolated the engine jar after a rebuild interrupted the studio. [Wardrobe review](PARADISO/Renders/South24Shift3Wardrobe)
+- Andrew Horton separated high cloud from rain haze, revised storm lighting and tested wind and rainfall through a ten-minute transition. Seven presets and 100 strikes passed the simulation check. The final EXSTRESS review scored Great Lake 5.00/5, windward 5.00/5 and the lightning strike 4.87/5. All 39 samples cleared the blank-frame check. [Final film review](PARADISO/Renders/South24Shift3Windward/EXSTRESS.txt)
+
 ### 26 December · South shift 2 closed at 15:28 ET · Amber
 
 - Shadow reproduced the 49,559,195-byte terrain export byte for byte. The [Phase 1 survey](PARADISO/QA/Phase_01/South24.md) passed technical checks. Production review remains open.

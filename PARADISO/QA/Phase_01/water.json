@@ -8,16 +8,16 @@
   "results": {
     "PD": {
       "samples": 45741,
-      "p99_vertical_error_m": 0.005355703051525147,
+      "p99_vertical_error_m": 0.0054181610726741596,
       "max_vertical_error_m": 1.496094209368239,
-      "mean_vertical_error_m": 0.003534081338271546,
+      "mean_vertical_error_m": 0.0035360490857872535,
       "largest_offset_EN": [
         1845.473,
         -806.461
       ],
       "away_from_mouths": {
         "samples": 45557,
-        "p99_vertical_error_m": 0.004596304034368082,
+        "p99_vertical_error_m": 0.004597019062780745,
         "max_vertical_error_m": 0.035356304384375446
       }
     },
@@ -37,75 +37,75 @@
       }
     },
     "Crown River": {
-      "samples": 3107,
+      "samples": 3193,
       "min_depth_m": 0.8300158691406523,
-      "max_depth_m": 1.5030338408300565,
+      "max_depth_m": 1.5044116311104858,
       "dry_axis": 0,
       "wet_outer_bank": 0,
       "exposed_inner_bank": 0,
-      "bank_checks": 6040,
-      "max_bank_vertical_error_m": 0.055942569730149216,
-      "p99_bank_vertical_error_m": 0.00832242601063896,
+      "bank_checks": 5996,
+      "max_bank_vertical_error_m": 0.09742899931870852,
+      "p99_bank_vertical_error_m": 0.032390166156315604,
       "min_depth_EN": [
         -310.0,
         630.0
       ]
     },
     "Cascade River": {
-      "samples": 3366,
+      "samples": 3483,
       "min_depth_m": 0.7999987792968568,
-      "max_depth_m": 1.5042200982434224,
+      "max_depth_m": 1.5059800653823174,
       "dry_axis": 0,
       "wet_outer_bank": 0,
       "exposed_inner_bank": 0,
       "bank_checks": 6534,
-      "max_bank_vertical_error_m": 0.025774082261818876,
-      "p99_bank_vertical_error_m": 0.006335040702440438,
+      "max_bank_vertical_error_m": 0.07608379218967798,
+      "p99_bank_vertical_error_m": 0.02338332729658377,
       "min_depth_EN": [
         410.0,
         650.0
       ]
     },
     "Emerald River": {
-      "samples": 5653,
-      "min_depth_m": 1.4571338475889404,
-      "max_depth_m": 1.5050036621093739,
+      "samples": 5813,
+      "min_depth_m": 1.454999733194275,
+      "max_depth_m": 1.5045109687780691,
       "dry_axis": 0,
       "wet_outer_bank": 0,
       "exposed_inner_bank": 0,
-      "bank_checks": 10814,
-      "max_bank_vertical_error_m": 0.013948112734155416,
-      "p99_bank_vertical_error_m": 0.004696772899316751,
+      "bank_checks": 10744,
+      "max_bank_vertical_error_m": 0.0628331632883814,
+      "p99_bank_vertical_error_m": 0.007658671781213942,
       "min_depth_EN": [
-        1797.692,
-        -769.316
+        1786.734,
+        -754.281
       ]
     },
     "Lutetia River": {
-      "samples": 3387,
+      "samples": 3491,
       "min_depth_m": 0.8250128173827989,
-      "max_depth_m": 1.5042593866328673,
+      "max_depth_m": 1.5046746009062701,
       "dry_axis": 0,
       "wet_outer_bank": 0,
       "exposed_inner_bank": 0,
-      "bank_checks": 6600,
-      "max_bank_vertical_error_m": 0.05131701749206341,
-      "p99_bank_vertical_error_m": 0.006785406878583162,
+      "bank_checks": 6572,
+      "max_bank_vertical_error_m": 0.0897086314532256,
+      "p99_bank_vertical_error_m": 0.02111472606364623,
       "min_depth_EN": [
         350.0,
         880.0
       ]
     },
     "Avista Creek": {
-      "samples": 5186,
+      "samples": 5324,
       "min_depth_m": 0.8050085449218614,
-      "max_depth_m": 1.50317463097781,
+      "max_depth_m": 1.5024394823982448,
       "dry_axis": 0,
       "wet_outer_bank": 0,
       "exposed_inner_bank": 0,
-      "bank_checks": 10174,
-      "max_bank_vertical_error_m": 0.016942787811209836,
-      "p99_bank_vertical_error_m": 0.008432801967473012,
+      "bank_checks": 10086,
+      "max_bank_vertical_error_m": 0.058200003198436434,
+      "p99_bank_vertical_error_m": 0.012578530204505937,
       "min_depth_EN": [
         -650.0,
         430.0

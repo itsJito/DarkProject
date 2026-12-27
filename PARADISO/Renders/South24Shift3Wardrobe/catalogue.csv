@@ -1,0 +1,93 @@
+sheet,lane,body,items
+sheet-01,1,0,worn_tee_white worn_track_shorts worn_runners cotton_socks college_cap hurai_worn
+sheet-01,2,4,worn_tee_orange painter_cutoffs worn_canvas_high sun_visor woven_cord
+sheet-01,3,2,rust_slim painter_jeans worn_boots_brown surplus_field
+sheet-01,4,3,tourist_tank instn_shorts strap_sandals gingham_bucket retro_round
+sheet-02,1,1,main_event cross_stitch baseball_low cap_black gold_chain
+sheet-02,2,5,stripe_crop patchwork_jeans flyy_strife piped_cap gold_charm
+sheet-02,3,0,tee_red high_rise flyy_rise_black swaggys_cap slim_rectangle
+sheet-02,4,3,tee_white sunwashed_shorts flyy_rook_gold neon_cap body_chain
+sheet-03,1,0,hula_camp camo_cargo paisley_slides straw_sunhat navigators
+sheet-03,2,1,retro_radio shorts_navy canvas_high strapperz_cap
+sheet-03,3,4,ruby_slip gold_heel diamond_earrings
+sheet-03,4,3,y2k_sunburst joggers_grey flyy_rise_cherry woven_bucket
+sheet-04,1,5,y2k_mixtape preloved_slim canvas_mids gentrifried_cap
+sheet-04,2,1,city_tank y2k_seaside y2k_checker narcos_cap hurai
+sheet-04,3,0,beach_tank jeans_black sneakers_white retro_square
+sheet-04,4,2,polo_green jeans_blue boots_brown gold_analog
+sheet-05,1,3,flyy_court court_shorts y2k_replay
+sheet-05,2,1,y2k_overtime y2k_freight y2k_court
+sheet-05,3,4,y2k_static y2k_tour tennis_shoes
+sheet-05,4,2,boxy_crew y2k_feedback leopard_lows
+sheet-06,1,4,y2k_backstage chinos_tan mesh_trainers
+sheet-06,2,0,paradiso_oranges stripe_joggers canvas_slip
+sheet-06,3,1,y2k_boardwalk steel_cutoffs logger_boots
+sheet-06,4,5,viscose_cuban lilac_flare patent_croc leopard_scarf
+sheet-07,1,0,dangerzone terry_track forest_runners sport_wrap
+sheet-07,2,2,y2k_varsity xyz_track sneakers_red shades
+sheet-07,3,1,shirt_blue y2k_afterparty horsebit_brown clear_rectangle
+sheet-07,4,4,xyz_tiger y2k_halfpipe y2k_kickflip tortoise_visor
+sheet-08,1,1,hoodie_grey studio_shorts flyy_rook_camo bandana
+sheet-08,2,0,hoodie_black swaggys_track worn_boots_black hockey_mask
+sheet-08,3,5,y2k_candy y2k_candy_pants y2k_lodge
+sheet-08,4,2,clokked_hoodie oversized_cargos chelsea_boots balaclava
+sheet-09,1,5,swaggys_tee cargo_mini platform_boots curved_square
+sheet-09,2,2,jacket_leather suit_trousers loafers_black cuban_chain
+sheet-09,3,0,essential_crew pressed_shorts ivory_sandals sovereign_chain
+sheet-09,4,1,dress_shirt_white slim_stretch oxfords_black
+sheet-10,1,1,rib_polo satin_cargos horsebit_black
+sheet-10,2,3,crystal_tee tiger_split gold_heel cat_eye
+sheet-10,3,0,coat_camel wide_leg walnut_brogues
+sheet-10,4,4,fuchsia_lace pencil_skirt court_heel
+sheet-11,1,0,suit_vest relaxed_walnut walnut_brogues
+sheet-11,2,4,silk_cuban leather_split court_heel
+sheet-11,3,3,satin_blouse crystal_mini saint_van_boots
+sheet-11,4,5,glitter_knit court_heel
+sheet-12,1,4,ruby_crystal gold_heel
+sheet-12,2,3,snakeskin_mini platform_boots
+sheet-12,3,0,tee_white trucker_denim jeans_blue worn_boots_brown
+sheet-12,4,2,main_event biker_distressed jeans_black worn_boots_black nore_skull
+sheet-13,1,4,dress_shirt_white pinstripe_jacket_charcoal pinstripe_trousers_charcoal loafers_black
+sheet-13,2,1,dress_shirt_white pinstripe_jacket_navy pinstripe_trousers_navy oxfords_black
+sheet-13,3,0,shirt_blue walnut_blazer relaxed_walnut walnut_brogues
+sheet-13,4,5,satin_blouse snakeskin_blazer evening_jacquard court_heel
+sheet-14,1,0,law_enforcement_shirt law_enforcement_trousers law_enforcement_boots law_enforcement_cap
+sheet-14,2,3,palmera_police_shirt palmera_police_trousers palmera_police_boots palmera_police_cap
+sheet-14,3,1,octavia_police_shirt octavia_police_trousers law_enforcement_boots octavia_police_cap
+sheet-14,4,4,avista_police_shirt avista_police_trousers avista_police_boots avista_police_cap
+sheet-15,1,2,tropica_sheriff_shirt tropica_sheriff_trousers law_enforcement_boots tropica_sheriff_cap
+sheet-15,2,5,palmera_sheriff_shirt palmera_sheriff_trousers palmera_police_boots palmera_sheriff_cap
+sheet-15,3,0,lutetia_sheriff_shirt lutetia_sheriff_trousers law_enforcement_boots lutetia_sheriff_cap
+sheet-15,4,3,avista_sheriff_shirt avista_sheriff_trousers avista_police_boots avista_sheriff_cap
+sheet-16,1,1,swat_shirt swat_trousers swat_boots swat_helmet
+sheet-16,2,0,ventura_swat_shirt ventura_swat_trousers swat_boots
+sheet-16,3,4,octavia_swat_shirt octavia_swat_trousers swat_boots
+sheet-16,4,5,suerte_swat_shirt suerte_swat_trousers swat_boots
+sheet-17,1,0,military_shirt military_trousers military_boots military_field_cap
+sheet-17,2,3,inmate_jumpsuit inmate_trousers inmate_slippers
+sheet-17,3,1,prison_intake_shirt prison_intake_trousers inmate_slippers
+sheet-17,4,4,sanitation_shirt sanitation_trousers boots_brown
+sheet-18,1,3,restaurant_shirt restaurant_trousers loafers_black
+sheet-18,2,2,bartender_shirt bartender_trousers oxfords_black
+sheet-18,3,4,medical_responder_scrubs medical_responder_trousers sneakers_white
+sheet-18,4,1,construction_shirt construction_trousers boots_brown works_hat
+sheet-19,1,0,bank_teller_shirt bank_teller_trousers oxfords_black
+sheet-19,2,4,security_shirt security_trousers law_enforcement_boots security_cap
+sheet-19,3,3,retail_shirt retail_trousers canvas_slip
+sheet-19,4,2,courier_shirt courier_trousers mesh_trainers courier_cap
+sheet-20,1,4,casino_dealer_shirt casino_dealer_trousers court_heel
+sheet-20,2,3,hospital_nurse_shirt hospital_nurse_trousers sneakers_white
+sheet-20,3,0,custody_guard_shirt custody_guard_trousers law_enforcement_boots custody_guard_cap
+sheet-20,4,5,hospital_nurse_shirt hospital_doctor_coat hospital_doctor_trousers sneakers_white
+sheet-21,1,0,yakuza_shirt suit_trousers loafers_black
+sheet-21,2,2,yakuza_shirt yakuza_jacket suit_trousers horsebit_black
+sheet-21,3,3,yakuza_shirt yakuza_jacket_ink suit_trousers chelsea_boots
+sheet-21,4,1,construction_shirt works_vest construction_trousers boots_brown works_hat
+sheet-22,1,1,demonios_hoodie jeans_black boots_brown demonios_cap
+sheet-22,2,4,demonios_tee shorts_navy sneakers_white demonios_bandana
+sheet-22,3,2,kinfolk_hoodie jeans_blue y2k_court kinfolk_cap
+sheet-22,4,5,kinfolk_tee painter_cutoffs canvas_high kinfolk_bandana
+sheet-23,1,0,puerto_police_shirt puerto_police_trousers puerto_police_boots puerto_police_cap
+sheet-23,2,3,town_police_shirt town_police_trousers town_police_boots town_police_cap
+sheet-23,3,1,military_shirt military_vest military_trousers military_boots military_helmet
+sheet-23,4,4,swat_shirt swat_vest swat_trousers swat_boots swat_helmet

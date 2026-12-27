@@ -9,10 +9,53 @@ public final class WeatherChecks {
         if (!ok) throw new AssertionError(detail);
     }
 
+    // A palm on the county line shouldn't feel a gust five minutes before
+    // the rain reaches it. Follow the actual bytes the foliage shader reads.
+    private static void stormFront(ClimateField field) {
+        var c=new IslandClimate(DEFAULT_SEED,null);
+        for (int h=START+1;h<=24*56;h++) {
+            c.seek(h*HOUR);
+            boolean landfall=false;
+            for (int k=1;k<c.tracks.length;k++) {
+                var t=c.tracks[k];
+                landfall|=t.changed==h && t.to==State.STORM && RULES.targets[t.from.ordinal()].rain()==0;
+            }
+            if (!landfall) continue;
+            field.update(c.tracks);
+            byte[] start=field.pixels.clone(), last=start.clone();
+            int plane=field.width*field.depth*4, largest=0;
+            for (int tick=1;tick<=120;tick++) {
+                c.advance(RULES.blend/120);
+                field.update(c.tracks);
+                for (int i=0;i<last.length;i++) {
+                    int step=Math.abs((field.pixels[i]&255)-(last[i]&255));
+                    largest=Math.max(largest,step);
+                    if (step>6) throw new AssertionError("weather jumped "+step+" at "+i+" tick "+tick);
+                    last[i]=field.pixels[i];
+                }
+            }
+            int moving=0;
+            for (int i=0;i<plane;i+=4)
+                if (last[i+1]!=start[i+1] && last[plane+i+3]!=start[plane+i+3] &&
+                        last[plane+i+2]!=start[plane+i+2]) moving++;
+            check(moving>0,"storm did not update rain, wind and storm together");
+            var restored=new IslandClimate(0,State.FOG);
+            restored.restore(c.save());
+            c.advance(HOUR);
+            field.update(c.tracks);
+            field.update(restored.tracks);
+            check(java.util.Arrays.equals(last,field.pixels),"restored canopy field differs");
+            System.out.printf("PASS hour %d storm front, 120 steps, %d cells changed together, max step %d/255%n",h,moving,largest);
+            return;
+        }
+        throw new AssertionError("no dry county entered a storm");
+    }
+
     public static void main(String[] args) throws Exception {
         var map=new Island();
         var climate=new IslandClimate(DEFAULT_SEED,null);
         var field=new ClimateField(map);
+        stormFront(field);
         int changes=0;
         for (int h=START+1;h<=24*56;h++) {
             climate.seek(h*HOUR);

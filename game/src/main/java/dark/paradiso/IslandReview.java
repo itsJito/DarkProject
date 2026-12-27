@@ -18,6 +18,7 @@ final class IslandReview implements AutoCloseable {
     private static final int PACE_MS = PROFILE ? Integer.getInteger("paradiso.paceMs",0) : 0;
     private final Recorder film;
     private final PrintWriter timings;
+    private final PrintWriter framing;
     private final int frames;
     private final float[][] values;
     private final float[] lastPasses=new float[NativeRenderer.GPU_PASSES];
@@ -31,7 +32,9 @@ final class IslandReview implements AutoCloseable {
         this.frames=frames;
         values=new float[NativeRenderer.GPU_PASSES+2][frames];
         timings=new PrintWriter(Files.newBufferedWriter(directory.resolve("timings.csv")));
-        timings.print("camera,quality,day,hour,weather,region,district,rain,wet,cloud,fog,wind_x,wind_z,visibility,framing,frames,readbacks_during_timing,samples,cpu_median_ms,gpu_median_ms,gpu_p95_ms");
+        framing=new PrintWriter(Files.newBufferedWriter(directory.resolve("framing.csv")));
+        framing.println("camera,grade_out_of_5,criterion,points_out_of_5");
+        timings.print("camera,quality,day,hour,weather,region,district,rain,wet,cloud,fog,wind_x,wind_z,visibility,framing_out_of_5,frames,readbacks_during_timing,samples,cpu_median_ms,gpu_median_ms,gpu_p95_ms");
         for (String n:NativeRenderer.GPU_PASS_NAMES) timings.print(","+n+"_median_ms");
         timings.println(",pace_ms,cpu_samples");
         film=new Recorder(renderer,width,height,Path.of("build/reels/PD-"+pass+".reel").toFile(),32);
@@ -41,6 +44,9 @@ final class IslandReview implements AutoCloseable {
         count=cpuCount=0;
         view=name;
         shot=selected;
+        for (var item:shot.wishes().entrySet())
+            framing.printf(Locale.ROOT,"%s,%.3f,%s,%.3f%n",view,shot.grade5(),item.getKey(),item.getValue()*5);
+        if (framing.checkError()) throw new IllegalStateException("Could not write framing for "+view);
         film.roll(view);
         var s=p.weather.sample(p.x,p.y,p.z,1);
         markedStrike=-1;
@@ -91,7 +97,7 @@ final class IslandReview implements AutoCloseable {
         var s=p.weather.sample(p.x,p.y,p.z,1);
         timings.printf(Locale.ROOT,"%s,%s,%d,%.5f,%s,%s,%s,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%b,%d,%.4f,%.4f,%.4f",
                 view,System.getProperty("paradiso.quality","high"),p.weather.day(),p.hour,s.state(),s.county(),s.district(),
-                s.rain(),s.wet(),s.cloud(),s.fog(),s.windX(),s.windZ(),s.visibility(),shot.score(),frames,!PROFILE,count,
+                s.rain(),s.wet(),s.cloud(),s.fog(),s.windX(),s.windZ(),s.visibility(),shot.grade5(),frames,!PROFILE,count,
                 percentile(0,.5),percentile(1,.5),percentile(1,.95));
         for (int i=0;i<NativeRenderer.GPU_PASSES;i++) timings.printf(Locale.ROOT,",%.4f",percentile(i+2,.5));
         timings.printf(Locale.ROOT,",%d,%d%n",PACE_MS,cpuCount);
@@ -101,6 +107,7 @@ final class IslandReview implements AutoCloseable {
 
     @Override public void close() {
         film.close();
+        framing.close();
         timings.close();
     }
 }

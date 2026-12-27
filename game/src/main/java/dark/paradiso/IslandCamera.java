@@ -50,6 +50,15 @@ final class IslandCamera implements AstrattoCam.Sight {
                         bolt.base()-bolt.y(),68,.28f,.96f);
             }
             case "cam-summit" -> new Subject("Summit air",Role.LEAD,-102.5f,479.9f,-502.5f,125,80,-.4f,.92f);
+            case "cam-emerald" -> {
+                var river=island.channels.stream().filter(c -> c.name().equals("Emerald River")).findFirst().orElseThrow();
+                int i=river.path().length/2;
+                var a=river.path()[i];
+                var b=river.path()[i+1];
+                double dx=b.x()-a.x(),dz=b.z()-a.z(),length=Math.hypot(dx,dz);
+                yield new Subject(river.name(),Role.LEAD,(float)a.x(),(float)river.levels()[i],(float)a.z(),
+                        14,36,(float)(dx/length),(float)(dz/length));
+            }
             case "cam-canal" -> {
                 var c = island.channels.stream().filter(Island.Channel::canal).findFirst().orElseThrow();
                 var a = c.path()[1];
@@ -62,7 +71,14 @@ final class IslandCamera implements AstrattoCam.Sight {
         if (subject!=null) {
             var size=v.name().equals("cam-strike") ? Size.FULL : Size.WIDE;
             var brief = new Brief(size,Angle.FRONT,p.fov,aspect,null,32);
-            shot=director.find(List.of(subject),brief,null);
+            if (v.name().equals("cam-emerald")) {
+                // The first scout gave us a lovely grove and no river. Aim
+                // through the canopy at the water itself, along the current.
+                float x=subject.x(),y=subject.y(),z=subject.z();
+                float ex=x+subject.fx()*63,ez=z+subject.fz()*63;
+                var riverBrief=new Brief(size,Angle.FRONT,p.fov,aspect,null,65);
+                shot=director.grade(ex,y+78,ez,x,y,z,List.of(subject),riverBrief,null);
+            } else shot=director.find(List.of(subject),brief,null);
             if (shot==null) throw new IllegalStateException("No clear camera for "+v.name());
             p.x=shot.ex(); p.y=shot.ey(); p.z=shot.ez();
             float dx=shot.lx()-p.x, dy=shot.ly()-p.y, dz=shot.lz()-p.z;

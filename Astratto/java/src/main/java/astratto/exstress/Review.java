@@ -68,6 +68,50 @@ public final class Review {
         return hi - lo >= 6;
     }
 
+    // A camera can have a perfect sightline into a wall of fog. Judge the
+    // rendered picture separately so a great angle cannot hide a whiteout.
+    record Exposure(int range, float clipped, float grade) {}
+    static Exposure exposure(BufferedImage image) {
+        int[] bins = new int[256];
+        int n=0, clipped=0;
+        for (int y=0;y<image.getHeight();y+=4) for (int x=0;x<image.getWidth();x+=4) {
+            int c=image.getRGB(x,y);
+            int l=((c>>16&255)+2*(c>>8&255)+(c&255))/4;
+            bins[l]++;
+            if (l<=3 || l>=252) clipped++;
+            n++;
+        }
+        int lo=0,hi=255;
+        for (int k=n/10;bins[lo]<=k;lo++) k-=bins[lo];
+        for (int k=n/10;bins[hi]<=k;hi--) k-=bins[hi];
+        float lost=clipped/(float)n;
+        return new Exposure(hi-lo,lost,5*Math.min(Math.min(1,(hi-lo)/40f),Math.clamp((1-lost)/.95f,0,1)));
+    }
+
+    private static void reviewPictures(RandomAccessFile f, Take take) throws IOException {
+        float best=-1, worst=6;
+        double sum=0, at=0, lowAt=0;
+        int count=0;
+        Exposure low=null;
+        for (Shot s:take.shots) {
+            if (s.len<=0) continue;
+            BufferedImage image=picture(f,s);
+            if (image==null) continue;
+            Exposure q=exposure(image);
+            float grade=s.framed<0 ? q.grade : Math.min(q.grade,5*s.framed);
+            // A featureless sky above a black floor has ample tonal range,
+            // but the recorder still found nothing to look at.
+            if (s.blank) grade=Math.min(grade,2.5f);
+            if (grade>best) { best=grade; at=s.t; }
+            if (grade<worst) { worst=grade; lowAt=s.t; low=q; }
+            count++;
+            sum+=grade;
+        }
+        if (count>0) System.out.printf(Locale.ROOT,
+            "   capture %.2f/5 over %d pictures | best %.2f/5 at %.3fs | worst %.2f/5 at %.3fs (luma P90-P10 %d, clipped %.1f%%)%n",
+            sum/count,count,best,at,worst,lowAt,low.range,100*low.clipped);
+    }
+
     private static void report(RandomAccessFile f, int no, Take k) throws IOException {
         long kept = k.shots.stream().filter(s -> s.len > 0).count(); double end = k.shots.getLast().t;
         System.out.printf("%d %s: %.1f s, %d pictures%n", no, k.name, end, kept);
@@ -85,7 +129,8 @@ public final class Review {
         for (Shot s : k.shots) { if (s.moved < 0) continue; if (s.moved == 0) { if (still < 0) still = s.t; } else { if (still >= 0 && s.t - still > 2) told.put(still + told.size() * 1e-6, String.format("nothing moves for %.1f s", s.t - still)); still = -1; } }
         double from = -1, mean = 0; int rated = 0; String why = "";
         for (Shot s : k.shots) { if (s.framed >= 0) { mean += s.framed; rated++; } boolean bad = s.framed >= 0 && s.framed < .5f; if (bad && from < 0) { from = s.t; why = s.why; } if (from >= 0 && (!bad || s == k.shots.getLast())) { if (s.t - from > .4) told.put(from + told.size() * 1e-6, String.format("badly framed for %.1f s: %s", s.t - from, why)); from = -1; } }
-        if (rated > 0) System.out.printf("   framing %.2f on average (%.2f and up is good)%n", mean / rated, astratto.cam.AstrattoCam.GOOD);
+        reviewPictures(f,k);
+        if (rated > 0) System.out.printf("   framing %.2f/5 on average (%.2f/5 and up is good)%n", 5*mean / rated, 5*astratto.cam.AstrattoCam.GOOD);
         // geometry gone to pieces draws as big burnt-out shapes. Films that were fine never got past 1.6% of the picture, exploded ones sat at 3 to 12
         double burnt = -1, worst = 0, lastBurnt = 0;
         for (int i = 0; i < k.shots.size(); i += 5) { Shot s = k.shots.get(i); if (s.len <= 0 || s.blank) continue; float w = white(picture(f, s)); if (w > .025f) { if (burnt < 0) burnt = s.t; worst = Math.max(worst, w); lastBurnt = s.t; } }
@@ -96,8 +141,12 @@ public final class Review {
             int start = i++;
             while (i < k.shots.size() && k.shots.get(i).blank) i++;
             int run = i - start;
-            boolean dim = run == 1 && first.len > 0 && hasTonalRange(picture(f, first));
-            told.put(first.t + told.size() * 1e-6, dim ? "LOW DETAIL: inspect the silhouette and exposure"
+            boolean dim = true;
+            for (int j=start;j<i && dim;j++) {
+                Shot sample=k.shots.get(j);
+                dim=sample.len>0 && hasTonalRange(picture(f,sample));
+            }
+            told.put(first.t + told.size() * 1e-6, dim ? "LOW DETAIL: inspect silhouette and exposure (" + run + " samples)"
                     : "BLANK: " + run + (run == 1 ? " frame" : " frames"));
         }
         if (still >= 0 && end - still > 2) told.put(still + told.size() * 1e-6, String.format("nothing moves for %.1f s", end - still));
@@ -113,7 +162,7 @@ public final class Review {
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR); g.setFont(new Font("SansSerif", Font.PLAIN, 11));
             for (int j = 0; j < page.size(); j++) {
                 Shot s = page.get(j); int x = j % 3 * w, y = j / 3 * (h + 16); g.drawImage(picture(in, s), x, y + 16, w, h, null);
-                var b = new StringBuilder(String.format("%.2f s%s  %s", s.t, s.framed < 0 ? "" : String.format("  framing %.2f", s.framed), s.note)); for (var q : s.facts.subList(0, Math.min(2, s.facts.size()))) b.append(String.format("  | %s: %s %.1f/%.1f", q.who(), q.doing(), q.claimed(), q.covered()));
+                var b = new StringBuilder(String.format("%.2f s%s  %s", s.t, s.framed < 0 ? "" : String.format("  framing %.2f/5", 5*s.framed), s.note)); for (var q : s.facts.subList(0, Math.min(2, s.facts.size()))) b.append(String.format("  | %s: %s %.1f/%.1f", q.who(), q.doing(), q.claimed(), q.covered()));
                 g.setClip(x, y, w - 4, 16); g.setColor(s.note.isEmpty() ? Color.WHITE : Color.YELLOW); g.drawString(b.toString(), x + 4, y + 12); g.setClip(null);
             }
             g.dispose(); File o = new File(dir, base + String.format(Locale.ROOT, "-%.0f-%.0fs-", from, to) + (p + 1) + ".png"); ImageIO.write(im, "png", o); System.out.println(o);

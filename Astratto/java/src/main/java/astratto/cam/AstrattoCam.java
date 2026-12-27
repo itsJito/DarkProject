@@ -34,15 +34,17 @@ public final class AstrattoCam {
     }
     /** A place to stand and a point to look at. Score 0 to 1, and what each wish thought of it. */
     public record Shot(float ex, float ey, float ez, float lx, float ly, float lz, float fov, float score, Map<String, Float> wishes) {
+        /** Public review scale. Negative means an ungraded survey camera. */
+        public float grade5() { return score < 0 ? -1 : Math.clamp(score,0,1)*5; }
         public float[] eyeLook() { return new float[]{ex, ey, ez, lx, ly, lz}; }
         /** The worst complaints first, in words. Empty if there's nothing to moan about. */
         public String why() {
             var b = new StringBuilder(); wishes.entrySet().stream().filter(e -> e.getValue() < .5f).sorted(Map.Entry.comparingByValue()).limit(3)
-                .forEach(e -> b.append(b.isEmpty() ? "" : ", ").append(MOAN.getOrDefault(e.getKey(), e.getKey())).append(String.format(Locale.ROOT, " (%.2f)", e.getValue()))); return b.toString();
+                .forEach(e -> b.append(b.isEmpty() ? "" : ", ").append(MOAN.getOrDefault(e.getKey(), e.getKey())).append(String.format(Locale.ROOT, " (%.2f/5)", 5*e.getValue()))); return b.toString();
         }
     }
-    private static final Map<String, String> MOAN = Map.ofEntries(Map.entry("seen", "lead hidden"), Map.entry("level", "too steep"), Map.entry("crowd", "somebody's in the foreground"), Map.entry("size", "wrong size"), Map.entry("angle", "wrong side"), Map.entry("frame", "badly placed in frame"), Map.entry("others", "others cut off"), Map.entry("apart", "bodies stacked up"), Map.entry("light", "face in the dark"), Map.entry("depth", "flat against a wall"), Map.entry("lens", "something in the way of the view"), Map.entry("cut", "jarring cut"));
-    private static final Map<String, Float> WEIGHT = Map.ofEntries(Map.entry("seen", 4f), Map.entry("size", 2f), Map.entry("angle", 3f), Map.entry("frame", 2f), Map.entry("others", 1.5f), Map.entry("apart", 1f), Map.entry("light", 1f), Map.entry("depth", .5f), Map.entry("lens", 2f), Map.entry("crowd", 2f), Map.entry("level", 2f), Map.entry("cut", 1f));
+    private static final Map<String, String> MOAN = Map.ofEntries(Map.entry("headroom", "top clipped"), Map.entry("margin", "lead touches edge"), Map.entry("footroom", "feet clipped"), Map.entry("seen", "lead hidden"), Map.entry("level", "too steep"), Map.entry("crowd", "somebody's in the foreground"), Map.entry("size", "wrong size"), Map.entry("angle", "wrong side"), Map.entry("frame", "badly placed in frame"), Map.entry("others", "others cut off"), Map.entry("apart", "bodies stacked up"), Map.entry("light", "face in the dark"), Map.entry("depth", "flat against a wall"), Map.entry("lens", "something in the way of the view"), Map.entry("cut", "jarring cut"));
+    private static final Map<String, Float> WEIGHT = Map.ofEntries(Map.entry("headroom", 1.3f), Map.entry("margin", 1.4f), Map.entry("footroom", 1f), Map.entry("seen", 4f), Map.entry("size", 2f), Map.entry("angle", 3f), Map.entry("frame", 2f), Map.entry("others", 1.5f), Map.entry("apart", 1f), Map.entry("light", 1f), Map.entry("depth", .5f), Map.entry("lens", 2f), Map.entry("crowd", 2f), Map.entry("level", 2f), Map.entry("cut", 1f));
     /** Good enough to show somebody. */
     public static final float GOOD = .7f;
 
@@ -111,8 +113,16 @@ public final class AstrattoCam {
     public Shot grade(float ex, float ey, float ez, float lx, float ly, float lz, List<Subject> who, Brief b, Shot after) {
         float tan = (float) Math.tan(Math.toRadians(b.fov / 2)); Eye e = new Eye(ex, ey, ez, lx, ly, lz, tan, b.aspect); var w = new LinkedHashMap<String, Float>(); var leads = who.stream().filter(s -> s.role == Role.LEAD).toList();
         if (leads.isEmpty()) return new Shot(ex, ey, ez, lx, ly, lz, b.fov, 0, Map.of("seen", 0f));
+        float headroom=1, footroom=1, margin=1;
         float seen = 1, size = 1, angle = 1, light = 1, depth = 1; float need = Math.max(leads.getFirst().height / (2 * tan * b.size.tall), 0);
         for (Subject s : leads) {
+            // Two faces can average to dead centre while one of them is half out of frame.
+            float[] top = project(e,s.x,s.y+s.height,s.z);
+            float[] bottom = project(e,s.x,s.y,s.z);
+            float radius = s.radius / (Math.max(.05f,top[2]) * tan * b.aspect);
+            margin = Math.min(margin, Math.clamp((1.04f-Math.abs(top[0])-radius)/.16f,0,1));
+            headroom = Math.min(headroom, Math.clamp((1.025f-top[1])/.14f,0,1));
+            footroom = Math.min(footroom, Math.clamp((1.025f+bottom[1])/.14f,0,1));
             seen = Math.min(seen, seen(e, s, who, b.size)); float dx = s.x - ex, dz = s.z - ez, d = Math.max(.01f, (float) Math.hypot(dx, dz)); float[] q = project(e, s.x, s.y + s.height * .6f, s.z);
             float tall = s.height / (2 * Math.max(.05f, q[2]) * tan); if (leads.size() == 1) { float right = Math.max(s.height / (2 * tan * b.size.tall), s.radius / (tan * b.aspect * .75f)); size = near((float) Math.log(right / Math.max(.05f, q[2])), 0, .45f); } else size = Math.min(size, Math.clamp(tall / .12f, 0, 1));   // somebody lying down is wide, not tall
             float dot = -(s.fx * dx + s.fz * dz) / d;   // 1: looking down the lens, -1: we're looking at the back of a head
@@ -124,6 +134,11 @@ public final class AstrattoCam {
             float far = 1; while (far < 12 && world.clear(s.x + dx / d * .5f, face(s), s.z + dz / d * .5f, s.x + dx / d * (far + 2), face(s), s.z + dz / d * (far + 2))) far += 2; depth = Math.min(depth, .4f + .6f * far / 13);
         }
         float cx = 0, cy = 0; for (Subject s : leads) { float[] q = project(e, s.x, face(s), s.z); cx += q[0]; cy += q[1]; } cx /= leads.size(); cy /= leads.size(); float[] t = want(ex, ez, leads, b);
+        if (b.size != Size.CLOSE) {
+            w.put("margin",margin);
+            w.put("headroom",headroom);
+            if (b.size != Size.MEDIUM) w.put("footroom",footroom);
+        }
         w.put("seen", seen); w.put("size", size); w.put("angle", angle); w.put("frame", (float) Math.sqrt(near(cx, t[0], .4f) * near(cy, t[1], .4f)));
         int n = 0; float others = 0, apart = 1; var cast = who.stream().filter(s -> s.role != Role.EXTRA).toList();
         for (Subject s : cast) if (s.role == Role.SUPPORT) { n++; others += inside(project(e, s.x, face(s), s.z), .97f) ? .35f + .65f * seen(e, s, who, Size.WIDE) : 0; } if (n > 0) w.put("others", others / n);
@@ -173,7 +188,7 @@ public final class AstrattoCam {
         if (at != null && dt > 0) { float mx = (c[0] - at[0]) / dt, my = (c[1] - at[1]) / dt, mz = (c[2] - at[2]) / dt; if (mx * mx + my * my + mz * mz < 144) { float m = 1 - (float) Math.exp(-dt * 8); vx += (mx - vx) * m; vy += (my - vy) * m; vz += (mz - vz) * m; } } at = c;
         float gx = vx * dt, gy = vy * dt, gz = vz * dt; float[] was = {now.lx + gx, now.ly + gy, now.lz + gz}; float hx = now.ex + gx, hy = now.ey + gy, hz = now.ez + gz; float k = 1 - (float) Math.exp(-dt * 3.5f); float tan = (float) Math.tan(Math.toRadians(b.fov / 2)), reach = 0; for (Subject s : leads) reach = Math.max(reach, (float) Math.hypot(s.x - c[0], s.z - c[2]) + s.radius);
         float want = Math.max(leads.getFirst().height / (2 * tan * b.size.tall), reach / (tan * b.aspect * .75f) + reach * .5f), dx = hx - c[0], dy = hy - c[1], dz = hz - c[2], d = Math.max(.1f, (float) Math.sqrt(dx * dx + dy * dy + dz * dz)), g = Math.abs(d - want) < want * .12f ? d : want + Math.signum(d - want) * want * .12f;
-        float ex = hx + (c[0] + dx / d * g - hx) * k, ey = hy + (c[1] + dy / d * g - hy) * k, ez = hz + (c[2] + dz / d * g - hz) * k; if (stuck(ex, ey, ez)) { ex = now.ex; ey = now.ey; ez = now.ez; }
+        float ex = hx + (c[0] + dx / d * g - hx) * k, ey = hy + (c[1] + dy / d * g - hy) * k, ez = hz + (c[2] + dz / d * g - hz) * k; if (stuck(ex, ey, ez) || !world.clear(now.ex,now.ey,now.ez,ex,ey,ez)) { ex = now.ex; ey = now.ey; ez = now.ez; }
         float[] a = aim(ex, ey, ez, leads, b); double y0 = Math.atan2(was[2] - hz, was[0] - hx), y1 = Math.atan2(a[2] - ez, a[0] - ex), p0 = Math.atan2(was[1] - hy, Math.hypot(was[0] - hx, was[2] - hz)), p1 = Math.atan2(a[1] - ey, Math.hypot(a[0] - ex, a[2] - ez)); float turn = 1 - (float) Math.exp(-dt * 6);
         double yaw = y0 + Math.atan2(Math.sin(y1 - y0), Math.cos(y1 - y0)) * turn, pitch = p0 + (p1 - p0) * turn;
         Shot s = grade(ex, ey, ez, ex + (float) (Math.cos(yaw) * Math.cos(pitch)) * 4, ey + (float) Math.sin(pitch) * 4, ez + (float) (Math.sin(yaw) * Math.cos(pitch)) * 4, who, b, null);

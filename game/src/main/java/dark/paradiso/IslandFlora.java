@@ -17,7 +17,8 @@ final class IslandFlora implements AutoCloseable {
         COCONUT(.19f,9,1150), SABAL(.24f,6,1000), CARIBBEAN_PINE(.22f,11,1150), KOA(.35f,7,1200),
         SEA_GRAPE(0,0,160), PALMETTO(0,0,125), TREE_FERN(0,0,125), TI(0,0,85),
         SEA_OATS(0,0,60), BUNCHGRASS(0,0,55),
-        SILVER_THATCH(0,0,134), HELICONIA(0,0,103), BEACH_SUNFLOWER(0,0,52);
+        SILVER_THATCH(0,0,134), HELICONIA(0,0,103), BEACH_SUNFLOWER(0,0,52),
+        RAILROAD_VINE(0,0,42);
 
         final float radius, height, range;
         Kind(float radius,float height,float range) {
@@ -101,6 +102,7 @@ final class IslandFlora implements AutoCloseable {
             // Leave room for the cooler. Sunflowers trail over the high dune,
             // while the first line above the surf is still mostly sea oats.
             if (y>1.65 && sand>.18 && patch>.46 && pick<.32) return Kind.BEACH_SUNFLOWER;
+            if (y>1.2 && sand>.2 && patch<.35 && pick<.4) return Kind.RAILROAD_VINE;
             if (y>2.4 && patch<.4 && pick>.69) return Kind.SILVER_THATCH;
             return pick<.58 ? Kind.SEA_OATS : pick<.86 ? Kind.SEA_GRAPE : Kind.PALMETTO;
         }
@@ -109,7 +111,9 @@ final class IslandFlora implements AutoCloseable {
             if (y<38 && pick<.28) return Kind.COCONUT;
             return pick<.29 || (y<70 && pick<.56) ? Kind.SABAL : Kind.KOA;
         }
-        if (y<48 && dry>.25 && patch<.38 && pick>.58) return Kind.SILVER_THATCH;
+        // Leave the pineyards open overhead, with low patches of fans in the gaps.
+        if (y<120 && dry>.25 && patch<.38 && pick>.58) return Kind.SILVER_THATCH;
+        if (dry>.46 && patch>.62 && pick>.64) return Kind.PALMETTO;
         if (wet>.1 && dry<.3 && patch>.58 && pick<.33) return Kind.HELICONIA;
         if (pick<.4 || dry>.68) return Kind.BUNCHGRASS;
         if (dry>.36) return Kind.PALMETTO;
@@ -149,8 +153,14 @@ final class IslandFlora implements AutoCloseable {
             // of flowers shouldn't reshuffle the rest of the tile.
             float patch=tree?0:(float)(.5+.27*Math.sin(x*.29+z*.12)+.23*Math.cos(z*.38-x*.19));
             Kind k=species(tree,y,sand,dry,wet,r.nextFloat(),patch);
+            // A runner that hugs a dune looks like a clothesline on a steep bank.
+            if (k==Kind.RAILROAD_VINE && grade>.20f) k=Kind.SEA_OATS;
             float size=.65f+r.nextFloat()*.62f;
-            Plant p=new Plant(k,x,y,z,size,r.nextFloat()*6.283f,r.nextFloat(),r.nextFloat()*6.283f);
+            // The shader already moves a gust across the ground. A full turn of
+            // random delay had the oats on either side of my foot blowing in opposite beats.
+            float turn=r.nextFloat()*6.283f,tint=r.nextFloat();
+            float lag=(r.nextFloat()-.5f)*(tree?1.45f:.76f);
+            Plant p=new Plant(k,x,y,z,size,turn,tint,lag);
             if (tree) {
                 plot.trees.add(p);
                 map.plantStem(x,y,z,size*k.radius,size*k.height);
@@ -176,8 +186,10 @@ final class IslandFlora implements AutoCloseable {
         void add(Plant p) {
             if (data.remaining()<12) data=MemoryUtil.memRealloc(data,data.capacity()*2);
             float give=switch (p.kind) {
+                case RAILROAD_VINE -> .34f;
                 case KOA, CARIBBEAN_PINE -> .63f;
                 case SEA_GRAPE, SABAL, SILVER_THATCH -> .81f;
+                case SEA_OATS, BUNCHGRASS -> 1.14f;
                 default -> 1f;
             };
             data.put(p.x).put(p.y).put(p.z).put(p.size).put(p.turn).put(p.tint).put(p.phase).put(give)

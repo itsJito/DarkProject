@@ -98,9 +98,9 @@ public final class Island {
     }
 
     public record Channel(String name, Point[] path, float width, double[] levels, double[] beds, boolean canal,
-                          ChannelSurface surface) {
-        Channel(String name,Point[] path,float width,double[] levels,double[] beds,boolean canal) {
-            this(name,path,width,levels,beds,canal,new ChannelSurface(path,width,levels,canal));
+                          ChannelSurface surface, boolean[] controls) {
+        Channel(String name,Point[] path,float width,double[] levels,double[] beds,boolean canal,boolean[] controls) {
+            this(name,path,width,levels,beds,canal,new ChannelSurface(path,width,levels,canal),controls);
         }
         public float heightAt(double x,double z) { return surface.heightAt(x,z); }
     }
@@ -142,7 +142,11 @@ public final class Island {
                     List<?> station = (List<?>)profile.get(i);
                     surface[i] = num(station.get(0)); bed[i] = num(station.get(1));
                 }
-                channels.add(new Channel(name,points,(float)num(p.get("width")),surface,bed,kind.equals("canal")));
+                boolean[] controls=new boolean[points.length];
+                if (p.get("controls") instanceof List<?> stations) {
+                    for (Object index : stations) controls[(int)num(index)]=true;
+                } else java.util.Arrays.fill(controls,true);
+                channels.add(new Channel(name,points,(float)num(p.get("width")),surface,bed,kind.equals("canal"),controls));
             }
         }
         coast = region("PD");
