@@ -1022,7 +1022,7 @@ public final class Gore {
         }
         if (w.lost(Part.LEG_R) || w.lost(Part.LEG_L)) return 0.12f;   // dragging itself along
         float worst = Math.max(w.hurt[Part.LEG_R.ordinal()], w.hurt[Part.LEG_L.ordinal()]);
-        return worst > 0.35f ? Math.max(0.6f, 1 - (worst - 0.35f)) : 1;
+        return worst > .12f ? Math.max(.5f, .92f - (worst - .12f)) : 1;   // Chris: one bad leg and you're slow, not just at death's door
     }
 
     // ------------------------------------------------------------------ slick blood
@@ -1030,7 +1030,11 @@ public final class Gore {
     public static final double WET = 150;
     private double nextSlipCheck;
     private final Map<Long, Double> slippedAt = new HashMap<>();
-    public int slips;
+    public int slips, trips;
+    /** He's running TO this one, or it's his job to watch where he puts his feet. */
+    private boolean minding(Npc n, Actor o) {
+        return n.duty != null || n.watch() || n.soldier || n.role == Npc.Role.MEDIC || n.goal == rpg.ai.Brain.Goal.AID || n.aidTarget == o.id || n.fightTarget == o.id || n.hasGoalPos && Math.hypot(n.gx - o.x, n.gz - o.z) < 2;
+    }
 
     /**
      * Blood on the ground is a thing in the world (gamefixes): while it is wet, anyone running through a pool of it may
@@ -1048,6 +1052,12 @@ public final class Gore {
             if (a instanceof Npc n && (n.reacting || !n.loaded)) continue;
             Double last = slippedAt.get(a.id);
             if (last != null && g.time - last < 8) continue;
+            // Chris: legging it through a scene with somebody lying across it. not everyone looks down
+            if (a instanceof Npc n && speed > 3.2f && g.reactions != null && rnd.nextFloat() < .25f * (1 - a.agility() / 140f)) for (Actor o : g.actors())
+                if (o != a && !(o instanceof rpg.animal.Animal) && !minding(n, o) && o.ragdoll != 0 && (!o.alive || o.wentDown) && Math.abs(o.y - a.y) < .6f && Math.hypot(o.x - a.x - a.vx / speed * .3f, o.z - a.z - a.vz / speed * .3f) < .45f) {
+                    slippedAt.put(a.id, g.time); trips++; g.state.commit("Tripped", a.id, o.id, Places.jurisdiction(a.x, a.z), 0, "over " + o.name); g.ai.say(n, "Whoa-!"); g.reactions.tripped(a); break;
+                }
+            if (a instanceof Npc n && n.reacting) continue;
             for (Evidence e : evidence) {
                 if (e.kind != Kind.BLOOD || g.time - e.wetAt > WET || e.size < 0.35f) continue;
                 if (Math.hypot(e.x - a.x, e.z - a.z) > e.size * 0.55f + 0.15f || Math.abs(e.y - a.y) > 0.6f) continue;
@@ -1582,7 +1592,7 @@ public final class Gore {
                 : e.kind == Kind.BODY ? new String[]{"There's a body here! Somebody call the police!", "Oh God, they're dead. They're dead!", "Hey! Hey, somebody! There's a body!", "Don't look. Oh, don't look."}[(int) Math.floorMod(n.id, 4L)]
                 : new String[]{"Help! Somebody call the police!", "There's blood everywhere! Somebody help!", "Somebody's hurt! Call someone!"}[(int) Math.floorMod(n.id, 3L)];
         g.ai.say(n, cry);
-        n.remember(new Memory("MURDER", 0, e.source, jur, g.state.minutes, Math.min(1, 0.7f + grave * 0.3f), "witnessed", e.id, 0, "found " + what), 24);
+        n.remember(new Memory("MURDER", 0, e.source, jur, g.state.minutes, Math.min(1, 0.7f + grave * 0.3f), "witnessed", e.id, 0, "found " + what), Npc.MEMORIES);
         n.nextThink = 0;
         n.cs.lastHurt = Math.max(n.cs.lastHurt, g.time - 10);
         g.state.commit("SceneSeverity", n.id, e.source, jur, 0, String.format("%.2f", grave));

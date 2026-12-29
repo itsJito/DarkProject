@@ -1,0 +1,44 @@
+// What the rest of a game has standing by when John's examples get going: whose numbers those are, and a lawyer.
+VAR_INT player1 scplayer
+VAR_INT flag_player_on_mission flag_hotel_mission1_passed
+VAR_INT goto_hotel_contact_blip lawyer_contact_blip
+VAR_INT bud3_garage flag_player_in_mall taxifirm_revenue protect_contact_blip
+VAR_INT mansion_clothes_created hotel_clothes_created safehouse_created2 clothes2_created clothes3_created clothes4_created clothes5_created clothes6_created
+VAR_INT clothes7_created clothes8_created clothes9_created clothes13_created
+VAR_FLOAT lawyerX lawyerY lawyerZ
+VAR_INT mansion_contact_blip sweet_contact_blip save_house_blip[20] grove_save_pickup[20]
+VAR_FLOAT bcrashX bcrashY bcrashZ save_pickupX[20] save_pickupY[20] save_pickupZ[20]
+
+main_loop:
+SCRIPT_NAME main
+lawyerX = 119.5
+lawyerY = -827.0
+lawyerZ = 10.0
+taxifirm_revenue = 5000
+clothes2_created = 1
+START_NEW_SCRIPT mission_start_hotel
+TERMINATE_THIS_SCRIPT
+
+lawyer_mission1_loop:
+SCRIPT_NAME law1
+WHILE TRUE
+	WAIT 250
+ENDWHILE
+
+// the shop that sells the outfit once the job's done
+cloth5:
+SCRIPT_NAME cloth5
+WAIT 0
+TERMINATE_THIS_SCRIPT
+
+// what the third one starts up once it's done
+cell_phone_cat:
+SCRIPT_NAME cat
+WAIT 0
+TERMINATE_THIS_SCRIPT
+
+bcrash_mission_loop:
+SCRIPT_NAME bcrash
+WHILE TRUE
+	WAIT 250
+ENDWHILE

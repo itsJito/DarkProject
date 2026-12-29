@@ -28,7 +28,7 @@ public final class Blocks {
             // routes go round and that burns whoever stands on it (id 38, once the test map's red marker)
             LAVA = 38,
             // 39 and 40 (two unused marker colours) are now interior walls: see the auto-faced walls below
-            DEBUG_FLOOR = 41, PLASTER = 42, BEAM = 43, BARE_PATCH = 44, MARK_GREEN = 45, TABLE = 46, BED = 47, HEADSTONE = 48, CHARRED = 49, ICE = 50,
+            DEBUG_FLOOR = 41, PLASTER = 42, BEAM = 43, BARE_PATCH = 44, SOFT_LAMP = 45 /* Simon: a green marker nobody used. Now it's a bulb that isn't mustard */, TABLE = 46, BED = 47, HEADSTONE = 48, CHARRED = 49, ICE = 50,
             // the building-block set (gamefixes): whole cubes, each with its own 64 x 64 texture and its material
             SPRUCE_LOG = 51, JUNGLE_LOG = 52, BIRCH_LOG = 53, GRANITE = 54, STONE_BRICKS = 55, MARBLE = 56, CLAY = 57, MUD = 58,
             SANDSTONE = 59, RED_SANDSTONE = 60, WHITE_GLASS = 61, LIGHT_BLUE_GLASS = 62, WHITE_CARPET = 63, BLACK_CARPET = 64,
@@ -213,7 +213,7 @@ public final class Blocks {
             case LEAVES, OAK_LEAVES, WILLOW_LEAVES, PINE_LEAVES, HEDGE, HERB_PATCH, FLAX_PATCH, BERRY_BUSH -> Material.FOLIAGE;
             case WHITE_CARPET, BLACK_CARPET, BROWN_CARPET, RED_CARPET, BED -> Material.CLOTH;
             case HAY_BALE -> Material.STRAW;
-            case IRON_BLOCK, GOLD_BLOCK, COPPER_BLOCK, ANVIL, LAMP, IRON_BARS -> Material.METAL;
+            case IRON_BLOCK, GOLD_BLOCK, COPPER_BLOCK, ANVIL, LAMP, SOFT_LAMP, IRON_BARS -> Material.METAL;
             case COAL_BLOCK -> Material.COAL;
             case GLASS, WHITE_GLASS, LIGHT_BLUE_GLASS -> Material.GLASS;
             case WATER -> Material.WATER;
@@ -281,7 +281,7 @@ public final class Blocks {
         f(CRAFT_TABLE, L_TABLE_TOP, L_TABLE_SIDE, L_PLANKS); f(SAWBENCH, L_SAW, L_TABLE_SIDE, L_PLANKS); f(TARGET, L_TARGET); f(FENCE, L_FENCE);
         f(STUMP, L_RINGS, L_BARK, L_RINGS); f(HERB_PATCH, L_HERB); f(FLAX_PATCH, L_FLAX); f(BERRY_BUSH, L_BERRY);
         f(CRATE, L_CRATE); f(BOOKCASE, L_PLANKS, L_BOOKS, L_PLANKS); f(LAVA, L_LAVA);
-        f(DEBUG_FLOOR, L_DEBUG); f(PLASTER, L_PLASTER); f(BEAM, L_BEAM); f(BARE_PATCH, L_BARE, L_DIRT, L_DIRT); f(MARK_GREEN, L_GREEN);
+        f(DEBUG_FLOOR, L_DEBUG); f(PLASTER, L_PLASTER); f(BEAM, L_BEAM); f(BARE_PATCH, L_BARE, L_DIRT, L_DIRT); f(SOFT_LAMP, L_LAMP);
         f(TABLE, L_TABLE_TOP, L_TABLE_SIDE, L_PLANKS); f(SEAT, L_PLANKS); f(BED, L_PLANKS); f(HEADSTONE, L_STONE); f(CHARRED, L_COAL); f(ICE,L_WATER);
         f(SPRUCE_LOG, L_SPRUCE_TOP, L_SPRUCE_BARK, L_SPRUCE_TOP); f(JUNGLE_LOG, L_JUNGLE_TOP, L_JUNGLE_BARK, L_JUNGLE_TOP); f(BIRCH_LOG, L_BIRCH_TOP, L_BIRCH_BARK, L_BIRCH_TOP);
         f(GRANITE, L_GRANITE); f(STONE_BRICKS, L_STONE_BRICKS); f(MARBLE, L_MARBLE); f(CLAY, L_CLAY); f(MUD, L_MUD);
@@ -358,7 +358,7 @@ public final class Blocks {
             default -> { }
         }
         for (int i = 1; i < COUNT; i++) if (glass(i)) { d[i] = new NativeEngine.BlockDef(AstrattoNative.BLOCK_SOLID | AstrattoNative.BLOCK_LIGHT_PASS); d[i].material = AstrattoNative.MATERIAL_GLASS; }
-        d[LAMP].emission = 15;
+        d[LAMP].emission = 15; d[SOFT_LAMP].emission = 15;
         // a hedge and a tree's leaves are solid to bodies - nobody walks through a
         // planter's hedge or stands inside a canopy - while still drawn cut-out and letting dappled light through
         for (int leaves : new int[]{LEAVES, OAK_LEAVES, WILLOW_LEAVES, PINE_LEAVES, HEDGE}) {
@@ -399,7 +399,7 @@ public final class Blocks {
         for (int i = 1; i < COUNT; i++) if (glass(i)) r[i] = def(FACES[i], AstrattoNative.RB_SOLID | AstrattoNative.RB_TRANSLUCENT);
         r[ICE] = def(FACES[ICE],AstrattoNative.RB_SOLID|AstrattoNative.RB_TRANSLUCENT);
         r[WATER] = def(FACES[WATER], AstrattoNative.RB_LIQUID | AstrattoNative.RB_TRANSLUCENT);
-        r[LAMP] = def(FACES[LAMP], cube | AstrattoNative.RB_EMISSIVE);
+        r[LAMP] = def(FACES[LAMP], cube | AstrattoNative.RB_EMISSIVE); r[SOFT_LAMP] = def(FACES[SOFT_LAMP], cube | AstrattoNative.RB_EMISSIVE);
         r[LAVA] = def(FACES[LAVA], cube | AstrattoNative.RB_EMISSIVE);
         for (int leaves : new int[]{LEAVES, OAK_LEAVES, WILLOW_LEAVES, PINE_LEAVES, BERRY_BUSH}) r[leaves] = def(FACES[leaves], AstrattoNative.RB_SOLID | AstrattoNative.RB_CUTOUT | AstrattoNative.RB_LEAF);
         r[HEDGE]=def(FACES[HEDGE],AstrattoNative.RB_SOLID | AstrattoNative.RB_CUTOUT | AstrattoNative.RB_SWAY);
@@ -552,6 +552,7 @@ public final class Blocks {
         // (0.1.9: a lantern's warm flame, and its bounce no longer floods the whole room evenly - the pool of light round
         // the lamp is its own direct light, Gfx.lampLights)
         p[LAMP * 8 + 4] = 2.6f; p[LAMP * 8 + 5] = 1.75f; p[LAMP * 8 + 6] = 0.85f;
+        p[SOFT_LAMP * 8 + 4] = 1.15f; p[SOFT_LAMP * 8 + 5] = 0.98f; p[SOFT_LAMP * 8 + 6] = 0.78f;
         p[FURNACE * 8 + 4] = 3f; p[FURNACE * 8 + 5] = 1.4f; p[FURNACE * 8 + 6] = 0.4f;
         return p;
     }

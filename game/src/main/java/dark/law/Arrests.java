@@ -65,6 +65,8 @@ public final class Arrests {
         /** Whoever's on their way over to pick up a kneeling prisoner. */
         long fetcher;
         /** The raided place's door they're leaving by, how far through it they are, since when it's their turn, and whether they're well clear of it. */
+        /** When he'll try it on (-1: hasn't thought about it, 0: not this one, or he's had his go). */
+        double tryAt = -1; public boolean tried, caught;
         rpg.objects.Door exit; int exitStep; double turnAt; boolean gone;
         /** Where they get put on their knees. */
         float[] spot;
@@ -930,6 +932,8 @@ public final class Arrests {
             // outside the gate: a metre on from the gate, away from the cell
             float gx = gate[0] - cellP[0], gz = gate[2] - cellP[2], gl = Math.max(0.1f, (float) Math.hypot(gx, gz));
             float ox = gate[0] + gx / gl * 1.0f, oz = gate[2] + gz / gl * 1.0f;
+            // somebody's calmed him down and wiped his duty with it. He's still in cuffs, he's still coming
+            if (s.duty == null || s.duty.kind != Duty.Kind.ESCORT) s.duty = new Duty(Duty.Kind.ESCORT, 0, s.x, s.z, s.yaw, false, g.time + 600, "being taken in");
             s.duty.until = o.duty.until = g.time + 600;
             switch (e.stage) {
                 case "CUFFING" -> {
@@ -996,7 +1000,9 @@ public final class Arrests {
                     float sl = Math.max(.1f, s.distTo(e.spot[0], e.spot[1])); steer(o.duty, s.x - (e.spot[0] - s.x) / sl * .7f, s.z - (e.spot[1] - s.z) / sl * .7f);
                     if (sl < .3f || t > 6) { e.stage = "HELD"; e.since = g.time; e.fetcher = 0; o.restraint = 0; o.restraintStyle = 0; o.duty = null; o.nextThink = 0; s.restraintStyle = Actor.R_KNEEL; }
                 }
+                case "BOLT" -> bolt(e, s, o, t);
                 case "WALKING", "IN" -> {
+                    if (nerve(e, s, o, t)) continue;
                     s.restraint = Actor.CUFFED; o.restraint = Actor.HOLDING;
                     boolean in = e.stage.equals("IN");
                     float tx = in ? cellP[0] : ox, tz = in ? cellP[2] : oz;
@@ -1133,6 +1139,38 @@ public final class Arrests {
 
         }
     }
+    /** Simon: whether he fancies his chances on the way. Hotheads and runners, out in the open, once. Everybody used to walk to jail like it was the bank. */
+    private boolean nerve(Escort e, Npc s, Npc o, double t) {
+        if (e.tried || !e.stage.equals("WALKING") || e.waiting || e.glideX != 0 || e.guide != null || e.exit != null && !e.gone) return false;
+        if (e.tryAt < 0) { var who = dark.social.Temperament.of(s); double odds = .3 * who.fight(s) + .15 * who.flee(s) + (e.resisting ? .15 : 0); e.tryAt = g.roll(s.id * 71, (long) e.began) < odds ? g.time + 4 + 10 * g.roll(s.id, (long) e.began + 5) : 0; }
+        if (e.tryAt == 0 || g.time < e.tryAt || near(DevCity.place("police"), s.x, s.z, 10) || s.distTo(o) > 1.6f || g.vox.skyLight((int) Math.floor(s.x), (int) Math.floor(s.eyeY() + 1), (int) Math.floor(s.z)) < .5f) return false;
+        bolts(e, s, o); return true;
+    }
+    /** For the check, and for nerve(): here he goes. */
+    public boolean bolts(Npc s) { Escort e = escorts.get(s.id); if (e == null || !e.stage.equals("WALKING") || !(g.actor(e.officer) instanceof Npc o)) return false; bolts(e, s, o); return true; }
+    private void bolts(Escort e, Npc s, Npc o) { e.tried = true; e.stage = "BOLT"; e.since = g.time; e.guide = e.oguide = null; e.spot = null; bolted++; g.ai.say(s, g.ai.fresh(s, "Get off me!", "I'm not going back in there!", "Let go! Let go of me!")); }
+    public int bolted, runDown;
+    public String stageOf(Npc s) { Escort e = escorts.get(s.id); return e == null ? "" : e.stage; }
+    /** A second of yanking, a run with his hands behind him, and a cop who's got both of his. Chris, he goes down on the kneel you already had. */
+    private void bolt(Escort e, Npc s, Npc o, double t) {
+        e.progressAt = g.time; s.restraint = Actor.CUFFED;
+        if (e.caught) {
+            s.restraintStyle = Actor.R_KNEEL; o.restraint = Actor.HOLDING; o.restraintStyle = Actor.R_TURN; s.struggle = o.struggle = Math.max(0, s.struggle - .02f); s.duty.x = s.x; s.duty.z = s.z; s.duty.arrivedAt = o.duty.arrivedAt = g.time; o.restrainX = s.x; o.restrainY = s.y + s.height * .5f; o.restrainZ = s.z;
+            if (t > 2.6) { s.riseAt = g.time; s.restraintStyle = Actor.R_TURN; s.struggle = o.struggle = 0; s.duty.run = o.duty.run = false; s.pace = 1; e.stage = "WALKING"; e.since = g.time; release(e, s, o); g.ai.say(o, g.ai.fresh(o, "You done? Walk.", "That's another charge. Move.")); }
+            return;
+        }
+        if (t < 1.1) { o.restraint = Actor.HOLDING; s.struggle = o.struggle = .95f; s.duty.x = s.x; s.duty.z = s.z; s.duty.arrivedAt = o.duty.arrivedAt = g.time; return; }
+        if (e.spot == null) {
+            double away = Math.atan2(s.z - o.z, s.x - o.x); e.spot = new float[]{s.x, s.z}; s.struggle = o.struggle = 0; o.startleAt = g.time; o.startleK = .8f; o.startleX = s.x; o.startleZ = s.z;
+            for (int k = 0; k < 11; k++) { double a = away + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2) * Math.PI / 7; float x = s.x + (float) Math.cos(a) * 24, z = s.z + (float) Math.sin(a) * 24; if (g.vox.navigation.validPoint(x, rpg.world.Ground.at(x, z), z, d -> !d.locked)) { e.spot[0] = x; e.spot[1] = z; break; } }
+            s.legs = o.legs = null; s.hasGoalPos = o.hasGoalPos = false; g.ai.say(o, g.ai.fresh(o, "Hey! Runner!", "Stop! Get back here!"));
+        }
+        s.pace = .68f; s.restraintStyle = Actor.R_TURN; s.duty.run = true; steer(s.duty, e.spot[0], e.spot[1]); o.restraint = 0; o.restraintStyle = 0;
+        if (t < 1.9) { o.duty.x = o.x; o.duty.z = o.z; o.duty.arrivedAt = g.time; return; }   // he's got to get his balance back first
+        o.duty.run = true; steer(o.duty, s.x, s.z);
+        if (o.distTo(s) < 1.15f || t > 16 && o.distTo(s) < 3) { e.caught = true; e.since = g.time; runDown++; s.duty.run = o.duty.run = false; s.pace = 1; s.legs = o.legs = null; g.state.commit("EscapeTried", s.id, o.id, rpg.world.Places.jurisdiction(s.x, s.z), 0, s.name + " ran from " + o.name + " in cuffs"); g.ai.say(o, g.ai.fresh(o, "Down! Get down!", "Where'd you think you were going?")); }
+    }
+
     /**
      * The officer's keys: the station's locked inner doors (the cell block's) are unlocked for the walk in, so the way to
      * the cells is open to the prisoner they lead. Each locks again the next time it swings shut.

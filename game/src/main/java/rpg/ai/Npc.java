@@ -54,16 +54,13 @@ public class Npc extends Actor implements Interactable {
     public long seatFurniture;
     /**
      * (0.3.9, gamefixes: recruitable allies) whose companion they are (0: their own), since when; the order they are under,
-     * its place and its foe; what their abilities wait on (game time each is ready again), and the abilities' effects
-     * pending (a power strike's heavy blow, a volley's shots left, a shield wall's end); the team they had before.
+     * its place; the team they had before.
      */
-    public long companionOf, orderTarget;
-    public double companionSince, shieldWallUntil;
+    public long companionOf;
+    public double companionSince;
     public Companions.Order order = Companions.Order.FOLLOW;
     public float orderX, orderZ;
-    public final double[] abilityReady = new double[Companions.Ability.values().length];
-    public boolean powerNext;
-    public int volleyLeft, homeTeam;
+    public int homeTeam;
     public double seatSince, seatHeld;
     public enum Role { MERCHANT, OFFICER, GUARD, WORKER, CITIZEN, THIEF, DRIVER, CONTACT, MUGGER, THUG, FARMER, FENCE, VAGRANT, MEDIC, HUNTER, FISHERMAN, TRADESPERSON, CIVIC 
         ;
@@ -85,15 +82,16 @@ public class Npc extends Actor implements Interactable {
     public enum Reply {
         WAVE(1.2f), NOD(1.2f), SHRUG(1.2f), STOP(1.2f), SHAKE(1.2f),
         /** For company: head back laughing, an arm out at something, a clap, both hands arguing, leaning in behind a hand. */
-        LAUGH(2.2f), POINT(1.9f), CLAP(1.8f), ARGUE(2.4f), WHISPER(2.4f);
+        LAUGH(2.2f), POINT(1.9f), CLAP(1.8f), ARGUE(2.4f), WHISPER(2.4f),
+        /** David: big ones, for when you're ten meters off. Bent double, hands up and back, turned away with a hand on the face, and "get outta here". */
+        DOUBLE(2.8f), BACKOFF(1.9f), TURNAWAY(2.6f), WAVEOFF(1.8f);
         public final float seconds;
         Reply(float seconds) { this.seconds = seconds; }
     }
     /** Something small they're doing while stood about (dark.ai.Habits), since when, and when the next may come. */
     public transient dark.ai.Habits.Habit habit;
     public transient double habitAt, habitNext;
-    public transient Reply reply;
-    public transient double replyAt=-10;
+    public transient double stepTill = -1; public transient float stepX, stepZ;
     public enum Leisure { NONE, READ, MAP, SELFIE, DRINK, SMOKE, SUNBATHE }
     public transient Leisure leisure = Leisure.NONE;
     public transient float leisureBlend, leisureTime;
@@ -141,7 +139,8 @@ public class Npc extends Actor implements Interactable {
     public int shotsHere;
     public float homeX, homeZ, postX, postZ;
     /** (0.5.0) The structure a quest moved this person's home to (sanctuary, a guest bed), else null: their census home. */
-    public String homeStructure;
+    /** Simon: which door is theirs. There was a field for this and nobody ever filled it in, so no couples, no rent rows, nobody in mourning at home. */
+    public String home() { return routine == null ? null : routine.home; }
     /** Whether the player has greeted them (once each: a courtesy, not a farm). */
     public boolean greeted;
     /** Whether they know the player by name and repute: met them (talked or traded), or heard of them from others. */
@@ -225,8 +224,10 @@ public class Npc extends Actor implements Interactable {
     public int paidOn = -1;
     /** When this NPC may next hold something out to the player (an offer is not pressed again straight after an answer). */
     public double offerAgain = -99;
+    /** Chris: it's broken, or there's two in it already. */
+    public transient boolean noBed;
     public boolean asleep() {
-        return alive && !reacting && goal == Brain.Goal.SLEEP && !cs.busy()
+        return alive && !noBed && !reacting && goal == Brain.Goal.SLEEP && !cs.busy()
                 && Math.hypot(x - homeX, z - homeZ) <= BED_REACH && Math.hypot(vx, vz) < 0.12;
     }
     /**
@@ -335,8 +336,6 @@ public class Npc extends Actor implements Interactable {
     public int patrolIndex;
     public String arrestJurisdiction = "";
     public double busyUntil, arrestedUntil = -1, diedAt = -1, lastDialogAt = -99, chatUntil = -1;
-    /** Who they opened their mouth to is due a word back at this time (under 0: had it). */
-    public transient double answerAt = -1;
     /** The body to search, once dead (0: none). */
     public long corpse;
     public double collectAgain = -99;
@@ -356,7 +355,7 @@ public class Npc extends Actor implements Interactable {
     public float shelterX, shelterZ; public double shelterAt = -1e9;
     /** (0.5.1) The fire gone over to on a cold day (Brain.Goal.WARM). */
     public float warmX, warmZ;
-    public double stallSince;
+    public double stallSince, askedAt, nearAt;
     /** (0.3.0) What they have done today, in their own words (Diary): what they talk about when asked. */
     public final Diary diary = new Diary();
     /** (0.3.0, gamefixes: smarter combat AI) pressing the attack on its target until (an attack token), resting out of it
@@ -377,12 +376,7 @@ public class Npc extends Actor implements Interactable {
     public boolean hostileToPlayer;
     public float aggroRange = 12;
     public float spawnX, spawnZ;
-    /** A line said aloud (shown over their head) until a time. */
-    public String speech;
-    /** (0.3.2) When the line was begun (its balloon eases in from then) and until when it is shown. */
-    public transient rpg.audio.SpeechTrack speechTrack;
     public transient Object dialogueSource;
-    public double speechAt = -99, speechUntil;
     /**
      * (0.3.1, gamefixes: four kinds of overhead dialogue) how the line is said, which sets its balloon: said to someone
      * (SAY), called out (SHOUT), said low (WHISPER), or thought aloud to no one (THINK).
@@ -398,10 +392,9 @@ public class Npc extends Actor implements Interactable {
     /** Wounded on the ground and awake. */
     public boolean floored(double now) { return alive && reacting && wentDown && floorWant != FloorWant.NONE && now - floorWantAt < 1; }
     public enum Voice { SAY, SHOUT, WHISPER, THINK }
-    public Voice voice = Voice.SAY;
     private final java.util.LinkedHashMap<String,Double> spoken = new java.util.LinkedHashMap<>();
     public void speak(String text,double now,double duration,boolean reply){
-        if(text==null || text.isBlank())return;String key=text.trim().toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+"," ");
+        if(text==null || text.isBlank() || scripted>now && scripted<now+60)return;String key=text.trim().toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+"," ");
         if(now-spoken.getOrDefault(key,-1000d)<12 || !reply && speech!=null && now<speechUntil+.75)return;
         spoken.put(key,now);while(spoken.size()>16)spoken.remove(spoken.keySet().iterator().next());speech=text;speechAt=now;
         speechTrack=new rpg.audio.SpeechTrack(text,id,now);
@@ -463,7 +456,7 @@ public class Npc extends Actor implements Interactable {
         chaseOffOf = 0; navPauseUntil = dutyUntil = 0; watchUntil = tailRestUntil = -999; dutyPhase = 0; hideSet = false;
         investigation = null; playerSighting = tip = null; hunt = null; duty = null; speech = null; tactic = null;
         lostGun = null; lostGunAt = -99;
-        cs.lastAttacker = 0; orderTarget = 0; order = Companions.Order.FOLLOW;
+        cs.lastAttacker = 0; order = Companions.Order.FOLLOW;
         seated = seatDown = kneeling = indoors = false; seatX = seatFrontX = seatFrontZ = Float.NaN; seatFurniture = 0; riseSince = -1;
         restraint = 0; proneTilt = 0; drawnFor = 0; leisure = Leisure.NONE; reply = null;
         hunger = (float) ((id * 37 % 100) / 100.0 * 0.4); fatigue = 0; social = (float) ((id * 53 % 100) / 100.0 * 0.5);
@@ -490,6 +483,8 @@ public class Npc extends Actor implements Interactable {
         return best;
     }
 
+    /** How much one head holds (4.10.11). What he saw and hasn't told anybody yet never gets pushed out, full or not. */
+    public static final int MEMORIES = 64;
     public void remember(Memory m, int cap) {
         for (int i = memories.size() - 1; i >= 0; i--) {
             Memory old = memories.get(i);
@@ -504,9 +499,9 @@ public class Npc extends Actor implements Interactable {
         memories.add(m);
         while (memories.size() > cap) {
             // forget the oldest that is not an unreported witnessed crime
-            int drop = 0;
+            int drop = -1;
             for (int i = 0; i < memories.size(); i++) if (!(memories.get(i).crime() && !memories.get(i).settled && memories.get(i).witnessed() && !memories.get(i).reported)) { drop = i; break; }
-            memories.remove(drop);
+            if (drop < 0) break; memories.remove(drop);
         }
     }
 
@@ -649,7 +644,7 @@ public class Npc extends Actor implements Interactable {
                     var event=g.state.commit(attempt,"PickpocketFailed",thief.id,person.id,Places.jurisdiction(person.x,person.z),0,"selected "+selected.def.id);
                     if(thief.eq.def(rpg.item.ItemDef.Slot.NECK)==Items.get("dodgy_necklace") && g.roll(attempt+1,person.id)<0.25)return Result.ok();
                     g.ai.notice(person,thief,"caught pickpocketing");thief.cs.staggered=0.8f;
-                    person.remember(new Memory("THEFT",thief.id,person.id,Places.jurisdiction(person.x,person.z),g.state.minutes,1,"witnessed",event.id(),selected.value(),"caught lifting an item"),24);
+                    person.remember(new Memory("THEFT",thief.id,person.id,Places.jurisdiction(person.x,person.z),g.state.minutes,1,"witnessed",event.id(),selected.value(),"caught lifting an item"), Npc.MEMORIES);
                     g.law.theft(thief,person.id,selected,null,event.id());return Result.ok();
                 }
                 if (!thief.store(stolen)) return Result.no("No room");
@@ -685,7 +680,7 @@ public class Npc extends Actor implements Interactable {
             if (a == g.player) g.chat.say(ok ? name + " has nothing worth taking." : "You fail to pick " + name + "'s pocket. They noticed!");
             if (!ok) {
                 g.ai.notice(this, a, "caught pickpocketing");
-                remember(new Memory("THEFT", a.id, id, Places.jurisdiction(x, z), g.state.minutes, 1f, "witnessed", ev.id(), 10, "caught pickpocketing"), 24);
+                remember(new Memory("THEFT", a.id, id, Places.jurisdiction(x, z), g.state.minutes, 1f, "witnessed", ev.id(), 10, "caught pickpocketing"), Npc.MEMORIES);
                 a.hp = Math.max(1, a.hp - 5);
                 a.cs.staggered = 0.8f;
             }

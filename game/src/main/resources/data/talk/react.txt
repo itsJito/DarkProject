@@ -1,0 +1,484 @@
+# Little things. Somebody leans on a horn, it starts rainin', you walk by lookin' like a crime scene. Short ones, they're sayin' it over their shoulder.
+# Simon, you find the moment, I got the mouth: g.city.banter.line("react.horn", n, who, false). Null means they keep it to theyself.
+
+## react.horn
+[]
+I heard you the first time!
+Is that horn load-bearing?
+Honk again. That'll fix the economy.
+Great, now I'm deaf and late.
+Do you do weddings?
+I'm walking here! Slowly, now!
+[tourist]
+Oh! Local music!
+[type=hoa]
+That's four decibels over the binder!
+[type=guru]
+That horn is your inner child. Hug it.
+[type=radio]
+They want you to honk. Don't give them the honk.
+[vagrant]
+That's my alarm clock. Thank you.
+[crew=kinfolk]
+You better have a reason behind that horn.
+Honk at me one more time.
+[crew=demonios]
+Ey! My abuela honks harder than that!
+You in a hurry, ese? Get out and run.
+[crew=yakuza]
+Oi. Horn is not steering wheel.
+You press again, I take horn home.
+[crew=mafia]
+You got a horn. I got your plate number.
+[cop]
+Lay off the horn, that's a citation.
+
+## react.rain
+[]
+And I just washed my hair for this meeting.
+Of course. I washed the car. Of course.
+Perfect. My shoes were too dry anyway.
+The app said zero percent. Zero!
+Run! It's getting on the good jacket!
+[type=influencer]
+Quick, get me looking sad in this!
+[type=flipper]
+Put it in the listing. Water feature.
+[type=wellness]
+Mouths open, everyone! It's free alkaline!
+[type=crypto]
+It's a dip. Just hold.
+[tourist]
+We paid extra for sun!
+[vagrant]
+There goes the bedroom.
+[crew=kinfolk]
+Nah. Not on these shoes.
+Everybody inside. I just got my hair did.
+[crew=demonios]
+Chale, I just waxed the ride!
+[crew=yakuza]
+Rain. On silk. Unforgivable.
+[crew=mafia]
+Get the car. No, closer. Closer.
+[cop]
+That's the shift over. Nobody robs a bank wet.
+
+## react.blood
+[soft]
+Is that blood? Is that yours?
+Oh no. No, no. I'm crossing the street.
+[]
+Rough day at the butcher's?
+You've got a little something. Everywhere.
+Cold water gets that out. Don't ask me how I know.
+I didn't see that. I'm not seeing it right now.
+Tell me you're a painter.
+[hard]
+Did you win, at least?
+[type=influencer]
+Is that real? Who does your makeup?
+[type=hoa]
+You're dripping on a common area.
+[type=guru]
+I see you've had a breakthrough.
+[tourist]
+Excuse me, are you with the theater?
+[medic]
+Is any of that yours? Hold still.
+[crew=kinfolk]
+Go home and change, man. You look like evidence.
+[crew=demonios]
+Homes, burn that shirt. It's snitching on you.
+[crew=yakuza]
+Your shirt talk too much. Change it.
+[crew=mafia]
+What are you, an amateur? Club soda. Then fire.
+[cop]
+Hey. You want to tell me about that shirt?
+
+## react.shut
+[]
+Closed? The sign says open! The sign lied to my face!
+I walked here. On purpose. With my legs.
+Back in five minutes. Whose five minutes?
+They're shut. I had exact change and everything.
+[hungry]
+No. No! I can see the sandwich from here!
+[type=radio]
+Closed. That's how it starts.
+[type=founder]
+See, an app wouldn't have a door.
+[type=politics]
+Shut early? That's a jobs plan with extra rest.
+[tourist]
+Is it closed, or is it a concept?
+[crew=kinfolk]
+Closed? It's the middle of the day. Who raised these people?
+[crew=demonios]
+Closed, homes. And I put on a clean shirt.
+[crew=yakuza]
+Closed. No bow, no sign. Rude shop.
+[crew=mafia]
+Closed. He didn't mention that to anybody. Interesting.
+
+## react.where_they_died
+# no bits in this one. Somebody's kid lay there
+[]
+That's where they found the body, isn't it.
+I walk past here every day. It was right there.
+Somebody should put some flowers down.
+I keep looking at the spot. I don't know why.
+They cleaned it up so fast.
+[soft]
+I can't go past there. I'll take the long way.
+[tourist]
+What happened here? Never mind. I don't want to know.
+[vagrant]
+Whoever it was, they were somebody to somebody.
+[crew=kinfolk]
+Keep it respectful. Somebody died right there.
+[crew=demonios]
+Take your hat off, homes. Somebody died there.
+[crew=yakuza]
+Man died here. Walk quiet.
+[crew=mafia]
+Show some respect. That was somebody's family.
+[cop]
+We still don't have much on this one. Bothers me every time I walk by.
+
+## react.shut
+[place]
+{place} is closed. I walked here. You know how long it took to want to?
+{place}'s shut. There goes the only plan I had today.
+## react.glass
+[]
+Was that a window?
+That sounded expensive.
+Something broke. For once it wasn't me.
+Somebody's landlord just felt that.
+[soft]
+What was that? What was THAT?
+[type=flipper]
+Hear that? Open concept.
+[type=hoa]
+Which unit was that? Nobody move! Which unit?
+[job=landlord]
+That better not be one of mine. That's coming out of a deposit.
+[tourist]
+Is that part of the tour?
+[crew=kinfolk]
+Whose window was that? Y'all got insurance?
+[crew=demonios]
+Ey, who's breaking stuff without a meeting?
+[crew=yakuza]
+Glass. Somebody is clumsy today.
+[crew=mafia]
+I didn't hear that. You didn't hear that.
+[cop]
+That was glass. Stay on your toes.
+## react.alarm
+[]
+That alarm's been louder than my whole marriage.
+Somebody turn that off! Or finish robbing it!
+Car, shop or smoke? I can't tell them apart anymore.
+Don't look at it. If you look, you're a witness.
+[soft]
+I'm leaving. I'm leaving before it's on the news.
+[type=radio]
+That's the test. The real one's silent.
+[type=founder]
+Ours texts you, two days later. Much calmer.
+[job=store_clerk]
+Not my shop. Not my shop. Please not my shop.
+[crew=kinfolk]
+That ain't us. Is it us? That ain't us.
+[crew=demonios]
+Amateurs, homes. You cut the wire first.
+[crew=yakuza]
+So loud. No craft anymore.
+[crew=mafia]
+In my day you didn't trip it. You bought the guy who installed it.
+[cop]
+That's an alarm. Ten bucks says it's a cat.
+## react.door
+[]
+There's a handle! They have handles!
+Knocking's free, you know!
+That door had a family!
+Was it locked, or do you just hate doors?
+[soft]
+Oh my God, take whatever you want!
+[type=hoa]
+That door was approved! It was the only one!
+[type=flipper]
+Well, that's one less thing to stage.
+[job=landlord]
+You're paying for that. You're paying for that twice.
+[crew=kinfolk]
+Who comin' in like that? Use your manners!
+[crew=demonios]
+Ey! We just fixed that door, ese!
+[crew=yakuza]
+Door slides. You break. Why?
+[crew=mafia]
+Who raised you? A truck?
+[cop]
+That's our move. You need a warrant for that.
+## react.sprint
+[]
+Where's the fire?
+Slow down! Nothing here's worth it!
+Whatever you're late for, it already started!
+Whoa! Did you pay for that?
+[type=guru]
+You can't outrun yourself! I have a course on it!
+[type=wellness]
+Your aura's back there! You dropped it!
+[type=radio]
+What do they know? What's behind us?
+[type=hoa]
+No running! It's posted! I posted it!
+[tourist]
+Is it a marathon? Do we clap?
+[job=retiree]
+I used to run like that. Then I got where I was going.
+[crew=kinfolk]
+Who chasin' you? Point 'em out.
+[crew=demonios]
+Órale, somebody's late for work!
+[crew=yakuza]
+Run is for people with bad planning.
+[crew=mafia]
+Never run. It makes everybody curious.
+[cop]
+Hey! Is there a reason you're running?
+## react.jumping
+[]
+Are you okay? Is it bees?
+The ground's fine. I checked it this morning.
+Is this a protest?
+I don't have any change, if that's a performance.
+[type=influencer]
+Is this a trend? Why didn't anybody tell me it's a trend?
+[type=wellness]
+Yes! Shake the lymph!
+[type=founder]
+Love the energy. Would you do that in a costume for equity?
+[type=crypto]
+That's my chart! That's exactly what it does!
+[tourist]
+Do we tip this one?
+[crew=kinfolk]
+Man, somebody get this fool a trampoline.
+[crew=demonios]
+You need the bathroom, homes? It's inside.
+[crew=yakuza]
+Is this one broken?
+[crew=mafia]
+Somebody owes that one a drink, or a doctor.
+[cop]
+I don't have a form for this.
+## react.crouch
+[]
+I can hear your knees.
+Can I help you? You're very low.
+Did you lose a contact, or your mind?
+You know I can see you, right?
+[soft]
+Why are you down there? Why are you down there behind ME?
+[type=guru]
+You're in your small self. Stand up. Ninety dollars.
+[type=influencer]
+Are you getting the low angle? Good. Get the low angle.
+[type=hoa]
+Loitering has a height requirement, and you're under it.
+[crew=kinfolk]
+You got three seconds to be taller.
+[crew=demonios]
+What are you, a cat? Get up, ese.
+[crew=yakuza]
+Ninja is my country's thing. You are bad at it.
+[crew=mafia]
+Get up. You're embarrassing both of us.
+[cop]
+Stand up slowly, and tell me what you dropped.
+## react.stare
+[]
+Is there something on my face?
+Take a picture. Actually, don't.
+Do I know you, or do you just have the time?
+Blink. Please. One of us has to.
+[soft]
+Okay. Hi. I'm going to walk now. Bye.
+[hard]
+You want something, or are you furniture?
+[type=influencer]
+I know. It's me. You can breathe.
+[type=radio]
+Tell your bosses I've got nothing to say. And then tell them more.
+[type=politics]
+I sense an undecided voter.
+[type=crypto]
+You want in, don't you? I can see it.
+[vagrant]
+You can see me? Huh. Been a while.
+[crew=kinfolk]
+You lookin' for somethin', or you found it?
+[crew=demonios]
+What you looking at, ese? I'm not a menu.
+[crew=yakuza]
+You look long time. You want to buy?
+[crew=mafia]
+You got a memory problem? I can give you one.
+[cop]
+Something I can help you with? No? Then look over there.
+## react.follow
+[]
+Are we going to the same place, or am I?
+You've been behind me since the corner.
+If this is about the parking spot, take it!
+I'm going the long way now. See? That's you, still there.
+[soft]
+I've got my keys in my hand! And a sandwich!
+[hard]
+Turn around and be somebody else's problem.
+[type=influencer]
+Following me's free online, you know.
+[type=radio]
+I knew it. I said it on the phone, and now here you are.
+[type=guru]
+Everybody follows somebody. There's a sign-up sheet.
+[crew=kinfolk]
+You my shadow now? Shadows get stepped on.
+[crew=demonios]
+One more block, homes, and we're gonna have to talk.
+[crew=yakuza]
+You follow. I notice. Now you go.
+[crew=mafia]
+You want to walk with me, walk in front.
+[cop]
+You need an officer, or are you just tailing one?
+## react.mask
+[]
+It's not that cold in here.
+Please be a skier. Please be a skier.
+Is that for a robbery, or your skin?
+I'm just going to leave my wallet out and go.
+[job=store_clerk]
+We have cameras. They don't work, but we have them.
+[job=bank_teller]
+I'll need to see at least some face.
+[job=landlord]
+Whoever you are, are you on the lease?
+[type=wellness]
+Your pores can't breathe in that. That's the real crime.
+[type=influencer]
+Mysterious. Who's your stylist?
+[tourist]
+Ooh, a local costume!
+[crew=kinfolk]
+Take that off inside. Somebody raised you.
+[crew=demonios]
+We know it's you, homes. Nobody else walks like that.
+[crew=yakuza]
+Mask inside. Very rude. Very sweaty.
+[crew=mafia]
+You wear that in, you better be leaving with something.
+[cop]
+Let's see a face. Now.
+## react.undressed
+[]
+You forgot half of it!
+Laundry day, huh?
+There are children here! I'm not one, but still!
+I've had this dream. I was you.
+[soft]
+Oh! Okay. Looking at the sky. Nice sky.
+[type=influencer]
+Who's your sponsor? You need a sponsor.
+[type=hoa]
+There's a dress code for lawns. Imagine what there is for you.
+[type=wellness]
+Yes! Let the skin vote!
+[type=founder]
+Clothes as a feature, not a default. I get it.
+[tourist]
+How far is the beach? You look like you'd know.
+[crew=kinfolk]
+Where the rest of you at?
+[crew=demonios]
+Somebody rob you, homes, or you just feeling free?
+[crew=yakuza]
+Where is trouser?
+[crew=mafia]
+Get this person a coat. I'm trying to eat.
+[cop]
+Pants. Find some.
+## react.carrying
+[]
+Did that come with a receipt?
+Moving day?
+That's a lot of stuff for somebody with no bag.
+Need a hand? No? No, I bet you don't.
+[trait=nosy]
+Where'd you get that? No, really. Where?
+[type=flipper]
+How much for that? I didn't ask where it's from.
+[type=hoa]
+Is that going in, or coming out? It matters. There's a form.
+[job=store_clerk]
+I sold one just like that. I think. Did I sell that?
+[vagrant]
+Look at you. All that, and nowhere to put it either.
+[crew=kinfolk]
+That's nice. That was somebody's, though.
+[crew=demonios]
+Órale, shopping? What time did they open for you?
+[crew=yakuza]
+Heavy? Honest things are lighter.
+[crew=mafia]
+That fell off a truck? I know the truck.
+[cop]
+That yours? Think before you answer.
+## react.glass_old
+[]
+Still broken. We're calling it a feature now.
+They're going to fix that window right after the pothole.
+That window's been open longer than the shop.
+I miss that glass. You could see yourself giving up in it.
+[type=politics]
+We're forming a committee on that window.
+[type=hoa]
+Day two. I've sent four letters to a hole.
+[type=flipper]
+That's ventilation. That's two hundred a month.
+[type=wellness]
+Finally, a building that breathes.
+[job=landlord]
+Somebody should fix that. Not me. Somebody.
+[vagrant]
+They put cardboard up. Now it's got my kind of walls.
+[crew=kinfolk]
+Somebody still ain't fixed that? Looks bad on the block.
+[crew=demonios]
+My cousin does windows. My cousin also does windows.
+[crew=yakuza]
+Still broken. No pride in this street.
+[crew=mafia]
+A little envelope every week, that window'd be fixed.
+
+## react.far_shot
+[any]
+That's not a car.
+Few blocks over. Not my blocks.
+Fireworks. In my head, it's always fireworks.
+Somebody's having a worse day than me.
+You heard that, right?
+Is that... okay. Okay, it stopped.
+[job=retiree]
+Forty years I've lived here. That one's a rifle.
+[type=influencer]
+Did anybody get that? Nobody got that?
+[type=hoa]
+There's a form for that kind of noise.

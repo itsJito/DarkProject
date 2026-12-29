@@ -94,12 +94,13 @@ def main():
     cli.add_argument("--quality",choices=("low","medium","high","ultra"),default="high")
     cli.add_argument("--native",action="store_true",help="use the isolated PARADISO engine build")
     cli.add_argument("--compile",action="store_true",help="use a local javac overlay for iterating on the map")
+    cli.add_argument("--map-only",action="store_true",help="compile the map and camera tools against the already built city launcher")
     cli.add_argument("--check",action="store_true",help="compile and run Phase 1 contact checks without opening a window")
     cli.add_argument("--packaged",action="store_true",help="use the game and engine jars without development overrides")
     args=cli.parse_args()
     if args.pace_ms and (not args.profile or not 0<args.pace_ms<=250):
         cli.error("--pace-ms requires --profile and a delay of 1 to 250 ms")
-    if args.check:
+    if args.check or args.map_only:
         args.compile=True
     if args.compact:
         scale=min(1,1280/args.width,720/args.height) if min(args.width,args.height)>0 else 1
@@ -136,13 +137,25 @@ def capture(args,folder):
         overlay=BUILD/"paradiso-classes"
         # The quick compiler and Gradle can both be between builds. Keep the
         # packaged game last so it never shadows a freshly compiled class.
-        cp=os.pathsep.join([cp,str(BUILD/"tmp/jc"),str(game_jar)])
+        # Prefer the quick compiler when its HUD is newer than the Gradle
+        # classes. Main and the inventory screen must agree on the kit API.
+        quick=BUILD/"tmp/jc"
+        hud=Path("rpg/ui/Hud.class")
+        gradle=BUILD/"classes/java/main"
+        fresh=(quick/hud).exists() and (not (gradle/hud).exists() or
+                                        (quick/hud).stat().st_mtime>(gradle/hud).stat().st_mtime)
+        order=[str(quick),cp] if fresh else [cp,str(quick)]
+        cp=os.pathsep.join([*order,str(game_jar)])
         if args.compile:
             overlay.mkdir(exist_ok=True)
             files=[*sorted((ENGINE/"cam").glob("*.java")),*sorted((ENGINE/"exstress").glob("*.java")),
                    *sorted((ENGINE/"terrain").glob("*.java")),*sorted((SOURCES/"dark/paradiso").glob("*.java")),
                    ENGINE/"bridge/RenderCommands.java",ENGINE/"bridge/AstrattoNative.java",ENGINE/"render/Shaders.java",
-                   SOURCES/"rpg/Main.java",SOURCES/"rpg/world/WorldMap.java"]
+                   SOURCES/"rpg/world/WorldMap.java"]
+            if not args.map_only:
+                files.append(SOURCES/"rpg/Main.java")
+            else:
+                print("Map-only compilation using the existing rpg.Main launcher",flush=True)
             if args.check:
                 files.extend(Path(__file__).with_name(name+".java") for name in
                              ("IslandChecks","Traverse","Check","FloraChecks","WeatherChecks","ShotChecks"))
@@ -210,7 +223,7 @@ def capture(args,folder):
             sys.exit(f"EXSTRESS film missing for {args.name}. Use --compile after a source change.")
         with (dest/"EXSTRESS.txt").open("w",encoding="utf-8") as report:
             subprocess.run([java,"-Xmx320m","-XX:ActiveProcessorCount=1","-XX:+UseSerialGC",
-                            "-Dfile.encoding=UTF-8","-cp",cp,"astratto.exstress.Review",str(reel)],
+                            "-Dfile.encoding=UTF-8","-Dexstress.allFrames=true","-cp",cp,"astratto.exstress.Review",str(reel)],
                            cwd=GAME,check=True,stdout=report)
         print(f"Film {reel}. Review {dest/'EXSTRESS.txt'}")
     run()

@@ -123,6 +123,8 @@ public final class Ems {
         if (n.look.female != female) n.look = rpg.actor.Appearance.of(rpg.ai.AiSystem.group(Npc.Role.MEDIC), id, female);
         n.loaded = false; n.offstage = true;   // streamed in when the player is near, like anyone else
         n.routine = new Routine("ems:" + i, title, Routine.Schedule.CLINIC, h.id, point == null ? "medic" : point, null, "calm", ""); n.routine.watch = 1 + (i / 2 & 1);
+        // two days off each, spread out, so there's never more than two of a watch home at once. They were doing seven, all eight of them
+        n.routine.week = new boolean[7]; java.util.Arrays.fill(n.routine.week, true); int off = (i / 4 * 2 + (i & 1)) * 2; n.routine.week[off % 7] = n.routine.week[(off + 1) % 7] = false;
         n.postX = n.dutyX = n.spawnX = n.homeX = n.routine.postX = x;
         n.postZ = n.dutyZ = n.spawnZ = n.homeZ = n.routine.postZ = z;
         n.postY = n.homeY = n.y = n.routine.postY = y;

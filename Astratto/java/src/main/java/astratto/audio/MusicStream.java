@@ -9,7 +9,7 @@ import java.util.function.Supplier;
 import org.lwjgl.system.MemoryUtil;
 
 /**
- * UltraEngine (2.3): music minutes long, never decoded whole. A track is an engine stream - a ring of a few seconds at
+ * UltraAudio (2.3): music minutes long, never decoded whole. A track is an engine stream - a ring of a few seconds at
  * the mixer's rate - that a decoder thread of its own keeps topped up from the file as the mixer drains it, so a
  * fourteen-minute MP3 costs a few hundred kilobytes instead of hundreds of megabytes, and nothing is decoded on the
  * game's thread. Play {@link #sound()} with one voice on the music bus; when the voice has ended, {@link #close()} the
@@ -43,7 +43,7 @@ public final class MusicStream implements AutoCloseable {
 
     /** Opens a track and starts decoding it ahead. Null when the engine has no audio or the stream was refused. Game thread. */
     public static MusicStream open(NativeEngine engine, String name, Supplier<InputStream> source, boolean loop) {
-        long s = engine.createStream(2, UltraEngine.RATE * RING_SECONDS);
+        long s = engine.createStream(2, UltraAudio.RATE * RING_SECONDS);
         if (s == 0) return null;
         MusicStream m = new MusicStream(engine, s, name, source, loop);
         m.thread.start();
@@ -54,7 +54,7 @@ public final class MusicStream implements AutoCloseable {
     public long sound() { return sound; }
     public String name() { return name; }
     /** Seconds decoded into the ring so far (a voice started once this is a fraction of a second never begins dry). */
-    public double buffered() { return written / (double) UltraEngine.RATE; }
+    public double buffered() { return written / (double) UltraAudio.RATE; }
     /** The decoder has handed over the whole track (and marked its end), or failed. */
     public boolean decoded() { return done; }
     /** Why decoding stopped early, or null. */
@@ -153,11 +153,11 @@ public final class MusicStream implements AutoCloseable {
         double pos;
         float lastL, lastR;
         boolean primed;
-        Resampler(int from) { this.from = from; this.step = from / (double) UltraEngine.RATE; }
+        Resampler(int from) { this.from = from; this.step = from / (double) UltraAudio.RATE; }
 
         int run(short[] b, int ch, int frames, FloatBuffer out) {
             int n = 0, cap = out.capacity() / 2;
-            if (from == UltraEngine.RATE) {
+            if (from == UltraAudio.RATE) {
                 for (int i = 0; i < frames && n < cap; i++, n++) {
                     float l = b[i * ch] / 32768f, r = ch > 1 ? b[i * ch + 1] / 32768f : l;
                     out.put(n * 2, l); out.put(n * 2 + 1, r);

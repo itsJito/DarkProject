@@ -18,6 +18,8 @@ public final class ItemStack {
     /** The owner; for a stolen stack, the first of its victims (see {@link #victims()}). */
     public long owner;
     public boolean stolen;
+    /** Jim: off a shop's shelf and not paid for (the shop), null otherwise. */
+    public String unpaid;
     /** Where the stack first came from (an entity id), kept across transfers. */
     public long origin;
     /** A bag's own grid (null for anything that is not a container). */
@@ -36,7 +38,7 @@ public final class ItemStack {
 
     public ItemStack(ItemDef def, int amount) {
         this.def = def; this.amount = amount;
-        if (def.bagW > 0) { inner = new Inventory(def.bagW, def.bagH); inner.container = true; }
+        if (def.bagW > 0) { inner = new Inventory(def.bagW, def.bagH); inner.container = true; inner.only = s -> s.inner == null && !dark.item.CityItems.firearm(s.def); }
         charges = def.maxCharges;
     }
     public ItemStack(ItemDef def, int amount, long owner, boolean stolen, long origin) { this(def, amount); this.owner = owner; this.stolen = stolen; this.origin = origin; }
@@ -56,7 +58,7 @@ public final class ItemStack {
 
     /** Whether two stacks may merge: one definition, no bags; clean ones of one owner, stolen ones of anyone. */
     public boolean sameKind(ItemStack o) {
-        return o != null && o.def == def && (dark.econ.Drug.of(def)==null || origin==o.origin && java.util.Objects.equals(mods, o.mods)) && inner == null && o.inner == null && o.stolen == stolen && (stolen || o.owner == owner);
+        return o != null && o.def == def && java.util.Objects.equals(unpaid, o.unpaid) && (dark.econ.Drug.of(def)==null || origin==o.origin && dark.econ.Drug.same(this, o)) && inner == null && o.inner == null && o.stolen == stolen && (stolen || o.owner == owner);
     }
 
     /** Takes another stack of the same kind into this one (amount and, when stolen, its victims). */
@@ -66,6 +68,7 @@ public final class ItemStack {
             for (Map.Entry<Long, Integer> e : s.victims().entrySet()) mine.merge(e.getKey(), e.getValue(), Integer::sum);
             ledger = mine.size() > 1 ? mine : null;
         }
+        if (dark.econ.Drug.of(def) != null) dark.econ.Drug.blend(this, s);
         amount += s.amount;
     }
 
@@ -100,7 +103,7 @@ public final class ItemStack {
     /** Part of the stack, from its front (a bag never splits: its grid is its own). */
     public ItemStack copy(int n) {
         ItemStack c = new ItemStack(def, n, owner, stolen, origin);
-        c.charges = charges; c.wear = wear; if (mods != null) c.mods = new java.util.TreeMap<>(mods);
+        c.unpaid = unpaid; c.charges = charges; c.wear = wear; if (mods != null) c.mods = new java.util.TreeMap<>(mods);
         if (stolen && ledger != null) {
             LinkedHashMap<Long, Integer> part = new LinkedHashMap<>();
             int left = n;

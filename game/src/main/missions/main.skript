@@ -1,0 +1,8 @@
+// Everything in this folder ends up in main.ask by itself, this one first. What everybody shares goes in here.
+
+VAR_INT player1
+VAR_INT scplayer
+VAR_INT flag_player_on_mission
+
+flag_player_on_mission = 0
+TERMINATE_THIS_SCRIPT

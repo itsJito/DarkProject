@@ -1,0 +1,42 @@
+{
+ "_": "What John's examples have that our game never will: whose gangs they are, and one other city. Only the tests use this.",
+ "_constants": {
+  "CARCOLOUR_LIGHTBLUEGREY": 0,
+  "WEATHER_SUNNY_SMOG_LA": 0,
+  "WEATHER_SUNNY_COUNTRYSIDE": 0,
+  "WEATHER_RAINY_SF": 2,
+  "WEATHER_EXTRASUNNY_LA": 0,
+  "WEATHER_EXTRASUNNY_DESERT": 0
+ },
+ "_words": {
+  "GANG": [
+   "GANG_FLAT",
+   "GANG_GROVE",
+   "GANG_NMEX",
+   "GANG_SMEX"
+  ],
+  "PEDTYPE": [
+   "PEDTYPE_GANG_GROVE"
+  ]
+ },
+ "IS_PS2_KEYBOARD_KEY_JUST_PRESSED": {
+  "code": "7E00",
+  "args": [
+   "text"
+  ],
+  "cond": true
+ },
+ "IS_PS2_KEYBOARD_KEY_PRESSED": {
+  "code": "7E01",
+  "args": [
+   "text"
+  ],
+  "cond": true
+ },
+ "SET_LA_RIOTS": {
+  "code": "7E02",
+  "args": [
+   "value"
+  ]
+ }
+}

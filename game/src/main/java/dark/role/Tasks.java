@@ -23,7 +23,7 @@ import rpg.item.Items;
  * count toward promotion. Payment that the payer cannot cover is owed, never invented.
  */
 public final class Tasks {
-    public record Step(String kind, String at, String to, String item, int seconds, long amount, String label) {}
+    public record Step(String kind, String at, String to, String item, int seconds, long amount, String label, String say) {}
     public record Def(String id, Roles.Role role, String title, String giver, String payer, Money.Route route, long payMin, long payMax, boolean duty, boolean entry, int milestone, List<Step> steps) {}
 
     /** The task under way. */
@@ -55,7 +55,7 @@ public final class Tasks {
             @SuppressWarnings("unchecked") Map<String, Object> d = (Map<String, Object>) e.getValue();
             List<Step> steps = new ArrayList<>();
             for (Map<String, Object> s : Data.list(d, "steps"))
-                steps.add(new Step(Data.str(s, "do", "go"), Data.str(s, "at", null), Data.str(s, "to", null), Data.str(s, "item", null), (int) Data.lng(s, "seconds", 0), Data.lng(s, "amount", 0), Data.str(s, "label", "")));
+                steps.add(new Step(Data.str(s, "do", "go"), Data.str(s, "at", null), Data.str(s, "to", null), Data.str(s, "item", null), (int) Data.lng(s, "seconds", 0), Data.lng(s, "amount", 0), Data.str(s, "label", ""), Data.str(s, "say", null)));
             List<Object> pay = Data.raw(d, "pay");
             defs.put(e.getKey(), new Def(e.getKey(), Roles.Role.valueOf(Data.str(d, "role", "CIVILIAN")), Data.str(d, "title", e.getKey()), Data.str(d, "giver", ""), Data.str(d, "payer", ""),
                     Money.Route.valueOf(Data.str(d, "route", "POCKET")), pay.isEmpty() ? 0 : ((Number) pay.get(0)).longValue(), pay.isEmpty() ? 0 : ((Number) pay.get(1)).longValue(),
@@ -153,6 +153,13 @@ public final class Tasks {
                     advance = true;
                 }
             }
+            // walk up to somebody and have it out with them. They've got to be on their feet and not busy getting shot at
+            case "meet" -> {
+                if (g.actor(Residents.id(s.to())) instanceof Npc to && to.alive && to.distTo(g.player) < 2.6f && to.fightTarget == 0 && !g.law.inCustody(to)) {
+                    if (s.say() != null) g.ai.say(to, s.say());
+                    advance = true;
+                }
+            }
             case "carry" -> {
                 ItemDef it = Items.find(s.item());
                 if (near(s.at(), 1.8f) && it != null && g.player.has(it, 1)) { g.player.takeItems(it, 1); g.state.burn(it, 1); advance = true; }
@@ -182,12 +189,12 @@ public final class Tasks {
         Active a = active;
         active = null;
         Def d = a.def;
-        completed++;
+        completed++; if (d.role().legitimateWork()) city.profile.worked(); if (d.role().syndicate()) city.factionOps.helped(Turf.org(d.role()), g.player.x, g.player.z);
         done.add(g.state.clockText() + " " + d.title());
         g.state.commit("TaskCompleted", city.me, 0, DevCity.CITY, a.event, d.title());
         // a collection's money reaches the treasury from its outside contracts before anyone is paid from it
         if (a.collected > 0) {
-            var org = city.roles.org(city.me, Roles.Role.MAFIA);
+            var org = city.roles.org(city.me, d.role());
             String treasury = org != null ? org.treasury : "org:mafia";
             city.ledger.transfer("ext:contracts", treasury, a.collected, "collections (contract payments)", city.ledger.newEvent());
         }

@@ -754,11 +754,16 @@
    ]
   }
  ],
+ "turf": {"cue": {"MAFIA": 119, "DEMONIOS": 70, "YAKUZA": 120, "KINFOLK": 136}, "opening": {"IMF-04": {"cigarettes_sphynx": 40, "cigarettes_wolfe": 40}, "IMF-06": {"cigarettes_sphynx": 40}, "YAK-01": {"sealed_supplies": 3, "component_lot": 2}, "YAK-03": {"component_lot": 4}, "YAK-05": {"component_lot": 3}, "LDM-01": {"sealed_supplies": 4}, "LDM-04": {"package_a": 60, "package_f": 6}, "LDM-06": {"package_a": 120, "package_e": 20}, "KFN-06": {"package_a": 40, "package_e": 10}}, "hangouts": {"devcity": {"MAFIA": "clubhouse:bar", "DEMONIOS": "park_6_1:gather", "YAKUZA": "park_1_6:gather", "KINFOLK": "court:view"}}},
  "placements": {
   "devcity": [
    {"site": "CMP-DEV-01", "place": "compound_yakuza", "block": [0, 3], "plan": "workshop", "who": "YAKUZA", "primary": "YAK-01", "secondary": ["YAK-05"], "stock": {"sealed_supplies": 3, "component_lot": 2}},
    {"site": "CMP-DEV-02", "place": "compound_demonios", "block": [4, 0], "plan": "warehouse", "who": "DEMONIOS", "primary": "LDM-06", "secondary": [], "stock": {"package_a": 200, "package_f": 15, "package_e": 40}},
-   {"site": "CMP-DEV-03", "place": "compound_kinfolk", "block": [4, 7], "plan": "bar", "who": "KINFOLK", "primary": "KFN-06", "secondary": [], "seller": "kinfolkCorner", "stock": {"package_a": 40, "package_e": 10, "package_b": 4}}
+   {"site": "CMP-DEV-03", "place": "compound_kinfolk", "block": [4, 7], "plan": "bar", "who": "KINFOLK", "primary": "KFN-06", "secondary": [], "seller": "kinfolkCorner", "stock": {"package_a": 40, "package_e": 10, "package_b": 4}},
+   {"site": "CMP-DEV-04", "place": "compound_office", "block": [4, 6], "plan": "office"},
+   {"site": "CMP-DEV-05", "place": "compound_workshop", "block": [3, 0], "plan": "workshop"},
+   {"site": "CMP-DEV-06", "place": "compound_depot", "block": [0, 6], "plan": "warehouse"},
+   {"site": "CMP-DEV-07", "place": "compound_tavern", "block": [2, 7], "plan": "bar"}
   ]
  },
  "plans": {

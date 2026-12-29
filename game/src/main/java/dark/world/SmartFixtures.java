@@ -51,6 +51,9 @@ public final class SmartFixtures {
             add(g, s.place, f, s.name);
         }
     }
+    /** David: same rules for them that ain't in this package. */
+    public static int[] wall(Rpg g, DevCity.Place p, Furniture.Kind kind, String name, int h, String near, int floor) { return wall(g, p, new Spec(p.id, kind, name, 1, h, 0, near), floor); }
+    public static void put(Rpg g, String place, Furniture f, String name) { add(g, place, f, name); }
     static void add(Rpg g, String place, Furniture f, String name) {
         f.name = name; g.objects.add(f); g.objects.furniture.add(f); f.place(g, true);
         CityFixtures.FURNITURE.put(place + "/" + name, f);

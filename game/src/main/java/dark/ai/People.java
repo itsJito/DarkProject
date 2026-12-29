@@ -192,6 +192,6 @@ public final class People {
         var gun = new rpg.item.ItemStack(d, 1);
         gun.charges = st.magazine(); gun.origin = g.state.newEntityId();
         if (n.store(gun)) g.state.mint(d, 1);
-        if (st.ammo() != null) for (int i = 0; i < boxes; i++) if (n.store(new rpg.item.ItemStack(st.ammo(), 1))) g.state.mint(st.ammo(), 1);
+        if (st.ammo() != null) for (int i = 0; i < boxes; i++) if (n.store(new rpg.item.ItemStack(st.ammo(), st.ammo().box))) g.state.mint(st.ammo(), st.ammo().box);
     }
 }

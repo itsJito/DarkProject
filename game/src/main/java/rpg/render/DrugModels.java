@@ -24,8 +24,8 @@ public final class DrugModels {
         if(!d.id.startsWith("package_") || d.id.length()!=13 || d.id.charAt(9)!='@') return null;
         int kind=d.id.charAt(8)-'a', tier=d.id.charAt(10)-'0', grade=d.id.charAt(11)-'0';
         boolean loose=d.id.endsWith("L");
-        int ink=ItemModels.sh(d.color,.78f+.12f*grade);
-        int trim=new int[]{0xa47c56,0xc9d5df,0xffcb57}[grade];
+        int ink=ItemModels.sh(d.color,.74f+.1f*grade);
+        int trim=dark.econ.Drug.Grade.values()[grade].color;
         if(loose) return contents(kind,tier,ink);
         if(kind==1 && tier<=2) return blister(tier,ink,trim);
         boolean bottle=kind==1 && tier==3, paper=kind==2, brick=kind>=4 && tier>=3;
@@ -108,6 +108,7 @@ public final class DrugModels {
                     double grit=((x*17+z*31+x*z)%7)/7.;
                     height=(int)(1+(1-radius/(size*.5))*(kind==4?5:4)+grit);
                     if(kind==5 && height>1 && (dx+dz)%4==0) height++;
+                    if(kind==6) { if((x*5+z*3)%4==0) continue; height+=(x*7+z*13)%3; }   // Chris: shards, not flour
                     if(height<=0) continue;
                     c=ItemModels.sh(ink,.85f+.06f*((x*3+z)%4));
                 }

@@ -14,13 +14,13 @@ import org.lwjgl.system.MemoryUtil;
 
 /**
  * EXSTRESS: the dashcam. Films what the renderer already drew into memory, small, with facts pinned to every picture, and
- * writes one file a take when the take's cut. Call {@link #frame} after each drawn frame; it keeps one in {@link #STEP}.
+ * writes one file a take when the take's cut. Call {@link #frame} after each drawn frame; it keeps one in {@link #step()}.
  * Long takes: once the memory's full, quiet stretches get spaced out evenly, further and further apart, while anything
  * within {@link #KEEP} seconds of a mark goes last. The facts are never thinned, only pictures.
  * Hoodie: the pictures live outside the Java heap, or the garbage collector chokes on them and we end up filming that.
  */
 public final class Recorder implements AutoCloseable {
-    public static final int STEP = 3, W = 800, H = 450, MAGIC = 0x45585333;   // EXS3. EXS1 had no framing, EXS2 no movement; bump it when the layout changes, or old films turn to soup
+    public static final int W = 800, H = 450, MAGIC = 0x45585333;   // EXS3. EXS1 had no framing, EXS2 no movement; bump it when the layout changes, or old films turn to soup
     public static final double KEEP = 3;
     /** Something in the shot: what it is, what it's at, the speed it claims and the speed it really covered ground (-1: no idea). */
     public record Fact(String who, String doing, float claimed, float covered, float x, float z) {}
@@ -38,15 +38,23 @@ public final class Recorder implements AutoCloseable {
         this.out.getParentFile().mkdirs(); this.out.delete();
     }
     public boolean rolling() { return name != null; }
-    public void roll(String what) { cut(); name = what; note = ""; tick = thinned = 0; grabNs = 0; while (spare.size() < 6) spare.add(MemoryUtil.memAlloc(w * h * 4)); }
+    /** Pictures a second, picked per take by name. The game steps sixty, so it's 20 or 30: anything else comes out uneven. */
+    public static final int SLOW = 20, FAST = 30;
+    public java.util.function.ToIntFunction<String> rate = take -> SLOW;
+    private int step = 60 / SLOW;
+    /** One picture in this many frames, on the take that's rolling. */
+    public int step() { return step; }
+    /** This take at this rate, whatever the house rules say. */
+    public void roll(String what, int fps) { roll(what); step = 60 / (fps >= FAST ? FAST : SLOW); }
+    public void roll(String what) { cut(); name = what; step = 60 / (rate.applyAsInt(what) >= FAST ? FAST : SLOW); note = ""; tick = thinned = 0; grabNs = 0; while (spare.size() < 6) spare.add(MemoryUtil.memAlloc(w * h * 4)); }
     /** Pins a word to the next picture and keeps the seconds round it whole. */
     public void mark(String s) { if (rolling()) note += (note.isEmpty() ? "" : "; ") + s; }
     /** True if the frame just drawn is one to keep, so nobody gathers facts for nothing. */
-    public boolean due() { return rolling() && tick % STEP == 0; }
+    public boolean due() { return rolling() && tick % step == 0; }
     public void frame(double time, List<Fact> facts) { frame(time, facts, null); }
     /** @param shot AstrattoCam's opinion of the camera this was drawn from, or null: bad framing gets flagged in the review. */
     public void frame(double time, List<Fact> facts, astratto.cam.AstrattoCam.Shot shot) {
-        if (!rolling() || tick++ % STEP != 0) return;
+        if (!rolling() || tick++ % step != 0) return;
         long t0 = System.nanoTime(); Frame f = new Frame(); f.t = time; f.note = note; f.facts = facts; note = ""; if (shot != null) { f.framed = shot.score(); f.why = shot.why(); }
         try {
             ByteBuffer px = spare.take(); px.clear();
@@ -121,12 +129,17 @@ public final class Recorder implements AutoCloseable {
     /** Shrinks it and turns it the right way up: the card hands it over arse first. */
     private byte[] squash(ByteBuffer px, Frame f) throws IOException {
         var im = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB); int[] to = ((DataBufferInt) im.getRaster().getDataBuffer()).getData();
-        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
-            int x0 = x * w / W, x1 = Math.max(x0 + 1, (x + 1) * w / W), y0 = y * h / H, y1 = Math.max(y0 + 1, (y + 1) * h / H), r = 0, g = 0, b = 0, n = 0;
-            for (int v = y0; v < y1; v++) for (int u = x0; u < x1; u++) { int i = ((h - 1 - v) * w + u) * 4; r += px.get(i) & 255; g += px.get(i + 1) & 255; b += px.get(i + 2) & 255; n++; }
-            to[y * W + x] = r / n << 16 | g / n << 8 | b / n;
+        // Hoodie, this read six million bytes a picture one at a time and the whole game stood there waiting for it. A row at once now, same sums
+        var in = px.duplicate().order(java.nio.ByteOrder.LITTLE_ENDIAN).clear().asIntBuffer(); int[] row = new int[w], r = new int[W], g = new int[W], b = new int[W], n = new int[W];
+        for (int y = 0; y < H; y++) {
+            int y0 = y * h / H, y1 = Math.max(y0 + 1, (y + 1) * h / H); Arrays.fill(r, 0); Arrays.fill(g, 0); Arrays.fill(b, 0); Arrays.fill(n, 0);
+            for (int v = y0; v < y1; v++) {
+                in.get((h - 1 - v) * w, row);
+                for (int x = 0; x < W; x++) { int x0 = x * w / W, x1 = Math.max(x0 + 1, (x + 1) * w / W); for (int u = x0; u < x1; u++) { int c = row[u]; r[x] += c & 255; g[x] += c >> 8 & 255; b[x] += c >> 16 & 255; } n[x] += x1 - x0; }
+            }
+            for (int x = 0; x < W; x++) to[y * W + x] = r[x] / n[x] << 16 | g[x] / n[x] << 8 | b[x] / n[x];
         }
-        f.blank = detail(im) < BLANK; f.thumb = thumb(to);
+        f.blank = detail(im) < BLANK && f.facts.stream().noneMatch(q -> q.who().equals("@seen") && q.doing().equals("card")); f.thumb = thumb(to);
         ImageWriter j = pen.get(); var q = j.getDefaultWriteParam(); q.setCompressionMode(ImageWriteParam.MODE_EXPLICIT); q.setCompressionQuality(.85f);
         var o = new ByteArrayOutputStream(1 << 16); try (var s = new MemoryCacheImageOutputStream(o)) { j.setOutput(s); j.write(null, new IIOImage(im, null, null), q); } return o.toByteArray();
     }

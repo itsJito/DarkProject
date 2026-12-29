@@ -108,6 +108,10 @@ public final class Outfit {
     /** Shoes: how many texel rows of the leg they rise (24 is the whole leg), and their style. */
     public record Shoes(int rows, int style) {
         public boolean sandal() { return style >= S_SANDAL_STRAP; }
+        // A sandal's sole is one row high. The vamp and exposed ankle need more room.
+        public int hemRows(boolean barefoot) {
+            return barefoot ? 3 : sandal() ? Math.max(3, rows) : rows;
+        }
     }
 
     public static final Shoes[] SHOES = {
@@ -194,7 +198,8 @@ public final class Outfit {
             case SLIP_ON -> new Shoes(4, S_SLIP_ON);
             case HORSEBIT -> new Shoes(3, S_BUCKLE);
             case CHELSEA -> new Shoes(8, S_PULL_ON);
-            case BROGUE, STILETTO, PUMP -> new Shoes(3, S_POINTED);
+            case BROGUE -> new Shoes(3, S_POINTED);
+            case STILETTO, PUMP -> new Shoes(5, S_POINTED);
             case KNEE_BOOT -> new Shoes(13, S_FITTED);
             default -> shoes(a.shoes);
         };

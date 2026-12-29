@@ -34,12 +34,19 @@ public final class City {
     public final dark.law.Raids raids;
     public final dark.role.Compounds compounds;
     public final dark.role.Grub grub;
+    public final dark.role.Turf turf;
+    public final dark.role.Rackets rackets;
     public final dark.role.Contracts contracts;
     public final dark.ai.WindowEscape windows;
     public final dark.econ.Market market;
     public final dark.life.Needs needs;
+    public final dark.life.Alcohol alcohol;
+    public final dark.life.Habits habits;
+    public final dark.ai.Nightlife nightlife;
     public final dark.life.Wardrobe wardrobe;
+    public final dark.story.Story story;
     public final dark.property.Leases leases;
+    public final dark.property.Storage storage;
     public final dark.econ.Households households;
     public final dark.econ.Trade trade;
     public final dark.property.Bills bills;
@@ -63,7 +70,7 @@ public final class City {
     /** The police response to resident suspects, and the records a police employee can read. */
     public final dark.law.Apprehension apprehension;
     public final dark.ai.FloorMind floorMind;
-    public final dark.law.ShopTalk shopTalk;
+    public final dark.talk.Banter banter;
     /** Taking people in: the player's grapple and resistance window, everyone else's cuffs and the walk to a cell. */
     public final dark.law.Arrests arrests;
     public final dark.law.Records records;
@@ -76,6 +83,7 @@ public final class City {
     public final dark.role.Tasks tasks;
     public final dark.social.Profile profile;
     public final dark.social.Relations relations;
+    public final dark.social.Crew crew;
     public final dark.combat.Loadout loadout;
     /** The five-slot hotbar: carried, usable, non-firearm stack references on the number keys. */
     public final Hotbar hotbar;
@@ -150,8 +158,10 @@ public final class City {
         market = new dark.econ.Market(g, this);
         if (g.sfx != null) g.sfx.pickupCue = st -> dark.item.CityItems.pickupCue(this, st);
         needs = new dark.life.Needs(g, this);
+        habits = new dark.life.Habits(g, this); alcohol = new dark.life.Alcohol(g, this); nightlife = new dark.ai.Nightlife(g, this);
         wardrobe = new dark.life.Wardrobe(g, this);
         leases = new dark.property.Leases(g, this);
+        storage = new dark.property.Storage(g, this);
         households = new dark.econ.Households(g, this);
         trade = new dark.econ.Trade(g, this);
         bills = new dark.property.Bills(g, this);
@@ -159,7 +169,7 @@ public final class City {
         records = new dark.law.Records(g, this);
         apprehension = new dark.law.Apprehension(g, this);
         floorMind = new dark.ai.FloorMind(g, this);
-        shopTalk = new dark.law.ShopTalk(g, this);
+        banter = new dark.talk.Banter(g, this);
         arrests = new dark.law.Arrests(g, this);
         events = new dark.events.Events(g, this);
         melee = new dark.melee.Melee(g, this);
@@ -172,12 +182,13 @@ public final class City {
         roadblocks = new dark.law.Roadblocks(g, this);
         wallets = new dark.econ.Wallets(g, this);
         factionOps = new dark.role.FactionOps(g, this);
-        streetSales = new dark.role.StreetSales(g, this); narcotics = new dark.law.Narcotics(g, this); elapsed = new dark.ai.Elapsed(g, this); grub = new dark.role.Grub(g, this);
+        streetSales = new dark.role.StreetSales(g, this); narcotics = new dark.law.Narcotics(g, this); elapsed = new dark.ai.Elapsed(g, this); grub = new dark.role.Grub(g, this); turf = new dark.role.Turf(g, this); rackets = new dark.role.Rackets(g, this); story = new dark.story.Story(g, this);
         pawn = new dark.econ.Pawn(g, this, "store");
         roles = new dark.role.Roles(g, this);
         tasks = new dark.role.Tasks(g, this);
         profile = new dark.social.Profile(g, this);
         relations = new dark.social.Relations(g, this);
+        crew = new dark.social.Crew(g, this);
         loadout = new dark.combat.Loadout(g, this);
         hotbar = new Hotbar(g, this);
         klasp = new dark.klasp.Klasp(g, this);
@@ -320,6 +331,7 @@ public final class City {
         if (dailyAt < 0 || Math.floor(now / 1440) > Math.floor(dailyAt / 1440)) { if (dailyAt >= 0) daily(); dailyAt = now; }
         leases.update();
         bills.update();
+        habits.update(); alcohol.update(); nightlife.update();
     }
     public void update(float dt) {
         clock();
@@ -332,14 +344,16 @@ public final class City {
         consciousness.update(dt);
         k9.update(dt);
         smart.update(dt);
+        storage.update();
         roadblocks.update();
         life.breaks();
         raids.update();
         compounds.update();
         grub.update();
+        turf.update(); rackets.update(); story.update(dt);
         breaches.update(dt);
         apprehension.update(dt);
-        shopTalk.update();
+        banter.update();
         arrests.update(dt);
         contracts.update();
         factionOps.update();
@@ -384,6 +398,7 @@ public final class City {
         population.update(dt);
         elapsed.unseen();
         relations.update(dt);
+        crew.update(dt);
         roles.updateStoppage();
         roles.updateWord();
         notices.update(dt);
@@ -417,6 +432,7 @@ public final class City {
         m.put("money", money.save());
         m.put("stores", stores.save());
         m.put("needs", needs.save());
+        m.put("habits", habits.save()); m.put("alcohol", alcohol.save()); m.put("nightlife", nightlife.save());
         m.put("wardrobe", wardrobe.save());
         m.put("leases", leases.save());
         m.put("bills", bills.save());
@@ -424,6 +440,7 @@ public final class City {
         m.put("trade", trade.save());
         m.put("adversaries", adversaries.save());
         m.put("events", events.save());
+        m.put("lost", life.lost.save());
         m.put("melee", melee.save());
         m.put("tools", tools.save());
         m.put("consciousness", consciousness.save());
@@ -432,7 +449,7 @@ public final class City {
         m.put("wallets", wallets.save());
         m.put("apprehension", apprehension.save());
         m.put("factionOps", factionOps.save());
-        m.put("compounds", compounds.save());
+        m.put("compounds", compounds.save()); m.put("turf", turf.save()); m.put("rackets", rackets.save()); m.put("story", story.save());
         m.put("streetSales", streetSales.save()); m.put("narcotics", narcotics.save());
         m.put("contracts", contracts.save());
         m.put("pawn", pawn.save());
@@ -446,6 +463,7 @@ public final class City {
         m.put("walk", g.player.gaitStyle == null ? "CIVILIAN" : g.player.gaitStyle.name());
         m.put("profile", profile.save());
         m.put("relations", relations.save());
+        m.put("crew", crew.save());
         m.put("loadout", loadout.save());
         m.put("focus", focus.save());
         m.put("range", range.save());
@@ -477,6 +495,8 @@ public final class City {
         openBooks();
         section("stores", () -> stores.load((Map<String, Object>) m.getOrDefault("stores", Map.of())));
         section("needs", () -> needs.load((Map<String, Object>) m.getOrDefault("needs", Map.of())));
+        section("habits", () -> habits.load(m.get("habits"))); section("alcohol", () -> alcohol.load(m.get("alcohol")));
+        section("nightlife", () -> nightlife.load((Map<String, Object>) m.getOrDefault("nightlife", Map.of())));
         section("wardrobe", () -> wardrobe.load((Map<String, Object>) m.getOrDefault("wardrobe", Map.of())));
         section("leases", () -> leases.load((Map<String, Object>) m.getOrDefault("leases", Map.of())));
         section("bills", () -> bills.load((Map<String, Object>) m.getOrDefault("bills", Map.of())));
@@ -486,6 +506,7 @@ public final class City {
         section("adversaries", () -> adversaries.load((Map<String, Object>) m.getOrDefault("adversaries", m.getOrDefault("rivalries", Map.of()))));
         section("wallets", () -> { wallets.load((Map<String, Object>) m.getOrDefault("wallets", Map.of())); flags.raise("wallets.seeded", g.state.minutes); });
         section("events", () -> events.load((Map<String, Object>) m.getOrDefault("events", Map.of())));
+        section("lost", () -> life.lost.load(m.get("lost")));
         section("melee", () -> melee.load((Map<String, Object>) m.getOrDefault("melee", Map.of())));
         section("tools", () -> tools.load((Map<String, Object>) m.getOrDefault("tools", Map.of())));
         section("consciousness", () -> consciousness.load((Map<String, Object>) m.getOrDefault("consciousness", Map.of())));
@@ -498,6 +519,9 @@ public final class City {
         section("contracts", () -> contracts.load((Map<String, Object>) m.getOrDefault("contracts", Map.of())));
         section("compounds", () -> compounds.load((Map<String, Object>) m.getOrDefault("compounds", Map.of())));
         grub.clear();
+        section("turf", () -> turf.load((Map<String, Object>) m.getOrDefault("turf", Map.of())));
+        section("rackets", () -> rackets.load((Map<String, Object>) m.getOrDefault("rackets", Map.of())));
+        section("story", () -> story.load((Map<String, Object>) m.getOrDefault("story", Map.of())));
         section("streetSales", () -> streetSales.load((Map<String, Object>) m.getOrDefault("streetSales", Map.of())));
         section("narcotics", () -> narcotics.load((Map<String, Object>) m.getOrDefault("narcotics", Map.of())));
         if (flags.raise("officers.snacks", g.state.minutes)) {
@@ -533,6 +557,7 @@ public final class City {
         section("notices", () -> notices.load((Map<String, Object>) m.getOrDefault("notices", Map.of())));
         section("phone", () -> phone.load((Map<String, Object>) m.getOrDefault("phone", Map.of())));
         section("hotbar", () -> hotbar.load((List<Object>) m.getOrDefault("hotbar", List.of())));
+        section("crew", () -> crew.load((Map<String, Object>) m.getOrDefault("crew", Map.of())));
         section("social", () -> klasp.social.load((Map<String, Object>) m.getOrDefault("social", Map.of())));
         section("security", () -> security.load((Map<String, Object>) m.getOrDefault("security", Map.of())));
         List<Object> c = (List<Object>) m.getOrDefault("clock", List.of(-1.0, -1.0));
@@ -545,6 +570,7 @@ public final class City {
     public String hold(Npc n) {
         if (g.law.inCustody(n)) return "custody";
         if (consciousness.unconscious(n)) return "unconscious";
+        if (n.companionOf != 0) return "company";   // David: he's where he was, not teleported up your ass
         var shift = compounds.of(n.id);
         // off the clock with nothing kicking off, he's nobody's but his own. they used to sleep stood up in there
         boolean off = n.routine != null && !n.routine.onShift(g.state.hourOfDay()) && shift != null && shift.mood == dark.role.Compounds.Mood.ROUTINE;
@@ -580,7 +606,7 @@ public final class City {
         settle();
     }
     /** The player slept through hours of it: the town got on with its day, and nobody's stood where they were at bedtime. */
-    public void morning() { military.muster(); settle(); }
+    public void morning() { crew.slept(); military.muster(); settle(); }
     private void settle() {
         var where = new dark.ai.Whereabouts(g, this);
         for (Npc n : new java.util.ArrayList<>(g.npcs)) {
@@ -588,8 +614,7 @@ public final class City {
             if (n.duty != null && n.routine != null && n.duty.kind == rpg.ai.Duty.Kind.EVENT && compounds.of(n.id) != null && n.duty.incident == compounds.of(n.id).id && !n.routine.onShift(g.state.hourOfDay())) n.duty = null;
             if (!n.alive || population.visitors.containsKey(n.id) || hold(n) != null || n.duty != null || n.hunt != null || n.fightTarget != 0) continue;
             if (n.seatFurniture != 0) g.ai.brain().seating.stand(n);
-            if (n.companionOf != 0) where.place(n, new float[]{g.player.x, g.player.y, g.player.z});
-            else where.place(n);
+            where.place(n);
         }
         population.repopulate(where);
     }

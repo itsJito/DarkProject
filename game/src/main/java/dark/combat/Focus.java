@@ -58,7 +58,7 @@ public final class Focus {
             else if (g.ui == null || !g.ui.radialOpen()) { meter = Math.max(0, meter - DRAIN * realDt); if (meter <= 0) { active = false; city.notices.post("Focus spent"); } }
         }
         calm = fought ? 0 : calm + realDt;
-        if (!active && calm >= REGEN_DELAY) meter = Math.min(MAX, meter + REGEN * realDt);
+        if (!active && calm >= REGEN_DELAY) meter = Math.min(MAX, meter + REGEN * p.drug(dark.life.Habits.Stat.FOCUS) * city.needs.help('f') * realDt);
     }
 
     public Map<String, Object> save() { Map<String, Object> m = new LinkedHashMap<>(); m.put("unlocked", unlocked); m.put("meter", (double) meter); return m; }

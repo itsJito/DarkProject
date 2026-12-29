@@ -75,10 +75,10 @@ class Navigation027Test {
         for(int i=0;i<4;i++){var a=game.engine().agents().agent(agents[i]);assertTrue(a.y>6.5+i,"body "+i+" stayed at "+a.y);}
         assertEquals(4,arrivals[0]);
     }
-    @Test void blockedKnowledgeDecaysAndSurvivesSaveAndNearbyRetelling(){
+    @Test void blockedKnowledgeDecaysAndSurvivesNearbyRetelling(){
         var n=new Npc(777,"Walker",Npc.Role.CITIZEN,"Walker",8,8);n.gx=20;n.goalY=4;n.gz=20;n.legsX=30;n.legsZ=30;
         n.routeBook.failed(n,1);n.routeBook.failed(n,4);assertTrue(n.routeBook.penalty(20,4,20,5)>0);
-        var restored=new RouteBook();restored.load(n.routeBook.save(5),100);assertTrue(restored.penalty(20,4,20,101)>0);assertEquals(0,restored.penalty(20,4,20,150));
-        var listener=new RouteBook();restored.tell(listener,101);assertTrue(listener.penalty(20,4,20,102)>0);assertTrue(listener.routes.stream().allMatch(r->r.confidence==0));
+        assertEquals(0,n.routeBook.penalty(20,4,20,50));
+        var listener=new RouteBook();n.routeBook.tell(listener,5);assertTrue(listener.penalty(20,4,20,6)>0);assertEquals(0,listener.penalty(20,4,20,30),"hearsay wears off sooner");assertTrue(listener.routes.stream().allMatch(r->r.confidence==0));
     }
 }

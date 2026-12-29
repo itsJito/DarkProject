@@ -1,0 +1,22 @@
+0 great-lake: 0.2 s, 4 pictures, filmed at 20 a second
+   mark    0.0  Partly Cloudy  day 0  9.1000004 h  E 60.0  N -804.0  H 67.5
+   pictures 7.0/10 over 4 | best 7.0 at 0.0 s | worst 7.0 at 0.0 s | worst tenth 7.0
+   GRADE 7.0/10 (pictures 7.0) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+1 cascade: 0.2 s, 4 pictures, filmed at 20 a second
+   mark    0.0  Partly Cloudy  day 0  9.1000004 h  E 278.0  N -31.0  H 97.0
+   pictures 7.0/10 over 4 | best 7.0 at 0.0 s | worst 7.0 at 0.0 s | worst tenth 7.0
+   GRADE 7.0/10 (pictures 7.0) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+2 cam-emerald: 0.2 s, 4 pictures, filmed at 20 a second
+   mark    0.0  Partly Cloudy  day 0  10.5000000 h  E 1175.4  N -697.1  H 62.4
+   pictures 8.8/10 over 4 | best 8.9 at 0.0 s | worst 8.8 at 0.1 s | worst tenth 8.8 | contrast
+   framing 8.9/10 on average (7.0 and up is good)
+   GRADE 8.8/10 (pictures 8.8)
+   nothing obviously broken. Watch it anyway.
+3 canal-intake: 0.2 s, 4 pictures, filmed at 20 a second
+   mark    0.0  Partly Cloudy  day 0  9.6000004 h  E -602.0  N -1334.0  H 18.0
+   pictures 7.0/10 over 4 | best 7.0 at 0.0 s | worst 7.0 at 0.0 s | worst tenth 7.0
+   GRADE 7.0/10 (pictures 7.0) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+no ugly moments to lay out

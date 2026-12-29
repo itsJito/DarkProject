@@ -24,6 +24,12 @@ final class IslandPlants {
         switch (k) {
             case COCONUT, SABAL, TREE_FERN -> m.palm(k);
             case CARIBBEAN_PINE, KOA, SEA_GRAPE -> m.woodland(k);
+            case OHIA -> m.ohia();
+            case CITRUS -> m.citrus();
+            case GRASS_SWARD, DRY_SWARD -> m.sward(k==Kind.DRY_SWARD);
+            case SCREE, SHELL -> m.shingle(k==Kind.SHELL);
+            case HIBISCUS -> m.hibiscus();
+            case TARO -> m.taro();
             case PALMETTO -> m.fans(ROOT,1.1f,8,false);
             case SILVER_THATCH -> m.fans(ROOT,1.62f,13,true);
             case HELICONIA -> m.heliconia();
@@ -31,8 +37,53 @@ final class IslandPlants {
             case TI -> m.ti();
             case RAILROAD_VINE -> m.vine();
             case SEA_OATS, BUNCHGRASS -> m.tuft(k==Kind.SEA_OATS);
+            default -> m.understory(k);
         }
         return Arrays.copyOf(m.vertices,m.used);
+    }
+
+    // Keep the authored DEVMAP branching, blooms and seed heads. Replace each
+    // cuboid with tapered facets in the same linear vertex layout as island leaves.
+    private void understory(Kind k) {
+        var source=rpg.world.Foliage.Kind.valueOf(k.name());
+        var parts=rpg.render.FoliageModels.model(source,0x3496a5d).list;
+        boolean runner=k==Kind.IVY || k==Kind.MOSS;
+        float low=Float.POSITIVE_INFINITY,high=0;
+        for (float[] b:parts) {
+            float y=runner ? .5f-b[2] : b[1], h=runner ? b[5] : b[4];
+            low=Math.min(low,y-h*.5f);
+            high=Math.max(high,y+h*.5f);
+        }
+        for (float[] b:parts) {
+            float x=b[0],y=(runner ? .5f-b[2] : b[1])-low,z=runner ? b[1] : b[2];
+            float rx=.65f*b[3],ry=.58f*(runner ? b[5] : b[4]),rz=.65f*(runner ? b[4] : b[5]);
+            float flex=(runner?.23f:.85f)*y/Math.max(.01f,high-low);
+            int rgb=((int)(b[6]*218)<<16)|((int)(b[7]*219)<<8)|(int)(b[8]*215+15);
+            P top=new P(x,y+ry,z,flex+.18f),bottom=new P(x,y-ry,z,flex);
+            P east=new P(x+rx,y,z,flex),west=new P(x-rx,y,z,flex);
+            P north=new P(x,y,z-rz,flex),south=new P(x,y,z+rz,flex);
+            if (level==0) {
+                P[] rim={east,north,west,south};
+                for (int i=0;i<4;i++) {
+                    face(top,rim[i],rim[(i+1)%4],rgb,1.08f,false);
+                    face(bottom,rim[(i+1)%4],rim[i],rgb,.83f,false);
+                }
+            } else {
+                // Closed triangular bipyramid at distance.
+                east=new P(x+rx,y,z+rz*.65f,flex);
+                west=new P(x-rx,y,z+rz*.65f,flex);
+                face(top,east,north,rgb,1,false);
+                face(top,north,west,rgb,1,false);
+                face(top,west,east,rgb,1,false);
+                face(bottom,north,east,rgb,.86f,false);
+                face(bottom,west,north,rgb,.86f,false);
+                face(bottom,east,west,rgb,.86f,false);
+            }
+        }
+        if (k==Kind.SHRUB || k==Kind.BUSH) {
+            float f=k==Kind.BUSH?1.7f:1;
+            crown(new P(0,.32f*f,0,.42f),.31f*f,.26f*f,0x477733,level==0?9:5);
+        }
     }
 
     private void vertex(P p,float x,float y,float z,int rgb,float tone) {
@@ -210,7 +261,16 @@ final class IslandPlants {
         } else top=trunk(k,.08f);
         int rgb=grape?0x5C813D:pine?0x436339:0x376634;
         if (level==2) {
-            crown(top,pine?2.25f:4.45f,pine?2.6f:2.25f,rgb,6);
+            // Retain the tiered pine and spreading koa silhouettes on distant ridges.
+            if (pine) {
+                crown(top.offset(0,0,0,-.76f,0),2.52f,2.03f,rgb,5);
+                crown(top.offset(0,0,0,1.36f,.16f),1.82f,2.55f,0x557735,5);
+            } else {
+                for (int i=0;i<3;i++) {
+                    P lobe=top.offset(i*TAU/3,1.8f,0,1.25f-i*.63f,.18f);
+                    crown(lobe,3.22f,1.46f,i==0?0x57823D:rgb,4);
+                }
+            }
             return;
         }
         int n=level==0?10:grape?4:6;
@@ -287,6 +347,185 @@ final class IslandPlants {
         }
     }
 
+    private void citrus() {
+        P top=trunk(Kind.CITRUS,.12f);
+        if (level==2) {
+            crown(top,2.17f,1.76f,0x497832,6);
+            return;
+        }
+        for (int i=0;i<7;i++) {
+            float a=i*GOLDEN,t=.83f-i*.085f;
+            P fork=new P(top.x*t*t,top.y*t,0,top.sway*t*t);
+            P limb=top.offset(a,.29f+i*.20f,0,1.23f-i*.31f,.13f);
+            int leaf=i<2 ? 0x6E963B : i%2==0 ? 0x477F36 : 0x346439;
+            stem(fork,limb,.105f,.046f,level==0?5:3,0x67472F);
+            crown(limb,level==0?.97f:1.1f,.8f,leaf,level==0?8:5);
+            if (level>0) continue;
+            for (int j=0;j<21;j++) {
+                float b=a+j*GOLDEN;
+                P outer=limb.offset(b,.72f,0,.19f*(j%5-2),.14f);
+                if (j%3==0) crown(outer,.42f,.39f,leaf,5);
+                P twig=outer.offset(b,.33f,0,.06f,.09f);
+                spray(outer,b,.54f,.16f,.19f,leaf);
+                leaf(twig,b+.66f,.32f,.094f,-.15f,0x80A241);
+                leaf(twig,b-.6f,.28f,.105f,.08f,0x547D2D);
+                if (j%4!=0) continue;
+                P fruit=outer.offset(b,.43f,0,-.21f,.04f);
+                stem(outer,fruit,.011f,.007f,3,0x736235);
+                orange(fruit,(j+i)%3==0?0xFFD743:0xFF901B);
+            }
+        }
+    }
+
+    private void orange(P mid,int rgb) {
+        P top=mid.offset(0,0,0,.092f,0),base=mid.offset(0,0,0,-.092f,0);
+        for (int i=0;i<7;i++) {
+            float a=i*TAU/7,b=(i+1)*TAU/7;
+            P u=mid.offset(a,.081f,0,.036f,0),v=mid.offset(b,.081f,0,.036f,0);
+            P l=mid.offset(a,.077f,0,-.044f,0),r=mid.offset(b,.077f,0,-.044f,0);
+            face(top,v,u,rgb,1,false);
+            face(l,u,v,rgb,1,false);
+            face(l,v,r,rgb,.97f,false);
+            face(base,l,r,rgb,.87f,false);
+        }
+    }
+
+    private void sward(boolean dry) {
+        int n=level==0?11:5;
+        for (int i=0;i<n;i++) {
+            float a=GOLDEN*i,u=i/(float)n;
+            float w=level==0?.032f:.06f;
+            P l=ROOT.offset(a,.08f*u,-w,-.046f,0);
+            P r=ROOT.offset(a,.08f*u,w,-.046f,0);
+            P tip=ROOT.offset(a,.09f+.27f*u,.032f,.29f-.18f*u,.32f-.11f*u);
+            int rgb=dry?(i%3==0?0xCEA14F:0xAC873F):(i%3==0?0x89AC46:0x507933);
+            face(l,r,tip,rgb,1,true);
+        }
+    }
+
+    // Rigid, ground-pinned facets. A scallop fans out from a single hinge,
+    // while loose volcanic chips have a broken rim and an off-centre crest.
+    private void shingle(boolean shell) {
+        int n=level==0?(shell?12:7):(shell?5:4);
+        P tip=shell?new P(-.043f,.016f,0,0):new P(-.022f,.058f,.012f,0);
+        P prev=null;
+        for (int i=0;i<=n;i++) {
+            float a=shell?2.08f*i/n-1.04f:TAU*i/n;
+            float reach=shell?.083f:(i%n%2==0?.158f:.129f);
+            float y=shell?(i%2==0?.012f:.024f):.016f+.007f*(i%n%3);
+            P rim=new P((float)Math.cos(a)*reach-(shell?.043f:0),y,(float)Math.sin(a)*reach*.73f,0);
+            if (prev!=null) {
+                int tint=shell?(i%2==0?0xFDDEA6:0xC98B67):(i%3==0?0x786357:0x615B55);
+                face(tip,rim,prev,tint,1,false);
+                if (shell) {
+                    P base=new P(0,-.04f,0,0);
+                    face(base,prev,rim,tint,.72f,false);
+                    if (i==1) face(base,tip,prev,tint,.84f,false);
+                    if (i==n) face(base,rim,tip,tint,.84f,false);
+                } else {
+                    P l=new P(prev.x,-.105f,prev.z,0),r=new P(rim.x,-.105f,rim.z,0);
+                    face(l,prev,rim,tint,.83f,false);
+                    face(l,rim,r,tint,.78f,false);
+                }
+            }
+            prev=rim;
+        }
+    }
+
+    private void ohia() {
+        P top=trunk(Kind.OHIA,.34f);
+        if (level==2) {
+            crown(top,2.63f,1.86f,0x3C6241,6);
+            crown(top.offset(1,.65f,0,1.14f,.17f),1.63f,1.34f,0x537C46,4);
+            return;
+        }
+        // Short, uneven forks with red brushes standing above the leaf pads.
+        for (int i=0;i<8;i++) {
+            float a=i*GOLDEN,p=i/7f,t=.79f-.43f*p;
+            P fork=new P(top.x*t*t,top.y*t,0,top.sway*t*t);
+            P pad=top.offset(a,.33f+1.68f*p,0,1.48f-2.24f*p,.16f);
+            stem(fork,pad,.128f,.047f,level==0?5:3,0x574139);
+            int green=i%3==0?0x597F43:0x396548;
+            crown(pad,1.07f,.88f,green,level==0?7:4);
+            for (int j=0;j<(level==0?11:5);j++) {
+                float b=a+j*GOLDEN;
+                P edge=pad.offset(b,.62f,0,j%2==0?.32f:-.18f,.12f);
+                spray(edge,b,.74f,.29f,j%2==0?.38f:-.15f,green);
+                if (level==0) {
+                    leaf(edge,b+.4f,.56f,.18f,.23f,0x74A158);
+                    leaf(edge,b-.5f,.54f,.21f,-.19f,green);
+                }
+                if (j%4!=0) continue;
+                P flower=edge.offset(b,.36f,0,.21f,.12f);
+                if (level==1) crown(flower,.146f,.14f,0xEE4126,4);
+                else for (int q=0;q<9;q++) {
+                    float f=q*GOLDEN;
+                    float h=.19f-.012f*q;
+                    face(flower,flower.offset(f,.12f,-.024f,h,.047f),
+                            flower.offset(f,.12f,.024f,h,.047f),q%3==0?0xFF6E2A:0xE93323,1,true);
+                }
+            }
+        }
+    }
+
+    private void hibiscus() {
+        for (int i=0;i<7;i++) {
+            float a=i*GOLDEN;
+            P branch=ROOT.offset(a,.09f+.091f*i,0,1.49f-.128f*i,.24f);
+            stem(ROOT,branch,.046f,.021f,3,0x675038);
+            int green=i%2==0?0x508638:0x357647;
+            crown(branch,.42f,.35f,green,level==0?6:4);
+            if (level==0) for (int j=0;j<11;j++) {
+                float b=a+j*GOLDEN;
+                P edge=branch.offset(b,.2f,0,.13f*(j%3-1),.046f);
+                leaf(edge,b,.34f,.146f,.25f-.14f*(j%4),green);
+            }
+            P flower=branch.offset(a,.41f,0,.18f,.10f);
+            stem(branch,flower,.022f,.012f,3,green);
+            // A tilted corolla with overlapping scalloped petals and a protruding style.
+            for (int j=0;j<5;j++) {
+                float b=j*TAU/5;
+                P l=petal(flower,a,b-.72f,.143f);
+                P r=petal(flower,a,b+.72f,.143f);
+                face(flower,l,r,0xE84A22,1,true);
+                if (level==0) face(l,r,petal(flower,a,b,.19f),0xFF9E24,1,true);
+            }
+            if (level==0) {
+                P tip=flower.offset(a,.135f,0,.091f,.045f);
+                stem(flower,tip,.013f,.009f,3,0xFFBA24);
+                crown(tip,.027f,.023f,0xFFE787,5);
+            }
+        }
+    }
+
+    private P petal(P flower,float a,float b,float r) {
+        float y=r*(float)Math.sin(b);
+        return flower.offset(a,.058f-.56f*y,r*(float)Math.cos(b),.042f+.83f*y,.03f);
+    }
+
+    private void taro() {
+        for (int i=0;i<8;i++) {
+            float a=i*GOLDEN;
+            P base=ROOT.offset(a,.09f+.066f*i,0,1.15f-.094f*i,.46f-.027f*i);
+            stem(ROOT,base,.039f,.024f,level==0?5:3,0x7C8546);
+            // The petiole meets the blade inside the notch between the two lobes.
+            P tip=base.offset(a,.59f,0,-.15f-.036f*i,.25f);
+            P rib=base.offset(a,.28f,0,.038f-.021f*i,.12f);
+            for (int side=-1;side<=1;side+=2) {
+                P ear=base.offset(a,-.21f,.16f*side,.134f,.07f);
+                P shoulder=base.offset(a,.046f,.328f*side,.057f,.11f);
+                P rim=base.offset(a,.36f,.238f*side,-.051f-.022f*i,.18f);
+                int green=i%3==0?0x78A94C:0x428858;
+                face(base,ear,shoulder,green,.88f,true);
+                if (level==0) {
+                    face(base,shoulder,rib,green,.97f,true);
+                    face(rib,shoulder,rim,green,.81f,true);
+                    face(rib,rim,tip,green,.88f,true);
+                } else face(base,shoulder,tip,green,.93f,true);
+            }
+        }
+    }
+
     private void heliconia() {
         for (int i=0;i<(level==0?9:5);i++) {
             float a=i*GOLDEN,h=1.14f-i*.074f;
@@ -297,14 +536,23 @@ final class IslandPlants {
         P spike=new P(0,2.01f,0,.97f);
         stem(ROOT,spike,.031f,.018f,3,0x719239);
         for (int i=0;i<6;i++) {
-            float a=i*TAU*.5f;
+            float a=i*(TAU*.5f+.09f);
             P bud=spike.offset(a,0,0,-i*.087f,-i*.042f);
-            P tip=bud.offset(a,.19f+.016f*i,0,.18f,.13f);
-            int color=i<2?0xFFAF26:0xF3441D;
+            float reach=.16f+.012f*i;
+            P tip=bud.offset(a,reach,0,.158f,.13f);
+            int color=i<2?0xEF6C1E:0xDB321A;
             for (int side=-1;side<=1;side+=2) {
-                P rim=bud.offset(a,.088f,.052f*side,.043f,.06f);
-                face(bud,rim,tip,color,.92f,true);
-                if (level==0) face(bud.offset(a,0,0,.094f,.045f),rim,tip,0xFF8925,1,true);
+                P rim=bud.offset(a,.077f,.036f*side,.071f,.06f);
+                if (level!=0) { face(bud,rim,tip,color,.92f,true); continue; }
+                P throat=bud.offset(a,.018f,0,.088f,.043f);
+                P keel=bud.offset(a,.091f,0,.013f,.065f);
+                P lip=bud.offset(a,reach*.85f,.017f*side,.092f,.104f);
+                face(bud,keel,rim,color,.84f,true);
+                face(bud,rim,throat,color,1,true);
+                face(keel,lip,rim,color,.95f,true);
+                face(keel,tip,lip,0xF5801A,.94f,true);
+                face(throat,rim,lip,0xFFB321,1,true);
+                face(throat,lip,tip,0xFFCF39,1,true);
             }
         }
     }

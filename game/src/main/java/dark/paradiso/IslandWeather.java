@@ -21,8 +21,10 @@ public final class IslandWeather {
     private final IslandLightning lightning=new IslandLightning();
     private final float[] cube=new float[CUBE.length], land=new float[4];
     private final float[] roof=new float[ROOF*ROOF];
+    private final float[] litRim=new float[3],cloudBase=new float[3];
     private final float[] layers={
-            0,0,11.2f,.006f,.18f,TILE,26,0,0,.63f,0,0,1, .78f,.84f,.95f,.36f,0,0,0,
+            0,0,8.8f,.005f,.07f,TILE,26,0,0,.72f,0,0,1, .68f,.82f,1f,.17f,0,0,0,
+            0,0,11.6f,.006f,.09f,22,18,0,0,.49f,0,0,5, .80f,.90f,1f,.22f,0,0,0,
             4,0,0,.073f,0,21,16,0,0,0,0,0,2, .76f,.85f,.96f,.42f,0,0,0};
     private float roofX=Float.NaN, roofZ;
     private final int initialDay;
@@ -95,13 +97,18 @@ public final class IslandWeather {
             humidity+=w*zone.humidity();
             red+=w*zone.red(); green+=w*zone.green(); blue+=w*zone.blue();
         }
+        var drift=drift();
+        float bank=ClimateField.localBank(s,ClimateField.bank(x-drift.x(),z-drift.z()),
+                ClimateField.heat(hour()),ClimateField.dawn(hour()));
+        rain=clamp(ClimateField.showers(rain,bank)*s.precipitation);
+        cloud=ClimateField.cover(cloud,rain,bank);
         float gust=gust();
         wind*=s.breeze*(1+.15f*gust);
         float angle=(float)(2.82+.21*Math.sin(climate.seconds()/3150)+.055*Math.sin(climate.seconds()/78));
         float windX=wind*(float)Math.cos(angle), windZ=wind*(float)Math.sin(angle);
         temp-=Math.max(y,0)*.0065f+rain*3.2f+cloud*1.6f;
         exposure=clamp(exposure);
-        rain=clamp(rain*s.precipitation)*(1-above)*exposure;
+        rain*=(1-above)*exposure;
         fog=clamp(fog*s.air)*(1-above);
         float haze=smooth(5,8,wind)*(1-smooth(.22f,.60f,humidity));
         fog=clamp(fog+.09f*haze*(1-above));
@@ -119,13 +126,28 @@ public final class IslandWeather {
     }
 
     /** A changing observer must never drag a distant cloud or restart a flash. */
-    private double windRun() {
+    private record Drift(double dx,double dz) {
+        // Refresh the 32 m climate grid after half a metre of advection.
+        float x() { return (float)(Math.rint((dx%16384)*2)*.5); }
+        float z() { return (float)(Math.rint((dz%16384)*2)*.5); }
+    }
+
+    private Drift drift() {
         double distance=0;
         for (var t:climate.tracks) distance+=t.drift;
-        return distance/climate.tracks.length;
+        double run=distance/climate.tracks.length, seconds=climate.seconds()/15;
+        return new Drift(-run*.95-2*Math.sin(.51*seconds),run*.31+16*Math.sin(.051*seconds));
     }
 
     IslandLightning.Strike strike() { return IslandLightning.strike(field,climate); }
+
+    // 2 mm height steps, plus a 1 mm liquid flag for the nearest-cell impact lookup.
+    // Streaks keep sampling the same linearly filtered R32F texture, within 2 mm of the surface.
+    static float contact(float ground,float water) {
+        boolean liquid=Float.isFinite(water) && (!Float.isFinite(ground) || water>=ground);
+        float height=liquid ? water : Float.isFinite(ground) ? ground : Island.SEA;
+        return (Math.round(height*500)*2+(liquid ? 1 : 0))*.001f;
+    }
 
     private void landingHeights(float x,float z) {
         float left=(float)Math.floor(x/6)*6-ROOF/2f+3, north=(float)Math.floor(z/6)*6-ROOF/2f+3;
@@ -134,27 +156,43 @@ public final class IslandWeather {
         for (int j=0;j<ROOF;j++) for (int i=0;i<ROOF;i++) {
             float px=left+i+.5f, pz=north+j+.5f;
             float y=field.map.ground.height(px,pz);
-            if (!Float.isFinite(y)) y=Island.SEA;
             float water=field.map.water(px,pz);
-            roof[j*ROOF+i]=Float.isFinite(water) ? Math.max(y,water) : y;
+            roof[j*ROOF+i]=contact(y,water);
         }
     }
 
     private void rain(RenderCommands cmd,Sample s,float x,float y,float z,float day,double dx,double dz) {
         landingHeights(x,z);
         float intensity=s.rain;
-        layers[1]=Math.max(1,Math.round(19300*precipitationScale*intensity));
-        // Miami gets sideways rain. The white picket fence across the lake was
-        // my fault, though. Let the distant curtain carry most of the brightness.
-        layers[3]=mix(.0058f,.0073f,intensity);
-        layers[4]=mix(.058f,.094f,intensity);
-        layers[7]=(float)(dx*layers[9]%TILE);
-        layers[8]=(float)(dz*layers[9]%TILE);
-        layers[16]=(.13f+.05f*intensity)/(float)Math.sqrt(precipitationScale);
-        layers[21]=Math.round(2900*precipitationScale*intensity);
+        // Integrate the three gust harmonics once per frame, independent of
+        // camera motion. Its bounded excursion cannot accumulate drift on reload.
+        double t=climate.seconds()/15;
+        double push=-.15*(.60/.79*Math.cos(.79*t)+.24/1.7*Math.cos(1.7*t+.45)
+                +.16/.153*Math.cos(.153*t))/(1+.15*gust());
+        dx+=push*s.windX;
+        dz+=push*s.windZ;
+        // Small spray follows the wind more closely than the fast heavy drops.
+        // Keep the original particle budget and integrate both offsets in world space.
+        layers[1]=Math.max(1,Math.round(15600*precipitationScale*intensity));
+        layers[21]=Math.max(1,Math.round(3700*precipitationScale*intensity));
+        layers[4]=mix(.042f,.067f,intensity);
+        layers[24]=mix(.078f,.113f,intensity);
+        for (int i=0;i<40;i+=20) {
+            layers[i+7]=(float)(dx*layers[i+9]%layers[i+5]);
+            layers[i+8]=(float)(dz*layers[i+9]%layers[i+5]);
+        }
+        float opacity=1/(float)Math.sqrt(precipitationScale);
+        layers[16]=(.15f+.038f*intensity)*opacity;
+        layers[36]=(.20f+.047f*intensity)*opacity;
+        // One candidate per half-metre cell. Thin by hash in the shader so the
+        // water normal and the incoming streak share a point and a clock.
+        int side=precipitationScale<.5f ? 24 : precipitationScale<1 ? 32 : 40;
+        layers[41]=side*side;
+        layers[45]=side*.5f;
+        layers[44]=intensity;
         float below=field.map.ground.height(x,z), water=field.map.water(x,z);
         if (Float.isFinite(water)) below=Float.isFinite(below) ? Math.max(below,water) : water;
-        int count=Float.isFinite(below) && Math.abs(y-below)<14 && layers[21]>=1 ? 2 : 1;
+        int count=Float.isFinite(below) && Math.abs(y-below)<14 ? 3 : 2;
         cmd.precip(s.windX,s.windZ,(float)(climate.seconds()/15%4096),.36f+.74f*day,layers,count);
     }
 
@@ -181,20 +219,31 @@ public final class IslandWeather {
         cmd.env((float)Math.cos(phase),sunY,.39f,day,clock,light.rain,survey ? 0 : s.wet,0,light.overcast,
                 flash,horizon[0],horizon[1],horizon[2],density,3150,6600,.026f,0,
                 1,1,1,.018f*day,Float.NaN,0,0,.049f);
-        cmd.sky(sky.zenith(),horizon,sky.sun(),sky.cloudLit(),sky.cloudDark(),1,sky.sunStrength(),true,
+        // Keep sunlight on the edges of broken daytime cloud while deepening the
+        // cool shadow at the base. Preserve the hand-graded twilight and storm keys.
+        float contrast=survey ? 0 : smooth(.08f,.42f,sunY)*(1-.75f*s.storm);
+        for (int i=0;i<3;i++) {
+            litRim[i]=clamp(sky.cloudLit()[i]*(1+.08f*contrast));
+            cloudBase[i]=sky.cloudDark()[i]*(1-(.28f-.06f*i)*contrast);
+        }
+        cmd.sky(sky.zenith(),horizon,sky.sun(),litRim,cloudBase,1,sky.sunStrength(),true,
                 Island.SEA,land,sky.seaShallow(),sky.seaDeep());
         float rough=survey ? 0 : clamp(.45f*s.storm+.48f*s.rain);
         float breeze=1+.15f*gust();
         cmd.ocean(survey ? 4.5f : s.windX/breeze,survey ? -2.7f : s.windZ/breeze,62000,.42f+.24f*rough,
                 .78f+.10f*rough,.24f+.23f*rough,SHELF,.86f+.45f*rough,8.2f,null,0);
         for (int i=0;i<cube.length;i++) cube[i]=CUBE[i]*day*(1-light.dark*.62f);
-        cmd.atmos(cube,1,sky.saturation(),1.025f,grade[0]*(survey ? 1 : s.red),
+        // The wet sky and the rain curtain both desaturate distant slopes.
+        // Retain the separation of the shore, forest and cloud in daylight.
+        float curtain=smooth(.02f,.62f,light.rain)*smooth(.08f,.42f,sunY);
+        cmd.atmos(cube,1+.24f*curtain,sky.saturation()+.08f*curtain,1.025f+.30f*curtain,
+                grade[0]*(survey ? 1 : s.red),
                 grade[1]*(survey ? 1 : s.green),grade[2]*(survey ? 1 : s.blue));
         if (survey) return;
         cmd.foliage(s.windX,s.windZ,(float)(climate.seconds()/15%4096),clamp(.5f+.5f*gust()),180,345,0,null,0);
-        field.update(climate.tracks);
-        double run=windRun(), seconds=climate.seconds()/15;
-        double dx=-run*.95-2*Math.sin(.51*seconds), dz=run*.31+16*Math.sin(.051*seconds);
+        var drift=drift();
+        double dx=drift.dx(), dz=drift.dz();
+        field.update(climate,drift.x(),drift.z());
         boolean falling=s.rain>.001f;
         if (falling) rain(cmd,s,x,y,z,day,dx,dz);
         cmd.climate(field.width,field.depth,land[0],land[1],land[2]-land[0],land[3]-land[1],field.peak,

@@ -1,0 +1,45 @@
+# Two officers with a minute. The case lines only ever say what's in the folder, so if you hear it, they really know it.
+
+## street
+[cop o.cop]
+Quiet one today. >> Don't say that. You'll jinx it.
+You eat yet? >> Not since breakfast. Donuts after this?
+Long shift. >> They're all long.
+I pulled a guy over for speeding. >> Ticket? >> Turns out he's the mayor's dentist. I got the ticket.
+We got new body cameras. >> They any good? >> No idea. Mine's been filming my chin since Monday.
+They want us to be more approachable. >> How? >> There's a poster. The guy on it has a dog and no gun.
+Budget came through. >> We getting radios? >> We're getting a tank. The radios are next year.
+Citizen called in a suspicious man. >> What was he doing? >> Reading. In public.
+I did the sensitivity course. >> How was it? >> They yelled at me.
+[cop o.cop rain]
+You ever notice crime stops when it rains? >> So do we.
+[cop o.cop night]
+Night shift does things to you. >> Like what? >> I waved at a mailbox. It was rude about it.
+[cop o.cop raid=packages]
+You hear about the raid? >> {raid.packages} packages. Not bad.
+Evidence room's full. >> That'll be the raid. Good problem to have.
+[cop o.cop raid=packages raid.dumped]
+They flush any of it? >> Some. Could've been quicker through that door.
+[cop o.cop raid=packages !raid.dumped]
+They flush any of it? >> Didn't get the chance.
+[cop o.cop raid=guns]
+You see what came out of that house? >> {raid.guns} guns. Who needs {raid.guns} guns? >> Everybody we didn't raid.
+[cop o.cop raid=empty]
+How'd the raid go? >> Empty. Somebody tipped them off, I'd put money on it.
+We kicked in a door for nothing. >> Find anything? >> A very scared cat. It's not pressing charges.
+[cop o.cop case !case.named !case.desc !case.weapon !case.lead]
+Anything on that {case} in {case.where}? >> Nothing yet. Nobody saw a thing.
+[cop o.cop case !case.named !case.desc !case.weapon case.lead]
+Anything on that {case} in {case.where}? >> Somebody's name came up. Nothing solid yet.
+[cop o.cop case !case.named !case.desc case.weapon]
+Anything on that {case} in {case.where}? >> Casings say {case.weapon}. Nobody's seen the shooter.
+[cop o.cop case !case.named case.desc]
+Anything on that {case} in {case.where}? >> Witness says {case.desc}. That's about all we've got.
+[cop o.cop case case.named]
+Anything on that {case} in {case.where}? >> We know who it is. It's just a matter of finding them.
+[soldier o.soldier]
+Hurry up and wait. >> We've been waiting since six. >> And we hurried so well.
+They gave us new boots. >> Do they fit? >> They fit somebody.
+What's behind this gate, anyway? >> The guys who relieve us. >> ...So who's got it worse?
+[soldier o.soldier hungry]
+You read the label on lunch? >> It says best before. >> Before what? It doesn't say.

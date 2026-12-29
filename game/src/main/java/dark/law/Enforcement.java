@@ -54,7 +54,7 @@ public final class Enforcement {
     public static final String[] DISTRICTS = {"Westside", "Downtown", "North DevTown", "South DevTown"};
     /** Which police department each district belongs to. */
     public static final String[] DEPARTMENT_OF = {DevCity.CITY, DevCity.CITY, DevCity.TOWN, DevCity.TOWN};
-    /** Each department's officers (resident keys). Either answers anywhere when called: crossing the boundary never ends a pursuit. */
+    /** Each department's officers (resident keys). Either answers anywhere when called. One and two stars end at the county line, three and up don't. */
     static final String[][] UNITS = {{"officer", "officer2"}, {"townOfficer", "townOfficer2"}};
     public static final int MAX_STARS = 6;
     /** The officer awareness stages (6.1). */
@@ -207,16 +207,16 @@ public final class Enforcement {
     public long reportsRejected;
 
     // tuning (data: "enforcement")
-    final float poi, suspected, confirmed, contactRange, searchSeconds, heatHalfLife, heatPerReport;
+    final float poi, suspected, confirmed, contactRange, searchSeconds, heatDecay, heatPerReport;
     final int confirmSources;
 
     public Enforcement(Rpg g, City city) {
         this.g = g; this.city = city;
         var m = Data.obj("enforcement");
-        poi = (float) Data.num(m, "personOfInterest", 0.2); suspected = (float) Data.num(m, "suspected", 0.45); confirmed = (float) Data.num(m, "confirmed", 0.7);
+        poi = (float) Data.num(m, "personOfInterest", 0.35); suspected = (float) Data.num(m, "suspected", 0.65); confirmed = (float) Data.num(m, "confirmed", 0.85);
         confirmSources = (int) Data.lng(m, "confirmSources", 2);
         contactRange = (float) Data.num(m, "contactRange", 28); searchSeconds = (float) Data.num(m, "searchSeconds", 30);
-        heatHalfLife = (float) Data.num(m, "heatHalfLifeMinutes", 240); heatPerReport = (float) Data.num(m, "heatPerReport", 12);
+        heatDecay = (float) Data.num(m, "heatPerHour", 5); heatPerReport = (float) Data.num(m, "heatPerReport", 5);
         recognise = (float) Data.num(m, "recognise", 0.55); forget = (float) Data.num(m, "forget", 0.3);
         Map<String, Object> ro = Data.obj(m, "rosters");
         for (var e : ro.entrySet()) { List<String> l = new ArrayList<>(); for (Object o : (List<?>) e.getValue()) l.add(String.valueOf(o)); rosters.put(e.getKey(), l); }
@@ -310,7 +310,7 @@ public final class Enforcement {
         boolean first = !in.discovered;
         in.discovered = true;
         if (in.pursuit == Pursuit.UNDETECTED || in.pursuit == Pursuit.DORMANT && suspect != 0) in.pursuit = Pursuit.INVESTIGATING;
-        if (in.district >= 0) heat[in.district] = Math.min(100, heat[in.district] + heatPerReport * in.severity * Math.max(0.25f, confidence * reliability));
+        if (first && in.district >= 0) heat[in.district] = Math.min(100, heat[in.district] + heatPerReport * in.tier);   // once a crime. Ten people calling in the same punch-up used to set the whole street on fire
         if (first) log("incident " + incidentId + " (" + city.law.offence(in.kind).label() + ") discovered in " + districtName(in.district) + " via " + sourceWord(source));
         if (suspect != 0) {
             Link l = in.links.computeIfAbsent(suspect, Link::new);
@@ -687,10 +687,23 @@ public final class Enforcement {
         }
     }
 
+    /** Whose county the player's in, once they've been over the line for a couple of seconds. Hopping back and forth on it does nothing. */
+    private String county, crossing; private double crossedAt;
+    private void border(double now) {
+        int d = district(g.player.x, g.player.z); String at = d < 0 ? county : department(d);
+        if (county == null || at == null || at.equals(county)) { if (county == null) county = at; crossing = null; return; }
+        if (!at.equals(crossing)) { crossing = at; crossedAt = g.time; } else if (g.time - crossedAt > 2) { county = at; crossing = null; }
+    }
+    /** Small stuff stays home: a one or two star case doesn't follow anybody into the next county. It's still waiting when they come back. */
+    boolean away(Incident in) {
+        return in.district >= 0 && county != null && !county.equals(department(in.district)) && Math.max(in.tier, Math.max(in.stars, in.retained)) < 3;
+    }
+
     // ------------------------------------------------------------------ the world: awareness, pursuit, Heat, investigations, dispatcher
     public void update(float dt) {
         double now = g.state.minutes;
-        if (heatAt >= 0 && now > heatAt) { double k = Math.pow(0.5, (now - heatAt) / heatHalfLife); for (int i = 0; i < heat.length; i++) heat[i] *= k; }
+        if (heatAt >= 0 && now > heatAt) for (int i = 0; i < heat.length; i++) heat[i] = Math.max(0, heat[i] - heatDecay * (now - heatAt) / 60);
+        border(now);
         heatAt = now;
         restrictions.values().removeIf(until -> now >= until);
         for (Perimeter pm : perimeters) if (pm.active() && now >= pm.expires) pm.status = "EXPIRED";
@@ -710,6 +723,11 @@ public final class Enforcement {
             boolean liable = l.stage.ordinal() >= Stage.SUSPECTED.ordinal() && (live(in.id, city.me) || l.stage != Stage.CONFIRMED && l.stage != Stage.WARRANT);
             if (!liable || onlyOwed(in.id, city.me)) continue;
             if (quiet(in)) continue;
+            if (away(in) && (in.pursuit == Pursuit.PURSUING || in.pursuit == Pursuit.CONTAINMENT || in.pursuit == Pursuit.SEARCHING)) {
+                in.retained = Math.max(in.retained, in.stars); in.heatUntil = now + 60.0 * in.retained; in.pursuit = Pursuit.DORMANT; in.stars = 0;
+                endPerimeters(in, "SEARCH", "CONCLUDED"); endPerimeters(in, "CONTAINMENT", "CONCLUDED"); perimeter(in, "RESIDUAL", in.lastX, in.lastZ, 40, in.heatUntil);
+                log("incident " + in.id + ": over the county line, " + department(in.district) + " lets it go"); continue;
+            }
             if (in.pursuit == Pursuit.DORMANT && in.retained > 0 && in.retained < MAX_STARS && in.heatUntil >= 0 && now > in.heatUntil) {
                 // heat's gone cold: no name = case closes, a name = dormant warrant
                 in.retained = 0; in.heatUntil = -1;
@@ -718,6 +736,7 @@ public final class Enforcement {
                 else log("heat on incident " + in.id + " ran out; the case goes dormant");
                 continue;
             }
+            if (away(in)) continue;   // nobody over here's got the file
             int target = target(in, l);
             if (target > in.peak) { in.peak = target; g.state.commit("ResponseAuthorized", 0, city.me, DevCity.CITY, in.id, "tier " + target); restrict(in, target);
                 if (in.pursuit == Pursuit.SEARCHING) in.searchUntil = Math.max(in.searchUntil, g.time + budget(in)); }   // worse than they thought: they look for longer
@@ -747,7 +766,7 @@ public final class Enforcement {
                     in.heatUntil = now + 60.0 * in.retained;
                     in.pursuit = Pursuit.DORMANT; in.stars = 0;
                     endPerimeters(in, "SEARCH", "CONCLUDED"); endPerimeters(in, "CONTAINMENT", "CONCLUDED");
-                    perimeter(in, "RESIDUAL", in.lastX, in.lastZ, 40, now + heatHalfLife);
+                    perimeter(in, "RESIDUAL", in.lastX, in.lastZ, 40, in.heatUntil);
                     log("search for incident " + in.id + " ended (no new information); " + (warrantFor(city.me, in.id) != null ? "the warrant stands" : "the case stays open"));
                 }
             } else if (in.pursuit == Pursuit.INVESTIGATING) in.stars = l.stage.ordinal() >= Stage.SUSPECTED.ordinal() ? target : 0;
@@ -1715,7 +1734,7 @@ public final class Enforcement {
         if (tier >= 6) shut.addAll(List.of("restaurant", "diner"));
         // the hospital, the General Store and the ATM stay open: an essential route always remains
         for (String s : shut) restrictions.merge(s, until, Math::max);
-        String line = department(in.district) + " News: " + (tier >= 6 ? "a statewide emergency" : "a regional emergency") + " is under way in " + districtName(in.district) + ". Some shops are closed; the hospital and General Store stay open.";
+        String line = department(in.district) + " News: " + (tier >= 6 ? "a national emergency" : "a county emergency") + " is under way in " + districtName(in.district) + ". Some shops are closed; the hospital and General Store stay open.";
         city.notices.post((tier >= 6 ? "State emergency: " : "Emergency: ") + "some shops closed"); notices.add(line);
         g.state.commit("Restriction", 0, 0, DevCity.CITY, in.id, line);
     }
@@ -2383,6 +2402,7 @@ public final class Enforcement {
         Incident top = null; int best = 0; Phase phase = Phase.NONE;
         for (Incident in : incidents.values()) {
             Link l = in.links.get(city.me);
+            if (away(in)) continue;
             Phase ph; int tier;
             if (l != null && !l.cleared && in.pursuit == Pursuit.DORMANT && in.retained > 0) {
                 tier = in.retained; ph = Phase.RESIDUAL;   // heat: the tier they remember
@@ -2419,7 +2439,7 @@ public final class Enforcement {
         Phase ph = Phase.values()[h[1]];
         if (ph == Phase.RESIDUAL) return "Heat - no active response";
         if (h[0] == 0) return null;
-        String[] words = {"", "Investigation", "Apprehension", "Coordinated pursuit", "Tactical response", "Regional emergency", "Statewide emergency"};
+        String[] words = {"", "Patrol response", "Priority pursuit", "Major incident", "Tactical emergency", "County emergency", "National emergency"};
         return words[h[0]] + switch (ph) { case FILLED -> " - pursued"; case FLASHING -> " - contact lost, searching"; case DEVELOPED -> " - description known"; case OUTLINED -> " - local incident"; default -> ""; };
     }
     /** Outstanding fines the player owes (bounty): assessed fines only; a capture reward is never added to it. */

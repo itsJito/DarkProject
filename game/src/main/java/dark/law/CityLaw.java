@@ -207,7 +207,6 @@ public final class CityLaw {
         record.add(g.state.clockText() + " case " + c.id + " settled: $" + fine + " fine paid");
         g.state.commit(req, "FinePaid", a.id, to.id, DevCity.CITY, 0, "$" + fine + " case " + c.id);
         g.ai.say(to, "That settles it. Stay out of trouble.");
-        city.profile.event("FINE_PAID", -2, "paid a fine");
         return Result.ok();
     }
 
@@ -257,7 +256,6 @@ public final class CityLaw {
         // the full booking stays in the record and the journal; the screen gets the gist
         city.notices.critical("Booked: " + (prison ? "State Prison" : "County Jail") + ", " + (int) Math.ceil(sentenceLeft / 60) + " min");
         if (cash + fee > 0) city.notices.money("-$" + (cash + fee) + " Seized, fees");
-        city.profile.event("ARRESTED", 0, "arrested");
     }
 
     /**
@@ -268,13 +266,13 @@ public final class CityLaw {
     public void restInCell() {
         if (facility.equals("prison")) {
             Dialog d = new Dialog("Prison bunk", "Rest restores you, but sleeping in prison earns no time off your sentence (" + (int) Math.ceil(sentenceLeft / 60) + " active minutes left). Work in the workshop to shorten it.");
-            d.choice("Rest, 30 min", () -> { city.needs.slept(30); g.advanceTime(30, "a rest on the prison bunk"); city.say("You rest. The sentence is no shorter."); });
+            d.choice("Rest, 30 min", () -> { g.advanceTime(30, "a rest on the prison bunk"); city.say("You rest. The sentence is no shorter."); });
             if (block.lightsOut()) {
                 int toUnlock = (int) Math.ceil(block.hoursToUnlock() * 60);
-                d.choice("Sleep till morning", () -> { city.needs.slept(Math.min(480, toUnlock)); g.advanceTime(toUnlock, "a night on the prison bunk"); city.say("You sleep until the morning unlock. The sentence is no shorter."); });
+                d.choice("Sleep till morning", () -> { g.advanceTime(toUnlock, "a night on the prison bunk"); city.say("You sleep until the morning unlock. The sentence is no shorter."); });
             }
             d.closeChoice("Get up", () -> {});
-            if (g.ui != null) g.ui.dialog(d); else { city.needs.slept(30); g.advanceTime(30, "a rest on the prison bunk"); }
+            if (g.ui != null) g.ui.dialog(d); else { g.advanceTime(30, "a rest on the prison bunk"); }
             return;
         }
         int gameMinutes = (int) Math.ceil(sentenceLeft / 60.0 * jailClock);
@@ -288,8 +286,7 @@ public final class CityLaw {
         if (state != State.INCARCERATED || facility.equals("prison")) return;
         double owed = sentenceLeft;
         int gameMinutes = (int) Math.ceil(owed / 60.0 * jailClock);
-        g.advanceTime(gameMinutes, "slept in a jail cell");
-        city.needs.slept(Math.min(480, gameMinutes));
+        g.advanceTime(gameMinutes, "a sleep in a jail cell");
         if (state != State.INCARCERATED) return;   // something interrupted custody meanwhile: nothing is credited
         sentenceLeft = 0;
         g.state.commit("SentenceSlept", city.me, 0, DevCity.CITY, 0, (int) owed + " s credited over " + gameMinutes + " game minutes");
@@ -461,7 +458,6 @@ public final class CityLaw {
         record.add(g.state.clockText() + " " + how + "; " + (int) Math.ceil(sentenceLeft / 60) + " min unserved");
         g.state.commit("Escaped", city.me, 0, DevCity.CITY, 0, how + "; " + (int) sentenceLeft + " s unserved" + (seen ? "; seen" : "; unseen"));
         city.notices.critical(seen ? "Escaped: they saw you" : "Escaped: nobody saw");
-        city.profile.event("ESCAPE", 6, "escaped custody");
     }
     /** The escape is known to the police: the incident, the bounty on the books and the search from where they were last seen. */
     void escapeKnown(float x, float z, String how) {
@@ -537,7 +533,7 @@ public final class CityLaw {
         misconduct++;
         record.add(g.state.clockText() + " misconduct: " + what);
         g.state.commit("Misconduct", city.me, 0, DevCity.CITY, 0, what);
-        city.profile.event("ABUSE_OF_AUTHORITY", -1, what);
+        city.profile.event("ABUSE_OF_AUTHORITY", 0, what);
         if (misconduct >= 3 && city.roles.has(city.me, dark.role.Roles.Role.LAW_ENFORCEMENT)) city.roles.dismiss(city.me, dark.role.Roles.Role.LAW_ENFORCEMENT, "repeated misconduct");
     }
     public boolean patrolAllowed(Npc n) { return !g.law.inCustody(n); }

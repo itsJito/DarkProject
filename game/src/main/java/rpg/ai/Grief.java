@@ -43,10 +43,10 @@ public final class Grief {
         if (!primed) { primed = true; for (Npc n : g.npcs) if (!n.alive) reckoned.add(n.id); }
         for (Npc dead : g.npcs) {
             if (dead.alive || !reckoned.add(dead.id) || dead.role == Npc.Role.MUGGER || dead.role == Npc.Role.THUG) continue;
-            String home = dead.homeStructure, work = workplace(dead);
+            String home = dead.home(), work = workplace(dead);
             for (Npc o : g.npcs) {
                 if (o == dead || !o.alive) continue;
-                String oHome = o.homeStructure, oWork = workplace(o);
+                String oHome = o.home(), oWork = workplace(o);
                 float depth = home != null && home.equals(oHome) ? 1f : work != null && work.equals(oWork) && !work.equals(oHome) ? 0.5f : 0f;
                 if (depth > 0) pending.add(new Pending(o.id, dead.id, depth, g.state.minutes, depth >= 1 ? "household" : "work"));
             }

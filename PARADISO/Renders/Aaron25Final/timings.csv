@@ -1,0 +1,14 @@
+camera,quality,day,hour,weather,region,district,rain,wet,cloud,fog,wind_x,wind_z,visibility,framing_out_of_10,frames,readbacks_during_timing,samples,cpu_median_ms,gpu_median_ms,gpu_p95_ms,uploads_median_ms,shadows_median_ms,gbuffer_median_ms,ao_median_ms,ssr_median_ms,lighting_median_ms,fog_median_ms,forward_median_ms,resolve_median_ms,2d_median_ms,pace_ms,cpu_samples
+summit,high,0,8.40000,Clear,COUNTY-RS,,0.0000,0.0000,0.0550,0.0000,-3.6007,1.5685,1.0000,-1.0000,18,false,0,0.4623,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0,9
+great-lake,high,0,9.10000,Clear,COUNTY-PC,PC-D1,0.0000,0.0000,0.0550,0.0000,-2.9990,1.8014,1.0000,-1.0000,18,false,0,0.4873,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0,9
+emerald,high,0,16.60000,Clear,COUNTY-VT,,0.0000,0.0000,0.0550,0.0000,-2.6701,0.8766,1.0000,-1.0000,18,false,0,0.4640,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0,9
+strand,high,0,9.70000,Clear,COUNTY-PC,PC-D3,0.0000,0.0000,0.0550,0.0000,-3.4756,1.7907,1.0000,-1.0000,18,false,0,0.4821,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0,9
+rim,high,0,16.65000,Clear,COUNTY-SU,,0.0000,0.0000,0.0550,0.0000,-3.7948,0.8981,1.0000,-1.0000,18,false,0,0.4641,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0,9
+coral-mile,high,0,16.40000,Clear,COUNTY-PC,PC-D3,0.0000,0.0000,0.0550,0.0000,-3.9670,1.3720,1.0000,-1.0000,18,false,0,0.4718,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0,9
+cam-emerald,high,0,10.50000,Clear,COUNTY-VT,,0.0000,0.0000,0.0550,0.0000,-2.4942,1.0382,1.0000,8.9367,18,false,0,0.3797,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0,9
+spring-crown,high,0,10.50000,Clear,COUNTY-RS,,0.0000,0.0000,0.0550,0.0000,-3.3158,1.3802,1.0000,-1.0000,18,false,0,0.4300,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0,9
+spring-cascade,high,0,10.50000,Clear,COUNTY-VT,,0.0000,0.0000,0.0550,0.0000,-3.0684,1.2772,1.0000,-1.0000,18,false,0,0.4256,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0,9
+spring-lutetia,high,0,10.50000,Clear,COUNTY-RS,,0.0000,0.0000,0.0550,0.0000,-3.1171,1.2975,1.0000,-1.0000,18,false,0,0.3749,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0,9
+spring-avista,high,0,10.50000,Clear,COUNTY-SU,,0.0000,0.0000,0.0550,0.0000,-3.3530,1.3957,1.0000,-1.0000,18,false,0,0.4203,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0,9
+orchard-rows,high,0,8.20000,Clear,COUNTY-PC,PC-D2,0.0000,0.0000,0.0550,0.0000,-3.5673,0.9325,1.0000,-1.0000,18,false,0,0.4306,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0,9
+orchard-trail,high,0,8.70000,Clear,COUNTY-PC,PC-D2,0.0000,0.0000,0.0550,0.0000,-3.1384,1.5392,1.0000,-1.0000,18,false,0,0.4239,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0,9

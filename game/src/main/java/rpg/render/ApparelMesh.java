@@ -50,7 +50,10 @@ final class ApparelMesh {
         }
         for (int side = -1; side <= 1; side += 2) {
             if (armor == null || armor.legs() == null) leg(side);
-            if (!bareFeet && (armor == null || armor.feet() == null)) shoe(side);
+            if (armor == null || armor.feet() == null) {
+                if (bareFeet) unshod(side);
+                else shoe(side);
+            }
         }
     }
 
@@ -128,6 +131,44 @@ final class ApparelMesh {
         }
     }
 
+    // The narrow torso has only twelve texels. Fit whole words to the flat chest
+    // panel instead, without wrapping strokes onto the sides or across the waist.
+    private static final java.util.Map<Character,int[]> TYPE = java.util.Map.ofEntries(
+            java.util.Map.entry('A',new int[]{2,5,7,5,5}), java.util.Map.entry('C',new int[]{7,4,4,4,7}),
+            java.util.Map.entry('D',new int[]{6,5,5,5,6}), java.util.Map.entry('F',new int[]{7,4,6,4,4}),
+            java.util.Map.entry('G',new int[]{7,4,5,5,7}), java.util.Map.entry('I',new int[]{7,2,2,2,7}),
+            java.util.Map.entry('L',new int[]{4,4,4,4,7}), java.util.Map.entry('P',new int[]{6,5,6,4,4}),
+            java.util.Map.entry('R',new int[]{6,5,6,5,5}), java.util.Map.entry('S',new int[]{7,4,7,1,7}),
+            java.util.Map.entry('T',new int[]{7,2,2,2,2}), java.util.Map.entry('V',new int[]{5,5,5,5,2}),
+            java.util.Map.entry('W',new int[]{17,17,21,21,10}), java.util.Map.entry('Y',new int[]{5,5,2,2,2}));
+
+    private void lettering(String word, float width, float y, float z, int ink, int accent) {
+        int cells=word.length()*4-1+(word.contains("W") ? 2 : 0);
+        float dx=Math.signum(z)*width/cells, dy=Math.min(Math.abs(dx)*1.2f, b.bust>0 && z<0 ? (accent==0 ? .29f : .24f) : .48f);
+        float left=-cells*dx/2;
+        for(int i=0;i<word.length();i++) {
+            char ch=word.charAt(i);
+            int[] rows=TYPE.get(ch);
+            int n=ch=='W' ? 5 : 3;
+            for(int j=0;j<5;j++) {
+                for(int k=0;k<n;) {
+                    if((rows[j] & (1<<(n-1-k)))==0) { k++; continue; }
+                    int start=k++;
+                    while(k<n && (rows[j] & (1<<(n-1-k)))!=0) k++;
+                    float x=left+start*dx, top=y+(2.5f-j)*dy;
+                    q.quad(new float[]{x,top,z},new float[]{left+k*dx,top,z},new float[]{x,top-dy,z},
+                            ink,0,0,Math.signum(z));
+                }
+            }
+            left+=(n+1)*dx;
+        }
+        if(accent!=0) {
+            float edge=width*.42f, line=y-3.3f*dy;
+            q.quad(new float[]{-edge,line,z},new float[]{edge,line,z},new float[]{-edge,line-dy*.68f,z},
+                    accent,0,0,Math.signum(z));
+        }
+    }
+
     private void bodice() {
         int c = jacket || vest ? a.outerRgb() : a.topRgb();
         int light = shade(c, 1.23f), shadow = shade(c, .67f);
@@ -151,17 +192,36 @@ final class ApparelMesh {
                 block(shade(webbing,1.25f), i*1.62f, 4.15f, z-.49f, 1.47f, .56f, .38f);
                 block(shade(webbing,.59f), i*1.62f, 3.73f, z-.66f, .48f, .56f, .18f);
             }
+            boolean swat=a.outerColor==23;
             for (int s=-1; s<=1; s+=2)
-                block(webbing, s*tx*.65f, 9.4f, tz+.26f, .76f, 5.2f, .4f);
+                block(webbing, s*tx*(swat ? .83f : .65f), 9.4f, tz+.26f, .76f, 5.2f, .4f);
+            if(swat) {
+                lettering("SWAT", (tx+puff-(b.bust>0 ? .55f : 0))*1.76f, 8.67f, z-b.bust-.035f, 0xf2f3eb, 0);
+                lettering("SWAT", tx*1.31f, 8.46f, -z+.035f, 0xe6e6e0, 0);
+            }
         } else if (!bareTop || jacket) {
             drape(shell,cropped);
             turnCloth((shell ? model.outer : model.base)[Seg.TORSO.ordinal()],tx+puff,tz+puff,
                     cropped ? 4 : 0,12.3f,jacket ? .38f : .62f);
             var style=a.apparel.at(BASE);
+            if(!jacket && top.detail()==Outfit.T_POLICE)
+                lettering(Appearance.department(a.topColor), tx*1.55f, 8.85f, -z+.035f, 0xf3f2dc, 0);
+            if(!jacket && style!=null) {
+                String word=switch(style.graphic()) {
+                    case CITY -> "CITY";
+                    case FLYY -> "FLYY";
+                    case SWAGGYS -> "SWAG";
+                    default -> "";
+                };
+                if(!word.isEmpty()) {
+                    float panel=tx+puff-(b.bust>0 ? .55f : 0);
+                    lettering(word,panel*1.79f,b.bust>0 ? 8.80f : 7.97f,z-b.bust-.035f,style.trim(),style.accent());
+                }
+            }
             if (!jacket && top.neck()==Outfit.NECK_V) {
                 int binding = style==null ? shadow : style.trim();
                 for (int s : new int[]{-1,1})
-                    tape(binding,1.66f*s,11.92f,0,9.56f,z-.07f-b.bust*.53f,.21f,.2f+b.bust);
+                    tape(binding,1.66f*s,11.92f,0,9.75f,z-.07f-b.bust*.53f,.21f,.2f+b.bust);
             }
             if (!jacket && top.neck()==Outfit.NECK_CREW && !hood) {
                 int binding = a.top==24 ? 0x222332 : shade(c,.74f);
@@ -188,7 +248,7 @@ final class ApparelMesh {
                     default -> { }
                 }
             }
-            if (collar && !waistcoat) {
+            if (collar && !waistcoat && (jacket || top.detail()!=Outfit.T_POLICE)) {
                 // A pressed yoke and a little give between the shoulders, like a
                 // linen shirt you'd wear out to dinner on Calle Ocho.
                 for (int s : new int[]{-1,1}) {
@@ -246,7 +306,7 @@ final class ApparelMesh {
                     block(0xba9860,s*1.09f,7.8f,z-b.bust-.16f,.2f,.43f,.21f);
                 }
             }
-            if (top.detail()==Outfit.T_POLICE || top.detail()==Outfit.T_TACTICAL) {
+            if (!jacket && (top.detail()==Outfit.T_POLICE || top.detail()==Outfit.T_TACTICAL)) {
                 for(int s=-1; s<=1; s+=2)
                     block(shadow,s*tx*.59f,7.99f,z-b.bust,tx*.56f,.43f,.45f);
                 block(0x29292d,0,.73f,0,2*(tx+b.hips*.45f+.14f),.94f,2*(tz+b.hips*.3f+.14f));
@@ -296,7 +356,9 @@ final class ApparelMesh {
     }
 
     private void sleeve(int side) {
-        int length = jacket ? 19 : bareTop ? 0 : switch (top.sleeve()) {
+        boolean bareArm = bareTop || side<0 && top.neck()==Outfit.NECK_ONE_SHOULDER;
+        int length = jacket ? 19 : bareArm ? 0
+                : top.layer()==Outfit.LAYER_OVER_TUNIC ? 20 : switch (top.sleeve()) {
             case Outfit.SLEEVE_SHORT -> 8;
             case Outfit.SLEEVE_ELBOW -> 13;
             case Outfit.SLEEVE_LONG -> 20;
@@ -306,7 +368,7 @@ final class ApparelMesh {
         Seg upper=side>0 ? Seg.R_ARM_UP : Seg.L_ARM_UP, lower=side>0 ? Seg.R_ARM_LO : Seg.L_ARM_LO;
         int c=jacket ? a.outerRgb() : a.topRgb();
         if (length>0) {
-            float extra=length==13 ? -.06f : jacket || top.loose()>0 ? .32f : .08f;
+            float extra=jacket || top.loose()>0 ? .32f : .08f;
             if(length>13) {
                 // Cloth bridges the elbow. The metal joint underneath has a deep
                 // recess for its plates, which made a bare black stripe on velour.
@@ -327,7 +389,7 @@ final class ApparelMesh {
             turnCloth(cloth[upper.ordinal()],x,z,seam,Body.ARM_TOP+.25f,.74f);
             if (length>12) turnCloth(cloth[lower.ordinal()],x,z,seam-Body.ARM_CUT,.5f,.74f);
             float h=length>14 ? .63f : .31f;
-            int cuff = jacket ? shade(c,.9f) : switch (a.top) {
+            int cuff = jacket ? shade(c,.9f) : top.layer()==Outfit.LAYER_OVER_TUNIC ? shade(c,1.26f) : switch (a.top) {
                 case 24 -> 0x242439;
                 case 25, 28 -> 0xf7f1e1;
                 default -> shade(c,.81f);
@@ -404,6 +466,7 @@ final class ApparelMesh {
         boolean elastic=legs.detail()==Outfit.D_DRAWSTRING;
         int c=a.bottomRgb();
         float puff=legs.loose()>0 ? .25f : 0;
+        float hem=-Body.SHIN+shoes.hemRows(bareFeet)*.5f;
         // All the extra width belongs on the outside. Moving the inseams would join both legs.
         for (Seg seg : new Seg[]{thigh, shin}) {
             float[] v=model.outer[seg.ordinal()];
@@ -412,7 +475,7 @@ final class ApparelMesh {
                 float knee=clamp(1-Math.abs(seg==shin ? v[i+1]-.5f : v[i+1]+Body.THIGH)/1.5f);
                 float ease=(baggy ? .19f : 0)+(flare ? .48f*low : elastic ? -.105f : .04f)*low;
                 ease+=knee*(seg==shin ? .17f : .09f);
-                float breakFold=clamp(1-Math.abs(v[i+1]+4.9f-shoes.rows()*.5f)/.62f);
+                float breakFold=clamp(1-Math.abs(v[i+1]-hem-1.1f)/.62f);
                 if (seg==shin && !flare && legs.kind()==Outfit.L_TROUSERS) ease+=breakFold*.065f;
                 if (side*v[i]>0) v[i]*=1+ease;
                 else v[i]*=.93f;
@@ -422,7 +485,7 @@ final class ApparelMesh {
         float[][] fabric=puff>0 ? model.outer : model.base;
         turnCloth(fabric[thigh.ordinal()],x+puff,z+puff,-Body.THIGH,.25f,.65f);
         if (legs.kind()==Outfit.L_TROUSERS || legs.kind()==Outfit.L_CROPPED) {
-            float end=legs.kind()==Outfit.L_CROPPED ? -3.5f : -Body.SHIN+(bareFeet ? 0 : shoes.rows()*.5f);
+            float end=legs.kind()==Outfit.L_CROPPED ? Math.max(-3.5f,hem) : hem;
             turnCloth(fabric[shin.ordinal()],x+puff,z+puff,end,.5f,.64f);
         }
         if (legs.kind()==Outfit.L_TROUSERS || legs.kind()==Outfit.L_SHORTS) {
@@ -446,8 +509,8 @@ final class ApparelMesh {
         }
         sew(thigh);
         if (legs.kind()==Outfit.L_CROPPED || legs.kind()==Outfit.L_SHORTS || elastic) {
-            float bottom=legs.kind()==Outfit.L_CROPPED ? -3.5f : legs.kind()==Outfit.L_SHORTS ? -.5f
-                    : -6+(bareFeet ? 0 : shoes.rows()/2f);
+            float bottom=legs.kind()==Outfit.L_CROPPED ? Math.max(-3.5f,hem)
+                    : legs.kind()==Outfit.L_SHORTS ? Math.max(-.5f,hem) : hem;
             float height=legs.kind()==Outfit.L_SHORTS ? .41f : .79f;
             if(bottom<0) {
                 float width=x+puff+(elastic ? -.12f : .08f);
@@ -475,6 +538,21 @@ final class ApparelMesh {
         }
     }
 
+    private int footColor() {
+        var socks=a.apparel.at(SOCKS);
+        return socks==null ? a.skinRgb() : socks.rgb();
+    }
+
+    private void unshod(int side) {
+        // The leg atlas stops at the ankle. Continue the instep and ball to the
+        // ground on the same segment as the shin, even when only socks are worn.
+        float x=(2*b.limb-.13f)*.87f, front=-2*b.limb*.92f;
+        int c=footColor();
+        toeSection(c,-Body.SHIN,.72f,front+.12f,front-.68f,x,x*.94f);
+        toeSection(shade(c,.95f),-Body.SHIN,.54f,front-.68f,front-1.08f,x*.94f,x*.78f);
+        sew(side>0 ? Seg.R_LEG_LO : Seg.L_LEG_LO);
+    }
+
     private void shoe(int side) {
         var style=a.apparel.at(SHOES);
         int c=a.shoesRgb();
@@ -482,7 +560,7 @@ final class ApparelMesh {
         boolean dress=shoes.style()==Outfit.S_POINTED || shoes.style()==Outfit.S_BUCKLE;
         boolean sandal=shoes.sandal(), boot=shoes.rows()>=7, platform=a.apparel.cut(SHOES,Cut.PLATFORM);
         boolean lace=shoes.style()==Outfit.S_LACES;
-        int sole=switch (a.shoes) {
+        int sole=heel || sandal ? shade(c,.63f) : switch (a.shoes) {
             case 23 -> 0xdbb681;
             case 8,21,22,24 -> 0xe4e0d8;
             case 25 -> 0xb9b09c;
@@ -538,7 +616,7 @@ final class ApparelMesh {
         if (sandal) {
             // We all know the real Miami dress code. At least give the slides a footbed.
             toeSection(shade(c,.74f),y,.1f,-z+.16f,toe+.05f,x*.91f,tipWidth);
-            toeSection(a.skinRgb(),y+.1f,.42f,-z+.16f,toe+.14f,x*.86f,tipWidth*.9f);
+            toeSection(footColor(),y+.1f,.42f,-z+.16f,toe+.14f,x*.86f,tipWidth*.9f);
             block(c,0,y+.51f,-z-.41f,x*1.83f,.31f,.48f);
             if (shoes.style()==Outfit.S_SANDAL_CROSS) block(c,0,y+.51f,-z-.97f,x*1.68f,.25f,.23f);
         } else {

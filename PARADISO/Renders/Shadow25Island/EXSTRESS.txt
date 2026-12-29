@@ -1,0 +1,69 @@
+0 overhead: 0.2 s, 4 pictures, filmed at 20 a second
+   mark    0.0  Clear  day 0  9.5000000 h  E 50.0  N 0.0  H 3820.0
+   pictures 7.0/10 over 4 | best 7.0 at 0.0 s | worst 7.0 at 0.0 s | worst tenth 7.0 | contrast, colour cast
+   GRADE 7.0/10 (pictures 7.0) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+1 atlas: 0.2 s, 4 pictures, filmed at 20 a second
+   mark    0.0  Clear  day 0  9.5000000 h  E 50.0  N 0.0  H 3820.0
+   pictures 7.0/10 over 4 | best 7.0 at 0.0 s | worst 7.0 at 0.0 s | worst tenth 7.0 | colour cast
+   GRADE 7.0/10 (pictures 7.0) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+2 south: 0.2 s, 4 pictures, filmed at 20 a second
+   mark    0.0  Clear  day 0  9.3999996 h  E 20.0  N -3200.0  H 1330.0
+   pictures 7.0/10 over 4 | best 7.0 at 0.0 s | worst 7.0 at 0.0 s | worst tenth 7.0 | contrast
+   GRADE 7.0/10 (pictures 7.0) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+3 east: 0.2 s, 4 pictures, filmed at 20 a second
+   mark    0.0  Clear  day 0  8.2500000 h  E 3240.0  N -105.0  H 1420.0
+   pictures 7.0/10 over 4 | best 7.0 at 0.0 s | worst 7.0 at 0.0 s | worst tenth 7.0 | soft
+   GRADE 7.0/10 (pictures 7.0) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+4 north: 0.2 s, 4 pictures, filmed at 20 a second
+   mark    0.0  Clear  day 0  16.3999996 h  E -85.0  N 3200.0  H 1340.0
+   pictures 7.0/10 over 4 | best 7.0 at 0.0 s | worst 7.0 at 0.0 s | worst tenth 7.0
+   GRADE 7.0/10 (pictures 7.0) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+5 west: 0.2 s, 4 pictures, filmed at 20 a second
+   mark    0.0  Clear  day 0  16.5000000 h  E -3280.0  N -200.0  H 1290.0
+   pictures 7.0/10 over 4 | best 7.0 at 0.0 s | worst 7.0 at 0.0 s | worst tenth 7.0 | contrast
+   GRADE 7.0/10 (pictures 7.0) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+6 summit: 0.2 s, 4 pictures, filmed at 20 a second
+   mark    0.0  Clear  day 0  8.3999996 h  E -102.5  N 502.5  H 481.6
+   pictures 7.0/10 over 4 | best 7.0 at 0.0 s | worst 7.0 at 0.0 s | worst tenth 7.0
+   GRADE 7.0/10 (pictures 7.0) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+7 great-lake: 0.2 s, 4 pictures, filmed at 20 a second
+   mark    0.0  Clear  day 0  9.1000004 h  E 60.0  N -804.0  H 67.5
+   pictures 7.0/10 over 4 | best 7.0 at 0.0 s | worst 7.0 at 0.0 s | worst tenth 7.0 | colour cast
+   GRADE 7.0/10 (pictures 7.0) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+8 strand: 0.2 s, 4 pictures, filmed at 20 a second
+   mark    0.0  Clear  day 0  9.6999998 h  E -128.0  N -1656.0  H 2.6
+   pictures 7.0/10 over 4 | best 7.0 at 0.0 s | worst 7.0 at 0.0 s | worst tenth 7.0
+   GRADE 7.0/10 (pictures 7.0) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+9 cam-summit: 0.2 s, 4 pictures, filmed at 20 a second
+   mark    0.0  Clear  day 0  9.1999998 h  E -187.5  N 75.2  H 536.9
+   pictures 5.8/10 over 4 | best 5.8 at 0.0 s | worst 5.7 at 0.1 s | worst tenth 5.7 | wall in the way, soft, nothing in the middle
+   framing 10.0/10 on average (7.0 and up is good)
+   GRADE 5.8/10 (pictures 5.8)
+   nothing obviously broken. Watch it anyway.
+10 cam-lake: 0.2 s, 4 pictures, filmed at 20 a second
+   mark    0.0  Clear  day 0  9.1999998 h  E 545.0  N -78.7  H 185.2
+   pictures 9.4/10 over 4 | best 9.4 at 0.0 s | worst 9.4 at 0.1 s | worst tenth 9.4
+   framing 9.4/10 on average (7.0 and up is good)
+   GRADE 9.4/10 (pictures 9.4)
+   nothing obviously broken. Watch it anyway.
+11 cam-emerald: 0.2 s, 4 pictures, filmed at 20 a second
+   mark    0.0  Clear  day 0  10.5000000 h  E 1175.4  N -697.1  H 62.4
+   pictures 8.9/10 over 4 | best 8.9 at 0.0 s | worst 8.9 at 0.1 s | worst tenth 8.9 | contrast
+   framing 8.9/10 on average (7.0 and up is good)
+   GRADE 8.9/10 (pictures 8.9)
+   nothing obviously broken. Watch it anyway.
+12 orchard-trail: 0.2 s, 4 pictures, filmed at 20 a second
+   mark    0.0  Clear  day 0  8.6999998 h  E 620.0  N -944.0  H 19.9
+   pictures 7.0/10 over 4 | best 7.0 at 0.0 s | worst 7.0 at 0.0 s | worst tenth 7.0
+   GRADE 7.0/10 (pictures 7.0) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+the worst 1: C:\Users\John\Documents\DarkProject\game\build\watch\PD-Shadow25Island-worst.png

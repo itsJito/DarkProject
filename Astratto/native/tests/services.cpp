@@ -639,7 +639,7 @@ void services_checks(const char* moduleDir) {
         frame(e, c, 1.0f / 60);
         astratto_audio_render(e, out.data(), 2048);
         double held = 0;
-        for (float s : out) held += std::fabs(s);
+        for (size_t i = 128; i < out.size(); i++) held += std::fabs(out[i]);   // the limiter hands over the last 64 frames it was holding first
         w.samples = st2.data(); w.frames = 1000;
         astratto_stream_write(e, &w);
         check("a paused bus is silent (the earlier sounds' reverb tail aside) and its stream is not drained (no room freed while held)", held < heard * 0.01 && w.accepted == 240);

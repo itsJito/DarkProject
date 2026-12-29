@@ -80,7 +80,7 @@ public final class CityFixtures {
         // the units' lockers: a container behind each "Storage locker" piece (its contents survive any change of tenant)
         for (DevCity.Place p : DevCity.PLACES) if (p.use == DevCity.Use.UNIT || p.use == DevCity.Use.COMMERCIAL) {
             float[] at = p.has("locker") ? p.point("locker") : p.point("counter");
-            Container c = new Container(id++, "unit_locker", p.name + " locker", "vault", at[0], at[1], at[2], 40, 0);
+            Container c = new Container(id++, "unit_locker", p.name + " locker", "vault", at[0], at[1], at[2], 80, 0);
             c.locked = true;
             g.objects.add(c);
             var u = g.city == null ? null : g.city.leases.register(p.id, p.name, p.use == DevCity.Use.UNIT);
@@ -106,6 +106,7 @@ public final class CityFixtures {
         }
         SmartFixtures.install(g);
         Homes.install(g);
+        dark.property.Storage.install(g);
         dark.property.Security.install(g);
         Streets.install(g);
         g.objects.registerDoors();

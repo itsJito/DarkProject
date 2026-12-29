@@ -14,6 +14,7 @@ final class Outcrops {
     private final Island map;
     private final List<Block>[] batches;
     private final int columns;
+    private final List<List<Block>> draws=new ArrayList<>();
     private final Random rng = new Random(0x50443121L);
     private int number;
 
@@ -51,6 +52,30 @@ final class Outcrops {
             float strike=(float)Math.atan2(-dx,dz);
             cluster(x,z,1.2f+7.2f*rng.nextFloat(),strike,.28f+rng.nextFloat()*.43f,5+rng.nextInt(6));
         }
+        // Broken gravel bars at the foot of the bank. Use a separate pass so
+        // their distribution cannot change any of the existing cliff shapes.
+        for (var river:map.channels) if (!river.canal()) {
+            var line=river.path();
+            for (int i=1;i<line.length;i++) {
+                var a=line[i-1]; var b=line[i];
+                double dx=b.x()-a.x(),dz=b.z()-a.z(),len=Math.hypot(dx,dz);
+                for (int side:new int[]{-1,1}) {
+                    if (rng.nextFloat()<.46f) continue;
+                    double center=rng.nextDouble()*len;
+                    for (int j=0;j<7;j++) {
+                        double t=Math.clamp(center+rng.nextGaussian()*1.65,0,len);
+                        float r=.12f+.56f*rng.nextFloat();
+                        double offset=side*(river.width()*.5+1.30*r+rng.nextDouble()*.42);
+                        cluster((float)(a.x()+(dx*t-dz*offset)/len),(float)(a.z()+(dz*t+dx*offset)/len),
+                                r,(float)Math.atan2(dz,dx),.52f,3);
+                    }
+                }
+            }
+        }
+        // Eight sides, three rings and one apex use at most 25 vertices.
+        // Keep dense riparian cells within the renderer's 129 x 129 buffer.
+        for (var cell:batches) for (int i=0;i<cell.size();i+=640)
+            draws.add(cell.subList(i,Math.min(cell.size(),i+640)));
         System.out.printf("Terrain outcrops %,d%n",number);
     }
 
@@ -95,14 +120,84 @@ final class Outcrops {
         }
     }
 
-    int batches() { return batches.length; }
+    int batches() { return draws.size()+1; }
 
     boolean geometry(int batch,FloatBuffer v,IntBuffer ib) {
-        if (batches[batch].isEmpty()) return false;
+        if (batch==draws.size()) {
+            v.clear(); ib.clear();
+            for (var river:map.channels) if (!river.canal() && river.levels()[0]>map.lakeY) spring(river,v,ib);
+            for (var drain:CanalDrain.routes(map)) drain.geometry(v,ib);
+            v.flip(); ib.flip();
+            return ib.hasRemaining();
+        }
         v.clear(); ib.clear();
-        for (Block b:batches[batch]) carve(b,v,ib);
+        for (Block b:draws.get(batch)) carve(b,v,ib);
         v.flip(); ib.flip();
         return true;
+    }
+
+    // The survey starts each mountain stream with a straight water edge
+    // over a cut bed. Fit fractured basalt to that edge and leave the
+    // centre just submerged. The lake outlet and canal have separate joins.
+    private void spring(Island.Channel river,FloatBuffer v,IntBuffer ib) {
+        var a=river.path()[0]; var b=river.path()[1];
+        double dx=b.x()-a.x(),dz=b.z()-a.z(),len=Math.hypot(dx,dz);
+        double ux=dx/len,uz=dz/len,level=river.levels()[0];
+        Random fracture=new Random(river.name().hashCode());
+        int half=(int)Math.ceil(river.width());
+        int first=v.position()/10;
+        for (int j=-half;j<=half;j++) {
+            double side=j*(river.width()*.5+1.15)/half;
+            double edge=Math.abs((double)j/half);
+            double reach=j==0 ? 0 : .11+fracture.nextDouble()*.24+edge*edge*.86;
+            double lip=j==0 ? -.012 : .08+fracture.nextDouble()*.35+edge*.26;
+            double crown=1.12+fracture.nextDouble()*1.17+edge*.45;
+            float basalt=.30f+.13f*fracture.nextFloat();
+            int start=v.position()/10;
+            for (int row=0;row<5;row++) {
+                double run=switch(row) {
+                    case 0 -> -3.2;
+                    case 1 -> -1.64+fracture.nextDouble()*.56;
+                    case 2 -> -.66+fracture.nextDouble()*.54;
+                    case 3 -> reach;
+                    default -> reach+.55;
+                };
+                double y=switch(row) {
+                    case 0 -> -.7;
+                    case 1 -> crown;
+                    case 2 -> lip+.28+fracture.nextDouble()*.54;
+                    case 3 -> lip;
+                    default -> -2.8;
+                };
+                float normal=switch(row) { case 0 -> -.8f; case 1 -> .15f; case 2 -> .66f; default -> .98f; };
+                float tone=basalt*(row==1 ? 1.08f : row==2 ? .92f : row==3 ? .69f : .51f);
+                v.put((float)(a.x()+ux*run-uz*side)).put((float)(level+y)).put((float)(a.z()+uz*run+ux*side));
+                v.put((float)ux*normal).put((float)Math.sqrt(1-normal*normal)).put((float)uz*normal);
+                v.put(tone+.025f).put(tone).put(tone*.945f).put(row==1 ? 1f : .77f);
+                if (j>-half && row>0) {
+                    int p=start+row-6;
+                    ib.put(p).put(p+5).put(p+1).put(p+1).put(p+5).put(p+6);
+                }
+            }
+        }
+        // Close both exposed cross sections into the bank. Keeping the lower
+        // rim outside the channel preserves the first water station. The new
+        // faces share the same support index as the rest of the basalt.
+        for (int side=-1;side<=1;side+=2) {
+            int end=first+(side<0?0:half*10);
+            int foot=v.position()/10;
+            for (int i=0;i<5;i++) {
+                int p=(end+i)*10;
+                double offset=side*(.44+.19*(i%3));
+                float x=(float)(v.get(p)-offset*uz),z=(float)(v.get(p+2)+offset*ux);
+                float y=Math.min(v.get(p+1)-.35f,map.terrain.height(x,z)-.45f);
+                v.put(x).put(y).put(z).put((float)(-side*uz)).put(.33f).put((float)(side*ux));
+                v.put(.28f).put(.26f).put(.24f).put(.7f);
+                if (i==0) continue;
+                int left=(side<0?foot:end)+i-1,right=(side<0?end:foot)+i-1;
+                ib.put(left).put(right).put(left+1).put(left+1).put(right).put(right+1);
+            }
+        }
     }
 
     private static void carve(Block b,FloatBuffer v,IntBuffer ib) {

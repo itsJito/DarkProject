@@ -66,7 +66,7 @@ else()
     target_compile_options(astratto PRIVATE -Wall -Wextra -ffp-contract=off $<$<BOOL:${ASTRATTO_WERROR}>:-Werror>)
 endif()
 
-add_executable(astratto_selftest tests/selftest.cpp tests/services.cpp tests/hardening.cpp tests/impulsis.cpp)
+add_executable(astratto_selftest tests/selftest.cpp tests/services.cpp tests/hardening.cpp tests/impulsis.cpp tests/console.cpp tests/audio.cpp)
 target_link_libraries(astratto_selftest PRIVATE astratto)
 
 # the module the self-test loads to show that a module may release itself from inside its own code (not for games)

@@ -101,11 +101,13 @@ public final class Stealth {
     private double torchesAt = Double.NaN;
     /** A weapon light's reach (m) and the cosine of its half-angle. */
     static final float BEAM_REACH = rpg.Tuning.f("stealth.beamReach", 18f), BEAM_COS = (float) Math.cos(Math.toRadians(14));
+    /** Everybody else switches theirs on when it's dark. The player's got a button. */
+    public static boolean lampOn(rpg.Rpg g, Actor a, rpg.item.ItemStack s) { return dark.item.Guns.hasLight(s) && (a != g.player || g.city == null || g.city.loadout.lit); }
     /** Whether someone's weapon light is out, on and doing anything: a gun in hand with the light fitted, after dark. */
     public boolean beamOn(Actor a) {
         if (a == null || !a.alive || a.sheathed) return false;
         rpg.item.ItemStack s = a.eq.get(rpg.item.ItemDef.Slot.MAIN);
-        return s != null && dark.item.Guns.hasLight(s) && (daylight(g.state.hourOfDay()) < BEAM_DARK || g.city != null && g.city.raids.entryLamp(a));
+        return s != null && lampOn(g, a, s) && (daylight(g.state.hourOfDay()) < BEAM_DARK || g.city != null && g.city.raids.entryLamp(a));
     }
     /** The light at which a weapon light is worth switching on (the renderer draws the beam below it too). */
     public static final float BEAM_DARK = 0.38f;

@@ -83,16 +83,19 @@ public final class Meshes {
     // ------------------------------------------------------------------ hair and faces (head space: the head is 1 x 1 x 1, centred; -z is the face)
     /** One of the twenty hairstyles of a sex, the part on the head: see {@link HairMeshes}. */
     /** Head-local details share the skin tint in portraits and the street renderer. */
-    public static Boxes features(boolean fine, boolean glasses) {
+    public static Boxes features(boolean fine, boolean glasses, FaceShape s) {
         Boxes b = new Boxes();
         for (int side : new int[]{-1, 1}) {
             b.add(side * 0.513f, -0.108f, 0, 0.082f, 0.199f, 0.148f, 0.97f);
             b.add(side * 0.552f, -0.105f, -0.008f, 0.012f, 0.105f, 0.08f, 0.81f);
             b.add(side * 0.514f, -0.21f, -0.02f, 0.061f, 0.05f, 0.09f, 0.93f);
         }
-        if (!glasses) b.add(0, -0.10f, -0.509f, 0.094f, 0.146f, 0.032f, 1.025f);
-        b.add(0, -0.167f, -0.522f, fine ? 0.115f : 0.139f, 0.074f, fine ? 0.062f : 0.082f);
-        return b;
+        // one nose, two pieces, no paint under it. The bridge is the skin's own colour or it's a strip of tape
+        float low = s.noseY() / 16f, wide = (fine ? .115f : .135f) * s.noseW(), out = (fine ? .055f : .07f) * s.noseOut(), foot = -.204f - low;
+        if (!glasses) b.add(0, (foot + .02f) / 2, -.5f - out * .22f, wide * .62f, .02f - foot, out * .44f, 1);
+        b.add(0, foot + .04f, -.5f - out / 2, wide, .08f, out, .95f);
+        if (s.chin() > 0) b.add(0, -.455f, -.5f, s.chin(), .09f, .034f, 1);   // low and thin, it came out of his mouth when he screamed
+        return s.fit(b);
     }
 
     /**
@@ -100,17 +103,17 @@ public final class Meshes {
      * column i at x 0.5 - i/16 and row j at y 0.5 - j/16): each lid from the brow's foot to below the eye, in the skin a
      * shade darker, with the lash line along its lower edge.
      */
-    public static Boxes eyelids(int skin, boolean female) {
+    public static Boxes eyelids(int skin, boolean female, FaceShape s) {
         Boxes b = new Boxes();
-        int lid = Skin.shade(0xFF000000 | skin, 0.86f) & 0xFFFFFF, lash = female ? 0x1E1A1A : Skin.shade(0xFF000000 | skin, 0.55f) & 0xFFFFFF;
+        int lid = Skin.shade(0xFF000000 | skin, 0.93f) & 0xFFFFFF, lash = female ? 0x1E1A1A : Skin.shade(0xFF000000 | skin, 0.55f) & 0xFFFFFF;
         float z0 = -0.5f - 0.014f, z1 = -0.5f + 0.004f;
         for (int e = 0; e < 2; e++) {
-            float i0 = e == 0 ? 2.5f : 9.5f, i1 = i0 + 4;
+            float i0 = e == 0 ? 2.5f - s.set() : 9.5f + s.set(), i1 = i0 + 4; if (female) { if (e == 0) i0 -= .5f; else i1 += .5f; }
             float x0 = 0.5f - i1 / 16f, x1 = 0.5f - i0 / 16f;
-            b.span(x0, 0.5f - 9.6f / 16f, z0, x1, 0.5f - 7f / 16f, z1, lid);
-            b.span(x0 - (female ? 0.01f : 0), 0.5f - 10.1f / 16f, z0 - 0.004f, x1 + (female ? 0.01f : 0), 0.5f - 9.5f / 16f, z1, lash);
+            b.span(x0, 0.5f - 9.6f / 16f - s.eyeDrop(), z0, x1, 0.5f - 7f / 16f, z1, lid);
+            b.span(x0 - (female ? 0.01f : 0), 0.5f - 10.1f / 16f - s.eyeDrop(), z0 - 0.004f, x1 + (female ? 0.01f : 0), 0.5f - 9.5f / 16f - s.eyeDrop(), z1, lash);
         }
-        return b;
+        return s.fit(b);
     }
 
     public static Boxes hair(boolean female, int index) { return HairMeshes.head(female, index); }
@@ -119,7 +122,7 @@ public final class Meshes {
     public static Boxes hairHang(boolean female, int index) { return HairMeshes.hang(female, index); }
 
     /** Facial hair (twenty presets, 0 clean-shaven; stubble is painted). */
-    public static Boxes beard(int index) { return HairMeshes.beard(index); }
+    public static Boxes beard(int index, FaceShape s) { return s.fit(HairMeshes.beard(index)); }
 
     /** One arrow or bolt, with its nock at the origin and its tip along +y. */
     public static Boxes arrow(int tip, boolean bolt) {

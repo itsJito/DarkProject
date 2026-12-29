@@ -56,6 +56,7 @@ public final class Paying {
     private boolean free(Npc n) { return n.alive && n.loaded && !n.reacting && n.fightTarget == 0 && !g.law.inCustody(n) && !city.recovery.isDowned(n) && city.events.of(n) == null; }
 
     private void hand(Actor buyer, String seller, boolean card) {
+        if (city.smart.exchange.on(buyer)) return;   // they're already at it, properly
         Stores.Store shop = null;
         for (Stores.Store s : city.stores.stores.values()) if (s.account.equals(seller) && !s.machine()) shop = s;
         if (shop == null || !buyer.alive || buyer.main() != null && !buyer.sheathed) return;

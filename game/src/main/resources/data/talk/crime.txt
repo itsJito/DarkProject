@@ -1,0 +1,135 @@
+# Somebody wants your money, or you want somebody quiet. The knife's real, so the joke's in who's holdin' it.
+
+## mug.ask
+[]
+Your cash. All of it. Now.
+Empty your pockets. Every dollar.
+Wallet. And don't tell me you only carry cards.
+[hungry]
+Cash. Quick. I was a manager in March.
+[type=founder]
+This is a seed round. You're the lead investor. Cash.
+[type=crypto]
+Cash. Real cash. I can't believe I'm saying it either.
+[type=wellness]
+You're carrying a lot of heavy energy. It's in your wallet.
+[type=guru]
+Step one is letting go. Start with the wallet.
+[type=influencer]
+Money, now. And say it was a prank if anybody asks.
+[type=politics]
+Think of it as a tax. Except you'll see where it goes.
+[type=hoa]
+You're standing on a shared sidewalk. There's a fee.
+[type=flipper]
+Hand it over. I was going to do this with rent, but this is faster.
+[type=brunch]
+Cash. I've got a table at eleven, and they want a deposit.
+[crew=kinfolk]
+Run your pockets. I ain't got all day, I got a meetin'.
+You know what this is. Don't make it a whole thing.
+[crew=demonios]
+Empty the pockets, ese. We got a quota now, don't ask.
+Give it up, homes. Nice and easy, I just got this shirt.
+[crew=yakuza]
+Money. Now. Please. No, not please.
+You drop wallet. I pick up. Everybody polite.
+[crew=mafia]
+You look like a generous person. Be one.
+Let's call it a donation. Let's call it all of it.
+## mug.again
+[]
+You again? I should start you a punch card. Cash.
+Oh, it's you. Same as last time, please.
+[crew=kinfolk]
+You again? Man, take a different street. Run it.
+[crew=demonios]
+Hey, my favorite customer. Same thing, homes.
+[crew=yakuza]
+Ah. Regular. Same as before.
+[crew=mafia]
+Look who it is. I was just telling people how reasonable you are.
+## mug.hurry
+[]
+I'm not asking twice. I am, but it's the last time.
+Did you hear me? The cash.
+[crew=kinfolk]
+You deaf? Pockets.
+[crew=demonios]
+Any day now, homes.
+[crew=yakuza]
+You think too long. Money.
+[crew=mafia]
+I'm being patient. You won't like it when I stop.
+## mug.paid
+[]
+Don't follow me. Don't leave a review.
+Stay there. Count to a hundred. Slowly. I've got a bad knee.
+[crew=kinfolk]
+'Preciate you. Now go on.
+[crew=demonios]
+Pleasure doing business. You didn't see nobody, ese.
+[crew=yakuza]
+Good. You go. I go. Finished.
+[crew=mafia]
+See? Nobody had to have a bad day.
+## mug.broke
+[]
+Nothing? I got up early for this.
+You're broke? Then who's keeping this city running?
+[crew=kinfolk]
+Nothin'? Man, I almost feel like I owe you.
+[crew=demonios]
+Zero? Homes, get a job. I got one.
+[crew=yakuza]
+Empty. I have shame for both of us.
+[crew=mafia]
+Nothing on you? That's between you and God.
+## mug.beg
+[hungry]
+Look... I'm just hungry. Anything. Please.
+I can't even do this right. Have you got anything? For food?
+[!hungry]
+I'm going to lose my place. Please. Anything.
+I'm sorry. It's the rent. Could you help me out?
+## mug.helped
+[]
+I'm sorry. I was hungry. I'm sorry.
+I... thanks. I shouldn't have done that.
+
+## witness.bribed
+[any]
+Keep your voice down. I won't tell.
+See what? For that much, I didn't even come outside today.
+[type=politics]
+I accept your contribution. I've forgotten bigger things for less.
+[type=influencer]
+Fine. But I'm keeping the video. Privately. For my mood.
+[type=hoa]
+I'll let it go once. The hedge, I won't let go.
+[type=radio]
+Hush money. So it's real. Everything's real.
+## witness.scared
+[any]
+Okay. Okay. I didn't see anything. Leave me alone.
+I've got a terrible memory. It got worse just now.
+## witness.talked_round
+[any]
+All right. I'll leave this one with your conscience.
+I didn't see enough to swear to it. That's all you're getting.
+## witness.no_sale
+[any]
+You can't buy me. And now I'm telling the police about that, too.
+Put your money away. I know what I saw.
+[type=politics]
+In public? Are you insane? The answer's no. In public.
+[type=founder]
+That offer undervalues my testimony.
+## witness.not_scared
+[any]
+Don't you threaten me. I'm going to the police right now.
+You scare me less than my landlord does. I'm telling.
+## witness.wont
+[any]
+I know what I saw. You have to answer for it.
+No. Somebody got hurt, and I was standing right there.

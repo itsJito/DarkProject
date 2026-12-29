@@ -1,0 +1,28 @@
+# What your phone gets when nobody that loves you is textin'. Who it's from >> what it says. About one every eight hours, never at night.
+# The ones with facts on 'em are real: that house got hit, that shop's out. You missed it, the busybodies didn't.
+
+## text
+[breakin breakin.who]
+Block Watch >> {breakin.who} got broken into. The {breakin} is gone. Please keep your doors locked and your theories short.
+Block Watch >> Break-in at {breakin.who}'s. If you saw anything, post it here first and tell the police if there's time.
+[out]
+Block Watch >> {out.at} is out of {out}. I'm not saying panic. I'm saying I already did.
+[raid]
+Block Watch >> SWAT was on the block. I filmed all of it. Eleven parts. Please stop asking for part six.
+[holds]
+Block Watch >> Reminder: we don't discuss who's in the {holds.at} building. It's {holds}. We don't discuss it.
+[rain]
+Block Watch >> It's raining. Several members have asked who approved this.
+[]
+City Hall >> You're registered for the public hearing. It was yesterday. Thank you for your input.
+City Hall >> Your complaint is number 41,006 in line. Complaint 41,005 is also yours.
+City Hall >> Rate your pothole! 1 for shallow, 5 for tenant.
+Trina >> Hey babe! Remember me from school? I'm my own boss now and so are my nine bosses. Got five minutes?
+Unknown >> Your uncle left you eleven million dollars. To release it, send forty. We're as surprised as you are.
+Wrong number >> Did you take the lasagna out
+Wrong number >> Who is this. Who has the lasagna
+OptiRest >> You've had no sleep data for 900 days. Are you dead? Reply YES to save 20%.
+MindNest >> Breathe in. Breathe out. Your free breaths have ended.
+Dr. Payne's Office >> Your appointment is confirmed for a time we'll call too late. Missed visits cost $90. So do visits.
+Landlord Weekly >> Ten ways to call a closet a bedroom. Number four has a door!
+Senator Bickle >> I'm not asking for money. My wife's asking. My dog's asking. Send five dollars or the other guy eats the dog.

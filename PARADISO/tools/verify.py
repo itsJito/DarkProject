@@ -35,7 +35,7 @@ def terrain_grades(geo, sample, routes, output):
     for key, region in geo.items():
         if region["kind"] not in ("city", "district"):
             continue
-        polygon = Polygon(region["points"])
+        polygon = region["shape"]
         x0,z0,x1,z1 = polygon.bounds
         x,z = np.meshgrid(np.arange(x0,x1,2),np.arange(z1,z0,-2))
         mask = contains_xy(polygon,x,z)

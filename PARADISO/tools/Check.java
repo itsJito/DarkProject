@@ -4,6 +4,28 @@ import astratto.platform.Input;
 import java.util.Arrays;
 public final class Check {
     static void check(boolean ok,String name) { if (!ok) throw new AssertionError(name); }
+    static void downhillJump(Island m) {
+        Walker p=new Walker(m,new Input());
+        // The floor drops by more than the contact tolerance in one sprint substep.
+        for (int z=-800;z<800;z++) for (int x=-800;x<800;x++) {
+            float h=m.ground.height(x,z),drop=h-m.ground.height(x+1,z);
+            if (drop<.5f || drop>.75f || h<100 || h!=m.terrain.height(x,z) ||
+                    m.ground.height(x+1,z)!=m.terrain.height(x+1,z) ||
+                    m.trunkAt(x,h,z,.6f)) continue;
+            for (int fps:new int[]{30,60,90,120,144,240}) {
+                p.x=x; p.z=z; p.y=h+Walker.EYE; p.rise=0; p.swimming=false;
+                p.move(5.4f,0,true,1f/fps);
+                check(p.x>x && p.rise>4 && p.y>h+Walker.EYE,
+                      "downhill jump lost at "+x+","+z+" at "+fps+" fps, rise "+p.rise);
+                float rise=p.rise;
+                p.move(5.4f,0,true,1f/fps);
+                check(p.rise<rise,"airborne jump impulse repeated");
+            }
+            System.out.println("Downhill sprint jump at "+x+","+z+" passed at 30 to 240 fps.");
+            return;
+        }
+        throw new AssertionError("No downhill jump site");
+    }
     // Pair each directed edge with its reverse. The only singles left should
     // be the 512 one-metre steps round the patch, even on the coarsest pass.
     static final class Edges {
@@ -44,6 +66,7 @@ public final class Check {
         IntBuffer ib=IntBuffer.allocate(100000);
         Outcrops rocks=new Outcrops(m);
         for(int i=0;i<rocks.batches();i++) if(rocks.geometry(i,v,ib)) m.ground.index(v,ib);
+        downhillJump(m);
         var t=h.new Tessellator(128);
         IslandChecks.run(m);
         int tested=0, patches=0;

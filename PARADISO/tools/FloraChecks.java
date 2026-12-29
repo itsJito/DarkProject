@@ -31,7 +31,7 @@ public final class FloraChecks {
         }
         if (k==Kind.RAILROAD_VINE) check(maxSway<.4f,"Vine lifts off the sand");
         if (k==Kind.SEA_OATS) check(maxSway>1,"Seed heads should nod in the wind");
-        check(root && movable,k+" missing root or flexible tips on level "+detail);
+        check(root && (k.rigid()?maxSway==0:movable),k+" invalid root or wind on level "+detail);
     }
 
     // Follow actual plants through two days. This checks the wind sent to
@@ -82,6 +82,7 @@ public final class FloraChecks {
         for (int i=0;i<rocks.batches();i++) if (rocks.geometry(i,verts,indices)) map.ground.index(verts,indices);
         var count=new EnumMap<Kind,Integer>(Kind.class);
         var samples=new EnumMap<Kind,IslandFlora.Plant>(Kind.class);
+        int shedRows=0,highwayRows=0;
         try (var forest=new IslandFlora(map,null)) {
             for (int i=0;i<forest.plots.length;i++) {
                 var plot=forest.plots[i];
@@ -91,23 +92,41 @@ public final class FloraChecks {
                     forest.grow(i,false);
                     check(first.equals(plot.herbs),"Changed plants on tile reload");
                 }
-                for (var plants:java.util.List.of(plot.trees,plot.herbs)) for (var p:plants) {
+                if (i%23==0) {
+                    forest.groundCover(i);
+                    var first=plot.cover;
+                    forest.groundCover(i);
+                    check(first.equals(plot.cover),"Changed ground cover on tile reload");
+                }
+                for (var plants:java.util.List.of(plot.trees,plot.herbs,plot.cover==null?
+                        java.util.List.<IslandFlora.Plant>of():plot.cover)) for (var p:plants) {
                     check(!Float.isFinite(map.water(p.x(),p.z())),"Under water");
                     check(!IslandFlora.reserved(plot,p.x(),p.z()),"Inside route");
                     check(Math.abs(map.ground.height(p.x(),p.z())-p.y())<.031f,"On rock");
                     check(Math.abs(p.phase())<=(p.kind().tree()?.725f:.38f),"Gust delay outside canopy range");
                     if (p.kind().tree()) check(map.trunkAt(p.x(),p.y(),p.z(),0),"Missing trunk");
+                    if (p.kind().tree()) check(Math.hypot(p.x()-620,p.z()-900)>=24,"LMK-R12 obstructed");
+                    if (p.kind()==Kind.CITRUS) {
+                        check(forest.orchard(p.x(),p.z()),"Orchard setback");
+                        if (Math.hypot(p.x()-620,p.z()-900)<80) shedRows++;
+                        else highwayRows++;
+                    }
                     count.merge(p.kind(),1,Integer::sum);
                     samples.putIfAbsent(p.kind(),p);
                 }
-                plot.herbs=null;
+                plot.herbs=plot.cover=null;
             }
             for (var view:Paradiso.views()) if (!view.air()) {
                 float x=view.east(),z=-view.north();
                 check(!map.trunkAt(x,map.ground.height(x,z),z,.32f),"Obstructed "+view.name());
             }
         }
+        for (var source:rpg.world.Foliage.Kind.values())
+            check(count.containsKey(Kind.valueOf(source.name())),"Unplaced DEVMAP foliage "+source);
         check(count.size()==Kind.values().length,"Missing species");
+        check(shedRows>0 && highwayRows>0,"Missing orchard rows near LMK-R12 or Route 3");
+        System.out.printf("Orchard trees near LMK-R12: %d, near R3: %d%n",shedRows,highwayRows);
+        System.out.println("Ground cover totals sampled at one plot in 23.");
         System.out.println("PARADISO "+map.mapVersion+" PASS "+count);
         wind(map,samples);
     }

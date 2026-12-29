@@ -49,7 +49,7 @@ public final class Habits {
             if (n.habitNext == 0) { n.habitNext = g.time + 2 + 14 * g.roll(n.id, 401); continue; }   // not the whole street at once
             long turn = (long) (g.time * 2);
             boolean badge = n.watch(), crew = crew(n);
-            n.habitNext = g.time + (badge || crew ? 9 + 15 * g.roll(n.id, turn * 31 + 7) : 14 + 26 * g.roll(n.id, turn * 31 + 7));
+            n.habitNext = g.time + (badge || crew ? 9 + 15 * g.roll(n.id, turn * 31 + 7) : n.companionOf != 0 ? 6 + 7 * g.roll(n.id, turn * 31 + 7) : 14 + 26 * g.roll(n.id, turn * 31 + 7));
             Habit h = badge ? cop(n, turn) : crew ? street(n, turn) : pick(n, turn);
             if (h == null || !h.armed && !handsFree(n)) continue;
             n.habit = h; n.habitAt = g.time;
@@ -128,6 +128,7 @@ public final class Habits {
         if (roll < 0.25f) return Habit.STRETCH;
         if (roll < 0.45f) return Habit.NECK;
         if (roll < 0.6f) return Habit.WRIST;
+        if (n.companionOf != 0) return roll < .8f ? Habit.LOOKOUT : Habit.HANDRUB;   // Hoodie timed him: 41 seconds like a parking meter. He's hangin' out with you, he can fidget
         return null;   // and plenty of the time they just stand there
     }
 }

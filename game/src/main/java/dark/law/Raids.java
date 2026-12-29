@@ -147,7 +147,7 @@ public final class Raids {
         String what = r.packages > 0 ? "drugs" : r.guns > 0 ? "guns" : "nothing";
         for (Npc n : g.npcs) {
             if (!n.alive || !n.loaded || n.asleep() || n.watch() || n.soldier || r.suspects.contains(n.id) || n.distTo(cx, cz) > NOTICED) continue;
-            n.remember(new rpg.ai.Memory("RAID", 0, 0, DevCity.CITY, g.state.minutes, 1, "witnessed", r.event, r.packages, what), 24);
+            n.remember(new rpg.ai.Memory("RAID", 0, 0, DevCity.CITY, g.state.minutes, 1, "witnessed", r.event, r.packages, what), Npc.MEMORIES);
             told++;
         }
     }

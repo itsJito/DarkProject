@@ -1,0 +1,10 @@
+[M_FAIL]
+Mission failed
+[M_PASS]
+Mission passed. $~1~
+[BUD_3]
+The second example
+[M_PASSR]
+Line M_PASSR.
+[RIOT_4]
+Line RIOT_4.

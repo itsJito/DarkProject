@@ -78,16 +78,16 @@ public final class Atmosphere {
                 p.saturation * (1 - 0.22f * cloud - 0.12f * rain - 0.12f * w.dark), p.contrast * (1 - 0.05f * cloud - 0.08f * fogK), tint);
     }
 
-    /** Under a roof: the sky's ambient mostly shut out (dark gaps), the grade warmed and the contrast raised a touch. */
+    /** Under a roof: the sky's ambient mostly shut out (dark gaps), a grade of its own whatever the hour, the contrast raised a touch. */
     public static Preset interior(Preset p, float k) {
-        if (k <= 0) return p;
+        if (k <= 0) return p; float own = test == 1 || test == 3 ? 0 : k;
         // Keep a soft daylight bounce in the room as well as the lamp pools. The previous half-strength ambient made
         // counters, shelves and people collapse to black in the same view as a bright window.
         float keep = 1 - 0.18f * k;
         float[] cool = v(0.85f, 0.92f, 1.1f);
         float[] fill = v(0.055f * k, 0.048f * k, 0.04f * k);
         return new Preset(p.name + "+indoors", add(mul(scale(p.sky, keep), cool, k), fill), add(mul(scale(p.ground, keep), cool, k), fill), add(mul(scale(p.sun, keep * 0.8f), cool, k), fill), add(mul(scale(p.shade, keep), cool, k), fill),
-                p.exposure * (1 + 0.18f * k), p.saturation * (1 + 0.04f * k), p.contrast * (1 + 0.02f * k), lerp(p.tint, v(p.tint[0] * 1.05f, p.tint[1], p.tint[2] * 0.94f), k));
+                p.exposure * (1 + 0.18f * k), p.saturation + (Math.min(p.saturation, .9f) - p.saturation) * own, p.contrast * (1 + 0.02f * k), lerp(p.tint, v(1.02f, 1, .98f), own));   // David: the sunset stays outside. It took every bit of blue out of a wood floor, looked like mustard
     }
     private static float[] scale(float[] a, float k) { return v(a[0] * k, a[1] * k, a[2] * k); }
     private static float[] add(float[] a, float[] b) { return v(a[0] + b[0], a[1] + b[1], a[2] + b[2]); }
@@ -103,6 +103,10 @@ public final class Atmosphere {
      * of the sky the sun (or the moon) is on. dt eases it.
      */
     public Preset apply(RenderCommands cmd, double hour, float sunX, Weather w, float[] fog, boolean roofed, float dt) { return apply(cmd, hour, sunX, w, fog, roofed, dt, null); }
+    /** What the phone camera got over the lens: 0 nothin', 1 black and white, 2 warm. It's in the picture for real, not painted on after. */
+    public static int lens;
+    /** Hoodie, for the yellow room, checks only: 1 is rooms with the sunset still in them, 2 is the light before the curve (a sixteenth of it, no grade), 3 is both. */
+    public static int test;
     /** The same, graded by the county's look: its tint, saturation and the colour of the sky's light. */
     public Preset apply(RenderCommands cmd, double hour, float sunX, Weather w, float[] fog, boolean roofed, float dt, Look.Key look) {
         indoors += ((roofed ? 1 : 0) - indoors) * Math.min(1, dt * 2.5f);
@@ -121,7 +125,8 @@ public final class Atmosphere {
         east = east * east * (3 - 2 * east);
         float[] px = lerp(p.shade, p.sun, east), nx = lerp(p.sun, p.shade, east), side = lerp(p.sun, p.shade, 0.55f);
         float[] cube = {px[0], px[1], px[2], nx[0], nx[1], nx[2], p.sky[0], p.sky[1], p.sky[2], p.ground[0], p.ground[1], p.ground[2], side[0], side[1], side[2], side[0], side[1], side[2]};
-        cmd.atmos(cube, p.exposure, p.saturation, p.contrast, p.tint[0], p.tint[1], p.tint[2]);
+        float warm = lens == 2 ? 1 : 0; if (test > 1) { cmd.atmos(cube, p.exposure / 16, 1, 1, 1, 1, 1); return p; }
+        cmd.atmos(cube, p.exposure, lens == 1 ? 0 : p.saturation * (1 - .08f * warm), p.contrast * (lens == 1 ? 1.1f : 1), p.tint[0] * (1 + .12f * warm), p.tint[1] * (1 + .02f * warm), p.tint[2] * (1 - .2f * warm));
         return p;
     }
 }

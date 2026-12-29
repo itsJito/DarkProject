@@ -45,7 +45,7 @@ public final class Fixtures {
             if (action.startsWith("take:")) {
                 ItemDef d = Items.find(action.substring(5));
                 if (d == null) return Result.no("No such item.");
-                return give(g, a, List.of(new ItemStack(d, d.stackable ? 100 : 1)), req);
+                return give(g, a, List.of(new ItemStack(d, d.maxStack > 0 ? d.maxStack : d.stackable ? 100 : 1)), req);
             }
             return Result.no("You can't do that.");
         }

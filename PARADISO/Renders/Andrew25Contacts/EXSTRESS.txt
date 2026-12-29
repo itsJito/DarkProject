@@ -1,0 +1,17 @@
+0 strand: 0.2 s, 4 pictures, filmed at 20 a second
+   mark    0.0  Heavy Rain  day 0  9.6999998 h  E -128.0  N -1656.0  H 2.6
+   pictures 7.0/10 over 4 | best 7.0 at 0.0 s | worst 7.0 at 0.0 s | worst tenth 7.0 | contrast
+   GRADE 7.0/10 (pictures 7.0) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+1 rain-lake: 0.2 s, 4 pictures, filmed at 20 a second
+   mark    0.0  Heavy Rain  day 0  14.8999996 h  E 60.0  N -796.0  H 66.3
+   pictures 4.0/10 over 4 | best 4.4 at 0.0 s | worst 3.8 at 0.1 s | worst tenth 3.8 | soft, contrast
+   GRADE 3.9/10 (pictures 3.9. REJECTED, under 5) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+2 rain-bank: 0.2 s, 4 pictures, filmed at 20 a second
+   mark    0.0  Heavy Rain  day 0  14.8999996 h  E 60.0  N -802.0  H 66.9
+   pictures 4.2/10 over 4 | best 4.7 at 0.0 s | worst 4.1 at 0.1 s | worst tenth 4.1 | soft, brightness, contrast
+   GRADE 4.1/10 (pictures 4.1. REJECTED, under 5) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+the worst 2: C:\Users\John\Documents\DarkProject\game\build\watch\PD-Andrew25Contacts-worst.png
+REJECTED 2 of 3: rain-lake, rain-bank

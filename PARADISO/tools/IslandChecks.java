@@ -13,15 +13,19 @@ final class IslandChecks {
     }
 
     static void run(Island map) {
-        check("3.2".equals(map.mapVersion), "Obsolete map register");
-        check(map.regions.size()==26 && map.channels.size()==6, "Map 3.2 region count");
+        check("3.3".equals(map.mapVersion), "Obsolete map register");
+        check(map.regions.size()==26 && map.channels.size()==6, "Map 3.3 region count");
         check(Math.abs(map.coast.area()-10_000_000)<.001, "Coastline");
         check(Math.abs(map.lake.area()-600_000)<.001 && map.lakeY==65, "Great Lake");
-        double total = city(map,"PC",1097,286469,278704,377238,154822)
-                     + city(map,"VT",806,375000,68020,74480,288620)
-                     + city(map,"RS",569,111043,289646,82906,85584)
-                     + city(map,"SU",373,145140,62000,23760,142500);
-        check(Math.abs(total-2_846_000)<500, "Combined city area");
+        double total = city(map,"PC",1544,472359,539680,377238,154822)
+                     + city(map,"VT",1142,551860,76083,94050,419879)
+                     + city(map,"RS",794,149658,371027,141190,132018)
+                     + city(map,"SU",528,198586,115708,35370,178804);
+        check(Math.abs(total-4_008_332)<500, "Combined city area");
+        check(map.region("SU-D3").contains(-1150,450),"Cabrera Square annex");
+        check(!map.region("SU").contains(-1150,407.5),"Suerte cutout");
+        check(!map.region("VT").contains(1648,565),"Ventura cutout");
+        check(map.lake.name().equals("Lake Eden"),"Lake name");
         int coast = southShore(map);
         int samples = 0;
         for (Island.Channel c : map.channels) samples += channel(map,c);
@@ -37,7 +41,7 @@ final class IslandChecks {
         for (int i=0;i<parts.length;i++) {
             var district=parts[i]=map.region(id+"-D"+(i+1));
             double area=district.area();
-            check(Math.abs(area-expected[i])<1, district.id()+" area "+area);
+            check(Math.abs(area-expected[i])<(district.id().matches("PC-D[34]") ? 1 : 200), district.id()+" area "+area);
             sum+=area;
         }
         check(Math.abs(sum-city.area())<.001 && Math.abs(sum-thousand*1000)<500, id+" area");
@@ -80,6 +84,21 @@ final class IslandChecks {
         return tested;
     }
 
+    // Sample across the full join on both sides of the surveyed endpoint.
+    // The old axis test missed triangular gaps on oblique shores.
+    private static void join(Island map,Island.Channel c,int i) {
+        var a=c.path()[i]; var b=c.path()[i==0?1:i-1];
+        double dx=b.x()-a.x(),dz=b.z()-a.z(),len=Math.hypot(dx,dz);
+        dx/=len; dz/=len;
+        for (int lane=-9;lane<=9;lane++) for (int cm=-1200;cm<=40;cm++) {
+            double across=c.width()*lane/20.,along=cm*.01;
+            float x=(float)(a.x()+along*dx-across*dz),z=(float)(a.z()+along*dz+across*dx);
+            float water=map.water(x,z);
+            if (!Float.isFinite(water) || map.terrain.height(x,z)>=water)
+                throw new AssertionError(c.name()+" disconnected at E,N "+x+","+-z);
+        }
+    }
+
     private static int channel(Island map, Island.Channel c) {
         var vertices=c.surface().vertices();
         var indices=c.surface().indices();
@@ -95,12 +114,23 @@ final class IslandChecks {
         System.out.println(c.name()+" verified "+indices.limit()/3+" water triangles");
         int samples=0;
         var line=c.path();
+        if (!c.canal()) {
+            join(map,c,line.length-1);
+            if (c.levels()[0]==map.lakeY) join(map,c,0);
+        }
         if (c.canal()) {
+            var drains=CanalDrain.routes(map);
+            check(drains.size()==2,"Palm Canal needs two outfalls");
+            for (var drain:drains) {
+                var sea=drain.outlet();
+                check(!map.coast.contains(sea.x(),sea.z()) && map.coast.contains(sea.x(),sea.z()-.1)
+                        && drain.level()>Island.SEA,"Outfall must meet the coast below its intake");
+            }
             check(c.width()==12 && line.length==4, "Palm Canal dimensions");
             check(line[0].x()==-625 && line[0].z()==1333 && line[3].x()==625 && line[3].z()==1355,
                     "Palm Canal moved");
             check(Float.isNaN(map.water(0,1173.1333f)) && Float.isFinite(map.water(0,1338.1333f)),
-                    "Map 3.2 Palm Canal crossing at Bougainvillea Street");
+                    "Map 3.3 Palm Canal crossing at Bougainvillea Street");
         }
         double r=c.width()*.5;
         for (int i=1;i<line.length;i++) {

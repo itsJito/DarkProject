@@ -24,6 +24,8 @@ public final class Duty {
     public boolean run;
     /** Who the duty is about (faced once there): the player, a suspect; 0 for none. */
     public long target;
+    /** David: this one's only standin' there talkin'. His hands are free. */
+    public boolean idle;
     public double until, focusUntil, arrivedAt = -1;
     /** For a building sweep: the room's state (unknown, assigned, investigated, unavailable) and its order in the stack. */
     public String room = "ASSIGNED";

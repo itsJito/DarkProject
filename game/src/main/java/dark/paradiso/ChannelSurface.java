@@ -16,7 +16,22 @@ final class ChannelSurface {
     FloatBuffer vertices() { return verts.asReadOnlyBuffer(); }
     IntBuffer indices() { return elements.asReadOnlyBuffer(); }
 
-    ChannelSurface(Island.Point[] line,float width,double[] levels,boolean canal) {
+    // The surveyed centre hits the shore, but the two banks meet it at
+    // different distances. Solve along each bank, including a 2 mm seam
+    // allowance for float coordinates. Lake chords stay inside the lake.
+    private static double join(Island.Region shore,double x,double z,double dx,double dz,double radius) {
+        boolean lake=shore.kind().equals("lake");
+        double lo=-radius,hi=radius;
+        for (int j=0;j<20;j++) {
+            double t=(lo+hi)*.5;
+            if (shore.contains(x+t*dx,z+t*dz)==lake) hi=t;
+            else lo=t;
+        }
+        return hi+.002;
+    }
+
+    ChannelSurface(Island.Point[] line,float width,double[] levels,boolean canal,
+                   Island.Region start,Island.Region end) {
         int intervals=0;
         for (int i=1;i<line.length;i++)
             intervals+=(int)Math.ceil(Math.hypot(line[i].x()-line[i-1].x(),line[i].z()-line[i-1].z())/2);
@@ -45,10 +60,18 @@ final class ChannelSurface {
                     ox=-(az+uz)*m;
                     oz=(ax+ux)*m;
                 }
+                boolean first=i==1 && k==0;
+                Island.Region shore=first ? start : i==line.length-1 && k==slices ? end : null;
                 float speed=canal ? .14f : (float)(.57+3.9*slope);
                 int base=verts.position()/10;
                 for (int v=-1;v<=1;v++) {
-                    verts.put((float)(x+v*ox)).put((float)h).put((float)(z+v*oz));
+                    double px=x+v*ox,pz=z+v*oz;
+                    if (shore!=null) {
+                        double fx=first?-ux:ux,fz=first?-uz:uz;
+                        double reach=join(shore,px,pz,fx,fz,half);
+                        px+=fx*reach; pz+=fz*reach;
+                    }
+                    verts.put((float)px).put((float)h).put((float)pz);
                     verts.put((float)(ux*slope)).put(1).put((float)(uz*slope));
                     verts.put((float)ux*speed).put((float)uz*speed).put(Math.abs(v)).put(1.5f);
                 }
@@ -59,6 +82,15 @@ final class ChannelSurface {
             }
         }
         verts.flip(); elements.flip();
+        // Adjacent strips share positions. Give their duplicate vertices
+        // identical normals and currents so ripples turn through the bend.
+        for (int i=30;i<verts.limit();i+=30) {
+            if (verts.get(i+10)!=verts.get(i-20) || verts.get(i+12)!=verts.get(i-18)) continue;
+            for (int v=i;v<i+30;v+=10) for (int j=3;j<=7;j++) {
+                float mean=(verts.get(v+j)+verts.get(v+j-30))*.5f;
+                verts.put(v+j,mean).put(v+j-30,mean);
+            }
+        }
 
         int minX=Integer.MAX_VALUE,minZ=minX,maxX=Integer.MIN_VALUE,maxZ=maxX;
         for (int i=0;i<verts.limit();i+=10) {

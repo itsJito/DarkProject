@@ -1,0 +1,39 @@
+{
+  "_doc": "GDD 4.8.2, 4.8.13. The drugs, what they come in and what they're worth. id is what's saved, so change the name and leave the id. measure: mg (sold by the gram) or piece. capacity and value are per tier, one to four. risk is how bad it is to be caught with.",
+  "commodities": [
+    {"id": "package_a", "kind": "WEED", "name": "Weed", "formal": "Cannabis", "family": "grown", "risk": 1, "fine": 25, "measure": "mg", "capacity": [1000, 28350, 226796, 453592], "value": [25, 150, 600, 1200], "color": 8302421},
+    {"id": "package_b", "kind": "PILLS", "name": "Pills", "formal": "Controlled prescription medication", "family": "synthesized", "risk": 2, "fine": 50, "measure": "piece", "capacity": [1, 5, 20, 40], "value": [50, 300, 1200, 2400], "color": 15565885},
+    {"id": "package_c", "kind": "ACID", "name": "Acid", "formal": "LSD", "family": "synthesized", "risk": 3, "fine": 100, "measure": "piece", "capacity": [1, 5, 20, 40], "value": [100, 600, 2400, 4800], "color": 6208469},
+    {"id": "package_d", "kind": "ECSTASY", "name": "Ecstasy", "formal": "MDMA", "family": "synthesized", "risk": 4, "fine": 200, "measure": "piece", "capacity": [1, 5, 20, 40], "value": [175, 1050, 4200, 8400], "color": 15492250},
+    {"id": "package_g", "kind": "METH", "name": "Meth", "formal": "Methamphetamine", "family": "synthesized", "risk": 5, "fine": 300, "measure": "mg", "capacity": [1000, 5000, 20000, 40000], "value": [225, 1350, 4800, 7800], "color": 8179676},
+    {"id": "package_e", "kind": "COCAINE", "name": "Cocaine", "formal": "Cocaine", "family": "grown", "risk": 6, "fine": 400, "measure": "mg", "capacity": [1000, 5000, 20000, 40000], "value": [300, 1800, 5400, 8500], "color": 11914717},
+    {"id": "package_f", "kind": "HEROIN", "name": "Heroin", "formal": "Heroin", "family": "grown", "risk": 7, "fine": 800, "measure": "mg", "capacity": [1000, 5000, 20000, 40000], "value": [500, 3000, 6500, 9000], "color": 11636338}
+  ],
+  "grades": [
+    {"id": "ROUGH", "color": 9071182, "name": "Rough", "from": 0, "value": 0.65},
+    {"id": "STANDARD", "color": 13227487, "name": "Standard", "from": 40, "value": 1.0},
+    {"id": "FINE", "color": 8369384, "name": "Fine", "from": 70, "value": 1.35},
+    {"id": "PRIME", "color": 16763735, "name": "Prime", "from": 90, "value": 1.75}
+  ],
+  "use": {
+    "_doc": "GDD 4.8.13. minutes: played minutes. does: percent on top of what is there, more of it for better stuff (grades). need: how much one adds to being hooked, out of 100. fades: how much a clean day takes off.",
+    "grades": {"ROUGH": {"effect": 0.8, "need": 0.8, "load": 0.8}, "STANDARD": {}, "FINE": {"effect": 1.1}, "PRIME": {"effect": 1.2, "need": 1.2, "load": 1.5}},
+    "overload": {"_doc": "perRisk: what one adds, times how dangerous the drug is. room: as much as anybody can take. fades: a town minute. tolerance: how much of it being hooked takes away, 1 is all.", "perRisk": 5, "room": 90, "fades": 0.5, "tolerance": 0.5},
+    "withdrawal": {"STAMINA": -20, "FOCUS": -30, "SOCIAL": -20},
+    "panic": {"_doc": "While it has turned on somebody. misread: percent of faces read wrong. panic: percent chance a played minute.", "SPREAD": 30, "FOCUS": -40, "DRAIN": 20},
+    "WEED": {"name": "Calm", "minutes": 8, "does": {"REGEN": 30, "SPREAD": 10}, "need": 2, "fades": 1},
+    "PILLS": {"name": "Numbed", "minutes": 10, "does": {"STAGGER": -25, "REACTION": 15}, "need": 4, "fades": 1.5},
+    "ACID": {"name": "Distorted", "minutes": 12, "does": {"SOCIAL": -25}, "misread": 35, "panic": 10, "panicMinutes": 0.5, "need": 1, "fades": 2},
+    "ECSTASY": {"name": "Euphoric", "minutes": 10, "does": {"SOCIAL": 50, "DRAIN": 15}, "crash": {"minutes": 5, "does": {"SOCIAL": -25}}, "need": 3, "fades": 2},
+    "METH": {"name": "Wired", "minutes": 12, "does": {"SPRINT": -50, "SPEED": 8, "SPREAD": 20}, "crash": {"minutes": 10, "does": {"STAMINA": -30}}, "need": 8, "fades": 1.5},
+    "COCAINE": {"name": "Confident", "minutes": 6, "does": {"FOCUS": 25, "SPEED": 5}, "crash": {"minutes": 2, "does": {"REGEN": -25}}, "need": 7, "fades": 1.5},
+    "HEROIN": {"name": "Heavy", "minutes": 12, "does": {"HURT": -35, "SPEED": -25}, "need": 10, "fades": 1}
+  },
+  "haggle": {
+    "_doc": "GDD 4.8.4. Percent, always counted in the player's favour. step: size of an offer. sellMax, buyMax: as far as any deal goes. gives: what they'd let go before he's said a word. insult: how far past that is rude. cooldown: world minutes before they'll argue again.",
+    "step": 5, "sellMax": 40, "buyMax": 35, "patienceMin": 3, "patienceMax": 6, "patiencePhone": 2, "jitter": 3,
+    "givesMin": 6, "givesMax": 20, "givesTrust": 8, "givesBulk": 2, "givesPitch": 5, "givesSweet": 4, "givesRival": 4, "givesHooked": 25,
+    "eager": 8, "insult": 14, "tokenPercent": 5, "cooldown": 60
+  },
+  "madeBy": {"_doc": "How good it is when it comes from them, out of a hundred.", "mafia": 76, "crew": 60, "other": 48}
+}

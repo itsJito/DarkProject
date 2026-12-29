@@ -1,4 +1,5 @@
 #include "include/head.glsl"
+#include "include/rain_hit.glsl"
 // (2.13) Precipitation: rain, sleet, snow, hail, wind-driven sand and drifting snow, as one instanced draw per layer.
 // Nothing is simulated: every particle is a point in a box of the world that tiles space round the eye - its place in
 // the box from its own seed, moving through it at the layer's fall and the wind's push, wrapped back into the box round
@@ -41,12 +42,46 @@ void main() {
     float t = uTime * (0.85 + 0.3 * seed.z);
     vec3 p;
     float roof;
+    if (kind == 4 && uRoofField.z > 0.) {
+        int side=int(tile*2.);
+        vec2 cell=floor(uCam.xz*2.)+vec2(gl_InstanceID%side,gl_InstanceID/side)-float(side/2);
+        vec4 hit=rainHit(cell,uTime);
+        float age=hit.z;
+        gl_Position=vec4(2.,2.,2.,1.);
+        if (hit.w>uLayer.w || age>.22) return;
+        vec2 uv=(hit.xy-uRoofField.xy)*uRoofField.z;
+        float tag=texelFetch(uRoof,ivec2(uv*vec2(textureSize(uRoof,0))),0).r;
+        bool water=(int(round(tag*1000.))&1)!=0;
+        p=vec3(hit.x,roofAt(hit.xy)+.014,hit.y);
+        vFade=1.-smoothstep(.31*tile,.49*tile,distance(p,uCam));
+        vec3 corner;
+        if (age<0.) {
+            // Fly into the sampled contact along the local gust vector.
+            vKind=0;
+            vec3 drift=vec3(uWind.x*.52,-10.,uWind.y*.52);
+            p+=drift*age;
+            corner=p+normalize(drift)*q.y*.072+uRight*q.x*.004;
+            vFade*=.43*smoothstep(-.11,-.07,age);
+        } else {
+            // A brief ejected bead on water, lower darkened spatter on soil.
+            vKind=water ? 5 : 6;
+            float lift=water ? 1.08 : .72;
+            float flight=age*(lift-4.905*age);
+            if (flight<0.) return;
+            p.y+=flight;
+            p.xz+=age*(.021*uWind+vec2(seed.x,seed.y)*.52-.26);
+            corner=p+(uRight*q.x+uUp*q.y)*(water ? .009 : .013);
+            vFade*=1.-smoothstep(.04,water ? .22 : .146,age);
+        }
+        vec4 cp=uPV*vec4(corner,1.);
+        vDepth=cp.w;
+        if (vFade>.001) gl_Position=cp;
+        return;
+    }
     if (kind == 4) {
         // a splash: somewhere in the tile, on the roof (the ground or whatever stands there), alive a moment in its cycle
         float cycle = uTime * 2.3 + seed.z;
-        if (uRoofField.z > 0.) cycle = uTime * (9421. / 4096.) + seed.z;
         float hop = floor(cycle);
-        if (uRoofField.z > 0.) hop = mod(hop,9421.);
         vec2 origin = (seed.xy + hop * vec2(0.618, 0.381)) * tile;
         vec2 xz = uCam.xz + mod(origin - uCam.xz + tile * 0.5, tile) - tile * 0.5;
         roof = roofAt(xz);

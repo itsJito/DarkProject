@@ -215,6 +215,14 @@ final class IslandClimate {
         evaluate();
     }
 
+    static float stormAt(Track t,double seconds) {
+        return stormStrength(t,smooth((float)((seconds-t.changed*HOUR)/RULES.blend)));
+    }
+
+    private static float stormStrength(Track t,float blend) {
+        return mix(t.from==State.STORM ? 1 : 0,t.to==State.STORM ? 1 : 0,blend);
+    }
+
     private void evaluate() {
         double elapsed=world-boundary*HOUR;
         for (Track t:tracks) {
@@ -227,7 +235,7 @@ final class IslandClimate {
             t.wind=mix(a.wind,b.wind,blend);
             t.dark=mix(a.dark,b.dark,blend);
             t.visibility=mix(a.visibility,b.visibility,blend);
-            t.storm=mix(t.from==State.STORM ? 1 : 0,t.to==State.STORM ? 1 : 0,blend);
+            t.storm=stormStrength(t,blend);
             t.bow=t.rainbow ? smooth(.75f,1,blend)*(1-smooth(600,1500,(float)age)) : 0;
             accumulate(t,elapsed);
         }

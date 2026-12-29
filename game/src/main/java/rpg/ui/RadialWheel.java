@@ -23,6 +23,7 @@ public final class RadialWheel extends Fragment {
         /** The Drop key over a slice (-1: the centre, nothing). */
         default void drop(int slice) {}
         default void cycle(int slice, int step) {}
+        default void fit(int slice, String part) {}
     }
     public Selector selector;
 
@@ -62,6 +63,9 @@ public final class RadialWheel extends Fragment {
         open = false;
         selector.drop(s);
     }
+
+    /** On or off with a part, for the gun under the pointer. The wheel stays up so you can see it happen. */
+    public void fit(String part) { int s = open && selector != null ? slice(px, py, DEAD, selector.slices()) : -1; if (s >= 0) selector.fit(s, part); }
 
     /** The slice a point (from the centre) falls in, for a wheel of n slices with the first centred straight up; -1 inside the dead zone. */
     public static int slice(float x, float y, float dead, int n) {

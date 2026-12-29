@@ -56,8 +56,9 @@ public final class Seating {
         // 'as close as I can get' isn't sat down. Nor is having been sent home
         if (Math.hypot(n.x - in[0], n.z - in[1]) > NEAR) { n.seatNo = f.id; n.seatNoUntil = g.time + 60; n.lastOutcome = "can't get to the " + f.kind.title.toLowerCase(); return false; }
         // there: the chair drawn out first (turned to it, hands on its back), then down
-        if (chair && f.pull < 0.9f) { f.pullTarget = 1; f.sitter = n.id; moving.add(f); g.ai.desire(n, AiSystem.A_HOLD); n.wantYaw = (float) Math.atan2(-(x - n.x), -(z - n.z)); return false; }
+        if (chair && f.pull < 0.9f) { f.pullTarget = 1; if (trace && f.sitter != n.id) System.out.printf("    (seat) %.2f %s pulls the %s out, held by %d before, out %.2f%n", g.time, n.name, f.label(), f.sitter, f.pull); f.drawnAt = g.time; n.nextThink = 0; f.sitter = n.id; moving.add(f); g.ai.desire(n, AiSystem.A_HOLD); n.wantYaw = (float) Math.atan2(-(x - n.x), -(z - n.z)); return false; }
         if (trace && Math.hypot(n.x - in[0], n.z - in[1]) > 0.6) System.out.printf("    (seat) %s let sit %.1f m short: %s, home spot %.1f m off, sent off patch %b, goal %s, \"%s\"%n", n.name, Math.hypot(n.x - in[0], n.z - in[1]), n.role, Math.hypot(n.x - n.spawnX, n.z - n.spawnZ), n.offPatch == g.time, n.goal, n.lastOutcome);
+        if (trace) System.out.printf("    (seat) %.2f %s takes the %s%n", g.time, n.name, f.label());
         n.seated = true; n.seatFurniture = f.id; f.take(g, n.id);
         n.seatX = sx; n.seatY = f.floor; n.seatZ = sz; n.standX = n.x; n.standZ = n.z;
         // the spot he sits down from: right in front of it, or beside a chair that's up against its table
@@ -102,12 +103,15 @@ public final class Seating {
             if (f.pull == f.pullTarget && f.sitter == 0 || f.removed) { it.remove(); continue; }
             float step = dt / PULL_TIME;
             f.pull = f.pull < f.pullTarget ? Math.min(f.pullTarget, f.pull + step) : Math.max(f.pullTarget, f.pull - step);
-            if (f.sitter != 0 && !(g.actor(f.sitter) instanceof Npc s && s.seatFurniture == f.id) && !(g.city != null && g.city.smart.sitting.on() == f) && f.pull >= 0.99f) { f.sitter = 0; f.pullTarget = 0; }
+            // Chris: it went back under the table the frame it was out, so he pulled it out again. And again. He gets a second to sit down now, like a person
+            if (f.sitter != 0 && g.time - f.drawnAt > PULL_TIME + 1 && !(g.actor(f.sitter) instanceof Npc s && s.seatFurniture == f.id) && !(g.city != null && g.city.smart.sitting.on() == f) && f.pull >= 0.99f) { if (trace) System.out.printf("    (seat) %.2f the %s goes back in: %d last had a hand on it %.2f s ago and isn't sat%n", g.time, f.label(), f.sitter, g.time - f.drawnAt); f.sitter = 0; f.pullTarget = 0; }
         }
     }
 
     /** Howard: off it the hard way. He's falling already, so no getting up nicely, and the seat's anybody's. */
     void drop(Npc n) {
+        // David: let go of his body too, or he hangs there in the sittin' pose and never walks again
+        if ((n.seated || n.riseSince >= 0) && n.body != 0 && !n.reacting) g.game.commands().moverInput(n.body, 0, 0, 0, 0, AiSystem.NPC_ACCEL, 0);
         if (n.riseSince >= 0) { n.riseSince = -1; n.seatFrontX = n.seatFrontZ = Float.NaN; }
         if (!n.seated && n.seatFurniture == 0) return;
         n.seated = n.seatDown = false; n.seatX = n.seatFrontX = n.seatFrontZ = Float.NaN; release(n);

@@ -304,7 +304,30 @@ public final class Scenarios {
     private double playerUntil, nextInspection;
     private float startX,startZ;
 
+    /**
+     * Chris: somebody's sat on it, lying in it or has their hands on it, this second. Looked up fresh from where people really
+     * are, so there's nothing to forget to clear. Being on the way doesn't count, Hoodie, not against the player.
+     */
+    public boolean used(Furniture f) {
+        int on=0;
+        for(Npc n:g.npcs) {
+            if(!n.alive || !n.loaded || n.ragdoll!=0 || Math.abs(n.x-f.x)>8 || Math.abs(n.z-f.z)>8 || Math.abs(n.y-f.floor)>1.5) continue;
+            boolean over=n.x>f.x0-.5f && n.x<f.x1+1.5f && n.z>f.z0-.5f && n.z<f.z1+1.5f;
+            if(n.abed==f && n.bedK>0 || n.seated && n.seatDown && n.seatFurniture==f.id
+                    || over && n.riseSince>=0 && n.riseDown && g.time-n.riseSince<rpg.ai.Seating.EASE) on++;
+        }
+        if(on>0 && on>=(f.kind.bed() ? dark.smart.Beds.room(f) : f.places())) return true;
+        if(f.seat() || g.city.smart.counters.counter(f)) return false;
+        if(g.city.smart.cookingAt(f,g.player)) return true;
+        for(var e:visits.entrySet()) {
+            Npc n=e.getKey(); Visit v=e.getValue(); if(v.fixture!=f || v.arrived<0 || v.use==FixtureActivity.DANCE) continue;
+            if(!n.alive || !n.loaded || n.ragdoll!=0 || n.restraint!=0 || n.fightTarget!=0 || n.fearOf!=0 || n.duty!=null) continue;
+            float[] at=v.approach; if(at==null ? n.distTo(f.x,f.z)<3 : n.distTo(at[0],at[2])<1.2) return true;
+        }
+        return false;
+    }
     public boolean available(Furniture f,Actor user) {
+        if(user==g.player) return !used(f);
         if (f.taken(g,user.id) || user instanceof Npc n && g.ai.brain().seating.refused(n,f)) return false;
         boolean player=user==g.player;
         if(g.city.smart.cookingAt(f,user)) return false;
@@ -641,12 +664,13 @@ public final class Scenarios {
             n.wantYaw=(float)(Math.atan2(n.x-v.fixture.x,n.z-v.fixture.z)+.8*Math.sin(g.time*.45+n.id));
             return true;
         }
-        if(v.use==FixtureActivity.ORDER) {
+        if(v.use==FixtureActivity.ORDER || v.use==FixtureActivity.CASH && g.city.smart.counters.counter(v.fixture)) {
             // been served, or somebody's cleared the line: not straight back to the end of it
             float[] spot=v.spoke && g.city.smart.counters.place(v.fixture,n)<0 ? null : g.city.smart.counters.wait(n,v.fixture);
             if(spot==null) { visits.remove(n); r.beatUntil=-1; return false; }
             v.approach=spot; v.spoke=true; v.deadline=g.time+14;
-            r.beatX=spot[0]; r.beatZ=spot[2]; r.doing=r.beat=g.city.smart.counters.place(v.fixture,n)==0 ? "ordering a drink" : "waiting to be served";
+            r.beatX=spot[0]; r.beatZ=spot[2]; boolean front=g.city.smart.counters.place(v.fixture,n)==0, bank=v.use==FixtureActivity.CASH;
+            r.doing=r.beat=bank ? !front ? "waiting for the cash machine" : "at the cash machine" : front ? "ordering a drink" : "waiting to be served";
             if(life.travel(n,spot[0],spot[1],spot[2],.4f)) { g.ai.desire(n,AiSystem.A_HOLD); n.wantYaw=(float)Math.atan2(n.x-v.fixture.x,n.z-v.fixture.z); }
             return true;
         }

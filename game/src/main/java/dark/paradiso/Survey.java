@@ -54,10 +54,15 @@ final class Survey {
             path(region.points(),3.4f,0xa0261925,true);
             path(region.points(),1.9f,COUNTY[i++],true);
         }
-        for (var region:map.regions) if (region.kind().equals("district")) path(region.points(),1.5f,WHITE,true);
+        for (var region:map.regions) if (region.kind().equals("district")) for (var ring:region.rings()) path(ring,1.5f,WHITE,true);
         path(map.coast.points(),1.56f,WHITE,true);
         path(map.lake.points(),1.5f,BLUE,true);
         for (var river:map.channels) path(river.path(),2,BLUE,false);
+        for (var drain:CanalDrain.routes(map)) {
+            double x=drain.inlet().x(),end=drain.outlet().z();
+            for (double z=drain.inlet().z();z<end;z+=32)
+                path(new Island.Point[]{new Island.Point(x,z),new Island.Point(x,Math.min(z+19,end))},1.7f,BLUE,true);
+        }
         float k=Math.min(w/1600f,h/900f);
         if (w<1.53*h) k*=.68f;
         float margin=34*k, x=margin, y=margin;
@@ -67,7 +72,7 @@ final class Survey {
         ui.shadow("SURVEY   /   MAP "+map.mapVersion,x+18*k,y+55*k,13*k,GOLD);
         ui.shadow("10.000 km²   /   MSL 0 m",x+18*k,y+85*k,16*k,WHITE);
         ui.shadow("Mount Paradiso    480 m",x+18*k,y+112*k,16*k,WHITE);
-        ui.shadow("Great Lake              65 m",x+18*k,y+136*k,16*k,BLUE);
+        ui.shadow("Lake Eden              65 m",x+18*k,y+136*k,16*k,BLUE);
         ui.shadow("PHASE 01     SHADOW   "+Island.BUILD,x+18*k,y+171*k,11*k,0xffa6c7cb);
         i=0;
         for (var region:map.regions) if (region.kind().equals("county")) {
@@ -86,7 +91,11 @@ final class Survey {
             }
             i++;
         }
-        label("Great Lake",0,440,17*k,BLUE);
+        for (var river:map.channels) if (!river.canal()) {
+            var mid=river.path()[river.path().length/2];
+            label(river.name(),(float)mid.x(),(float)mid.z(),12*k,BLUE);
+        }
+        label("Lake Eden",0,440,17*k,BLUE);
         label("Mount Paradiso",-102.5f,-502.5f,16*k,WHITE);
         float x0=margin+15*k, y0=h-margin-30*k;
         float bar=500*f/ALTITUDE;

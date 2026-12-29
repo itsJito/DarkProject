@@ -83,6 +83,8 @@ public final class Events {
     public final List<Entry> history = new ArrayList<>();
     public final Map<String, Integer> outcomes = new TreeMap<>();
     final Map<String, Double> lastOf = new HashMap<>();
+    /** Somebody asked for this one by hand. */
+    boolean forced;
     /** Off for the acceptance checks of other systems (the checks of events start them by hand). */
     public boolean enabled;
     public final double checkSeconds, chance, minGapMinutes, graceMinutes;
@@ -95,6 +97,9 @@ public final class Events {
     public final Mugging mugging;
     public final Holdup holdup;
     public final Burglary burglary;
+    /** Simon: broke people robbing other people. The player's just somebody who might be stood there. */
+    public final Stickup stickup;
+    public final Housebreak housebreak;
 
     public Events(Rpg g, City city) {
         this.g = g; this.city = city;
@@ -108,6 +113,7 @@ public final class Events {
         mugging = new Mugging(g, city, Data.obj(cfg, "mugging"));
         holdup = new Holdup(g, city);
         burglary = new Burglary(g, city);
+        stickup = new Stickup(g, city); housebreak = new Housebreak(g, city);
         register(mugging);
         register(burglary);
     }
@@ -135,6 +141,7 @@ public final class Events {
     }
     /** Why a kind cannot start now: the director's pacing, its own cooldown, its own conditions. */
     public String heldKind(Kind k) {
+        if (k == mugging && g.state.minutes < 1440) return "first day in town";
         Double last = lastOf.get(k.id());
         if (last != null && g.state.minutes - last < k.cooldown()) return "cooling down";
         return k.held(this);
@@ -145,6 +152,9 @@ public final class Events {
             if (!r.done) r.update(dt);
             if (r.done) finish(r);
         }
+        if (enabled) { stickup.look(); housebreak.look(); }
+        // everybody else's hands get this from the AI, the player hasn't got one
+        var p = g.player; float up = g.time < p.handsUpUntil && p.alive ? 1 : 0; p.handsUp += (up - p.handsUp) * Math.min(1, dt * (up > p.handsUp ? 9 : 2.5f));
         if (nextRoll < 0) nextRoll = g.time + checkSeconds;
         if (g.time < nextRoll) return;
         nextRoll = g.time + checkSeconds;
@@ -186,7 +196,7 @@ public final class Events {
         if (k == null) return "no such event: " + kind;
         String why = k.held(this);
         if (why != null) return why;
-        return begin(k) == null ? "nowhere for it to begin" : null;
+        forced = true; try { return begin(k) == null ? "nowhere for it to begin" : null; } finally { forced = false; }
     }
     /** A run the player started (a hold-up): it is recorded and saved with the rest, outside the pacing. */
     public void add(Run r) { runs.add(r); started++; g.state.commit("EventStarted", r.npc(), city.me, dark.world.DevCity.CITY, r.id, r.kind); }
@@ -210,7 +220,7 @@ public final class Events {
     public boolean perform(Npc n, String action) { Run r = of(n); return r != null && r.perform(n, action); }
 
     /** A resident taken into custody: what they took from the player in an event goes back (restitution). */
-    public long restitution(Npc n) { return mugging.restitution(n); }
+    public long restitution(Npc n) { city.life.belongings.restitution(n); return mugging.restitution(n) + stickup.restitution(n); }
 
     // ------------------------------------------------------------------ save
     public Map<String, Object> save() {
@@ -227,6 +237,7 @@ public final class Events {
         m.put("runs", rs);
         m.put("mugging", mugging.saveKind());
         m.put("burglary", burglary.saveKind());
+        m.put("stickup", stickup.save()); m.put("housebreak", housebreak.save()); m.put("losses", city.life.belongings.save()); m.put("marks", city.life.reactions.save());
         return m;
     }
     @SuppressWarnings("unchecked")
@@ -242,6 +253,7 @@ public final class Events {
         rolls = ((Number) m.getOrDefault("rolls", 0)).longValue();
         mugging.loadKind((Map<String, Object>) m.getOrDefault("mugging", Map.of()));
         burglary.loadKind((Map<String, Object>) m.getOrDefault("burglary", Map.of()));
+        stickup.load(m.get("stickup")); housebreak.load(m.get("housebreak")); city.life.belongings.load(m.get("losses")); city.life.reactions.load(m.get("marks"));
         for (Object o : (List<Object>) m.getOrDefault("runs", List.of())) {
             Map<String, Object> rm = (Map<String, Object>) o;
             String kind = String.valueOf(rm.get("kind"));

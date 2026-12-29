@@ -202,7 +202,7 @@ public final class SaveSystem {
     /** Loose things a save never sweeps up: yours, stolen, or something that puts holes in people. */
     private boolean worthKeeping(GroundItem o) {
         var slot = o.stack.def.slot;
-        return o.stack.stolen || o.stack.owner == Ids.PLAYER || slot == rpg.item.ItemDef.Slot.MAIN || slot == rpg.item.ItemDef.Slot.OFF || g.city.market.commodity(o.stack.def);
+        return o.stack.stolen || o.stack.unpaid != null || o.stack.owner == Ids.PLAYER || slot == rpg.item.ItemDef.Slot.MAIN || slot == rpg.item.ItemDef.Slot.OFF || g.city.market.commodity(o.stack.def);
     }
 
     /**
@@ -236,7 +236,7 @@ public final class SaveSystem {
         if (n.arrestedUntil > g.state.minutes) { m.put("arrested", n.arrestedUntil); m.put("arrestJur", n.arrestJurisdiction); }
         if (n.knowsPlayer) m.put("knows", true);
         if (n.talkedDay >= 0) m.put("talked", n.talkedDay);
-        if (n.companionOf != 0) { m.put("companionOf", n.companionOf); m.put("order", n.order.name()); m.put("orderX", n.orderX); m.put("orderZ", n.orderZ); m.put("orderTarget", n.orderTarget); m.put("homeTeam", n.homeTeam); }
+        if (n.companionOf != 0) { m.put("companionOf", n.companionOf); m.put("order", n.order.name()); m.put("orderX", n.orderX); m.put("orderZ", n.orderZ); m.put("homeTeam", n.homeTeam); }
         List<Object> mem = new ArrayList<>();
         for (Memory x : g.city.keepsake(n)) mem.add(x.save());
         if (!mem.isEmpty()) m.put("memories", mem);
@@ -347,6 +347,8 @@ public final class SaveSystem {
         for (Npc dead : g.npcs) if (!dead.alive && dead.corpse == 0 && dead.ragdoll != 0) { g.game.commands().release(dead.ragdoll); dead.ragdoll = 0; }
         g.repairs.load(Json.list(root, "repairs"));
         g.wreckage.load(Json.obj(root, "wreckage"));
+        for (var e : spilled) { Actor a = e.getKey(); g.objects.drop(e.getValue(), a.x, a.y + .1f, a.z); }
+        if (!spilled.isEmpty()) System.out.println("[Save] " + spilled.size() + " things didn't fit the new pockets, put on the floor"); spilled.clear();
         g.animals.load(Json.obj(root, "animals"));
         g.city.life.scenarios.reset();
         g.law.load(Json.obj(root, "law"));
@@ -359,7 +361,7 @@ public final class SaveSystem {
         g.explored.load(root.get("explored") instanceof Map ? Json.obj(root, "explored") : null);
         g.invariants.load(Json.obj(root, "invariants"));
         if (root.get("city") instanceof Map) g.city.load(Json.obj(root, "city"));
-        g.city.life.onlookers.forget(); g.city.life.motives.forget(); g.city.life.drives.forget(); g.city.life.space.forget(); g.city.life.quarrels.forget(); g.city.life.wary.forget(); g.city.alarm.shock.forget();
+        g.city.life.onlookers.forget(); g.city.life.motives.forget(); g.city.life.drives.forget(); g.city.life.space.forget(); g.city.life.quarrels.forget(); g.city.life.aid.forget(); g.city.life.lost.forget(); g.city.life.wary.forget(); g.city.life.reactions.forget(); g.city.alarm.shock.forget();
         if (root.get("city") instanceof Map) g.city.population.makeRoom(root);
         g.city.repopulate();
         g.ai.syncAbstractClock();
@@ -370,6 +372,8 @@ public final class SaveSystem {
         return true;
     }
 
+    /** Pockets got smaller since that save: what don't fit is on the floor by whoever had it. */
+    private final List<Map.Entry<Actor, rpg.item.ItemStack>> spilled = new ArrayList<>();
     private static long[] xp(Map<String, Object> m) {
         List<Object> xp = Json.list(m, "xp");
         long[] v = new long[xp.size()];
@@ -378,9 +382,12 @@ public final class SaveSystem {
     }
     private void applyGear(Actor a, Map<String, Object> m) {
         var carried = Json.list(m, "inv");
-        if (Json.integer(m, "invW", 10) == 10) carried = ItemIO.transpose(carried);
+        if (Json.integer(m, "invW", 10) != a.inv.w) carried = ItemIO.loose(carried);
+        ItemIO.homeless.clear();
         ItemIO.inventory(a.inv, carried);
         ItemIO.equipment(a.eq, Json.list(m, "eq"));
+        for (var s : ItemIO.homeless) if (!a.store(s)) spilled.add(java.util.Map.entry(a, s));
+        ItemIO.homeless.clear();
         ItemIO.lodged(a.stuck, Json.list(m, "lodged"), g.time);
     }
     private void applyWounds(Actor a, Map<String, Object> m) {
@@ -424,14 +431,15 @@ public final class SaveSystem {
         else if (issued != null && issued.profession() != null && n.profession != issued.profession()) issued.profession().assign(n);
         n.companionOf = Json.lng(m, "companionOf", 0);
         if (n.companionOf != 0) {
-            n.orderTarget = Json.lng(m, "orderTarget", 0); n.orderX = (float) Json.num(m, "orderX", n.x); n.orderZ = (float) Json.num(m, "orderZ", n.z);
+            n.orderX = (float) Json.num(m, "orderX", n.x); n.orderZ = (float) Json.num(m, "orderZ", n.z);
             try { n.order = rpg.ai.Companions.Order.valueOf(Json.str(m, "order", "FOLLOW")); } catch (IllegalArgumentException bad) { n.order = rpg.ai.Companions.Order.FOLLOW; }
-            n.homeTeam = Json.integer(m, "homeTeam", n.team); n.team = g.player.team; n.companionSince = g.time + n.id * 1e-6;
+            n.homeTeam = Json.integer(m, "homeTeam", n.team); if (n.homeTeam == 0) n.homeTeam = n.team;   // David: nought is what the old bug wrote down, nobody lives on that side
+            n.team = g.player.team; n.companionSince = g.time + n.id * 1e-6;
         }
         n.arrestedUntil = Json.num(m, "arrested", -1); n.arrestJurisdiction = Json.str(m, "arrestJur", Places.jurisdiction(n.x, n.z));
         n.knowsPlayer = Json.bool(m, "knows", false); n.talkedDay = Json.integer(m, "talked", -1);
         n.memories.clear();
-        for (Object x : Json.list(m, "memories")) n.remember(Memory.load((Map<String, Object>) x), 24);
+        for (Object x : Json.list(m, "memories")) n.remember(Memory.load((Map<String, Object>) x), Npc.MEMORIES);
         n.alive = Json.bool(m, "alive", true);
         n.diedAt = -1;
         if (n.alive) {

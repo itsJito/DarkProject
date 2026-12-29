@@ -54,8 +54,12 @@ public final class Phone {
         public boolean widgetBelow, gestures;
         /** Brickle: whether the buttons beep. */
         public boolean keyTones = true;
-        /** Brickle: how bright the screen is, 0 to 2. */
+        /** How bright the screen is, 0 to 2. */
         public int bright = 2;
+        /** What a text sounds like, and whether it just buzzes for everything. */
+        public int alert; public boolean buzz;
+        /** Bigger letters, for the smartphones. Brickle had this first, look at that. */
+        public boolean bigText;
         public final List<Photo> photos = new ArrayList<>();
         Device(long id, Model model) { this.id = id; this.model = model; accent = model.accent; }
     }
@@ -113,7 +117,11 @@ public final class Phone {
     /** What this handset does when somebody wants you. */
     public String tone(boolean ring) {
         Device d = device();
-        return d != null && d.model == Model.BRICKLE ? ring ? "brickle.ring" + Math.floorMod(d.ringtone, 3) : "brickle.sms" : ring ? "phone_ring" : "textmessage1";
+        if (d == null) return ring ? "phone_ring" : "textmessage1";
+        if (d.buzz) return "phone.buzz";
+        int k = Math.floorMod(ring ? d.ringtone : d.alert, 3); boolean b = d.model == Model.BRICKLE;
+        if (ring) return b ? "brickle.ring" + k : k == 0 ? "phone_ring" : "smart.ring" + k;
+        return k > 0 ? "smart.sms" + k : b ? "brickle.sms" : "textmessage1";
     }
     public Device device() { for (Device d : devices) if (d.id == active) return d; return devices.isEmpty() ? null : devices.get(0); }
 
@@ -264,7 +272,7 @@ public final class Phone {
         List<Object> ds = new ArrayList<>();
         for (Device d : devices) {
             Map<String, Object> x = new LinkedHashMap<>();
-            x.put("id", d.id); x.put("model", d.model.name()); x.put("accent", d.accent); x.put("wallpaper", d.wallpaper); x.put("ringtone", d.ringtone); x.put("dark", d.dark); x.put("large", d.largeTiles); x.put("widgetBelow", d.widgetBelow); x.put("gestures", d.gestures); x.put("keyTones", d.keyTones); x.put("bright", d.bright);
+            x.put("id", d.id); x.put("model", d.model.name()); x.put("accent", d.accent); x.put("wallpaper", d.wallpaper); x.put("ringtone", d.ringtone); x.put("dark", d.dark); x.put("large", d.largeTiles); x.put("widgetBelow", d.widgetBelow); x.put("gestures", d.gestures); x.put("keyTones", d.keyTones); x.put("bright", d.bright); x.put("alert", d.alert); x.put("buzz", d.buzz); x.put("bigText", d.bigText);
             List<Object> ps = new ArrayList<>();
             for (Photo p : d.photos) ps.add(Map.of("id", p.id(), "taken", p.taken(), "w", p.w(), "h", p.h(), "jpeg", Base64.getEncoder().encodeToString(p.jpeg())));
             x.put("photos", ps);
@@ -293,7 +301,7 @@ public final class Phone {
             Device d = new Device(((Number) x.get("id")).longValue(), Model.valueOf((String) x.get("model")));
             d.accent = ((Number) x.getOrDefault("accent", d.model.accent)).intValue(); d.wallpaper = ((Number) x.getOrDefault("wallpaper", 0)).intValue();
             d.ringtone = ((Number) x.getOrDefault("ringtone", 0)).intValue(); d.dark = !Boolean.FALSE.equals(x.get("dark")); d.largeTiles = Boolean.TRUE.equals(x.get("large"));
-            d.widgetBelow = Boolean.TRUE.equals(x.get("widgetBelow")); d.gestures = Boolean.TRUE.equals(x.get("gestures")); d.keyTones = !Boolean.FALSE.equals(x.get("keyTones")); d.bright = Math.max(0, Math.min(2, ((Number) x.getOrDefault("bright", 2)).intValue()));
+            d.widgetBelow = Boolean.TRUE.equals(x.get("widgetBelow")); d.gestures = Boolean.TRUE.equals(x.get("gestures")); d.keyTones = !Boolean.FALSE.equals(x.get("keyTones")); d.bright = Math.max(0, Math.min(2, ((Number) x.getOrDefault("bright", 2)).intValue())); d.alert = ((Number) x.getOrDefault("alert", 0)).intValue(); d.buzz = Boolean.TRUE.equals(x.get("buzz")); d.bigText = Boolean.TRUE.equals(x.get("bigText"));
             for (Object po : (List<Object>) x.getOrDefault("photos", List.of())) {
                 var p = (Map<String, Object>) po;
                 try { d.photos.add(new Photo(((Number) p.get("id")).longValue(), (String) p.get("taken"), ((Number) p.get("w")).intValue(), ((Number) p.get("h")).intValue(), Base64.getDecoder().decode((String) p.get("jpeg")))); }

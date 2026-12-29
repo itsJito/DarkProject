@@ -55,7 +55,7 @@ dependencies {
     runtimeOnly "org.lwjgl:lwjgl::$lwjglNatives"
     runtimeOnly "org.lwjgl:lwjgl-glfw::$lwjglNatives"
     runtimeOnly "org.lwjgl:lwjgl-stb::$lwjglNatives"
-    // UltraEngine's MP3 decoder (pure Java, LGPL 2.1 - see NOTICE.md). WAV and Ogg Vorbis need nothing extra.
+    // UltraAudio's MP3 decoder (pure Java, LGPL 2.1 - see NOTICE.md). WAV and Ogg Vorbis need nothing extra.
     implementation 'javazoom:jlayer:1.0.1'
 
     testImplementation platform('org.junit:junit-bom:5.10.2')

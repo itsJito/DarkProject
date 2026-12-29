@@ -63,6 +63,7 @@ public final class GangTalk {
     public static String say(Rpg g, Npc n, String text) {
         Role r = text == null ? null : crew(g, n);
         if (r == null && text != null && g != null && g.city != null && g.city.roles != null && n != null && g.city.roles.record(n.id, Role.YAKUZA) != null) r = Role.YAKUZA;
+        if (r != null && g.city.factionOps.joined(n.id)) r = null;   // Hoodie: joined last week. You don't get the accent with the jacket
         String out = r == null ? text : put(r, n.id, text);
         // Simon: a made guy yelling for the cops, are you shitting me? Dies here, whoever wrote the line
         return out != null && wantsCops(out) && g != null && g.city != null && g.city.roles != null && n != null && g.city.roles.tight(n.id) ? tough(r, n.id, out) : out;
@@ -77,7 +78,7 @@ public final class GangTalk {
 
     public static String put(Role r, long who, String text) {
         String line = text.trim(), tail = "";
-        if (OURS.get(r).contains(line)) return text;
+        if (OURS.get(r).contains(line) || dark.talk.LineBook.book().own.contains(line)) return text;   // wrote for them already
         Said s = EXACT.get(line);
         if (s != null) return pick(s.of(r), who, line);
         // a second sentence stuck on the end of the news

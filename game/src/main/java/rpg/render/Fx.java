@@ -97,14 +97,14 @@ public final class Fx {
             float t = p.age / p.life;
             int o = i * 12;
             data[o] = p.x; data[o + 1] = p.y; data[o + 2] = p.z; data[o + 3] = p.size * (p.kind == 1 ? 1 + t * 1.5f : 1);
-            float l = lit(p, i);
+            float l = lit(p, i); if (p.tears > 0) l = Math.max(l, .42f);   // Chris: wet things catch whatever light there is. unlit it was a black wire
             data[o + 4] = p.r * l; data[o + 5] = p.g * l; data[o + 6] = p.b * l; data[o + 7] = p.a;
             data[o + 8] = p.seed * 6.28f; data[o + 9] = p.kind; data[o + 10] = t; data[o + 11] = p.seed;
             // a liquid drop carries its velocity instead (the shader draws it along it): x in the rotation, y in
             // the alpha, z in the seed
             if (p.kind == 9) {
                 float d = p.drawn;
-                if (p.tears > 0) { float u = Math.clamp((p.age - .1f) / .2f, 0, 1); data[o + 3] *= 1 + (p.tears - 1) * u; d += (2 - d) * u; }
+                if (p.tears > 0) { float u = Math.clamp((p.age - .06f) / .14f, 0, 1); data[o + 3] *= 1 + (p.tears - 1) * u; d += (2 - d) * u; }
                 data[o + 8] = p.vx * d; data[o + 7] = p.vy * d; data[o + 11] = p.vz * d; }
         }
         return n;
@@ -219,16 +219,18 @@ public final class Fx {
         // Adam: every drop used to pick its own direction, so it came out as red confetti. One stream, one direction, waving a bit the way a hose does.
         // And a drop that came out earlier in the frame has already been falling that long. Forget that and every frame's lot hangs crooked,
         // with ten centimetres of nothing up to the next one: beads on a string. The small wobble in speed is what tears it into drops further down
-        float n = dt * 850 * (.4f + (from + to) / 2); int k = (int) (n + rnd.nextFloat()); double t0 = jetClock; jetClock += dt;
+        float n = dt * 850 * (.4f + (from + to) / 2); int k = (int) (n + rnd.nextFloat()); topJet *= (float) Math.exp(-dt / 1.2f); double t0 = jetClock; jetClock += dt;
         for (int i = 0; i < k; i++) {
             float back = (i + rnd.nextFloat()) / k * dt, hard = to + (from - to) * back / dt; double t = t0 + dt - back;
+            // the pressure's gone: it comes in spits, not as one long shoelace
+            float weak = Math.clamp((.95f - hard / Math.max(.05f, from > to ? topJet = Math.max(topJet, from) : topJet)) / .4f, 0, 1); if (Math.sin(t * 61) * .6 + Math.sin(t * 97 + 1) * .4 < weak * 1.5f - 1) continue;
             float wave = (float) (Math.sin(t * 23) * .09 + Math.sin(t * 41 + 1) * .04), lift = (float) Math.sin(t * 31 + 2) * .1f, sp = 2.7f * hard * (1 + .03f * (float) Math.sin(t * 119) + .02f * (float) Math.sin(t * 195 + 2)),
                     vx = (dx - dz * wave) * sp, vy = (1.9f + lift) * sp / 2.7f, vz = (dz + dx * wave) * sp;
             P p = liquid(x + vx * back, y + vy * back - FALL * back * back / 2, z + vz * back, vx, vy - FALL * back, vz, .0075f + rnd.nextFloat() * .0012f, 1.6f);
             p.r *= .7f; p.drawn = 6; p.tears = rnd.nextFloat() < .22f ? 1.5f + rnd.nextFloat() * .9f : .5f + rnd.nextFloat() * .3f;
         }
     }
-    private double jetClock;
+    private double jetClock; private float topJet;
 
     /** One drop falling from a wound: a drop of blood, lengthening as it falls, splatting where it lands. */
     public void drip(float x, float y, float z) {

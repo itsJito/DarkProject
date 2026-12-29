@@ -71,11 +71,12 @@ public final class ItemIcons implements AutoCloseable {
 
     /** The icon's pixels (ARGB, rows from the top) at a size per grid cell. */
     public static int[] raster(ItemDef d, int cell) {
-        VoxModel m = ItemModels.of(d).vox();
+        boolean knife = d.id.equals("knife"); VoxModel m = knife ? rpg.render.Folded.knife() : ItemModels.of(d).vox();
         int w = Math.max(1, d.gw) * cell, h = Math.max(1, d.gh) * cell;
         // turn the model so its silhouette matches the footprint's shape: upright in a tall footprint, lying in a wide one
         int[] bb = VoxRaster.bounds(m);
-        float mw = bb[3] - bb[0], mh = bb[4] - bb[1];
+        boolean blade = !knife && d.family == ItemDef.Family.DAGGER;   // a knife you look at from the side, not down its spine
+        float mw = blade ? bb[5] - bb[2] : bb[3] - bb[0], mh = bb[4] - bb[1];
         float foot = w / (float) h;
         float upright = Math.abs((float) Math.log((mw / mh) / foot)), lying = Math.abs((float) Math.log((mh / mw) / foot));
         float roll = lying + 0.05f < upright ? (float) (Math.PI / 2) : 0;
@@ -83,6 +84,7 @@ public final class ItemIcons implements AutoCloseable {
         float yaw = flat ? 0.18f : 0.55f, pitch = flat ? 0.2f : 0.42f;
         // a shield is shown by its face (its model's face looks the way the arm holds it, to the front)
         if (d.family == ItemDef.Family.SHIELD) yaw += (float) Math.PI;
+        if (blade) { yaw = (float) Math.PI / 2 - .3f; pitch = .12f; }
         return VoxRaster.render(m, w, h, yaw, pitch, roll, 0.86f, true);
     }
 }

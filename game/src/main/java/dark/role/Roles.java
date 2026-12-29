@@ -66,8 +66,8 @@ public final class Roles {
             if (p.contains(DEMONIOS)) return p.contains(MAFIA) ? -1 : -2;
             return 0;
         }
-        /** Whether the player can sign up. The gangs have members, ranks and a treasury, but no initiation yet. */
-        public boolean joinable() { return faction() && !gang() && this != YAKUZA; }
+        /** Whether the player can sign up. */
+        public boolean joinable() { return faction(); }
         /** Paid employment whose wages are eligible for the Union's adjustment (legitimate work; never illicit contracts or the Family's assignments). */
         public boolean legitimateWork() { return this == CIVILIAN || this == SERVICE_WORKER || this == MERCHANT || this == MEDICAL_RESPONDER || this == LAW_ENFORCEMENT || this == UNION; }
         public String title() {
@@ -298,7 +298,7 @@ public final class Roles {
         stages.put(key(who, offerId), Stage.DISCOVERED);
         // it's in the journal; a text only comes from a giver who actually has the player's number (they've met), and
         // only once word's had time to travel. The Family never puts work in writing.
-        if (who == city.me && o.role != Role.MAFIA && knowsPlayer(o))
+        if (who == city.me && !o.role.syndicate() && knowsPlayer(o))
             sendWord("opp:" + offerId, o, "Heard you might be after work as " + article(ranks.get(o.role)[0]) + ". " + cap(o.obligations) + ". Come and see me.", 30, 90, false);
         g.state.commit("OpportunityDiscovered", who, 0, DevCity.CITY, 0, offerId + " via " + how);
     }
@@ -309,7 +309,7 @@ public final class Roles {
     /** News still on its way to the player. */
     public int pendingWord() { return word.size(); }
     private void sendWord(String key, Offer o, String line, int minMin, int maxMin, boolean ring) {
-        sendWord(key, Residents.IDS.get(o.giver), giverName(o), o.role == Role.MAFIA, line, minMin, maxMin, ring);
+        sendWord(key, Residents.IDS.get(o.giver), giverName(o), o.role.syndicate(), line, minMin, maxMin, ring);
     }
     private void sendWord(String key, Long from, String name, boolean inPerson, String line, int minMin, int maxMin, boolean ring) {
         for (Word w : word) if (w.key.equals(key)) return;
@@ -413,8 +413,8 @@ public final class Roles {
         if (rule.equals("clean") && city.profile.tierIndex() >= 2) return "Your conduct is known to be " + city.profile.tier().toLowerCase() + ". Improve your Social Profile first.";
         if (rule.startsWith("profile:")) {
             int need = city.profile.tierIndexOf(rule.substring(8));
-            if (o.role == Role.MAFIA ? city.profile.tierIndex() < need : city.profile.tierIndex() >= need)
-                return o.role == Role.MAFIA ? "The Family wants someone with a little more edge (Social Profile: " + rule.substring(8) + " or worse)." : "Your conduct (" + city.profile.tier() + ") rules it out.";
+            if (o.role.syndicate() ? city.profile.tierIndex() < need : city.profile.tierIndex() >= need)
+                return o.role.syndicate() ? "They want someone with a little more edge (Social Profile: " + rule.substring(8) + " or worse)." : "Your conduct (" + city.profile.tier() + ") rules it out.";
         }
         if (g.law.inCustody(g.player) && who == city.me) return "Not from a cell.";
         return null;
@@ -428,6 +428,7 @@ public final class Roles {
             // word gets back to the giver first, then they get in touch: the Family through one of its people in person,
             // anyone else by a call some while later (or face to face if the player's standing right there)
             if (o.role == Role.MAFIA) sendWord("offer:" + offerId, o, "The boss heard how you handled that. Come by the club - and we don't talk about it on the phone.", 20, 60, false);
+            else if (o.role.syndicate()) sendWord("offer:" + offerId, o, giverName(o) + " heard you came through. Go see them, face to face.", 20, 60, false);
             else sendWord("offer:" + offerId, o, "You did well. The " + o.role.title() + " position is yours if you want it. Come and see me to accept or decline.", 45, 150, true);
         }
     }
@@ -515,6 +516,7 @@ public final class Roles {
         if (who == city.me && promotionReady(who, r) == null) {
             Long sup = superiorId(who, r);
             if (r == Role.MAFIA) sendWord("promo:" + r + ":" + m.rank, sup, superiorName(who, r), true, "The boss wants a sit-down. The club. Don't keep anybody waiting.", 30, 120, false);
+            else if (r.syndicate()) sendWord("promo:" + r + ":" + m.rank, sup, superiorName(who, r), true, superiorName(who, r) + " wants to talk about where you stand. In person.", 30, 120, false);
             else sendWord("promo:" + r + ":" + m.rank, sup, superiorName(who, r), false, "You've earned a shot at promotion. Come and see me.", 60, 180, false);
         }
     }
@@ -536,7 +538,7 @@ public final class Roles {
         if (m.rank >= rk.length - 1) return "You are already " + rk[rk.length - 1] + ".";
         if (m.suspended) return "Your membership is suspended.";
         int to = m.rank + 1;
-        if (!r.faction()) { int need = 3 + m.rank * 2; return m.dutiesAtRank < need ? "Complete " + (need - m.dutiesAtRank) + " more duties at your rank." : null; }
+        if (!r.faction()) { int need = m.rank == 0 ? 5 : 10; return m.dutiesAtRank < need ? "Complete " + (need - m.dutiesAtRank) + " more duties at your rank." : null; }
         List<String> miss = new ArrayList<>();
         if (m.duties < DUTIES[to]) miss.add((DUTIES[to] - m.duties) + " more duties (" + m.duties + "/" + DUTIES[to] + ")");
         if (approval(who, r) < APPROVAL[to]) miss.add("approval " + APPROVAL[to] + " (now " + approval(who, r) + ")");
@@ -573,7 +575,7 @@ public final class Roles {
             Membership inc = was == 0 ? null : record(was, r);
             if (inc != null && was != who) inc.rank = top - 1;
             org.leader = who;
-            history.add(g.state.clockText() + " " + org.name + ": " + g.nameOf(was) + " stood down; leadership passed to " + g.nameOf(who));
+            history.add(g.state.clockText() + " " + org.name + ": " + g.nameOf(was) + " stood down; leadership passed to " + g.nameOf(who)); if (was != who) city.adversaries.newBoss(org, was, who);
             g.state.commit("Succession", was, who, DevCity.CITY, 0, org.name + ": appointed");
         }
         history.add(g.state.clockText() + " promoted to " + rankName(who, r) + " (" + r.title() + ")");
@@ -605,7 +607,7 @@ public final class Roles {
         long was = org.leader;
         org.leader = best;
         if (best != 0) record(best, org.template).rank = ranks.get(org.template).length - 1;
-        history.add(g.state.clockText() + " " + org.name + ": leadership passed from " + g.nameOf(was) + " to " + (best == 0 ? "nobody" : g.nameOf(best)) + " (" + why + ")");
+        history.add(g.state.clockText() + " " + org.name + ": leadership passed from " + g.nameOf(was) + " to " + (best == 0 ? "nobody" : g.nameOf(best)) + " (" + why + ")"); if (city.adversaries != null) city.adversaries.newBoss(org, was, best);
         g.state.commit("Succession", was, best, DevCity.CITY, 0, org.name + ": " + why);
         if (best == city.me) city.notices.post("You lead: " + org.name);
     }
@@ -619,6 +621,7 @@ public final class Roles {
         Org org = me == null ? null : orgs.get(me.org);
         if (org == null || !can(me, "recruit")) return "You have no authority to recruit.";
         if (org.helper != 0) return g.nameOf(org.helper) + " already works for you.";
+        if (city.crew.has(n)) return n.name + " is with you as a friend. Send them home first.";
         Membership theirs = record(n.id, org.template);
         String clash = incompatible(n.id, org.template);
         if (clash != null) return n.name + " can't join " + org.template.title() + " alongside " + clash + ".";
@@ -629,7 +632,7 @@ public final class Roles {
         return null;
     }
     void releaseHelper(Org org) {
-        if (g.actor(org.helper) instanceof Npc h) { h.companionOf = 0; h.nextThink = 0; }
+        if (g.actor(org.helper) instanceof Npc h) { g.ai.brain().companions.leave(h); h.nextThink = 0; }
         org.helper = 0;
     }
     /** Orders the helper: follow, deliver a parcel to someone, or staff a permitted location. The NPC may decline. */
@@ -639,13 +642,14 @@ public final class Roles {
         if (org == null) return "You can't give orders.";
         if (!(g.actor(org.helper) instanceof Npc h) || !h.alive) return "You have no helper.";
         if (!order.equals("dismiss") && h.companionOf != city.me && !city.tasks.helping(h) && ordersOut() >= ORDER_CAP[Math.min(4, me.rank)]) return "You can direct at most " + ORDER_CAP[Math.min(4, me.rank)] + " orders at your rank.";
+        if (!order.equals("dismiss") && h.companionOf != city.me && ordersOut() + city.crew.deals.size() >= dark.social.Crew.ORDERS) return "You can direct at most " + dark.social.Crew.ORDERS + " people at once.";
         if (g.law.inCustody(h)) return h.name + " is in custody.";
         String why = city.relations.declines(h, order);
         if (why != null) return h.name + " declines: " + why;
         switch (order) {
-            case "follow" -> { h.companionOf = city.me; h.order = rpg.ai.Companions.Order.FOLLOW; h.nextThink = 0; }
-            case "staff" -> { h.companionOf = 0; var p = DevCity.place(place); float[] at = p.points.values().iterator().next(); h.postX = at[0]; h.postZ = at[2]; h.postY = at[1]; if (h.routine != null) { h.routine.postX = at[0]; h.routine.postZ = at[2]; h.routine.postY = at[1]; } h.nextThink = 0; }
-            case "deliver" -> { h.companionOf = 0; city.tasks.helperDelivery(h, target); }
+            case "follow" -> { g.ai.brain().companions.join(h); }
+            case "staff" -> { g.ai.brain().companions.leave(h); var p = DevCity.place(place); float[] at = p.points.values().iterator().next(); h.postX = at[0]; h.postZ = at[2]; h.postY = at[1]; if (h.routine != null) { h.routine.postX = at[0]; h.routine.postZ = at[2]; h.routine.postY = at[1]; } h.nextThink = 0; }
+            case "deliver" -> { g.ai.brain().companions.leave(h); city.tasks.helperDelivery(h, target); }
             case "dismiss" -> { releaseHelper(org); return null; }
             default -> { return "Unknown order."; }
         }

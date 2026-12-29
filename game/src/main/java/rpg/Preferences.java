@@ -15,7 +15,7 @@ public final class Preferences {
         INTERACT("Interact / positive action", GLFW_KEY_F), NEGATIVE("Negative action", GLFW_KEY_E), SPECIAL("Special action", GLFW_KEY_G), CAMERA("Switch shoulder", GLFW_KEY_V), MAP("Map", GLFW_KEY_M), INVENTORY("Inventory", GLFW_KEY_TAB),
         SHEATHE("Holster", GLFW_KEY_X), ATTACK("Fire / attack / carry", astratto.platform.Input.MOUSE_OFFSET), GUARD("Aim / target (hold)", astratto.platform.Input.MOUSE_OFFSET + 1),
         QUICK_TURN("Turn around", GLFW_KEY_S | GLFW_MOD_ALT << 16), JOG("Toggle jogging", GLFW_KEY_CAPS_LOCK),
-        RELOAD("Reload", GLFW_KEY_R), WEAPON_WHEEL("Weapon selector (hold)", GLFW_KEY_Q), COVER("Take cover (tap)", GLFW_KEY_LEFT_ALT), FOCUS("Focus", GLFW_KEY_Z),
+        RELOAD("Reload", GLFW_KEY_R), WEAPON_WHEEL("Weapon selector (hold)", GLFW_KEY_Q), COVER("Take cover (tap)", GLFW_KEY_LEFT_ALT), FOCUS("Focus", GLFW_KEY_Z), WEAPON_LIGHT("Weapon light (aiming)", GLFW_KEY_L), SIGHT_VIEW("Sight view (aiming)", GLFW_KEY_T),
         PHONE("Phone", GLFW_KEY_UP), SHOW_HUD("Show HUD (hold)", GLFW_KEY_H), SAVE("Quicksave", GLFW_KEY_F5), LOAD("Quickload", GLFW_KEY_F6),
         SCREENSHOT("Screenshot", GLFW_KEY_F12), FULLSCREEN("Toggle fullscreen", GLFW_KEY_ENTER | GLFW_MOD_ALT << 16),
         CONSOLE("Developer console", GLFW_KEY_GRAVE_ACCENT),
@@ -44,7 +44,7 @@ public final class Preferences {
     public float master = 1, sfx = 1, voice = 1, ambience = 0.8f, ui = 0.8f, music = 0.8f;
     public float sensitivity = 1, fov = 70, renderScale = 1;
     public int quality = 1, targetFps = 60;
-    public boolean fullscreen, vsync = true, autoScale = true, reducedMotion, subtitles = true, invertY, toggleCrouch, toggleSprint;
+    public boolean fullscreen, vsync = true, autoScale = true, reducedMotion, subtitles = true, invertY, toggleCrouch, toggleSprint, toggleAim, hudAlways, highContrast;
     /** (0.4.0) The bloom's strength (0..2, 1 as authored), the depth of field (0 off, 1 subtle, 2 cinematic), the volumetric light. */
     public float bloom = 1f;
     public int depthOfField = 0;
@@ -167,7 +167,7 @@ public final class Preferences {
     public void mix(astratto.bridge.CommandBuffer commands) { commands.audioMix(master, false, new float[]{sfx, music, voice, ambience, ui}, 0); }
     public Map<String, Object> data() {
         Map<String, Object> m = new LinkedHashMap<>();
-        for (String name : new String[]{"master", "sfx", "voice", "ambience", "ui", "music", "sensitivity", "fov", "renderScale", "quality", "targetFps", "fullscreen", "vsync", "autoScale", "reducedMotion", "subtitles", "invertY", "toggleCrouch", "toggleSprint",
+        for (String name : new String[]{"master", "sfx", "voice", "ambience", "ui", "music", "sensitivity", "fov", "renderScale", "quality", "targetFps", "fullscreen", "vsync", "autoScale", "reducedMotion", "subtitles", "invertY", "toggleCrouch", "toggleSprint", "toggleAim", "hudAlways", "highContrast",
                 "bloom", "depthOfField", "volumetrics", "textScale", "version"}) {
             try { m.put(name, getClass().getField(name).get(this)); } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
         }

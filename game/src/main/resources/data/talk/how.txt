@@ -1,0 +1,375 @@
+# "How's it goin'?" and what a real person says back to you. One line each, you ain't got a script on your end.
+# Hoodie, you wanted people who sound like they had a day. The goals at the bottom are the old smalltalk.txt, word for word.
+
+## how
+[any]
+Nice day for it.
+Keeping busy?
+Same as always round here.
+[any hurt]
+Honestly? Everything hurts.
+I've been better. I took a bad knock.
+[any grief]
+Not great. I lost somebody.
+I'm getting through it. Thanks for asking.
+[any grave !hurt !grief]
+Not here.
+[any hungry]
+Starving. I haven't eaten all day.
+My stomach's been growling since noon.
+[any tired]
+Beat. I need my bed.
+Running on coffee, mostly.
+[any rain]
+Wet. This rain won't quit.
+I'd be better if I'd brought an umbrella.
+[any trait=lonely]
+It's nice to have someone to talk to.
+Most days nobody stops to chat.
+[any trait=talkative]
+Oh, don't get me started. How long have you got?
+Busy day! I love it.
+[any trait=nosy]
+Did you see who moved into the apartments?
+The police have been busy lately.
+[any trait=romantic]
+This city looks lovely at night.
+Do you believe in fate?
+[any trait=gruff]
+Hmph.
+I'm upright, aren't I?
+[]
+I'm fine, in the way a building's fine right before the news shows up.
+Good. I opened a bill today and it wasn't even mine.
+I'm saving money by worrying at home.
+Can't complain. There's a fee.
+I'm living the dream. The one where you're late and can't find your pants.
+I signed up for a free trial in March. I'm still on trial.
+[broke]
+I've got a budget now. It's a photo of money.
+I can't afford to answer that.
+[rich]
+Doing great. I've started saying "summer" like it's something you do.
+Good! I bought a coffee without checking first.
+[drunk]
+Wonderful. Which one of you is asking?
+[type=crypto]
+Down ninety percent, so basically a sale. You want in?
+Great! Can't access any of it, but great!
+[type=wellness]
+Aligned. Want some ocean air? First breath's free.
+Glowing. That's either the serum or the fever.
+[type=hoa]
+Busy. Is that your car? I'm just asking. I'm writing it down, and asking.
+Eleven violations before lunch. Good day.
+[type=radio]
+You really want to know? Then why are you asking?
+Wide awake. That's more than I can say for you people.
+[type=founder]
+Crushing it. Do you have a couch? Unrelated.
+We're pivoting. Do you know anything about soup?
+[type=guru]
+Unstoppable. Stairs got me earlier, but mentally, unstoppable.
+I'm winning. Ask me how. Please. It's in the course.
+[type=influencer]
+Hang on. Ask me again, but like you're lucky.
+Amazing. Off camera? I'm so tired.
+[type=politics]
+I'm glad you asked that. Next question.
+I hear your concern, and I'm proud to have heard it.
+[type=flipper]
+Great! Do you own or rent? How attached are you to it?
+[tourist]
+We love it! Somebody stole our bags, but so warmly.
+Good! Which one of these is the famous one?
+[vagrant]
+Still here. That's more than the bank on this corner could say.
+Slept great. The sidewalk's firm. You people pay for that.
+[crew=mafia]
+I'm in good health. So's everybody I like.
+Can't complain. I tried, and the guy I complain to is me.
+[crew=kinfolk]
+Blessed, booked and busy. Mostly booked, that's what the lawyer said.
+Long day. Leadership's lonely, and it don't come with no parkin'.
+[crew=demonios]
+Good, homes. Two meetings and a funeral, and the funeral was better organized.
+Tired, ese. They got me training the new guy. He brought a resume.
+[crew=yakuza]
+Busy. Six bow, two phone call, one apology. Normal.
+Good. Nobody disappoint me yet. Is early.
+[cop]
+Six forms for one stolen bike. We never found the bike. We lost a form.
+Good. Somebody saluted me with the whole hand today.
+[medic]
+Good shift. Everybody I met still has a pulse and a bill.
+
+# --- what happened lately
+[robbed]
+Bad. Somebody broke in and took my {robbed}. My own home.
+[robbed robbed.told]
+They took my {robbed}. The police gave me a number to call. It's a recording.
+[breakin breakin.who]
+Somebody got into {breakin.who}'s place. Took the {breakin}. I'm sleeping with a chair on the door.
+[out]
+I went to {out.at} for {out}. They're out. I bought a magazine about it.
+[dear]
+Have you seen what they want for {dear}? {dear.price}. I put it back and apologized to it.
+[holds !gang]
+You know that {holds.at} building's got {holds} in it now? They wave. That's what scares me.
+
+## done
+[any]
+That's all I got, really.
+I should get back to it.
+Let's pick this up later.
+[]
+I've told you everything. I've told you things I'm not sure are true.
+I'm out of small talk. All that's left is the big stuff.
+[type=influencer]
+The rest of this conversation is for subscribers.
+[type=guru]
+The first ten minutes are free. You've had them.
+[type=politics]
+No further questions. My people will talk to whoever you've got.
+[type=crypto]
+I have to go, a line just moved.
+[type=hoa]
+This conversation has exceeded its permit.
+[type=radio]
+I've said too much. That's how they trace it.
+[onshift]
+I'm still on the clock, and the clock's looking at me.
+[crew=kinfolk]
+That's my time. Next episode's Thursday.
+[crew=demonios]
+Alright, homes. My mouth's off the clock.
+[crew=yakuza]
+Enough word for today. I save some.
+[crew=mafia]
+We talked. It was nice. Now it didn't happen.
+[officer]
+That's all I can share. It's also all I know.
+
+## how
+[goal=keep_every_unit_let]
+Every unit's got somebody in it. That's how I sleep at night.
+An empty room is money I'm not making.
+[goal=turn_a_profit_this_week]
+If the shelves stay put, we might actually make money this week.
+Ask me Friday, when I've done the books.
+[goal=save_up_for_a_course]
+I'm putting a little away for a course. Slowly.
+Two more paychecks and I can sign up for that course.
+[goal=never_miss_a_delivery]
+Haven't missed a delivery yet. Don't jinx it.
+Everything's out on time. That's the job.
+[goal=make_chief]
+I do it by the book. Somebody upstairs will notice.
+Paperwork, meetings, more paperwork. It'll pay off.
+[goal=a_quiet_shift]
+Quiet so far. I'll take it.
+Nobody's yelled at me yet, so it's a good shift.
+[goal=a_promotion]
+Working on that promotion. Any day now.
+I've been putting the hours in. Somebody's got to see it.
+[goal=a_quiet_beat]
+Nice and quiet out here. That's how I like it.
+Slow day on the beat. I'm not complaining.
+[goal=a_better-stocked_ward]
+We're short on everything again. We manage.
+I'd kill for one full supply cabinet. Not literally.
+[goal=keep_the_court_his]
+Court's mine. Everything's good as long as folks remember that.
+Same court, same faces. I like it that way.
+[goal=get_out_from_under_dee]
+One of these days I'm working for myself.
+Same corner, same boss. It gets old.
+[goal=widen_his_interests]
+Business is good. It could always be better.
+I'm looking at a few new things. Patience.
+[goal=be_made_capo]
+I keep my head down and my shoes clean. It'll come.
+Long nights. Somebody's watching, I hope.
+[goal=one_big_score]
+I just need one good day, you know? One.
+Fine. I'm fine. Why, who's asking?
+[goal=his_own_place_someday]
+Someday this'll be my own kitchen. You'll get a table.
+Feet hurt, food's good. Someday it'll be my name on the door.
+[goal=a_loyal_clientele]
+My regulars keep me sane.
+Booked up most of the week. I love it.
+[goal=no_trouble_in_the_shop]
+No trouble today. Let's keep it that way.
+Quiet in the shop. I like quiet.
+[goal=help_the_neighbours]
+Been carrying groceries for half the street. Keeps me young.
+Good, good. You need a hand with anything?
+[goal=know_everyone's_business]
+Oh, I could tell you some things. Not here, though.
+I only had the window open. I can't help what I hear.
+[goal=make_a_real_friend]
+Better now. Most days nobody stops to talk.
+Can't complain. It's nice when somebody asks.
+[goal=find_someone_kind]
+I keep thinking today's the day I meet somebody.
+Good. Walking around, looking at couples. You know how it is.
+[goal=win_the_store's_workers_a_fair_contract]
+Busy. That store owes its people a fair contract.
+We're getting somewhere on that contract. Slowly.
+[goal=settle_every_open_wage_claim]
+Still chasing wages people already earned.
+One claim closed, three to go.
+[goal=make_the_squad_leader]
+Training, mostly. I want to run this squad.
+Up at five, gym by six. It adds up.
+[goal=a_clean_operation]
+Everybody's gear's checked. I'm good.
+Ready if they call. Hoping they don't.
+[goal=keep_the_squad_together]
+My people are all in one piece. So I'm good.
+Tired. The squad's solid, though.
+[goal=go_home_safe]
+I go home tonight, it was a good day.
+Fine. Counting the hours till I'm home.
+[goal=finish_the_rotation]
+Couple more weeks of this rotation. I can do that.
+One day at a time till the rotation's up.
+[goal=earn_a_transfer]
+Put in for a transfer. Still waiting to hear.
+I'd be better if they'd answer my transfer.
+[goal=a_quiet_rotation]
+It's quiet. I don't say that out loud much.
+Quiet. Good.
+[goal=keep_the_peace]
+Everybody's behaving. Mostly.
+Peaceful enough. Let's all keep it up.
+[goal=no_incidents_on_his_watch]
+Nothing's happened on my watch. Nothing's going to.
+Long shift. Eyes open.
+[goal=an_orderly_intake]
+Everything's in order. That's all I ask.
+The forms are finally straight. I had a good day.
+[goal=keep_the_family's_books_clean]
+Numbers add up. I'm happy when numbers add up.
+Club's doing fine. Don't ask me for a loan.
+[goal=run_a_crew_of_his_own]
+I've got good people. Someday they'll be my people.
+Restaurant's full. I run a tight room.
+[goal=be_trusted_with_the_treasury]
+Everything balances. It always balances.
+Counting other people's money. You know how it is.
+[goal=earn_his_button]
+I stand at a door. The door's fine.
+Paying my dues. That's all I'll say.
+[goal=a_bar_of_his_own]
+I pour, they talk. One day I'll own the bottles.
+Same drunks, different night.
+[goal=be_noticed]
+Running my feet off. I hope somebody's looking.
+I got every order right today. Every one.
+[goal=stay_out_of_trouble]
+Keeping my nose clean.
+I drive, I drop it off, I go home. That's it.
+[goal=pay_off_her_mother's_debts]
+Good tips tonight. My mom could use it.
+Cards are kind today. Every bit goes home to my mother.
+[goal=lead_the_squad_one_day]
+Learning. I want to lead one of these someday.
+Good. Steady. That's me.
+[goal=photograph_every_neighbourhood]
+I got the best light this morning, over by the water.
+I'm trying to shoot every neighborhood. Hold still, would you?
+[goal=run_the_whole_county_one_day]
+It's all good, homes. Today the block, tomorrow the county.
+Aquí nomás, ese. Handling business.
+[goal=get_his_cousin_out_of_prison]
+My cousin's still locked up, ese. I think about it every day.
+I'm here. My primo ain't. So, you know.
+[goal=open_a_music_bar]
+I'm good, homes! One day I'm gonna open a spot, live music every night.
+Got a song stuck in my head all day, ese.
+[goal=get_jumped_in]
+Putting in work, homes. They're gonna see.
+Just trying to show the homies I'm down.
+[goal=keep_his_little_brother_out_of_it]
+Tired, homes. Watching my little brother, that's a job.
+I'm okay. Just want my carnalito to stay in school.
+[goal=buy_back_the_block]
+We good. Buyin' the block back one door at a time.
+Patience, man. This block gon' be ours on paper.
+[goal=keep_the_court_open]
+Court's open, that's all I need.
+I'm straight. Come get a game in sometime.
+[goal=run_the_cookouts]
+Man, I been thinkin' 'bout ribs all day.
+I'm good, I'm good! You eat yet? 'Cause you look hungry.
+[goal=go_pro,_or_go_paid]
+Workin' on my jumper. Somebody gon' pay me for it.
+Legs dead, been hoopin' since mornin'.
+[goal=pay_for_night_school]
+I'm cool. Savin' up for night school.
+Just stackin' a lil' bit. Tryna get back in class.
+[goal=a_till_that_balances_first_time]
+My till balanced first time today. It's the little things.
+Good, thank you. Lots of pennies.
+[goal=one_honest_customer_a_week]
+People like to look. Somebody might even buy.
+Fine. I clean the glass, they put fingers on it.
+[goal=answer_to_nobody_but_the_oyabun]
+Busy. Always busy.
+Good day. No mistake today.
+[goal=a_floor_of_his_own_to_run]
+Good. One day, I run whole floor.
+Okay. Many table, few seat.
+[goal=the_cleanest_books_in_the_city]
+Number is good. So I am good.
+I count two time. Always same. Good.
+[goal=be_asked_to_sit_down_at_the_table]
+I work hard. One day they give me chair.
+Tired. But good tired.
+[goal=buy_her_mother_a_house]
+I save for mother. House is very expensive.
+Okay. I call my mother tonight.
+[goal=pay_back_what_he_owes]
+I still owe. So, I work.
+Little by little. I pay.
+[goal=never_lose_a_single_box]
+Every box is where I left it. So I'm good.
+Counted them twice, homes. All there.
+[goal=get_the_count_right_every_night]
+The count's right. Now I can breathe, ese.
+Numbers all day, homes. My eyes hurt.
+[goal=get_jumped_up_to_homeboy]
+Moving boxes, homes. Not forever, though.
+I'm ready for more than this, ese.
+[goal=make_the_palabrero_proud]
+I'm good, homes. Doing right by my people.
+Working hard. The palabrero sees that.
+[goal=keep_the_peace_between_the_sets]
+Everybody gettin' along today. I'll take it.
+I'm chillin'. Nobody beefin', nobody bleedin'.
+[goal=a_cookout_every_single_sunday]
+Sunday can't come fast enough. I got the grill ready.
+Blessed, for real. You comin' Sunday?
+[goal=earn_a_seat_at_the_table]
+I'm puttin' in my time. They see me.
+I'm good. Still standin', still loyal.
+[goal=put_her_little_brother_through_college]
+Lil' brother got a B in math! We goin' to college.
+Tired, but tuition don't pay itself.
+[goal=keep_the_door_and_keep_it_quiet]
+Door's quiet.
+Ain't nobody actin' up. Keep it like that.
+[goal=own_the_bar,_not_just_run_it]
+I run it like I own it. One day I will.
+We busy. Busy is good.
+[goal=get_off_the_couch_and_on_the_team]
+Got up off the couch today, so I'm winnin'.
+Coach ain't call back yet. He will, though.
+[goal=a_car_that_starts_first_time]
+Car ain't start again this mornin'.
+Walked here. Don't ask me 'bout the car.
+[goal=never_stand_on_a_corner_again]
+I'm out here, ain't I? Not for long, though.
+My feet hurt, man. I need me an indoor job.

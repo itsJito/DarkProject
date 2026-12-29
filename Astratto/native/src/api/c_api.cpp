@@ -12,6 +12,8 @@
 #include "modules/module_host.h"
 #include "render/chunk_mesher.h"
 #include "render/renderer.h"
+#include "console/console.h"
+#include "script/servello.h"
 #include <string>
 #include <unordered_map>
 
@@ -120,7 +122,9 @@ const Layout LAYOUTS[] = {
     L(astratto_rcmd_model), L(astratto_rcmd_particles), L(astratto_rcmd_quads), L(astratto_rcmd_grading), L(astratto_rcmd_body), L(astratto_rcmd_world),
     L(astratto_rcmd_clear), L(astratto_rcmd_quality), L(astratto_rcmd_lens), L(astratto_rcmd_smoke), L(astratto_render_io), L(astratto_rcmd_foliage), L(astratto_rcmd_props), L(astratto_rcmd_decals),
     L(astratto_cmd_rigid_create), L(astratto_cmd_rigid_place), L(astratto_cmd_rigid_impulse), L(astratto_cmd_rigid_set), L(astratto_cmd_rigid_explode),
-    L(astratto_cmd_joint_create), L(astratto_cmd_joint_motor), L(astratto_cmd_joint_limits), L(astratto_evt_rigid_impact), L(astratto_snap_rigid), L(astratto_snap_joint)};
+    L(astratto_cmd_joint_create), L(astratto_cmd_joint_motor), L(astratto_cmd_joint_limits), L(astratto_evt_rigid_impact), L(astratto_snap_rigid), L(astratto_snap_joint),
+    L(astratto_script_value), L(astratto_script_io), L(astratto_script_data),
+    L(astratto_console_io), L(astratto_console_paint), L(astratto_console_view)};
 #undef L
 
 }  // namespace
@@ -424,6 +428,124 @@ int32_t astratto_render_frame(astratto_renderer* renderer, astratto_engine* engi
 
 int32_t astratto_render_read_pixels(astratto_renderer* renderer, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint8_t* out) {
     return rguarded(renderer, [&](astratto::Renderer& r) { return r.readPixels(x, y, width, height, out); });
+}
+
+// ---------------------------------------------------------------- SERVELLO
+}  // extern "C"
+struct astratto_script { astratto::Servello vm; std::string text; std::vector<uint8_t> saved; uint32_t asked = 0; bool outs[16] = {}; };   // asked: what the last CALL came with, and which of those it wants filled in
+namespace {
+template <class F> int32_t scripted(astratto_script* s, F f) {
+    if (s == nullptr) return ASTRATTO_ERR_ARGUMENT;
+    try { return f(s->vm); } catch (const std::bad_alloc&) { return ASTRATTO_ERR_MEMORY; } catch (...) { return ASTRATTO_ERR_INTERNAL; }
+}
+}  // namespace
+extern "C" {
+
+astratto_script* astratto_script_create(const astratto_script_data* ask, uint32_t* status) {
+    int32_t st = ASTRATTO_ERR_ARGUMENT; astratto_script* s = nullptr;
+    if (ask != nullptr && ask->data != nullptr) try {
+        s = new astratto_script(); st = s->vm.load(ask->data, static_cast<size_t>(ask->bytes)) ? ASTRATTO_OK : ASTRATTO_ERR_STREAM;
+        if (st != ASTRATTO_OK) { delete s; s = nullptr; }
+    } catch (...) { delete s; s = nullptr; st = ASTRATTO_ERR_MEMORY; }
+    if (status != nullptr) *status = static_cast<uint32_t>(st);
+    return s;
+}
+void astratto_script_destroy(astratto_script* script) { delete script; }
+int32_t astratto_script_start(astratto_script* script, const char* label) {
+    return scripted(script, [&](astratto::Servello& v) -> int32_t { if (label == nullptr) return ASTRATTO_ERR_ARGUMENT; uint32_t id = v.start(label); return id == 0 ? ASTRATTO_ERR_STATE : static_cast<int32_t>(id); });
+}
+int32_t astratto_script_stop(astratto_script* script, uint32_t which) { return scripted(script, [&](astratto::Servello& v) -> int32_t { return v.stop(which) ? ASTRATTO_OK : ASTRATTO_ERR_HANDLE; }); }
+int32_t astratto_script_interrupt(astratto_script* script) { return scripted(script, [&](astratto::Servello& v) -> int32_t { return static_cast<int32_t>(v.interrupt()); }); }
+int32_t astratto_script_run(astratto_script* script, astratto_script_io* io) {
+    return scripted(script, [&](astratto::Servello& v) -> int32_t {
+        if (io == nullptr || io->struct_size < sizeof(astratto_script_io)) return ASTRATTO_ERR_ARGUMENT;
+        if (io->answer >= 0) { 
+            astratto::Servello::Value give[16]; uint32_t n = 0;
+            for (uint32_t i = 0; i < script->asked; i++) if (script->outs[i]) give[n++] = {static_cast<uint8_t>(io->args[i].kind), io->args[i].bits};
+            if (io->answer > 2 || !v.reply(static_cast<astratto::Servello::Answer>(io->answer), give, n)) return ASTRATTO_ERR_STATE;
+        }
+        if (io->advance_ms > 0) v.advance(io->advance_ms);
+        astratto::Servello::Happened h; if (!v.run(h)) return ASTRATTO_ERR_STATE;
+        io->answer = ASTRATTO_SCRIPT_UNANSWERED; io->advance_ms = 0; io->event = h.what; io->script = h.script; io->op = h.op; io->argc = h.argc;
+        script->text = h.text; io->text = script->text.c_str();
+        for (uint32_t i = 0; i < h.argc; i++) { const std::string* t = h.args[i].kind == astratto::Servello::TEXT ? v.text(h.args[i].bits) : nullptr; io->args[i] = {h.args[i].kind, h.args[i].bits, t == nullptr ? nullptr : t->c_str()}; script->outs[i] = h.args[i].kind == astratto::Servello::OUT; }
+        script->asked = h.what == astratto::Servello::CALL ? h.argc : 0;
+        return ASTRATTO_OK;
+    });
+}
+int32_t astratto_script_get(astratto_script* script, const char* name, astratto_script_value* out) {
+    return scripted(script, [&](astratto::Servello& v) -> int32_t {
+        astratto::Servello::Value x; if (name == nullptr || out == nullptr) return ASTRATTO_ERR_ARGUMENT;
+        if (!v.get(name, x)) return ASTRATTO_ERR_HANDLE;
+        const std::string* t = x.kind == astratto::Servello::TEXT ? v.text(x.bits) : nullptr; *out = {x.kind, x.bits, t == nullptr ? nullptr : t->c_str()}; return ASTRATTO_OK;
+    });
+}
+int32_t astratto_script_set(astratto_script* script, const char* name, const astratto_script_value* value) {
+    return scripted(script, [&](astratto::Servello& v) -> int32_t {
+        if (name == nullptr || value == nullptr) return ASTRATTO_ERR_ARGUMENT;
+        astratto::Servello::Value x; x.kind = static_cast<uint8_t>(value->kind); x.bits = value->bits; return v.set(name, x) ? ASTRATTO_OK : ASTRATTO_ERR_HANDLE;
+    });
+}
+int32_t astratto_script_save(astratto_script* script, astratto_script_data* out) {
+    return scripted(script, [&](astratto::Servello& v) -> int32_t { if (out == nullptr) return ASTRATTO_ERR_ARGUMENT; script->saved = v.save(); *out = {script->saved.data(), script->saved.size()}; return ASTRATTO_OK; });
+}
+int32_t astratto_script_restore(astratto_script* script, const astratto_script_data* saved) {
+    return scripted(script, [&](astratto::Servello& v) -> int32_t { if (saved == nullptr) return ASTRATTO_ERR_ARGUMENT; return v.restore(saved->data, static_cast<size_t>(saved->bytes)) ? ASTRATTO_OK : ASTRATTO_ERR_STREAM; });
+}
+
+// ---------------------------------------------------------------- the console
+}  // extern "C"
+struct astratto_console { astratto::Console c; astratto::Console::Happened now; std::vector<const char*> args; std::string text; std::vector<astratto_console_paint> paint; };
+namespace {
+template <class F> int32_t consoled(astratto_console* s, F f) {
+    if (s == nullptr) return ASTRATTO_ERR_ARGUMENT;
+    try { return f(s->c); } catch (const std::bad_alloc&) { return ASTRATTO_ERR_MEMORY; } catch (...) { return ASTRATTO_ERR_INTERNAL; }
+}
+}  // namespace
+extern "C" {
+astratto_console* astratto_console_create(const char* name, const char* version) {
+    try { return new astratto_console{astratto::Console(name == nullptr ? "" : name, version == nullptr ? "" : version), {}, {}, {}, {}}; } catch (...) { return nullptr; }
+}
+void astratto_console_destroy(astratto_console* console) { delete console; }
+int32_t astratto_console_command(astratto_console* console, const char* name, const char* help) {
+    return consoled(console, [&](astratto::Console& c) -> int32_t { if (name == nullptr || *name == 0) return ASTRATTO_ERR_ARGUMENT; c.command(name, help == nullptr ? "" : help); return ASTRATTO_OK; });
+}
+int32_t astratto_console_variable(astratto_console* console, const char* name, const char* def, const char* help) {
+    return consoled(console, [&](astratto::Console& c) -> int32_t { if (name == nullptr || *name == 0) return ASTRATTO_ERR_ARGUMENT; c.variable(name, def == nullptr ? "" : def, help == nullptr ? "" : help); return ASTRATTO_OK; });
+}
+const char* astratto_console_get(astratto_console* console, const char* name) {
+    if (console == nullptr || name == nullptr) return nullptr; try { auto v = console->c.get(name); return v == nullptr ? nullptr : v->c_str(); } catch (...) { return nullptr; }
+}
+int32_t astratto_console_set(astratto_console* console, const char* name, const char* value) {
+    return consoled(console, [&](astratto::Console& c) -> int32_t { if (name == nullptr || value == nullptr) return ASTRATTO_ERR_ARGUMENT; return c.set(name, value) ? ASTRATTO_OK : ASTRATTO_ERR_HANDLE; });
+}
+int32_t astratto_console_folder(astratto_console* console, const char* path) { return consoled(console, [&](astratto::Console& c) -> int32_t { if (path == nullptr) return ASTRATTO_ERR_ARGUMENT; c.folder(path); return ASTRATTO_OK; }); }
+int32_t astratto_console_run(astratto_console* console, const char* line, uint32_t typed) { return consoled(console, [&](astratto::Console& c) -> int32_t { if (line == nullptr) return ASTRATTO_ERR_ARGUMENT; return static_cast<int32_t>(c.run(line, typed != 0)); }); }
+int32_t astratto_console_key(astratto_console* console, const char* key) { return consoled(console, [&](astratto::Console& c) -> int32_t { if (key == nullptr) return ASTRATTO_ERR_ARGUMENT; return static_cast<int32_t>(c.key(key)); }); }
+int32_t astratto_console_startup(astratto_console* console) { return consoled(console, [&](astratto::Console& c) -> int32_t { return static_cast<int32_t>(c.startup()); }); }
+int32_t astratto_console_input(astratto_console* console, const char* typed, uint32_t keys, int32_t page) {
+    return consoled(console, [&](astratto::Console& c) -> int32_t { return static_cast<int32_t>(c.input(typed == nullptr ? "" : typed, keys, page < -1 ? -1 : page > 1 ? 1 : page)); });
+}
+int32_t astratto_console_next(astratto_console* console, uint32_t mark, astratto_console_io* io) {
+    return consoled(console, [&](astratto::Console& c) -> int32_t {
+        if (io == nullptr || io->struct_size < sizeof(astratto_console_io)) return ASTRATTO_ERR_ARGUMENT;
+        c.next(mark, console->now); auto& h = console->now; console->args.clear(); for (auto& a : h.args) console->args.push_back(a.c_str());
+        io->event = h.what; io->name = h.name.c_str(); io->line = h.line.c_str(); io->argc = static_cast<uint32_t>(console->args.size()); io->reserved = 0; io->args = console->args.data(); return ASTRATTO_OK;
+    });
+}
+int32_t astratto_console_offer(astratto_console* console, const char* list) { return consoled(console, [&](astratto::Console& c) -> int32_t { if (list == nullptr) return ASTRATTO_ERR_ARGUMENT; c.offered(list); return ASTRATTO_OK; }); }
+int32_t astratto_console_print(astratto_console* console, const char* text, uint32_t color) { return consoled(console, [&](astratto::Console& c) -> int32_t { if (text == nullptr) return ASTRATTO_ERR_ARGUMENT; c.print(text, color); return ASTRATTO_OK; }); }
+int32_t astratto_console_toggle(astratto_console* console) { return consoled(console, [&](astratto::Console& c) -> int32_t { c.toggle(); return c.open() ? 1 : 0; }); }
+const char* astratto_console_line(astratto_console* console, uint32_t back) { if (console == nullptr) return nullptr; auto l = console->c.line(back); return l == nullptr ? nullptr : l->text.c_str(); }
+const char* astratto_console_text(astratto_console* console, uint32_t what) {
+    if (console == nullptr || what > ASTRATTO_CONSOLE_INPUT) return nullptr; try { console->text = console->c.text(static_cast<astratto::Console::Text>(what)); return console->text.c_str(); } catch (...) { return nullptr; }
+}
+int32_t astratto_console_draw(astratto_console* console, astratto_console_view* view) {
+    return consoled(console, [&](astratto::Console& c) -> int32_t {
+        if (view == nullptr || view->struct_size < sizeof(astratto_console_view)) return ASTRATTO_ERR_ARGUMENT;
+        console->paint.clear(); for (auto& p : c.view(view->width, view->height, view->dt)) console->paint.push_back({p.x, p.y, p.w, p.h, p.color, 0, p.text});
+        view->count = static_cast<uint32_t>(console->paint.size()); view->reserved = 0; view->paint = console->paint.data(); return ASTRATTO_OK;
+    });
 }
 
 }  // extern "C"

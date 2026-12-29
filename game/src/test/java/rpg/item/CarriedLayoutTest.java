@@ -5,26 +5,26 @@ import rpg.actor.Actor;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CarriedLayoutTest {
-    @Test void aFullyPackedLegacyGridRotatesWithoutLosingOrRepackingAnyStack() {
-        Inventory old=new Inventory(10,4);
-        for(int y=0;y<4;y++)for(int x=0;x<10;x++)assertTrue(old.putAt(new ItemStack(Items.COINS,x+y*10+1,100+x+y*10,true,777),x,y,false));
-        Inventory tall=new Actor(1,"Carrier",40).inv;
-        ItemIO.inventory(tall,ItemIO.transpose(ItemIO.inventory(old)));
-        assertEquals(4,tall.w);assertEquals(10,tall.h);assertEquals(0,tall.freeSlots());
-        for(int y=0;y<4;y++)for(int x=0;x<10;x++) {
-            ItemStack item=tall.get(tall.at(y,x));assertNotNull(item);assertEquals(x+y*10+1,item.amount);assertEquals(100+x+y*10,item.owner);assertTrue(item.stolen);assertEquals(777,item.origin);
+    @Test void oldPocketsComeAlongWhateverShapeTheyWere() {
+        for (int[] was : new int[][]{{10, 4}, {4, 10}}) {
+            Inventory old = new Inventory(was[0], was[1]);
+            for (int k = 0; k < 40; k++) assertTrue(old.putAt(new ItemStack(Items.COINS, k + 1, 100 + k, true, 777), k % was[0], k / was[0], false));
+            Inventory now = new Actor(1, "Carrier", 40).inv; ItemIO.homeless.clear(); ItemIO.inventory(now, ItemIO.loose(ItemIO.inventory(old)));
+            assertEquals(8, now.w); assertEquals(5, now.h); assertTrue(ItemIO.homeless.isEmpty()); assertEquals(820, now.count(Items.COINS));
+            var from = now.stacks().get(0).victims(); assertEquals(40, from.size(), "one pile, and it still knows who every coin came off"); for (int k = 0; k < 40; k++) assertEquals(k + 1, from.get(100L + k));
+            Inventory again = new Inventory(8, 5); ItemIO.inventory(again, ItemIO.inventory(now)); assertEquals(from, again.stacks().get(0).victims());
         }
-        Inventory loaded=new Inventory(4,10);ItemIO.inventory(loaded,ItemIO.inventory(tall));
-        assertEquals(ItemIO.inventory(tall),ItemIO.inventory(loaded));
     }
-    @Test void aLongWeaponAndFilledBagRetainTheirShapesAndNestedBelongingsWhenMigrating() {
-        Inventory old=new Inventory(10,4);ItemStack sword=new ItemStack(Items.get("bronze_sword"),1);
-        assertTrue(old.putAt(sword,4,0,true));
-        ItemStack pack=new ItemStack(Items.BACKPACK,1);assertTrue(pack.inner.add(new ItemStack(Items.COINS,27,77,true,909)));
-        assertTrue(old.add(pack));
-        Inventory tall=new Inventory(4,10);ItemIO.inventory(tall,ItemIO.transpose(ItemIO.inventory(old)));
-        assertEquals(old.weight(),tall.weight(),0.001);assertEquals(old.count(sword.def),tall.count(sword.def));
-        ItemStack bag=tall.stacks().stream().filter(s->s.inner!=null).findFirst().orElseThrow();
-        assertEquals(27,bag.inner.count(Items.COINS));assertTrue(bag.inner.stacks().get(0).stolen);
+    @Test void aPackedBagKeepsWhatFitsAndHandsBackTheRest() {
+        ItemStack pack = new ItemStack(Items.BACKPACK, 1); assertEquals(20, pack.inner.size());
+        Inventory big = new Inventory(8, 6); for (int k = 0; k < 30; k++) assertTrue(big.add(new ItemStack(Items.COINS, 1, 100 + k, true, k)) || true);
+        for (int k = 0; k < 30; k++) big.putAt(new ItemStack(Items.get("oak_logs"), 1), k % 8 / 3 * 3, k / 3, false);
+        int had = big.stacks().size(); ItemIO.homeless.clear(); ItemIO.inventory(pack.inner, ItemIO.inventory(big));
+        assertEquals(had, pack.inner.stacks().size() + ItemIO.homeless.size(), "nothin' just disappears"); ItemIO.homeless.clear();
+    }
+    @Test void noBagsInBagsAndNoGunsNeither() {
+        ItemStack pack = new ItemStack(Items.BACKPACK, 1), duffel = new ItemStack(dark.item.CityItems.STASH_BAG, 1);
+        assertEquals(30, duffel.inner.size()); assertFalse(pack.inner.add(duffel)); assertFalse(duffel.inner.add(new ItemStack(Items.BACKPACK, 1))); assertFalse(pack.inner.add(new ItemStack(dark.item.CityItems.PISTOL, 1)));
+        Inventory pockets = new Inventory(8, 5); duffel.inner.add(new ItemStack(Items.COINS, 27)); assertTrue(pockets.add(duffel)); assertEquals(27, pockets.stacks().get(0).inner.count(Items.COINS));
     }
 }

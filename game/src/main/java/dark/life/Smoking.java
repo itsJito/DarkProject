@@ -19,9 +19,10 @@ public final class Smoking {
     public boolean rolled;
     private boolean noticed;
     private float nextScan;
-    static void roll(Actor a,ItemDef pack,boolean noticed) {
+    private int quality=50;
+    static void roll(Actor a,ItemDef pack,boolean noticed,int quality) {
         Smoking s=new Smoking(pack,0);
-        s.rolled=true; s.noticed=noticed; s.age=1.15f;
+        s.rolled=true; s.quality=quality; s.noticed=noticed; s.age=1.15f;
         a.smoking=s;
     }
     private float nextWisp,exhale;
@@ -79,7 +80,7 @@ public final class Smoking {
         s.exhale=Math.max(0,s.exhale-dt);
         s.lift=Math.clamp(s.lift+(s.pulling?4:-3)*dt,0,1);
         if(s.pulling) {
-            if(s.rolled && s.inhaled==0 && active>0) Intoxication.apply(a,dark.econ.Drug.WEED);
+            if(s.rolled && s.inhaled==0 && active>0) g.city.habits.use(a,dark.econ.Drug.WEED,s.quality);
             s.inhaled=Math.min(BURN,s.inhaled+active);
             while(s.paid+1<=s.inhaled+.00001f && a.alive) {
                 s.paid++;

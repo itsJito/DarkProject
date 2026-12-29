@@ -42,6 +42,10 @@ void main() {
         float across = 1.0 - smoothstep(0.0, 1.0, abs(vQ.x));
         float along = 1.0 - smoothstep(0.2, 1.0, abs(vQ.y));
         a = across * along * (0.65 + 0.35 * vSeed);
+    } else if (vKind>=5) {
+        a=(1.-smoothstep(.15,1.,r))*clamp((scene-vDepth)*35.,0.,1.);
+        soft=1.;
+        col*=vKind==5 ? vec3(1.35) : vec3(.81,.74,.63);
     } else {
         // the splash: a thin ring and a few beads thrown out of it
         float ring = 1.0 - smoothstep(0.0, 0.18, abs(r - 0.72));

@@ -50,6 +50,7 @@ public final class Consciousness {
         if (a == null || !a.alive) return State.DEAD;
         return out.containsKey(a.id) ? State.UNCONSCIOUS : State.CONSCIOUS;
     }
+    public boolean anyone() { return !out.isEmpty(); }
     public boolean unconscious(Actor a) { return a != null && a.alive && out.containsKey(a.id); }
     public boolean groggy(Actor a) { Double u = groggy.get(a.id); return u != null && g.time < u; }
     /** Seconds until someone knocked out comes round (0 if they are not out). */
@@ -86,7 +87,7 @@ public final class Consciousness {
         n.cs.iframes = n.cs.dodgeT = 0;
         n.fightTarget = 0; n.hunt = null; n.hasGoalPos = false;
         g.interact.cancel(n, "knocked out");
-        g.reactions.knockDown(n, dx, dz, 90f + 70f * severity, n.x - dx * 0.1f, n.y + n.height * 0.9f, n.z - dz * 0.1f);
+        g.reactions.knockDown(n, dx, dz, 45f + 35f * severity, n.x - dx * 0.1f, n.y + n.height * 0.75f, n.z - dz * 0.1f);
         if (g.fx != null) g.fx.text("Knocked out", n.x, n.y + n.height + 0.5f, n.z, 0xFFFFC040);
         g.state.commit("KnockedOut", by == null ? 0 : by.id, n.id, rpg.world.Places.jurisdiction(n.x, n.z), 0,
                 n.name + " knocked out" + (by == null ? "" : " by " + by.name) + String.format(" (%.0f s)", seconds));
@@ -135,6 +136,8 @@ public final class Consciousness {
             if (!(a instanceof Npc n) || !n.alive) { woke.add(e.getKey()); continue; }
             Out o = e.getValue();
             n.unconsciousUntil = o.until;   // the body is held down by the reactions while this is ahead
+            // Simon: out cold, and she got up and stood there like a bus stop. The body does that by itself unless it's told
+            if (n.ragdoll != 0 && g.time < o.until) g.game.commands().ragdollControl(n.ragdoll, astratto.bridge.AstrattoNative.CONTROL_STAY_DOWN, 1);
             if (g.time >= o.until) { woke.add(n.id); comeRound(n, o); }
         }
         for (long id : woke) out.remove(id);

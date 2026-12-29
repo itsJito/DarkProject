@@ -29,7 +29,9 @@ import rpg.ui.Dialog;
  * outcomes - holds only what they have learned.
  */
 public final class Adversaries {
-    public enum Family { RECOGNITION, ESCALATION, CONFRONTATION, AMBUSH, RECONCILIATION, RETURN }
+    public enum Family { RECOGNITION, ESCALATION, CONFRONTATION, AMBUSH, RECONCILIATION, RETURN, RECRUITMENT, BETRAYAL, RESCUE, LEADERSHIP, AFTERMATH;
+        /** Not everybody who comes looking for you is coming to complain. */
+        public boolean sour() { return ordinal() <= AMBUSH.ordinal() || this == RETURN || this == BETRAYAL; } }
     public enum State { REQUESTED, QUEUED, RESERVED, APPROACHING, ACTIVE, COMPLETED, INTERRUPTED, CANCELLED }
     public enum Standing { NONE, DISLIKED, RIVAL, ENEMY }
 
@@ -56,6 +58,10 @@ public final class Adversaries {
         /** What the player knows: that this is an adversary at all, scars seen, where and when last seen. */
         public boolean known; public int scarsSeen; public float seenX, seenZ; public double seenAt = -1; public String seenWhere = "";
         public boolean reconciled;
+        /** How big a deal he's become (0..100) and when something last happened to make him one. */
+        public float weight; public double weighedAt = -1;
+        /** You kept him alive and he hasn't paid that back. When he last walked with you. Running from you since, and when that last counted. */
+        public boolean owes; public double leftAt = -1, ranAt = -1e9; double ran = -1;
         Adversary(long npc, double since) { this.npc = npc; this.since = since; }
         public Grievance open() { for (int i = grievances.size() - 1; i >= 0; i--) if (!grievances.get(i).resolved) return grievances.get(i); return null; }
         public String title() { return titles.isEmpty() ? "" : titles.get(titles.size() - 1); }
@@ -66,6 +72,13 @@ public final class Adversaries {
         Request(long id, long npc, Family family, double made) { this.id = id; this.npc = npc; this.family = family; this.made = made; }
         public boolean pending() { return state == State.REQUESTED || state == State.QUEUED || state == State.RESERVED || state == State.APPROACHING || state == State.ACTIVE; }
     }
+    /** Something that happened, and somebody who'll come and see you about it. why picks the words, what and who go in them. */
+    public record Chance(long npc, Family family, double minutes, String why, String what, String who) {}
+    public final Map<Long, Chance> chances = new LinkedHashMap<>();
+    /** Theirs with each other. */
+    public final Feuds feuds;
+    /** Whoever somebody's keeping off you, and since when. */
+    private Npc foe; private double foeAt;
     /** A major encounter that happened: who, which family, when (variety and the cooldowns read these). */
     record Major(long npc, Family family, double minutes, double time) {}
 
@@ -84,7 +97,7 @@ public final class Adversaries {
     public long activated, completed, interrupted, cancelled, dropped, expired, evaluations;
     public final List<String> log = new ArrayList<>();
 
-    public Adversaries(Rpg g, City city) { this.g = g; this.city = city; }
+    public Adversaries(Rpg g, City city) { this.g = g; this.city = city; feuds = new Feuds(g, city); }
 
     // ------------------------------------------------------------------ standing
     public Standing standing(long npc) {
@@ -115,12 +128,25 @@ public final class Adversaries {
     /** Put down in a fight by the player: a defeat on record (cause, when), and a grievance. */
     public void defeated(Npc n, String cause) {
         Adversary r = adversaries.computeIfAbsent(n.id, k -> new Adversary(k, g.state.minutes));
-        r.defeats++; r.defeatedAt = g.state.minutes; r.recoveredAt = -1; r.defeatCause = cause;
+        weigh(r, BEATEN); r.defeats++; r.defeatedAt = g.state.minutes; r.recoveredAt = -1; r.defeatCause = cause;
         city.relations.nudge(n.id, city.me, -0.3f, "put down by you (" + cause + ")");
         if (r.defeats == 2) earn(r, "Twice Beaten");
         // a request still waiting for them is void: they are in no state to come
         for (Request q : queue) if (q.npc == n.id && q.pending()) end(q, State.CANCELLED, "defeated");
         dirty = true;
+    }
+    /** What each kind of history is worth. Getting away's worth a bit, getting beat more, and nothing weighs like being sold out. */
+    static final float GOT_AWAY = 10, SAVED = 30, SOLD_OUT = 40, BEATEN = 15, BEAT_YOU = 20, MADE_UP = 25, OPEN_FLOOR = 20, FADE = 2; static final double KEEPS = 7 * DAY;
+    private void weigh(Adversary r, float add) { r.weight = Math.min(100, significance(r) + add); r.weighedAt = g.state.minutes; }
+    /** Good for a week, then it goes a couple of points a day. An open grudge never drops under twenty. */
+    public float significance(Adversary r) {
+        float w = r.weight - (r.weighedAt < 0 ? 0 : (float) (Math.max(0, g.state.minutes - r.weighedAt - KEEPS) / DAY) * FADE);
+        return Math.clamp(w, r.open() != null ? OPEN_FLOOR : 0, 100);
+    }
+    /** He put you down. He's going to be telling that one for years. */
+    public void won(long npc) {
+        if (!(g.actor(npc) instanceof Npc n) || n.watch() || n.soldier || !adversaries.containsKey(npc) && !rpg.ai.AiSystem.crook(n)) return;
+        Adversary r = adversaries.computeIfAbsent(npc, k -> new Adversary(k, g.state.minutes)); weigh(r, BEAT_YOU); r.outcomes.add(stamp() + "\tPut you down"); dirty = true;
     }
     /** Back on their feet after a defeat (treated, or out of the hospital): the fight leaves a scar. */
     public void recovered(Npc n) {
@@ -131,6 +157,50 @@ public final class Adversaries {
         for (int m : marks) if ((n.look.scars & m) == 0) { n.look.scars |= m; break; }
         dirty = true;
     }
+    private Adversary file(long npc) { return adversaries.computeIfAbsent(npc, k -> new Adversary(k, g.state.minutes)); }
+    private void chance(long npc, Family f, String why, String what, String who) { if (npc == city.me || !(g.actor(npc) instanceof Npc n) || n.watch() || n.soldier) return; file(npc); chances.put(npc, new Chance(npc, f, g.state.minutes, why, what, who)); dirty = true; }
+    /** You got him off the pavement. He owes you one, and tomorrow he'll ask if you need anybody. */
+    public void saved(Npc n) { Adversary r = file(n.id); if (r.defeatedAt >= 0 && g.state.minutes - r.defeatedAt < DAY) return;   // you put him there. Patching up your own work doesn't make you a hero
+        weigh(r, SAVED); r.owes = true; for (Grievance x : r.grievances) x.resolved = true; r.outcomes.add(stamp() + "\tYou saved them"); city.klasp.social.of(n).introduced = true; chance(n.id, Family.RECRUITMENT, "saved", "", ""); }
+    /** He stopped walking with you. Over money, he'll say so to your face. */
+    public void walked(Npc n, String why) { if (why.equals("crime")) file(n.id).leftAt = g.state.minutes; else if (why.equals("unpaid")) { file(n.id).leftAt = g.state.minutes; chance(n.id, Family.BETRAYAL, "unpaid", "you owe me money", ""); } }
+    /** You hit your own guy. Classy. */
+    public void turned(Npc n) { weigh(file(n.id), SOLD_OUT); chance(n.id, Family.BETRAYAL, "hurt", "you hit me", ""); }
+    /** Somebody's been to the police about you. Only stings from a friend. */
+    public void told(rpg.actor.Actor by) {
+        if (!(by instanceof Npc n) || n.watch() || n.soldier || chances.get(n.id) instanceof Chance c && c.why.equals("told")) return; Adversary r = adversaries.get(n.id); boolean yours = r != null && r.leftAt >= 0 && g.state.minutes - r.leftAt < 3 * DAY; if (!yours && city.relations.of(n.id, city.me) < Crew.FRIEND) return;
+        r = file(n.id); weigh(r, SOLD_OUT); r.owes = false; r.outcomes.add(stamp() + "\tWent to the police about you"); chance(n.id, Family.BETRAYAL, "told", "I told them", "");
+    }
+    /** New chair, new behind in it. He only comes to see you if you're his problem. */
+    public void newBoss(dark.role.Roles.Org org, long was, long best) {
+        if (best == 0 || was == 0 || best == city.me || was == city.me) return; Adversary old = adversaries.get(was), him = adversaries.get(best); String who = g.nameOf(was); Grievance gv = him == null ? null : him.open();
+        String why = org.members.contains(city.me) ? "ours" : old != null && old.defeatedAt >= 0 && g.state.minutes - old.defeatedAt < DAY ? "yourwork" : gv != null ? "grudge" : null; if (why != null) chance(best, Family.LEADERSHIP, why, gv == null ? "" : about(gv.what), who);
+    }
+    /** Hoodie's crews swap a building. The ones who lost it know exactly who walked in. */
+    public void takeover(String place, dark.role.Roles.Role to, dark.role.Roles.Role from, List<Npc> won, List<Long> lost) {
+        int k = 0; for (long id : lost) if (k < 2 && k < won.size() && g.actor(id) instanceof Npc n && n.alive) { city.relations.nudge(id, won.get(k).id, -.2f, "took " + place); feuds.wrong(id, won.get(k).id, "turf", "you took " + place, 15); k++; }
+        var mine = city.roles.org(city.me); if (mine == null || mine.template != to && mine.template != from) return;
+        for (long id : lost) if (id != city.me && g.actor(id) instanceof Npc n && n.alive && !city.recovery.isDowned(n) && !g.law.inCustody(n)) { chance(id, Family.AFTERMATH, mine.template == to ? "ours" : "lost", "you took " + place, place); return; }
+    }
+    /** Ran from you and made it. That's a story he tells. Once an hour, tops. */
+    private void escapes() {
+        for (Adversary r : adversaries.values()) {
+            if (!(g.actor(r.npc) instanceof Npc n)) continue; if (!n.alive || city.recovery.isDowned(n) || g.law.inCustody(n)) { r.ran = -1; continue; }
+            boolean runs = n.goal == rpg.ai.Brain.Goal.FLEE || n.goal == rpg.ai.Brain.Goal.HIDE; if (runs && r.open() != null && n.cs.lastAttacker == city.me && g.time - n.cs.lastHurt < 30) r.ran = g.time;
+            if (r.ran < 0) continue; if (g.time - r.ran > 60) { r.ran = -1; continue; }
+            if (n.distTo(g.player) > 30 && g.state.minutes - r.ranAt > 60) { r.ran = -1; r.ranAt = g.state.minutes; weigh(r, GOT_AWAY); r.outcomes.add(stamp() + "\tGot away from you"); }
+        }
+    }
+    /** Somebody's on you, and somebody who owes you can see it. */
+    private void rescue() {
+        var p = g.player; if (!p.alive || g.notarget() || g.time - p.cs.lastHurt > 4 || current != null && current.family == Family.RESCUE || !(g.actor(p.cs.lastAttacker) instanceof Npc e) || !e.alive || e.watch() || e.soldier || g.law.inCustody(p)) return;
+        Major last = majors.isEmpty() ? null : majors.getLast(); if (last != null && g.time - last.time() < GLOBAL_COOLDOWN) return; int today = 0; for (Major m : majors) if (Math.floor(m.minutes() / DAY) == Math.floor(g.state.minutes / DAY)) today++; if (today >= PER_DAY) return;
+        Npc best = null; float near = 40; for (Adversary r : adversaries.values()) if (r.owes && g.actor(r.npc) instanceof Npc n && n != e && n.loaded && n.alive && n.distTo(p) < near && !city.recovery.isDowned(n) && !g.law.inCustody(n) && n.companionOf == 0 && n.duty == null && n.fightTarget == 0 && n.ragdoll == 0 && n.hp > n.maxHp() * .5f && (n.distTo(p) < 12 || g.ai.canSee(n, p))) { best = n; near = n.distTo(p); }
+        if (best == null) return; if (current != null) finish(current, State.INTERRUPTED, "danger"); Adversary r = adversaries.get(best.id); r.owes = false; weigh(r, SAVED); r.encounters++;
+        Request q = new Request(nextId++, best.id, Family.RESCUE, g.state.minutes); q.state = State.ACTIVE; queue.add(q); current = q; activated++; foe = e; foeAt = g.time; majors.add(new Major(best.id, Family.RESCUE, g.state.minutes, g.time)); if (majors.size() > 64) majors.removeFirst();
+        String l = say(Family.RESCUE, best, "saved", "", ""); if (l == null) l = "Get off them!"; best.fearOf = 0; g.ai.say(best, l); looks(Family.RESCUE, best); g.ai.provoked(best, e); r.outcomes.add(stamp() + "\tCame to help you"); g.state.commit("AdversaryEncounter", best.id, city.me, dark.world.DevCity.CITY, q.id, "rescue (active)"); log(q, "met: " + l);
+    }
+    private String say(Family f, Npc n, String why, String what, String who) { return city.banter.line("rival." + f.name().toLowerCase(java.util.Locale.ROOT), n, city.banter.facts(n, g.player).with("why", why).with("what", cap(what)).with("who", who).with("place", who), true); }
     private void earn(Adversary r, String title) { if (!r.titles.contains(title)) r.titles.add(title); }
 
     // ------------------------------------------------------------------ the director
@@ -138,7 +208,7 @@ public final class Adversaries {
         long hour = (long) Math.floor(g.state.minutes / 60);
         if (hour != lastHour || dirty) { lastHour = hour; dirty = false; evaluate(); }
         if (current != null) step();
-        if ((g.state.tick & 31) == 0) sightings();
+        if ((g.state.tick & 31) == 0) { sightings(); escapes(); } if ((g.state.tick & 15) == 0) rescue(); feuds.update();
     }
 
     /** One evaluation: housekeeping, then new requests, then (if the caps allow) the best eligible activation. */
@@ -155,8 +225,8 @@ public final class Adversaries {
         queue.removeIf(q -> !q.pending());
         // new requests from standing grudges
         for (Adversary r : new ArrayList<>(adversaries.values())) {
-            if (pendingFor(r.npc)) continue;
-            Family f = family(r);
+            Family f = family(r); Request had = null; for (Request q : queue) if (q.npc == r.npc && q.pending()) had = q;
+            if (had != null) { if (had == current || f == null || had.family == f || !chances.containsKey(r.npc)) continue; end(had, State.CANCELLED, "something bigger came up"); }
             if (f != null) request(r.npc, f);
         }
         if (current == null) activate();
@@ -166,6 +236,10 @@ public final class Adversaries {
     Family family(Adversary r) {
         if (!(g.actor(r.npc) instanceof Npc n) || !n.alive) return null;
         Standing s = standing(r.npc);
+        if (chances.get(r.npc) instanceof Chance h) {
+            double age = g.state.minutes - h.minutes; if (age > (h.family == Family.RECRUITMENT ? 7 : 3) * DAY) chances.remove(r.npc);
+            else if (h.family != Family.RECRUITMENT || age >= DAY / 2) return h.family;   // he sleeps on it first
+        }
         if (returnDue(r)) return Family.RETURN;
         if (r.known && !r.reconciled && s.ordinal() < Standing.RIVAL.ordinal() && r.encounters > 0 && r.grievances.stream().allMatch(gv -> gv.resolved)) return Family.RECONCILIATION;
         if (s.ordinal() < Standing.RIVAL.ordinal()) return null;
@@ -244,6 +318,7 @@ public final class Adversaries {
             if (q.family == Family.RETURN && m.family() == Family.RETURN && Math.floor(m.minutes() / DAY) == Math.floor(now / DAY)) return "a return today already";
         }
         if (opportunity(n) <= 0) return "too far";
+        if (q.family == Family.RECRUITMENT && city.crew.no(n) != null) return "can't join you now";
         return null;
     }
     float opportunity(Npc n) { float d = n.distTo(g.player); return d <= NEAR ? 1 : d <= FAR ? 0.5f : 0; }
@@ -251,9 +326,9 @@ public final class Adversaries {
     float score(Request q) {
         Adversary r = adversaries.get(q.npc);
         if (r == null || !(g.actor(q.npc) instanceof Npc n)) return 0;
-        float sig = Math.min(1, -city.relations.of(q.npc, city.me) * 0.8f + r.defeats * 0.25f + r.grievances.size() * 0.06f);
+        float sig = significance(r) / 100;
         float rel = r.open() != null ? 1 : r.grievances.stream().anyMatch(gv -> g.state.minutes - gv.minutes < 7 * DAY) ? 0.5f : 0;
-        if (q.family == Family.RETURN || q.family == Family.RECONCILIATION) rel = Math.max(rel, 1);
+        if (q.family == Family.RETURN || q.family.ordinal() >= Family.RECONCILIATION.ordinal()) rel = Math.max(rel, 1);
         float opp = opportunity(n);
         int last = 0; boolean actor = false, fam = false;
         for (int i = majors.size() - 1; i >= 0 && last < 3; i--, last++) { actor |= majors.get(i).npc() == q.npc; fam |= majors.get(i).family() == q.family; }
@@ -298,6 +373,7 @@ public final class Adversaries {
         Request q = current;
         Npc n = g.actor(q.npc) instanceof Npc x ? x : null;
         if (n == null || !n.alive || city.recovery.isDowned(n) || g.law.inCustody(n)) { finish(q, State.CANCELLED, "they can't come now"); return; }
+        if (q.family == Family.RESCUE) { if (foe == null || !foe.alive || g.time - foeAt > 45 || g.time - foeAt > 3 && n.fightTarget == 0) { foe = null; finish(q, State.COMPLETED, "got them off you"); } return; }
         if (q.state == State.APPROACHING) {
             if (n.duty == null || n.duty.kind != Duty.Kind.ADVERSARY) { finish(q, State.INTERRUPTED, "something else came up"); return; }
             if (n.fightTarget != 0 || n.fearOf != 0 || g.time - n.cs.lastHurt < 5) { finish(q, State.INTERRUPTED, "danger"); return; }
@@ -326,35 +402,67 @@ public final class Adversaries {
         r.encounters++;
         majors.add(new Major(q.npc, q.family, g.state.minutes, g.time));
         if (majors.size() > 64) majors.remove(0);
-        if (!r.known) { r.known = true; city.notices.post("New enemy: " + n.name); }
+        if (!r.known && q.family.sour()) { r.known = true; city.notices.post("New enemy: " + n.name); }
         r.scarsSeen = n.look.scars;
         // they know the face; the name only if they ever had it
         String known = city.reportName(n, city.me);
         String name = known == null ? "pal" : known;
-        String line = switch (q.family) {
+        Chance ch = chances.get(q.npc); if (ch != null && ch.family == q.family) chances.remove(q.npc); else ch = null;
+        String line = ch != null ? say(q.family, n, ch.why, ch.what, ch.who) : say(q.family, n, tag(what), about(what), ""); if (line == null) line = switch (q.family) {
             case RECOGNITION -> "You. I know you - " + about(what) + ". I haven't forgotten.";
             case ESCALATION -> "Look who it is. Still walking around like " + about(what) + " never happened?";
             case CONFRONTATION -> "We need to settle this, " + name + ". " + cap(about(what)) + ". I'm done letting it go.";
             case AMBUSH -> "Remember me? " + cap(about(what)) + ". Now it's my turn.";
             case RECONCILIATION -> "Hey. About before - I've thought about it. Water under the bridge?";
             case RETURN -> (n.look.scars != 0 ? "See this? " : "") + "Thought you'd seen the last of me, " + name + "? You put me down. I got back up.";
+            default -> "We need to talk.";
         };
         if (q.family == Family.RETURN) { r.returns++; r.lastReturn = g.state.minutes; r.grievancesAtReturn = r.grievances.size(); earn(r, r.returns == 1 ? "The One Who Came Back" : "Unbreakable"); }
-        g.ai.say(n, line);
+        g.ai.say(n, line); looks(q.family, n);
         g.state.commit("AdversaryEncounter", q.npc, city.me, dark.world.DevCity.CITY, q.id, q.family.name().toLowerCase() + " (active)");
         log(q, "met: " + line);
         if (q.family == Family.AMBUSH) {
             // force needs its own motive: an Enemy with a temper, unarmed or not, squares up; anyone else only talks
             if (standing(q.npc) == Standing.ENEMY && temper(n)) { release(n); g.ai.provoked(n, g.player); r.outcomes.add(stamp() + "\tCame at you: " + what); finish(q, State.COMPLETED, "ambush attempt"); return; }
         }
-        open = conversation(q, r, n, gv);
+        open = q.family.ordinal() >= Family.RECRUITMENT.ordinal() ? word(q, r, n, ch) : conversation(q, r, n, gv);
         if (g.ui != null) g.ui.dialog(open);
+    }
+    /** The first three seconds with the sound off. Hoodie: no two of these the same, or you can't tell a guy who wants a job from a guy who wants your teeth. */
+    private void looks(Family f, Npc n) {
+        var m = switch (f) { case RECOGNITION -> rpg.render.Faces.Mood.SURPRISED; case ESCALATION, LEADERSHIP -> rpg.render.Faces.Mood.SMUG; case CONFRONTATION, AMBUSH -> rpg.render.Faces.Mood.FURIOUS; case RECONCILIATION -> rpg.render.Faces.Mood.EMBARRASSED; case RECRUITMENT -> rpg.render.Faces.Mood.HAPPY; case BETRAYAL, AFTERMATH -> rpg.render.Faces.Mood.SAD; default -> rpg.render.Faces.Mood.DETERMINED; };
+        var how = switch (f) { case RECOGNITION -> Npc.Reply.POINT; case ESCALATION -> Npc.Reply.WAVEOFF; case CONFRONTATION -> Npc.Reply.ARGUE; case RECONCILIATION -> Npc.Reply.SHRUG; case RETURN -> Npc.Reply.CLAP; case RECRUITMENT -> Npc.Reply.WAVE; case BETRAYAL -> Npc.Reply.BACKOFF; case LEADERSHIP -> Npc.Reply.NOD; case AFTERMATH -> Npc.Reply.SHAKE; default -> null; };
+        rpg.render.Faces.react(g, n, m, 6); if (how != null) { n.reply = how; n.replyAt = g.time + .15; }   // the ambush and the rescue don't wave, they run
+    }
+    /** What you say to the ones who didn't come to complain, or came to complain about something bigger. */
+    private Dialog word(Request q, Adversary r, Npc n, Chance ch) {
+        Dialog d = new Dialog(n.name + (r.title().isEmpty() ? "" : " - \"" + r.title() + "\""), ""); d.npc = n.id; d.standoff = true; String why = ch == null ? "" : ch.why;
+        switch (q.family) {
+            case RECRUITMENT -> {
+                long price = city.crew.price(n); d.closeChoice(price > 0 ? "Hire, $" + price : "Come along", () -> { release(n); String no = city.crew.no(n); if (no == null && city.crew.join(n)) { weigh(r, MADE_UP); earn(r, "Right Hand"); r.outcomes.add(stamp() + "\tJoined you"); g.ai.say(n, g.ai.fresh(n, "Okay. Lead the way.", "Good. I hated my evening plans.")); } else g.ai.say(n, no == null ? "You can't pay me? Then it's a nice idea." : no); done(); });
+                d.closeChoice("Not now", () -> { r.outcomes.add(stamp() + "\tYou turned them down"); g.ai.say(n, g.ai.fresh(n, "Fair enough. You know where I am.", "No problem. I'll go back to my soup.")); done(); });
+            }
+            case BETRAYAL -> {
+                if (city.crew.owed(n) > 0) d.closeChoice("Pay $" + city.crew.owed(n), () -> { if (city.crew.settle(n)) { city.relations.nudge(n.id, city.me, .1f, "paid what you owed"); r.outcomes.add(stamp() + "\tYou paid up"); g.ai.say(n, "Huh. Okay. We're square."); } else g.ai.say(n, "With what? Moths?"); done(); });
+                else d.closeChoice(why.equals("told") ? "Forgive" : "Apologise", () -> { city.relations.nudge(n.id, city.me, .05f, why.equals("told") ? "you let it go" : "accepted an apology"); for (Grievance x : r.grievances) x.resolved = true; r.outcomes.add(stamp() + (why.equals("told") ? "\tYou let it go" : "\tYou apologised")); g.ai.say(n, g.ai.fresh(n, "...I didn't expect that.", "...Fine. Don't make it weird.")); done(); });
+                d.closeChoice("We're done", () -> { city.relations.nudge(n.id, city.me, -.1f, "cut them off"); r.outcomes.add(stamp() + "\tYou cut them off"); g.ai.say(n, "Yeah. We are."); done(); });
+            }
+            case LEADERSHIP -> {
+                d.closeChoice("Respect", () -> { city.relations.nudge(n.id, city.me, .06f, "showed respect"); r.outcomes.add(stamp() + "\tYou paid your respects"); g.ai.say(n, g.ai.fresh(n, "Good. See? Easy.", "I like you. Today.")); done(); });
+                d.closeChoice("We'll see", () -> { city.relations.nudge(n.id, city.me, -.06f, "no respect for the new boss"); r.outcomes.add(stamp() + "\tYou weren't impressed"); g.ai.say(n, "Yes. We will."); done(); });
+            }
+            default -> {
+                boolean lost = why.equals("lost"); d.closeChoice(lost ? "We'll get it back" : "Walk away", () -> { if (lost) city.relations.nudge(n.id, city.me, .05f, "stood by them"); r.outcomes.add(stamp() + (lost ? "\tYou promised to get it back" : "\tYou walked away")); g.ai.say(n, lost ? "Good. Bring chairs." : "That's what I thought."); done(); });
+                d.closeChoice(lost ? "Not my problem" : "Come take it", () -> { city.relations.nudge(n.id, city.me, lost ? -.08f : -.12f, lost ? "didn't care" : "rubbed it in"); r.outcomes.add(stamp() + (lost ? "\tYou didn't care" : "\tYou rubbed it in")); g.ai.say(n, lost ? "I'll remember that." : "Oh, we will."); done(); });
+            }
+        }
+        return d;
     }
     private Dialog conversation(Request q, Adversary r, Npc n, Grievance gv) {
         Dialog d = new Dialog(n.name + (r.title().isEmpty() ? "" : " - \"" + r.title() + "\""), "");
         d.npc = n.id; d.standoff = true;
         if (q.family == Family.RECONCILIATION) {
-            d.closeChoice("Make peace", () -> { city.relations.nudge(n.id, city.me, 0.08f, "made it up"); r.reconciled = true; earn(r, "Former Rival"); r.outcomes.add(stamp() + "\tMade peace"); g.ai.say(n, "Good. Good."); done(); });
+            d.closeChoice("Make peace", () -> { city.relations.nudge(n.id, city.me, 0.08f, "made it up"); r.reconciled = true; weigh(r, MADE_UP); chance(n.id, Family.RECRUITMENT, "peace", "", ""); earn(r, "Former Rival"); r.outcomes.add(stamp() + "\tMade peace"); g.ai.say(n, "Good. Good."); done(); });
             d.closeChoice("Stay enemies", () -> { city.relations.nudge(n.id, city.me, -0.05f, "turned down a truce"); r.outcomes.add(stamp() + "\tRefused a truce"); g.ai.say(n, "Suit yourself."); done(); });
             return d;
         }
@@ -377,6 +485,10 @@ public final class Adversaries {
         return d;
     }
     private void done() { open = null; }
+    /** Which pile of lines that goes in. */
+    public static String tag(String what) {
+        String w = what.toLowerCase(java.util.Locale.ROOT); return w.startsWith("put down by") || w.contains("fistfight") || w.contains("assault") || w.contains("hurt") ? "beat" : w.contains("gunpoint") ? "gun" : w.contains("theft") || w.contains("rob") || w.contains("mug") ? "robbed" : w.contains("provoked") || w.contains("antagoniz") || w.contains("a row") ? "lip" : "other";
+    }
     public static String about(String what) {
         String w = what.toLowerCase();
         if (w.startsWith("put down by you")) return "you put me in the ground and walked off";
@@ -439,12 +551,12 @@ public final class Adversaries {
             d.put("grievances", gs);
             d.put("titles", new ArrayList<>(r.titles)); d.put("outcomes", new ArrayList<>(r.outcomes));
             d.put("nums", List.of(r.defeats, r.returns, r.encounters, r.defeatedAt, r.recoveredAt, r.lastReturn, r.grievancesAtReturn));
-            d.put("cause", r.defeatCause);
+            d.put("cause", r.defeatCause); d.put("weight", List.of(r.weight, r.weighedAt)); d.put("owes", r.owes); d.put("left", List.of(r.leftAt, r.ranAt));
             d.put("known", r.known); d.put("reconciled", r.reconciled); d.put("scarsSeen", r.scarsSeen);
             d.put("seen", List.of(r.seenX, r.seenZ, r.seenAt)); d.put("seenWhere", r.seenWhere);
             rs.add(d);
         }
-        m.put("adversaries", rs);
+        m.put("adversaries", rs); m.put("feuds", feuds.save()); List<Object> cs = new ArrayList<>(); for (Chance h : chances.values()) cs.add(List.of(h.npc, h.family.name(), h.minutes, h.why, h.what, h.who)); m.put("chances", cs);
         List<Object> qs = new ArrayList<>();
         for (Request q : queue) if (q.pending() && q != current) qs.add(List.of(q.id, q.npc, q.family.name(), q.made));
         m.put("queue", qs);
@@ -457,7 +569,8 @@ public final class Adversaries {
     }
     @SuppressWarnings("unchecked")
     public void load(Map<String, Object> m) {
-        adversaries.clear(); queue.clear(); majors.clear(); current = null; open = null;
+        adversaries.clear(); queue.clear(); majors.clear(); chances.clear(); current = null; open = null; foe = null; feuds.load(m.get("feuds"));
+        for (Object o : (List<Object>) m.getOrDefault("chances", List.of())) { List<Object> l = (List<Object>) o; long id = ((Number) l.get(0)).longValue(); chances.put(id, new Chance(id, Family.valueOf(String.valueOf(l.get(1))), ((Number) l.get(2)).doubleValue(), String.valueOf(l.get(3)), String.valueOf(l.get(4)), String.valueOf(l.get(5)))); }
         for (Object o : (List<Object>) m.getOrDefault("adversaries", m.getOrDefault("rivals", List.of()))) {
             Map<String, Object> d = (Map<String, Object>) o;
             Adversary r = new Adversary(Data.lng(d, "npc", 0), Data.num(d, "since", 0));
@@ -473,6 +586,7 @@ public final class Adversaries {
             r.defeats = ((Number) nums.get(0)).intValue(); r.returns = ((Number) nums.get(1)).intValue(); r.encounters = ((Number) nums.get(2)).intValue();
             r.defeatedAt = ((Number) nums.get(3)).doubleValue(); r.recoveredAt = ((Number) nums.get(4)).doubleValue(); r.lastReturn = ((Number) nums.get(5)).doubleValue(); r.grievancesAtReturn = ((Number) nums.get(6)).intValue();
             r.defeatCause = Data.str(d, "cause", "");
+            List<Object> we = (List<Object>) d.getOrDefault("weight", List.of(0, -1)); r.weight = ((Number) we.get(0)).floatValue(); r.weighedAt = ((Number) we.get(1)).doubleValue(); r.owes = Data.bool(d, "owes", false); List<Object> le = (List<Object>) d.getOrDefault("left", List.of(-1, -1e9)); r.leftAt = ((Number) le.get(0)).doubleValue(); r.ranAt = ((Number) le.get(1)).doubleValue();
             r.known = Data.bool(d, "known", false); r.reconciled = Data.bool(d, "reconciled", false); r.scarsSeen = (int) Data.lng(d, "scarsSeen", 0);
             List<Object> seen = (List<Object>) d.getOrDefault("seen", List.of(0, 0, -1));
             r.seenX = ((Number) seen.get(0)).floatValue(); r.seenZ = ((Number) seen.get(1)).floatValue(); r.seenAt = ((Number) seen.get(2)).doubleValue();

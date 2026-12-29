@@ -231,6 +231,7 @@ public final class Klasp {
                 float d = n.distTo(p);
                 float s = score(n, d, n == locked ? RETAIN : SOCIAL, 0, n == locked);
                 if (s < 0 || !visible(n)) continue;
+                if (n.companionOf == g.player.id && n != locked && alignment(n.x, n.chestY(), n.z) < .95f) continue;   // David: he's always around, so you gotta mean him
                 if (s > bestScore || s == bestScore && best != null && n.id < best.id) { best = n; bestScore = s; }
             }
             if (locked == null) { if (best != null) { locked = best; lockedAt = g.time; lockSeenAt = g.time; revision++; if (g.sfx != null) g.sfx.ui("text_popup", 0.35f); } }
@@ -330,6 +331,7 @@ public final class Klasp {
         Npc talking = social.talkingTo();
         if (talking != null) socialActions.addAll(social.actions(talking));
         else if (locked != null) socialActions.addAll(social.actions(locked));
+        else if (targeting && city.crew.first() != null && city.crew.spot() != null) socialActions.add(new Action(Slot.SPECIAL, "send", "Send", true, null));   // David: nobody in the way, so it's the floor you mean
         if (aimedAt != null) armedActions.addAll(social.armed(aimedAt));
         eventActions.clear();
         confronted = city.events.presenting();
@@ -373,6 +375,10 @@ public final class Klasp {
         if (targeting != socialAim() || wasArmed != armedAim()) { refused++; return false; }
         Action a = bound(slot);
         Interactable t = targetOf(slot);
+        if (a != null && a.id.equals("send") && t == null) {
+            var who = city.crew.first(); float[] at = city.crew.spot(); if (who == null || at == null) { refused++; return false; }
+            executed++; city.crew.order(who, rpg.ai.Companions.Order.MOVE, at[0], at[1]); afterAction(); return true;
+        }
         if (a == null || t == null) return false;
         if (t instanceof Npc n && (t == locked || t == aimedAt || t == confronted || t == social.talkingTo()) && !valid(n, t == aimedAt ? 14 : RETAIN)) {
             refused++; nextScan = 0; return false;
@@ -381,7 +387,7 @@ public final class Klasp {
         Action current = bound(slot);
         if (current == null || targetOf(slot) != t || !current.id.equals(a.id)) { refused++; return false; }
         a = current;
-        if (!a.enabled) { refused++; if (a.reason != null) city.notices.refuse(a.reason); return true; }
+        if (!a.enabled) { refused++; if (t instanceof rpg.objects.Door d && d.locked && a.id.equals("open")) d.rattle(g, g.player); if (a.reason != null) city.notices.refuse(a.reason); return true; }
         // revalidate at execution: still there, in reach, in sight (grace never authorises an obstructed action)
         if (!t.exists() || t instanceof Npc n && !n.alive) { refused++; city.notices.refuse("Gone"); return true; }
         if (!visible(t)) { refused++; city.notices.refuse("Out of reach"); return true; }

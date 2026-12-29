@@ -170,7 +170,8 @@ public final class Faces {
     private static float luma(int c) { return ((c >> 16 & 255) * .3f + (c >> 8 & 255) * .59f + (c & 255) * .11f) / 255; }
 
     /** The face laid over the painted one. mouth: false behind a mask; eyes: false behind glasses. */
-    public static void draw(float[] f, int skin, int hair, boolean female, boolean mouth, boolean eyes, double clock, Bits to) {
+    public static void draw(float[] f, int skin, int hair, boolean female, FaceShape shape, boolean mouth, boolean eyes, double clock, Bits on) {
+        Bits to = shape.fit(on);
         // dark on dark reads as no face at all: brows and creases go darker than the skin, whatever the skin
         float tone = luma(skin);
         boolean deep = tone < .36f;
@@ -178,25 +179,29 @@ public final class Faces {
         if (luma(brow) > tone * .55f && luma(brow) < tone * 1.5f) brow = dim(brow, .55f * tone / Math.max(.02f, luma(brow)));
         for (int k = 0; k < 2; k++) {
             int side = k == 0 ? -1 : 1;
-            float cx = side * .25f;
-            to.bit(cx, .1325f, -.510f, .3f, .155f, .018f, 0, skin);
-            to.bit(cx, .125f + f[BROW_L + k] * .95f, -.5215f, .25f, female ? .026f : .04f, .013f, side * f[TIP_L + k], brow);
+            float cx = side * (.25f + shape.eyeShift());
+            float up = -shape.browUp() / 16f, drop = shape.eyeDrop();
+            to.bit(cx, .1275f + up / 2, -.5f, .29f, .142f + Math.abs(up), .009f, 0, skin);   // wipes the painted brow, wherever that one's got it
+            to.bit(cx, .125f + up * .8f + f[BROW_L + k] * .95f, -.5215f, .25f, (female ? .026f : .04f) * shape.browTall(), .013f, side * (f[TIP_L + k] + .1f * shape.browTip()), brow);
             if (!eyes) continue;
+            cx = side * (.21875f + shape.eyeShift());   // Hoodie: the eyes are painted here. The lids sat beside them for a year, hence the slivers
             if (f[WIDE] > .03f) { 
                 // the lid pulled right back: white all the way up to it, and its edge along the top
-                float up = .062f + .026f * f[WIDE];
-                to.bit(cx, (up + .004f) / 2, -.5165f, .21f, up - .004f, .012f, 0, 0xEDEAE2);
-                to.bit(cx, up, -.518f, .235f, .013f, .012f, 0, 0x1C1616);
-                to.bit(cx, -.1f - .012f * f[WIDE], -.5165f, .2f, .026f * f[WIDE], .012f, 0, 0xEDEAE2);
+                float open = .03f + .03f * f[WIDE], foot = shape.eyes() == 1 ? -.0625f : .004f;
+                to.bit(cx, .03f, -.5155f, .26f, .07f, .01f, 0, skin);   // her lashes, his lid: up with it
+                to.bit(cx, (open + foot) / 2, -.5165f, .1875f, open - foot, .012f, 0, 0xF2EEE6);
+                if (shape.eyes() == 1) to.bit(cx, -.05f, -.5185f, .0625f, .075f, .012f, 0, 0x1B1B22);   // or the sleepy ones went blind when they got scared
+                to.bit(cx, open, -.518f, .2f, female ? .024f : .013f, .012f, 0, 0x1C1616);
+                to.bit(cx, -.1f - drop - .012f * f[WIDE], -.5165f, .1875f, .026f * f[WIDE], .012f, 0, 0xF2EEE6);
              }
             if (f[LID_L + k] > .03f) {
-                float h = .165f * f[LID_L + k] + .008f;
-                to.bit(cx, .07f - h / 2, -.5175f, .262f, h, .012f, 0, lid);
-                to.bit(cx, .07f - h, -.5195f, .262f, .011f, .012f, 0, crease);
+                float h = (.165f + drop) * f[LID_L + k] + .008f;
+                to.bit(cx, .07f - h / 2, -.5175f, .215f, h, .012f, 0, lid);
+                to.bit(cx, .07f - h, -.5195f, .215f, .011f, .012f, 0, crease);
             }
             // Adam: from under the eye, not from halfway up it. The bottom row used to look out below, so whoever squinted had three eyes
-            if (f[LOW_L + k] > .03f) { float h = .06f * f[LOW_L + k] + .021f; to.bit(cx, -.129f + h / 2, -.5175f, .262f, h, .012f, 0, lid); }
-            if (f[BAGS] > .03f) to.bit(cx, -.135f, -.5145f, .2f, .024f * f[BAGS], .012f, 0, mix(skin, 0x4A3550, .38f));
+            if (f[LOW_L + k] > .03f) { float h = .06f * f[LOW_L + k] + .021f + drop * .5f; to.bit(cx, -.129f - drop + h / 2, -.5175f, .215f, h, .012f, 0, dim(skin, .96f)); }
+            if (f[BAGS] > .03f) to.bit(cx, -.135f - drop, -.5145f, .2f, .024f * f[BAGS], .012f, 0, mix(skin, 0x4A3550, .38f));
             if (f[TEARS] > .03f) {
                 to.bit(cx + side * .03f, -.105f - .085f * f[TEARS], -.5175f, .03f, .17f * f[TEARS], .014f, 0, 0xA9D3EA);
                 float run = (float) ((clock * .8 + k * .43) % 1);
@@ -206,14 +211,19 @@ public final class Faces {
         if (!mouth) return;
         for (int k = 0; k < 2; k++) {
             int side = k == 0 ? -1 : 1;
-            if (f[BLUSH] > .03f) to.bit(side * .33f, -.175f, -.5135f, .2f, .075f, .012f, 0, mix(skin, 0xD0403C, .5f * f[BLUSH]));
+            if (f[BLUSH] > .03f) to.bit(side * .33f, -.175f, -.5135f, .2f, .075f, .012f, 0, mix(skin, 0xD0403C, .28f * f[BLUSH]));
             if (f[NOSE] > .03f) to.bit(side * .045f, .045f, -.5205f, .02f, .075f * f[NOSE], .012f, side * -.25f, crease);
             if (f[CHEEK] > .03f) to.bit(side * .235f, -.262f, -.5145f, .024f, .12f * f[CHEEK], .012f, side * .42f, crease);
         }
-        float half = f[HALF], open = Math.max(0, f[OPEN]), at = f[SHIFT], top = -.331f, tall = .02f + open;
-        to.bit(0, -.3375f, -.5115f, .36f, .155f, .017f, 0, skin);
+        float half = f[HALF] * shape.mouth() / 2f * (shape.mouth() > 2 ? .84f : 1), open = Math.max(0, f[OPEN]), at = f[SHIFT], top = -.331f, tall = .02f + open;
+        to.bit(0, -.375f, -.5f, shape.mouth() > 2 ? .4f : .28f, .14f, .009f, 0, skin);
         // the lower lip catches the light, so the mouth has an edge
-        to.bit(at, top - tall - .009f, -.5215f, half * 1.75f, .026f, .014f, 0, mix(skin, 0xC4706A, deep ? .42f : .24f));
+        to.bit(at, top - tall - .009f, -.5215f, half * 1.75f, .026f + .014f * shape.full(), .014f, 0, mix(skin, 0xC4706A, (deep ? .42f : .24f) + .1f * shape.full()));
+        if (female) {   // lips. Hers used to be a slot
+            int rouge = mix(skin, 0xB03A4C, deep ? .5f : .55f); float fat = .026f + .011f * shape.full();
+            to.bit(at, top - tall - fat / 2, -.5225f, half * 1.7f, fat, .014f, 0, rouge);
+            to.bit(at, top + .009f, -.5225f, half * (shape.full() > 1 ? 1.2f : 1.5f), .02f, .014f, 0, dim(rouge, .9f));
+        }
         to.bit(at, top - tall / 2, -.5235f, half * 2, tall, .016f, 0, lip);
         // the corners go up or down in two steps, so a smile's a curve
         for (int k = 0; k < 2; k++) {

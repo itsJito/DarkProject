@@ -493,7 +493,7 @@ public final class Wardrobe {
     }
     /** A hairstyle or a dye: paid, a unit of salon supply used, then the look changed (preview never charges). */
     public String salon(String kind, int id, long price, String name) {
-        if (!clothingStaffed()) return "The stylist isn't in.";
+        if (!stylistIn()) return "The stylist isn't in.";
         if (salonSupply <= 0) return "The salon has run out of supplies.";
         var look = g.player.look;
         if (kind.equals("hair") && look.hair == id) return "That's already your style.";
@@ -507,7 +507,7 @@ public final class Wardrobe {
         return null;
     }
     public String tattoo(String id, long price, String name) {
-        if (!clothingStaffed()) return "The tattoo artist isn't in.";
+        if (!stylistIn()) return "The tattoo artist isn't in.";
         int bit = 1 << java.util.Arrays.asList(TATTOO_IDS).indexOf(id);
         if (bit <= 0) return "No such design.";
         if ((g.player.look.tattoos & bit) != 0) return "You already have that one.";
@@ -519,10 +519,12 @@ public final class Wardrobe {
         g.state.commit("Tattooed", city.me, 0, dark.world.DevCity.CITY, 0, name + " $" + price);
         return null;
     }
-    public boolean clothingStaffed() {
-        long stylist = dark.ai.Residents.IDS.getOrDefault("stylist", 0L);
-        return g.actor(stylist) instanceof rpg.ai.Npc n && n.alive && n.routine != null && n.routine.onShift(g.state.hourOfDay())
-                && dark.world.DevCity.place("clothing").inside(n.x, n.z) && !g.law.inCustody(n) || city.tasks.playerServing("clothing");
+    public boolean clothingStaffed() { return stylistIn() || serving("lena") || serving("omar"); }
+    /** Scissors and needles are Jade's. Lena sells sweaters. */
+    public boolean stylistIn() { return serving("stylist") || city.tasks.playerServing("clothing"); }
+    public boolean serving(String key) {
+        return g.actor(dark.ai.Residents.IDS.getOrDefault(key, 0L)) instanceof rpg.ai.Npc n && n.alive && n.routine != null && n.routine.onShift(g.state.hourOfDay())
+                && dark.world.DevCity.place("clothing").inside(n.x, n.z) && !g.law.inCustody(n);
     }
 
     /** A garment taken (confiscated, lost): removed from the collection for good; outfits naming it become incomplete. */

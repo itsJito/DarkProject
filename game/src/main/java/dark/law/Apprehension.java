@@ -751,6 +751,8 @@ public final class Apprehension {
         contact(c, s, o);
         return c;
     }
+    /** There's a price on him and this one knows the face. A fight's only a fight once he makes it one, the case sees to that. */
+    public void priced(Npc s, Npc o) { if (!cases.containsKey(s.id) && !g.law.inCustody(s) && !s.watch() && !s.soldier && !city.raids.on(o) && free(o)) warrant(s, o); }
     /** Hands up before anybody had to ask, or halfway through and sick of it. */
     public void yield(Npc s, Npc o, String how) {
         Case c = cases.get(s.id);
@@ -775,6 +777,8 @@ public final class Apprehension {
         g.state.commit("ResidentPursuit", o.id, s.id, DevCity.CITY, 0, "taken on sight");
         return c;
     }
+    /** For the checks: a case on somebody without the chase first. */
+    public Case forCheck(Npc s, Npc o) { return adopt(s, o); }
     /** Fight arrests (checks). */
     public int takedowns;
 

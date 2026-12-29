@@ -1,0 +1,2 @@
+build,phase,pass,camera,E,N,eye_H,yaw,pitch,fovY,hour,width,height,triangles,resident_mesh_bytes,uploads,upload_bytes,prepare_ms,cpu_ms,gpu_ms
+0.0.2.5,1,Shadow25Lake-heavy-rain,great-lake,60.0000,-804.0000,67.4750,-8.000,6.000,59.000,14.510,1280,720,4269496,134195876,947,89439856,1504.430,0.557,15.623

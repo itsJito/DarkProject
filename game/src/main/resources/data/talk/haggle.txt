@@ -1,0 +1,75 @@
+# The tells. Chris got the numbers locked up in the session, all you get is what's on they face. haggle.<band>, tag = what they did about it.
+# eager: way inside. comfortable: fine. stretching: right at the edge. insulted: get out.
+
+## haggle.eager
+[tag=accept]
+Yeah. Yes. Done.
+Done. Don't change your mind.
+Deal. That was easy. Was that too easy?
+[tag=counter]
+Close. So close. How about this?
+I like it. I'd like this more.
+[tag=waver]
+Hm. Hm! Let me not say yes too fast.
+I'm playing it cool. Is it working?
+## haggle.comfortable
+[tag=accept]
+All right. That's fair.
+Works for me.
+Done. See? Nobody cried.
+That's a price. Good talk.
+[tag=counter]
+Not bad. Meet me here.
+Okay, we're talking. A little more.
+You're close. I can smell it.
+I can live with this one.
+[tag=waver]
+Maybe. Let me think a second.
+I don't hate it.
+[tag=walk]
+It was a good price. I'm just tired of hearing it.
+I've got places to be. You talk a lot.
+## haggle.stretching
+[tag=accept]
+Ugh. Fine. Before I do the math.
+Okay. You're killing me. Okay.
+[tag=counter]
+That hurts. This is all I've got in me.
+I'm bending here. Hear that? That's my back.
+You're good at this. I hate that.
+Fine, a little. Don't tell my other customers I moved.
+I had plans for that money. Small plans. Now smaller.
+[tag=waver]
+I don't know. That's a lot. I don't know.
+Say it again, slower. No, still hurts.
+[tag=walk]
+I can't. I wanted to, and I can't. Forget it.
+I'm out. My head hurts, and it's not the money.
+## haggle.insulted
+[tag=offended]
+Is that a price or a joke?
+Do I look like I fell off something?
+My own cousin wouldn't try that, and he's in prison.
+[tag=counter]
+No. Here's a real number.
+[tag=waver]
+I'm going to pretend you didn't say that.
+[tag=walk]
+We're done. Good luck out there.
+No. Lose my number.
+## haggle.phone
+# Can't see they face on the phone, so Chris don't hand me a band. Just what they did.
+[tag=accept]
+Okay. Done. Don't text me about it, just come.
+Deal. I'm hanging up before you change it.
+[tag=counter]
+Can't do that. I can do this.
+Meet me here and we're good.
+[tag=waver]
+Hold on. ...Hold on. I'm thinking.
+Say that number again? You're breaking up. You're not, I just want to hear it again.
+[tag=offended]
+Did you mean to send that to me?
+[tag=walk]
+Forget it. I'll call somebody else.
+I'm driving into a tunnel. Goodbye.

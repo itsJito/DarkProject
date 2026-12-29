@@ -68,6 +68,8 @@ public final class CityHud {
     Stars stars;
     Task task;
 
+    /** Clock, health and money, 0 gone to 1 there. For the checks. */
+    public float statusShown() { return status == null ? 0 : status.shown; }
     /**
      * The bottom-right column, from the corner up: the equipped weapon and its rounds, the task panel, the KLASP prompts.
      * Each layer is lifted by what is visible beneath it (eased with the fades), so the weapon's count never sits under a
@@ -179,7 +181,7 @@ public final class CityHud {
         @Override public void draw(Ui2D ui, float x, float y) {
             wake();
             var p = g.player;
-            float target = critical() || g.time < activeUntil ? 1 : 0;
+            float target = critical() || g.time < activeUntil || g.ui.settings.values.hudAlways ? 1 : 0;
             shown += (target - shown) * Math.min(1, 0.15f);
             // under the wanted block while it shows (the stars and their identifier row)
             // Reserve the entire footprint from the first visible star through the last fade frame.
@@ -447,14 +449,29 @@ public final class CityHud {
             ui.ring(cx, cy, inner-6, 1.5f, 0xFF444957);
             ui.flatCentered(block != null ? "LOCKED" : hovered < 0 ? "CANCEL" : pick == null ? "FISTS" : "EQUIP",cx,cy-17,15*type,white);
             ui.flatCentered("Release " + key,cx,cy+5,12*type,pink);
-            float by = cy + r + 17, width = Math.min(384,hud.w-20);
+            float by = cy + r + 17, width = Math.min(520,hud.w-20);
             ui.rect(cx-width/2,by,width,66,0xF30D111B);
             ui.rect(cx-34,by,68,3,pink);
             String name = hovered < 0 ? "Weapons" : pick == null ? "Unarmed" : pick.def.name;
-            String detail = block != null ? block : hovered < 0 ? "Move to select" : gun ? owner(pick) + "    /    " + drop + "  Drop"
+            String detail = block != null ? block : hovered < 0 ? "Move to select" : gun ? owner(pick) + "    /    " + drop + "  Drop" + kit(pick)
                     : pick == null ? "Bare hands" : "Scroll to cycle";
             ui.flatCentered(name,cx,by+9,20*type,white);
             ui.flatCentered(detail,cx,by+37,14*type,block == null ? Style.DIM : pink);
+        }
+        @Override public void fit(int slice, String part) {
+            if (slice < 0 || slice >= MELEE) return;
+            var s = city.loadout.slots().get(slice); if (s == null) return;
+            String why = blocked() != null ? blocked() : city.loadout.field(s, part);
+            if (why != null) city.notices.refuse(why); else hud.deviceSound("UI_select", 0.3f);
+        }
+        /** What can go on or come off here and now, with its key. */
+        private String kit(rpg.item.ItemStack s) {
+            var b = new StringBuilder(); var keys = g.ui.settings.values;
+            for (String part : new String[]{"suppressor", "flashlight"}) {
+                var on = city.loadout.fitted(s, part); if (!on && city.loadout.why(s, part) != null) continue;
+                b.append("    /    ").append(keys.label(part.equals("suppressor") ? rpg.Preferences.Action.RELOAD : rpg.Preferences.Action.WEAPON_LIGHT)).append(on ? "  Remove " : "  Fit ").append(part.equals("suppressor") ? "suppressor" : "light");
+            }
+            return b.toString();
         }
         @Override public void drop(int slice) {
             if (slice < 0 || slice >= MELEE) return;
@@ -563,7 +580,7 @@ public final class CityHud {
     /** Only what's gone critical, top left: a word each. */
     final class Needs extends Fragment {
         Needs() { super("city.needs"); }
-        @Override protected boolean active() { var n = city.needs; return g.player.alive && (n.hunger >= n.critical || n.rest >= n.critical || n.fatigue >= n.critical); }
+        @Override protected boolean active() { var n = city.needs; return g.player.alive && (!city.habits.showing(g.player).isEmpty() || n.hunger >= n.critical || n.rest >= n.critical || n.fatigue >= n.critical); }
         @Override public float width() { return 300; }
         @Override public float height() { return ts(24); }
         float under;
@@ -578,6 +595,14 @@ public final class CityHud {
                 float w = ui.width(ui.menu, words[i], ts(13)) + 26;
                 Cue.slab(ui, x, y, w, ts(24), Cue.AMBER);
                 ui.text(ui.menu, words[i], x + 15, y + ts(4.5f), ts(13), Cue.TEXT);
+                x += w + 8;
+            }
+            // Chris, yours: the word, and how long he's stuck with it
+            for (var on : city.habits.showing(g.player)) {
+                int s = (int) Math.ceil(on.minutes() * 60); String t = s > 0 ? String.format("%d:%02d", s / 60, s % 60) : "";
+                float nw = ui.width(ui.menu, on.name(), ts(13)), w = nw + 26 + (t.isEmpty() ? 0 : ui.width(ui.menu, "00:00", ts(13)) + 10);
+                Cue.slab(ui, x, y, w, ts(24), on.crash() ? Cue.RED : Cue.BLUE); ui.text(ui.menu, on.name(), x + 15, y + ts(4.5f), ts(13), Cue.TEXT);
+                if (!t.isEmpty()) ui.right(ui.menu, t, x + w - 10, y + ts(4.5f), ts(13), on.crash() ? Cue.RED : Cue.MUTED);
                 x += w + 8;
             }
         }
@@ -802,11 +827,12 @@ public final class CityHud {
                 title = "Reply"; sub = k.social.page(); accent = Cue.BLUE; rows.addAll(k.socialActions);
             }
             else if (k.targeting) {
-                if (k.locked == null) { title = "Nobody there"; accent = Cue.MUTED; }
+                if (k.locked == null && !k.socialActions.isEmpty() && city.crew.first() != null) { title = k.nameOf(city.crew.first()); sub = "Over there"; accent = Cue.BLUE; rows.addAll(k.socialActions); }
+                else if (k.locked == null) { title = "Nobody there"; accent = Cue.MUTED; }
                 else {
                     boolean cross = k.social.heated(k.locked); var kind = city.relations.kind(k.locked.id);
                     title = k.nameOf(k.locked); accent = cross ? Cue.AMBER : Cue.BLUE;
-                    sub = wanted(k.locked, cross ? "Annoyed" : kind == dark.social.Relations.Kind.STRANGER ? (k.locked.knowsPlayer ? "Acquaintance" : "Stranger") : kind.name().charAt(0) + kind.name().substring(1).toLowerCase().replace('_', ' '));
+                    sub = wanted(k.locked, cross ? "Annoyed" : k.locked.companionOf == city.me ? k.locked.order == rpg.ai.Companions.Order.FOLLOW ? "With you" : "Waiting" : kind == dark.social.Relations.Kind.STRANGER ? (k.locked.knowsPlayer ? "Acquaintance" : "Stranger") : kind.name().charAt(0) + kind.name().substring(1).toLowerCase().replace('_', ' '));
                     rows.addAll(k.socialActions);
                     // the opener the attack button will throw, shown before it's pressed
                     String op = k.openerPreview();

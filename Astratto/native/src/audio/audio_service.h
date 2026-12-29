@@ -1,4 +1,4 @@
-// Astratto Engine - UltraEngine, native: sounds, voices, the mixer and its effects, and the device it plays on.
+// Astratto Engine - UltraAudio, native: sounds, voices, the mixer and its effects, and the device it plays on.
 #pragma once
 
 #include <atomic>
@@ -33,8 +33,9 @@ struct Sound {
 };
 
 /**
- * The shared late field (the game's gun bus LateReverb): a feedback delay network of four mutually prime lines through
- * a lossless Householder matrix, damped per pass, behind a pre-delay and two all-passes; its parameters glide.
+ * The shared late field: a feedback delay network of eight mutually prime lines through a lossless Householder matrix,
+ * damped per pass, behind a pre-delay and four all-passes; its parameters glide. Simon: it was four lines and two
+ * all-passes, and for the first tenth of a second you could count the echoes.
  */
 class LateReverb {
 public:
@@ -47,11 +48,10 @@ public:
 private:
     void gains();
     int rate_;
-    std::vector<float> line_[4];
-    int len_[4] = {1447, 1877, 2251, 2789}, at_[4] = {};
-    float lp_[4] = {}, g_[4] = {};
-    std::vector<float> pre_, ap1_, ap2_;
-    int preAt_ = 0, a1_ = 0, a2_ = 0;
+    static constexpr int LINES = 8, SMEAR = 4;
+    std::vector<float> line_[LINES], ap_[SMEAR], pre_;
+    int len_[LINES] = {487, 601, 743, 919, 1123, 1373, 1669, 2017}, at_[LINES] = {}, apAt_[SMEAR] = {}, preAt_ = 0;
+    float lp_[LINES] = {}, g_[LINES] = {};
     float decay_ = 1.1f, wet_ = 0.22f, damp_ = 0.45f, predelay_ = 0.02f, tDecay_ = 1.1f, tWet_ = 0.22f, tDamp_ = 0.45f, tPre_ = 0.02f;
 };
 
@@ -71,6 +71,8 @@ public:
         float fade = 1, fadeTarget = 1, fadeSpeed = 0;
         uint32_t bus = 0;
         bool loop = false, stopped = false, ended = false, primed = false;
+        double wait = 0;                                 // samples before it starts: how long a far-off shot takes to get here
+        bool loud = false;                               // a gun: what everything else makes room for
     };
     struct Change {
         enum Kind { PLAY, SET, STOP } kind;
@@ -84,6 +86,10 @@ public:
     /** 2.3: buses whose voices are held where they are. */
     void pause(uint32_t busPaused);
     void room(float decay, float wet, float damp, float predelay);
+    /** The first bounce off each wall round the listener: how far behind (samples), and how much of it in each ear. */
+    static constexpr int ECHOES = 9, PAST = 16384, AHEAD = 64;
+    struct Echo { int late = 0; float l = 0, r = 0; };
+    void walls(const Echo* e);
     /** Mixes frames of stereo (interleaved) into out. Audio thread (or the caller's, when there is no device). */
     void mix(float* out, int frames);
     /** Voices that ended since last asked (frame thread). */
@@ -107,7 +113,15 @@ private:
     float roomDecay_ = 1.1f, roomWet_ = 0.22f, roomDamp_ = 0.45f, roomPre_ = 0.02f;
     LateReverb reverb_;
     std::vector<float> left_, right_, send_, wetL_, wetR_;
-    float comp_ = 1, env_ = 0, lim_ = 1;
+    std::vector<float> topL_, topR_, loud_;               // what never ducks (the loud voices, the interface), and how loud the loud ones are
+    Echo wallsNext_[ECHOES] = {}, walls_[ECHOES] = {}, wallsOld_[ECHOES] = {};
+    bool wallsNew_ = false;
+    float wallsMix_ = 1;
+    std::vector<float> past_;
+    int pastAt_ = 0;
+    float aheadL_[AHEAD] = {}, aheadR_[AHEAD] = {}, need_[AHEAD] = {}, hold_[AHEAD] = {};   // the limiter's look ahead
+    int aheadAt_ = 0;
+    float comp_ = 1, env_ = 0, lim_ = 1, loudEnv_ = 0, duck_ = 1;
 };
 
 /** The system's audio output: a thread that keeps a few blocks queued on the device, mixing each as one comes back. */

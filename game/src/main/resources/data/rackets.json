@@ -1,0 +1,9 @@
+{
+ "_doc": "Protection, crew by crew. period: days between collections. asks: how many places at most. factor: how greedy, times the going rate (Rackets.rate). patience: missed payments before somebody pays a visit at night. nerve: how often a no turns into a yes after that visit. walkin: days between asking one place and the next. home: weekly dollars off a player who lives on their block and owns no shop, 0 for never.",
+ "crews": {
+  "MAFIA":    {"period": 7, "asks": 3, "factor": 1.0, "patience": 2, "nerve": 0.65, "walkin": 2, "home": 0},
+  "YAKUZA":   {"period": 7, "asks": 2, "factor": 1.2, "patience": 3, "nerve": 0.75, "walkin": 3, "home": 0},
+  "DEMONIOS": {"period": 3, "asks": 2, "factor": 0.8, "patience": 1, "nerve": 0.55, "walkin": 2, "home": 60},
+  "KINFOLK":  {"period": 4, "asks": 2, "factor": 0.6, "patience": 2, "nerve": 0.55, "walkin": 3, "home": 40}
+ }
+}

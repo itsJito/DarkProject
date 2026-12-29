@@ -56,6 +56,7 @@ public final class Furniture extends WorldObject {
         CREMATOR("Cremation retort", Blocks.TABLE),
         SAFE("Safe", Blocks.TABLE), JEWEL_CASE("Jewelry case", Blocks.TABLE), VENDING("Vending machine", Blocks.TABLE), JUKEBOX("Jukebox", Blocks.TABLE),
         DUMBBELLS("Dumbbells", Blocks.TABLE), FLOOR_LAMP("Floor lamp", Blocks.TABLE),
+        LOCKBOX("Lockbox", Blocks.TABLE), FOOTLOCKER("Footlocker", Blocks.TABLE), TRUNK("Trunk", Blocks.TABLE), CABINET("Cabinet", Blocks.TABLE),
         STREET_LIGHT("Street light", 5, 1, Failure.MAST),
         LAMP_POST("Lamp post", 3, 1, Failure.MAST),
         TRAFFIC_LIGHT("Traffic light", 4, 1, Failure.MAST),
@@ -154,6 +155,8 @@ public final class Furniture extends WorldObject {
     /** What's laid out in it, drawn over the piece (the jewelry case). */
     public transient int[][] display;
     public transient String displayKey;
+    /** Chris: how many of each thing are standing on a shop shelf, end to end. Null: not that sort of shelf. */
+    public transient int[] lots;
     public transient List<rpg.render.SmartModels.Leaf> leaves;
     public static final float SWING = .62f;
     private transient boolean ajar;
@@ -210,11 +213,24 @@ public final class Furniture extends WorldObject {
      */
     public transient float pull, pullTarget;
     public transient long sitter;
+    /** When whoever pulled it out last had a hand on it (game s). */
+    public transient double drawnAt = -99;
+    /** How far up the blanket's pulled, 0 to 1 (a bed). */
+    public transient float covered;
     public static final float CHAIR_PULL = 0.45f;
     /** Jim: a four metre bench is not one man's. A place a metre; sitter is just whoever's nearest the end of the row. */
     private transient long[] row;
     public int places() { return kind == Kind.BENCH || kind == Kind.SOFA ? Math.max(1, (int) Math.max(width(), depth())) : 1; }
     private boolean here(Rpg g, long id) { return id != 0 && (g.actor(id) instanceof Npc n ? n.alive && n.seatFurniture == this.id : g.player != null && id == g.player.id && g.city != null && g.city.smart.sitting.on() == this); }
+    /** Somebody's on it and there's no squeezing in. */
+    private boolean inUse(Rpg g, Actor a) { return g.city != null && a == g.player && g.city.life.scenarios.used(this); }
+    /** Chris: the player wants it. Whoever's only on the way there is out of luck and goes and finds something else. */
+    public void claim(Rpg g) {
+        long me = g.player.id; if (places() == 1) { if (sitter != 0 && sitter != me) { shift(g, sitter); sitter = 0; } return; }
+        if (spot(g, me) >= 0) return;
+        for (long id : row.clone()) if (g.actor(id) instanceof Npc n && !(n.seated && n.seatDown)) { shift(g, id); leave(id); return; }
+    }
+    private void shift(Rpg g, long id) { if (g.actor(id) instanceof Npc n && n.seatFurniture == this.id) { g.ai.brain().seating.stand(n); n.nextThink = 0; } }
     /** No room for this one. */
     public boolean taken(Rpg g, long by) {
         if (places() > 1) return spot(g, by) < 0;
@@ -299,7 +315,7 @@ public final class Furniture extends WorldObject {
         if (sitting != null && sitting.on() != null) return sitting.options(g.cfg.interactRange + 1);
         if (service != null) {
             boolean taken = g.city != null && a == g.player && !g.city.life.scenarios.available(this, a);
-            for (Option x : service.options(g, a, this)) o.add(taken && x.enabled() && service.alone(this, x.id()) ? Option.off(x.id(), x.label(), x.priority(), "In use", x.range()) : x);
+            for (Option x : service.options(g, a, this)) if (!taken || !service.alone(this, x.id())) o.add(x);   // Chris: you can see her standing there. It doesn't need a sign
         }
         if(g.city!=null && kind.failure!=null && g.wreckage!=null && g.wreckage.damaged(this)) {
             boolean filed=g.wreckage.states.get(id).reported;
@@ -309,10 +325,9 @@ public final class Furniture extends WorldObject {
         var activity = g.city==null ? null : dark.ai.FixtureActivity.of(this);
         if (sitting != null && (seat() && activity != null || table() && sitting.chairAt(this) != null)) {
             String no = seat() ? sitting.refusal(this) : null;
-            o.add(Option.when(no == null, "sit", "Sit", 1, no, g.cfg.interactRange));
-        } else if (activity!=null) o.add(Option.when(g.city.life.scenarios.available(this,a),
-                "fixture_break",activity.label,1,"In use",g.cfg.interactRange));
-        if (kind.bed() || kind == Kind.SLAB) o.add(Option.when(sleepRefusal(g, a) == null, "sleep", "Sleep", 10, sleepRefusal(g, a), g.cfg.interactRange));
+            if (no == null || !no.isEmpty()) o.add(Option.when(no == null, "sit", "Sit", 1, no, g.cfg.interactRange));
+        } else if (activity!=null && g.city.life.scenarios.available(this,a)) o.add(Option.on("fixture_break",activity.label,1,g.cfg.interactRange));
+        if ((kind.bed() || kind == Kind.SLAB) && !inUse(g, a)) o.add(Option.when(sleepRefusal(g, a) == null, "sleep", "Sleep", 10, sleepRefusal(g, a), g.cfg.interactRange));
         if (kind == Kind.FIREPLACE) o.add(Option.when(a.has(rpg.item.Items.LOGS, 1), "stoke", fuel > 0 ? "Add log" : "Light", 9, "You need logs.", g.cfg.interactRange));
         return o;
     }
@@ -340,9 +355,10 @@ public final class Furniture extends WorldObject {
         }
         String why = reach(g, a, g.cfg.interactRange);
         if (why != null) return Result.no(why);
+        if (action.equals("sleep") && inUse(g, a)) return Result.no(null);
         if (service != null) {
             // the prompt was drawn a moment ago, somebody may have got here since
-            if (g.city != null && a == g.player && service.alone(this, action) && !g.city.life.scenarios.available(this, a)) return Result.no("In use");
+            if (g.city != null && a == g.player && service.alone(this, action) && !g.city.life.scenarios.available(this, a)) return Result.no(null);
             Result r = service.perform(g, a, this, action, req); if (r != null) return r;
         }
         if(action.equals("report_damage") && g.city!=null)

@@ -102,7 +102,7 @@ public final class AstrattoNative {
     /** 2.3: streamed sounds. */
     public static final int STREAM_END = 1, SIZEOF_STREAM_IO = 32;
     public static final int EVT_VOICE_ENDED = 96;
-    public static final int VOICE_LOOP = 1, VOICE_POSITIONAL = 1 << 1, VOICE_OCCLUDE = 1 << 2, VOICE_REVERB = 1 << 3;
+    public static final int VOICE_LOOP = 1, VOICE_POSITIONAL = 1 << 1, VOICE_OCCLUDE = 1 << 2, VOICE_REVERB = 1 << 3, VOICE_LOUD = 1 << 5;
     /** (2.16) A non-positional bed of the open air: muffled by the mixer as the listener goes indoors. */
     public static final int VOICE_OUTDOOR = 1 << 4;
     public static final int SET_GAIN = 1, SET_PITCH = 1 << 1, SET_POSITION = 1 << 2, SET_FADE = 1 << 3;
@@ -313,6 +313,10 @@ public final class AstrattoNative {
             fnRenderFrame = l.getFunctionAddress("astratto_render_frame"); fnRenderReadPixels = l.getFunctionAddress("astratto_render_read_pixels");
             fnRenderLayerMesh = l.getFunctionAddress("astratto_render_layer_mesh"); fnRenderInstances = l.getFunctionAddress("astratto_render_instances");
             fnRenderSurface = l.getFunctionAddress("astratto_render_surface");
+            fnConsoleCreate = l.getFunctionAddress("astratto_console_create"); fnConsoleDestroy = l.getFunctionAddress("astratto_console_destroy"); fnConsoleCommand = l.getFunctionAddress("astratto_console_command"); fnConsoleVariable = l.getFunctionAddress("astratto_console_variable"); fnConsoleSet = l.getFunctionAddress("astratto_console_set"); fnConsoleFolder = l.getFunctionAddress("astratto_console_folder"); fnConsoleRun = l.getFunctionAddress("astratto_console_run"); fnConsoleKey = l.getFunctionAddress("astratto_console_key"); fnConsoleStartup = l.getFunctionAddress("astratto_console_startup"); fnConsoleInput = l.getFunctionAddress("astratto_console_input"); fnConsoleNext = l.getFunctionAddress("astratto_console_next"); fnConsoleOffer = l.getFunctionAddress("astratto_console_offer"); fnConsolePrint = l.getFunctionAddress("astratto_console_print"); fnConsoleToggle = l.getFunctionAddress("astratto_console_toggle"); fnConsoleLine = l.getFunctionAddress("astratto_console_line"); fnConsoleText = l.getFunctionAddress("astratto_console_text"); fnConsoleDraw = l.getFunctionAddress("astratto_console_draw");   // 2.12
+            fnScriptCreate = l.getFunctionAddress("astratto_script_create"); fnScriptDestroy = l.getFunctionAddress("astratto_script_destroy"); fnScriptStart = l.getFunctionAddress("astratto_script_start");   // 2.11 (0 from an older library)
+            fnScriptStop = l.getFunctionAddress("astratto_script_stop"); fnScriptRun = l.getFunctionAddress("astratto_script_run"); fnScriptGet = l.getFunctionAddress("astratto_script_get");
+            fnScriptSet = l.getFunctionAddress("astratto_script_set"); fnScriptSave = l.getFunctionAddress("astratto_script_save"); fnScriptRestore = l.getFunctionAddress("astratto_script_restore"); fnScriptInterrupt = l.getFunctionAddress("astratto_script_interrupt");   // that last one: 2.13
             String bad = checkLayouts();
             if (bad != null) { l.free(); why = found + ": " + bad; return false; }
             lib = l;
@@ -362,6 +366,45 @@ public final class AstrattoNative {
     public static int layout(String structName) {
         try (MemoryStack stack = MemoryStack.stackPush()) { return JNI.invokePI(MemoryUtil.memAddress(stack.ASCII(structName)), fnLayout); }
     }
+
+    // ---- the console (2.12), used by astratto.console.DevConsole
+    private static long fnConsoleCreate, fnConsoleDestroy, fnConsoleCommand, fnConsoleVariable, fnConsoleSet, fnConsoleFolder, fnConsoleRun, fnConsoleKey, fnConsoleStartup, fnConsoleInput, fnConsoleNext, fnConsoleOffer, fnConsolePrint, fnConsoleToggle, fnConsoleLine, fnConsoleText, fnConsoleDraw;
+    public static final int SIZEOF_CONSOLE_IO = 40, SIZEOF_CONSOLE_PAINT = 32, SIZEOF_CONSOLE_VIEW = 32;
+    /** Whether this core has the developer console in it, laid out the way these bindings think. */
+    public static boolean hasConsole() { return load() && fnConsoleDraw != 0 && layout("astratto_console_io") == SIZEOF_CONSOLE_IO && layout("astratto_console_paint") == SIZEOF_CONSOLE_PAINT && layout("astratto_console_view") == SIZEOF_CONSOLE_VIEW; }
+    public static long consoleCreate(long name, long version) { return JNI.invokePPP(name, version, fnConsoleCreate); }
+    public static void consoleDestroy(long c) { JNI.invokePV(c, fnConsoleDestroy); }
+    public static int consoleCommand(long c, long name, long help) { return JNI.invokePPPI(c, name, help, fnConsoleCommand); }
+    public static int consoleVariable(long c, long name, long def, long help) { return JNI.invokePPPPI(c, name, def, help, fnConsoleVariable); }
+    public static int consoleSet(long c, long name, long value) { return JNI.invokePPPI(c, name, value, fnConsoleSet); }
+    public static int consoleFolder(long c, long path) { return JNI.invokePPI(c, path, fnConsoleFolder); }
+    public static int consoleRun(long c, long line, int typed) { return JNI.invokePPI(c, line, typed, fnConsoleRun); }
+    public static int consoleKey(long c, long key) { return JNI.invokePPI(c, key, fnConsoleKey); }
+    public static int consoleStartup(long c) { return JNI.invokePI(c, fnConsoleStartup); }
+    public static int consoleInput(long c, long typed, int keys, int page) { return JNI.invokePPI(c, typed, keys, page, fnConsoleInput); }
+    public static int consoleNext(long c, int mark, long io) { return JNI.invokePPI(c, mark, io, fnConsoleNext); }
+    public static int consoleOffer(long c, long list) { return JNI.invokePPI(c, list, fnConsoleOffer); }
+    public static int consolePrint(long c, long text, int color) { return JNI.invokePPI(c, text, color, fnConsolePrint); }
+    public static int consoleToggle(long c) { return JNI.invokePI(c, fnConsoleToggle); }
+    public static long consoleLine(long c, int back) { return JNI.invokePP(c, back, fnConsoleLine); }
+    public static long consoleText(long c, int what) { return JNI.invokePP(c, what, fnConsoleText); }
+    public static int consoleDraw(long c, long view) { return JNI.invokePPI(c, view, fnConsoleDraw); }
+
+    // ---- SERVELLO (2.13), used by astratto.script.Servello
+    private static long fnScriptCreate, fnScriptDestroy, fnScriptStart, fnScriptStop, fnScriptRun, fnScriptGet, fnScriptSet, fnScriptSave, fnScriptRestore, fnScriptInterrupt;
+    public static final int SIZEOF_SCRIPT_VALUE = 16, SIZEOF_SCRIPT_IO = 296, SIZEOF_SCRIPT_DATA = 16;
+    /** Whether this core can run mission scripts, and lays them out the way these bindings do. */
+    public static boolean hasScripts() { return load() && fnScriptInterrupt != 0 && layout("astratto_script_value") == SIZEOF_SCRIPT_VALUE && layout("astratto_script_io") == SIZEOF_SCRIPT_IO && layout("astratto_script_data") == SIZEOF_SCRIPT_DATA; }
+    public static long scriptCreate(long data, long status) { return JNI.invokePPP(data, status, fnScriptCreate); }
+    public static void scriptDestroy(long script) { JNI.invokePV(script, fnScriptDestroy); }
+    public static int scriptStart(long script, long label) { return JNI.invokePPI(script, label, fnScriptStart); }
+    public static int scriptStop(long script, int which) { return JNI.invokePI(script, which, fnScriptStop); }
+    public static int scriptInterrupt(long script) { return JNI.invokePI(script, fnScriptInterrupt); }
+    public static int scriptRun(long script, long io) { return JNI.invokePPI(script, io, fnScriptRun); }
+    public static int scriptGet(long script, long name, long value) { return JNI.invokePPPI(script, name, value, fnScriptGet); }
+    public static int scriptSet(long script, long name, long value) { return JNI.invokePPPI(script, name, value, fnScriptSet); }
+    public static int scriptSave(long script, long out) { return JNI.invokePPI(script, out, fnScriptSave); }
+    public static int scriptRestore(long script, long saved) { return JNI.invokePPI(script, saved, fnScriptRestore); }
 
     static long create(ByteBuffer config) { return JNI.invokePP(MemoryUtil.memAddress(config), fnCreate); }
     static int createStatus() { return JNI.invokeI(fnCreateStatus); }

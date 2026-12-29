@@ -112,6 +112,8 @@ bool connected(const PathAnswer& p, int sx, int sz) {
 }  // namespace
 
 void services_checks(const char* moduleDir);   // services.cpp
+void console_checks(const char* dir);          // console.cpp
+void audio_checks();                           // audio.cpp
 void hardening_checks(const char* moduleDir);  // hardening.cpp
 void impulsis_checks();                        // impulsis.cpp
 
@@ -321,6 +323,8 @@ int main(int argc, char** argv) {
         const size_t slash = dir.find_last_of("/\\");
         dir = slash == std::string::npos ? "." : dir.substr(0, slash);
         services_checks(dir.c_str());
+        console_checks(dir.c_str());
+        audio_checks();
         hardening_checks(dir.c_str());
         impulsis_checks();
     }

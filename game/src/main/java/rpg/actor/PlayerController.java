@@ -43,6 +43,8 @@ public final class PlayerController {
     private final Rpg g;
     public final Intent in = new Intent();
     public float camYaw, camPitch = -0.12f;
+    /** Recoil the view still owes back (radians). */
+    public float climb;
     /** When the player last moved the view themselves (camera assists give way to it). */
     public double lookedAt = -1;
     /** The camera, as last placed, and the aim ray through the crosshair. */
@@ -81,9 +83,12 @@ public final class PlayerController {
 
     private void step(float dt) {
         Player p = g.player;
+        if (g.city.story.directs(p)) { queuedMelee = null; in.clearEdges(); return; }   // Hoodie: hands off, there's a scene on
         if (in.lookYaw != 0 || in.lookPitch != 0) lookedAt = g.time;
         camYaw += in.lookYaw;
         camPitch = Math.max(-1.45f, Math.min(1.35f, camPitch + in.lookPitch));
+        // most of the kick settles by itself. Whatever he's already pulled down with the mouse doesn't come off twice
+        if (climb > 0) { if (in.lookPitch < 0) climb = Math.max(0, climb + in.lookPitch); float back = climb * (1 - (float) Math.exp(-dt * 7)); camPitch -= back; climb = climb < .0004f ? 0 : climb - back; }
         // in cover the keys move the body only along the surface (dark.combat.Cover)
         g.city.cover.steer(in, camYaw);
         // the shoulder-switch action: the over-the-shoulder camera moves to the other side
@@ -433,7 +438,7 @@ public final class PlayerController {
         if (c.frozenT > 0 || c.heldT > 0) max = 0;
         // the load: a heavy pack slows every gait, makes the body slower to get going and tires a sprint sooner
         float burden = p.burden();
-        max *= burden * p.actionRate();
+        max *= burden * p.actionRate() * p.drug(dark.life.Habits.Stat.SPEED);
         if (g.carrying.busy(p)) max *= g.carrying.ready(p) ? 0.55f : 0;
         // a blow being taken this moment checks the stride (a stun stops it outright, below); a lasting leg wound is above
         if (g.time - c.lastHurt < 0.4) max *= 0.7f;
@@ -445,7 +450,7 @@ public final class PlayerController {
         // it pushes at a wall, a little while it gathers speed
         if (p.sprinting) {
             float covered = Math.max(0, Math.min(1, (speedNow - g.cfg.walkSpeed) / Math.max(0.1f, g.cfg.runSpeed - g.cfg.walkSpeed)));
-            p.stamina = Math.max(0, p.stamina - g.cfg.staminaSprint * (1 - agility * 0.004f) / burden * dt * covered);
+            p.stamina = Math.max(0, p.stamina - g.cfg.staminaSprint * p.drug(dark.life.Habits.Stat.SPRINT) * p.drug(dark.life.Habits.Stat.DRAIN) * (1 - agility * 0.004f) / burden * dt * covered);
             if (covered > 0) c.regenDelay = 0.6f;
         }
         // (0.2.9, gamefixes) the shoulder charge: at Agility 10 a full sprint is run shoulder-first, and whoever stands in
@@ -519,7 +524,7 @@ public final class PlayerController {
                 float force = p.sprinting ? 1f : 0.3f + 0.5f * Math.min(1, speed / g.cfg.runSpeed);
                 if (g.sfx != null) g.sfx.footstep(p, force);
                 g.footfall(p, force);
-                g.noise(p, p.x, p.y, p.z, p.sprinting ? 9 : p.sneaking ? 0.8f : speed > 3 ? 5 : 2, 0.2f);
+                g.noise(p, p.x, p.y, p.z, (p.sprinting ? 9 : p.sneaking ? 0.8f : speed > 3 ? 5 : 2) * (g.city == null ? 1 : 2 - g.city.needs.help('n')), 0.2f);
             }
         } else stepClock = 0.5f;
     }
@@ -616,7 +621,7 @@ public final class PlayerController {
             float ix = dx + -dz * side, iz = dz + dx * side;
             if (tolerated) g.reactions.struck(o, ix, 0.05f, iz, 30 * heft, 0.6f, o.x - dx * 0.2f, o.chestY(), o.z - dz * 0.2f);
             else if (sturdy) g.reactions.struck(o, ix, 0.15f, iz, 70 * heft, 1.2f, o.x - dx * 0.2f, o.chestY(), o.z - dz * 0.2f);
-            else g.reactions.knockDown(o, ix, iz, 120 * heft, o.x - dx * 0.2f, o.chestY(), o.z - dz * 0.2f);
+            else g.reactions.barged(o, ix, iz, 120 * heft);
             o.cs.cancel();
             kept *= sturdy ? 0.72f : 0.85f;
             p.stamina = Math.max(0, p.stamina - 4);
@@ -684,6 +689,14 @@ public final class PlayerController {
     /** The camera behind the chosen shoulder, pulled in front of walls. Then the aim. */
     /** Which shoulder the camera looks over: 1 the right, -1 the left. */
     public float shoulder = 1;
+    /** Eye to the glass: asked for, and how far there (0..1). Let go of the aim and it's over, he's back on his shoulder. */
+    private boolean sight; public float through;
+    public void sightView() { sight = !sight && glass() != null; }
+    /** What he could be looking through this second, or null. Reloading, cuffed, dead, in a menu: null. */
+    public String glass() {
+        Player p = g.player; var gun = g.city == null ? null : g.city.loadout.drawn(); boolean up = gun != null && aimHeld && !p.sheathed && p.alive && !p.reacting && p.restraint == 0 && p.riding == 0 && p.gunReloadU(g.time) < 0 && !(g.ui != null && g.ui.modal());
+        return up ? dark.item.Guns.glass(gun) : null;
+    }
     private void placeCamera(Player p) { placeCamera(p,true); }
     public void syncCamera() {
         if(g.death.active)g.death.camera(this);else placeCamera(g.player,false);
@@ -695,14 +708,16 @@ public final class PlayerController {
         float cp = (float) Math.cos(pitch), sp = (float) Math.sin(pitch);
         fx = (float) -Math.sin(yaw) * cp; fy = sp; fz = (float) -Math.cos(yaw) * cp;
         float ex = p.x, ey = p.alive ? p.eyeY() : p.y + 0.5f, ez = p.z;
+        if (sight && glass() == null) sight = false;
+        if (focus) through = sight ? Math.min(1, through + (float) g.lastDt / .16f) : Math.max(0, through - (float) g.lastDt / .12f);
         {
             float rx = (float) Math.cos(camYaw), rz = (float) -Math.sin(camYaw);
-            float side = 0.55f * shoulder + g.city.cover.lean();
-            float px = ex + rx * side, py = ey + 0.15f, pz = ez + rz * side;
+            float side = 0.55f * shoulder * (1 - through) + g.city.cover.lean();
+            float px = ex + rx * side, py = ey + 0.15f * (1 - through), pz = ez + rz * side;
             if (!g.vox.clear(ex, ey, ez, px, py, pz)) { px = ex; py = ey + 0.15f; pz = ez; }
-            float back = p.camDist + (p.riding != 0 ? 2.0f : 0) + grab*1.35f;
+            float back = (p.camDist + (p.riding != 0 ? 2.0f : 0) + grab*1.35f) * (1 - through);
             Voxels.Hit h = g.vox.ray(px, py, pz, -fx, -fy, -fz, back + 0.3f, false);
-            if (h.hit) back = Math.max(0.3f, h.dist - 0.3f);
+            if (h.hit) back = Math.min(back, Math.max(0.3f, h.dist - 0.3f));
             cx = px - fx * back; cy = py - fy * back; cz = pz - fz * back;
         }
         // aim: from the eyes at whatever the crosshair falls on - the world, or a body standing in front of it (0.3.0: the
@@ -717,7 +732,8 @@ public final class PlayerController {
         aimYaw = (float) Math.atan2(-ax, -az);
         aimPitch = (float) Math.atan2(ay, Math.hypot(ax, az));
         if(focus)g.interact.computeFocus(p, cx, cy, cz, fx, fy, fz);
-        ringside(p, focus);
+        ringside(p, focus); acrossFrom(p, focus);
+        if (g.staged != null) g.staged.accept(this);
     }
     /** How far the camera's gone over to watching the fight. */
     private float ringside;
@@ -728,7 +744,11 @@ public final class PlayerController {
         float want = t == null ? 0 : Math.clamp((ahead - .2f) / .5f, 0, 1) * Math.clamp((3.4f - d) / .8f, 0, 1);
         if (tick) ringside += (want - ringside) * (1 - (float) Math.exp(-(float) g.lastDt / (want > ringside ? .1f : .22f)));
         if (ringside < .004f || t == null && !tick && ringside < .02f) return;
-        float k = ringside, side = 2.1f * shoulder, back = 1.6f, rx = (float) Math.cos(camYaw), rz = (float) -Math.sin(camYaw), bx = (float) Math.sin(camYaw), bz = (float) Math.cos(camYaw);
+        // off the line between them, not off the mouse: slip round him and the view slips with you. the mouse still gets a say
+        float line = t == null ? ringLine : (float) Math.atan2(p.x - t.x, p.z - t.z), to = line + .12f * Actor.wrap(camYaw - line);
+        if (ringside < .03f) ringLine = camYaw; else if (tick && t != null) ringLine += Actor.wrap(to - ringLine) * (1 - (float) Math.exp(-(float) g.lastDt / .13f));
+        if (tick && t != null) ringD += (d - (g.city.melee.slipped(p) ? .6f : 0) - ringD) * (1 - (float) Math.exp(-(float) g.lastDt / .15f));   // nose to nose they hide each other, so get right round the side
+        float k = ringside, tight = Math.clamp(1.5f - ringD, 0, .7f), side = (2.4f + 1.1f * tight) * shoulder, back = .3f - .7f * tight, rx = (float) Math.cos(ringLine), rz = (float) -Math.sin(ringLine), bx = (float) Math.sin(ringLine), bz = (float) Math.cos(ringLine);
         float ex = p.x, ey = p.eyeY(), ez = p.z, wx = ex + rx * side + bx * back, wy = ey + .34f - fy * back * .8f, wz = ez + rz * side + bz * back, l = (float) Math.sqrt((wx - ex) * (wx - ex) + (wy - ey) * (wy - ey) + (wz - ez) * (wz - ez));
         Voxels.Hit h = g.vox.ray(ex, ey, ez, (wx - ex) / l, (wy - ey) / l, (wz - ez) / l, l + .25f, false);
         if (h.hit) { float s = Math.max(.25f, h.dist - .25f) / l; wx = ex + (wx - ex) * s; wy = ey + (wy - ey) * s; wz = ez + (wz - ez) * s; if (s < .55f) k *= s / .55f; }   // no room, no fancy angles
@@ -738,7 +758,23 @@ public final class PlayerController {
         float ny = my / ml; fx += (mx / ml - fx) * q; fz += (mz / ml - fz) * q; fy += (ny - fy) * q * .7f;
         float n = (float) Math.sqrt(fx * fx + fy * fy + fz * fz); fx /= n; fy /= n; fz /= n;
     }
-    private float ringX, ringY, ringZ;
+    /** Who you're haggling with, and how far the camera's come round to look at the both of you. */
+    private float across, acrossYaw; private final float[] acrossAt = new float[3];
+    /** Chris, I shot this and couldn't see nothing but my own back and his haircut. Now it's side on, and high enough that the panel don't sit on his face. */
+    private void acrossFrom(Player p, boolean tick) {
+        var d = p.alive && g.ui != null ? g.ui.open() : null; Actor t = d == null || d.haggle == null || d.npc == 0 ? null : g.actor(d.npc); if (t != null && t.distTo(p) > 6) t = null;
+        if (tick) across += ((t == null ? 0 : 1) - across) * (1 - (float) Math.exp(-(float) g.lastDt / .16f)); if (across < .004f) return;
+        if (t != null) { acrossYaw = (float) Math.atan2(p.x - t.x, p.z - t.z); acrossAt[0] = (p.x + t.x) * .5f; acrossAt[1] = p.y + p.height * .86f; acrossAt[2] = (p.z + t.z) * .5f; }
+        float ax = acrossAt[0], ay = acrossAt[1], az = acrossAt[2], best = -1, gx = 0, gz = 0, room = 0, far = 2.5f + (t == null ? 0 : Math.max(0, t.distTo(p) - 1.5f) * .6f);
+        for (int s = 0; s < 2; s++) {   // whichever side's got the room, yours first
+            float a = acrossYaw + (s == 0 ? 1 : -1) * shoulder * 1.12f, nx = (float) Math.sin(a), nz = (float) Math.cos(a); Voxels.Hit h = g.vox.ray(ax, ay, az, nx, 0, nz, far + .25f, false); float r = h.hit ? Math.max(.3f, h.dist - .25f) : far;
+            if (r > best + .6f) { best = r; gx = nx; gz = nz; room = r; }
+        }
+        float k = across * Math.clamp((room - .9f) / .8f, 0, 1), tilt = .3f; cx += (ax + gx * room - cx) * k; cy += (ay + .1f - cy) * k; cz += (az + gz * room - cz) * k;
+        fx += (-gx * (float) Math.cos(tilt) - fx) * k; fz += (-gz * (float) Math.cos(tilt) - fz) * k; fy += (-(float) Math.sin(tilt) - fy) * k;
+        float n = Math.max(.01f, (float) Math.sqrt(fx * fx + fy * fy + fz * fz)); fx /= n; fy /= n; fz /= n;
+    }
+    private float ringX, ringY, ringZ, ringLine, ringD = 1.4f;
 
     /** The nearest living body (an upright capsule, not the player's own) the camera's ray passes through short of max. */
     private float bodyOnRay(Player p, float ox, float oy, float oz, float dx, float dy, float dz, float max) {

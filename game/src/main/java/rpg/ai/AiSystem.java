@@ -210,7 +210,7 @@ public final class AiSystem {
      * nav has no way off its top - steps down to the open floor beside it. True if they did.
      */
     boolean offFurniture(Npc n) {
-        if (n.seated || n.riseSince >= 0 || n.reacting || n.traversal != null || n.carriedBy != 0) return false;
+        if (n.abed != null || n.seated || n.riseSince >= 0 || n.reacting || n.traversal != null || n.carriedBy != 0) return false;
         int bx = (int) Math.floor(n.x), bz = (int) Math.floor(n.z), by = (int) Math.floor(n.y + 0.1f);
         if (!rpg.world.Blocks.objectCell(g.vox.block(bx, by - 1, bz))) return false;
         for (int r = 1; r <= 3; r++) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
@@ -460,6 +460,7 @@ public final class AiSystem {
             Npc n = g.npcs.get((first + i) % count);
             if (!n.alive) { if (n.seatFurniture != 0) brain.seating.drop(n); continue; }   // (the city's dead stay dead: a body for the police, never a respawn). Jim: he doesn't keep the chair either
             if (!n.loaded) continue;
+            if (n.staged) { footsteps(n, dt); continue; }   // Hoodie: he's in a scene, the script does the thinking
             nightTorch(n);
             keepArms(n);
             // (0.2.1, gamefixes: heavy stuttering on the larger map) far from the player and about their ordinary day, a
@@ -474,7 +475,7 @@ public final class AiSystem {
             float legs = g.gore == null ? 1 : Math.max(0.35f, g.gore.legs(n));
             // (0.3.6, gamefixes: the society only worked near the player) a resident far off is thought for less often, but
             // walks at its own pace: its agent used to be slowed to half, so every errand away from the player took twice as long
-            g.game.commands().agentRate(n.agent, n.cs.frozenT > 0 || n.cs.heldT > 0 || g.time < n.waitUntil ? 0.001f : n.actionRate() * n.pace * (n.cs.slowT > 0 ? 0.6f : 1) * legs * waterPace(n) * (1 - 0.18f * n.grief) * (1 + 0.15f * n.rainCover));   // (0.5.1) a quicker step out in the rain
+            g.game.commands().agentRate(n.agent, n.cs.frozenT > 0 || n.cs.heldT > 0 || g.time < n.waitUntil ? 0.001f : n.actionRate() * n.pace * n.drug(dark.life.Habits.Stat.SPEED) * (n.cs.slowT > 0 ? 0.6f : 1) * legs * waterPace(n) * (1 - 0.18f * n.grief) * (1 + 0.15f * n.rainCover));   // (0.5.1) a quicker step out in the rain
             stealth.update(n, step);
             if (g.traversal.update(n, step)) continue;
             if (n.reacting) { brain.seating.drop(n); if (g.city != null) g.city.floorMind.tick(n); continue; }           // off balance in Sydney's hands: no thinking, no walking, until back on their feet
@@ -493,6 +494,7 @@ public final class AiSystem {
             // (0.3.9) a rider's body is the saddle's (Riding.place): the walking body is not driven under it
             if (n.riding != 0) { if (n.speech != null && g.time > n.speechUntil) n.speech = null; continue; }
             g.game.commands().moverInput(n.body, 0, 0, 0, 0, n.goal == Brain.Goal.FIGHT || n.goal == Brain.Goal.FLEE ? NPC_ACCEL : n.facts[A_IDLE] >= 1 || n.facts[A_HOLD] >= 1 ? PULL_UP : SET_OFF, MOVER_STANCE_ONLY | (n.sneaking ? MOVER_CROUCH : 0));
+            if (g.city != null && (g.city.smart.exchange.on(n) || g.city.smart.beds.hold(n, step))) { if (n.speech != null && g.time > n.speechUntil) n.speech = null; continue; }
             brain.seating.hold(n);   // (0.3.9) held in the seat it still wants, or up out of the one it no longer does
             face(n, step);
             if (n.speech != null && g.time > n.speechUntil) n.speech = null;
@@ -556,8 +558,10 @@ public final class AiSystem {
         float rate = n.goal == Brain.Goal.FIGHT ? 9f : speed > 3f ? 4.5f : 6.5f;
         n.turnToward(target, rate, dt);
         Actor focus = n.fightTarget != 0 ? g.actor(n.fightTarget) : null;
+        if (focus == null && g.city != null && g.city.banter.open(n) != 0) focus = g.actor(n.lookAt);   // David: feet open, eyes on whoever you talkin' to. You can stare at the player after the punchline
         if (focus == null && !g.notarget() && n.distTo(g.player) < 4.5f && g.player.alive && Math.abs(Actor.wrap((float) Math.atan2(-(g.player.x - n.x), -(g.player.z - n.z)) - n.yaw)) < 1.4f) focus = g.player;
         float look = focus != null ? (float) Math.atan2(-(focus.x - n.x), -(focus.z - n.z)) : n.yaw;
+        if (n.fightTarget == 0 && g.city != null) { float eyes = g.city.banter.light.eyes(n); if (!Float.isNaN(eyes)) look = eyes; }
         n.aimYaw = n.yaw + Math.max(-1.1f, Math.min(1.1f, Actor.wrap(look - n.yaw)));
     }
 
@@ -717,7 +721,7 @@ public final class AiSystem {
                     n.climbPhase=n.y/rpg.actor.Ladders.RUNG;
                 } }
             // a sprint costs breath as the player's does
-            if (n.sprinting && Math.hypot(n.vx, n.vz) > g.cfg.jogSpeed) { n.stamina = Math.max(0, n.stamina - g.cfg.staminaSprint * (float) g.lastDt); n.cs.regenDelay = 0.6f; }
+            if (n.sprinting && Math.hypot(n.vx, n.vz) > g.cfg.jogSpeed) { n.stamina = Math.max(0, n.stamina - g.cfg.staminaSprint * n.drug(dark.life.Habits.Stat.SPRINT) * n.drug(dark.life.Habits.Stat.DRAIN) * (float) g.lastDt); n.cs.regenDelay = 0.6f; }
             Snapshots.Agent a = agents.agent(n.agent);
             if (a != null) {
                 n.agentYaw = a.yaw;
@@ -764,7 +768,7 @@ public final class AiSystem {
         if (smashing.blocked(n)) { n.navPauseUntil = g.time + 0.6; return; }
         // no way to the one they meant to talk with: someone else, or back to the day, rather than the same wall again
         if (n.goal == Brain.Goal.SOCIALIZE && n.socialPartner != 0) { n.unreachable.put(n.socialPartner, g.time + 150); n.socialPartner = 0; }
-        var blocked=new Memory("BLOCKED",0,0,Places.jurisdiction(n.gx,n.gz),g.state.minutes,1,"personal",0,0,"the route is obstructed");blocked.navKnown=true;blocked.navX=n.gx;blocked.navY=n.goalY;blocked.navZ=n.gz;n.remember(blocked,24);
+        var blocked=new Memory("BLOCKED",0,0,Places.jurisdiction(n.gx,n.gz),g.state.minutes,1,"personal",0,0,"the route is obstructed");blocked.navKnown=true;blocked.navX=n.gx;blocked.navY=n.goalY;blocked.navZ=n.gz;n.remember(blocked, Npc.MEMORIES);
         g.state.commit("NpcStuck", n.id, 0, Places.jurisdiction(n.x, n.z), 0, n.goal + String.format(" to (%.1f, %.1f)", n.gx, n.gz));
         // directions are for people out for a walk, not somebody working a call or being shot at
         boolean busy = n.goal == Brain.Goal.DUTY || n.goal == Brain.Goal.SEARCH || n.goal == Brain.Goal.FIGHT || n.goal == Brain.Goal.FLEE || n.hunt != null;
@@ -853,7 +857,7 @@ public final class AiSystem {
             if (!beast) continue;
             boolean known = false;
             for (Memory m : n.memories) if (m.kind.equals("BEAST_ATTACK") && m.victim == victim.id && g.state.minutes - m.minutes < 60) { known = true; break; }
-            if (!known) n.remember(new Memory("BEAST_ATTACK", striker.id, victim.id, Places.jurisdiction(victim.x, victim.z), g.state.minutes, 1, "witnessed", 0, 0, "saw a creature attack " + victim.name), 24);
+            if (!known) n.remember(new Memory("BEAST_ATTACK", striker.id, victim.id, Places.jurisdiction(victim.x, victim.z), g.state.minutes, 1, "witnessed", 0, 0, "saw a creature attack " + victim.name), Npc.MEMORIES);
         }
     }
 
@@ -1049,9 +1053,9 @@ public final class AiSystem {
     /** Simon: he said enough and meant it. An old punch doesn't get to start round two. */
     private boolean over(Npc n, Actor t) { return g.city != null && g.city.life.quarrels.settled(n, t); }
     public Actor threatFor(Npc n) {
-        if (n.companionOf != 0) return brain.companions.foe(n);
         // hands up means hands up: he doesn't go for the bloke arresting his mate with them still in the air
         if (g.city != null && !n.watch() && (g.city.raids.shaken(n) || g.city.apprehension.surrendered(n.id) || g.city.streetSales.gaveUp(n))) return null;
+        if (n.companionOf != 0) return brain.companions.foe(n);
 
         // Hoodie: he's got a bleeding man by the vest. Somebody shooting at somebody else is somebody else's problem. Shooting at him is his
         if (g.city != null && g.city.raids.helping(n) && !(n.cs.lastAttacker != 0 && g.time - n.cs.lastHurt < 3)) { if (n.fightTarget != 0) { n.fightTarget = 0; n.cs.cancel(); } return null; }
@@ -1124,6 +1128,8 @@ public final class AiSystem {
         if (n.role == Npc.Role.GUARD || n.role == Npc.Role.OFFICER) {
             for (Actor a : g.actors()) {
                 if (a == n || !a.alive || a.dummy || alliedWatch(n,a)) continue;
+                // Simon: a resident with a price on them gets told, chased and cuffed. This used to walk up and club them, no questions
+                if (g.city != null && a instanceof Npc s) { if (s.loaded && n.distTo(s) < 24 && g.law.pursued(s.id, n.homeJurisdiction) && canSee(n, s)) g.city.apprehension.priced(s, n); continue; }
                 // the police goes after bounties above the pursuit line (or anyone who came to them); officers leave their
                 // post for it, and in a lockdown everyone watches further
                 float range = g.law.lockdown(n.homeJurisdiction) ? 34 : 24;
@@ -1371,13 +1377,16 @@ public final class AiSystem {
         return best;
     }
 
+    /** In line for something, or out for a drink with somebody. Got company, leave them alone. */
+    private boolean taken(Npc n) { return g.city != null && (g.city.smart.counters.queued(n) || g.city.nightlife.out(n)); }
     public Npc partnerFor(Npc n) {
+        if (taken(n)) return null;   // David: they kept wandering out of the line to discuss stickers. Forty seconds for a mojito
         Npc best = null;
         float bd = 30;
         for (Npc o : g.npcs) {
             if (o == n || !o.alive || !o.loaded || o.combatant() || o.role == Npc.Role.THIEF && n.role != Npc.Role.THIEF) continue;
             if (o.goal == Brain.Goal.FIGHT || o.goal == Brain.Goal.FLEE || o.goal == Brain.Goal.SLEEP || o.goal == Brain.Goal.REPORT_CRIME) continue;
-            if (n.unreachable.getOrDefault(o.id, -1.0) > g.time) continue;
+            if (n.unreachable.getOrDefault(o.id, -1.0) > g.time || taken(o)) continue;
             float d = n.distTo(o);
             if (o.id == n.socialPartner && d < 36) return o;
             if (d < bd) { bd = d; best = o; }
@@ -1394,8 +1403,6 @@ public final class AiSystem {
         }
         return n;
     }
-
-    public String smallTalk(Npc n, Npc p) { return g.dialogue.smallTalk(n, p); }
 
     private final java.util.ArrayDeque<Object[]> heard = new java.util.ArrayDeque<>();
     /** One of these nobody nearby has just come out with, or null when they've all been done to death. */
@@ -1762,6 +1769,7 @@ public final class AiSystem {
     /** Beyond this (m) from the player, a resident about its ordinary day is simulated at a reduced rate (see {@link #update}). */
     public static final float LOD_FAR = 72;
     public boolean farAway(Npc n) {
+        if (g.city != null && g.city.story != null && g.city.story.keepsOut(n)) return true;   // Hoodie: a mission wants the street
         if (n.duty != null || n.goal == Brain.Goal.FIGHT || n.goal == Brain.Goal.FLEE || n.goal == Brain.Goal.SEARCH || n.goal == Brain.Goal.INVESTIGATE || n.goal == Brain.Goal.HIDE
                 || n.goal == Brain.Goal.REPORT_CRIME || n.goal == Brain.Goal.TIP_OFF || n.reacting || n.traversal != null || n.cs.busy()) return false;
         return Math.hypot(n.x - g.player.x, n.z - g.player.z) > LOD_FAR;
@@ -1769,6 +1777,7 @@ public final class AiSystem {
 
     /** Unloads an NPC: its body goes, and its work is resolved abstractly from the same state and rules. */
     public void unload(Npc n) {
+        n.abed = null; n.bedK = 0; n.bedSeen = -99;
         n.riseSince = -1; n.seatFrontX = n.seatFrontZ = Float.NaN;   // (0.4.9) no rise carried off-stage
         if (!n.loaded || !n.alive) return;
         // Jim: nobody's looking, so he's up already, stood beside it, and the seat's free

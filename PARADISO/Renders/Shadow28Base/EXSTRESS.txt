@@ -1,0 +1,17 @@
+0 strand: 0.1 s, 3 pictures, filmed at 20 a second
+   mark    0.0  Partly Cloudy  day 0  9.6999998 h  E -128.0  N -1656.0  H 2.6
+   pictures 7.0/10 over 3 | best 7.0 at 0.0 s | worst 7.0 at 0.0 s | worst tenth 7.0
+   GRADE 7.0/10 (pictures 7.0) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+1 cascade: 0.1 s, 3 pictures, filmed at 20 a second
+   mark    0.0  Showers  day 0  9.1000004 h  E 278.0  N -31.0  H 97.0
+   pictures 7.0/10 over 3 | best 7.0 at 0.0 s | worst 7.0 at 0.0 s | worst tenth 7.0 | brightness, contrast
+   GRADE 7.0/10 (pictures 7.0) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+2 cam-emerald: 0.1 s, 3 pictures, filmed at 20 a second
+   mark    0.0  Showers  day 0  10.5000000 h  E 1175.4  N -697.1  H 62.4
+   pictures 8.4/10 over 3 | best 8.7 at 0.0 s | worst 8.3 at 0.1 s | worst tenth 8.3 | contrast
+   framing 8.9/10 on average (7.0 and up is good)
+   GRADE 8.4/10 (pictures 8.4)
+   nothing obviously broken. Watch it anyway.
+no ugly moments to lay out

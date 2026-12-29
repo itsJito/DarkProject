@@ -1,4 +1,4 @@
-"""PARADISO · Shadow · Map 3.2
+"""PARADISO · Shadow · Map 3.3
 Build the single terrain shared by Astratto's renderer and contact queries.
 
 A 2 m working surface carries the long wavelengths, erosion and material
@@ -168,6 +168,8 @@ def city_relief(h, dem, cover, cities, coast):
         view = bounds(X,Z,*p.min(axis=0),*p.max(axis=0),348)
         x,z = X[view],Z[view]
         edge = coast_distance(x,z,p)
+        for hole in city["shape"].interiors:
+            np.minimum(edge,-coast_distance(x,z,np.asarray(hole.coords)),out=edge)
         urban[view] = np.maximum(urban[view],s(-135,12,edge))
         j = np.rint((z+2557.5)/5).astype(int)
         i = np.rint((x+2557.5)/5).astype(int)
@@ -230,7 +232,7 @@ def design_surface(geo):
         valley = center + 2.5 + d*mix(.24,.085,high)
         h = mix(h, valley, s(reach,0,d)*s(0,110,coast))
     h = blur(h, 15)
-    stage("Reconcile the conditioned survey with Map 3.2 district unions")
+    stage("Reconcile the conditioned survey with Map 3.3 district unions")
     cities = {key: g for key, g in geo.items() if g["kind"]=="city"}
     urban,strand = city_relief(h,dem,cover,cities,coast)
     stage("Sculpt ridgelines, gullies, cliffs and dune systems")
@@ -338,6 +340,10 @@ def cut(h, x, z, coast, lake, urban, geo):
         cutbank = mix(floor,water+(.85 if canal else .86)+(.032 if canal else .175)*bank,
                       s(1.1,4,bank))
         if not canal:
+            # Low gravel shelves between steeper rocky bluffs. Vary the
+            # shoulders independently on opposing banks outside the wet edge.
+            shelf = value(217,x[view],z[view],24,1)
+            cutbank += s(1.3,6,bank)*np.clip(shelf,-1,1)*(.44+.082*bank)
             cutbank += (.13*fine[view]+.055*detail[view])*s(1.2,7,bank)
         # Near bends, soften the outside of the valley independently of steep
         # longitudinal grades. Keep a dry, rising bank on both sides.

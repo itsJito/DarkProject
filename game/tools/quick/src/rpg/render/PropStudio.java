@@ -11,8 +11,8 @@ public class PropStudio {
     static List<float[]> boxes(String what) throws Exception {
         String[] p = what.split(":"); int seed = p.length > 1 ? Integer.parseInt(p[1]) : 0; List<float[]> l = new ArrayList<>();
         if (p[0].equals("bed")) { l.addAll(Props.bedFrame().list); l.addAll(Props.bedding(seed).list); return l; }
-        for (Class<?> c : new Class<?>[]{Props.class, SmartModels.class}) for (var m : c.getDeclaredMethods()) if (m.getName().equals(p[0])) {
-            m.setAccessible(true); Object o = m.getParameterCount() == 0 ? m.invoke(null) : m.invoke(null, seed);
+        for (Class<?> c : new Class<?>[]{Props.class, SmartModels.class, StorageModels.class}) for (var m : c.getDeclaredMethods()) if (m.getName().equals(p[0])) {
+            m.setAccessible(true); Object o = m.getParameterCount() == 0 ? m.invoke(null) : m.getParameterTypes()[0] == boolean.class ? m.invoke(null, seed != 0) : m.invoke(null, seed); if (o instanceof Props.Layer[] ls) for (var y : ls) l.addAll(y.boxes().list);
             if (o instanceof Meshes.Boxes b) l.addAll(b.list); return l;
         }
         throw new IllegalArgumentException(what);

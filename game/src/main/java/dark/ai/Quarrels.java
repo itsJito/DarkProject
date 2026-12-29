@@ -21,7 +21,7 @@ import rpg.render.Faces;
  */
 public final class Quarrels {
     /** What set it off. Every one of these has to have really happened, or they sound like lunatics. */
-    public enum Why { BUMP, BLOOD, HIGH, TALK, RENT }
+    public enum Why { BUMP, BLOOD, HIGH, TALK, RENT, THEFT, BREAK_IN }
     public enum Step { WORDS, BLOWS, OVER }
     /** How it ended. */
     public enum End { MADE_UP, WALKED, BACKED_DOWN, QUIT, KNOCKED_OUT, BROKEN_UP, POLICE, PLAYER, SPLIT }
@@ -31,8 +31,10 @@ public final class Quarrels {
         public Step step = Step.WORDS; public End end;
         public float heatA, heatB; public int turns;
         /** Whoever's trying to stop it, whoever's piled in, whoever's had enough. */
-        public Npc calmer, joined, quit;
+        public Npc calmer, joined, backed, quit; double joinedAt;
         public Npc shoved;
+        /** Simon: what he came over to say, when there's a history behind it. */
+        public String open;
         double next, blowsAt, shoveAt = -1, calmAt = -1, calmNext, nosy = -1; float hpA, hpB; int butts; boolean looked, helped; double saidStop;
         Row(Npc a, Npc b, Why why, double now) { this.a = a; this.b = b; this.why = why; since = now; next = now + .5; }
         boolean has(Actor n) { return n == a || n == b; }
@@ -59,10 +61,11 @@ public final class Quarrels {
 
     public Quarrels(Rpg g, City city) { this.g = g; this.city = city; }
     /** A save was loaded: what they think of each other is in there, the shouting isn't. */
-    public void forget() { rows.clear(); asked.clear(); settled.clear(); sorry.clear(); nextScan = quietTill = 0; }
+    public void forget() { rows.clear(); spats.clear(); asked.clear(); settled.clear(); sorry.clear(); nextScan = quietTill = 0; }
 
     public Row of(Actor n) { for (Row r : rows) if (r.has(n) || r.calmer == n || r.joined == n) return r; return null; }
     /** Mouths or fists, it's theirs. */
+    public boolean arguing(Npc n, Actor o) { Row r = of(n); return r != null && r.step == Step.WORDS && r.has(n) && r.has(o); }
     public boolean in(Npc n) { Row r = of(n); return r != null && (r.step == Step.WORDS || r.calmer == n); }
     /** It's done between these two, so the last punch isn't a reason to start again. */
     public boolean settled(Npc n, Actor o) { Double at = settled.get(pair(n.id, o.id)); return at != null && g.time - at < 40 && n.cs.lastHurt <= at + .7; }
@@ -71,7 +74,7 @@ public final class Quarrels {
     // ------------------------------------------------------------------ who they are
     /** What's in them. Weed and smack put you on a bench, the rest puts you in somebody's face. The bar plugs in here. */
     public static float loose(Npc n) {
-        var i = n.intoxication; if (i == null) return 0;
+        var i = n.intoxication; if (i == null) return 0; if (i.drug == null) return .9f * i.strength;
         return switch (i.drug) { case WEED, HEROIN -> -.5f * i.strength; default -> i.strength; };
     }
     /** How short their fuse is with this one, 0 to 1. */
@@ -89,20 +92,64 @@ public final class Quarrels {
     private static boolean armed(Actor a) { return a.main() != null || a.off() != null; }
 
     /** Out and about with nothing on, nobody's crew, nobody's employee right now, and nothing in their hands. */
-    boolean free(Npc n) {
+    public boolean free(Npc n) {
         if (!n.alive || !n.loaded || n.routine == null || n.watch() || n.companionOf != 0 || n.asleep() || n.duty != null || n.hunt != null || n.fightTarget != 0 || n.fearOf != 0 || n.ragdoll != 0 || n.reacting
                 || n.restraint != 0 || n.drugAction != null || n.working != null || n.carryBody != 0 || armed(n) || n.hp < .7f * n.maxHp()) return false;
         if (n.goal != Brain.Goal.CITY && n.goal != Brain.Goal.SOCIALIZE && n.goal != Brain.Goal.IDLE && n.goal != Brain.Goal.WANDER) return false;
         if (n.role == Npc.Role.MUGGER || n.role == Npc.Role.THUG || n.role == Npc.Role.THIEF || city.roles.tight(n.id)) return false;   // that lot don't argue, they shoot
         if (n.routine.schedule != Routine.Schedule.IDLE && n.routine.onShift(g.state.hourOfDay())) return false;
+        if (city.smart.counters.queued(n) || city.nightlife.out(n) && dark.life.Intoxication.loose(n) < .5f) return false;   // he's ordering, call him an idiot after
         return n != city.klasp.locked && n != city.klasp.social.talkingTo() && g.interact.of(n) == null && !city.ems.onCrew(n) && !g.law.inCustody(n) && !city.life.motives.shaken(n)
                 && !city.alarm.shock.busy(n) && city.events.of(n) == null && !city.raids.keptBack(n) && of(n) == null;
+    }
+
+    // ------------------------------------------------------------------ the ones who go home together
+    /** Who's with who. Nobody in this town was with anybody, so it's worked out from who lives under one roof, same answer every time. */
+    private final Map<Long, Long> couples = new HashMap<>(); private int counted = -1;
+    public Npc other(Npc n) {
+        if (counted != g.npcs.size()) {
+            counted = g.npcs.size(); couples.clear(); var homes = new HashMap<String, List<Npc>>();
+            for (Npc o : g.npcs) if (o.alive && o.routine != null && o.home() != null && !o.home().isBlank() && !o.soldier && !city.roles.tight(o.id) && o.routine.visitor == null) homes.computeIfAbsent(o.home(), k -> new ArrayList<>()).add(o);
+            for (var l : homes.values()) { l.sort(java.util.Comparator.comparingLong(o -> o.id)); for (int i = 0; i + 1 < l.size(); i += 2) if (g.roll(l.get(i).id * 59, l.get(i + 1).id) < .6) { couples.put(l.get(i).id, l.get(i + 1).id); couples.put(l.get(i + 1).id, l.get(i).id); } }
+        }
+        return couples.get(n.id) instanceof Long id && g.actor(id) instanceof Npc o && o.alive ? o : null;
+    }
+    /** One domestic: the talking's David's, who's sorry after is mine. */
+    private static final class Spat { final Npc a, b; final double since; double quiet = -1; Spat(Npc a, Npc b, double t) { this.a = a; this.b = b; since = t; } }
+    private final List<Spat> spats = new ArrayList<>();
+    public int spatted, kissed, stormed;
+    /** How badly today's been set up for it: rent, an empty cupboard, a few drinks, or just whoever they are. */
+    private double strain(Npc a, Npc b) { return .08 + (behind(a) || behind(b) ? .25 : 0) + (city.trade.larder(a) + city.trade.larder(b) == 0 ? .2 : 0) + .4 * Math.max(0, Math.max(loose(a), loose(b))) + .2 * Math.max(temper(a, b), temper(b, a)); }
+    public boolean spat(Npc a, Npc b) {
+        city.life.scenarios.interrupt(a); city.life.scenarios.interrupt(b); a.speechUntil = Math.min(a.speechUntil, g.time); b.speechUntil = Math.min(b.speechUntil, g.time); if (a.speech != null && a.speechUntil <= g.time) a.speech = null; if (b.speech != null && b.speechUntil <= g.time) b.speech = null;
+        if (!city.banter.start(a, b, "quarrel.couple")) return false;
+        spats.add(new Spat(a, b, g.time)); spatted++; if (trace) System.out.printf(java.util.Locale.ROOT, "      (couple) %.1f %s and %s are at it%n", g.time, a.name, b.name); return true;
+    }
+    private void spats() {
+        for (var it = spats.iterator(); it.hasNext(); ) {
+            Spat s = it.next(); Npc a = s.a, b = s.b; if (gone(a) || gone(b) || a.fearOf != 0 || b.fearOf != 0 || a.distTo(b) > 9) { it.remove(); continue; }
+            if (city.banter.inChat(a) || a.speech != null || b.speech != null) { s.quiet = -1; continue; }
+            if (s.quiet < 0) s.quiet = g.time; if (g.time - s.quiet < .8) continue; it.remove();
+            // David, last word's the one who's had enough. Half the time they're holding hands by the corner anyway
+            boolean ok = g.roll(a.id * 61 + b.id, (long) s.since) < .55 + .25 * (Temperament.of(b).objective == Temperament.Objective.DEFUSE ? 1 : 0) - .3 * Math.max(temper(a, b), temper(b, a));
+            if (ok) { kissed++; String l = city.banter.line("quarrel.makeup", b, a, false); say(b, l == null ? "Come here. I'm sorry." : l); gesture(b, Npc.Reply.SHRUG); gesture(a, Npc.Reply.NOD); city.relations.nudge(a.id, b.id, .03f, "made up"); city.relations.nudge(b.id, a.id, .03f, "made up"); }
+            else { stormed++; gesture(b, Npc.Reply.SHAKE); off(b, a); city.relations.nudge(a.id, b.id, -.05f, "a row at home"); city.relations.nudge(b.id, a.id, -.05f, "a row at home"); }
+            if (trace) System.out.printf(java.util.Locale.ROOT, "      (couple) %.1f %s and %s: %s%n", g.time, a.name, b.name, ok ? "made up" : b.name + " walks off");
+        }
+    }
+    private void off(Npc n, Npc from) {
+        double away = Math.atan2(n.z - from.z, n.x - from.x);
+        for (int k = 0; k < 9; k++) {
+            double t = away + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2) * Math.PI / 6; float x = n.x + (float) Math.cos(t) * 9, z = n.z + (float) Math.sin(t) * 9;
+            if (!g.vox.navigation.validPoint(x, rpg.world.Ground.at(x, z), z, d -> !d.locked)) continue;
+            n.duty = new rpg.ai.Duty(rpg.ai.Duty.Kind.MOVE_ASIDE, 0, x, z, Float.NaN, false, g.time + 12, "walking it off"); n.nextThink = 0; return;
+        }
     }
 
     // ------------------------------------------------------------------ how it starts
     /** Once per pair per reason in a while: people don't reroll their temper every half second. */
     private boolean due(Npc a, Npc b, Why why, double every) {
-        long k = pair(a.id, b.id) * 8 + why.ordinal(); Double at = asked.get(k);
+        long k = pair(a.id, b.id) * 16 + why.ordinal(); Double at = asked.get(k);
         if (at != null && g.time - at < every) return false;
         if (asked.size() > 6000) asked.clear();
         asked.put(k, g.time); return true;
@@ -120,12 +167,13 @@ public final class Quarrels {
             Double done = settled.get(pair(a.id, b.id)); if (done != null && g.time - done < 240) continue;   // give it a rest, you two
             Why why = null; Npc first = a;
             float ab = city.relations.of(a.id, b.id), ba = city.relations.of(b.id, a.id);
+            if (d < 3 && other(a) == b && see(a, b) && due(a, b, Why.TALK, 600)) { if (g.roll(a.id * 67 + b.id, (long) g.time) < strain(a, b) && !crowded(a.x, a.z)) { Npc x = temper(a, b) >= temper(b, a) ? a : b; spat(x, x == a ? b : a); } continue; }
             if (d < .8f && touched(a, b) && due(a, b, Why.BUMP, 30)) {
-                bumps++;
+                bumps++; city.life.lost.jolt(a, b); boolean mess;
                 // whoever was stood there got walked into. He's the one with the complaint
                 first = Math.hypot(a.vx, a.vz) < Math.hypot(b.vx, b.vz) ? a : b;
-                Npc by = first == a ? b : a;
-                if (g.roll(first.id * 31 + by.id, (long) (g.time * 4)) < temper(first, by) * temper(first, by) * .9) why = Why.BUMP;
+                Npc by = first == a ? b : a; mess = city.life.lost.armful.jolt(first, by, soft(by) || temper(by, first) < .4f);
+                if (g.roll(first.id * 31 + by.id, (long) (g.time * 4)) < temper(first, by) * temper(first, by) * (mess ? 1.4 : .9)) why = Why.BUMP;
                 else if (g.time - sorry.getOrDefault(by.id, -99.0) > 40 && by.speech == null) {
                     sorry.put(by.id, g.time); String s = soft(by) ? g.ai.fresh(by, "Oh God, sorry. Sorry.", "Sorry! My fault.") : temper(by, first) > .5f ? g.ai.fresh(by, "Watch it.", "Eyes up, huh?") : g.ai.fresh(by, "Sorry. Didn't see you.", "My bad.", "Excuse me.");
                     if (s != null) g.ai.say(by, s);
@@ -139,7 +187,7 @@ public final class Quarrels {
                 first = loose(a) >= loose(b) ? a : b;
                 if (g.roll(first.id * 41, (long) g.time) < .15 + .4 * loose(first)) why = Why.HIGH;
             }
-            if (why == null && d < 3 && due(a, b, Why.RENT, 240) && a.homeStructure != null && a.homeStructure.equals(b.homeStructure)) {
+            if (why == null && d < 3 && due(a, b, Why.RENT, 240) && a.home() != null && a.home().equals(b.home())) {
                 Npc owes = behind(a) && !behind(b) ? a : behind(b) && !behind(a) ? b : null;
                 if (owes != null) { first = owes == a ? b : a; if (g.roll(first.id * 43, (long) g.time) < .2 + temper(first, owes) * .5) why = Why.RENT; }
             }
@@ -167,7 +215,7 @@ public final class Quarrels {
         rows.add(r); started++;
         for (Npc n : List.of(a, b)) {
             city.life.scenarios.interrupt(n); if (n.seatFurniture != 0) g.ai.brain().seating.stand(n);
-            n.socialPartner = 0; n.chatUntil = -9; n.answerAt = -1; n.legs = null; n.hasGoalPos = false; n.speechUntil = Math.min(n.speechUntil, g.time); n.nextThink = 0;
+            n.socialPartner = 0; n.chatUntil = -9; n.legs = null; n.hasGoalPos = false; n.speechUntil = Math.min(n.speechUntil, g.time); n.nextThink = 0;
         }
         g.state.commit("QuarrelStarted", a.id, b.id, rpg.world.Places.jurisdiction(a.x, a.z), 0, a.name + " has it out with " + b.name + " (" + why + ")");
         if (trace) System.out.printf(java.util.Locale.ROOT, "      (row) %.1f %s (%s, nerve %.2f) and %s (%s, nerve %.2f): %s, heat %.2f/%.2f, at %.1f,%.1f%n", g.time, a.name, Temperament.of(a), nerve(a, b), b.name, Temperament.of(b), nerve(b, a), why, r.heatA, r.heatB, a.x, a.z);
@@ -177,6 +225,7 @@ public final class Quarrels {
     // ------------------------------------------------------------------ and how it goes
     public void update() {
         if (g.time >= nextScan) { nextScan = g.time + .2; scan(); }
+        spats();
         for (Row r : List.copyOf(rows)) {
             if (r.step == Step.WORDS) words(r); else if (r.step == Step.BLOWS) fight(r);
             if (r.step != Step.OVER) { player(r); if (r.step != Step.OVER) friends(r); }
@@ -188,7 +237,7 @@ public final class Quarrels {
 
     private void words(Row r) {
         Npc a = r.a, b = r.b;
-        if (gone(a) || gone(b) || a.distTo(b) > 7) { finish(r, End.SPLIT, null); return; }
+        if (gone(a) || gone(b) || a.distTo(b) > (r.turns == 0 && g.time - r.since < 7 ? 11 : 7)) { finish(r, End.SPLIT, null); return; }
         for (Npc n : List.of(a, b)) {
             Npc o = r.other(n);
             // something worse turned up. Nobody argues over rent with a gun going off
@@ -206,7 +255,7 @@ public final class Quarrels {
         }
         if (r.turns > 2 && soft(n) && h < .9f && r.heat(o) > .55f) { say(n, "Okay. Okay! I'm going.", "I don't want any trouble. I'm leaving.", "Fine, you win. God."); gesture(n, Npc.Reply.STOP); finish(r, End.BACKED_DOWN, n); return; }
         if (r.turns > 3 && r.heatA < .28f && r.heatB < .28f) {
-            say(n, "Look, I'm sorry. Long day.", "Forget it. We're good.", "This is stupid. Sorry."); gesture(n, Npc.Reply.SHRUG); finish(r, End.MADE_UP, null); return;
+            String nice = city.banter.line("quarrel.makeup", n, o, false); if (nice != null) say(n, nice); else say(n, "Look, I'm sorry. Long day.", "Forget it. We're good.", "This is stupid. Sorry."); gesture(n, Npc.Reply.SHRUG); finish(r, End.MADE_UP, null); return;
         }
         if (h >= 1 && r.turns > 3) {
             if (nerve(n, o) >= SWINGS) { r.shoved = o; r.shoveAt = g.time + .8; n.hasGoalPos = false; say(n, "That's it!", "Say it again. Say it!", "Alright, let's go!"); Faces.react(g, n, Faces.Mood.FURIOUS, 6); return; }
@@ -214,8 +263,10 @@ public final class Quarrels {
         }
         if (r.turns > 11) { say(n, "This is going nowhere. Neither are you.", "I've got better things to do."); finish(r, End.WALKED, n); return; }
         boolean hot = g.roll(n.id * 7 + r.turns, (long) (r.since * 10)) < .15 + h;
-        String l = r.turns == 1 ? opener(r, n, o) : r.turns == 2 ? answer(r, n, o, hot) : hot ? h > .72f ? g.ai.fresh(n, HOT) : g.ai.fresh(n, SORE) : g.ai.fresh(n, COOL);
-        if (l != null) g.ai.reply(n, l);
+        // David, yours first, mine when you've got nothing. Don't get used to me saying it
+        String l = r.open != null ? r.open : r.turns <= 2 ? city.banter.line(r.turns == 1 ? "quarrel.start" : "quarrel.answer", n, city.banter.facts(n, o).with("why", r.why.name().toLowerCase(java.util.Locale.ROOT)).with("hot", hot), false) : city.banter.line(!hot ? "quarrel.cool" : h > .72f ? "quarrel.worse" : "quarrel.more", n, city.banter.facts(n, o).with("why", r.why.name().toLowerCase(java.util.Locale.ROOT)), false);
+        if (l == null) l = r.turns == 1 ? opener(r, n, o) : r.turns == 2 ? answer(r, n, o, hot) : hot ? h > .72f ? g.ai.fresh(n, HOT) : g.ai.fresh(n, SORE) : g.ai.fresh(n, COOL);
+        r.open = null; if (l != null) g.ai.reply(n, l);
         gesture(n, hot ? h > .6f && (r.turns & 3) == 3 ? Npc.Reply.POINT : Npc.Reply.ARGUE : r.turns % 2 == 0 ? Npc.Reply.STOP : Npc.Reply.SHRUG);
         Faces.react(g, n, h > .8f ? Faces.Mood.FURIOUS : hot ? Faces.Mood.ANGRY : Faces.Mood.DISGUSTED, 3);
         float sting = Ways.of(o).touchy();
@@ -228,7 +279,7 @@ public final class Quarrels {
     private void shove(Row r) {
         Npc o = r.shoved, n = r.other(o);
         if (g.time < r.shoveAt) return;
-        // stood off too far for it: hold() is walking them in. Give it a moment, then swing anyway
+        // hold() is walking him in. If something's in the way, he swings from where he is
         if (!city.melee.opener(n, o) && g.time - r.shoveAt < 2) return;
         if (trace) System.out.printf(java.util.Locale.ROOT, "      (row) %.1f shove at %.2f m, %s%n", g.time, n.distTo(o), g.time - r.shoveAt < 2 ? "hands on" : "never got there: " + city.melee.openerWhy(n, o));
         g.law.swung(n, o);
@@ -252,17 +303,28 @@ public final class Quarrels {
         if (t < 2) return;
         for (Npc n : List.of(a, b)) {
             Npc o = r.other(n), cop = g.ai.lawInSight(n, r.x(), r.z(), 16);
-            if (cop != null) { say(n, "Cops! Go!", "Shit, cops."); finish(r, End.POLICE, n); return; }
+            if (cop != null) { booked(r, cop); say(n, "Cops! Go!", "Shit, cops."); finish(r, End.POLICE, n); return; }
         }
         // had enough: it hurts more than it's worth. How much is worth it is up to them
         for (Npc n : List.of(a, b)) {
-            Npc o = r.other(n); float lost = (n == a ? r.hpA : r.hpB) - n.hp, take = n.maxHp() * (.42f + .3f * Math.min(1, nerve(n, o)));
+            Npc o = r.other(n); float lost = (n == a ? r.hpA : r.hpB) - n.hp, take = n.maxHp() * (.42f + .3f * Math.min(1, nerve(n, o))) * (r.joined == null ? 1 : r.backed == n ? 1.45f : .7f);   // two against one: he lasts longer, the other one doesn't
             boolean spent = t > 16 + 14 * g.roll(n.id, (long) (r.since * 10)) && n.hp <= o.hp;
+            if (r.joined != null && g.time - r.joinedAt < 3.5) continue;   // his mate's only just got there
             if (t < 5 || lost < take && !spent || n.reacting || n.cs.staggered > 0 || city.melee.grapple.of(n) != null) continue;
             say(n, spent && lost < take ? new String[]{"Enough. I can't... enough.", "I'm done. I'm getting too old for this."} : new String[]{"Alright! Enough! You win!", "Stop! I'm done! I'm done!", "Okay! Okay! Jesus!"});
             gesture(n, Npc.Reply.STOP); finish(r, End.QUIT, n); return;
         }
         for (Npc n : List.of(a, b)) if (n.fightTarget == 0 && n.fearOf == 0 && !n.reacting && r.quit == null) g.ai.provoked(n, r.other(n));
+        if (r.joined != null && !gone(r.joined) && r.joined.fightTarget == 0 && r.joined.fearOf == 0 && !r.joined.reacting) g.ai.provoked(r.joined, r.other(r.backed));
+    }
+
+    /** He's stood there watching them slug it out. He doesn't need it phoned in to him. */
+    private void booked(Row r, Npc cop) {
+        for (Npc n : List.of(r.a, r.b)) {
+            Npc o = r.other(n); if (g.time - n.cs.lastAttack > 12) continue;   // only took it, never threw one
+            dark.law.Enforcement.Incident in = null; for (var i : city.enforcement.incidents.values()) if (i.truth() == n.id && i.victim == o.id && i.kind.equals("DISORDERLY") && g.state.minutes - i.minutes <= (g.time - r.since + 2) * g.minuteRate()) in = i;
+            if (in == null) g.law.witnessedBy(cop, n, "DISORDERLY", o.id, 0); else city.enforcement.report(in.id, "officer:" + cop.id, n.id, "", .95f, .95f);
+        }
     }
 
     /** Whoever cares, or can't help themselves. One to stop it, one to make it worse. */
@@ -288,12 +350,12 @@ public final class Quarrels {
             if (o == a || o == b || !o.loaded || !o.alive || o.distTo(a) > 13 || !free(o) || !g.ai.canSee(o, a) && !g.ai.canSee(o, b)) continue;
             float ba = bond(o, a), bb = bond(o, b), tie = Math.max(ba, bb); Temperament t = Temperament.of(o);
             if (tie >= .3f && Math.min(ba, bb) < .3f && r.step == Step.BLOWS && t.fight(o) >= .2f && t.objective != Temperament.Objective.DEFUSE) { if (tie > bestF) { bestF = tie; fighter = o; theirs = ba > bb ? a : b; } continue; }
-            double want = (t.objective == Temperament.Objective.DEFUSE ? .35 : t.objective == Temperament.Objective.DEFEND ? .15 : 0) + tie - .5 * t.flee + .5 * g.roll(o.id, (long) (r.since * 10));
+            double want = (t.objective == Temperament.Objective.DEFUSE ? .35 : t.objective == Temperament.Objective.DEFEND ? .15 : 0) + tie - .5 * t.flee + .5 * g.roll(o.id, (long) (r.since * 10)) - (tie >= .3f && Math.min(ba, bb) < .3f && t.objective != Temperament.Objective.DEFUSE ? 1.1 * t.fight(o) : 0);   // a hothead doesn't referee his own mate's row
             if (want > bestC) { bestC = want; calmer = o; }
         }
         // getting beaten on your mate's time? He's in
         if (fighter != null && r.joined == null && theirs.hp < (theirs == a ? r.hpA : r.hpB) - .06f * theirs.maxHp()) {
-            Npc foe = r.other(theirs); String who = first(fighter, theirs); r.joined = fighter;
+            Npc foe = r.other(theirs); String who = first(fighter, theirs); r.joined = fighter; r.backed = theirs; r.joinedAt = g.time;
             say(fighter, who == null ? "Get off them!" : "Get off " + who + "!", "Hey! Try me instead!"); g.ai.provoked(fighter, foe);
             city.relations.nudge(theirs.id, fighter.id, .15f, "backed them up in a fight"); city.relations.nudge(foe.id, fighter.id, -.25f, "jumped into a fight against them");
             if (trace) System.out.printf("      (row) %.1f %s piles in for %s%n", g.time, fighter.name, theirs.name);
@@ -303,7 +365,7 @@ public final class Quarrels {
         }
     }
     /** What they are to each other, 0 to 1. Living under one roof counts for a lot, whatever they say about it. */
-    private float bond(Npc o, Npc x) { return Math.max(city.relations.of(o.id, x.id), o.homeStructure != null && o.homeStructure.equals(x.homeStructure) && !o.homeStructure.isBlank() && o.homeX == x.homeX && o.homeZ == x.homeZ ? .5f : 0); }
+    private float bond(Npc o, Npc x) { return Math.max(city.relations.of(o.id, x.id), o.home() != null && o.home().equals(x.home()) && !o.home().isBlank() && o.homeX == x.homeX && o.homeZ == x.homeZ ? .5f : 0); }
 
     // ------------------------------------------------------------------ the player sticks their nose in
     private float likes(Npc n) { return city.relations.of(n.id, city.me); }
@@ -379,6 +441,8 @@ public final class Quarrels {
             n.nextThink = 0;
         }
         if (r.joined != null && r.joined.alive) { Npc j = r.joined; settled.put(pair(j.id, r.a.id), g.time); settled.put(pair(j.id, r.b.id), g.time); g.ai.calm(j); }
+        city.adversaries.feuds.ended(r.a, r.b, end == End.MADE_UP, end == End.QUIT || end == End.KNOCKED_OUT ? loser : null, fought);
+        if (r.why == Why.THEFT || r.why == Why.BREAK_IN) city.adversaries.feuds.wrong(r.a.id, r.b.id, "robbed", r.why == Why.THEFT ? "you robbed me" : "you were in my house", 15);
         // the bit that lasts: what they think of each other tomorrow
         float mine = switch (end) { case MADE_UP -> .03f; case WALKED -> -.1f; case BACKED_DOWN -> -.08f; case BROKEN_UP -> fought ? -.2f : -.08f; case QUIT, KNOCKED_OUT -> -.15f; default -> fought ? -.2f : -.08f; };
         String why = end == End.MADE_UP ? "made up after a row" : fought ? "a fistfight" : "a row in the street";
@@ -430,8 +494,15 @@ public final class Quarrels {
         return true;
     }
 
+    /** The last bit, on his own feet. The engine walks to the middle of a block, so "half a step closer" used to mean stood there like a prick at 1.18 m. */
+    public void pace(Npc n, float dx, float dz, float left, float fast, float dt) {
+        float v = Math.clamp(left * 4, -fast, fast), x = n.x + dx * v * dt, z = n.z + dz * v * dt;
+        if (n.body == 0 || !n.grounded || !g.vox.navigation.validPoint(x + dx * Math.signum(v) * n.radius, n.y, z + dz * Math.signum(v) * n.radius, k -> !k.locked)) return;
+        g.game.commands().moverPlace(n.body, x, n.y, z, dx * v, 0, dz * v); n.vx = dx * v; n.vz = dz * v;
+    }
+
     /** From the routine: where they stand and who they're looking at while it's still words. True: the day's on hold. */
-    boolean hold(Npc n) {
+    boolean hold(Npc n, float dt) {
         Row r = of(n); if (r == null) return false;
         if (n == r.calmer) {
             float x = r.x(), z = r.z(), dx = r.b.x - r.a.x, dz = r.b.z - r.a.z, l = Math.max(.1f, (float) Math.hypot(dx, dz)), side = (n.x - x) * -dz + (n.z - z) * dx > 0 ? 1 : -1, out = r.step == Step.BLOWS ? 1.7f : 1.1f;
@@ -441,13 +512,14 @@ public final class Quarrels {
             n.routine.doing = n.lastOutcome = "breaking up a row"; return true;
         }
         if (!r.has(n) || r.step != Step.WORDS) return false;
-        Npc o = r.other(n); float d = n.distTo(o), gap = r.shoveAt >= 0 && g.time > r.shoveAt ? .72f : 1.3f - .4f * Math.min(1, r.hottest());
+        Npc o = r.other(n); float d = Math.max(.05f, n.distTo(o)), gap = r.shoveAt >= 0 && g.time > r.shoveAt ? .8f : 1.45f - .35f * Math.min(1, r.hottest());
         boolean mover = r.shoveAt >= 0 ? n != r.shoved : r.heat(n) > r.heat(o) || r.heat(n) == r.heat(o) && n == r.a;
-        if (d > gap + .25f && (mover || d > 2.2f)) {
-            float k = (r.shoveAt >= 0 && g.time > r.shoveAt ? .5f : gap) / Math.max(.1f, d);   // aim through him, the legs pull up short
-            if (d > 2.2f) g.ai.brain().travel(n, o.x + (n.x - o.x) * k, o.y, o.z + (n.z - o.z) * k, false, .2f); else { g.ai.closeIn(n, o.x + (n.x - o.x) * k, o.z + (n.z - o.z) * k); }
-        } else if (d < gap - .22f && !mover && d > .05f) g.ai.closeIn(n, o.x + (n.x - o.x) / d * gap, o.z + (n.z - o.z) / d * gap);   // nose to nose, not nose through nose
-        else g.ai.desire(n, AiSystem.A_HOLD);
+        if (d > 2.2f) g.ai.brain().travel(n, o.x + (n.x - o.x) / d * gap, o.y, o.z + (n.z - o.z) / d * gap, false, .2f);
+        else {
+            n.hasGoalPos = false; g.ai.desire(n, AiSystem.A_HOLD);
+            // the hotter one walks in, the other one gives ground. Nose to nose, not nose through nose
+            if (mover ? d > gap + .06f : d < gap - .15f) pace(n, (o.x - n.x) / d, (o.z - n.z) / d, d - gap, r.shoveAt >= 0 ? 1.3f : .8f, dt);
+        }
         n.wantYaw = (float) Math.atan2(n.x - o.x, n.z - o.z);
         n.routine.doing = n.lastOutcome = "arguing";
         return true;
@@ -467,6 +539,8 @@ public final class Quarrels {
             case HIGH -> g.ai.fresh(n, "What are you looking at?", "Hey. Hey! You got a problem?", "You're staring. Why's everybody staring?");
             case TALK -> g.ai.fresh(n, "What's that supposed to mean?", "Excuse me? Say that again.", "You always do that. Every time.");
             case RENT -> who != null ? g.ai.fresh(n, who + ", you still owe on the rent.", "Where's the rent money, " + who + "?") : g.ai.fresh(n, "You still owe on the rent.", "Where's your half of the rent?");
+            case BREAK_IN -> g.ai.fresh(n, "What the hell are you doing in my home?", "Hey! Put that down! That's mine!");
+            case THEFT -> g.ai.fresh(n, "Hey! That's mine. I saw you pick it up.", "You just put my money in your pocket.");
         };
     }
     private String answer(Row r, Npc n, Npc o, boolean hot) {
@@ -476,6 +550,8 @@ public final class Quarrels {
             case HIGH -> hot ? g.ai.fresh(n, "What are you on?", "Back up. You're a mess.", "I'm looking at an idiot.") : g.ai.fresh(n, "Nobody's staring. Go drink some water.", "Easy. You okay?");
             case TALK -> hot ? g.ai.fresh(n, "It means what it means.", "You heard me.", "Oh, now you're listening?") : g.ai.fresh(n, "I didn't mean it like that.", "Don't take it that way.");
             case RENT -> hot ? g.ai.fresh(n, "I said you'd get it!", "You're going to do this out here?", "I heard you the first ten times!") : g.ai.fresh(n, "I'm short this week. I'm sorry.", "I know. I'm working on it.");
+            case BREAK_IN -> hot ? g.ai.fresh(n, "Get out of my way.", "You never saw me. Move.") : g.ai.fresh(n, "Easy. I'm going. I'm going.", "Wrong door. I'll just go.");
+            case THEFT -> hot ? g.ai.fresh(n, "It was on the ground. Finders keepers.", "Prove it's yours.") : g.ai.fresh(n, "This? I didn't know whose it was.", "Alright, alright. I was going to ask.");
         };
     }
     private static final String[] SORE = {"Are you even listening to yourself?", "Don't talk to me like that.", "Oh, so it's my fault now?", "Who do you think you are?", "Lower your voice.", "You're unbelievable, you know that?", "Say sorry. It's not hard.", "Everybody's looking at you. Congratulations."};

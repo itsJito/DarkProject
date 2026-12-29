@@ -1,52 +1,210 @@
 # DarkProject Changelog
 
-## Alpha 0.0.2.4 · Astratto South
+## Alpha 0.0.2.5
 
-### 26 December · South shift 3 closed at 21:54 ET · Amber
+Developers: Hoodie (Astratto North), Shadow (Astratto South)
 
-- Verified packed geography and terrain. The broader test build stopped at 11 existing RouteBook compilation errors. All 49,614 bank probes passed. Visual review of the wardrobe retry and the replacement river angle carries forward.
+Team at Astratto North: Simon Nasir, Chris Hyde and David Morales. Astratto South: Shadow (Mark Leonard), Aaron Rogers, Leslie Mills and Andrew Horton. In progress since 27 December 2026.
 
-### 26 December · South shift 3 · Shadow (Mark Leonard)
+### Astratto South - PARADISO Phase 1 - 28 December
 
-- Rebuilt the one-metre terrain, water geometry, survey and collision for all five natural waterways. Added intermediate bends with fixed survey coordinates and grade controls. Retained existing crossing offsets and Palm Canal’s four stations.
-- The first bank check found three wet outer probes. Reduced curvature on short reaches and sampled bends roughly every seven metres. The repeat passed 26,316 channel stations and the 17,142 m circuit through all 16 districts.
-- Extended North’s AstrattoCam with headroom, lateral clearance and footroom by shot size, collision checks along the camera path, five-point grades and an Emerald River subject. EXSTRESS now checks contrast and clipping, reports best and worst sample times and reads older reels. [Survey notes](PARADISO/QA/Phase_01/South24Shift3.md)
+- Shadow (Mark Leonard) imported the 14 Map 3.3 annexes, preserving core coordinates, stable IDs and 500 residents. Survey outlines, location tests and climate falloff follow disconnected land and interior exclusions. The measured city footprint is 4,008,636 m². Whole-metre planning coordinates account for a 304 m² net difference from the district table. Lake Eden, Esmerelda River, Delgado River and Jefferson use the revised display names.
+- Shadow updated AstrattoCam to check both ends of a full or wide subject against the frame edges. Unintentional clipping stays below the rejection line through smoothing. EXSTRESS checks all retained PARADISO pictures, rejects a failing sustained interval and judges before rounding. The camera regression suite now runs on the ten-point scale. The summit camera now targets the crest. An unoriented wide landscape no longer triggers the prone actor facing test. The summit take improved from 5.8 to 9.4 across the change in composition and scoring. Map-only capture compilation can reuse the built city launcher.
+- Aaron Rogers imported the new highway alignments and crossing reservations, planted 897 citrus trees, added grass, shells and scree, and closed open sides on four spring outcrops. The survey counts 149 route lines and 20 crossing reservations. Earlier commissioning totals in the GDD still list 147 and 19.
+- Andrew Horton coupled local rain to gusts and surface type, with short soil spatter, water rebounds and paired normal ripples. Windward morning showers and inland afternoon cloud growth use the existing weather states. Water contact uses mean level on a one-metre grid. Paired 720p High runs on the GTX 1050 Ti measured 0.36 to 0.47 ms more median GPU time in heavy rain than clear weather across three views.
+- Leslie Mills prepared the section 4.21 casino, street, cashier and service models, loose pieces and interaction anchors for North's 0.0.3.0 work. See `division/South/Leslie/Casino25.md`. No gambling gameplay ships with this art handoff.
 
-### 26 December · South shift 3 · Team
+### AstrattoSkript, KMPYLR and SERVELLO
 
+**What it is.** AstrattoSkript is our own language for missions and cutscenes. They used to need Java. Now they're text files in `game/src/main/missions`, with what people say in `missions/text`.
+
+**How it works.** Three parts:
+
+1. **AstrattoSkript**, the language: one command a line, with variables, questions, loops and subroutines.
+2. **KMPYLR**, the compiler (`Astratto/tools/askript/kmpylr.py`). It reads every script, names all the mistakes with file and line, and writes one small binary file, `main.ask`.
+3. **SERVELLO**, the machine that plays `main.ask`. It's inside the Astratto Engine, in C++ (`native/src/script`). It runs a script until it wants something from the game, hands that over, and carries on with the answer. A slow command can't hold up a frame, and a broken script is stopped by itself while the others go on.
+
+The full guide for every developer is `Astratto/docs/ASTRATTOSKRIPT.md`. All commands are in `Astratto/tools/askript/COMMANDS.md`.
+
+**What's in the language**
+
+- Missions have a fixed shape: `MISSION_START`, start, failed and cleanup as subroutines, `MISSION_END`. When the player dies or gets arrested, the machine drops the mission and goes straight to failed and cleanup (`HAS_DEATHARREST_BEEN_EXECUTED`).
+- `IF`, `ELSE`, `WHILE`, `REPEAT`, `SWITCH` with `CASE`, `DEFAULT` and `BREAK`. Up to 8 questions joined with `AND` or `OR`, and `NOT`.
+- Variables are declared: `VAR_INT`, `VAR_FLOAT` and `VAR_TEXT_LABEL` for everybody, `LVAR_` for one script, up to 1024 of its own. Rows of them (`guard[8]`), text in variables (`$line`), and two clocks for each script, `TIMERA` and `TIMERB`.
+- `++`, `--`, `a = b * c`, `+=@` for an amount a second, `=#` between whole numbers and decimals.
+- Capitals don't matter. Coordinates go X, Y, Z with Z up, times are thousandths of a second.
+
+**What changed since the first version**
+
+- The first version's way of writing (`:LABEL`, `$NAME`, `jump_if_false`, quotes around everything) is gone. The language is written the way the producers' six example scripts are, and all six compile unchanged.
+- The game has a table of 472 commands: people and their orders, weapons, pickups, the radar, timers and counters, the wanted level, weather, crowds, areas, the camera and cutscenes. 236 of them work. The others are for things the game hasn't got, cars for example. A script that uses one still compiles and plays, the command does nothing, and the log says once what's missing.
+- Anybody in a scene can talk, the player too, in the same speech bubbles and voices as on the street: `CHAR_SAY`, `CHAR_SHOUT`, `CHAR_WHISPER`, `CHAR_THINK`.
+- New camera for scenes: `FOLLOW_CHAR_WITH_CAMERA` follows somebody in one take, from any side, and stays out of walls. `MOVE_CAMERA_BEHIND_PLAYER` ends a scene without a cut.
+- `CARRY_CUTSCENE_TO_AREA` moves a scene to another place in the middle of a take.
+- Mission texts, big titles, tips, timers and counters have their own drawing (`dark/story/Words`). People a mission hires keep their own heads (`dark/story/Hired`).
+- What a script switches off comes back when it ends or breaks: control, camera, fade, weather, crowds, the speed of time.
+- A film saved in Director mode writes its mission in the new form.
+- `game/tools/walk.py` walks a scene's people through the ground plan without the game and names everything they'd bump into.
+- Engine interface 2.13. Saving in the middle of a mission still works.
+
+**Checks.** The compiler and the C++ and Python machines agree on 1223 of 1223, with made-up scripts and damaged files. The engine's self-test passes 160 of 160. In the game, three of the six examples ran right away. What stopped the other three is fixed, but they have not been played again.
+
+### EXSTRESS and AstrattoCam
+
+- **EXSTRESS** is our film recorder and reviewer. It films a run of the game and grades it out of 10: framing, blocked views, people who jump or freeze, blank pictures. Hoodie rebuilt the grading. The worst parts of a film now pull its grade down, any fault caps it at 8.5, and a film under 5, or with more than a quarter of its pictures under 5, is rejected and fails the run. Fights, shootings and close-ups of objects are filmed at 30 pictures a second, everything else at 20, and `CITY_FPS` switches it back.
+- **AstrattoCam** is the camera that films those runs by itself. It looks for a spot where the people who matter are in view, not cut off and not behind something. It turns down spots under 5 out of 10 now, counts somebody cut by the edge of the picture against a spot, and doesn't slide during a hit.
+- **AstrattoCam Cinematic** is its second mode, for scenes in the game (`astratto/cam/Cinematic`). The first mode is for proof: one plain lens, and it cuts when it can't see. This one takes a direction, who, how big, from which side and with what move, and picks a lens for it, wide for a place and long for a face. It looks at the start, the middle and the end of a move before it uses it, and makes the move smaller until all of them hold up. It stays on one side of the action for a whole scene, so somebody walking right keeps walking right. Its moves are still, push, pull, track, rise, arc and handheld, all with soft starts and stops. It also says how far away the subject is, so the background goes soft behind a close-up.
+
+- **AstrattoCam Director** is its third mode, for people instead of scripts. It has four rooms. Set: put up blocks, pick the light and the weather, clear the street. Cast: 14 kinds of people plus the player's own character, the ones used last on top, with a different face, sex or job a click away. Direct: click somebody and get a list of what they can do, walk, run, act, mood, say, hold, or press Perform and walk them yourself while the film rolls. Cut: a timeline with a row for the camera and one for everybody in the cast.
+- The camera's part is marks on that timeline. Each has its own lens, blur, shake and speed for the whole scene. It gets there by a cut, an ease or one smooth run, can ride along with somebody or keep them in the middle. The smooth run never swings out past a mark somebody set. Close, medium, full and wide ask Cinematic mode for the shot.
+- The timeline, the marks, undo and the file live in the engine (`astratto/cam/Director`), the rooms in the game (`dark/story/Studio`). It opens from the pause menu. A film is saved as `films/NAME.json`, measured from the middle of its set so it plays on any map, with an AstrattoSkript next to it that plays it in a mission.
+- `studio3` 31 of 31: a film built from nothing, wound back, undone, saved, opened again, played to the end and closed. Film 6.3. The cast changed clothes every time the film was rewound; what somebody is cast in is saved with the film now, and that fix hasn't been filmed yet.
+
+### Developer console
+
+- The console is part of the Astratto Engine now, in C++ (`native/src/console`, engine interface 2.12). Commands, variables, aliases, key binds, config files, history, Tab, 600 lines of scrollback and the window's own layout all live there, so every game on the engine gets it.
+- DarkProject only brings its own commands and paints what the engine lays out (`rpg/ui/Console`). The engine never calls the game: the game asks for the next command and runs it.
+- The engine's console checks passed 26 of 26, and the ones through the game all passed in `story5`, next to an intro film that didn't.
+
+### UltraAudio
+
+- The engine's sound is called **UltraAudio** now. It was never a whole engine, it's the sound.
+- Simon Nasir: better resampling, so nothing gets dull when its pitch or rate changes. Reverb with eight delay lines, first reflections off nearby walls, sounds that arrive later from further away, a limiter that looks ahead, music and town noise that make room for a shot, and a rule for who keeps a voice when there are too many. Recordings at 48 kHz were losing their top end while loading, that's fixed. The engine's self-test passed 159 of 159 with the new sound checks.
+- Simon Nasir: measured all 27 guns after John Turner said they sounded like plastic. Ten had hollow recordings, the fade cut off every tail, and suppressors only took off 8 dB. The ten have better recordings, the tails are back, and suppressors take off 19 to 24 dB (`data/gunsounds.json`). Nobody but Simon has listened to it yet.
+
+### Intro cinematic
+
+- "Nothing to Declare" plays once for every new profile and was rebuilt from the producers' new script (`game/src/main/missions/intro.skript`). One minute, one take, no cuts: the player walks off the ferry in their underwear with a Brickle in hand, down Coral Mile and into the square, and 19 people have something to say or do about it.
+- Nobody can tell where the terminal ends and the city starts, though they're 150 meters apart. Both ends have the same hallway, and the scene changes hallways while the door's shut.
+- It ends without a cut. The camera eases into the player's own view in front of the fountain and the game goes on from there.
+- New for it: a lei, a clipboard and the Brickle as things to hold, and four body moves.
+- Space, Enter or Esc skips it. PARADISO only has to bring a spot and a heading for each set.
+- The first take stood still on the pier: anybody sent further than nine meters gave up at once, and the lines on screen were missing. Both are fixed (`introB`, 19 of 21). Still open: somebody from the cast stays behind afterwards, and one picture of the film is blank.
+
+### Crews and buildings
+
+- Hoodie: crews take over buildings by themselves (`dark/role/Turf`). DevCity has four empty ones. A crew sends people on foot, opens a business with stock from its own money and hangs its color over the door. Later others may try to take it. Ten days in skipped time: all four crews' numbers held together and buildings changed hands three times (`turfB` 23 of 23).
+- Hoodie: protection rackets (`dark/role/Rackets`), for every crew and for places the player owns. Somebody comes by, asks, collects and carries the cash home. Who refuses may find a window broken. Two weeks in skipped time: `racketA` 17 of 17. The player's side hasn't been played yet.
+- Hoodie: five faces each for men and women (`FaceShape`), picked in the character creator. They last through saving, and boards come off a window the moment a crew moves in (`turfC` 34 of 34).
+
+- Hoodie: all four crews fight over districts now, not only the Family (`dark/role/FactionOps`). Each has 0 to 100 influence per district. A won fight, a job the player does for them or a building taken adds 5, a lost one costs 5, the police closing a place costs 10, and a week without anybody there costs 5. Losers hold a grudge for a week and go for that crew first. Written and compiled, not played yet.
+- Simon Nasir: eleven kinds of meeting with a rival, new are recruitment, betrayal, rescue, a new boss and the aftermath of a takeover. Each has its own face, move and lines. Residents can feud with each other too. Written and compiled, not played yet.
+- Simon Nasir: couples, rent and mourning at home could never happen, because the home they looked for was never set. Fixed, not played yet.
+
+### Shops, trade and talk
+
+- Chris Hyde: residents take goods off the shelf and pay at the till like the player does. The run to the unit and the shopping passed (`chrisS18` 9 of 9, `chrisS20` 9 of 9). At the till one check of 15 still fails: people who should make room don't (`chrisS21`). The films are between 6 and 7.
+- Chris Hyde: goods and money now pass from hand to hand. The hands meet within 0.075 m (`chrisE2`, 32 of 32).
+- Chris Hyde: haggling over price and amount with a supplier (`chrisH1` 30 of 30), and the first part of the new drug system (`chrisD3` 53 of 53).
+- David Morales: haggling with a dealer has its own screen (`HaggleBoard`) with price, amount and two choices. The old one is gone. Not played through yet.
+- Simon Nasir: whoever gets spoken to in line keeps their place, at every counter. At the bar two people in line both got their drink for the first time (`simonP1c`). The bar's evening crowd stays switched off, two people still stand too close there.
+- Chris Hyde: coming back to a dealer with better goods gets a new price. Not played yet.
+- David Morales: people who talk stand with their feet turned out a little and face each other (`dm_bits4` 28 of 28), and don't talk through walls. That last one isn't clean yet (`dm_turns2` 11 of 13).
+- Simon Nasir: people walking past each other make room with a shoulder, in the engine.
+
+### Matching the design document
+Every system the game already has is being held against the GDD, gameplay first. The wanted level has passed in the game (`countyA`, 21 of 21). Careers and shop shifts have not had their run. What is still missing is in `gamefixes.md` under "Next version".
+- **Wanted level**: a person of interest starts at 35% certainty, a suspect at 65% and a confirmed identity at 85% (20, 45 and 70 before, so one witness was enough to hunt somebody). One and two stars end at the county line and are waiting on the way back; three and up cross it. A crime heats its district once, 5 for each star, and that wears off by 5 an hour. The six levels have their proper names: patrol response, priority pursuit, major incident, tactical, county and national emergency.
+- **Careers**: the player can join the Yakuza, Los Demonios and the Kinfolk Nation, each with a trial, a repeating duty and four promotion missions up to the top rank. Any member can say who runs the place, if they like the player or have heard of them. Tasks have a new `meet` step. Job grades are Entry, Experienced and Veteran, after five and then ten shifts. Nobody can hold a top post in the Union and in a crew at the same time. The Military and the Government can't be joined yet.
+- **Drugs**: all seven change how the player performs, with the minutes, benefits and costs from the design document, dependency from 0 to 100 and overdoses. The sums are proven outside the game, 7 of 7, and the last fix to their clock has not been played yet. In `chrisF1` the player sold all seven, and a third heroin in a row put him on the ground.
+- **Shops**: the gun store, the jeweler and the bank have three people each and the clothing store has Jade, Omar and Lena, in 6.4 hour shifts with days off. Six new residents, 94 in all.
+
+### PARADISO, weather and clothing
+
+- Shadow rebuilt the five natural channels between their survey controls, varied bank relief and placed gravel bars. Palm Canal has screened intakes and coastal outfalls. Dashed lines on the survey mark buried drainage reservations. Detailed culvert grades remain in Phase 2.
+- Aaron Rogers added ohia lehua, taro and hibiscus and revised distant koa and pine crowns. Shadow adapted the 19 DEVMAP foliage types to the island mesh and wind system. The island census found all 36 types.
+- Andrew Horton connected moving cloud cover to regional showers and split rain into fine and heavy drops.
+- Leslie Mills fitted garment lettering to the torso and corrected neckline, cuff and outerwear overlaps across six body builds.
+- Aaron Rogers: fitted basalt spring beds at the heads of Crown River, Cascade River, Lutetia River and Avista Creek. Added four spring cameras and corrected downhill sprint jumps by checking ground contact before the horizontal step. Six frame rates from 30 to 240 fps and the 17,298 m circuit through all 16 districts passed. [Spring profiles](division/South/Aaron/Renders/SpringProfiles.png)
+- Leslie Mills revised trouser hems over heels, sandals, boots, socks and bare feet, restored the bare forefoot and removed sneaker markings from heels. All 275 catalog entries passed on six builds. Another 288 measurements covered both shins across four cuts and six footwear states. Standing and crouching mesh projections are available [before](division/South/Leslie/Renders/motion-before.png) and [after](division/South/Leslie/Renders/motion-after.png).
+- Shadow (Mark Leonard): in-engine review of the new river joins, springs, lightning and clothing in motion remains open.
+
+## Alpha 0.0.2.4 - Come Hell or High Water
+
+Developers: Hoodie (Astratto North), Shadow (Astratto South)
+
+Team at Astratto North: Simon Nasir (open-world AI), Chris Hyde (combat, ragdolls, gore), David Morales (Java, interface, film tools). Astratto South: Shadow (Mark Leonard), Aaron Rogers, Leslie Mills and Andrew Horton. Worked on from 25 to 27 December 2026.
+
+### Residents
+
+- David Morales: companions (`dark/social/Crew`). Ask through the talk menu, they agree, refuse with a reason or name a price. One button for wait, follow and send. They help or run by temperament, never fight the police, and leave over shifts, bedtime, pay, threats or crimes. The old abilities with cooldowns and the teleport are gone. Six runs, 211 of 211 (`dm_crewA4`, `dm_walk4`, `dm_crewB5`, `dm_leave7`, `dm_film7`, `dm_night5`). Four old saves load clean. Nobody works for less than $26 an hour, and each line of small talk comes at most once a day.
+- Simon Nasir: arguments (`Quarrels`) start from a bump, a grudge, drugs, unpaid rent or a chat between touchy people, and can end in a fight. Friends step in and bystanders help the hurt (`Aid`). `simonG11` 17 of 17, `simonG13` 10 of 10, the street fight again in `simonE2`.
+- Simon Nasir: burglaries (`Housebreak`). A resident in need picks a home that's empty, breaks in, kneels at the storage box and works the real lock. Owners who come home can catch them. `breakIn` and `wallReport` passed in `simonE2` (45 of 45) and `simonC8` (25 of 25). About 1.1 a week over eight simulated weeks, measured before the last changes.
+- Simon Nasir: muggings (`Stickup`) between residents. The victim pays, refuses or helps out, somebody may step in, and the notes really change hands. Lost cash can be found, kept or handed back (`LostProperty`). Muggings passed in `simonE1` (48 of 48), lost cash in `simonE2` (45 of 45).
+- Simon Nasir: whoever mugs the player is now a real resident in need, not somebody made for it (`Mugging`). Pay, help or refuse. Never on the first day, never during another robbery, and muggers from old saves still work. `simonM8` 50 of 50, `simonM7` 49 of 49, resident against resident `simonS8` 43 of 43.
+- Simon Nasir: crew members no longer call for the police. One rule in `GangTalk.say` covers every line, and 11 lines were rewritten.
+- David Morales: anybody moved out of a seat stayed frozen for good (`Seating.drop`). In `dm_crewA4` 35 people came along and none got stuck.
+
+### Law and police
+
+- Simon Nasir: fixed a witness who tried forever to report a crime to an officer behind a wall. They now phone it in (`Brain.report`). The staged case went from 360 refusals in 8 s to none.
+- Simon Nasir: officers may use fists and batons on somebody resisting arrest, and commit a crime if they hit somebody who gave up, is cuffed or is down (`Law.lawfulForce`). Tested by asking the law, not by real blows.
+- Simon Nasir: a bounty allows an arrest, not a bullet or a baton. In `simonP4` (19 of 19) an officer chased somebody for 135 m and arrested them alive without a shot.
+- Simon Nasir: anybody who's robbed or attacked, and anybody who steps in for them, may fight back until the attacker gives up. After that it's a crime. The self-defence checks passed in `simonP2` (45 of 46, the miss was the chase later proven in `simonP4`).
+
+### Combat and bodies
+
+- Chris Hyde: hand-to-hand rebuilt (`dark/melee`). Fighters stop at arm's length, punches start at the hips and land on the face, and the one who's hit reacts, blocks, sways back or goes down. The fight camera moves to the side. `chrisFinal5` 67 of 67, `chrisFinal6` 27 of 27, `chrisDodge1` 18 of 18.
+- Chris Hyde: a dodge now leaves the attacker's line, shoves connect within 1.00 m, and falling people land on their palms first. Shots at the hip hit the leg instead of the torso (`HitVolumes`). `CityChecks004.fresh()` also ends an arrest. `chrisG7` 96 of 96, `chrisG2` 44 of 44.
+- Chris Hyde: temperament shows in fights. Pushy fighters attacked 128 times, quiet ones 76 and patient ones 57, because quiet ones no longer jump on every miss. `chrisA2` 7 of 7.
+- Chris Hyde: limps after leg shots, for the player too, that fade as the leg heals. Residents who fall awake reach for the ground, and running over a body can trip them. `chrisLimp7` 20 of 20. A trip has only been filmed when forced.
+- Chris Hyde: fixed elbows and wrists snapping during punches, and `ground_punch`, which never reached.
+
+### Inventory, storage and interface
+
+- David Morales: new inventory (`CaseScreen`) with the live character, 8×5 pockets, 5×4 backpack and 6×5 duffel. Storage boxes, crates, shelves, tills and bodies use the same screen. It replaces `Windows` and `InventoryPanel`. `dm_hands3` 60 of 61, `dm_case4` 13 of 13, `dm_case5` 9 of 9.
+- David Morales: the world keeps running while the inventory is open, and getting hit closes it (`CaseScreen.WORLD_STOPS`). Food now stacks to 5.
+- David Morales: storage boxes in all 99 homes and flats (`dark/property/Storage`), in four sizes: 4×3, 6×5, 8×6 and 10×8. Lockpicking, theft and vandalism go through the existing law code. `dm_box3` 36 of 36.
+- Simon Nasir: hands reach the lock on low storage boxes (`Storage.atLock`), for the player and thieves. Picking the door and then the box is one crime (`simonB2`). Self-defence, police force and a shootout still pass, `simonB3` 49 of 49.
+- David Morales: the gunstore sells the backpack for $45. Buying, wearing, the armor bar and the warrant strip passed 25 of 25 (`dm_buy4`), storage for people who aren't loaded 39 of 39 (`dm_away1`) and night prompts 46 of 46 (`dm_night1`).
+- David Morales: ammo stacks to 60 and explosives to 2. Bigger piles in old saves split on load. The later control run, with five old saves, passed 75 of 75 (`dm_hands4`). `city-phone` is no longer part of the item count check.
+- David Morales: old saves keep the player's belongings. Anything that no longer fits lands on the floor. `dm_saves1` 13 of 14. The miss is `city-phone`, a save written by a test in the middle of a suite with people made for that test.
+- David Morales: each gunstore locker has its own door and storage. An older save kept its three guns. `dm_lock5` 24 of 24.
+- David Morales: residents no longer read out their own profile. Name, role and mood sit on a SKALETECH talk card (`TalkCard`, `Nameplate`). Fixed Compliment, whose answer was overwritten when the menu reopened. `dm_talk3` 66 of 66.
+- David Morales: connected the ponytail to the head, removed the yellow marker over usable objects, and limited dispatch to the player's own crimes. The message types out in 3.2 s, disappears after 6.8 s and clears on death or booking.
+
+### PARADISO: land and water
+
+- Shadow (Mark Leonard): fitted the five natural waterways to the Great Lake and ocean shorelines at all six joins. Shared normals and currents across adjoining strips at bends. Removed raised beds that cut the channels off just beyond the shoreline. Added six survey cameras and checked 141,474 points across the joins out to 12 m into the lake or sea. [Water contact map](division/South/Shadow/Renders/Mouth24.png) The island check passed 26,825 channel stations and 29,360,128 terrain contacts. [Island check](division/South/Shadow/Mouth24.log)
+
+- Shadow (Mark Leonard): imported the GDD Map 3.2 register and checked the metric coast, lake, six waterways, four counties and sixteen district boundaries. The atlas reads the loaded revision and projects over the water surface. The scale bar uses mean sea level.
+- Shadow (Mark Leonard): updated the terrain survey to 147 route reservations and 19 crossings, including the separate MIL-W3 campus walk. 143 lines connect to Route 1 exactly. Three printed trailheads fall 3.5–39.2 mm short, including the approach to a fourth trail. Preserved the coordinates and recorded the offsets in route-survey.json. No pavement or bridges in Phase 1.
+- Shadow (Mark Leonard): rebuilt the one-metre terrain, water geometry, survey and collision for all five natural waterways. Added intermediate bends with fixed survey coordinates and grade controls. Retained existing crossing offsets and Palm Canal’s four stations.
+- Shadow (Mark Leonard): the first bank check found three wet outer probes. Reduced curvature on short reaches and sampled bends roughly every seven metres. The repeat passed 26,316 channel stations and the 17,142 m circuit through all 16 districts.
+- Shadow (Mark Leonard): indexed the renderer’s channel triangles for player and camera contact. Verified winding and interpolated water height on all 12,900 faces across the six waterways, including angled joins. Preserved Map 3.2 stations and grades.
+- Shadow (Mark Leonard): checked 3,584 terrain meshes at four detail levels and 29,360,128 full-detail contacts within 1 mm. Fixed-camera references and EXSTRESS review are in PARADISO/Renders/Shadow24Base.
+- Shadow (Mark Leonard): fixed movement drift by calculating substeps from the frame origin. The survey planner now checks pointed rocks at the same spacing as a walking player. Completed 17,122 m from Mount Paradiso through all 16 districts and back, including 438 m swimming.
+- Shadow (Mark Leonard): connected trunk contact to walking, sliding and landing from flight. AstrattoCam scouts now check inland water and trunks. Added a compact queued EXSTRESS capture option and a headless check of all 896 terrain patches at four detail levels.
+- Shadow reproduced the 49,559,195-byte terrain export byte for byte. The [Phase 1 survey](PARADISO/QA/Phase_01/South24.md) passed technical checks. Production review remains open.
+- Shadow (Mark Leonard): verified packed geography and terrain. All 49,614 bank probes passed. Visual review of the wardrobe retry and the replacement river angle carries forward.
+
+### PARADISO: plants, clothing and weather
+
+- Andrew Horton anchored lightning to storm conditions at the first flash. Three misplaced or missing return flashes fell to zero across the same 504 events over 112 simulated days. Reloads, time skips, seven presets and 100 forced strikes passed. [Return flashes](division/South/Andrew/Renders/08-return-strokes.svg)
+
+- Aaron Rogers worked on regional planting, wind and root placement. Leslie Mills worked on wearable models. Andrew Horton worked on regional weather and lightning. Continued on 26 December.
+- Leslie Mills refined coconut palms and sea grapes, added silver thatch, beach sunflowers and heliconia, and tuned wind response from trunks to leaf tips.
 - Leslie Mills refined the island foliage and wind response, including coconut leaflets, flowers, coastal runners and distant crowns. All 32 meshes passed on the revised terrain with 22,717 tree stems. His 48-hour CPU check of shader inputs covered 192 local weather changes and peak wind of 12.72 m/s. [Plant studies](PARADISO/Renders/South24Shift3Foliage)
+- Leslie Mills verified 30 foliage meshes and two storm takes. Aaron Rogers checked 275 wardrobe entries across six bodies and saved [16 studio views](PARADISO/Renders/South24Wardrobe). Andrew Horton verified seven weather presets over 56 simulated days and tested 100 lightning strikes.
+- Aaron Rogers revised wearable meshes across six body types, including footwear, seams and accessories. Corrected the white tee waist shading and straightened the jersey hem after studio review. All 1,650 fittings passed.
 - Aaron Rogers revised clothing construction, shading, shoes, prints and the seated skirt. Revised knee drape and shoe tread after motion review. All 1,650 fittings passed. Indexed 275 items across 92 outfits and isolated the engine jar after a rebuild interrupted the studio. [Wardrobe review](PARADISO/Renders/South24Shift3Wardrobe)
+- Andrew Horton revised storm clouds, fog and rainfall and added an AstrattoCam lightning subject with a fair-weather fallback. Recovered nearby illuminated cloud over the horizon during ridge storms. The same strike now shows a 0.74-level brightness step in place of 12.68.
 - Andrew Horton separated high cloud from rain haze, revised storm lighting and tested wind and rainfall through a ten-minute transition. Seven presets and 100 strikes passed the simulation check. The final EXSTRESS review scored Great Lake 5.00/5, windward 5.00/5 and the lightning strike 4.87/5. All 39 samples cleared the blank-frame check. [Final film review](PARADISO/Renders/South24Shift3Windward/EXSTRESS.txt)
 
-### 26 December · South shift 2 closed at 15:28 ET · Amber
+### Film tools and tests
 
-- Shadow reproduced the 49,559,195-byte terrain export byte for byte. The [Phase 1 survey](PARADISO/QA/Phase_01/South24.md) passed technical checks. Production review remains open.
-- Leslie Mills verified 30 foliage meshes and two storm takes. Aaron Rogers checked 275 wardrobe entries across six bodies and saved [16 studio views](PARADISO/Renders/South24Wardrobe). Andrew Horton verified seven weather presets over 56 simulated days and tested 100 lightning strikes.
-- The game jar built and 13 focused tests passed. Full regression remains blocked by 11 compilation errors in Navigation026Test and Navigation027Test against RouteBook.
-- Carry forward clothing clearance in motion, the dark final EXSTRESS sample after strike 191 and startup performance. [Paced GPU medians](PARADISO/Renders/Shadow24Timers/timings.csv) ranged from 11.96 to 14.47 ms at 720p High. The first frame took 4.26 s.
+- Shadow (Mark Leonard): extended North’s AstrattoCam with headroom, lateral clearance and footroom by shot size, collision checks along the camera path, five-point grades and an Emerald River subject. EXSTRESS now checks contrast and clipping, reports best and worst sample times and reads older reels. [Survey notes](PARADISO/QA/Phase_01/South24Shift3.md)
+- David Morales: EXSTRESS summaries open each picture once and long films one in four, plus every mark and sudden change. `chrisFilm11` went from 22 s to 5 s.
+- Shadow (Mark Leonard): recorded the 14-view island survey in Shadow24Island. Protected queued captures from Gradle jar rewrites with verified private copies. Excluded consecutive duplicate GPU timer readings from the capture statistics.
+- David Morales: `Navigation026Test` and `Navigation027Test` match the current `RouteBook` and pass 12 of 12.
+- Shadow (Mark Leonard): the game jar built and 13 focused tests passed. The 11 compilation errors in Navigation026Test and Navigation027Test that blocked the full regression are fixed (David Morales).
 
-### 26 December · South · Shadow (Mark Leonard)
+### Open
 
-- Fixed movement drift by calculating substeps from the frame origin. The survey planner now checks pointed rocks at the same spacing as a walking player. Completed 17,122 m from Mount Paradiso through all 16 districts and back, including 438 m swimming.
-- Indexed the renderer’s channel triangles for player and camera contact. Verified winding and interpolated water height on all 12,900 faces across the six waterways, including angled joins. Preserved Map 3.2 stations and grades.
-- Checked 3,584 terrain meshes at four detail levels and 29,360,128 full-detail contacts within 1 mm. Fixed-camera references and EXSTRESS review are in PARADISO/Renders/Shadow24Base.
-- Recorded the 14-view island survey in Shadow24Island. Protected queued captures from Gradle jar rewrites with verified private copies. Excluded consecutive duplicate GPU timer readings from the capture statistics.
-
-### 26 December · South team
-
-- Leslie Mills refined coconut palms and sea grapes, added silver thatch, beach sunflowers and heliconia, and tuned wind response from trunks to leaf tips.
-- Aaron Rogers revised wearable meshes across six body types, including footwear, seams and accessories. Corrected the white tee waist shading and straightened the jersey hem after studio review. All 1,650 fittings passed.
-- Andrew Horton revised storm clouds, fog and rainfall and added an AstrattoCam lightning subject with a fair-weather fallback. Recovered nearby illuminated cloud over the horizon during ridge storms. The same strike now shows a 0.74-level brightness step in place of 12.68.
-
-### 25 December · South · Shadow (Mark Leonard) · Phase 1 survey and integration
-- Imported the GDD Map 3.2 register and checked the metric coast, lake, six waterways, four counties and sixteen district boundaries. The atlas reads the loaded revision and projects over the water surface. The scale bar uses mean sea level.
-- Updated the terrain survey to 147 route reservations and 19 crossings, including the separate MIL-W3 campus walk. 143 lines connect to Route 1 exactly. Three printed trailheads fall 3.5–39.2 mm short, including the approach to a fourth trail. Preserved the coordinates and recorded the offsets in route-survey.json. No pavement or bridges in Phase 1.
-- Connected trunk contact to walking, sliding and landing from flight. AstrattoCam scouts now check inland water and trunks. Added a compact queued EXSTRESS capture option and a headless check of all 896 terrain patches at four detail levels.
-
-### 25 December · South team
-- Aaron Rogers worked on regional planting, wind and root placement. Leslie Mills worked on wearable models. Andrew Horton worked on regional weather and lightning. Continued on 26 December.
-
-North's 0.0.2.3 closeout remains under its original credits below.
+- Restaurant bar (Simon Nasir): Mai Tai, Blue Paradiso, Lava Flow, Mojito and Daiquiri, a hired bartender, drinking and getting drunk are written but switched off (`Nightlife.ON`). In `simonL15` (62 of 66) the player ordered and no drink came. It pays for itself in four simulated weeks, `simonW2` 10 of 10.
+- Closing runs on the final code: companions, saving and counters 29 of 29 (`final1`), arrests, fights, leg shots and falls 77 of 78 (`final2`, one slip where the hands don't land first).
+- The player stands with bent knees at rest (`chrisA3`). Cause not found.
+- South carries forward clothing clearance in motion, the dark final EXSTRESS sample after strike 191 and startup performance. [Paced GPU medians](PARADISO/Renders/Shadow24Timers/timings.csv) ranged from 11.96 to 14.47 ms at 720p High. The first frame took 4.26 s.
 
 ## Alpha 0.0.2.3
 
@@ -1653,7 +1811,7 @@ Developer: Hoodie
 - Resident conversations: "Just chat" and "Tell me about yourself" merged into one conversation; dead-end suspension and ineligible-offer lines removed; the landlord's per-apartment list collapsed into one "rent a room" option; the phone's old Contacts and Getting started dialogs removed.
 
 ### Audio
-- Every gunshot rebuilt from "The Free Firearm Sound Library" (CC0) 96 kHz recordings: near and mid-distance takes of the same gun layered on their onsets, low end restored, gently compressed, faded and resampled to 44.1 kHz mono. Sources listed in `sounds/CREDITS.txt`.
+- Every gunshot rebuilt from 96 kHz recordings: near and mid-distance takes of the same gun layered on their onsets, low end restored, gently compressed, faded and resampled to 44.1 kHz mono. Sources listed in `sounds/CREDITS.txt`.
 
 ### Stability and diagnostics
 - `rpg.Breadcrumbs`: a 200-line trail of screens, tabs and buttons flushed to `saves/session.log`; a session that ends without a clean exit is reported as `saves/crash-native-*.txt` on the next start. Crash logs append the trail. The JVM writes `saves/hs_err_pid*.log` on a native fault. The frame guard also catches `StackOverflowError` and `LinkageError`. Shop previews are guarded.
@@ -1833,7 +1991,7 @@ Developer: Hoodie
 - `docs/testing.md`: which suites to run before a playtest build and how long each takes.
 
 ### Audio
-- Firearms now use real recorded gunshots: "Gunshots" by kurt (OpenGameArt, CC0). The .22 Pistol and .22 Magnum recordings are the handgun bank and Black Powder is the rifle; each was trimmed to the shot, mixed to mono and resampled to 44.1 kHz (`sounds/firearms/`, credited in `sounds/CREDITS.txt`).
+- Firearms now use real recorded gunshots. The .22 Pistol and .22 Magnum recordings are the handgun bank and Black Powder is the rifle; each was trimmed to the shot, mixed to mono and resampled to 44.1 kHz (`sounds/firearms/`, credited in `sounds/CREDITS.txt`).
 
 ### Documentation
 - `docs/reuse-manifest.md`: the GDD 9.4 reuse manifest (source revision, destination, disposition, reason, tests).

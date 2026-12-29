@@ -1,0 +1,9 @@
+camera,quality,day,hour,weather,region,district,rain,wet,cloud,fog,wind_x,wind_z,visibility,framing_out_of_10,frames,readbacks_during_timing,samples,cpu_median_ms,gpu_median_ms,gpu_p95_ms,uploads_median_ms,shadows_median_ms,gbuffer_median_ms,ao_median_ms,ssr_median_ms,lighting_median_ms,fog_median_ms,forward_median_ms,resolve_median_ms,2d_median_ms,pace_ms,cpu_samples
+summit,high,0,8.40000,Overcast,COUNTY-RS,,0.0000,0.0000,0.8996,0.1775,-5.5010,2.3964,0.9500,-1.0000,12,false,0,0.4533,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0,6
+great-lake,high,0,9.10000,Partly Cloudy,COUNTY-PC,,0.0000,0.0000,0.3575,0.0436,-4.3387,2.6061,1.0000,-1.0000,12,false,0,0.4864,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0,6
+emerald,high,0,16.60000,Clear,COUNTY-VT,,0.0000,0.1152,0.0550,0.0000,-2.6701,0.8766,1.0000,-1.0000,12,false,0,0.5049,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0,6
+strand,high,0,9.70000,Partly Cloudy,COUNTY-PC,PC-D3,0.0000,0.0000,0.4676,0.0377,-4.9238,2.5368,1.0000,-1.0000,12,false,0,0.4495,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0,6
+rim,high,0,16.65000,Overcast,COUNTY-SU,,0.0000,0.0000,0.7386,0.1020,-5.0941,1.2056,0.9668,-1.0000,12,false,0,0.4805,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0,6
+coral-mile,high,0,16.40000,Clear,COUNTY-PC,PC-D3,0.0000,0.0000,0.0550,0.0000,-3.9670,1.3720,1.0000,-1.0000,12,false,5,0.4585,11.6920,11.9398,0.0010,1.0762,4.5486,0.6042,0.0717,1.4203,0.5059,2.5774,0.7905,0.0010,0,6
+cam-emerald,high,0,10.50000,Showers,COUNTY-VT,,0.2624,0.9256,0.4284,0.2325,-4.4735,1.8621,0.8612,8.9367,12,false,0,0.3987,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0,6
+spring-cascade,high,0,10.50000,Showers,COUNTY-VT,,0.2162,0.5163,0.6092,0.2323,-5.1511,2.1441,0.8984,-1.0000,12,false,0,0.4361,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0,6

@@ -95,6 +95,8 @@ public final class DevCity {
         public final Use use;
         public final int x0, z0, x1, z1, storeys;
         boolean extension;
+        /** What's screwed into its ceiling: r, g, b. Null: the same bulb as everybody. */
+        public float[] bulb;
         public final List<DoorSpec> doors = new ArrayList<>();
         public final List<Furnish> furniture = new ArrayList<>();
         public final Map<String, float[]> points = new LinkedHashMap<>();
@@ -853,6 +855,7 @@ public final class DevCity {
             // three doors, three lockers. The first keeps its old number, the new two get late ones so saves don't shuffle
             for (int i = 0; i < 3; i++) g.furniture.add(new Furnish("DRESSER", "Gun locker " + (i + 1), gx0 + 1 + i, gz1 - 1, gx0 + 1 + i, gz1 - 1, 2, 0, FLOOR, g.id, i > 0));
             pt(g, "clerk", gx0 + 7.0f, gz0 + 6.5f);
+            pt(g, "clerk2", gx0 + 7.0f, gz0 + 9.0f);
             pt(g, "counter", gx0 + 3.6f, gz0 + 6.5f);
             pt(g, "locker", gx0 + 2.5f, gz1 - 2.0f);
             pt(g, "door", gx0 - 1.5f, gz0 + 7f);
@@ -899,6 +902,8 @@ public final class DevCity {
             furnish(c2, "MIRROR", "Salon mirror", cx1 - 3, cz1 - 1, cx1 - 3, cz1 - 1, 2, 0);
             furnish(c2, "DESK", "Tattoo counter", cx1 - 9, cz1 - 1, cx1 - 7, cz1 - 1, 1, 0);
             pt(c2, "clerk", cx0 + 2.5f, cz0 + 2.5f);
+            pt(c2, "floor", cx0 + 2.5f, cz0 + 4.2f);
+            pt(c2, "floor2", cx0 + 2.5f, cz0 + 5.8f);
             pt(c2, "counter", cx0 + 5.6f, cz0 + 2.5f);
             pt(c2, "fitting", cx1 - 2.5f, cz0 + 2.5f);
             pt(c2, "salon", cx1 - 2.5f, cz1 - 4.6f);
@@ -1006,11 +1011,12 @@ public final class DevCity {
             taken[bx][bz] = true;
             int[] l = lot(bx, bz);
             int x0 = l[0] + 1, z0 = l[1] + 1, x1 = l[2], z1 = z0 + 21;
-            Place p = place("restaurant", "Restaurant", Use.RESTAURANT, x0, z0, x1, z1, 2);
+            Place p = place("restaurant", "Restaurant", Use.RESTAURANT, x0, z0, x1, z1, 2); p.bulb = new float[]{2.9f, 2.4f, 1.85f};   // warm white. The old ones drowned the lot in mustard
             shell(x0, z0, x1, z1, 2, STONE_BRICKS, GLASS, PARQUET, false);
+            for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) for (int y = FLOOR; y < FLOOR + 2 * STOREY; y++) if (get(x, y, z) == LAMP) set(x, y, z, ((x - x0) / 5 + (z - z0) / 5) % 2 == 0 ? SOFT_LAMP : get(x + 1, y, z));   // every other one. Eight bulbs on one plate of pasta
             int dz = z0 + 10;
             doorway(p, "Restaurant doors", x1, dz, 0, 1, 2, false);
-            for (int i = 0; i < 3; i++) for (int j = 0; j < 2; j++) furnish(p, "DINING_TABLE", "Dining table", x1 - 14 + i * 4, z0 + 3 + j * 11, x1 - 13 + i * 4, z0 + 4 + j * 11, 1, 0);
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 2; j++) if (i < 2 || j > 0) /* Hoodie, there was one a metre off the bar. Two people drinking and nobody could get past */ furnish(p, "DINING_TABLE", "Dining table", x1 - 14 + i * 4, z0 + 3 + j * 11, x1 - 13 + i * 4, z0 + 4 + j * 11, 1, 0);
             furnish(p, "COUNTER", "Bar", x1 - 3, z0 + 2, x1 - 3, z0 + 6, 1, 3);
             furnish(p, "WINE_RACK", "Wine rack", x1 - 1, z0 + 2, x1 - 1, z0 + 4, 2, 3);
             pt(p, "host", x1 - 2.0f, dz + 3.5f);
@@ -1097,7 +1103,7 @@ public final class DevCity {
             doorway(p, "Club door", x0, z0 + 6, 0, 1, 2, false);
             // (facility table) a public room round the bar, a private meeting room, the office and a storeroom
             partition(x0 + 6, z0 + 1, x0 + 6, z0 + 4, PLASTER); partition(x0 + 1, z0 + 5, x0 + 6, z0 + 5, PLASTER);
-            doorway(p, "Meeting room door", x0 + 4, z0 + 5, 1, 0, 1, false);
+            doorway(p, "Meeting room door", x0 + 4, z0 + 5, 1, 0, 1, true);
             partition(x1 - 6, z0 + 1, x1 - 6, z0 + 5, PLASTER); partition(x1 - 6, z0 + 5, x1 - 1, z0 + 5, PLASTER);
             doorway(p, "Office door", x1 - 4, z0 + 5, 1, 0, 1, true);
             partition(x1 - 4, z1 - 4, x1 - 4, z1 - 1, PLASTER); partition(x1 - 4, z1 - 4, x1 - 1, z1 - 4, PLASTER);
@@ -1109,6 +1115,9 @@ public final class DevCity {
             furnish(p, "SHELVES", "Storeroom shelves", x1 - 3, z1 - 1, x1 - 3, z1 - 1, 2, 0);
             furnish(p, "COUNTER", "Bar", x0 + 2, z1 - 3, x0 + 5, z1 - 3, 1, 0);
             furnish(p, "WINE_RACK", "Wine rack", x0 + 1, z1 - 1, x0 + 3, z1 - 1, 2, 0);
+            furnish(p, "TABLE", "Bar table", x0 + 9, z1 - 2, x0 + 9, z1 - 2, 1, 0);
+            furnish(p, "CHAIR", "Chair", x0 + 8, z1 - 2, x0 + 8, z1 - 2, 1, 1);
+            furnish(p, "CHAIR", "Chair", x0 + 10, z1 - 2, x0 + 10, z1 - 2, 1, 3);
             furnish(p, "TABLE", "Card table", x0 + 5, z0 + 9, x0 + 6, z0 + 10, 1, 0);
             furnish(p, "CHAIR", "Chair", x0 + 4, z0 + 9, x0 + 4, z0 + 9, 1, 1);
             furnish(p, "CHAIR", "Chair", x0 + 7, z0 + 10, x0 + 7, z0 + 10, 1, 3);
@@ -1118,7 +1127,7 @@ public final class DevCity {
             furnish(p, "PAINTING", "Painting", x1 - 1, z0 + 3, x1 - 1, z0 + 3, 2, 3);
             pt(p, "boss", x1 - 2.5f, z0 + 3.5f);
             pt(p, "office", x1 - 1.5f, z0 + 4.0f);
-            pt(p, "bar", x0 + 3.5f, z1 - 4.5f);
+            pt(p, "bar", x0 + 3.5f, z1 - 4.5f); pt(p, "customer", x0 + 3.5f, z1 - 4.2f); pt(p, "counter", x0 + 4.5f, z1 - 1.5f);   // anybody can have a drink. Past the bar's a different conversation
             pt(p, "meeting", x0 + 5.0f, z0 + 3.0f);
             pt(p, "card", x0 + 5.5f, z0 + 8.4f);
             pt(p, "storage", x1 - 2.5f, z1 - 2.6f);
@@ -1246,7 +1255,9 @@ public final class DevCity {
                 furnish(h, "WARDROBE", "Wardrobe", face == 1 ? x0 + 1 : x1 - 1, face == 3 ? z1 - 1 : z0 + 1, face == 1 ? x0 + 1 : x1 - 1, face == 3 ? z1 - 1 : z0 + 1, 2, face == 1 ? 1 : 3);
                 furnish(h, "TABLE", "Table", (x0 + x1) / 2, (z0 + z1) / 2, (x0 + x1) / 2, (z0 + z1) / 2, 1, 0);
                 pt(h, "bed", bx + 0.5f + (face == 1 ? 1.9f : -0.9f), bz + 1.5f);
-                pt(h, "inside", (x0 + x1) / 2f + 1.5f, (z0 + z1) / 2f + 1.5f);
+                boolean hx = face != 1, hz = face != 3;   // which corner the bed's in
+                rooms(x0, z0, x1, z1, hx, hz, face);
+                pt(h, "inside", (x0 + x1) / 2f + (hx ? -1.5f : 1.5f), (z0 + z1) / 2f + (hz ? -1.5f : 1.5f));
                 pt(h, "door", dx + 0.5f + (face == 0 ? -1.5f : face == 1 ? 1.5f : 0), dz + 0.5f + (face == 2 ? -1.5f : face == 3 ? 1.5f : 0));
             } else {
                 String id=(shop?"shop_":"office_")+x0+"_"+z0;
@@ -1265,6 +1276,22 @@ public final class DevCity {
             else if (x1 - x0 > 6) { int tx = x0 + 2, tz = z0 + 2; fill(tx, top, tz, tx + 1, top + 1, tz + 1, TARRED_PLANKS); }
         }
 
+        /** Bedroom walled off round the bed, and the long houses get one more wall, so the kitchen ain't the lobby of a bus station. Sizes only, so it goes wherever the house goes. */
+        void rooms(int x0, int z0, int x1, int z1, boolean hx, boolean hz, int face) {
+            int wx = off(x0, x1, hx, 7), wz = off(z0, z1, hz, 7);
+            partition(wx, hz ? wz : z0 + 1, wx, hz ? z1 - 1 : wz, PLASTER);
+            partition(hx ? wx : x0 + 1, wz, hx ? x1 - 1 : wx, wz, PLASTER);
+            int gap = hz ? wz + 2 : wz - 3; fill(wx, FLOOR, gap, wx, FLOOR + 1, gap + 1, AIR);
+            boolean alongX = x1 - x0 > z1 - z0; int len = Math.max(x1 - x0, z1 - z0); if (len < 24) return;
+            // door in the short side: the front room's by the door. Door in the long side: it's the end the bed ain't at
+            boolean deep = alongX == (face <= 1), high = deep ? face == 1 || face == 3 : !(alongX ? hx : hz);
+            int at = alongX ? off(x0, x1, high, deep ? 13 : 11) : off(z0, z1, high, deep ? 13 : 11), mid = alongX ? (z0 + z1) / 2 : (x0 + x1) / 2;
+            if (alongX) { partition(at, z0 + 1, at, z1 - 1, PLASTER); fill(at, FLOOR, mid - 1, at, FLOOR + 1, mid + 1, AIR); }
+            else { partition(x0 + 1, at, x1 - 1, at, PLASTER); fill(mid - 1, FLOOR, at, mid + 1, FLOOR + 1, at, AIR); }
+        }
+        /** So far in from that end, nudged one if it'd run into a window. Nobody ends a wall on a window. */
+        private int off(int a, int b, boolean high, int d) { if (((high ? b - a - d : d) & 1) == 0) d--; return high ? b - d : a + d; }
+
         /** The office nearest the square is the bank: same walls, same desks, a counter with somebody behind it. */
         void bank() {
             Place plaza = BY_ID.get("plaza"), best = null;
@@ -1277,6 +1304,7 @@ public final class DevCity {
             int d = best.doors.get(0).cells()[0][1] == best.z0 ? -1 : 1, x = best.x0 + 4, z = d > 0 ? best.z0 + 5 : best.z1 - 5;
             pt(best, "counter", x, z);
             pt(best, "teller", x + 3f, z + .5f - d * 1.3f);
+            pt(best, "teller2", x + 1.2f, z + .5f - d * 1.3f);
             pt(best, "customer", x + 3f, z + .5f + d * 1.7f);
         }
 
@@ -1292,6 +1320,7 @@ public final class DevCity {
             int d = best.doors.get(0).cells()[0][1] == best.z0 ? -1 : 1, x = best.x0 + 4, z = d > 0 ? best.z0 + 5 : best.z1 - 5;
             pt(best, "counter", x, z);
             pt(best, "clerk", x + 2f, z + .5f - d * 1.3f);
+            pt(best, "clerk2", x + .4f, z + .5f - d * 1.3f);
             pt(best, "customer", x + 2f, z + .5f + d * 1.5f);
         }
 

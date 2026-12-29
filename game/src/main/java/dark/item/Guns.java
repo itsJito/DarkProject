@@ -119,9 +119,9 @@ public final class Guns {
         // the underbarrel: the light and the laser each have their own mount
         { var p = new P("flashlight", "light", "Weapon light", 300).on(PI, SM, SG, AR, SR, TR, MG).says("Lights up what it points at. Toggle while aiming"); p.hand = 1.03f; p.done(); }
         { var p = new P("laser", "laser", "Laser sight", 300).on(PI, RE, SM, AR, SR, TR).says("Hip-fire spread -25%; a visible dot where it points"); p.hip = 0.75f; p.done(); }
-        // magazines: capacity, nothing else (the drum's weight aside)
+        // magazines: capacity, nothing else
         { var p = new P("ext_mag", "magazine", "Extended magazine", 300).on(PI, SM, AR, SR, TR, SN).says("Capacity +50%"); p.mag = 1.5f; p.done(); }
-        { var p = new P("drum_mag", "magazine", "Drum magazine", 650).on(SM, AR).says("Capacity doubled, heavier to handle"); p.mag = 2f; p.hand = 1.15f; p.done(); }
+        { var p = new P("drum_mag", "magazine", "Drum magazine", 650).on(SM, AR).says("Capacity doubled"); p.mag = 2f; p.done(); }
         { var p = new P("tube_ext", "tube", "Tube extension", 260).on(SG).says("Two more shells in the tube"); p.magAdd = 2; p.done(); }
         { var p = new P("shell_saddle", "saddle", "Shell saddle", 140).on(SG).says("Spare shells on the receiver: quicker reloads"); p.hand = 0.85f; p.done(); }
         // muzzles
@@ -343,6 +343,8 @@ public final class Guns {
     /** How loud a shot is (the radius it is heard at). */
     public static float noise(ItemStack s) { return profile(s).noise(); }
     public static float zoom(ItemStack s) { return profile(s).zoom(); }
+    /** What's on top to look through: the optic's id, "scope" for one built on. Null: irons, and nobody sticks his eye behind those. */
+    public static String glass(ItemStack s) { Model m = s == null ? null : model(s.def.id); if (m == null) return null; String o = mod(s, "optic"); return o != null ? o : m.look().builtInScope() ? "scope" : null; }
     /** What this gun holds as built (an extended magazine, a longer tube), or the item's own count for anything else. */
     public static int magazine(ItemStack s) { return model(s.def) == null ? s.def.maxCharges : profile(s).magazine(); }
     public static boolean suppressed(ItemStack s) { return "suppressor".equals(mod(s, "muzzle")); }

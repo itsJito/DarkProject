@@ -78,7 +78,7 @@ public final class GunstoreScreen extends ShopFrame {
         city.stores.take(s, b.gun(), 1);
         ItemStack gun = city.loadout.bought(gd);
         for (String p : b.parts()) { city.stores.take(s, "att_" + p, 1); Guns.setMod(gun, Guns.PARTS.get(p).slot(), p); }
-        for (var e : b.extras().entrySet()) { city.stores.take(s, e.getKey(), e.getValue()); g.give(g.player, rpg.item.Items.find(e.getKey()), e.getValue()); }
+        for (var e : b.extras().entrySet()) { city.stores.take(s, e.getKey(), e.getValue()); ItemDef x = rpg.item.Items.find(e.getKey()); g.give(g.player, x, e.getValue() * x.box); }
         g.state.commit("Purchase", city.me, gun.origin, dark.world.DevCity.CITY, 0, b.name() + " bundle at " + s.name + " $" + subtotal);
         return null;
     }
@@ -113,7 +113,7 @@ public final class GunstoreScreen extends ShopFrame {
                 l.add(Row.header("Melee and explosives"));
                 for (String sku : new String[]{"knife", "bat", "pool_cue", "axe", "grenade", "sticky_bomb"}) line(l, s, sku);
                 l.add(Row.header("Equipment"));
-                line(l, s, "stash_bag");
+                line(l, s, "stash_bag"); line(l, s, "basic_backpack");
             }
             case T_RANGE -> {
                 l.add(Row.header("The range behind the shop"));
@@ -401,7 +401,7 @@ public final class GunstoreScreen extends ShopFrame {
                 label(ui, ui.body, city.range.lastResult, x, yy + 103, w, 14, MUTED);
             } else {
                 var line = store().line(r.key());
-                label(ui, ui.mission, (line == null ? 0 : line.qty) + " in stock     /     " + g.player.count(item) + " carried", x, yy, w, 20, accent());
+                label(ui, ui.mission, (line == null ? 0 : line.qty) + (ammo(r.key()) ? " boxes of " + item.box : "") + " in stock     /     " + g.player.count(item) + " carried", x, yy, w, 20, accent());
                 ui.wrap(item.examine == null ? "" : item.examine, x, yy + 32, w, 15, PAPER);
                 if (ammo(r.key())) {
                     int n = buyMax(r.key());
@@ -484,7 +484,7 @@ public final class GunstoreScreen extends ShopFrame {
         if (flipped && b == null) {
             var profile = Guns.profileOf(m, build);
             String[] specs = {"Magazine   " + profile.magazine(), "Fire style   " + Guns.fireStyle(m),
-                    "Loaded   " + (inst == null ? "-" : inst.charges) + "    /    Reserve   " + g.player.count(m.ammo()) + " boxes",
+                    "Loaded   " + (inst == null ? "-" : inst.charges) + "    /    Reserve   " + g.player.count(m.ammo()) + " rounds",
                     "Calibre   " + Guns.calibre(m), "Ammo   " + m.ammo().name, "Reload   " + reloadName(m)};
             for (int i = 0; i < specs.length; i++) label(ui, ui.menu, specs[i], x + (i % 2) * w * .5f, yy + (i / 2) * detail / 4, w * .48f, 16, PAPER);
             label(ui, ui.body, "Slots   /   " + Guns.compatibility(m.cls()), x, yy + detail * .75f, w, 15, MUTED);
@@ -553,7 +553,7 @@ public final class GunstoreScreen extends ShopFrame {
             if (total > have) { if (total >= city.money.threshold) break; else continue; }
             var trial = new rpg.item.Inventory(g.player.inv.w, g.player.inv.h);
             for (var st : g.player.inv.stacks()) trial.add(st.copy(st.amount));
-            if (!trial.add(new ItemStack(d, n))) break;
+            if (!trial.add(new ItemStack(d, n * d.box))) break;
             best = n;
         }
         return best;

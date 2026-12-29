@@ -80,7 +80,6 @@ public final class Hud {
     final Map<String, Fragment> fragments = new LinkedHashMap<>();
     final Map<String, List<Slot>> groups = new LinkedHashMap<>();
     final Map<Scene, List<String>> scenes = new EnumMap<>(Scene.class);
-    final InventoryPanel inventory;
     /** The radial wheel (TAB held in play; docked by the inventory to assign it). */
     public final RadialWheel radial;
     final ItemIcons icons;
@@ -100,11 +99,10 @@ public final class Hud {
         this.dev = new DevDisplay(g, this);
         events = new UiEvents(g);
         icons = new ItemIcons(r);
-        inventory = new InventoryPanel(this);
+        casing = new dark.ui.CaseCam(g); kit = new CaseScreen(this);
         radial = new RadialWheel(this);
         HudFragments.register(this);
         Panels.register(this);
-        Windows.register(this);
         layout();
         dark.ui.CityHud.register(this, g);
         events.listen((type, detail) -> { for (Fragment f : fragments.values()) if (f.wakeOn.contains(type)) f.woken(now); });
@@ -138,7 +136,7 @@ public final class Hud {
     /** A placement inside the scene frame: (fx, fy) from the frame's top-left corner. */
     Placement inFrame(String fragment, float fx, float fy) {
         Fragment f = fragments.get(fragment);
-        return Placement.at(Anchor.CENTER, frameShift() - frameWidth() / 2 + fx + f.width() / 2, FRAME_Y - frameHeight() / 2 + fy + f.height() / 2);
+        return Placement.at(Anchor.CENTER, -frameWidth() / 2 + fx + f.width() / 2, FRAME_Y - frameHeight() / 2 + fy + f.height() / 2);
     }
 
     private void layout() {
@@ -146,10 +144,7 @@ public final class Hud {
         group("vitals", "party", Placement.at(Anchor.TOP_LEFT, 16, 142), "sneak", Placement.at(Anchor.BOTTOM, 0, 90), "actionbar", Placement.at(Anchor.BOTTOM, 0, 10));
         group("hud", "target", Placement.at(Anchor.TOP, 0, 16), "work", Placement.at(Anchor.CENTER, 0, 92));
         group("frame", "frame", Placement.at(Anchor.CENTER, 0, FRAME_Y));
-        // what is not the player's own (a container, a body, a shop) stands apart, left of the frame (Windows.detach)
-        float apart = -FW / 2 - 16 - 150;
-        group("inventory", "grids", inFrame("grids", 20, 64), "resident", inFrame("resident", 410, 64),
-                "container", Placement.at(Anchor.CENTER, apart, FRAME_Y), "shop", Placement.at(Anchor.CENTER, apart, FRAME_Y));
+        group("inventory");
         group("map");
         group("window", "cabinet", Placement.at(Anchor.CENTER, -120, -40), "kiosk", Placement.at(Anchor.CENTER, -120, -40), "household", Placement.at(Anchor.CENTER, 0, -10));
         group("talk", "dialogue", Placement.at(Anchor.BOTTOM_LEFT, 8, 66), "pause", Placement.at(Anchor.TOP_LEFT, 0, 0), "offer", Placement.at(Anchor.CENTER, 0, 150));
@@ -226,12 +221,12 @@ public final class Hud {
     /** The open box closed without a reply: whatever that means to its speaker (a fine put off) is done. */
     private void dismissDialog() { Dialog d = dialog; dialog = null; if (d != null && d.dismissed != null) d.dismissed.run(); }
     /** Whether the interface needs the mouse (a scene, a window, a dialogue or a menu is open). */
-    public void received(rpg.item.ItemDef item) { inventory.received(item); events.emit("inventory", "received " + item.id); }
+    public void received(rpg.item.ItemDef item) { kit.got(item); events.emit("inventory", "received " + item.id); }
 
     /** Opens the lock's window on an attempt. */
     public void openLockpick(rpg.interact.Lockpicking.Attempt t) { picking = t; menu = null; pickMsg = null; pickOpenT = pickWarm = pickPulse = pickTurn = pickShake = 0; sound("UIbutton2", 0.4f); }
     String pickMsg; float pickMsgT, pickShake, pickOpenT, pickWarm, pickPulse, pickTurn;
-    public boolean captures() { return picking != null || transition >= 0 || settings.open || g.death.active || console.isOpen() || scene != Scene.WORLD || win != Win.NONE || dialog != null || menu != null || inventory.dragging(); }
+    public boolean captures() { return picking != null || transition >= 0 || settings.open || g.death.active || console.isOpen() || scene != Scene.WORLD || win != Win.NONE || dialog != null || menu != null; }
     /**
      * Whether the world stands still (modal menus pause the simulation): the attaché inventory, the map, a
      * window, a dialogue or the pause menu, the hold-E menu. Only the interface carries on.
@@ -241,11 +236,11 @@ public final class Hud {
      * exchanges never pause the world - gamefixes: everyone froze while an officer questioned the player and resumed at
      * once when the box closed); the game menu and boxes with nobody speaking still are.
      */
-    public boolean paused() { return transition >= 0 || settings.open || console.isOpen() || scene != Scene.WORLD || win != Win.NONE && !worldActiveScreen() || dialog != null && (dialog.npc == 0 || dialog.pauseMenu) || menu != null; }
+    public boolean paused() { return transition >= 0 || settings.open || console.isOpen() || scene == Scene.MAP || scene == Scene.INVENTORY && CaseScreen.WORLD_STOPS || win != Win.NONE && !worldActiveScreen() && scene != Scene.INVENTORY || dialog != null && (dialog.npc == 0 || dialog.pauseMenu) || menu != null && scene != Scene.INVENTORY; }
     /** A screen open over a world that runs on (the live camera, a connected call). */
     public boolean worldActiveScreen() { return win == Win.SCREEN && screen != null && screen.worldActive(); }
     /** Whether typed keys belong to the interface (the inventory's filter box has the focus). */
-    public boolean typing() { return settings.open || console.isOpen() || scene == Scene.INVENTORY && inventory.filterFocus; }
+    public boolean typing() { return settings.open || console.isOpen(); }
 
     /** The scene state machine: a scene swaps fragment groups in and out (each fades on its own). */
     public void go(Scene s) {
@@ -255,7 +250,7 @@ public final class Hud {
         scene = s;
         menu = null;
         if (s != Scene.INVENTORY && win == Win.CONTAINER) win = Win.NONE;
-        inventory.cancelDrag();
+        kit.letGo(); if (s == Scene.INVENTORY) { kit.mark(); kit.opened(); }
         if (s == Scene.MAP && g.sfx != null && g.sfx.has("ui.open_map")) sound("open_map", 0.55f);
         else if (s != Scene.WORLD) sound(from == Scene.WORLD ? "MenuScreenOpen" : "GUI_SWITCH_TAB", 0.5f);
         else sound("UI_windowclose", 0.5f);
@@ -265,27 +260,22 @@ public final class Hud {
     public void toggle(Scene s) {
         go(scene == s ? Scene.WORLD : s);
     }
-    public float frameWidth() { return vaultOpen() ? VAULT_SIDE : inventoryOnly() ? 412 : scene == Scene.MAP ? mapFrameW() : FW; }
+    public float frameWidth() { return scene == Scene.MAP ? mapFrameW() : FW; }
     /** (0.4.8, gamefixes: the world map larger) the map's frame takes the screen, less a margin; every other scene's is the standard frame. */
     public float frameHeight() { return scene == Scene.MAP ? mapFrameH() : FH; }
     float mapFrameW() { return Math.max(FW, Math.min(w - 64, 1600)); }
     float mapFrameH() { return Math.max(FH, Math.min(h - 150, 900)); }
+    public final CaseScreen kit;
+    /** The camera while you're in your pockets. */
+    public final dark.ui.CaseCam casing;
     public boolean inventoryOnly() { return win == Win.CONTAINER && container != null; }
-    /**
-     * At the bank (gamefixes: the bank's window should be easier, the vault taking centre stage): the vault is the big
-     * window in the middle, and the inventory steps aside to its right, just the grids to drag from.
-     */
-    public boolean vaultOpen() { return inventoryOnly() && container.kind.equals("vault"); }
-    static final float VAULT_W = 620, VAULT_SIDE = 400, VAULT_GAP = 14;
-    /** How far right of the screen's middle the frame stands (at the bank, beside the vault). */
-    float frameShift() { return vaultOpen() ? (VAULT_W + VAULT_GAP) / 2f : 0; }
 
     public boolean escape() {
         if (transition >= 0) return true;
         if (settings.escape()) { returnFromSettings(); return true; }
         if (console.isOpen()) { console.close(); return true; }
-        if (inventory.dragging()) { inventory.cancelDrag(); return true; }
         if (menu != null) { menu = null; return true; }
+        if (kit.holding()) { kit.letGo(); return true; }
         if (dialog != null) { dismissDialog(); return true; }
         if (picking != null) { deviceSound("UI_windowclose", 0.5f); g.lockpicking.abandon(picking); picking = null; return true; }
         if (win == Win.SCREEN && screen != null && screen.escape()) return true;
@@ -310,6 +300,8 @@ public final class Hud {
         if (menu != null && n < menu.items.size()) { MenuItem it = menu.items.get(n); menu = null; if (it.enabled()) { sound("UI_select", 0.4f); it.action().run(); } else sound("menu_error", .4f); if (!it.enabled() && it.reason() != null) g.chat.warn(it.reason()); }
     }
 
+    /** Somebody's face, square. For the panels that live outside of here. */
+    public void portrait(Ui2D ui, rpg.ai.Npc n, float x, float y, float size) { ui.flush(); gfx.portrait(n, x, y, size, size, now, ui.alpha); }
     public boolean menuOpen() { return menu != null; }
 
     /** The number keys in the world: the hotbar's slots (in the city five, never a firearm: guns use the selector). */
@@ -321,7 +313,7 @@ public final class Hud {
      */
     public boolean radialOpen() { return radial.open; }
     /** The look a container window takes (for checks). */
-    public static String lookOf(rpg.objects.Container c) { return Windows.Look.of(c).name(); }
+    public static String lookOf(rpg.objects.Container c) { return CaseScreen.kind(c); }
     /**
      * Whether a modal view owns the interface - the inventory or a container being looted, a window (the phone,
      * a store, a locker), a dialogue, a menu, the weapon selector: world prompts are suspended under it.
@@ -329,6 +321,7 @@ public final class Hud {
     public boolean modal() { return scene != Scene.WORLD || win != Win.NONE || dialog != null || menu != null || radial.open || settings.open || console.isOpen() || picking != null; }
     public float worldPace() {
         if (radial.open) return 0.2f;
+        if (g.city.story.stage.on()) return g.city.story.stage.pace();
         return g.city.focus.scale();
     }
 
@@ -350,16 +343,11 @@ public final class Hud {
         if (dialog != null && dialog.npc != 0) {
             var a = g.actor(dialog.npc);
             if (a == null || !a.alive || a.distTo(g.player) > 6) dismissDialog();
-            else if(dialog.market!=null) {
-                if(!dialog.stands(g) || g.player.reacting || g.player.restraint!=0 || a.reacting || a.restraint!=0) dismissDialog();
-                else if(dialog.market.deadline()>0 && g.time>=dialog.market.deadline()) {
-                    dismissDialog();
-                    g.city.notices.critical("Order expired");
-                }
-            }
+            else if (dialog.haggle != null) { if (!dialog.stands(g) || g.player.reacting || g.player.restraint != 0 || a.reacting || a.restraint != 0) dismissDialog(); }
         }
         if (win == Win.CONTAINER && (container == null || container.removed || container.dist(g.player) > 4)) { win = Win.NONE; if (scene == Scene.INVENTORY) go(Scene.WORLD); }
         if(scene==Scene.WORLD && g.player!=null && g.player.intoxication!=null) g.player.intoxication.draw(ui,w,h);
+        casing.update(scene == Scene.INVENTORY, win != Win.CONTAINER ? null : container instanceof rpg.objects.StorageBox b ? b.body : container instanceof rpg.objects.Corpse b ? b : null, scene == Scene.INVENTORY && win == Win.CONTAINER, dt, settings.values.reducedMotion);
         icons.pump();
         events.poll();
         addons.frame();
@@ -367,16 +355,6 @@ public final class Hud {
         java.util.Set<String> on = new java.util.LinkedHashSet<>();
         Map<String, Placement> at = new java.util.HashMap<>();
         for (String gid : scenes.get(scene)) for (Slot s : groups.getOrDefault(gid, List.of())) if (fragments.containsKey(s.fragment()) && on.add(s.fragment())) at.put(s.fragment(), s.at());
-        if (inventoryOnly()) {
-            on.remove("resident"); on.remove("actionbar"); on.remove("dialogue"); on.remove("offer");
-            at.put("grids",inFrame("grids",20,64));
-            at.put("container",Placement.at(Anchor.CENTER,-frameWidth()/2-166,FRAME_Y));
-            if (vaultOpen()) {
-                on.remove("container"); on.add("vault");
-                at.put("frame", Placement.at(Anchor.CENTER, frameShift(), FRAME_Y));
-                at.put("vault", Placement.at(Anchor.CENTER, frameShift() - VAULT_SIDE / 2 - VAULT_GAP - VAULT_W / 2, FRAME_Y));
-            }
-        }
         stackTop(on, at);
         if (scene == Scene.MAP && fragments.containsKey("city.map")) { on.add("city.map"); at.put("city.map", inFrame("city.map", 16, 60)); }
         if (settings.open) on.clear();
@@ -391,11 +369,15 @@ public final class Hud {
         if (win == Win.SCREEN) on.retainAll(java.util.Set.of("console"));
         if (!g.player.alive || g.reviewCam != null) on.retainAll(java.util.Set.of("death", "console"));
         else if (dialog != null && dialog.pauseMenu) on.retainAll(java.util.Set.of("pause", "console"));
+        if (scene == Scene.INVENTORY && !settings.open && !arrest) {
+            on.retainAll(java.util.Set.of("console", "menu", "death"));
+            if (g.player.alive && g.reviewCam == null) { boolean c0 = ui.click, r0 = ui.rclick; if (menu != null) ui.click = ui.rclick = false; ui.alpha = 1; kit.draw(ui, w, h, dt); ui.click = c0; ui.rclick = r0; if (ui.consumed) ui.click = ui.rclick = false; }
+        }
         boolean click = ui.click, rclick = ui.rclick;
         // fading out first (underneath, deaf to the mouse)
         for (Fragment f : fragments.values()) {
             if (on.contains(f.id)) continue;
-            if (arrest || win == Win.SCREEN || !g.player.alive || g.reviewCam != null) { f.alpha = 0; continue; }   // a full screen or a death hides the HUD at once
+            if (arrest || win == Win.SCREEN || scene == Scene.INVENTORY || !g.player.alive || g.reviewCam != null) { f.alpha = 0; continue; }   // a full screen or a death hides the HUD at once
             f.alpha = Math.max(0, f.alpha - dt / f.fadeOut);
             if (f.alpha <= 0.01f || f.last == null) continue;
             ui.click = false; ui.rclick = false;
@@ -420,10 +402,12 @@ public final class Hud {
         ui.alpha = 1;
         if (win == Win.SCREEN && screen != null && (screen.closed() || !g.player.alive)) { screen.onClose(); win = Win.NONE; screen = null; }
         if (win == Win.SCREEN && screen != null) { ui.alpha = 1; screen.draw(ui, w, h, dt); }
-        inventory.drawDragged(ui);
         flushTooltip(ui);
         if (settings.open) settings.draw(ui, w, h);
         returnFromSettings();
+        // David: the rest of the HUD goes home for a scene, the words don't
+        if (g.city != null && g.reviewCam != null && g.player.alive && fragments.get("overlays") instanceof HudFragments.Overlays o) { ui.alpha = 1; o.scene(ui, g.city.story.stage.on() ? 70 * h / 1080f : 0); }
+        if (g.city != null) g.city.story.stage.draw(ui, w, h);
         // the arrival: the world up out of black with its sound
         { float k = arrival(); if (k < 1) { ui.alpha = 1; ui.rect(0, 0, w, h, Style.fade(0xFF000000, 1 - k)); } }
         if (transition >= 0) {
@@ -435,7 +419,6 @@ public final class Hud {
         }
         if (cursorFree || captures()) cursor(ui);
         if (ui.click && !ui.consumed && menu != null) menu = null;
-        if (ui.click && !ui.consumed && scene == Scene.INVENTORY) inventory.filterFocus = false;
         if (picking != null) { if (ui.trace != null) ui.trace.from = "lock"; LockpickWindow.draw(this, ui, w, h, dt); if (ui.trace != null) ui.trace.from = ""; }
         typed = ""; backspace = false; rotate = false;
         overlays(ui);
@@ -585,10 +568,17 @@ public final class Hud {
     public void itemIcon(Ui2D ui, ItemStack s, float x, float y, float iw, float ih, float dim) { itemIcon(ui, s, x, y, iw, ih, dim, false); }
 
     /** Turned: the item lies across its footprint (its icon is drawn a quarter turn round). */
-    void itemIcon(Ui2D ui, ItemStack s, float x, float y, float iw, float ih, float dim, boolean turned) {
+    void itemIcon(Ui2D ui, ItemStack s, float x, float y, float iw, float ih, float dim, boolean turned) { itemIcon(ui, s, x, y, iw, ih, dim, turned, true); }
+    /** Long skinny thing in a square: corner to corner, so a bat still looks like a bat. */
+    void slantIcon(Ui2D ui, ItemStack s, float x, float y, float size) {
+        ItemIcons.Icon ic = icons.of(rpg.render.DrugModels.look(s)); if (ic == null) return; float r = ic.w() / (float) ic.h(), l = size * 1.4142f / (1 + r) * .3536f, w = l * r, cx = x + size / 2, cy = y + size / 2;
+        ui.quad(ic.texture(), new float[]{cx + l - w, cy - l - w, cx + l + w, cy - l + w, cx - l + w, cy + l + w, cx - l - w, cy + l - w}, new float[]{0, 0, 1, 0, 1, 1, 0, 1}, 0xFFFFFFFF, 0);
+    }
+    /** Bare: just the thing, no plate under it and no number on it. */
+    void itemIcon(Ui2D ui, ItemStack s, float x, float y, float iw, float ih, float dim, boolean turned, boolean plate) {
         ItemDef d = s.def;
-        ui.rect(x, y, iw, ih, Style.fade(s.stolen ? 0x40D06A5E : 0x18FFFFFF, dim));
-        if (s.stolen) ui.border(x, y, iw, ih, 1, Style.fade(Style.BAD, dim));
+        if (plate) ui.rect(x, y, iw, ih, Style.fade(s.stolen ? 0x40D06A5E : 0x18FFFFFF, dim));
+        if (plate && s.stolen) ui.border(x, y, iw, ih, 1, Style.fade(Style.BAD, dim));
         ItemIcons.Icon ic = icons.of(rpg.render.DrugModels.look(s));
         if (ic == null) { ui.flatCentered(d.name.substring(0, 1), x + iw / 2, y + ih / 2 - 7, 14, Style.fade(Style.DIM, dim)); return; }
         float aw = turned ? ic.h() : ic.w(), ah = turned ? ic.w() : ic.h();
@@ -597,6 +587,7 @@ public final class Hud {
         int tint = Style.fade(0xFFFFFFFF, dim);
         if (turned) ui.quad(ic.texture(), new float[]{dx, dy, dx + dw, dy, dx + dw, dy + dh, dx, dy + dh}, new float[]{0, 1, 0, 0, 1, 0, 1, 1}, tint, 0);
         else ui.rectTex(ic.texture(), dx, dy, dw, dh, 0, 0, 1, 1, tint);
+        if (!plate) return;
         if (d == Items.COINS) ui.shadow("$" + s.amount, x + 3, y + 1, 11, Style.fade(0xFF8AD07A, dim));
         else if (d.stackable || s.amount > 1) ui.shadow(amount(s.amount), x + 3, y + 1, 11, Style.fade(s.amount >= 100000 ? Style.TEXT : 0xFFFFE070, dim));
     }
@@ -610,6 +601,7 @@ public final class Hud {
         StringBuilder b = new StringBuilder(d.name + (d == Items.COINS ? " ($" + s.amount + ")" : s.amount > 1 ? " x " + s.amount : ""));
         b.append(String.format("\n%.1f kg, %d x %d", s.weight(), d.gw, d.gh));
         if (s.inner != null) b.append("\nHolds ").append(s.inner.stacks().size()).append(" item(s) in ").append(s.inner.w).append(" x ").append(s.inner.h);
+        if (s.unpaid != null) b.append("\nNot paid for");
         if (s.stolen) b.append("\nStolen from ").append(g.nameOf(s.owner));
         for (var r : d.requirements().entrySet()) b.append("\nRequires ").append(r.getKey().title).append(" ").append(r.getValue());
         return b.toString();

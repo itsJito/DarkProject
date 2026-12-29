@@ -1,0 +1,535 @@
+# Everything folks answer YOU with: hello, insults, compliments, sorry. [any] is what was always there, the rest is new.
+
+## card.armed
+[any]
+Put that thing away first.
+Not while you're holding that.
+I'm not talking to you like this.
+[crew=mafia]
+Put the iron away. We're talking here.
+You come to a sit-down like that?
+Easy, cowboy. Put it away.
+You planning a conversation or a funeral?
+Lose the piece, then we'll talk.
+Show me some manners. Holster it.
+## card.busy
+[any]
+Not now!
+Can't talk!
+Later.
+[crew=mafia]
+Business first, paisan.
+Wait outside. I'll find you.
+You see me taking appointments?
+Later. I'm on the clock.
+Give me a minute, will you?
+## card.cold
+[any]
+We've got nothing to say to each other.
+Keep walking.
+Don't.
+I know who you are.
+[crew=mafia]
+You got some nerve showing your face.
+I don't know you. Understand?
+We got nothing to discuss.
+You forgot who did you a favor?
+Take a walk. A long one.
+You burned that bridge yourself.
+Respect goes both ways, remember?
+## card.again
+[any]
+Yes, hello. Again.
+We've done this.
+You already said hi.
+[crew=mafia]
+What, you miss me already?
+You collecting hellos now?
+Once is a greeting. Twice is a tax.
+You forget something, sweetheart?
+We doing laps around the block?
+Get to the point, already.
+[type=guru]
+You came back. That's step two. Step two's extra.
+[type=influencer]
+I can't greet you again for free. I have a rate now.
+[cop]
+We've met. I'm the one with the badge.
+## card.hi.warm
+[any]
+Hey! Good to see you.
+Hi there! How's it going?
+Oh, hello!
+Hey, you. How's your day?
+[type=influencer]
+Hey! Say hi to my nine hundred closest friends!
+[type=guru]
+Hello, unrealized potential!
+[type=wellness]
+Hi! You smell like tap water. No judgment.
+## card.hi.hotheaded
+[any]
+Yeah?
+What.
+Hey.
+Mm. Hi.
+[type=radio]
+Who sent you? The news?
+[type=hoa]
+You're standing on a shared surface.
+## card.hi.calm
+[any]
+Hello.
+{daypart}.
+Good to see you.
+Hi. All well?
+[type=politics]
+Hello, voter.
+[type=flipper]
+Hi. Love the coat. Who owns that building behind you?
+[type=founder]
+Hi. Before we talk, there's a waitlist.
+## card.hi.timid
+[any]
+Oh - h-hi.
+...Hello.
+Um, hi.
+Hey.
+[type=crypto]
+Oh, hi. You're not from the tax office, right?
+[broke]
+Hi. If this is about the money, I'm my own cousin.
+## card.hi.official
+# A cop who'd just seen somebody die had nothin' for you at all: this topic was closed the second it got serious
+[officer grave]
+Not now. Stay back.
+This isn't a good time. Keep moving.
+Keep clear, please.
+# Dutiful folks take it official too, and half of 'em ain't got a badge. They used to just stare at you
+[any !officer]
+Hi.
+Hello.
+Hey.
+[officer]
+{daypart}.
+{daypart}. Everything all right?
+Hello there. Stay safe.
+How's it going?
+## card.hi.reserved
+[any]
+Hi.
+Hello.
+Hey.
+Hm? Oh, hi.
+[type=crypto]
+Hey. Can't talk long. The market's open. It's always open. I haven't slept.
+[type=radio]
+Hi. That's all you're getting on the record.
+[type=hoa]
+Hello. Is that your litter?
+## card.hi.truce
+[any]
+Fresh start? I can do that.
+Look at us, being civil.
+We're good. Let's keep it that way.
+## card.hi.grief
+[any]
+Thanks for checking in. Tough day.
+Sorry. My mind's somewhere else.
+## card.hi.smoke
+[any]
+Hey. Last one, I swear.
+Just getting some fresh air. Sort of.
+## card.hi.map
+[any]
+You local? I've walked past this corner twice.
+Please tell me I'm holding this the right way up.
+## card.hi.read
+[any]
+Hi. Hang on, I lost my place.
+Oh, hey. Good bit coming up.
+## card.hi.selfie
+[any]
+Hey! You're in the shot now.
+Smile. We get one take.
+## card.hi.pet
+[any]
+We're out for a walk. I'm mostly along for the ride.
+Hey. Somebody here smells a snack.
+## card.hi.dealer
+[any]
+Back for business or just saying hello?
+Hey. Take a look if you've got time.
+## card.hi.partner
+[any]
+There you are. I was looking for you.
+Hey, you. Staying out of trouble?
+## card.hi.friend
+[any]
+There's my favorite troublemaker.
+Hey! You still owe me that story.
+I was hoping I'd run into you.
+## card.hi.wet
+[any]
+Lovely weather for a swim.
+Got room under an umbrella?
+I picked a great day to walk.
+[type=wellness]
+It's not rain, it's a free rinse. I'm charging for it by noon.
+## card.hi.tired
+[any]
+Hey. If you see an empty bench, it's mine.
+I'm running on fumes today.
+## card.hi.tourist
+[tourist grave]
+What happened? Is somebody coming to help?
+Is it safe here? We only just got here.
+[tourist]
+Hi! Any idea where to eat?
+Do I look as lost as I feel?
+[tourist]
+Are you a local? Say something local!
+[tourist raid]
+Hi! Are you with the police show?
+## card.hi.work
+[any]
+Hey. I'm still on the clock.
+Hi. You caught me between jobs.
+{daypart}. What can I do for you?
+[job=landlord]
+Hello. That hello's free. The next one's in the lease.
+[job=store_clerk]
+Hi, welcome in. They make me say it. I say it in my sleep.
+[job~cook]
+Hey. If it's about the soup, I wasn't here.
+[job=bank_teller]
+Welcome. Your smile is important to us. Your call was not.
+[job=stylist]
+Hi. Who did that to your hair? I just want to talk to them.
+## card.cop.warn
+[officer]
+Watch your mouth.
+Move along.
+Keep it civil.
+## card.cop.charge
+[officer]
+That's enough. You're being written up.
+Right, that's disorderly conduct.
+That was your last warning.
+## card.medic.busy
+[medic]
+I need space to work.
+Talk later. Someone needs help.
+## card.insult.truce
+[any]
+So much for that apology.
+We're doing this again? Already?
+## card.insult.friend
+[any]
+I thought we were friends.
+That one actually hurt.
+You know me better than that.
+## card.insult.greeted
+[any]
+You were nicer five seconds ago.
+That was a short friendship.
+So much for hello.
+## card.insult.work
+[any]
+I don't get paid enough for this.
+Take a number. Complaints start tomorrow.
+[job=store_clerk]
+I make eight dollars an hour. You'll have to get in line to hurt me.
+[job=waiter]
+Great. And will we be insulting anybody else at the table today?
+## card.insult.warm
+[any]
+Is this your whole act?
+Save some charm for the rest of town.
+You practice that in a mirror?
+## card.insult.timid
+[any]
+I-I don't want any trouble!
+Leave me alone!
+Please, just go away.
+## card.insult.calm
+[any]
+Let's not do this.
+I'm not going to rise to that.
+Have a good day.
+Okay. I'll be going.
+[crew=mafia]
+I'm letting that slide. Once.
+Forget it. We're among friends.
+Save the drama for Sunday dinner.
+Let's keep this civil, eh?
+I got better things to do than make enemies.
+[type=guru]
+I forgive you. That's a service. Watch for the invoice.
+[job=retiree]
+I've been insulted by better people, and they're all dead.
+## card.insult.report
+[any]
+That's it - I'm calling someone.
+Enough. The police can deal with you.
+## card.insult.fight
+[any]
+You want to go? Let's go!
+That's it!
+You asked for this!
+[crew=mafia]
+That's it. Roll up your sleeves.
+You want a lesson in respect?
+Now it's personal.
+We're settling this right here.
+You had your chance to walk.
+## card.insult.dare
+[any]
+Say that again. I dare you.
+You looking for trouble?
+Watch it.
+What did you just say?
+[crew=mafia]
+Try that again in front of the boss.
+You got a big mouth for a small occasion.
+Pick your next words real careful.
+Who taught you manners?
+Do I look like I'm here to entertain you?
+Careful. I remember faces.
+[type=crypto]
+Laugh now. In a month I'll buy your street.
+[job~cook]
+I know where you eat, friend.
+## card.insult.enough
+[any]
+I've had enough of you.
+Back off. Now.
+## card.insult.plain
+[any]
+Excuse me?
+Wow. Okay.
+What's your problem?
+Rude.
+[type=influencer]
+Hate is engagement. Thank you for your support.
+[type=hoa]
+I'm writing that down. There's a form for tone.
+[type=wellness]
+That's your liver talking.
+[type=politics]
+I hear you, and I'll be blaming my opponent.
+## card.nice.save
+[any]
+Save it.
+Flattery won't fix this.
+Uh-huh.
+## card.nice.again
+[any]
+You said that already.
+Alright, alright.
+Okay, now you're laying it on thick.
+## card.nice.warm
+[any]
+Aw, that's sweet of you!
+Ha - thanks! You made my day.
+Hey! Knock it off!
+[type=influencer]
+Can you say that again, but slower, and to this phone?
+## card.nice.hot
+[any]
+...Yeah. Thanks.
+Huh. Okay.
+Don't get soft on me.
+[type=radio]
+What do you want? Nobody's nice for free. I heard a whole show on it.
+## card.nice.calm
+[any]
+That's kind of you.
+Thank you.
+Appreciated.
+[type=guru]
+Compliments are just invoices for the soul. Thank you.
+## card.nice.timid
+[any]
+Oh - um, thank you.
+R-really? Thanks.
+That's... nice of you.
+## card.nice.official
+[any !officer]
+Thanks.
+Oh. Thank you.
+[officer]
+Noted. Thank you.
+Appreciate it. Stay out of trouble.
+Thanks. Appreciate it.
+## card.nice.reserved
+[any]
+Thanks.
+Oh. Thank you.
+Hm. Thanks.
+[type=founder]
+Thank you. Can I use that as a testimonial?
+[type=politics]
+Thank you. Can I count that as a donation?
+## card.sorry.late
+[any]
+Too late for sorry!
+Save it!
+## card.sorry.ok
+[any]
+Fine. Forget it.
+...Alright. We're good.
+Just don't do it again.
+Apology accepted.
+[type=guru]
+Forgiven. Healing's nonrefundable.
+[type=hoa]
+Fine. I'll reduce it to a warning.
+## card.gun.cop
+[officer]
+Drop the weapon!
+Put it down, now!
+## card.gun.scared
+[any]
+Okay! Okay! Don't shoot!
+Please - I have a family!
+Take it easy - I'm going!
+## card.patched
+[medic]
+Hold still... there. You'll live.
+That'll hold. Take it easy for a while.
+Patched up. Try not to do that again.
+[medic]
+There. The bandage is free. It's the word "hospital" that costs money.
+## card.still.mad
+[any]
+I meant what I said.
+You heard me.
+I'm done talking.
+## card.still.fine
+[any]
+Still here?
+Yeah, I'm listening.
+Something else?
+## card.heat
+[crew=mafia]
+You got the law on you. Keep walking.
+You trying to bring the cops to my door?
+I don't need the police asking about my friends.
+You and the badges got business. Leave me out.
+Do me a favor. Come back when the heat's off.
+## card.hi.family
+[crew=mafia]
+Come on in, who sent you?
+How's the family? Everybody eating?
+You got a minute for an old friend?
+Look who finally came around!
+You here for coffee or business?
+What do I owe the pleasure?
+Hey, paisan. What's the word?
+Keep your voice down. These walls got cousins.
+We doing favors today?
+You got news for me or just a good suit?
+Sit down sometime. We'll talk numbers.
+Any word from the club?
+You hungry? I know a place.
+How's business treating you?
+Tell me something good, will you?
+Hey, salute! How you been?
+
+## card.hi.high
+# You said hey to somebody who ain't all the way here. Nobody up on heroin is doin' jokes, that one's just sad.
+[high=drink]
+Heyyy. Good to see you. Which one of you's the real one?
+I love this town. Don't tell it. It'll raise the rent.
+I'm not drunk. I'm being gentle with the ground.
+[high=weed]
+I had a whole story for you. There was a boat in it.
+Have you been standing there long? Have I?
+I came out for one thing. It was important. It was chips.
+[high=pills]
+Hang on. Let me find my feet. There's one.
+You're talking very fast for a person who isn't talking.
+[high=acid]
+Has that sky always been that close?
+Don't move. Your jacket's in the middle of telling me something.
+[high=ecstasy]
+You hear the beat in that traffic?
+You've got such a good face! Has anybody thanked your face?
+[high=cocaine]
+Hey. Who's behind you? Sorry. Hey. I've got a restaurant idea.
+Quick question. It's not quick. Do you own a truck?
+I'm a great listener. Let me tell you how good.
+[high=heroin]
+I need to sit down a minute.
+I'm okay. Just... keep going. I'm okay.
+[high=meth]
+I took the toaster apart. It's better now. It's in forty pieces, but it's better.
+I cleaned the whole place. Then I cleaned next door. They weren't home. They are now.
+Do you know how many bricks are in that wall? I do. Ask me.
+
+## card.hi.crew
+# You're one of theirs now. Same corner, same boss, no more "who sent you"
+[crew=kinfolk]
+Look who it is! You eat yet? Don't lie to me.
+What's good, fam? You missed it. Nothing happened, but you missed it.
+There go my people. Stand here, you make the corner look better.
+You good? You look good. Who told you to look that good on a workday?
+[crew=kinfolk senior]
+Hey, new blood. Go stand over there. No reason. I just like saying it.
+You're late. I ain't got a clock, but I felt it.
+[crew=kinfolk under]
+Oh! Hey! I was working. I was leaning, but I was working.
+Boss walking up and I got a mouth full of chips. Every time.
+[crew=demonios]
+Homes! Tell him I'm the good-looking one. Tell him!
+There's my family. I saved you half. Okay, a third.
+You hear that? That's quiet. We made that, you and me.
+What's up, homes? My mom asked about you. She thinks you're thin.
+[crew=demonios senior]
+You did good this week, homes. Don't smile. Okay, smile a little.
+New guy buys the soda. It's in the rules. I wrote them just now.
+[crew=demonios under]
+Hey, boss. Everything's fine. Don't look behind me.
+You need something? Anything? I've been standing here since I was twelve.
+[crew=yakuza]
+Ah. You come. Good. Fix your collar.
+Brother. Today is quiet. I don't trust quiet.
+You are on time. In this family, this is big talk.
+You eat? We have rice. We have also only rice.
+[crew=yakuza senior]
+You bow too fast. Slow. Like you mean it.
+You learn quick. Learn also quiet.
+[crew=yakuza under]
+Boss. All is good. I count everything two time.
+Boss. Tea is hot. I am standing very straight.
+[crew=mafia]
+There he is! I was just saying nice things. You missed them.
+You look tired. You eating? Come Sunday. Bring bread.
+Hey, one of us! Lower your voice, though. I said that too loud.
+How we doing? Good? Good. I don't want details.
+[crew=mafia senior]
+Kid. You got the walk now. Work on the shoes.
+You did all right. I told people it was my idea.
+[crew=mafia under]
+Boss! I was about to call you. I wasn't, but I was about to.
+Everything's handled. What did you hear? Because it's handled.
+
+## card.hi.rival
+# Same hello, wrong jacket. He knows who you run with and he wants you to know he knows
+[crew=kinfolk]
+You lost? Your side's that way. It's the one that smells like regret.
+I know whose you are. Keep it moving, and keep it cute.
+Nah. Whatever you're selling, tell your boss I said nah.
+[crew=demonios]
+Wrong street, homes. I'll count to ten. I'm slow at it, so use the time.
+I know that walk. That's a walk from the other side of town.
+You're with them? In those shoes? I almost feel bad.
+[crew=yakuza]
+I know who you work for. Very sad. Go home.
+This is our street. You can look. Looking is one minute.
+You are far from your friends. I am very near to mine.
+[crew=mafia]
+Do I look like I talk to your people? I got a reputation. Beat it.
+Tell your boss I said hello. Tell him slow, so he hears it.
+You got some nerve. I respect it. Now take it across the street.

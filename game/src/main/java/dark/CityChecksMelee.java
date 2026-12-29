@@ -23,6 +23,11 @@ final class CityChecksMelee {
     static Npc partner;
     private static float[] ring;
 
+    /** Nobody fights in his underpants. Not on film. */
+    static void dressed() {
+        String[][] kit = {{"tee_white", "top"}, {"jeans_blue", "legs"}, {"sneakers_white", "shoes"}};
+        for (String[] k : kit) if (c.wardrobe.worn(k[1]) == null) { var line = c.wardrobe.shop.get(k[0]); c.wardrobe.wear(c.wardrobe.garments.stream().filter(x -> x.sku.equals(k[0])).findFirst().orElseGet(() -> c.wardrobe.add(k[0], line.name, k[1], line.index, line.color, "film"))); }
+    }
     /** The player and a sparring partner squared up on open ground, the partner still (no AI), the camera side-on. */
     static void squareUp(float gap) {
         var p = g.player;
@@ -30,7 +35,7 @@ final class CityChecksMelee {
         if (ring == null) ring = CityChecks005.clearSpot(p.x, p.z, 4, 4);
         float[] spot = ring;
         g.teleport(p, spot[0], DevCity.FLOOR, spot[1]); g.controller.snapTo(0);
-        p.yaw = 0; p.sheathed = false;
+        p.yaw = 0; p.sheathed = false; dressed();
         if (partner == null || !partner.alive) partner = dark.ai.People.make(g, dark.ai.People.Kind.CIVILIAN, spot[0], spot[1] - gap, 0);
         // whoever wandered in stands there like a post once the AI's off, shoving both fighters sideways
         if (g.animals != null) for (var a : g.animals.all()) if (a.alive && Math.hypot(a.x - spot[0], a.z - spot[1]) < 5) {
@@ -67,20 +72,28 @@ final class CityChecksMelee {
         String only = System.getenv().getOrDefault("FIGHT_VIEWS", "side,player,npcs");
         for (String view : new String[]{"side", "player"}) if (only.contains(view)) {
             g.ui.console.core.set("ai_disabled", "1");
-            for (String beat : System.getenv().getOrDefault("FIGHT_BEATS", "jab,heavy,block,taken").split(",")) {
-                squareUp(1.15f); frame(view); t.frames(30); boolean theirs = beat.startsWith("taken");
+            for (String beat : System.getenv().getOrDefault("FIGHT_BEATS", view.equals("side") ? "jab,heavy,drop" : "jab,heavy,block,taken,dodge,answer,push,drop").split(",")) {
+                squareUp(1.15f); frame(view); t.frames(30); boolean theirs = beat.startsWith("taken") || beat.equals("dodge") || beat.equals("answer"), push = beat.equals("push"); if (push) g.teleport(partner, ring[0], DevCity.FLOOR, ring[1] - 1.28f); int slips = m.evades;
                 m.focus(g.player, 0); t.frames(10); t.reel.roll(beat + " " + view); t.frames(12);
                 var a = theirs ? partner : g.player; var v = theirs ? g.player : partner; float hp = v.hp, gap = a.distTo(v);
                 var tr = t.motion.track(beat + " " + view + " striker", a, striker()); var tv = t.motion.track(beat + " " + view + " struck", v, struck(false));
-                if (beat.equals("block")) { m.fighter(v).target = a.id; for (int i = 0; i < 20; i++) { m.guard(v, true); t.frames(1); } }
-                t.reel.mark(beat); boolean threw = m.force(a, v, Techniques.byId(beat.contains("heavy") ? "overhand" : theirs || beat.equals("block") ? "cross" : "jab"));
+                if (beat.equals("block")) { m.fighter(v).target = a.id; for (int i = 0; i < 20; i++) { m.focus(g.player, 0); m.guard(v, true); t.frames(1); } }   // a player squaring up doesn't look away for a third of a second first
+                if (beat.equals("drop")) m.fighter(v).balance = 5;
+                t.reel.mark(beat); boolean threw = push ? m.opener(a, v) : m.force(a, v, Techniques.byId(beat.contains("heavy") || beat.equals("drop") ? "overhand" : theirs || beat.equals("block") ? "cross" : "jab"));
                 Melee.Fighter f = m.of(a); double at = g.time; boolean on = false;
-                for (int i = 0; i < 100; i++) {
+                float hit = 0; int tokens = 0; float near = 9, tightest = 9, fx = -(float) Math.sin(a.yaw), fz = -(float) Math.cos(a.yaw), offLine = 0; for (int i = 0; i < (beat.equals("drop") ? 330 : 100); i++) {
+                    if (!on && m.strikeNow(a) instanceof float[] w && v.posePts != null) { int h = astratto.bridge.AstrattoNative.RD_HEAD * 3; near = Math.min(near, (float) Math.hypot(w[0] - v.posePts[h] - v.x + v.poseX, w[2] - v.posePts[h + 2] - v.z + v.poseZ)); }
                     if (beat.equals("block")) m.guard(v, true);
-                    t.frames(1); if (!on && f != null && (f.clean || f.blocked)) { on = true; t.reel.mark("contact"); System.out.printf(java.util.Locale.ROOT, "    (fight) %s %s: %s contact at %.3f s, %.2f m from %.2f, hp %.1f -> %.1f%n", beat, view, f.clean ? "clean" : "blocked", g.time - at, a.distTo(v), gap, hp, v.hp); }
+                    if ((beat.equals("dodge") || beat.equals("answer")) && i == 4) m.evade(v, 1, 0);
+                    // slip it and hit him back. further out than it was, so prove he can still reach
+                    if (beat.equals("answer") && i == 22) { hit = a.hp; tokens = m.counters; m.attack(v, false, v.yaw, 0, 0); }
+                    t.frames(1); double since = g.time - at; if (beat.equals("dodge") && since > .5 && since < .95) { tightest = Math.min(tightest, a.distTo(v)); offLine = Math.max(offLine, Math.abs((v.x - a.x) * fz - (v.z - a.z) * fx)); }
+                    if (!on && f != null && (f.clean || f.blocked)) { on = true; if (push) t.need(String.format("the hands land inside a metre (%.2f)", a.distTo(v)), a.distTo(v) <= 1.005f); t.reel.mark("contact"); System.out.printf(java.util.Locale.ROOT, "    (fight) %s %s: %s contact at %.3f s, %.2f m from %.2f, hp %.1f -> %.1f%n", beat, view, f.clean ? "clean" : "blocked", g.time - at, a.distTo(v), gap, hp, v.hp); }
                 }
-                System.out.printf(java.util.Locale.ROOT, "    (fight) %s %s: gap after %.2f m%n", beat, view, a.distTo(v));
-                m.guard(v, false); t.cut(); tr.report(); tv.report(); t.need(beat + " " + view + ": thrown and it connects", threw && on);
+                System.out.printf(java.util.Locale.ROOT, "    (fight) %s %s: gap after %.2f m, fist got within %.2f of the head%n", beat, view, a.distTo(v), near);
+                if (beat.equals("dodge")) { System.out.printf(java.util.Locale.ROOT, "    (fight) dodge %s: %.2f m at the tightest after it, %.2f off his line%n", view, tightest, offLine); t.need("dodge " + view + ": off the line and out of his armpit", tightest >= 1.05f && offLine >= .55f); }
+                if (beat.equals("answer")) { m.guard(v, false); t.cut(); System.out.printf(java.util.Locale.ROOT, "    (fight) answer: %.1f to %.1f, %d counter, %.2f m apart after%n", hit, a.hp, m.counters - tokens, a.distTo(v)); t.need("slip, answer, and it lands", m.counters > tokens && a.hp < hit); continue; }
+                m.guard(v, false); t.cut(); tr.report(); tv.report(); t.need(beat + " " + view + (beat.equals("dodge") ? ": he slips it" : ": thrown and it connects"), threw && (beat.equals("dodge") ? m.evades > slips && !on : on));
             }
         }
         g.ui.console.core.set("ai_disabled", "0"); g.reviewCam = null;
@@ -94,25 +107,49 @@ final class CityChecksMelee {
         Npc[] two = new Npc[2]; for (int i = 0; i < 2; i++) { Npc n = two[i] = dark.ai.People.make(g, dark.ai.People.Kind.CIVILIAN, ring[0] + (i == 0 ? -1f : 1f), ring[1], 0); n.duty = null; n.hostileToPlayer = false; for (var s : new rpg.item.ItemDef.Slot[]{rpg.item.ItemDef.Slot.MAIN, rpg.item.ItemDef.Slot.OFF}) n.eq.set(s, null); }
         return two;
     }
+    /** Chris: three pairs, no names, no sound, shuffled. Whoever's watching says which is which, the key's in a file nobody opens first. */
+    static void temperFilm() {
+        t.section("Melee: who's who"); CityChecks.daytime(); CityChecks004.fresh(); ring = null; Melee m = c.melee; g.ui.console.core.set("ai_ignore_player", "1");
+        List<Integer> order = new ArrayList<>(List.of(0, 1, 2)); java.util.Collections.shuffle(order); String[] who = {"pushy", "quiet", "patient"}; StringBuilder key = new StringBuilder(); int shown = 0;
+        for (int k : order) {
+            Npc[] two = matched(k, 1.6f); g.ui.console.core.set("ai_disabled", "0"); t.frames(5); g.ai.provoked(two[0], two[1]); g.ai.provoked(two[1], two[0]);
+            boolean seen = CityChecksReel.film("pair " + ++shown, astratto.cam.AstrattoCam.Size.FULL, astratto.cam.AstrattoCam.Angle.SIDE, List.of(two[0], two[1]), List.of());
+            t.need("pair " + shown + ": somewhere to stand", seen); t.frames(720); if (seen) t.cut(); key.append(shown).append(' ').append(who[k]).append('\n'); for (Npc n : two) { g.ai.calm(n); g.ai.discard(n); } t.frames(10);
+        }
+        try { java.nio.file.Files.writeString(java.nio.file.Path.of(System.getenv().getOrDefault("TEMPER_KEY", "build/logs/temper-key.txt")), key); } catch (java.io.IOException e) { t.need("the key got written", false); }
+        g.ui.console.core.set("ai_ignore_player", "0"); partner = null;
+    }
+    private static final float[][] TEMPERS = {{.95f, 0}, {.05f, 0}, {.5f, .6f}};
+    private static Npc[] matched(int k, float gap) {
+        squareUp(1.2f); g.teleport(partner, ring[0] + 20, DevCity.FLOOR, ring[1] + 20); g.teleport(g.player, ring[0], DevCity.FLOOR, ring[1] + 7); Npc[] two = pair(); Melee m = c.melee;
+        for (int i = 0; i < 2; i++) { var p = m.profile(two[i]); p.pressure = TEMPERS[k][0]; p.counters = TEMPERS[k][1]; p.skill.put(dark.melee.Discipline.BOXER, .6f); p.striking = p.footwork = .6f; p.defence = .5f; p.grappling = p.clinch = .1f; g.teleport(two[i], ring[0] + (i == 0 ? -gap : gap) / 2, DevCity.FLOOR, ring[1]); two[i].yaw = two[i].wantYaw = i == 0 ? -(float) Math.PI / 2 : (float) Math.PI / 2; }
+        return two;
+    }
     /** Chris: same two bodies, different tempers. If you can't tell them apart from the numbers the player won't either. */
     static void tempers() {
         t.section("Melee: pushy, quiet, patient"); CityChecks.daytime(); CityChecks004.fresh(); ring = null; Melee m = c.melee; g.ui.console.core.set("ai_disabled", "0"); g.ui.console.core.set("ai_ignore_player", "1");
-        float[][] got = new float[3][]; String[] who = {"pushy", "quiet", "patient"}; float[][] set = {{.95f, 0}, {.05f, 0}, {.5f, .6f}};
-        for (int k = 0; k < 3; k++) {
-            got[k] = new float[5];
-            for (int round = 0; round < 3; round++) {
-                squareUp(1.2f); g.teleport(partner, ring[0] + 20, DevCity.FLOOR, ring[1] + 20); g.teleport(g.player, ring[0], DevCity.FLOOR, ring[1] + 7); Npc[] two = pair();
-                for (int i = 0; i < 2; i++) { var p = m.profile(two[i]); p.pressure = set[k][0]; p.counters = set[k][1]; p.skill.put(dark.melee.Discipline.BOXER, .6f); p.striking = p.footwork = .6f; p.defence = .5f; p.grappling = p.clinch = .1f; g.teleport(two[i], ring[0] + (i == 0 ? -.8f : .8f), DevCity.FLOOR, ring[1]); two[i].yaw = two[i].wantYaw = i == 0 ? -(float) Math.PI / 2 : (float) Math.PI / 2; }
+        int rounds = Integer.parseInt(System.getenv().getOrDefault("TEMPER_ROUNDS", "8")); float[][] got = new float[3][]; String[] who = {"pushy", "quiet", "patient"};
+        for (int k = 0; k < Integer.parseInt(System.getenv().getOrDefault("TEMPER_KINDS", "3")); k++) {
+            int starts = 0, answers = 0, tokens = 0, hits = 0, falls = m.knockdowns, slips = m.evades; double last = -9; Npc lastBy = null; int[] seen = new int[2]; boolean[] landed = new boolean[2];
+            got[k] = new float[6]; StringBuilder each = new StringBuilder();
+            for (int round = 0; round < rounds; round++) {
+                Npc[] two = matched(k, 1.6f);
                 int thrown = m.thrown.values().stream().mapToInt(Integer::intValue).sum(), countered = m.counters; g.ai.provoked(two[0], two[1]); g.ai.provoked(two[1], two[0]);
+                last = -9; lastBy = null; for (int i = 0; i < 2; i++) seen[i] = m.fighter(two[i]).serial;
                 for (int i = 0; i < 480; i++) {
-                    t.frames(1); got[k][1] += two[0].distTo(two[1]) / 1440;
+                    t.frames(1); boolean on = true;
+                    // an exchange starts when nobody's thrown for a second. his first go after one of the other's is an answer
+                    for (int w = 0; w < 2; w++) { var f = m.fighter(two[w]); if (f.serial != seen[w]) { seen[w] = f.serial; landed[w] = false; if (f.fam == dark.melee.Rules.Fam.COUNTER) tokens++; if (g.time - last > 1) starts++; else if (lastBy != two[w]) answers++; last = g.time; lastBy = two[w]; } if (f.clean && !landed[w]) { landed[w] = true; hits++; } }
+                    for (Npc n : two) on &= n.alive && n.ragdoll == 0 && n.goal == rpg.ai.Brain.Goal.FIGHT; if (on) got[k][5]++; got[k][1] += two[0].distTo(two[1]) / (480 * rounds);
                     for (Npc n : two) { if ("wait for theirs".equals(n.lastOutcome)) got[k][2]++; if ("let them get up".equals(n.lastOutcome)) got[k][3]++; }
                 }
-                got[k][0] += m.thrown.values().stream().mapToInt(Integer::intValue).sum() - thrown; got[k][4] += m.counters - countered; for (Npc n : two) { g.ai.calm(n); g.ai.discard(n); } t.frames(10);
+                int swung = m.thrown.values().stream().mapToInt(Integer::intValue).sum() - thrown; got[k][0] += swung; each.append(' ').append(swung); got[k][4] += m.counters - countered; for (Npc n : two) { g.ai.calm(n); g.ai.discard(n); } t.frames(10);
             }
-            System.out.printf(java.util.Locale.ROOT, "    (tempers) %s: %.0f thrown in 24 s, %.2f m apart, waiting %.0f frames, letting him up %.0f, %.0f counters%n", who[k], got[k][0], got[k][1], got[k][2], got[k][3], got[k][4]);
+            System.out.printf(java.util.Locale.ROOT, "    (tempers) %s, pair by pair:%s%n", who[k], each);
+            System.out.printf(java.util.Locale.ROOT, "    (tempers) %s: %d starts, %d answers of which %d counters, %d clean, %d falls, %d slips, %.2f thrown a second while both up%n", who[k], starts, answers, tokens, hits, m.knockdowns - falls, m.evades - slips, got[k][0] / Math.max(1, got[k][5] / 60));
+            System.out.printf(java.util.Locale.ROOT, "    (tempers) %s: %.0f thrown in %d s, %.2f m apart, waiting %.0f frames, letting him up %.0f, %.0f counters, both up and at it %.1f s%n", who[k], got[k][0], 8 * rounds, got[k][1], got[k][2], got[k][3], got[k][4], got[k][5] / 60);
         }
-        g.ui.console.core.set("ai_ignore_player", "0"); partner = null;
+        g.ui.console.core.set("ai_ignore_player", "0"); partner = null; if (got[2] == null) return;
         t.need("the pushy ones throw more than the quiet ones (" + (int) got[0][0] + " to " + (int) got[1][0] + ")", got[0][0] > got[1][0] * 1.25f);
         t.need("only the patient ones wait for it", got[2][2] > 60 && got[0][2] == 0 && got[1][2] == 0);
         t.need("the pushy ones never wait for him to get up", got[0][3] == 0);
@@ -208,14 +245,14 @@ final class CityChecksMelee {
                 if (!ok) { faults.add(x.id + ": could not be thrown"); tr.report(); tv.report(); continue; }
                 Melee.Fighter f = m.of(g.player);
                 boolean shot = false;
-                float reach = 0, closest = 9, gap = (float) Math.hypot(partner.x - g.player.x, partner.z - g.player.z);
+                float reach = 0, closest = 9, low = 9, gap = (float) Math.hypot(partner.x - g.player.x, partner.z - g.player.z);
                 for (int i = 0; i < 90 && f.tech != null; i++) {
                     t.frames(1);
                     float[] sp = m.strikeNow(g.player);
                     if (sp != null) {
                         float fx = (float) -Math.sin(g.player.yaw), fz = (float) -Math.cos(g.player.yaw);
                         reach = Math.max(reach, (sp[0] - g.player.x) * fx + (sp[2] - g.player.z) * fz);
-                        closest = Math.min(closest, (float) Math.hypot(sp[0] - partner.x, sp[2] - partner.z));
+                        closest = Math.min(closest, (float) Math.hypot(sp[0] - partner.x, sp[2] - partner.z)); low = Math.min(low, sp[1] - g.player.y);
                     }
                     if (!shot && f.tech != null && f.s() >= x.keyT[2]) { shot = true; if (shots++ < 40) t.shot("melee-" + x.id); }
                 }
@@ -223,7 +260,7 @@ final class CityChecksMelee {
                 grade(tr, faults);
                 grade(tv, faults);
                 boolean hit = m.landed.getOrDefault(x.id, 0) > landed0;
-                System.out.printf("    (reach) %-16s gap %.2f  reach %.2f  closest to their centre %.2f  ideal %.2f  %s%n", x.id, gap, reach, closest, x.ideal, hit ? "landed" : "MISSED");
+                System.out.printf("    (reach) %-16s gap %.2f  reach %.2f  closest to their centre %.2f, %.2f off the ground  ideal %.2f  %s%n", x.id, gap, reach, closest, low, x.ideal, hit ? "landed" : "MISSED");
                 if (!hit) { missedTech.add(x.id); jostled(gap, x.ideal); }
                 partner.unconsciousUntil = -1;
                 for (int i = 0; i < 60 * 6 && partner.ragdoll != 0; i++) t.frames(1);
@@ -463,6 +500,17 @@ final class CityChecksMelee {
     }
 
     /** The fight numbers: stamina up front, guard soaks 70%, a fresh guard parries, openers by distance. CITY_ONLY=meleeRules. */
+    /** Chris: what it costs and how fast it's back, off him and not out of the file (GDD 4.18.3.6, 6.4.2). */
+    static void fightNumbers() {
+        t.section("Fighting: what it costs (GDD 4.18.3.6, 6.4.2)"); CityChecks.daytime(); CityChecks004.fresh(); g.ui.console.core.set("ai_disabled", "1"); ring = null; Melee m = c.melee; var p = g.player;
+        try {
+            squareUp(.9f); t.frames(10); p.sheathed = true; m.focus(p, 0); p.stamina = p.maxStamina(); float had = p.stamina; boolean on = m.grabKey(p); t.need("a hold from 0.9 m costs 20 (" + (had - p.stamina) + ")", on && Math.abs(had - p.stamina - 20) < .1); m.grapple.release(p); t.frames(5);
+            squareUp(1.15f); t.frames(10); p.sheathed = true; m.focus(p, 0); double gap = p.distTo(partner); p.stamina = p.maxStamina(); had = p.stamina; on = m.grabKey(p); t.need(String.format(java.util.Locale.ROOT, "from %.2f m: no hold, no charge (%.1f)", gap, had - p.stamina), gap > 1 && !m.grapple.holding(p) && had - p.stamina < .1); m.grapple.release(p); t.frames(5);
+            squareUp(1.4f); t.frames(10); p.stamina = p.maxStamina(); had = p.stamina; double t0 = g.time; boolean went = m.evade(p, 1, 0); float paid = had - p.stamina; int f = 0; while (m.of(p) != null && m.of(p).evading(g.time) && f++ < 120) t.frames(1); t.need(String.format(java.util.Locale.ROOT, "a slip costs 15 (%.1f) and takes 0.35 s (%.2f)", paid, g.time - t0), went && Math.abs(paid - 15) < .1 && Math.abs(g.time - t0 - .35) < .04);
+            squareUp(1.4f); t.frames(10); p.cs.regenDelay = 0; p.cs.blocking = false; p.stamina = 20; t0 = g.time; t.frames(60); double back = (p.stamina - 20) / (g.time - t0), should = 10 * (1 + p.agility() * .006); t.need(String.format(java.util.Locale.ROOT, "breath back at %.1f a second, %.1f for his agility", back, should), Math.abs(back - should) < .6);
+            var me = m.of(p); if (t.need("he's in a fight", me != null)) { p.stamina = p.maxStamina(); me.balance = 40; me.balanceHitAt = g.time; t0 = g.time; t.frames(48); float early = me.balance; while (g.time - t0 < 1.1) t.frames(1); float from = me.balance; double t1 = g.time; t.frames(60); t.need(String.format(java.util.Locale.ROOT, "balance waits a second (%.1f), then comes back at %.1f a second", early, (me.balance - from) / (g.time - t1)), Math.abs(early - 40) < .1 && Math.abs((me.balance - from) / (g.time - t1) - 15) < 1); }
+        } finally { g.ui.console.core.set("ai_disabled", "0"); partner = null; }
+    }
     static void meleeRules() {
         t.section("Melee: the rules (stamina, guard, parry, openers)");
         CityChecks.daytime();

@@ -50,7 +50,7 @@ public final class Recovery {
         // Recovery follows the legal state at the lethal moment, not the identity of the final damage source. An
         // authorized, active pursuit remains valid grounds if a third party delivers the killing blow.
         pursuedAtDeath = city.enforcement.activelyPursued();
-        city.contracts.died(g.player, g.player.cs.lastAttacker);
+        city.contracts.died(g.player, g.player.cs.lastAttacker); if (city.adversaries != null) city.adversaries.won(g.player.cs.lastAttacker);
     }
     /** The RecoverySnapshot: whether an authorized pursuit was active at the lethal moment itself (the
      * presentation that follows must not change where the player recovers). */
@@ -152,7 +152,7 @@ public final class Recovery {
         } else downed.put(n.id, g.time);
         city.contracts.downed(n, by);
         g.state.commit("ResidentDowned", by == null ? 0 : by.id, n.id, DevCity.CITY, 0, n.name + " is down");
-        if (by == g.player) { city.profile.event("DOWNED_INNOCENT", 0, "brought " + n.name + " down"); city.adversaries.defeated(n, "a fight"); }
+        if (by == g.player) city.adversaries.defeated(n, "a fight");
         if (city.roles.has(city.me, dark.role.Roles.Role.MEDICAL_RESPONDER) && by != g.player) city.notices.post("Medical call: " + n.name + ", " + nearest(n));
     }
     public boolean isDowned(Npc n) { return n != null && downed.containsKey(n.id) && !n.alive; }
@@ -184,7 +184,7 @@ public final class Recovery {
         city.adversaries.recovered(n);
         treated++;
         g.state.commit("ResidentTreated", by == null ? 0 : by.id, n.id, DevCity.CITY, 0, n.name + " treated by " + (by == null ? "the clinic" : by.name));
-        if (by == g.player) { city.relations.nudge(n.id, city.me, 0.3f, "saved their life"); city.notices.post("Treated: " + n.name); }
+        if (by == g.player) { city.relations.nudge(n.id, city.me, 0.3f, "saved their life"); city.adversaries.saved(n); city.notices.post("Treated: " + n.name); }
     }
     /** Finishing someone down: a deliberate killing, permanent, the worst mark on conduct. */
     public String finish(Npc n) {
@@ -194,7 +194,6 @@ public final class Recovery {
         finished++;
         if (g.objects.get(n.corpse) instanceof rpg.objects.Corpse c) c.name = n.name + " (dead)";
         g.law.crime(g.player, "MURDER", n.id, 0, g.objects.get(n.corpse), g.state.newRequestId());
-        city.profile.event("FINISHED_DOWNED", 0, "finished off " + n.name);
         g.state.commit("ResidentKilled", city.me, n.id, DevCity.CITY, 0, n.name + " finished while down");
         city.contracts.died(n, city.me);
         var org = city.roles.org(n.id);

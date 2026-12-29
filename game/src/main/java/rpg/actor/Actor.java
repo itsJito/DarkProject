@@ -56,6 +56,8 @@ public class Actor {
     public int armOff;
     /** On a call: the phone held to the ear rather than up in front of the face to be looked at. */
     public boolean phoneEar;
+    /** Hoodie: flowers round the neck. Comes off with the scene. */
+    public transient boolean lei;
     public double handsUpUntil = -99, sobUntil = -99, duckUntil = -99;
     /** Folded up on the floor with their hands over their head, eased 0..1. */
     public float ducked;
@@ -130,6 +132,8 @@ public class Actor {
     public float torchDrench;
     public static final float TORCH_LIGHTING = 1.2f;
     /** Whether this body holds a torch in hand now (drawn), and whether it is being lit this moment. */
+    /** Jim: off a shelf and not paid for yet, so it's in their hand where everybody can see it. */
+    public ItemDef shopping;
     public boolean torchInHand() { ItemDef m = main(); return m != null && m.family == ItemDef.Family.TORCH && !sheathed; }
     public float torchLighting(double now) { double t = (now - torchLightingAt) / TORCH_LIGHTING; return t >= 0 && t < 1 ? (float) t : -1; }
     public float hp, stamina;
@@ -160,6 +164,8 @@ public class Actor {
     public boolean reacting, wentDown;
     /** When Sydney last handed this body back part-way up from the ground (it stands the rest of the way animated). */
     public double riseAt = -9;
+    /** Chris: how far down he still was when SYDNEY let go (px), and which rise that was for. */
+    public transient float riseDip; public transient double riseDipFor = -99;
     /** (dark.life.Consciousness) Knocked out until this time: the body lies limp and is not got up before it. */
     public double unconsciousUntil = -1;
     /** (dark.law.K9) Pinned (a dog's bite holding them) until this time: they can barely move. */
@@ -245,7 +251,7 @@ public class Actor {
         PET(.24f,.63f,.85f), SCOLD(.16f,.42f,.62f),
         PICKUP(0.22f, 0.32f, 0.60f), HANDLE(0.12f, 0.32f, 0.54f),
         DRAWER_PULL(0.16f, 0.34f, 0.57f), DRAWER_PUSH(0.14f, 0.30f, 0.50f),
-        CASH(0.13f, 0.21f, 0.46f), KEYPAD(0.18f, 0.43f, 0.62f), SWITCH(0.19f, 0.28f, 0.49f);
+        CASH(0.13f, 0.21f, 0.46f), GIVE(.5f, .9f, 1.3f), KEYPAD(0.18f, 0.43f, 0.62f), SWITCH(0.19f, 0.28f, 0.49f);
         public final float contact, release, end;
         Reach(float contact, float release, float end) {
             this.contact = contact;
@@ -263,18 +269,24 @@ public class Actor {
     public transient Use use;
     /** On a chair, for them that haven't got a routine to say so (the player). */
     public transient boolean sat;
+    /** The bed he's in, or on his way in or out of: how far (0 on his feet, 1 flat out), which side, where he gets in, how far over he's shoved for somebody else. */
+    public transient rpg.objects.Furniture abed;
+    public transient float bedK, bedOut, bedX, bedZ, bedSide;
+    public transient double bedAt = -99, bedSeen = -99;
     /** Dancing till then. */
     public transient double danceUntil = -1;
     public transient double useAt = -99, useTill = -99;
     public transient float useX, useY, useZ;
-    public void use(double now, Use how, float seconds, float x, float y, float z) { use = how; useAt = now; useTill = now + seconds; useX = x; useY = y; useZ = z; }
+    public void use(double now, Use how, float seconds, float x, float y, float z) { use = how; useAt = now; useTill = now + seconds; useX = x; useY = y; useZ = z; useIn = .22f; }
+    /** Chris: when the hand's ON it (s from the start). It used to be there in .22 whatever you were doing and then hang about, like me at a party. */
+    public transient float useIn = .22f;
     /** Hands off: they come back over the next moment rather than vanish. */
     public transient double letGoAt = -99;
     public void letGo(double now) { letGoAt = now; if (use != null && useTill > now + .3) useTill = now + .3; }
     /** How much of the pose is on, 0..1. */
     public float using(double now) {
         if (use == null || now < useAt || now >= useTill) return 0;
-        float in = (float) Math.min(1, (now - useAt) / .22), out = (float) Math.min(1, (useTill - now) / .3), k = Math.min(in, out);
+        float in = (float) Math.min(1, (now - useAt) / useIn), out = (float) Math.min(1, (useTill - now) / .3), k = Math.min(in, out);
         return k * k * (3 - 2 * k);
     }
     /** Getting through a door that isn't yours: how long the whole thing takes, and when it lands (s). */
@@ -285,6 +297,16 @@ public class Actor {
     }
     public transient Entry entry;
     public transient double entryAt = -99;
+    /** Hoodie: a scene's got him. He goes where the script says and nobody thinks for him till it's over. */
+    public transient boolean staged;
+    /** David: moved up here off Npc, 'cause Hoodie got the player talkin' in scenes now. What's bein' said, since when, till when, and how. */
+    public transient String speech; public transient rpg.audio.SpeechTrack speechTrack; public transient double speechAt = -99, speechUntil;
+    public transient rpg.ai.Npc.Voice voice = rpg.ai.Npc.Voice.SAY; public transient rpg.ai.Npc.Reply reply; public transient double replyAt = -10;
+    /** A script's got his mouth till then. Nothin' off the street goes over it. */
+    public transient double scripted = -1;
+    public transient Act act, actWas; public transient double actAt = -99, actTill = -99;
+    /** How far into it he is, 0 to 1. */
+    public float actNow(double time) { return act == null ? 0 : (float) Math.clamp(Math.min((time - actAt) / .28, (actTill - time) / .3), 0, 1); }
     /** Small stuff on a wall, no talking: a look at something, a squeeze of the shoulder in front, a fist held up, a nod. */
     public transient double glanceAt = -99, squeezeAt = -99, fistAt = -99, nodAt = -99, palmAt = -99;
     public transient float glanceX, glanceZ, glanceFor;
@@ -302,6 +324,14 @@ public class Actor {
     public transient float brace, braceX, braceY, braceZ;
     /** Temporary presentation of the lot received during a cash handover. */
     public transient rpg.item.ItemStack receivedLot;
+    /** It's a whole wallet's worth in that hand, not a fiver. */
+    public transient boolean wad;
+    /** Simon: whatever they're holding that isn't a weapon and isn't in a pocket: a drink, a shaker, a cloth. */
+    public transient rpg.item.ItemDef inHand;
+    /** Simon: somewhere to put an elbow, and when he last wanted to. The rest of him carries on over the top of it. */
+    /** How much his hands and head are up to on their own, metres a second. The film wants to know if anybody's doing anything. */
+    public transient float acting; public transient double actingAt = -99;
+    public transient float[] elbow; public transient double elbowAt = -99;
     public double grabAt = -99;
     public float grabX, grabY, grabZ;
     /** What the hand is picking up right now: lying where it was till the fingers close on it, then in the hand. Visual only. */
@@ -351,9 +381,11 @@ public class Actor {
     public transient final float[] mHand = new float[6], mFoot = new float[6], mHandW = new float[2], mFootW = new float[2];
     public transient float mW, mElbow, mTwist, mLean, mCrouch, mRoll;
     /** Chris: where the fist is actually going (world), how much each hand means it, hips, weight forward, and the head on its own. */
-    public transient final float[] mAim = new float[3], mAimW = new float[2];
+    public transient final float[] mAim = new float[6], mAimW = new float[2];
     /** Which way he's watching (world yaw) and how hard he's staring. */
     public transient float mLook, mLookW;
+    /** The fight's already showing this hit. Two reactions fighting over one body is what made the hands jump. */
+    public transient boolean mTook;
     public transient float mFlare, mHip, mShift, mNod, mTurn, mTilt;
     public static final int HOLDING = 1, HELD = 2, CUFFED = 3;
     public transient float restraintBlend, struggle, restrainX, restrainY, restrainZ;
@@ -372,12 +404,14 @@ public class Actor {
      * cheek turns.
      */
     public transient float proneTilt, proneYaw, proneTwist, restrainSide;
+    /** What's in the hand he's holding out, or cash. Exchange swaps them when the hands meet. */
+    public transient rpg.item.ItemStack passing; public transient boolean passingCash;
     /** (checks) How far the reaching hand fell short of the contact point at its closest, in figure pixels (0: it got there). */
     public transient float grabMissPx;
     public void reach(double now, Reach kind, float x, float y, float z) {
         grabMissPx = 0;
         handlePose = null;
-        receivedLot=null;
+        receivedLot=null; wad=false; passing = null; passingCash = false;
         reachKind = kind;
         grabAt = now;
         grabX = x;
@@ -398,6 +432,9 @@ public class Actor {
     /** A phone held up in the right hand (0 down, 1 up) and its body colour: the device in use, seen in the world. */
     public transient dark.life.DrugAction drugAction;
     public transient dark.life.Intoxication intoxication;
+    /** What whatever they've taken does to them right now (Habits works it out). Null: nothing. */
+    public transient float[] drugs;
+    public float drug(dark.life.Habits.Stat s) { return drugs == null ? 1 : drugs[s.ordinal()]; }
     public transient dark.life.Smoking smoking;
     public transient float phoneUp; public transient int phoneShell = 0x202020; public transient boolean phoneFlip;
     /** Holding the phone up at something worth filming (the onlookers): the scenarios leave the arm be. */
@@ -433,21 +470,25 @@ public class Actor {
     /** The hitbox (a capsule): set from the body plan by {@link #fitBody}. */
     public float radius = Body.MALE.radius, height = Body.MALE.height;
 
-    /** Every person carries a base grid of 4 x 10 (gamefixes); worn containers add grids of their own (see {@link #grids}). */
-    public Actor(long id, String name, int invSize) { this.id = id; this.name = name; this.inv = new Inventory(4, 10); }
+    /** Pockets are 8 by 5 on everybody; a bag you wear is its own grid (see {@link #grids}). */
+    public Actor(long id, String name, int invSize) { this.id = id; this.name = name; this.inv = new Inventory(8, 5); }
 
     /** Every grid this actor carries: the base grid, then each worn container's (the backpack's, the pouch's). */
     public java.util.List<Inventory> grids() {
         java.util.List<Inventory> l = new java.util.ArrayList<>();
         l.add(inv);
-        for (ItemDef.Slot s : new ItemDef.Slot[]{ItemDef.Slot.BACK, ItemDef.Slot.BELT}) { var st = eq.get(s); if (st != null && st.inner != null) l.add(st.inner); }
+        for (ItemDef.Slot s : new ItemDef.Slot[]{ItemDef.Slot.BACK, ItemDef.Slot.DUFFEL, ItemDef.Slot.BELT}) { var st = eq.get(s); if (st != null && st.inner != null) l.add(st.inner); }
         return l;
     }
 
     // ---- what is carried, across every grid (the base grid first, then the worn bags)
     /** Puts a stack into the first grid it fits (a stack of its kind anywhere first); all or nothing. */
+    /** Where a gun goes instead of the pack. test: would it take it. */
+    public interface Rack { boolean take(ItemStack s, boolean test); }
+    public Rack rack;
     public boolean store(ItemStack s) {
         if (s == null) return false;
+        if (rack != null && rack.take(s, false)) return true;
         // a stackable joins a stack of its kind where one has room; otherwise it goes wherever there is space
         if (s.def.stackable) for (Inventory g : grids()) for (ItemStack t : g.stacks()) if (t.sameKind(s) && g.canAdd(s)) return g.add(s);
         for (Inventory g : grids()) if (g.add(s)) return true;
@@ -455,6 +496,7 @@ public class Actor {
     }
     public boolean canStore(ItemStack s) {
         if (s == null) return false;
+        if (rack != null && rack.take(s, true)) return true;
         for (Inventory g : grids()) if (g.canAdd(s)) return true;
         return false;
     }
@@ -463,7 +505,7 @@ public class Actor {
         java.util.List<Inventory> probes = new java.util.ArrayList<>();
         for (Inventory g : grids()) probes.add(g.copy());
         outer:
-        for (ItemStack s : list) { for (Inventory p : probes) if (p.add(s)) continue outer; return false; }
+        for (ItemStack s : list) { if (rack != null && rack.take(s, true)) continue; for (Inventory p : probes) if (p.add(s)) continue outer; return false; }
         return true;
     }
     public int count(ItemDef d) { int n = 0; for (Inventory g : grids()) n += g.count(d); return n; }
@@ -523,17 +565,17 @@ public class Actor {
      * {@link Player#FITNESS}, enough for every move.
      */
     public int agility() { return skills.level(Skill.AGILITY); }
-    public float maxStamina() { return 100 + 0.5f * agility(); }
+    public float maxStamina() { return (100 + 0.5f * agility()) * drug(dark.life.Habits.Stat.STAMINA); }
     /** How fast this body acts against the clock (1: its own pace). A hook kept for drugs, drink and exhaustion. */
     public float actionRate() { return 1; }
     /**
      * How badly a region is hurt, 0 to 1, from the localized wounds (Gore.Part order: head, torso, right arm,
      * left arm, right leg, left leg). The worse limb of a pair counts.
      */
-    public float hurtHead() { return injury == null ? 0 : Math.min(1, injury[0]); }
-    public float hurtTorso() { return injury == null ? 0 : Math.min(1, injury[1]); }
-    public float hurtArms() { return injury == null ? 0 : Math.min(1, Math.max(injury[2], injury[3])); }
-    public float hurtLegs() { return injury == null ? 0 : Math.min(1, Math.max(injury[4], injury[5])); }
+    public float hurtHead() { return injury == null ? 0 : Math.min(1, injury[0]) * drug(dark.life.Habits.Stat.STAGGER); }
+    public float hurtTorso() { return injury == null ? 0 : Math.min(1, injury[1]) * drug(dark.life.Habits.Stat.STAGGER); }
+    public float hurtArms() { return injury == null ? 0 : Math.min(1, Math.max(injury[2], injury[3])) * drug(dark.life.Habits.Stat.STAGGER); }
+    public float hurtLegs() { return injury == null ? 0 : Math.min(1, Math.max(injury[4], injury[5])) * drug(dark.life.Habits.Stat.STAGGER); }
     public void restore() { injuries.clear(); if (injury != null) java.util.Arrays.fill(injury, 0); hp = maxHp(); stamina = maxStamina(); }
 
     /** How far a planted foot got dragged off its mark this frame (m). */

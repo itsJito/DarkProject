@@ -8,7 +8,11 @@ import static rpg.render.Furnishings.*;
 public final class SmartModels {
     private SmartModels() {}
     /** A door on its hinge: where the hinge is, which way the leaf runs from it (+1 right, -1 left), how far it swings. */
-    public record Leaf(String key, float x, float z, int run, float swing, java.util.function.Supplier<Props.Layer[]> model) {}
+    public record Leaf(String key, float x, float y, float z, int run, float swing, java.util.function.Supplier<Props.Layer[]> model) {
+        public Leaf(String key, float x, float z, int run, float swing, java.util.function.Supplier<Props.Layer[]> model) { this(key, x, 0, z, run, swing, model); }
+        /** David: run 0 ain't a door, it's a lid. Hinge at the back, front edge comes up. */
+        public boolean lid() { return run == 0; }
+    }
 
     private static final int STEEL = 0x59636B, STEEL_DARK = 0x3A4249, STEEL_LIGHT = 0x7C878F, ENAMEL = 0xE6E3D8, INK = 0x1D2126, FELT = 0x27313A, CHROME = 0xC5CBD0;
 
@@ -32,7 +36,7 @@ public final class SmartModels {
             }
             case "fridge" -> List.of(new Leaf("fridge", -.38f, -.34f, 1, 1.75f, SmartModels::fridgeLeaf));
             case "safe" -> List.of(new Leaf("safe", -.27f, -.3f, 1, 1.9f, SmartModels::safeLeaf));
-            default -> List.of();
+            default -> StorageModels.leaves(kind(f));
         };
     }
     /** Which of these a piece is drawn as ("" for none of them). */
@@ -47,6 +51,7 @@ public final class SmartModels {
         return switch (kind) {
             case WARDROBE -> "wardrobe"; case SAFE -> "safe"; case JEWEL_CASE -> "jewels"; case VENDING -> "vending"; case JUKEBOX -> "jukebox";
             case DUMBBELLS -> "dumbbells"; case FLOOR_LAMP -> "lamp";
+            case LOCKBOX -> "lockbox"; case FOOTLOCKER -> "footlocker"; case TRUNK -> "trunk"; case CABINET -> "cabinet";
             default -> "";
         };
     }
@@ -68,7 +73,7 @@ public final class SmartModels {
             case "jukebox" -> jukebox(f.state == 1);
             case "dumbbells" -> dumbbells();
             case "lamp" -> lamp(f.state != 0);
-            default -> null;
+            default -> StorageModels.of(kind(f), f.state != 0);
         };
     }
     private static float lockerTop(float h) { return Math.min(1.92f, h - .06f); }

@@ -269,7 +269,7 @@ public final class Main {
         System.out.printf("[Load] session, audio, figures and save %.2fs%n", (System.nanoTime() - loadStarted) / 1e9);
         boolean[] toTitle = {false};
         hud.onTitle = () -> { toTitle[0] = true; win.requestClose(); };
-        hud.arrive();   // the log-in: its sound, and the world faded up out of the loading black
+        if (!(fresh && AUTOPLAY <= 0 && g.city.story.play("intro"))) hud.arrive();   // a new face gets the intro first. the log-in: its sound, and the world faded up out of the loading black
         double sessionStart = g.time;
         try { gameLoop(win, game, gfx, ui, g, hud, in); } finally { hud.close(); }
         // the profile is saved as it is left (for the menu, or out of the game)
@@ -388,7 +388,7 @@ public final class Main {
         win.setCursorLocked(true);
         // a mouse button is the body's only when it went down while the mouse was looking (not on a menu): the click
         // that picks a dialogue choice or closes a window is never also a swing when the menu closes under it
-        boolean mainArmed = false, offArmed = false, wasPaused = false, crouchToggle = false, sprintToggle = false;
+        boolean mainArmed = false, offArmed = false, wasPaused = false, crouchToggle = false, sprintToggle = false, aimToggle = false;
         var coverTap = new Preferences.CoverTap();
         double tabAt = -1;
         hud.settings.displayChanged = () -> { win.setFullscreen(hud.settings.values.fullscreen); win.setVsync(hud.settings.values.vsync); };
@@ -411,11 +411,15 @@ public final class Main {
                 }
             }
 
+            // Hoodie: a scene's on, the only thing you can do is walk out of it
+            if (g.city.story.playing()) { if (in.keyPressed(GLFW_KEY_SPACE) || in.keyPressed(GLFW_KEY_ESCAPE) || in.keyPressed(GLFW_KEY_ENTER)) g.city.story.skip(); in.endFrame(); }
             var preferences = hud.settings.values;
             // a world-active screen (the phone's live camera) keeps the mouse looking; its hands stay off the trigger
-            boolean free = cursorFree || hud.captures() && !hud.worldActiveScreen();
+            // Director mode: right button held and you're looking about, let go and it's a pointer
+            var studio = g.city.story.stage.studio(); boolean cut = studio != null && !hud.console.isOpen() && !preferences.pressed(in, Preferences.Action.CONSOLE); if (cut) { mouse(ui, in); studio.keys(in, dt, win.width, win.height); in.endFrame(); }
+            boolean free = cursorFree || (studio != null ? hud.console.isOpen() || !studio.flying() : hud.captures() && !hud.worldActiveScreen());
             win.setCursorLocked(!free);
-            mouse(ui, in);
+            if (!cut) mouse(ui, in);
             if (free) { mainArmed = false; offArmed = false; }
             else {
                 if (preferences.pressed(in, Preferences.Action.ATTACK)) mainArmed = true;
@@ -434,8 +438,10 @@ public final class Main {
             if (hud.console.isOpen()) typed.setLength(0);
             hud.input(typed.toString(), !hud.console.isOpen() && preferences.pressed(in, Preferences.Action.BACKSPACE), !hud.console.isOpen() && preferences.pressed(in, Preferences.Action.ROTATE));
             hud.shift = in.keyDown(GLFW_KEY_LEFT_SHIFT) || in.keyDown(GLFW_KEY_RIGHT_SHIFT) || (in.clickMods & GLFW_MOD_SHIFT) != 0;
-            boolean typing = hud.typing();
+            boolean typing = hud.typing() || studio != null;
             boolean rebinding = hud.settings.capturingKey();
+            // hands in your pockets: the keys are the case's, not your feet's
+            if (hud.scene == Hud.Scene.INVENTORY) { if (!typing && !rebinding) hud.kit.keys(preferences, in); typing = true; }
             hud.settings.keyInput(in);
             if (rebinding) { ui.click = ui.rclick = false; if (!hud.settings.capturingKey()) ui.cue("menu_select"); }
             // the console's binds: a bound key pressed in play runs its command
@@ -456,13 +462,18 @@ public final class Main {
             it.jump = !typing && preferences.pressed(in, Preferences.Action.JUMP);
             it.jumpHeld = !typing && preferences.down(in, Preferences.Action.JUMP);
             it.turnBack = turnBack;
-            if (!typing && preferences.pressed(in, Preferences.Action.RELOAD)) g.city.firearms.reloadRequest(g.player);
+            if (!typing && preferences.pressed(in, Preferences.Action.RELOAD)) { if (hud.radial.open) hud.radial.fit("suppressor"); else g.city.firearms.reloadRequest(g.player); }
+            if (!typing && preferences.pressed(in, Preferences.Action.WEAPON_LIGHT)) { if (hud.radial.open) hud.radial.fit("flashlight"); else g.city.loadout.lamp(); }
+            if (!typing && preferences.pressed(in, Preferences.Action.SIGHT_VIEW)) g.controller.sightView();
             if (coverTap.poll(preferences, in, dt, typing || rebinding || hud.modal()))
                 g.city.cover.toggle(g.player);
             if (!typing && preferences.pressed(in, Preferences.Action.FOCUS)) g.city.focus.toggle();
             it.toggleCamera = preferences.pressed(in, Preferences.Action.CAMERA);
             it.mainDown = !free && mainArmed && hud.win != Hud.Win.SCREEN;
             it.offDown = !free && offArmed && hud.win != Hud.Win.SCREEN;
+            // one press up, one press down. A menu puts it down for him, Hoodie, or he comes out the phone pointin' at somebody
+            if (free || hud.win == Hud.Win.SCREEN || !g.player.alive) aimToggle = false; else if (!typing && preferences.pressed(in, Preferences.Action.GUARD)) aimToggle = !aimToggle;
+            if (preferences.toggleAim) it.offDown = aimToggle;
             {
                 // aim with nothing drawn = target someone. attack while locked = opener, nothing else
                 var k = g.city.klasp;
@@ -487,7 +498,7 @@ public final class Main {
                 if (preferences.pressed(in, Preferences.Action.NAV_DOWN)) d.focusedChoice = (d.focusedChoice + 1) % d.choices.size();
                 if (preferences.pressed(in, Preferences.Action.CONFIRM) || in.keyPressed(GLFW_KEY_KP_ENTER)) hud.choose(d.focusedChoice);
             }
-            hud.showHud = !typing && preferences.down(in, Preferences.Action.SHOW_HUD);
+            hud.showHud = !typing && preferences.down(in, Preferences.Action.SHOW_HUD); rpg.ui.Cue.contrast = preferences.highContrast;
             // the attaché inventory (TAB), the map and the phone
             if (!typing && !(hud.dialog != null && hud.dialog.pauseMenu)) {
                 if (preferences.pressed(in, Preferences.Action.INVENTORY)) hud.toggle(Hud.Scene.INVENTORY);
@@ -614,6 +625,7 @@ public final class Main {
         Dialog d = new Dialog("Game paused", g.player.name)
                 .choice("Resume", () -> { })
                 .choice("Settings", () -> g.ui.settings.show())
+                .choice("Director mode", () -> { String no = g.city.story.stage.openStudio(); if (no != null) g.chat.warn(no); })
                 .choice("Save game", () -> { if (new SaveSystem(g).manual(g.savePath())) g.chat.add("Game saved.", Chat.Kind.DEBUG); })
                 .choice("Load last save", () -> { if (new SaveSystem(g).load(g.savePath())) g.chat.add("Game loaded.", Chat.Kind.DEBUG); })
                 .choice("Quit to title", () -> { if (g.sfx != null) g.sfx.menu("LogoutProfileButton", 0.6f); g.ui.toTitle(); })
@@ -625,7 +637,7 @@ public final class Main {
     private static boolean shotNext;
 
     /** The game's version (the patch notes' number). */
-    public static final String VERSION = "Alpha 0.0.2.3";
+    public static final String VERSION = "Alpha 0.0.2.5";
     /**
      * (0.4.1, gamefixes: the stutter on loading into the map) everything the first seconds in the world would otherwise do
      * a piece at a time, done before the first frame: the growth about the spawn, the routing graph about it, and the
@@ -699,6 +711,8 @@ public final class Main {
         float shake = paused || hud.settings.values.reducedMotion ? 0 : g.fx.shake;
         float sx = shake > 0 ? (float) Math.sin(g.time * 60) * shake * 0.05f : 0, sy = shake > 0 ? (float) Math.cos(g.time * 47) * shake * 0.05f : 0;
         float worldDt = paused || g.death.frozen() ? 0 : dt * hud.worldPace();
+        float own = gfx.fovDeg; if (g.city != null && g.city.story.stage.fov() > 0) gfx.fovDeg = g.city.story.stage.fov();
+        try {
         if (g.reviewCam != null) {
             float[] r = g.reviewCam; float dx = r[3] - r[0], dy = r[4] - r[1], dz = r[5] - r[2], l = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
             gfx.camera(r[0], r[1], r[2], dx / l, dy / l, dz / l, w, h, worldDt);
@@ -737,6 +751,7 @@ public final class Main {
         // (0.4.2, gamefixes: the stutter on loading in) the first frames of play, phase by phase, in the log
         lastScene = (t1 - t0) / 1e6f; lastUi = (t2 - t1) / 1e6f; lastRender = (System.nanoTime() - t2) / 1e6f;
         if (framesLogged < 3) { framesLogged++; System.out.printf("[Load] game frame %d: scene %.0f ms, interface %.0f ms, render %.0f ms%n", framesLogged, (t1 - t0) / 1e6, (t2 - t1) / 1e6, (System.nanoTime() - t2) / 1e6); }
+        } finally { gfx.fovDeg = own; }
     }
     private static int framesLogged;
     /** (0.4.4) The last drawn frame's phases (ms): the scene built, the interface, the renderer's frame - for the stutter's report. */

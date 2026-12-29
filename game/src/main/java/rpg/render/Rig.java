@@ -70,7 +70,7 @@ public final class Rig {
         final float[] swing = new float[2], swingTime = new float[2];
         int corrective = -1;
         // the hips' height (a spring), their side shift, the lean
-        double posedAt = -99; float hipH = -1, hipV, sway, accLean, roll, lastVx, lastVz, lastX, lastZ;
+        double posedAt = -99; final float[] thigh = new float[2]; float limp, hipH = -1, hipV, sway, accLean, roll, lastVx, lastVz, lastX, lastZ;
         /** How fast the body is turning about its feet (rad/s, smoothed), from the yaw a frame ago. */
         float lastYaw, turnRate, turnSign = 1;
         /** How far into the side-on archer's stance the body has turned (0..1). */
@@ -79,7 +79,7 @@ public final class Rig {
         /** A foot that was already in the air when they set off: its landing spot moves, it doesn't jump. -1 none. */
         int carried = -1;
         /** (0.4.6, gamefixes: every NPC interaction animated) how far into a kneeling routine, a talk's gestures and a stance at rest the figure is, and which stance (0 easy, 1 arms folded, 2 hands behind, 3 hands on hips). */
-        float pray, talk, rest; int restStyle;
+        float pray, talk, rest, bar; int restStyle;
         /** (Arrests) the body in a hold, sprung: lean, twist, roll and crouch, each with its velocity (a slam overshoots and settles). */
         final float[] holdPos = new float[4], holdVel = new float[4]; int holdStyle = -1; double holdAt;
         final float[][] freeWrist = new float[2][], wristLead = new float[2][];
@@ -217,6 +217,44 @@ public final class Rig {
             default -> null;
         };
     }
+    /** Hoodie: the silent movie stuff. Big, or nobody in the back row gets it. Null: that hand's got nothing to do. */
+    private float[] actHand(rpg.actor.Act act, float t, int side, boolean main, float[] shoulder, float sx) {
+        float shake = (float) Math.sin(t * 43 + side) * .28f, quick = (float) Math.sin(t * 11);
+        return switch (act) {
+            case SHIVER -> torsoPoint(shoulder, -side * 4.3f + shake, main ? -2.7f : -4.0f, main ? -4.6f : -3.6f);
+            case COVER -> torsoPoint(shoulder, -side * (sx - .9f), -9.2f + shake * .4f, -3.7f);
+            case HANDSHAKE -> main ? torsoPoint(shoulder, -.7f, -5.2f + 1.0f * quick, -7.4f) : torsoPoint(shoulder, .8f, -7.4f, 1.2f);
+            case SLIP -> main ? torsoPoint(shoulder, -.7f, -5.2f + .8f * quick, -7.4f) : torsoPoint(shoulder, -side * (sx - 2.4f), -7.8f + .5f * quick, -6.2f);
+            case FROZEN -> main ? torsoPoint(shoulder, -.7f, -5.2f + .35f * quick, -7.4f) : torsoPoint(shoulder, .8f, -7.4f, 1.2f);
+            case ARGUE -> torsoPoint(shoulder, side * (4.2f + 1.3f * (float) Math.sin(t * 5.1f + side)), -3.0f + 3.1f * (float) Math.sin(t * 7.3f + side * .9f), -5.2f);
+            case EXPLODE -> torsoPoint(shoulder, side * 3.4f, 4.4f - 5.2f * hit(t + (main ? 0 : .12f), .7f), -5.4f);
+            case STERN -> torsoPoint(shoulder, -side * 3.7f, main ? -4.4f : -5.3f, main ? -4.4f : -3.5f);
+            case FIST -> main ? torsoPoint(shoulder, .9f, 3.6f + 1.5f * (float) Math.sin(t * 13), -4.6f) : torsoPoint(shoulder, .4f, -7.9f, -1.4f);
+            case HAT -> main ? null : torsoPoint(shoulder, 1.7f, 9.6f, -1.6f);
+            case STAMP -> main ? torsoPoint(shoulder, 1.4f - sx, -7.0f + 4.4f * (1 - hit(t + .25f, .62f)), -6.0f) : torsoPoint(shoulder, .4f, -7.2f, -5.4f);
+            case GIVE -> main ? torsoPoint(shoulder, -.9f, -4.4f, -8.4f * smooth(clamp01(t / .5f)) - 1.5f) : null;
+            case TAKE -> main ? torsoPoint(shoulder, -.9f, -4.6f, -8.4f) : null;
+            case HOLD_UP -> torsoPoint(shoulder, -side * (sx - 2.3f), -5.2f + .2f * quick, -7.2f);
+            case SHOW -> main ? torsoPoint(shoulder, .8f, 3.0f + .25f * quick, -6.6f) : torsoPoint(shoulder, .3f, -8.0f, -1.6f);
+            case POINT -> main ? torsoPoint(shoulder, 1.0f, -.4f + .4f * quick * Math.max(0, 1 - t), -9.6f) : null;
+            case PEEK -> torsoPoint(shoulder, -side * (sx - 1.5f), -2.7f, -5.3f);
+            case STRUT -> torsoPoint(shoulder, side * 1.3f, -7.6f, 4.2f * (float) Math.sin(t * 6.2f) * side);
+            case TIPTOE -> torsoPoint(shoulder, side * .9f, -3.4f + .9f * (float) Math.sin(t * 7 + side), -5.1f);
+            case DIZZY -> torsoPoint(shoulder, side * 7.0f, -3.6f + 2.6f * (float) Math.sin(t * 5 + side), -1.2f);
+            case BONK -> torsoPoint(shoulder, -side * (sx - 1.9f), 4.4f, -5.2f);
+            // Hoodie: one hand fussin' with the other sleeve, arms folded against a wall, a clipboard held where you can read it, somethin' goin' over your own head
+            case CUFFS -> {   // David: two tugs you can see on one sleeve, then the other one. It looked like he was holdin' his own hand
+                float half = t % 4.4f, swap = smooth(clamp01((half - 1.9f) / .3f)) * (1 - smooth(clamp01((half - 4.1f) / .3f))), tugs = main ? 1 - swap : swap, b = (half % 2.2f) / .85f, pull = b < 2 ? smooth(clamp01((b % 1) / .3f)) * (1 - smooth(clamp01((b % 1 - .5f) / .4f))) : 0;
+                yield lerp(torsoPoint(shoulder, -side * (sx - .6f - .6f * pull), -6.2f, -4.4f), torsoPoint(shoulder, -side * (sx + 1.0f - 3.6f * pull), -3.0f - 1.0f * pull, -5.5f - 1.3f * pull), tugs);
+            }
+            case LEAN -> torsoPoint(shoulder, -side * 4.9f, main ? -4.9f : -6.0f, main ? -4.3f : -3.4f);
+            case READ -> main ? torsoPoint(shoulder, -side * (sx - .9f), -4.0f + .25f * quick, -5.8f) : torsoPoint(shoulder, -side * (sx - 1.8f), -5.4f, -6.2f);
+            case OVERHEAD -> {   // up over your hair, down round your neck by .65, let go. Hoodie, the arms go home or you're a man holdin' an invisible steering wheel
+                float up = smooth(clamp01(t / .38f)), down = smooth(clamp01((t - .42f) / .3f)), home = smooth(clamp01((t - .85f) / .5f)); float[] over = torsoPoint(shoulder, -side * (sx - 4.8f), -4 + 14.5f * up, -5.5f + 4f * up), neck = torsoPoint(shoulder, -side * (sx - 4.4f), .6f, -3.4f);
+                yield lerp(lerp(over, neck, down), torsoPoint(shoulder, side * .7f, -9.6f, -.8f), home);
+            }
+        };
+    }
     /** A sharp little knock every so often, 1 away and 0 home. */
     private static float hit(float beat, float every) { float u = beat / every % 1; return u < .7f ? smooth(u / .7f) : 1 - (u - .7f) / .3f; }
     private float[] crossing(float beat, float[] shoulder, float sx) {
@@ -227,10 +265,12 @@ public final class Rig {
     }
 
     /** How far into a company gesture somebody is, 0..1 (0: not at one); the short nods and waves have their own beat. */
-    private static float gesture(rpg.ai.Npc who, double time) {
-        if (who == null || who.reply == null || who.reply.seconds < 1.3f || who.fightTarget != 0 || who.reacting || who.duty != null) return 0;
+    private static float gesture(Actor who, double time) {
+        if (!moves(who) || who.reply.seconds < 1.3f) return 0;
         return ease((float) (time - who.replyAt), who.reply.seconds);
     }
+    /** Got a move to make and nothing better to do. The player's got hands too, he just don't have a job to be on. */
+    private static boolean moves(Actor a) { return a.reply != null && !(a instanceof rpg.ai.Npc n && (n.fightTarget != 0 || n.reacting || n.duty != null && !n.duty.idle)); }
     private static float habit(rpg.ai.Npc who, double time) {
         return who == null || who.habit == null || who.reacting || who.fightTarget != 0 ? 0 : ease((float) (time - who.habitAt), who.habit.seconds);
     }
@@ -427,7 +467,10 @@ public final class Rig {
         if (walking || st.corrective < 0 && st.stance[0] != st.stance[1]) {
             // the stride cycle: foot 0 (right) in stance for the first beta of it, foot 1 half a cycle later
             st.corrective = -1;
-            st.phase = (st.phase + cadence * dt) % 1f;
+            // Chris: a bad leg gets put down and got off again quick, the good one does the waiting. that's what makes it a limp
+            float badR = a.injury == null ? 0 : clamp01(a.injury[4] * 2.4f), badL = a.injury == null ? 0 : clamp01(a.injury[5] * 2.4f), sore = Math.abs(badR - badL);
+            float hop = sore < .05f || st.stance[0] == st.stance[1] ? 1 : st.stance[0] == badR > badL ? 1 + .7f * sore : 1 - .3f * sore;
+            st.phase = (st.phase + cadence * hop * dt) % 1f;
             for (int k = 0; k < 2; k++) {
                 float ph = (st.phase + (k == 0 ? 0 : 0.5f)) % 1f;
                 boolean inStance = ph < beta || !walking && st.stance[k];
@@ -533,6 +576,7 @@ public final class Rig {
         // (0.3.2, gamefixes: human contextual animation) sat on a bench at a diner's table: the hips down onto the seat, the
         // back easing forward over the table, eased in and out as they sit and rise
         st.seat += (((a instanceof rpg.ai.Npc sitter ? sitter.seated && sitter.seatDown : a.sat) ? 1 : 0) - st.seat) * (1 - (float) Math.exp(-6 * dt));
+        if (a.abed != null && a.bedK > 0) { float in = Math.clamp((a.bedK - .14f) / .24f, 0, 1), flat = Math.clamp((a.bedK - .4f) / .4f, 0, 1); st.seat = in * in * (3 - 2 * in) * (1 - flat * flat * (3 - 2 * flat)); }
         if (st.seat > 0.001f) { crouch += st.seat * (b.hipY() - rpg.objects.Furniture.SEAT / Body.PX - 0.55f); extraLean += 0.12f * st.seat; }
         // Jim: dancing. Knees and hips on the beat, weight from one foot to the other, and no two of them alike
         st.groove += ((time < a.danceUntil && grounded && speed < .4f ? 1 : 0) - st.groove) * (1 - (float) Math.exp(-5 * dt)); if (st.groove < .002f) st.groove = 0;
@@ -562,7 +606,7 @@ public final class Rig {
         }
         // (0.2.1) handed back from a get-up part-way (Reactions' rising): from the kneel to full height over half a second
         float rise = (float) (time - a.riseAt);
-        if (rise >= 0 && rise < 0.5f) { float k = 1 - rise / 0.5f; k = k * k * (3 - 2 * k); crouch += 10 * k; extraLean += 0.4f * k; }
+        if (rise >= 0 && rise < 0.5f) { float k = 1 - rise / 0.5f; k = k * k * (3 - 2 * k); float dip = a.riseDipFor == a.riseAt ? a.riseDip : 10; crouch += dip * k; extraLean += 0.04f * dip * k; }
         float looting = a instanceof rpg.ai.Npc npc && (npc.goal == rpg.ai.Brain.Goal.AID || npc.goal == rpg.ai.Brain.Goal.WORK && npc.role == rpg.ai.Npc.Role.HUNTER) && time < npc.lootUntil
                 ? Math.max(0, Math.min(1, Math.min((float) (time - npc.lootStarted) / 0.25f, (float) (npc.lootUntil - time) / 0.2f))) : 0;
         if (a instanceof rpg.actor.Player player && time >= player.pocketAt && time < player.pocketAt + .52)
@@ -611,10 +655,12 @@ public final class Rig {
         float prayWant = who != null && (who.kneeling || onKnees) && Math.hypot(vx, vz) < 0.15f ? 1 : 0;
         st.pray += (prayWant - st.pray) * (1 - (float) Math.exp(-3.5f * dt));
         boolean idleHere = Math.hypot(vx, vz) < 0.15f && grounded && a.working == null && c.phase == Phase.IDLE && a.carryBody == 0;
-        float talkWant = who != null && idleHere && who.speech != null && who.speechUntil > time ? 1 : 0;
+        float talkWant = idleHere && a.speech != null && a.speechUntil > time ? 1 : 0;
         st.talk += (talkWant - st.talk) * (1 - (float) Math.exp(-5f * dt));
         float restWant = who != null && idleHere && st.seat < 0.05f && prayWant == 0 && who.goal != rpg.ai.Brain.Goal.FIGHT && who.goal != rpg.ai.Brain.Goal.SLEEP ? 1 : 0;
         int style = who == null ? 0 : stance(who, time);
+        st.bar += ((idleHere && st.seat < .05f && a.elbow != null && time - a.elbowAt < .5 ? 1 : 0) - st.bar) * (1 - (float) Math.exp(-3.2f * dt));
+        if (style == 1 && rpg.item.Items.drink(a.inHand)) style = 0;   // folded arms and a mojito. Pick one
         if (style != st.restStyle) { if (st.rest < 0.05f) st.restStyle = style; else restWant = 0; }
         st.rest += (restWant - st.rest) * (1 - (float) Math.exp(-2.2f * dt));
         // (dark.law.Arrests) the body in a restraint: held, bent forward and twisting as they fight it; holding, leaning in
@@ -710,6 +756,8 @@ public final class Rig {
             if (st.rest > 0.001f && gs.restRoll != 0) roll += gs.restRoll * st.rest * ((a.id & 1) == 0 ? 1 : -1);
             if (bopW > 0.01f) { float dip = (float) Math.sin(2 * Math.PI * st.phase); crouch += 0.75f * bopW * Math.max(0, dip); roll += 0.055f * bopW * dip; }
             if (st.rest > 0.001f) roll += st.rest * 0.035f * (float) Math.sin(time * 0.45 + (who == null ? 0 : who.id * 1.7));
+            // up against the bar: hips go to the open side, shoulders come over to the elbow, one knee gives
+            if (st.bar > .001f && a.elbow != null) { float to = Math.signum(toFigure(a, a.elbow[0], a.elbow[1], a.elbow[2])[0]); roll -= to * .13f * st.bar; extraTwist -= to * .1f * st.bar; crouch += .12f * st.bar; extraLean += .05f * st.bar; }
         }
         float[] hw =handWork(a);
         if (hw != null) {
@@ -770,7 +818,7 @@ public final class Rig {
             float[] hp = gesture == Actor.Reach.HANDLE ? a.handlePose : null;
             float gx = hp == null ? a.grabX : hp[12] + a.handleOffset * hp[0], gz = hp == null ? a.grabZ : hp[14] + a.handleOffset * hp[2];
             float distance = (float)Math.hypot(gx - a.x, gz - a.z);
-            extraLean += grab * Math.clamp((distance - 0.38f) * (gesture == Actor.Reach.HANDLE ? 0.75f : 0.56f), 0, gesture == Actor.Reach.HANDLE ? 0.42f : 0.33f);
+            if (gesture != Actor.Reach.GIVE) extraLean += grab * Math.clamp((distance - 0.38f) * (gesture == Actor.Reach.HANDLE ? 0.75f : 0.56f), 0, gesture == Actor.Reach.HANDLE ? 0.42f : 0.33f);
             // a handle off to one side: the shoulders turn toward it as the hand goes out (squared up straight ahead, a heavy
             // build's hand came up short of a handle beside the hip)
             if (gesture == Actor.Reach.HANDLE && distance > 0.05f) {
@@ -789,8 +837,8 @@ public final class Rig {
         if (busy > 0) {
             float ux = a.useX - a.x, uz = a.useZ - a.z, reachOut = (float) Math.sqrt(ux * ux + uz * uz);
             float down = Math.clamp((a.y + a.height * .5f - a.useY) / (a.height * .5f), 0, 1);
-            extraLean += busy * (a.use.lean + .3f * down + Math.clamp((reachOut - .5f) * .45f, 0, .22f));
-            crouch += busy * 4.4f * down;
+            extraLean += busy * (a.use.lean + .3f * Math.min(down, .7f - down * .5f) + Math.clamp((reachOut - .5f) * .45f, 0, .22f));
+            crouch += busy * Math.min(10.5f, 4.4f * down + 20 * Math.max(0, down - .35f));   // Chris: bottom shelf, bend your knees. He was folding at the waist and still coming up a foot short
             if (a.use == Actor.Use.CURL) extraLean -= busy * .05f * (float) Math.sin((time - a.useAt) * 3.6);
         }
         // which hand: the right if it is free (an archer's is: the bow is in the left), else the left - free or not, it
@@ -803,6 +851,12 @@ public final class Rig {
             float[] leaf = a.handlePose;
             float[] hf = leaf == null ? toFigure(a, a.grabX, a.grabY, a.grabZ) : toFigure(a, leaf[12] + a.handleOffset * leaf[0], a.grabY, leaf[14] + a.handleOffset * leaf[2]);
             if (hf[0] < 0) grabHand = 1;   // the nearer shoulder: up close a handle just off centre is across the body for the other arm
+        }
+        // Chris: handing it over's done with the shoulder. Arms are half a metre, so without this they were both offering it to the air in between
+        // Cash the same, but only past arm's length: closer in it was fine, Simon, I left your wallet alone
+        if (grab > 0 && (gesture == Actor.Reach.GIVE || gesture == Actor.Reach.CASH)) {
+            float far = (float) Math.hypot(a.grabX - a.x, a.grabZ - a.z), turn = gesture == Actor.Reach.GIVE ? .45f : .45f * smooth(clamp01((far - .4f) / .12f));
+            extraTwist += grab * (grabHand == 0 ? turn : -turn); extraLean += grab * Math.clamp((far - .42f) * 1.4f, 0, .85f);
         }
         // Adam: folded over the knife that went in. Fast down, half back up, and he stays bent for as long as it hurts
         float foldEnd = a.foldFor, folded = sinceFold > foldEnd + 1.2f ? 0
@@ -821,14 +875,14 @@ public final class Rig {
         // once, when the first of it's over, he takes a hand off it and has a look
         float peeks = a.clutchBoth && a.clutch >= 1 && a.foldFor > 2 && folded > 0 ? smooth(clamp01((sinceFold - 1.5f) / .35f)) * (1 - smooth(clamp01((sinceFold - 2.7f) / .4f))) : 0;
         if (nursed > 0 && folded <= 0) { extraLean += .2f * nursed; crouch += .7f * nursed; extraTwist += (a.armHit == 1 ? -.3f : .3f) * nursed; }
-        if (c.staggered > 0 && folded <= 0 && nursed <= 0 && a.mW < .3f) { float k = Math.min(1, c.staggered / 0.4f); extraLean -= 0.32f * k; extraTwist += 0.25f * k * (float) Math.sin(time * 9 + a.id); crouch += 1.2f * k; }
+        if (c.staggered > 0 && folded <= 0 && nursed <= 0 && a.mW < .3f && !a.mTook) { float k = Math.min(1, c.staggered / 0.4f); extraLean -= 0.32f * k; extraTwist += 0.25f * k * (float) Math.sin(time * 9 + a.id); crouch += 1.2f * k; }
         // (0.4.0, gamefixes: dynamic and contextual reactions to being hit) the blow answered as it landed: the body driven
         // the way it was struck (a blow from in front bows it back, from behind throws it forward, from the side twists it
         // and rocks it over), a quick give then a settle that swings a little past and back; a blow to the head snaps the
         // head, one to the legs buckles the knees - all by how hard it was
         st.hitNod = 0; st.hitTilt = 0;
         float sinceHit = (float) (time - c.hitAt);
-        if (sinceHit >= 0 && sinceHit < 0.6f && !a.reacting && a.mW < .3f) {   // Chris: a fighter takes it his own way, twice looked like a seizure
+        if (sinceHit >= 0 && sinceHit < 0.6f && !a.reacting && a.mW < .3f && !a.mTook) {   // Chris: a fighter takes it his own way, twice looked like a seizure
             float give = sinceHit < 0.06f ? sinceHit / 0.06f : (float) Math.exp(-(sinceHit - 0.06f) * 7.5f);
             float settle = sinceHit > 0.16f ? -0.28f * (float) Math.sin(Math.min(1, (sinceHit - 0.16f) / 0.44f) * Math.PI) : 0;
             float k = c.hitForce * (give + settle);
@@ -841,7 +895,7 @@ public final class Rig {
             else crouch += 0.5f * Math.abs(k);
             if (c.hitPart == 2) { st.hitNod = -fwd * 0.55f * k - 0.15f * Math.abs(k); st.hitTilt = side * 0.45f * k; }
             else { st.hitNod = -fwd * 0.18f * k; st.hitTilt = side * 0.12f * k; }
-        } else if (a.mW < .3f) extraLean -= 0.14f * c.flash;
+        } else if (a.mW < .3f && !a.mTook) extraLean -= 0.14f * c.flash;
         if (c.blocking && a.mW < 0.5f) { extraLean += 0.06f; extraTwist -= 0.16f; crouch += 0.8f; }   // (the melee stance has its own guard)
         // (0.2.2, gamefixes: the walk and run change with the injury) the hurt are drawn hurt, by where they are hurt: a
         // body wound hunches them over it, a head wound tips the head and sets the walk wavering, an arm hangs or is
@@ -849,7 +903,7 @@ public final class Rig {
         float[] inj = a.injury;
         float hurtHead = inj == null ? 0 : clamp01(inj[0] * 1.6f), hurtBody = inj == null ? 0 : clamp01(inj[1] * 1.6f);
         float hurtArmR = inj == null ? 0 : clamp01(inj[2] * 1.8f), hurtArmL = inj == null ? 0 : clamp01(inj[3] * 1.8f);
-        float hurtLegR = inj == null ? 0 : clamp01(inj[4] * 1.8f), hurtLegL = inj == null ? 0 : clamp01(inj[5] * 1.8f);
+        float hurtLegR = inj == null ? 0 : clamp01(inj[4] * 2.4f), hurtLegL = inj == null ? 0 : clamp01(inj[5] * 2.4f);
         extraLean += 0.22f * hurtBody + 0.05f * hurtHead;
         // (0.3.0) in the saddle: sat up at a walk, forward over the withers at a gallop
         if (a.riding != 0) extraLean += 0.05f + 0.24f * clamp01(a.rideSpeed / 11f);
@@ -859,6 +913,9 @@ public final class Rig {
         // Adam: an arm off. He turns what's left of it towards the hand and folds up over it
         if (st.stumpHold > 0 && a.armOff != 0) { float over = smooth(st.stumpHold); extraTwist += (a.armOff == 1 ? .3f : -.3f) * over; if (folded <= 0) { extraLean += .24f * over; crouch += .9f * over; } }
         roll += 0.06f * hurtHead * (float) Math.sin(time * 1.3 + a.id) + 0.05f * (hurtLegR - hurtLegL);
+        // comes down on it and his whole top half goes over with it
+        st.limp += ((walking && st.stance[0] != st.stance[1] ? st.stance[0] ? hurtLegR : -hurtLegL : 0) - st.limp) * (1 - (float) Math.exp(-14 * dt));
+        roll += .42f * st.limp; extraLean += .3f * Math.abs(st.limp) + .16f * Math.max(hurtLegR, hurtLegL);
         // (0.3.1) hunched into the rain; shrunk down from a blow passing close
         extraLean += 0.1f * a.rainCover + 0.16f * a.cower + 0.05f * a.grief;
         crouch += 1.4f * a.cower + 6.1f * a.ducked; extraLean += .62f * a.ducked;   // knees, forehead nearly on the boards
@@ -939,6 +996,9 @@ public final class Rig {
             if (st.stanceFoot[k] != null) foot[k] = lerp(st.stanceFoot[k], foot[k], 1 - (float) Math.exp(-55 * dt));
             st.stanceFoot[k] = foot[k];
         }
+        // David: back on the wall, feet out in front of you, one of 'em pulled in. Leanin' on nothin' with your feet together's just fallin' slow
+        float wallLean = a.act == rpg.actor.Act.LEAN && grounded && !walking && st.seat < .01f ? smooth(a.actNow(time)) : 0;
+        if (wallLean > 0) { foot[1] = lerp(foot[1], new float[]{-hipX - .5f, 0, -2.6f}, wallLean); foot[0] = lerp(foot[0], new float[]{hipX + .4f, 0, .4f}, wallLean); }
         // seated: the feet set forward under the table, the knees bent over the bench's edge
         if (st.seat > 0.001f && grounded) for (int k = 0; k < 2; k++) foot[k] = lerp(foot[k], new float[]{(k == 0 ? 1 : -1) * (hipX + 0.4f), 0, -5.2f}, st.seat);
         if (st.groove > 0) for (int k = 0; k < 2; k++) {
@@ -1034,12 +1094,14 @@ public final class Rig {
         float sway = 0;
         int planted = 0;
         // Stand up over the planted leg. Sat at the stride's full bend the whole way through, everybody walked like they'd shat themselves.
-        float want = b.hipY() - 0.35f - strideBend + (WALK_BEND * .9f + .22f) * Math.min(1, st.amp * 1.4f) * (1 - runF);
+        // David: standin' still is standin' up. A third of a pixel short put a thirty degree bend in every knee in town and lifted their heels off the floor
+        float tall = (1 - Math.min(1, st.amp * 1.4f)) * (1 - runF);
+        float want = b.hipY() - 0.35f + .29f * tall - strideBend + (WALK_BEND * .9f + .22f) * Math.min(1, st.amp * 1.4f) * (1 - runF);
         for (int k = 0; k < 2; k++) {
             if (!st.stance[k] || !grounded) continue;
             planted++;
             float hx = (k == 0 ? hipX : -hipX) - foot[k][0], hz = foot[k][2];
-            float d2 = hx * hx + hz * hz, L = legLen - 0.15f;
+            float d2 = hx * hx + hz * hz, L = legLen - 0.15f + .11f * tall;
             // a planted foot left beyond the leg's comfortable reach does not pull the hips to the ground: the leg goes
             // straight toward it (the IK takes it from there) until the stride lifts it
             float hd = Math.min((float) Math.sqrt(d2), L * 0.95f);
@@ -1052,11 +1114,11 @@ public final class Rig {
             sway = (st.stance[0] ? .66f : -.66f) * support;
         }
         // a limp: the weight comes down hard and short on a hurt leg - the hips drop and lurch over it
-        if (planted == 1 && walking) { float limp = st.stance[0] ? hurtLegR : hurtLegL; want -= limp * 1.6f * st.amp; sway *= 1 + limp * 0.8f; }
+        if (planted == 1 && walking) { float limp = st.stance[0] ? hurtLegR : hurtLegL; want -= limp * 2.7f * st.amp; sway *= 1 + limp * 0.8f; }
         sway *= (1 - runF * 0.6f) * styleSway;
         st.sway += (sway * Math.min(1, st.amp + 0.3f) - st.sway) * (1 - (float)Math.exp(-12 * dt));
         // the pendulum rides down between the feet only so far: a stride is not a lunge
-        if (grounded && (runF < 0.5f || !walking)) want = Math.max(want, hipFloor);
+        if (grounded && (runF < 0.5f || !walking)) want = Math.max(want, hipFloor - 1.7f * Math.abs(st.limp));   // a bad leg's allowed to give
         // nor is a run: the reaching leg straightens toward a long stride rather than dragging the hips down into a lunge
         // (0.1.8: the jog and sprint were run crouched low, every stride a lunge)
         // (0.2.1) and higher still: a run is carried tall, the dip between footfalls a pixel, not two
@@ -1065,6 +1127,9 @@ public final class Rig {
         // under the body at mid-stance - the old floor let the stride's reach pull the runner down into a crouch-run
         else if (grounded) want = Math.max(want, b.hipY() - 0.18f - strideBend * 0.12f - 0.08f * (1 - runF));
         want -= st.land * 2.6f + crouch + runF * 0.05f;
+        // David: feet out front already brought the hips down, then the sit took 'em down again, so everybody sat an inch inside the bench
+        if (st.seat > .001f && grounded) want += (rpg.objects.Furniture.SEAT / Body.PX + .2f - want) * st.seat;
+        if (wallLean > 0) want = Math.min(want, b.hipY() - .06f - .95f * wallLean);
         if (!grounded) want = b.hipY();
         if (st.hipH < 0) st.hipH = want;
         // Exact critically damped response for this frame's target. Explicit Euler integration
@@ -1074,7 +1139,7 @@ public final class Rig {
         float decay = (float) Math.exp(-w0 * dt);
         st.hipH = want + (offset + j * dt) * decay;
         st.hipV = (st.hipV - w0 * j * dt) * decay;
-        pelvis[0] = st.sway; pelvis[1] = st.hipH; pelvis[2] = -a.mShift * a.mW;
+        pelvis[0] = st.sway; pelvis[1] = st.hipH; pelvis[2] = -a.mShift * a.mW + 2.6f * wallLean;
         if (handFar > 0) { pelvis[2] -= 2.8f * handFar; pelvis[0] += 1.6f * handFar * handSide; }   // a bit far off: the weight goes over the front foot
         if (entry > 0) pelvis[2] -= 4.6f * entry * Math.max(0, swingR);   // it's the hips that open the door
         // (0.3.0) the rider rises and settles with the mount's stride (posting at the trot, rocking at the canter and gallop)
@@ -1124,12 +1189,16 @@ public final class Rig {
             extraTwist += a.sharkHold*.38f*(float)Math.sin(time*8);
         }
         // the trunk's part in a gesture or a habit: back in a laugh or a stretch, in close for a whisper
-        float company = gesture(who, time), habit = habit(who, time);
-        if (company > 0) switch (who.reply) {
-            case LAUGH -> lean += company * (-0.25f + 0.08f * (float) Math.sin((time - who.replyAt) * 15));
+        float company = gesture(a, time), habit = habit(who, time);
+        if (company > 0) switch (a.reply) {
+            case LAUGH -> lean += company * (-0.25f + 0.08f * (float) Math.sin((time - a.replyAt) * 15));
             case WHISPER -> lean += 0.24f * company;
-            case ARGUE -> { lean += 0.09f * company; extraTwist += 0.1f * company * (float) Math.sin((time - who.replyAt) * 7.5); }
+            case ARGUE -> { lean += 0.09f * company; extraTwist += 0.1f * company * (float) Math.sin((time - a.replyAt) * 7.5); }
             case POINT -> extraTwist += 0.16f * company;
+            case DOUBLE -> lean += company * (.78f + .07f * (float) Math.sin((time - a.replyAt) * 11));
+            case BACKOFF -> lean -= .24f * company;
+            case TURNAWAY -> { extraTwist += .85f * company * (a.id % 2 == 0 ? 1 : -1); lean += .16f * company; }
+            case WAVEOFF -> { lean -= .1f * company; extraTwist -= .22f * company; }
             default -> {}
         }
         if (habit > 0) switch (who.habit) {
@@ -1147,6 +1216,22 @@ public final class Rig {
             case DARE -> { boolean demon = a.gaitStyle == Gait.Style.DEMONIOS; lean += habit * (demon ? -.16f : a.gaitStyle == Gait.Style.KINFOLK ? .1f : -.05f); if (!demon) roll += .06f * habit; }
             case MOURN -> lean += (a.gaitStyle == Gait.Style.YAKUZA ? .5f : .16f) * habit;
             case BOW -> lean += .34f * smooth(clamp01((float) (time - who.habitAt) / .5f)) * habit;
+            default -> {}
+        }
+        float acting = a.actNow(time), actT = (float) (time - a.actAt);
+        if (acting > 0) switch (a.act) {
+            case SHIVER -> { lean += .15f * acting; roll += .02f * acting * (float) Math.sin(time * 41); extraTwist += .035f * acting * (float) Math.sin(time * 47); }
+            case COVER -> { lean += .2f * acting; roll += .012f * acting * (float) Math.sin(time * 38); }
+            case STRUT -> { lean -= .15f * acting; extraTwist += .16f * acting * (float) Math.sin(st.phase * Math.PI * 2); }
+            case TIPTOE -> { lean += .24f * acting; roll += .05f * acting * (float) Math.sin(st.phase * Math.PI * 2); }
+            case ARGUE -> { lean += acting * (.09f + .07f * (float) Math.sin(actT * 7)); extraTwist += .16f * acting * (float) Math.sin(actT * 4.6f); }
+            case EXPLODE -> { lean += acting * (.3f * hit(actT, 1.4f) + .05f); roll += .05f * acting * (float) Math.sin(actT * 27); }
+            case STERN -> lean -= .05f * acting;
+            case FIST -> { lean += .13f * acting; extraTwist += .07f * acting * (float) Math.sin(actT * 13); }
+            case HAT -> lean += .1f * acting; case LEAN -> lean -= .3f * acting; case READ, CUFFS -> lean += .05f * acting; case OVERHEAD -> lean += .06f * acting * (1 - smooth(clamp01((actT - .85f) / .5f)));
+            case DIZZY -> { roll += .2f * acting * (float) Math.sin(actT * 5); lean += .13f * acting * (float) Math.cos(actT * 4.1f); }
+            case BONK -> { lean -= .3f * acting * (float) Math.exp(-actT * 1.5f); roll += .06f * acting * (float) Math.sin(actT * 9); }
+            case STAMP, PEEK -> lean += .1f * acting;
             default -> {}
         }
         float twist = gaitTwist + extraTwist + sideTurn;
@@ -1172,7 +1257,7 @@ public final class Rig {
         }
         float peek = a.glanceFor > 0 ? ease((float) (time - a.glanceAt), a.glanceFor) : 0;
         if (peek > 0) look += (clamp(wrap((float) Math.atan2(-(a.glanceX - a.x), -(a.glanceZ - a.z)) - yaw), -1.35f, 1.35f) - look) * peek;
-        st.headYaw += (look - st.headYaw) * Math.min(1, dt * 10);
+        float headGo = (look - st.headYaw) * Math.min(1, dt * 10); st.headYaw += headGo; if (dt > 1e-4f) a.acting = Math.max(a.acting, .15f * Math.abs(headGo) / dt);
         float[] hm = seg[CharModel.Seg.HEAD.ordinal()];
         System.arraycopy(tm, 0, hm, 0, 16);
         translate(hm, 0, b.neckY() - b.hipY(), 0);
@@ -1188,6 +1273,10 @@ public final class Rig {
         if (st.hitNod != 0 || st.hitTilt != 0) { rotX(hm, st.hitNod); rotZ(hm, -st.hitTilt); }
         // (0.3.4) in the rain the head is ducked a little under the hand
         if (a.rainCover > 0.01f) rotX(hm, -0.18f * a.rainCover);
+        if (acting > 0) switch (a.act) {   // look at your own hands
+            case READ -> rotX(hm, -.44f * acting); case CUFFS -> rotX(hm, -.5f * acting); case LEAN -> rotX(hm, -.1f * acting);
+            case OVERHEAD -> rotX(hm, -.34f * acting * smooth(clamp01(actT / .4f)) * (1 - smooth(clamp01((actT - .8f) / .4f)))); default -> {}
+        }
         float eyesDown = a.using(time);
         if (eyesDown > 0) rotX(hm, -eyesDown * (a.use == Actor.Use.CURL ? .04f : Math.clamp((a.y + a.height * .8f - a.useY) * .42f, -.25f, .42f)));
         // Adam: hurt, it hangs, comes up when it gets him, and goes down again for a look at his hand
@@ -1201,14 +1290,16 @@ public final class Rig {
         }
         float nod = (float) (time - a.nodAt);
         if (nod >= 0 && nod < .6f) rotX(hm, -.34f * (float) Math.sin(Math.PI * nod / .6));
-        if(who!=null && who.reply!=null && who.fightTarget==0 && !who.reacting && who.duty==null) {
-            float beat=(float)(time-who.replyAt);
-            if(company>0 && who.reply==rpg.ai.Npc.Reply.LAUGH) rotX(hm,company*(.36f+.1f*(float)Math.sin(beat*15)));
-            else if(company>0 && who.reply==rpg.ai.Npc.Reply.WHISPER) { rotX(hm,-.1f*company); rotZ(hm,.14f*company); }
-            else if(company>0 && who.reply==rpg.ai.Npc.Reply.ARGUE) rotX(hm,-.08f*company*(float)Math.abs(Math.sin(beat*7.5)));
-            else if(beat>=0 && beat<1.2f && who.reply.seconds<1.3f) {
+        if(moves(a)) {
+            float beat=(float)(time-a.replyAt);
+            if(company>0 && a.reply==rpg.ai.Npc.Reply.LAUGH) rotX(hm,company*(.36f+.1f*(float)Math.sin(beat*15)));
+            else if(company>0 && a.reply==rpg.ai.Npc.Reply.DOUBLE) rotX(hm,company*(-.2f+.12f*(float)Math.sin(beat*11)));
+            else if(company>0 && a.reply==rpg.ai.Npc.Reply.TURNAWAY) rotX(hm,-.3f*company);
+            else if(company>0 && a.reply==rpg.ai.Npc.Reply.WHISPER) { rotX(hm,-.1f*company); rotZ(hm,.14f*company); }
+            else if(company>0 && a.reply==rpg.ai.Npc.Reply.ARGUE) rotX(hm,-.08f*company*(float)Math.abs(Math.sin(beat*7.5)));
+            else if(beat>=0 && beat<1.2f && a.reply.seconds<1.3f) {
                 float pulse=(float)Math.sin(Math.PI*beat/1.2);
-                if(who.reply==rpg.ai.Npc.Reply.SHAKE) rotY(hm,.32f*pulse*(float)Math.sin(beat*13));
+                if(a.reply==rpg.ai.Npc.Reply.SHAKE) rotY(hm,.32f*pulse*(float)Math.sin(beat*13));
                 else rotX(hm,-.19f*pulse*(float)Math.sin(beat*8));
             }
         }
@@ -1875,7 +1966,7 @@ public final class Rig {
                 float[] drawn =lerp(add(bowHand, aim, -1.5f), cheek, Math.min(1, c.draw * 1.15f));
                 target = lerp(rest, drawn, st.bowRaise);
                 dir = aim;
-            } else if (c.staggered > 0) {
+            } else if (c.staggered > 0 && !a.mTook) {
                 target = torsoPoint(shoulder, side * 4f, -6f, -2.5f);
             } else if (!grounded) {
                 target = torsoPoint(shoulder, side * 2.6f, -6.5f, -3.2f);
@@ -1941,6 +2032,11 @@ public final class Rig {
                     float cl = smooth(a.clutch), press = .12f * (float) Math.sin(time * 9 + a.id);
                     target = lerp(target, within(shoulder, torsoPoint(shoulder, a.clutchX - side * b.shoulderX() + (second ? side * .8f : 0), a.clutchY + press - (second ? 1.5f : 0), a.clutchZ - (second ? .5f : 0)), .97f), cl); if (second && peeks > 0) target = lerp(target, torsoPoint(shoulder, -side * 3.2f, -1.6f + press, -7.2f), peeks); dir = norm(lerp(dir, new float[]{-side, .1f, .15f}, cl));
                 }
+                // a hand on the bad thigh, pushing down on it, like that ever helped
+                float bad = k == 0 ? hurtLegR : hurtLegL;
+                boolean rub = bad > .2f && walking && holds == null && a.clutch <= 0 && a.armOff == 0 && a.mW < .05f && a.restraint == 0 && runF < .5f && a.riding == 0;
+                st.thigh[k] += ((rub ? smooth(clamp01((bad - .2f) / .3f)) : 0) - st.thigh[k]) * (1 - (float) Math.exp(-6 * dt));
+                if (st.thigh[k] > .01f) target = lerp(target, within(shoulder, torsoPoint(shoulder, -side * .9f, -7.3f + .5f * Math.abs(st.limp), -4.1f), .98f), st.thigh[k]);
                 // crying: both hands over the face, the head down into them
                 if (a.sob > 0.01f && holds == null) {
                     float hs = smooth(a.sob), sobHeave = 0.25f * (float) Math.sin(time * 7.5 + a.id);
@@ -1977,14 +2073,14 @@ public final class Rig {
                 // (0.3.2) talking: the hands move with the words - an open hand turning out at the chest for ordinary talk
                 // (the hands taking turns), a pointing arm for a shout, a hand by the mouth for a whisper; eased in as the line
                 // begins and out as it ends
-                if (a instanceof rpg.ai.Npc talker && talker.speech != null && time < talker.speechUntil && holds == null && a.climb == null && a.riding == 0
-                        && !(st.seat > 0.3f && dining(talker) && k == 0) && !(k == 0 && a.phoneUp > 0.3f) && a.cower < 0.05f && c.phase == Phase.IDLE) {
+                if (a.speech != null && time < a.speechUntil && holds == null && a.climb == null && a.riding == 0
+                        && !(st.seat > 0.3f && who != null && dining(who) && k == 0) && !(k == 0 && a.phoneUp > 0.3f) && a.cower < 0.05f && c.phase == Phase.IDLE) {
                     // (the phone hand stays on the phone: shouting down a call used to fling the fucking thing out at arm's length)
-                    float since = (float) Math.max(0, time - talker.speechAt), env = smooth(clamp01(since / 0.35f)) * smooth(clamp01((float) (talker.speechUntil - time) / 0.5f));
-                    int turn = (int) ((talker.id + (long) (since / 2.4f)) & 1);
-                    var voice = talker.voice;
+                    float since = (float) Math.max(0, time - a.speechAt), env = smooth(clamp01(since / 0.35f)) * smooth(clamp01((float) (a.speechUntil - time) / 0.5f));
+                    int turn = (int) ((a.id + (long) (since / 2.4f)) & 1);
+                    var voice = a.voice;
                     // Jim: that's a scream, not an order. Nobody points at "oh my God"
-                    boolean scared = talker.fearOf != 0 || talker.goal == rpg.ai.Brain.Goal.FLEE || talker.goal == rpg.ai.Brain.Goal.HIDE || time < talker.sobUntil || time - talker.startleAt < 5 && !talker.combatant();
+                    boolean scared = a instanceof rpg.ai.Npc talker && (talker.fearOf != 0 || talker.goal == rpg.ai.Brain.Goal.FLEE || talker.goal == rpg.ai.Brain.Goal.HIDE || time < talker.sobUntil || time - talker.startleAt < 5 && !talker.combatant());
                     if (scared) {
                         if (voice == rpg.ai.Npc.Voice.SHOUT && Math.hypot(a.vx, a.vz) < .8) { target = lerp(target, add(mouthAt, torsoDir(side * .9f, -.6f, -.9f), 1.1f), env * .9f); dir = norm(lerp(dir, torsoDir(-side * .3f, 1, -.1f), env * .9f)); }
                     } else if (voice == rpg.ai.Npc.Voice.SHOUT && k == 0) {
@@ -2030,26 +2126,37 @@ public final class Rig {
                     default -> {}
                 }
             }
-            if(who!=null && who.reply!=null && who.duty==null && who.fightTarget==0 && !who.reacting &&
-                    holds==null && grab==0 && who.smoking==null && who.carryBody==0 && who.restraint==0 &&
-                    who.leisureBlend<.2f && who.phoneUp<.1f && !who.cs.busy() && who.rainCover<.1f) {
-                float beat=(float)(time-who.replyAt);
-                if(beat>=0 && beat<who.reply.seconds) {
-                    float weight=smooth(clamp01(beat/.31f))*smooth(clamp01((who.reply.seconds-beat)/.42f));
-                    float[] replyTarget=switch(who.reply) {
-                        case WAVE -> isMain?torsoPoint(shoulder,2+1.5f*(float)Math.sin(beat*15),4.1f,-4.2f):null;
-                        case STOP -> isMain?torsoPoint(shoulder,.6f,.4f,-7.3f):null;
+            // David: under the gestures, not instead of 'em. He points at somebody, the elbow comes off, the point's done, it goes back
+            if (st.bar > .001f && a.elbow != null && a.working == null && grab == 0) {
+                float[] at = toFigure(a, a.elbow[0], a.elbow[1], a.elbow[2]); if (Math.signum(at[0]) == side) { at[1] += holds == null ? .3f : 1.9f; target = lerp(target, within(shoulder, at, .97f), st.bar); if (holds != null) dir = norm(lerp(dir, new float[]{0, 1, -.05f}, st.bar)); }
+            }
+            boolean glass = rpg.item.Items.drink(a.inHand), lead = isMain != glass;   // whatever hand's free does the talking
+            float big = 1 + .5f * dark.life.Intoxication.loose(a);
+            if(moves(a) && holds==null && grab==0 && a.smoking==null && a.carryBody==0 && a.restraint==0 &&
+                    (who==null || who.leisureBlend<.2f) && a.phoneUp<.1f && !a.cs.busy() && a.rainCover<.1f) {
+                float beat=(float)(time-a.replyAt);
+                if(beat>=0 && beat<a.reply.seconds) {
+                    float weight=smooth(clamp01(beat/.31f))*smooth(clamp01((a.reply.seconds-beat)/.42f));
+                    float[] replyTarget=switch(a.reply) {
+                        case WAVE -> lead?torsoPoint(shoulder,side*(2+1.5f*(float)Math.sin(beat*15)),4.1f,-4.2f):null;
+                        case STOP -> lead?torsoPoint(shoulder,side*.6f,.4f,-7.3f):null;
                         case SHRUG -> torsoPoint(shoulder,side*3,-1.5f,-4.6f);
                         // a hand on the gut, the other loose
-                        case LAUGH -> isMain?torsoPoint(shoulder,.8f-b.shoulderX(),-5.4f+.5f*(float)Math.sin(beat*15),-4.6f):torsoPoint(shoulder,side*3.4f,-7.6f+.6f*(float)Math.sin(beat*15),-2.4f);
-                        case POINT -> isMain?torsoPoint(shoulder,6.4f,2.4f+.25f*(float)Math.sin(beat*6),-7.4f):null;
+                        case LAUGH -> lead?torsoPoint(shoulder,side*(.8f-b.shoulderX()),-5.4f+.5f*(float)Math.sin(beat*15),-4.6f):torsoPoint(shoulder,side*3.4f,-7.6f+.6f*(float)Math.sin(beat*15),-2.4f);
+                        case POINT -> lead?torsoPoint(shoulder,side*6.4f,2.4f+.25f*(float)Math.sin(beat*6),-7.4f):null;
                         case CLAP -> torsoPoint(shoulder,side*((.5f+3.8f*(float)Math.abs(Math.sin(beat*8.5)))-b.shoulderX()),-1.8f,-6.4f);
                         // both hands chopping it out, one after the other
                         case ARGUE -> torsoPoint(shoulder,side*(.6f+.8f*(float)Math.sin(beat*7.5)),-3.4f+2.1f*(float)Math.sin(beat*7.5+(isMain?0:2.1)),-6.4f);
-                        case WHISPER -> isMain?torsoPoint(shoulder,1.9f-b.shoulderX(),3.1f,-5f):null;
+                        case WHISPER -> lead?torsoPoint(shoulder,side*(1.9f-b.shoulderX()),3.1f,-5f):null;
+                        // hands on the knees, he can't breathe
+                        case DOUBLE -> torsoPoint(shoulder,side*.4f,-7.6f+.3f*(float)Math.sin(beat*11),-5.6f);
+                        case BACKOFF -> torsoPoint(shoulder,side*2f,.6f,-6f);
+                        case TURNAWAY -> lead?torsoPoint(shoulder,side*(1f-b.shoulderX()),3.2f,-4.4f):null;
+                        // up over the shoulder and thrown at you
+                        case WAVEOFF -> { float cast=smooth(clamp01((beat-.35f)/.4f)); yield lead?torsoPoint(shoulder,side*(3.4f-1.2f*cast),6.5f-8.5f*cast,-2.6f-4.6f*cast):null; }
                         default -> null;
                     };
-                    if(replyTarget!=null) target=lerp(target,replyTarget,weight);
+                    if(replyTarget!=null) target=lerp(target,big>1?within(shoulder,add(shoulder,add(replyTarget,shoulder,-1),big),.97f):replyTarget,weight);
                 }
             }
             if(habit>0 && holds==null && grab==0) {
@@ -2066,6 +2173,11 @@ public final class Rig {
                     default -> habitHand(who.habit,a.gaitStyle,beat,side,isMain,shoulder,b.shoulderX());
                 };
                 if(at!=null) target=lerp(target,at,habit);
+            }
+            if (a.act != null && a.actNow(time) > 0) {
+                float on = a.actNow(time), t = (float) (time - a.actAt); float[] at = a.actWas == null || on >= 1 ? null : actHand(a.actWas, t + 1, side, isMain, shoulder, b.shoulderX());
+                if (at != null && time < a.actAt + .28) target = lerp(at, target, on);   // straight from one thing to the next, the arms don't drop in between
+                at = actHand(a.act, t, side, isMain, shoulder, b.shoulderX()); if (at != null) target = lerp(target, at, on);
             }
             if (busy > 0 && holds == null && grab == 0 && a.restraint == 0 && (isMain || a.use.bothHands())) {
                 float ut = (float) (time - a.useAt), left = (float) (a.useTill - time), beat = ut * (isMain ? 1 : 1.13f) + (isMain ? 0 : 1.7f);
@@ -2137,13 +2249,14 @@ public final class Rig {
             if(a.intoxication!=null && holds==null && a.smoking==null && a.intoxication.expressive(a)) {
                 var effect=a.intoxication;
                 float beat=(float)Math.sin(effect.age*4);
-                float[] reactionPose=switch(effect.drug) {
+                float[] reactionPose=effect.drug==null ? target : switch(effect.drug) {
                     case WEED -> torsoPoint(shoulder,side*2,-8,-3);
                     case PILLS -> torsoPoint(shoulder,side*4,-6+beat,-3);
                     case ACID -> torsoPoint(shoulder,side*2,beat,-6);
                     case ECSTASY -> torsoPoint(shoulder,side*3,side*beat*3,-5);
                     case COCAINE -> torsoPoint(shoulder,-side*2,-4+beat,-4);
                     case HEROIN -> torsoPoint(shoulder,-side*3,-7,-2);
+                    case METH -> torsoPoint(shoulder,side*1.5f,-3+beat*1.6f,-5);
                 };
                 target=lerp(target,reactionPose,effect.excess());
             }
@@ -2212,7 +2325,7 @@ public final class Rig {
             // (dark.melee) the fists: the guard, and the striking hand where the technique has it
             if (a.mW > 0.001f && a.restraint == 0 && holds == null && a.mHandW[k] > 0) {
                 target = lerp(target, torsoPoint(shoulder, side * a.mHand[k * 3], a.mHand[k * 3 + 1], a.mHand[k * 3 + 2]), a.mW * a.mHandW[k]);
-                if (a.mAimW[k] > 0) target = lerp(target, within(shoulder, toFigure(a, a.mAim[0], a.mAim[1], a.mAim[2]), .985f), a.mW * a.mAimW[k]);
+                if (a.mAimW[k] > 0) target = lerp(target, within(shoulder, toFigure(a, a.mAim[k * 3], a.mAim[k * 3 + 1], a.mAim[k * 3 + 2]), .985f), Math.min(1, a.mW * 1.25f) * a.mAimW[k]);
                 dir = norm(lerp(dir, torsoDir(-0.25f * side, 0.2f, -1), a.mW));
             }
             // (dark.life.Ems) treating: both hands on the patient's chest, one over the other, pressing down with the body
@@ -2325,6 +2438,7 @@ public final class Rig {
                     dir = norm(lerp(dir, st.dirFrom[k], left)); }
             }
             st.handGo[k] = st.handWas[k] == null || dt < 1e-4f || time - st.handSeen[k] > .1 ? null : add(new float[3], sub(target, st.handWas[k]), 1 / dt);
+            if (k == 0) { a.acting *= (float) Math.exp(-4 * dt); a.actingAt = time; } if (st.handGo[k] != null) a.acting = Math.max(a.acting, (float) Math.sqrt(dot(st.handGo[k], st.handGo[k])) * Body.PX);
             st.handJob[k] = job; st.handWas[k] = target; st.dirWas[k] = norm(dir); st.handSeen[k] = time;
             float[] pole = norm(lerp(torsoDir(side * 0.45f, -0.25f, 1f), new float[]{side, 0.1f, 0.3f}, st.crouchBlend));
             if (rainArm > 0 && k == 0) pole = norm(lerp(pole, torsoDir(side, 0.35f, 0.15f), rainArm));
@@ -2365,9 +2479,10 @@ public final class Rig {
             st.poleWas[k] = pole;
             // while a gun's coming or going the elbow turns from where it actually is, so it can't swap sides in one frame
             float[] bend = pole;
-            if ((sheathing || st.handFrom[k] != null) && st.elbowWas[k] != null) {
+            boolean scrap = a.mW > 0 && holds == null;   // Chris: fists cross the shoulder all day long, and every time they did the elbow swapped sides
+            if ((sheathing || scrap || st.handFrom[k] != null) && st.elbowWas[k] != null) {
                 float[] was = sub(st.elbowWas[k], lerp(shoulder, target, .5f));
-                if (len(was) > .05f) { bend = lerp(norm(was), pole, 1 - (float) Math.exp(-13 * dt)); bend = len(bend) > .05f ? norm(bend) : pole; }
+                if (len(was) > .05f) { bend = lerp(norm(was), pole, 1 - (float) Math.exp(-(scrap ? 26 : 13) * dt)); bend = len(bend) > .05f ? norm(bend) : pole; }
             }
             float[] elbow = ik(shoulder, target, L_ARM1, L_ARM2, bend);
             st.elbowWas[k] = elbow.clone();

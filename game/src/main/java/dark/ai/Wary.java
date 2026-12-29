@@ -189,7 +189,7 @@ public final class Wary {
         switch (m) {
             case LOOK -> {
                 looked++;
-                if ((n.id & 1) == 0) say(n, switch (v.shady) {
+                if ((n.id & 1) == 0) say(n, a, v.shady, switch (v.shady) {
                     case "tail" -> line(n, "Huh.", "Is that guy...? Nah.", "Keep walking. Just keep walking.");
                     case "blood" -> line(n, "Is that... ketchup?", "What happened to them?", "That's a hell of a stain.");
                     default -> line(n, "What's that one doing?", "Weird place to crouch.", "Okay. That's odd.");
@@ -197,7 +197,7 @@ public final class Wary {
             }
             case ASK -> {
                 asks++;
-                say(n, switch (v.shady) {
+                say(n, a, v.shady, switch (v.shady) {
                     case "tail" -> line(n, "You following me?", "That's three corners. You lost, or what?", "Hey. Go walk behind somebody else.");
                     case "blood" -> line(n, "Whose blood is that?", "You want to tell me what that is on your shirt?", "Hey. You hurt somebody?");
                     default -> line(n, "I can see you, you know.", "What are you sneaking around for?", "You lose something down there?");
@@ -206,7 +206,7 @@ public final class Wary {
             case LEAVE -> {
                 avoided++;
                 step(n, a, 14, "getting away from somebody they don't like the look of");
-                say(n, switch (v.shady) {
+                say(n, a, v.shady, switch (v.shady) {
                     case "tail" -> line(n, "They're still there. They're still there.", "Okay, other side of the street.", "Please just be going the same way.");
                     case "blood" -> line(n, "That's blood. Nope.", "I'm not asking. I'm not asking.", "Don't look at them. Just go.");
                     default -> line(n, "I don't like this.", "Not today, creep.", "I'm going the other way.");
@@ -341,6 +341,10 @@ public final class Wary {
             n.nextThink = 0;
             return;
         }
+    }
+    /** David, yours go first here too. The old ones are for when your book comes up empty. */
+    private void say(Npc n, Actor a, String shady, String old) {
+        String l = n.speech != null ? null : city.banter.line(shady.equals("tail") ? "react.follow" : shady.equals("blood") ? "react.blood" : "react.crouch", n, a, false); say(n, l == null ? old : l);
     }
     private void say(Npc n, String l) { if (n.speech == null && !(said.getOrDefault(l, -99.0) > g.time - 40)) { said.put(l, g.time); g.ai.say(n, l); } }
     private static String line(Npc n, String... lines) { return lines[(int) Math.floorMod(n.id / 3, (long) lines.length)]; }

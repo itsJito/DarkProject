@@ -1,0 +1,153 @@
+# What went down while you was lookin' the other way. Simon, the break-ins come off your losses list. Hoodie, rackets go in here the day they're real.
+
+## street
+[any glass]
+Someone put a window through. Glass all over the street.
+Did you hear that crash? A window went.
+[any stolen]
+Stuff keeps going missing around here.
+Somebody made off with a load of goods, I heard.
+[fire]
+Somebody's got a fire going. You can smell it. >> Should we call someone? >> I brought marshmallows, so I'm torn.
+[litter]
+Something had a litter around here. >> Kittens? >> I didn't ask. The mother looked busy.
+[broken]
+Somebody broke open a {broken}. >> Thieves? >> Or a very angry customer.
+[wrecked]
+There's a wrecked {wrecked} down the street. >> Who does that? >> Somebody with a temper and no gym.
+[out]
+They're out of {out} at {out.at}. >> Again? >> Supply chain. That's when a man named Steve calls in sick.
+{out.at} has no {out}. >> So what do they have? >> A sign saying they value my patience.
+[out hungry]
+I wanted {out}. They're out of {out}. >> What did you eat? >> My pride. It was small.
+[dear]
+{dear.price} for {dear}. >> They said it's the economy. >> The economy was smiling when it took my money.
+You see the price of {dear}? {dear.price}. >> I used to know a man who had some.
+[job~store_manager|store_clerk out]
+Everybody's yelling at me about the {out}. >> When's more coming? >> When the truck feels appreciated.
+[raid=packages|guns]
+You hear they raided a house? >> Which one? >> The one with no front door now.
+SWAT was out here with the ram and everything. >> What did they find? >> Enough to hold a press conference.
+[raid=empty]
+Cops raided an empty house. >> Find anything? >> The address of the house they wanted.
+[robbed]
+Somebody broke into my place. They took my {robbed}. >> That's awful. Did you call the police? >> I called my mother. She's faster.
+I keep looking for my {robbed}. Then I remember. >> You want to stay with us tonight? >> ...Yeah. Maybe.
+[robbed robbed.told]
+Police took a report about my {robbed}. >> Will they find it? >> They found a pen. That took a while.
+[breakin breakin.who]
+Somebody broke into {breakin.who}'s place. >> What did they take? >> The {breakin}. Who steals a {breakin}?
+[breakin]
+There was a break-in. >> Near here? >> Close enough that I alphabetized my locks.
+[crew=kinfolk score samecrew]
+We got {score.worth} out that house. >> And you brought back a {score}? >> It spoke to me.
+[crew=demonios score samecrew]
+You broke in and took a {score}? >> The whole job was {score.worth}, homes. >> We're a crew, ese, not a yard sale.
+[crew=yakuza score samecrew]
+You bring {score}. Why? >> All together, {score.worth}. >> Next time, wipe the feet. You leave footprint.
+[crew=mafia score samecrew]
+You went in through a window for a {score}? >> It came to {score.worth}. >> We used to have standards. We used to have a van.
+[crew=kinfolk botched samecrew]
+So you got in there and left with nothin'. >> Lock was good. >> You complimentin' the lock now?
+[crew=demonios botched samecrew]
+All night, and you came back with nothing? >> I came back, homes. That's something.
+[crew=yakuza botched samecrew]
+You take nothing? >> Lock is strong. >> Lock is thirty dollar.
+[crew=mafia botched samecrew]
+One lock. One. It beat you. >> It was a good lock. >> Then we should hire the lock.
+[holds !gang]
+Who's running that {holds.at} building now? >> {holds}. >> Well, somebody fixed the lights.
+You notice {holds} moved in over there? >> They said good morning. >> That's how it starts.
+[hit=cleaned !gang]
+Somebody robbed {hit.crew}. >> Robbed them? Who do they call? >> That's the scary part. Nobody.
+[hit=held !gang]
+Somebody tried to rob {hit.crew}. >> Tried? >> They're going to need a smaller car on the way home.
+
+# ---------------------------------------------------------------- who runs that buildin' since last night. Turf.java tells it, I just gossip
+## street
+[turf turf.from]
+{turf.crew} took the {turf} building off {turf.from}. >> Did anything change? >> New guys. Same smell in the elevator.
+{turf.from} got evicted by {turf.crew}. >> Can you do that? >> My landlord's been taking notes.
+[turf !turf.from]
+{turf.crew} moved into the {turf} building. >> Is that bad? >> They fixed the light. I don't know how to feel.
+Somebody finally rented the {turf} building. >> Who? >> {turf.crew}. They paid the deposit in looks.
+[type=hoa turf]
+I gave {turf.crew} the hedge rules. >> What did they give you? >> A minute to leave.
+[type=flipper turf]
+{turf.crew} took the {turf} building. >> That's terrible. >> It's terrible for ten months, then it's "vibrant".
+[job=landlord turf]
+{turf.crew} got the {turf} building for nothing. >> By force. >> I use lawyers. It takes longer and hurts more.
+[cop o.cop turf]
+{turf.crew} have the {turf} building now. >> Since when? >> Since we stopped driving past it.
+
+# ---------------------------------------------------------------- who's payin' who to not get robbed by them. Rackets.java keeps the books
+## street
+[pays !gang !cop]
+{pays.crew} came by {pays} for the weekly. >> What do they get for it? >> Nothing happens. It's a subscription.
+{pays} pays {pays.crew} every week now. >> For protection? >> From {pays.crew}. They're very upfront about it.
+You see the new sticker at {pays}? >> What's it say? >> "Protected by {pays.crew}." It's got a phone number.
+{pays} put the prices up. >> Rent? >> {pays.crew}. Rent at least knocks once a month.
+[type=hoa pays]
+{pays.crew} collect at {pays}, on time, every week. >> That's a crime. >> I know. I can't get anyone to pay for a hedge.
+[type=founder pays]
+{pays} pays {pays.crew} every single week. >> That's extortion. >> That's zero cancellations. I'd kill for that.
+[type=politics pays]
+{pays} pays {pays.crew} to be left alone. >> Isn't that a tax? >> No. With a tax you don't get left alone.
+[type=guru pays]
+{pays} gives {pays.crew} money every week. >> Out of fear. >> Mine come out of love. Same envelope.
+[type=crypto pays]
+{pays.crew} only take cash. >> Smart. >> I offered them a coin. They shook me till real ones fell out.
+[type=wellness pays]
+{pays} seems so calm since {pays.crew} came in. >> They're terrified. >> It's very still, though. That's what I'm drawn to.
+[type=influencer pays]
+{pays} gets free security from {pays.crew}! >> It isn't free. >> So it's a paid partnership. They should tag it.
+[type=brunch pays]
+There's a new fee on the bill at {pays}. >> For the band? >> For {pays.crew}. The band's twelve percent on top.
+[type=radio pays]
+{pays} pays {pays.crew}. You know who told me? >> Who? >> {pays}. That's how deep it goes.
+[job=landlord pays]
+{pays.crew} get weekly money out of {pays}. >> For doing nothing? >> For doing nothing! I felt so seen.
+[cop o.cop pays]
+{pays.crew} are shaking down {pays}. >> Owner make a complaint? >> He said they're lovely and asked me to stand further away.
+{pays} is paying {pays.crew}. >> How do you know? >> Best kept window on the block.
+[refuses !gang !cop]
+{refuses} told {refuses.crew} no. >> To their faces? >> To their faces. I'm sending flowers early.
+They say {refuses} won't pay {refuses.crew}. >> Good for them. >> Yeah. I'm buying my bread early this week.
+[type=politics refuses]
+{refuses} stood up to {refuses.crew}. >> Brave. >> Very. I'll stand with them as soon as we know how it went.
+[type=flipper refuses]
+{refuses} won't pay {refuses.crew}. >> What happens now? >> Now I ask what the building's worth without windows.
+[cop o.cop refuses]
+{refuses} turned {refuses.crew} down. >> We should park out front. >> We should park across the street. It's a new car.
+[crew=kinfolk pays.ours samecrew]
+{pays} had the money ready. With a ribbon on it. >> A ribbon? >> I said thank you. I ain't know what to do.
+[crew=demonios pays.ours samecrew]
+{pays} paid. In coins, homes. >> All of it? >> I walked like my abuelo for three blocks.
+[crew=yakuza pays.ours samecrew]
+{pays} pay on time. He ask for receipt. >> You give receipt? >> ...Now we have accountant.
+[crew=mafia pays.ours samecrew]
+{pays} paid. He asked could we fix the sink while we're there. >> You told him no. >> I told him Thursday.
+[crew=kinfolk refuses.ours samecrew]
+{refuses} said no. Then he said have a blessed day. >> So what you say? >> You too. He caught me off guard.
+[crew=demonios refuses.ours samecrew]
+{refuses} won't pay. >> You scare him? >> His mother was there, homes. She gave me a plate.
+[crew=yakuza refuses.ours samecrew]
+{refuses} say no. Two time. >> Maybe he not understand. >> He understand. He draw a picture.
+[crew=mafia refuses.ours samecrew]
+{refuses} says he's protected already. >> By who? >> The alarm company. They charge more than us!
+
+# ---------------------------------------------------------------- the buildin' again, for whoever's in it and whoever ain't no more
+[crew=kinfolk turf.ours samecrew]
+We got the {turf} building. Who got the key? >> Key? We kicked the door in. >> So now we need a door.
+[crew=demonios turf.ours samecrew]
+The {turf} building is ours, homes. >> And the bills? >> ...There's bills?
+[crew=yakuza turf.ours samecrew]
+Now {turf} building is ours. Shoes off inside. >> There is glass. >> Shoes off after glass.
+[crew=mafia turf.ours samecrew]
+We got the {turf} building. >> Beautiful. What's in it? >> A smell. We're looking into the smell.
+[type=influencer turf]
+I did a whole video outside the {turf} building. >> Doesn't {turf.crew} have it now? >> They made me do it again. Taller.
+[type=brunch turf]
+{turf.crew} took the {turf} building. >> Will there be a patio? >> There's a man on a chair. It's a start.
+[type=crypto turf]
+{turf.crew} own the {turf} building now. >> Do they have papers? >> They have a guy. It's decentralized.

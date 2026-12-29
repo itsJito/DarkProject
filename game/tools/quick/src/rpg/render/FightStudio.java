@@ -17,7 +17,7 @@ public class FightStudio {
         void pose(double t) {
             rig.pose(a, st, 1f / 60, t, false); if (a.posePts == null) a.posePts = new float[AstrattoNative.RD_PARTICLES * 3];
             float[] tm = rig.seg[CharModel.Seg.TORSO.ordinal()], hm = rig.seg[CharModel.Seg.HEAD.ordinal()]; put(AstrattoNative.RD_PELVIS, tm[12], tm[13], tm[14]); put(AstrattoNative.RD_NECK, hm[12], hm[13], hm[14]); put(AstrattoNative.RD_HEAD, hm[12] + hm[4] * 5, hm[13] + hm[5] * 5, hm[14] + hm[6] * 5);
-            for (int k = 0; k < 2; k++) { float[] lo = rig.seg[(k == 0 ? CharModel.Seg.R_ARM_LO : CharModel.Seg.L_ARM_LO).ordinal()]; int s = k == 0 ? AstrattoNative.RD_R_SHOULDER : AstrattoNative.RD_L_SHOULDER; put(s + 1, lo[12], lo[13], lo[14]); put(s + 2, rig.hand[k][0], rig.hand[k][1], rig.hand[k][2]); }
+            for (int k = 0; k < 2; k++) { float[] lo = rig.seg[(k == 0 ? CharModel.Seg.R_ARM_LO : CharModel.Seg.L_ARM_LO).ordinal()]; int s = k == 0 ? AstrattoNative.RD_R_SHOULDER : AstrattoNative.RD_L_SHOULDER; float[] up = rig.seg[(k == 0 ? CharModel.Seg.R_ARM_UP : CharModel.Seg.L_ARM_UP).ordinal()]; put(s, up[12], up[13], up[14]); put(s + 1, lo[12], lo[13], lo[14]); put(s + 2, rig.hand[k][0], rig.hand[k][1], rig.hand[k][2]); }
             a.poseX = a.x; a.poseY = a.y; a.poseZ = a.z; a.poseYaw = a.yaw; a.poseAt = t;
         }
     }
@@ -48,9 +48,9 @@ public class FightStudio {
             String[] w = what.split(":"); float d = w.length > 1 ? Float.parseFloat(w[1]) : 1.15f; Man a = new Man(7, 21, 0, 0), v = new Man(8, 3, -d, (float) Math.PI); dark.melee.Spar s = new dark.melee.Spar(a.a, v.a); s.guard = w.length > 2 && w[2].equals("guard"); double t = 10; int step = 3;
             for (int i = 0; i < 60; i++) { s.step(1 / 60f); t += 1 / 60.0; a.pose(t); v.pose(t); }
             List<BufferedImage[]> c = new ArrayList<>(); List<String> n = new ArrayList<>(); s.swing(w[0]); double t0 = t; boolean was = false;
-            for (int i = 0; i < 66 && c.size() < 14; i++) {
+            for (int i = 0; i < 84 && c.size() < 14; i++) {
                 s.step(1 / 60f); t += 1 / 60.0; a.pose(t); v.pose(t); boolean hit = s.hitAt >= 0 && !was; was |= hit;
-                if (i % (i > 34 ? 6 : step) == 0 || hit) { float mz = -d / 2; c.add(new BufferedImage[]{draw(new Man[]{a, v}, new float[]{2.7f, 1.35f, mz}, new float[]{0, .98f, mz}, 370), draw(new Man[]{a, v}, new float[]{1.0f, 1.8f, 1.5f}, new float[]{.05f, 1.25f, -.7f}, 330)}); n.add(Math.round((t - t0) * 1000) + (hit ? " HIT" : "")); }
+                if (i % (i > 26 ? 9 : step) == 0 || hit) { float mz = -d / 2; c.add(new BufferedImage[]{draw(new Man[]{a, v}, new float[]{3.1f, 1.35f, mz - .1f}, new float[]{0, .98f, mz - .1f}, 370), draw(new Man[]{a, v}, new float[]{2.4f, 1.9f, .7f}, new float[]{0, 1.2f, mz}, 330)}); n.add(Math.round((t - t0) * 1000) + (hit ? " HIT" : "")); }
             }
             BufferedImage out = new BufferedImage(W * 7, H * 4, BufferedImage.TYPE_INT_RGB); var g = out.createGraphics(); g.setFont(g.getFont().deriveFont(18f));
             for (int i = 0; i < c.size(); i++) for (int r = 0; r < 2; r++) { g.drawImage(c.get(i)[r], i % 7 * W, (i / 7 * 2 + r) * H, null); g.setColor(java.awt.Color.BLACK); if (r == 0) g.drawString(n.get(i), i % 7 * W + 6, (i / 7 * 2) * H + 20); }

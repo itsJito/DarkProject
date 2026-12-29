@@ -1,0 +1,198 @@
+# Protection. It's a subscription and the cancel button's a man. Hoodie, you built the envelope, this is what come out his mouth.
+# racket = whose hustle it is, whoever's talkin'. {shop} is the shop's name, or just "place" when it's you they come to see.
+
+## racket.ask
+[racket=mafia]
+How's your mother? Good. {amount} a week, and we never have to worry about her. Or you.
+A lot of accidents lately. We do insurance. {amount} a week, no paperwork, no questions.
+We're friends of the neighborhood. Friendship's {amount} a week. It renews itself.
+Fire, theft, me. For {amount} a week you're covered for all three.
+The first month's free. It was last month. You didn't notice, that's how good we are.
+Your regular insurance doesn't come by to say hello. I do. {amount}, every week.
+[racket=mafia !shop=place]
+I've always loved {shop}. I'd like to keep loving it. {amount} a week.
+[racket=yakuza]
+We are consultant. Very sorry to disturb. Fee is {amount} each week.
+We study your business. Weak point is window. {amount}, and is not weak point.
+Here is business card. Here is invoice. {amount}. So sorry.
+We offer three plan. All three is {amount}.
+Free trial is finished. You did not know? So sorry. {amount} each week.
+Our company value: respect, harmony, {amount} each week.
+[racket=demonios]
+Street rent. {amount}. Every week.
+You got a door on our street? Door's {amount} a week, homes.
+It's {amount}. Don't make me do the speech, I hate the speech.
+You pay the city for the trash. You pay us, and there's no trash. {amount}.
+{amount} a week. No contract. You'll remember.
+Everybody on this block pays, ese. You want to be the interesting one?
+[racket=kinfolk]
+We got a neighborhood fund. {amount} a week. It's for the kids. There's gon' be kids.
+It's {amount} a week for the community. We the community. I got a T-shirt.
+We puttin' somethin' back in the block. First you gotta put it in. {amount}.
+It's like church. {amount} in the plate, and nobody asks where the plate go.
+We do a cookout every summer. {amount} a week, and you invited. You was invited anyway, but.
+I ain't gon' lie, I made a flyer. {amount} a week. Safe streets. That's me, I'm the streets.
+
+## racket.yes
+[racket=mafia]
+My mother's fine. Please stop asking about her. I'll pay.
+That's a very... caring offer. Fine.
+It's still less than my real insurance. And you actually show up.
+[racket=yakuza]
+You brought an invoice? Nobody's ever brought me an invoice. Okay.
+Fine. Can I write it off?
+You apologized four times. I feel like I'm robbing you. Fine.
+[racket=demonios]
+Okay. Okay. Every week. Got it.
+Fine. Do I get a sticker for the window?
+All right. You don't have to stand like that.
+[racket=kinfolk]
+Fine. Do I get a T-shirt?
+What does the fund do? You know what, never mind. Here.
+Okay. But I want to see at least one kid.
+
+## racket.no
+[racket=mafia]
+I've got insurance. It doesn't cover you, but I've got it.
+No. And leave my mother out of it.
+I already pay the city to do nothing. I can't afford two of you.
+[racket=yakuza]
+I didn't hire a consultant. Take your invoice.
+So sorry. No. See? I can do it too.
+My weak point isn't the window. It's rent. No.
+[racket=demonios]
+I pay rent. To a landlord. He's worse than you. No.
+No. Go on, do the speech.
+You want money? Get in line behind the bank.
+[racket=kinfolk]
+Show me one thing the fund ever bought.
+No. I went to the cookout. There was one chair.
+I'm from here too, you know. No.
+
+## racket.collect
+[racket=mafia]
+God bless. Same time next week. Say hello to your mother.
+See? Another week, and nothing happened. That's the product.
+Tenth week. You get a card. The card says you owe us next week.
+I'd give you a receipt, but then we'd both have a receipt.
+Beautiful. If anybody bothers you, tell them you're with us. If it's us, don't.
+To cancel, just come see us in person. Nobody ever has.
+[racket=yakuza]
+Received with thanks. Please rate our service. Five is good number.
+Thank you for payment. Sorry for inconvenience. Same inconvenience next week.
+Correct amount. We are very moved.
+Your window has excellent week. Congratulations.
+Thank you, valued customer. There is no other kind.
+We bow. You bow. Good. Business is finished.
+[racket=demonios]
+All there? It better be. I hate counting.
+Good. See? Quick. Like a drive-through.
+That's this week, homes. Next week's got the same name.
+Órale. You're my easiest stop, don't tell the others.
+We're good. Anybody messes with you, they're messing with my paycheck.
+Nice. I'd say keep the change, but no.
+[racket=kinfolk]
+The fund thanks you. I'm the fund. Thank you.
+That's goin' straight to the kids. Straight through me, and then to the kids.
+'Preciate you. We one donation closer to a basketball hoop.
+You a pillar of the community. Pillars get charged weekly.
+I'm gon' put your name on the plaque. We gon' get a plaque.
+Real talk, you helpin'. I sleep better. I got a new mattress.
+
+## racket.short
+[racket=mafia]
+I don't have it. It's been slow. Please don't ask about my mother.
+It's all in the register, and the register's empty.
+Could I skip a week? Is there a pause button?
+[racket=yakuza]
+I'm short. Can I get that on a new invoice?
+I don't have it this week. I'm very sorry. You taught me that.
+Is there a cheaper plan?
+[racket=demonios]
+I haven't got it. Look in the drawer. That's a button.
+Not this week. Nobody's buying anything.
+I'm short. You want it in bread?
+[racket=kinfolk]
+I haven't got it. Can the fund help me out? That's a joke. Kind of.
+It was a bad week. Ask the kids to wait.
+I'm short. I'd ask the community, but you're standing here.
+
+## racket.lean
+[racket=mafia]
+Such a nice window. It'd be a shame. It's going to be a shame.
+This is your reminder. We tried calling. We didn't, but we thought about it.
+Your coverage lapsed. Now watch how fast things happen.
+[racket=yakuza]
+So sorry, window. It is not personal.
+Final notice. Delivered by brick.
+We are disappointed. The brick is also disappointed.
+[racket=demonios]
+Late fee.
+Should've paid, homes. I had plans tonight.
+Knock knock, ese.
+[racket=kinfolk]
+I ain't even want to do this. I believe in this block.
+This hurts the community more than it hurts you.
+The fund's real sad about your window.
+
+## racket.you
+[racket=mafia]
+There you are. You look thin. {amount}, and then you go eat something.
+It's that day again. {amount}. I'd forget, but it's the only thing I remember.
+I was in the neighborhood. I'm always in the neighborhood. {amount}.
+[racket=mafia missed>0]
+You missed one. I told everybody you were sick. Are you sick? {amount}.
+[racket=yakuza]
+Good day. Your payment of {amount} is ready to be received.
+Very sorry to find you so easily. {amount}, please.
+Weekly reminder, in person. We do not do email. {amount}.
+[racket=yakuza missed>0]
+One payment is lost. Maybe in the mail. Maybe you look for it. {amount}.
+[racket=demonios]
+{amount}, homes. You know what day it is.
+Rent day. {amount}. You're walking on it.
+There you are. I walked four blocks for this. {amount}.
+[racket=demonios missed>0]
+You skipped me, ese. I don't get skipped. {amount}.
+[racket=kinfolk]
+Hey, neighbor! {amount} for the fund. You know I hate askin'. I don't, but still.
+It's fund day. {amount}. The kids askin' about you.
+You got that {amount}? We this close to a bench.
+[racket=kinfolk missed>0]
+You missed a week. The bench knows. {amount}.
+
+## racket.late
+[racket=mafia]
+Next time. Sure. I'll tell them you've got a kind face, while you've got it.
+Take your time. Take till tomorrow.
+I understand. I'm an understanding person. The other guy isn't.
+[racket=yakuza]
+Tomorrow. I write it down. In pen.
+We allow one delay. This was it. So sorry.
+I will inform the office. The office will be very quiet.
+[racket=demonios]
+Tomorrow. Not "tomorrow" tomorrow. Tomorrow.
+You're making me come back? In these shoes?
+One day, homes. I'm counting it from now.
+[racket=kinfolk]
+Aight. Tomorrow. I'm vouchin' for you, don't make me look stupid.
+I'll tell the kids. They gon' be crushed.
+One day. That's grace. We got that from church.
+
+## racket.lost
+[racket=mafia]
+That's a shame. I liked you. I'm already saying it like it's over.
+You're cancelling? Nobody told you how that works.
+Okay. Watch the stairs. Any stairs.
+[racket=yakuza]
+You decline. We respect. Please enjoy your window tonight.
+Cancellation has a fee. The fee is a surprise.
+So sorry. I mean this one.
+[racket=demonios]
+Cool. See you when you're not looking.
+You said no? Okay. I love overtime.
+Remember you said that, ese. I will.
+[racket=kinfolk]
+Wow. In front of the fund?
+Aight. You ain't with the community, the community ain't with you.
+I'm not mad. I'm disappointed. Then I'm gon' be mad.

@@ -1,0 +1,18 @@
+{
+ "_doc": "Something happened near me, this is what I do. near: how far off it still gets a rise (m; half that through a wall). cool: how long before the same person bothers again (s). say: odds of a line, David's, from talk/react.txt. moves: what they might do, [everybody, more if they'd run, more if they'd fight]. Highest wins, plus a bit of luck.",
+ "glass":     {"near": 26, "cool": 40,  "say": 0.45, "moves": {"LOOK": [0.5, 0, 0], "FLINCH": [0.2, 0.7, 0], "BACK": [0, 0.9, -0.5], "POINT": [0.35, -0.3, 0.2]}},
+ "alarm":     {"near": 40, "cool": 90,  "say": 0.35, "moves": {"LOOK": [0.6, 0, 0], "BACK": [0, 0.8, -0.5], "POINT": [0.4, -0.3, 0.1], "SHAKE": [0.3, 0, 0.2]}},
+ "far_shot":  {"near": 0,  "cool": 25,  "say": 0.3,  "moves": {"HALT": [0.6, 0, 0.1], "LOOK": [0.4, 0, 0.1], "SHAKE": [0.2, 0, 0.1], "HURRY": [0, 0.6, 0]}},
+ "door":      {"near": 18, "cool": 40,  "say": 0.4,  "moves": {"LOOK": [0.5, 0, 0], "FLINCH": [0.2, 0.8, 0], "BACK": [0, 0.9, -0.5]}},
+ "sprint":    {"near": 3.2, "cool": 25, "say": 0.35, "moves": {"LOOK": [0.45, 0, 0.1], "BACK": [0.35, 0.5, -0.4], "SHAKE": [0.25, 0, 0.3]}},
+ "jumping":   {"near": 7,  "cool": 60,  "say": 0.45, "moves": {"LOOK": [0.5, 0, 0], "SHAKE": [0.4, 0, 0.2], "POINT": [0.35, -0.2, 0]}},
+ "stare":     {"near": 5,  "cool": 45,  "say": 0.6,  "moves": {"LOOK": [0.4, 0, 0.4], "BACK": [0.1, 0.7, -0.3], "SHRUG": [0.45, 0, -0.1]}},
+ "mask":      {"near": 9,  "cool": 90,  "say": 0.45, "moves": {"LOOK": [0.4, 0, 0.3], "BACK": [0.1, 0.9, -0.4]}},
+ "undressed": {"near": 8,  "cool": 120, "say": 0.45, "moves": {"LOOK": [0.5, 0, 0], "SHAKE": [0.45, 0, 0.1], "POINT": [0.35, -0.2, 0], "HURRY": [0, 0.7, 0]}},
+ "carrying":  {"near": 7,  "cool": 90,  "say": 0.4,  "moves": {"LOOK": [0.6, 0, 0.1], "SHAKE": [0.3, 0, 0.1]}},
+ "shut":      {"near": 0,  "cool": 120, "say": 0.8,  "moves": {"SHAKE": [0.6, 0, 0], "SHRUG": [0.55, 0, -0.2]}},
+ "nod":       {"near": 4.5, "cool": 20, "say": 0,    "moves": {"NOD": [0.5, 0.1, 0.1], "WAVE": [0.5, -0.1, -0.2]}},
+ "where_they_died": {"near": 5, "cool": 300, "say": 0.35, "moves": {"SLOW": [0.6, 0, 0], "BACK": [0, 0.6, 0]}},
+ "glass_old": {"near": 5,  "cool": 300, "say": 0.35, "moves": {"SLOW": [0.6, 0, 0], "SHAKE": [0.45, 0, 0.1]}},
+ "rain":      {"near": 0,  "cool": 240, "say": 0.25, "moves": {"HURRY": [0.7, 0, 0], "SHRUG": [0.3, 0, 0], "SHAKE": [0.4, 0, 0.1]}}
+}

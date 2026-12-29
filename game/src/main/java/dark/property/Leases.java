@@ -37,7 +37,7 @@ public final class Leases {
         /** The title: 0 while the landlord holds it; its fixed price and lot class if it is for sale at all. */
         public long owner; public double acquiredAt; public long price; public String lot;
         public double due = -1, leasedAt;
-        public boolean warned;
+        public boolean warned, told;   // told: the day before. warned: it's late
         public final Set<Long> roommates = new LinkedHashSet<>();
         public Door door;
         public ItemDef key;
@@ -119,7 +119,7 @@ public final class Leases {
             return "Merchants only: ask the landlord";
         var out = city.money.purchase(city.me, landlord, u.rent, (u.residential ? "rent, " : "lease, ") + u.name, city.ledger.newEvent());
         if (!out.ok()) return out.message();
-        u.tenant = city.me; u.leasedAt = g.state.minutes; u.due = g.state.minutes + u.cycle; u.warned = false;
+        u.tenant = city.me; u.leasedAt = g.state.minutes; u.due = g.state.minutes + u.cycle; u.warned = u.told = false;
         if (u.key != null) g.give(g.player, u.key, 1);
         if (u.locker != null) u.locker.owner = city.me;
         rentPaid += u.rent;
@@ -134,7 +134,7 @@ public final class Leases {
         if (u.due - g.state.minutes > u.cycle) return "Paid until " + clock(u.due);
         var out = city.money.purchase(city.me, landlord, u.rent, "rent, " + u.name, city.ledger.newEvent());
         if (!out.ok()) return out.message();
-        u.due += u.cycle; u.warned = false; rentPaid += u.rent;
+        u.due += u.cycle; u.warned = u.told = false; rentPaid += u.rent;
         g.state.commit("RentPaid", city.me, 0, DevCity.CITY, 0, u.name + " to " + clock(u.due));
         return null;
     }
@@ -154,13 +154,22 @@ public final class Leases {
         if (u.door != null) u.door.owner = 0;
         if (u.key != null) removeKeys(u.key);
         if (u.locker != null) {
-            for (int i = 0; i < u.locker.contents.size(); i++) { ItemStack s = u.locker.contents.get(i); if (s == null) continue; u.locker.contents.set(i, null); if (!reclaim.contents.add(s)) g.objects.drop(s, reclaim.x, reclaim.y, reclaim.z); }
+            empty(u.locker); empty(city.storage.in(u.id));
             reclaim.owner = was; u.locker.owner = 0;
         }
         if (u.id.equals(safehouse)) { safehouse = null; city.notices.critical("Safehouse lost: " + u.name); }
         evictions++;
         g.state.commit("LeaseEnded", was, 0, DevCity.CITY, 0, u.name + ": " + why);
         if (was == city.me) city.notices.critical("Lease ended: " + u.name + ", " + why + ". The landlord has your things");
+    }
+    /** David: everythin' they had in there goes to the landlord's shelf, and the shelf gets longer 'fore anything hits the floor. */
+    private void empty(Container from) {
+        if (from == null) return;
+        for (int i = 0; i < from.contents.size(); i++) {
+            ItemStack s = from.contents.get(i); if (s == null) continue; from.contents.set(i, null);
+            if (!reclaim.contents.canAdd(s)) reclaim.contents.growRows(reclaim.contents.h + 6);
+            if (!reclaim.contents.add(s)) g.objects.drop(s, reclaim.x, reclaim.y, reclaim.z);
+        }
     }
     private void removeKeys(ItemDef key) {
         int n = g.player.count(key);
@@ -223,7 +232,7 @@ public final class Leases {
         if (u.door != null) u.door.owner = 0;
         if (u.key != null) removeKeys(u.key);
         if (u.locker != null) {
-            for (int i = 0; i < u.locker.contents.size(); i++) { ItemStack s = u.locker.contents.get(i); if (s == null) continue; u.locker.contents.set(i, null); if (!reclaim.contents.add(s)) g.objects.drop(s, reclaim.x, reclaim.y, reclaim.z); }
+            empty(u.locker); empty(city.storage.in(u.id));
             reclaim.owner = was; u.locker.owner = 0;
         }
         if (u.id.equals(safehouse)) { safehouse = null; city.notices.critical("Safehouse lost: " + u.name); }
@@ -262,12 +271,12 @@ public final class Leases {
         return null;
     }
     public void clearSafehouse() { if (safehouse != null) g.state.commit("SafehouseCleared", city.me, 0, DevCity.CITY, 0, safehouse); safehouse = null; }
-    /** The safehouse if it is still valid (leased, accessible, its spot clear); otherwise it is cleared and null returned. */
+    /** The safehouse if he can wake there right now. Lost the place: it's off the books. Somethin' parked on the spot: that's just tonight, hospital, and it's still his. */
     public Unit validSafehouse() {
         if (safehouse == null) return null;
         Unit u = units.get(safehouse);
-        if (u == null || u.tenant != city.me || u.spawn == null || !spawnClear(u)) { clearSafehouse(); return null; }
-        return u;
+        if (u == null || u.tenant != city.me || u.spawn == null) { clearSafehouse(); return null; }
+        return spawnClear(u) ? u : null;
     }
     boolean spawnClear(Unit u) {
         int x = (int) Math.floor(u.spawn[0]), y = (int) Math.floor(u.spawn[1]), z = (int) Math.floor(u.spawn[2]);
@@ -313,6 +322,9 @@ public final class Leases {
         double now = g.state.minutes;
         for (Unit u : units.values()) {
             if (u.tenant == 0 || u.due < 0) continue;
+            if (!u.told && now >= u.due - 1440 && now < u.due) {
+                u.told = true; if (u.tenant == city.me) city.phone.message("rentsoon:" + u.id + ":" + (long) u.due, city.phone.residentName("landlord", "Landlord"), "Rent for " + u.name + " is due tomorrow ($" + u.rent + ").");
+            }
             if (now >= u.due && !u.warned) {
                 u.warned = true;
                 g.state.commit("RentMissed", u.tenant, 0, DevCity.CITY, 0, u.name);
@@ -322,6 +334,8 @@ public final class Leases {
         }
     }
 
+    /** What he's lookin' at with this place: next due, or how much is late and when it's over. */
+    public String standing(Unit u) { return g.state.minutes < u.due ? "Rent paid until " + clock(u.due) + "." : "$" + u.rent + " rent overdue. Pay by " + clock(u.due + graceMinutes) + "."; }
     public static String clock(double minutes) {
         int day = (int) (minutes / 1440); double h = (minutes % 1440) / 60;
         return "day " + (day + 1) + " " + String.format("%02d:%02d", (int) h, (int) (h % 1 * 60));
@@ -333,7 +347,7 @@ public final class Leases {
         Map<String, Object> us = new LinkedHashMap<>();
         for (Unit u : units.values()) {
             Map<String, Object> d = new LinkedHashMap<>();
-            d.put("tenant", u.tenant); d.put("due", u.due); d.put("at", u.leasedAt); d.put("warned", u.warned);
+            d.put("tenant", u.tenant); d.put("due", u.due); d.put("at", u.leasedAt); d.put("warned", u.warned); d.put("told", u.told);
             d.put("owner", u.owner); d.put("acquired", u.acquiredAt);
             d.put("roommates", new ArrayList<>(u.roommates));
             List<Object> f = new ArrayList<>(); for (Furniture fu : u.furnished) f.add(List.of(fu.kind.name(), fu.name, fu.x0, fu.z0, fu.floor));
@@ -353,7 +367,7 @@ public final class Leases {
             Unit u = units.get(e.getKey());
             if (u == null) continue;
             Map<String, Object> d = (Map<String, Object>) e.getValue();
-            u.tenant = Data.lng(d, "tenant", 0); u.due = Data.num(d, "due", -1); u.leasedAt = Data.num(d, "at", 0); u.warned = Data.bool(d, "warned", false);
+            u.tenant = Data.lng(d, "tenant", 0); u.due = Data.num(d, "due", -1); u.leasedAt = Data.num(d, "at", 0); u.warned = Data.bool(d, "warned", false); u.told = Data.bool(d, "told", false);
             u.owner = Data.lng(d, "owner", 0); u.acquiredAt = Data.num(d, "acquired", 0);
             u.roommates.clear(); for (Object o : (List<Object>) d.getOrDefault("roommates", List.of())) u.roommates.add(((Number) o).longValue());
             for (long rm : u.roommates) if (g.actor(rm) instanceof rpg.ai.Npc n && u.spawn != null) { n.homeX = u.spawn[0]; n.homeZ = u.spawn[2] + 1.5f; n.homeY = u.spawn[1]; }

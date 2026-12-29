@@ -13,7 +13,7 @@ import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 
 /**
- * UltraEngine's decoders (0.8). One entry point - {@link #decode(Path)} - reads any sound file the engine accepts and
+ * UltraAudio's decoders (0.8). One entry point - {@link #decode(Path)} - reads any sound file the engine accepts and
  * returns it as mono samples at the mixer rate. The format is taken from what the file contains, not from what it is
  * called: a WAVE saved as .mp3, or an MP3 with a .wav extension, still plays.
  *
@@ -31,7 +31,7 @@ public final class Codecs {
 
     /** A decoded file: mono samples at the mixer rate, and what it was before. */
     public record Decoded(float[] mono, String format, int sourceRate, int channels) {
-        public float seconds() { return mono.length / (float) UltraEngine.RATE; }
+        public float seconds() { return mono.length / (float) UltraAudio.RATE; }
     }
 
     public static final class Failure extends Exception {
@@ -93,7 +93,7 @@ public final class Codecs {
             case "mp3" -> mp3(raw, maxSeconds);
             default -> throw new Failure("not a WAV, Ogg Vorbis or MP3 file");
         };
-        if (maxSeconds > 0 && d.mono().length > maxSeconds * UltraEngine.RATE) d = new Decoded(java.util.Arrays.copyOf(d.mono(), (int) (maxSeconds * UltraEngine.RATE)), d.format(), d.sourceRate(), d.channels());
+        if (maxSeconds > 0 && d.mono().length > maxSeconds * UltraAudio.RATE) d = new Decoded(java.util.Arrays.copyOf(d.mono(), (int) (maxSeconds * UltraAudio.RATE)), d.format(), d.sourceRate(), d.channels());
         if (d.mono().length < 8) throw new Failure("holds no sound");
         return d;
     }
@@ -191,24 +191,32 @@ public final class Codecs {
     }
 
     /**
-     * Resampling to the mixer rate. Going down (48 kHz material) the signal is first low-passed below the new Nyquist
-     * so nothing folds back; going up it is interpolated. Linear between neighbours either way - the material is
-     * effects and beds, and it is done once, at load.
+     * Resampling to the mixer rate, once, at load: a 32-point windowed sinc. Going down, everything over the new top is
+     * cut first. Hoodie: the old one took the top off every 48k file we own before the engine ever got to see it.
      */
     public static float[] resample(float[] in, int rate) {
-        if (rate == UltraEngine.RATE || rate <= 0 || in.length < 2) return in;
-        if (rate > UltraEngine.RATE) {
-            // one-pole forward and back: zero phase, about -3 dB at 0.45 of the new rate
-            float k = (float) (1 - Math.exp(-2 * Math.PI * 0.45 * UltraEngine.RATE / rate)), s = in[0];
-            float[] f = in.clone();
-            for (int i = 0; i < f.length; i++) { s += (f[i] - s) * k; f[i] = s; }
-            for (int i = f.length - 1; i >= 0; i--) { s += (f[i] - s) * k; f[i] = s; }
-            in = f;
+        if (rate == UltraAudio.RATE || rate <= 0 || in.length < 2) return in;
+        int same = java.math.BigInteger.valueOf(rate).gcd(java.math.BigInteger.valueOf(UltraAudio.RATE)).intValue(), up = UltraAudio.RATE / same, down = rate / same;
+        double step = rate / (double) UltraAudio.RATE, cut = step > 1 ? .94 / step : 1;
+        int n = Math.max(2, (int) ((in.length - 1) / step)), half = (int) Math.ceil(16 / cut), taps = half * 2;
+        // 48k to 44.1k only ever lands on 147 places between two samples, so the weights are worked out once each. An odd rate gets the nearest of 512
+        int places = Math.min(up, 512);
+        float[][] w = new float[places][taps];
+        for (int k = 0; k < places; k++) {
+            double all = 0;
+            for (int j = 0; j < taps; j++) {
+                double t = k / (double) places + half - 1 - j, a = Math.PI * t * cut, u = Math.min(1, Math.abs(t) / half), v = (Math.abs(a) < 1e-9 ? 1 : Math.sin(a) / a) * (.5 + .5 * Math.cos(Math.PI * u));
+                w[k][j] = (float) v; all += v;
+            }
+            for (int j = 0; j < taps; j++) w[k][j] /= (float) all;
         }
-        double step = rate / (double) UltraEngine.RATE;
-        int n = (int) ((in.length - 1) / step);
-        float[] o = new float[Math.max(2, n)];
-        for (int i = 0; i < n; i++) { double x = i * step; int i0 = (int) x; float fr = (float) (x - i0); o[i] = in[i0] + (in[i0 + 1] - in[i0]) * fr; }
+        float[] o = new float[n];
+        for (int i = 0; i < n; i++) {
+            long at = (long) i * down; int first = (int) (at / up) - half + 1; float[] k = w[(int) (at % up * places / up)];
+            float sum = 0;
+            for (int j = Math.max(0, -first), end = Math.min(taps, in.length - first); j < end; j++) sum += k[j] * in[first + j];
+            o[i] = sum;
+        }
         return o;
     }
 }

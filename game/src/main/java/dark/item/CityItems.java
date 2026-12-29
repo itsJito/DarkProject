@@ -22,6 +22,15 @@ public final class CityItems {
 
     /** A plate of food, how much of an empty stomach it fills, and minutes from full to starving: three plates a day and a bit over. */
     public static final float PLATE = .25f, STARVE = 1920;
+    /** Awake till dropping, and flat out till rested (game minutes). Hoodie: on screen they got knackered three times faster than off it. */
+    public static final float TIRES = 1200, SLEEPS = 240;
+    /** What a plate does for you once it's all gone: health, stamina and Focus out of 100, and what it helps along for two minutes (h, s, f, n for quiet feet). */
+    public record Meal(int hp, int stamina, int focus, String helps) {}
+    private static final Meal PLAIN = new Meal(0, 0, 0, "");
+    public static final java.util.Map<String, Meal> MEALS = java.util.Map.of("apple", new Meal(5, 0, 0, ""), "coffee", new Meal(0, 15, 10, "sf"), "empanada", new Meal(15, 0, 0, ""), "sandwich", new Meal(20, 0, 0, ""),
+            "big_bowl", new Meal(30, 0, 0, ""), "vegan_bowl", new Meal(30, 20, 15, "hsf"), "taco_meal", new Meal(35, 25, 0, "hsn"), "burger_meal", new Meal(40, 30, 20, "hsf"));
+    /** Not on the diner's board: whatever the old item says, a tenth a point. */
+    public static Meal meal(ItemDef d) { Meal m = MEALS.get(d.id); return m != null ? m : d.heal > 0 ? new Meal(d.heal * 10, 0, 0, "") : PLAIN; }
     /** Real food, not a snack: a sandwich or better. */
     public static boolean filling(String sku) { return NUTRITION.getOrDefault(sku, 0f) >= .15f; }
 
@@ -34,7 +43,7 @@ public final class CityItems {
     }
     private static ItemDef food(String id, String name, int value, int heal, float hunger, int color, String examine) {
         ItemDef d = def(id, name, value, color, examine);
-        d.heal = heal;
+        d.heal = heal; d.stackable = true; d.maxStack = 5;   // five to a cell, like the design says
         NUTRITION.put(id, hunger);
         return d;
     }
@@ -53,6 +62,18 @@ public final class CityItems {
     public static final ItemDef SANDWICH = food("sandwich", "Sandwich", 5, 2, 0.15f, 0xE0B070, "A wrapped deli sandwich.");
     public static final ItemDef SODA = food("soda", "Soda", 3, 0, 0.08f, 0xC03030, "A cold can of soda.");
     public static final ItemDef COFFEE = food("coffee", "Coffee", 5, 0, 0.05f, 0x5A3A22, "Hot coffee in a paper cup. Eases tiredness a little.");
+    /** Simon: the bar's five, what's in them (units), and the glass that's left. */
+    public static final java.util.Map<String, Float> COCKTAILS = new java.util.LinkedHashMap<>();
+    public static final ItemDef MAI_TAI = cocktail("mai_tai", "Mai Tai", 14, 1.6f, 0xD06A1E, "Two rums, lime and almond. Short glass, long evening.");
+    public static final ItemDef BLUE_PARADISO = cocktail("blue_paradiso", "Blue Paradiso", 13, 1.2f, 0x1787EA, "Rum, pineapple and something blue. Comes with its own umbrella.");
+    public static final ItemDef LAVA_FLOW = cocktail("lava_flow", "Lava Flow", 12, 1.0f, 0xF0563F, "Coconut, pineapple and rum, with strawberry running up it.");
+    public static final ItemDef MOJITO = cocktail("mojito", "Mojito", 11, 1.0f, 0xB2DD8C, "Rum, lime, soda and half a mint bush.");
+    public static final ItemDef DAIQUIRI = cocktail("daiquiri", "Daiquiri", 10, 1.2f, 0xE4EFA0, "Rum, lime and sugar, up. No umbrella, don't ask.");
+    public static final ItemDef SHAKER = def("bar_shaker", "Cocktail shaker", 0, 0xC6CBD2, "Behind the bar, where it lives."), BAR_CLOTH = def("bar_cloth", "Bar cloth", 0, 0xE8E4D8, "It was white once.");
+    private static ItemDef cocktail(String id, String name, int value, float units, int color, String examine) {
+        ItemDef d = food(id, name, value, 0, .04f, color, examine); d.stackable = false; d.maxStack = 1; COCKTAILS.put(id, units); def(id + "_empty", "Empty glass", 0, 0xCFE2E8, "Somebody enjoyed that."); return d;
+    }
+    public static boolean cocktail(ItemDef d) { return d != null && COCKTAILS.containsKey(d.id); }
     public static final ItemDef CHIPS = food("chips", "Bag of chips", 3, 0, 0.12f, 0xE8C040, "Salted potato chips.");
     public static final ItemDef DONUT = food("donut", "Strawberry donut", 2, 1, 0.1f, 0xF5769F, "A golden ring with strawberry icing and rainbow sprinkles.");
     public static final ItemDef BURGER = food("burger", "Burger", 12, 3, 0.25f, 0xB06A30, "A diner burger with fries.");
@@ -75,11 +96,11 @@ public final class CityItems {
     private static ItemDef crated(ItemDef d) { d.gw = 2; d.gh = 2; d.weight = 4; d.stackable = false; return d; }
     public static final ItemDef STASH_BAG = stash();
     // melee weapons: carried in the grid, wielded in the hand
-    public static final ItemDef KNIFE = melee("knife", "Knife", 60, ItemDef.Family.DAGGER, rpg.item.Tier.STEEL, 9, 8, 0.8f, 0.85f, ItemDef.DamageType.PIERCE, 1, 2, "A folding utility knife. Quick and quiet.");
+    public static final ItemDef KNIFE = melee("knife", "Knife", 60, ItemDef.Family.DAGGER, rpg.item.Tier.STEEL, 9, 8, 0.8f, 0.85f, ItemDef.DamageType.PIERCE, 1, 3, "A folding utility knife. Quick and quiet.");
     public static final ItemDef BAT = melee("bat", "Baseball Bat", 45, ItemDef.Family.MACE, null, 11, 26, 1.25f, 1.1f, ItemDef.DamageType.BLUNT, 1, 3, "An aluminium baseball bat.");
     public static final ItemDef POOL_CUE = melee("pool_cue", "Pool Cue", 30, ItemDef.Family.MACE, null, 8, 18, 1.4f, 1.0f, ItemDef.DamageType.BLUNT, 1, 4, "A wooden pool cue.");
     public static final ItemDef AXE = melee("axe", "Axe", 70, ItemDef.Family.AXE, rpg.item.Tier.STEEL, 12, 24, 1.1f, 1.15f, ItemDef.DamageType.SLASH, 1, 3, "A steel-headed axe.");
-    public static final ItemDef NIGHTSTICK = melee("nightstick", "Baton", 40, ItemDef.Family.MACE, rpg.item.Tier.IRON, 8, 20, 1.0f, 1.0f, ItemDef.DamageType.BLUNT, 1, 2, "A police baton.");
+    public static final ItemDef NIGHTSTICK = melee("nightstick", "Baton", 40, ItemDef.Family.MACE, rpg.item.Tier.IRON, 8, 20, 1.0f, 1.0f, ItemDef.DamageType.BLUNT, 1, 3, "A police baton.");
     /*
      * each has its own way of being used (rpg.combat.MeleeStyle):
      * the knife slashes twice and stabs, fast and close, and barely moves a body; the baton is quick forehand and
@@ -95,7 +116,7 @@ public final class CityItems {
         style(POOL_CUE, new float[]{0.12f, 0.09f, 0.2f}, new float[]{0.34f, 0.15f, 0.4f}, new rpg.actor.Actor.Combat.Move[]{T, T, R}, "swing", 1.3f, "wood.light", 1.2f, 1.0f, 0.8f, 0.18f);
         style(AXE, new float[]{0.28f, 0.14f, 0.38f}, new float[]{0.55f, 0.2f, 0.6f}, new rpg.actor.Actor.Combat.Move[]{R, L}, "swing.heavy", 0.72f, "wood", 0.75f, 1.3f, 1.2f, 0);
         BAT.twoHand = true; POOL_CUE.twoHand = true; AXE.twoHand = true;   // swung with both hands
-        rpg.render.ItemModels.custom = d -> { var own = rpg.render.StreetWeapons.of(d.id); return own != null ? own : rpg.render.CityGoods.of(d.id); };   // drawn as the modern things they are
+        rpg.render.ItemModels.custom = d -> { var own = rpg.render.StreetWeapons.of(d.id); if (own == null) own = rpg.render.CityGoods.of(d.id); return own != null ? own : rpg.render.Folded.of(d); };   // drawn as the modern things they are
     }
     private static void style(ItemDef d, float[] light, float[] heavy, rpg.actor.Actor.Combat.Move[] pattern, String swing, float swingPitch, String layer, float layerPitch, float impact, float shove, float snap) {
         d.speed = 1f;   // the style's timings are the weapon's own
@@ -105,15 +126,15 @@ public final class CityItems {
     public static final ItemDef GRENADE = explosive("grenade", "Grenade", 12000, 0x4A5A30, "A fragmentation grenade. Thrown, it goes off three seconds later wherever it lies.");
     public static final ItemDef STICKY_BOMB = explosive("sticky_bomb", "Sticky Bomb", 16000, 0x5A3A2A, "An adhesive explosive. Thrown, it sticks to the first thing it touches and goes off on its fuse.");
     public static final ItemDef PAINT_KIT = def("paint_kit", "Gun paint kit", 40, 0x5A6A3A, "The Gunstore's refinishing supplies: one is used for each gun repainted.");
-    public static final ItemDef PISTOL_AMMO = ammo("pistol_ammo", "Pistol rounds", 20, "A box of pistol rounds.");
-    public static final ItemDef MAGNUM_AMMO = ammo("magnum_ammo", "Revolver rounds", 30, "A box of revolver cartridges.");
-    public static final ItemDef SHOTGUN_SHELLS = ammo("shotgun_shells", "Shotgun shells", 25, "A box of shotgun shells.");
-    public static final ItemDef RIFLE_AMMO = ammo("rifle_ammo", "Assault rifle rounds", 35, "A box of assault rifle rounds.");
-    public static final ItemDef SMG_AMMO = ammo("smg_ammo", "SMG rounds", 25, "A box of SMG rounds.");
-    public static final ItemDef SMALL_RIFLE_AMMO = ammo("small_rifle_ammo", "Small rifle rounds", 30, "A box of small rifle rounds.");
-    public static final ItemDef TACTICAL_RIFLE_AMMO = ammo("tactical_rifle_ammo", "Tactical rifle rounds", 40, "A box of tactical rifle rounds.");
-    public static final ItemDef SNIPER_RIFLE_AMMO = ammo("sniper_rifle_ammo", "Sniper rifle rounds", 50, "A box of sniper rifle rounds.");
-    public static final ItemDef MACHINE_GUN_AMMO = ammo("machine_gun_ammo", "Machine gun rounds", 45, "A box of machine gun rounds.");
+    public static final ItemDef PISTOL_AMMO = ammo("pistol_ammo", "Pistol rounds", 20, 30, "Loose pistol rounds.");
+    public static final ItemDef MAGNUM_AMMO = ammo("magnum_ammo", "Revolver rounds", 30, 18, "Loose revolver cartridges.");
+    public static final ItemDef SHOTGUN_SHELLS = ammo("shotgun_shells", "Shotgun shells", 25, 12, "Loose shotgun shells.");
+    public static final ItemDef RIFLE_AMMO = ammo("rifle_ammo", "Assault rifle rounds", 35, 30, "Loose assault rifle rounds.");
+    public static final ItemDef SMG_AMMO = ammo("smg_ammo", "SMG rounds", 25, 30, "Loose SMG rounds.");
+    public static final ItemDef SMALL_RIFLE_AMMO = ammo("small_rifle_ammo", "Small rifle rounds", 30, 30, "Loose small rifle rounds.");
+    public static final ItemDef TACTICAL_RIFLE_AMMO = ammo("tactical_rifle_ammo", "Tactical rifle rounds", 40, 20, "Loose tactical rifle rounds.");
+    public static final ItemDef SNIPER_RIFLE_AMMO = ammo("sniper_rifle_ammo", "Sniper rifle rounds", 50, 10, "Loose sniper rifle rounds.");
+    public static final ItemDef MACHINE_GUN_AMMO = ammo("machine_gun_ammo", "Machine gun rounds", 45, 60, "Loose machine gun rounds.");
     /** What the gun counter stocks, one box per class of gun. */
     public static final java.util.List<String> AMMO = java.util.List.of("pistol_ammo", "magnum_ammo", "smg_ammo", "shotgun_shells", "rifle_ammo", "small_rifle_ammo", "tactical_rifle_ammo", "sniper_rifle_ammo", "machine_gun_ammo");
     static { Guns.init(); for (Guns.Model m : Guns.MODELS.values()) register(m); }
@@ -137,7 +158,7 @@ public final class CityItems {
         ItemDef d = def(id, name, value, color, examine);
         d.slot = ItemDef.Slot.MAIN; d.family = ItemDef.Family.CROSSBOW; d.twoHand = false;   // held as the crossbow is (both hands, the crossbow pose); twoHand would be a sword grip
         d.reach = 1.0f; d.damage = 0.3f; d.impact = 4; d.damageType = ItemDef.DamageType.BLUNT;
-        d.gw = kind == Gun.LONG_GUN ? 4 : 2; d.gh = 1; d.weight = kind == Gun.LONG_GUN ? 3.6f : 0.9f;
+        d.gw = kind == Gun.LONG_GUN ? 5 : 2; d.gh = 2; d.weight = kind == Gun.LONG_GUN ? 3.6f : 0.9f;
         return d;
     }
     private static ItemDef melee(String id, String name, int value, ItemDef.Family f, rpg.item.Tier t, float dmg, float impact, float reach, float speed, ItemDef.DamageType type, int gw, int gh, String examine) {
@@ -148,7 +169,7 @@ public final class CityItems {
     }
     private static ItemDef explosive(String id, String name, int value, int color, String examine) {
         ItemDef d = def(id, name, value, color, examine);
-        d.slot = ItemDef.Slot.MAIN; d.family = ItemDef.Family.THROWN; d.thrown = id.equals("sticky_bomb") ? "sticky" : "grenade"; d.stackable = true; d.damage = 0; d.reqLevel = 0; d.weight = 0.4f;
+        d.slot = ItemDef.Slot.MAIN; d.family = ItemDef.Family.THROWN; d.thrown = id.equals("sticky_bomb") ? "sticky" : "grenade"; d.stackable = true; d.maxStack = 2; d.gw = 1; d.gh = 2; d.damage = 0; d.reqLevel = 0; d.weight = 0.4f;
         return d;
     }
     /** The HUD icon for a held melee weapon or explosive (null when none). */
@@ -156,17 +177,18 @@ public final class CityItems {
         if (d == null) return null;
         return switch (d.id) { case "knife" -> "weapon_knife"; case "bat" -> "weapon_bat"; case "pool_cue" -> "weapon_poolcue"; case "axe" -> "weapon_battleaxe"; case "nightstick" -> "weapon_nightstick"; case "grenade", "sticky_bomb" -> "weapon_grenade"; default -> null; };
     }
-    private static ItemDef ammo(String id, String name, int value, String examine) {
-        ItemDef d = def(id, name, value, 0x9A7A3A, examine);
+    /** One of these is one round, Chris. Price is for the box, and the box is how many come in it. */
+    private static ItemDef ammo(String id, String name, int price, int box, String examine) {
+        ItemDef d = def(id, name, Math.max(1, Math.round((float) price / box)), 0x9A7A3A, examine); d.box = box;
         d.stackable = true;
-        return d;
+        d.maxStack = 60; return d;
     }
     private static ItemDef stash() {
-        ItemDef d = def("stash_bag", "Stash bag", 60, 0x30343A, "A plain duffel for carrying things out of sight. Lost if you die carrying it; it cannot hide firearms.");
-        d.family = ItemDef.Family.BAG; d.bagW = 6; d.bagH = 4; d.gw = 2; d.gh = 2;
+        ItemDef d = def("stash_bag", "Duffel bag", 60, 0x30343A, "Holds more than it looks. No guns. You die with it, it's gone.");
+        d.family = ItemDef.Family.BAG; d.slot = ItemDef.Slot.DUFFEL; d.bagW = 6; d.bagH = 5; d.gw = 4; d.gh = 3;
         return d;
     }
-    public static boolean drink(ItemDef d) { return d == SODA || d == COFFEE; }
+    public static boolean drink(ItemDef d) { return d == SODA || d == COFFEE || cocktail(d); }
     /**
      * The interface cue for picking a stack up (rpg.audio.Sfx.pickup): anything the police would seize (stolen goods, hot
      * goods, street commodities) is illegal; a weapon or its ammunition is a weapon; cash is money; food and drink are food.

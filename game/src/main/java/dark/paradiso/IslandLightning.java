@@ -21,7 +21,7 @@ final class IslandLightning {
     static Strike strike(ClimateField field,IslandClimate climate) {
         double t=climate.seconds()/15;
         long event=(long)(t/22), seed=climate.seed();
-        double age=t-at(seed,event);
+        double onset=at(seed,event), age=t-onset;
         if (age<0 || age>.72) return null;
         float pulse=(float)(.74*Math.exp(-10*age)+.33*Math.exp(-16*Math.abs(age-.19)));
         var terrain=field.map.terrain;
@@ -30,7 +30,10 @@ final class IslandLightning {
             float z=terrain.z0+(float)variate(seed^0x27de74d8L,i,event)*terrain.depth;
             var site=field.at(x,z);
             float storm=0;
-            for (int j=0;j<site.weights.length;j++) storm+=site.weights[j]*climate.tracks[j].storm;
+            // A fading county can cross the cutoff before the return stroke.
+            // Evaluate at onset so a replay or mid-flash reload keeps the same channel.
+            for (int j=0;j<site.weights.length;j++)
+                if (site.weights[j]>0) storm+=site.weights[j]*stormAt(climate.tracks[j],onset*15);
             if (storm<.35f) continue;
             float ground=field.map.ground.height(x,z), water=field.map.water(x,z);
             if (Float.isFinite(water)) ground=Math.max(ground,water);

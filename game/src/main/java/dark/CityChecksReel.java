@@ -12,13 +12,38 @@ final class CityChecksReel {
     private CityChecksReel() {}
     private static final Map<Long, float[]> was = new HashMap<>(); private static long beat;
 
+    /**
+     * Pictures a second. Hoodie: a punch lasts a fifth of a second, so anything fast or anything with hands on it gets 30.
+     * The rest stays at 20, or a long film runs out of room. Don't like it? CITY_FPS=20 or CITY_FPS=30 for the lot, or
+     * t.reel.roll("name", 20) for the one take. Simon, your street films are still 20, you can stop typing.
+     */
+    static int rate(String take, String section) {
+        String all = System.getenv("CITY_FPS"); if (all != null && all.matches("20|30")) return Integer.parseInt(all);
+        for (var f : new Throwable().getStackTrace()) if (f.getClassName().matches("dark\\.CityChecks(Gore|Melee|Smart|Raid)")) return Recorder.FAST;
+        return FAST.matcher(take + " " + section).find() ? Recorder.FAST : Recorder.SLOW;
+    }
+    private static final java.util.regex.Pattern FAST = java.util.regex.Pattern.compile("(?i)fight|punch|kick|brawl|mugg|shoot|shot|gun|pistol|rifle|raid|stab|knife|wound|gore|blood|ragdoll|close.?up|\\b(door|shelf|shelves|till|register|atm|fridge|safe|counter|seat|chair|bed)\\b");
+
+    /** Chris had an 8.7 for a film with nobody in it, David a 7.0 for six people stood inside each other. So: how many are in the picture, and how many of those you can really see. */
+    private static Recorder.Fact seen(rpg.Rpg g) {
+        var k = g.controller; float[] r = g.reviewCam; float ex = r == null ? k.cx : r[0], ey = r == null ? k.cy : r[1], ez = r == null ? k.cz : r[2], fx = r == null ? k.fx : r[3] - ex, fy = r == null ? k.fy : r[4] - ey, fz = r == null ? k.fz : r[5] - ez, l = (float) Math.sqrt(fx * fx + fy * fy + fz * fz); fx /= l; fy /= l; fz /= l;
+        double tan = Math.tan(Math.toRadians(t.gfx.fovDeg / 2)); var in = new ArrayList<float[]>(); var all = new ArrayList<rpg.actor.Actor>(g.npcs); all.add(g.player);
+        for (var a : all) {
+            if (a instanceof Npc n && !n.loaded) continue; float x = a.x - ex, y = (a.eyeY() + a.y) / 2 - ey, z = a.z - ez, d = x * fx + y * fy + z * fz; if (d < .3f || d > 22) continue; double side = Math.abs(x * -fz + z * fx) / Math.max(.05, Math.hypot(fx, fz)), up = Math.sqrt(Math.max(0, x * x + y * y + z * z - d * d - side * side));
+            if (side < d * tan * 16 / 9 && up < d * tan + .8) in.add(new float[]{a.x, a.eyeY(), a.z, (float) Math.hypot(x, z)});
+        }
+        int got = 0; for (float[] a : in) { if (!g.vox.sight(ex, ey, ez, a[0], a[1], a[2])) continue; boolean hid = false; for (float[] o : in) if (o != a && o[3] < a[3] && Math.abs(Math.atan2(Math.sin(Math.atan2(a[2] - ez, a[0] - ex) - Math.atan2(o[2] - ez, o[0] - ex)), Math.cos(Math.atan2(a[2] - ez, a[0] - ex) - Math.atan2(o[2] - ez, o[0] - ex)))) < .2 / Math.max(.3, o[3])) hid = true; if (!hid) got++; }
+        return new Recorder.Fact("@seen", g.city != null && g.city.story.stage.card() ? "card" : g.city != null && g.city.story.playing() ? "scene" : "", 0, -1, got, in.size());
+    }
     /** The six nearest the lens: what they think they're at, the speed they claim and the ground they really covered. */
     static List<Recorder.Fact> facts(rpg.Rpg g) {
         float[] c = g.reviewCam; float x = c == null ? g.player.x : c[3], z = c == null ? g.player.z : c[5]; beat++;
         var near = new ArrayList<Npc>(); for (Npc n : g.npcs) if (n.loaded && n.alive && Math.abs(n.x - x) < 25 && Math.abs(n.z - z) < 25) near.add(n);
-        near.sort(Comparator.comparingDouble(n -> Math.hypot(n.x - x, n.z - z))); var out = new ArrayList<Recorder.Fact>(6);
+        near.sort(Comparator.comparingDouble(n -> Math.hypot(n.x - x, n.z - z))); var out = new ArrayList<Recorder.Fact>(8); out.add(seen(g));
+        // Hoodie: 4.5 for the back of a head that didn't move for twenty seconds. Now the film knows what the leads' hands, heads and feet were up to
+        if (leads != null) { float most = -1; for (var list : List.of(leads, others)) for (var a : list) if (a.alive && a.ragdoll == 0 && g.time - a.actingAt < .5) most = Math.max(most, a.acting + (float) Math.hypot(a.vx, a.vz)); if (most >= 0) out.add(new Recorder.Fact("@acting", "", most, -1, 0, 0)); }
         for (Npc n : near.subList(0, Math.min(6, near.size()))) {
-            float[] p = was.put(n.id, new float[]{n.x, n.z, beat}); float went = p == null || beat - p[2] != 1 || n.ragdoll != 0 || n.reacting ? -1 : (float) Math.hypot(n.x - p[0], n.z - p[1]) * 60 / Recorder.STEP;
+            float[] p = was.put(n.id, new float[]{n.x, n.z, beat}); float went = p == null || beat - p[2] != 1 || n.ragdoll != 0 || n.reacting || g.time - n.cs.hitAt < .5 /* David: he got knocked back, he ain't slidin' */ ? -1 : (float) Math.hypot(n.x - p[0], n.z - p[1]) * 60 / t.reel.step();
             out.add(new Recorder.Fact(n.name == null ? "?" : n.name, n.duty != null ? ("duty: " + n.duty.kind).toLowerCase(Locale.ROOT) : n.goal != rpg.ai.Brain.Goal.CITY ? ("goal: " + n.goal).toLowerCase(Locale.ROOT) : n.routine == null || n.routine.doing == null ? "" : n.routine.doing, (float) Math.hypot(n.vx, n.vz), went, n.x, n.z));
         }
         return out;
@@ -30,6 +55,8 @@ final class CityChecksReel {
      * film("knock", Size.FULL, Angle.SIDE, List.of(knocker), team). False if there's nowhere to see them from.
      */
     static boolean film(String name, AstrattoCam.Size size, AstrattoCam.Angle angle, List<? extends rpg.actor.Actor> lead, List<? extends rpg.actor.Actor> rest) {
+        // Chris: it gave a 9.5 to a film with nobody in it. Hoodie: fair, that one hurt
+        if (g.notarget() && lead.contains(g.player)) { System.out.println("    (cam) not filming " + name + ": ai_ignore_player is on, so nobody can see the player, me included"); return false; }
         t.cut(); tripod = false; if (cam == null) cam = new AstrattoCam(new AstrattoCam.Sight() {
             public boolean clear(float a, float b, float c, float x, float y, float z) { return g.vox.sight(a, b, c, x, y, z) && g.vox.clear(a, b, c, x, y, z); }   // sight looks straight through hedges and furniture, a lens can't
             public boolean solid(float x, float y, float z) { return g.vox.solid((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)); }
@@ -37,7 +64,7 @@ final class CityChecksReel {
         leads = lead; others = rest; brief = AstrattoCam.Brief.of(size, angle); float[] sun = t.gfx.toSun; var m = lead.getFirst(); float up = m.y + 2.2f;
         // no point chasing sunlight at night or under a roof
         if (sun[1] > .1f && g.vox.sight(m.x, up, m.z, m.x, up + 12, m.z)) { float l = (float) Math.sqrt(sun[0] * sun[0] + sun[1] * sun[1] + sun[2] * sun[2]); brief = brief.lit(sun[0] / l, sun[1] / l, sun[2] / l); }
-        var s = cam.find(cast(), brief, null); if (s == null) s = settle(lead, rest); if (s == null) { leads = null; System.out.println("    (cam) nowhere to see " + name + " from"); return false; }
+        var s = cam.find(cast(), brief, null); if (s == null || s.score() < AstrattoCam.PASS) s = settle(lead, rest); if (s == null) { leads = null; System.out.println("    (cam) nowhere to see " + name + " from"); return false; }
         cam.cutTo(s); fov = t.gfx.fovDeg; t.gfx.fovDeg = brief.fov(); stand(s); t.frames(20); s = cam.find(cast(), brief, null); if (s != null) cam.cutTo(s);
         System.out.printf(Locale.ROOT, "    (cam) %s: %.2f %s%n", name, cam.current().score(), cam.current().why()); was.clear(); t.reel.roll(name); return true;
     }
@@ -48,7 +75,7 @@ final class CityChecksReel {
         all.sort(Comparator.comparingLong(a -> -company.get(a)));
         for (var size : new AstrattoCam.Size[]{brief.size(), AstrattoCam.Size.FULL}) for (var a : all) {
             leads = List.of(a); others = all.stream().filter(o -> o != a).toList(); brief = new AstrattoCam.Brief(size, brief.angle(), brief.fov(), brief.aspect(), brief.light(), brief.high());
-            var s = cam.find(cast(), brief, null); if (s != null && s.score() > .35f) { System.out.printf("    (cam) settled for %s, %d others about, %s%n", a.name, company.get(a), size); return s; }
+            var s = cam.find(cast(), brief, null); if (s != null && s.score() >= AstrattoCam.PASS) { System.out.printf("    (cam) settled for %s, %d others about, %s%n", a.name, company.get(a), size); return s; }
         }
         return null;
     }
@@ -103,7 +130,7 @@ final class CityChecksReel {
     }
     /** Todd wanted this: hold(true) before the moment, hold(false) after it. No cutting away in between. Ends with the take. */
     static void hold(boolean on) { if (cam != null) cam.hold = on; }
-    static AstrattoCam.Shot shot() { return leads == null ? null : cam.current(); }
+    static AstrattoCam.Shot shot() { return g != null && g.city != null && g.city.story.playing() ? g.city.story.stage.shot() : leads == null ? null : cam.current(); }
     static void packUp() { if (leads == null) return; leads = null; cam.hold = false; g.reviewCam = null; t.gfx.fovDeg = fov; }
     /** Somebody walking, two people near each other, one shot each. CITY_ONLY=reelCam */
     static void reelCam() {

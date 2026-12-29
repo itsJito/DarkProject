@@ -127,6 +127,57 @@ final class CityChecks015 {
         return in;
     }
 
+    /** The GDD's own numbers: two stars end at the county line, three don't, and one crime warms a district once. */
+    static void countyLine() {
+        t.section("The county line"); CityChecks.daytime(); g.ui.console.core.set("ai_ignore_player", "1"); var e = c.enforcement; float[] home = {g.player.x, g.player.z};
+        float line = dark.world.DevCity.BORDER, z = dark.world.DevCity.road(3);
+        try {
+            for (int stars : new int[]{2, 3, 5}) {
+                e.pardon(c.me, "check"); e.perimeters.clear(); g.teleport(g.player, line - 30, dark.world.DevCity.FLOOR, z); t.frames(200); e.devWanted(stars); t.frames(5);
+                t.need(stars + " stars on the city side", e.hud()[0] == stars);
+                g.teleport(g.player, line + 30, dark.world.DevCity.FLOOR, z); t.frames(60); t.need(stars + ": a second over the line changes nothing", e.hud()[0] == stars); t.frames(180); int there = e.hud()[0];
+                t.need(stars + (stars < 3 ? ": the other county's got nothing on them (" : ": it comes over the line with them (") + there + ")", stars < 3 ? there == 0 : there == stars); if (stars < 4) t.shot("county-" + stars);
+                g.teleport(g.player, line - 30, dark.world.DevCity.FLOOR, z); t.frames(240); t.need(stars + ": and it's waiting back home (" + e.hud()[0] + ")", e.hud()[0] == stars);
+            }
+            e.pardon(c.me, "check"); e.devHeat(0, false); int d = Enforcement.district(g.player.x, g.player.z); long id = e.newIncidentId("ASSAULT", c.me); var in = e.incident(id, "ASSAULT", g.player, g.player.x, g.player.z);
+            for (int i = 1; i <= 6; i++) e.reportWith(id, "witness:" + (900000 + i), 0, Map.of(), .6f, 1f);
+            t.need(String.format(java.util.Locale.ROOT, "six calls, one crime, %.1f heat", e.heat[d]), Math.abs(e.heat[d] - 5 * in.tier) < .2);
+            e.devHeat(50, false); g.advanceTime(120, "two hours"); t.frames(3); t.need(String.format(java.util.Locale.ROOT, "two hours later it's %.1f", e.heat[d]), Math.abs(e.heat[d] - 40) < 1.5);
+            e.pardon(c.me, "check"); id = e.newIncidentId("THEFT", c.me); in = e.incident(id, "THEFT", g.player, g.player.x, g.player.z); e.reportWith(id, "witness:900011", c.me, Map.of(), .3f, 1f); var l = in.links.get(c.me);
+            t.need(".30 is nobody yet (" + l.stage + ")", l.stage.ordinal() < Enforcement.Stage.SUSPECTED.ordinal()); e.reportWith(id, "witness:900012", c.me, Map.of(), .35f, 1f); t.need(".55 is a person of interest (" + l.stage + ")", l.stage.ordinal() < Enforcement.Stage.SUSPECTED.ordinal());
+            e.reportWith(id, "witness:900013", c.me, Map.of(), .4f, 1f); t.need(".73 is a suspect (" + l.stage + ")", l.stage == Enforcement.Stage.SUSPECTED);
+        } finally { e.pardon(c.me, "check"); g.ui.console.core.set("ai_ignore_player", "0"); g.teleport(g.player, home[0], dark.world.DevCity.FLOOR, home[1]); }
+    }
+
+    /** Yakuza, Demonios, Kinfolk: in at the bottom, and up all five ranks, on foot and through the people themselves. */
+    static void crewCareers() {
+        t.section("Three more careers"); CityChecks.daytime(); g.ui.console.core.set("ai_ignore_player", "1"); var R = c.roles; c.profile.score = Math.min(c.profile.score, -40);
+        for (var role : new dark.role.Roles.Role[]{dark.role.Roles.Role.YAKUZA, dark.role.Roles.Role.DEMONIOS, dark.role.Roles.Role.KINFOLK}) {
+            var o = R.offerFor(role); String lo = role.name().toLowerCase(); if (!t.need(role + " can be joined", o != null)) continue; long boss = dark.ai.Residents.id(o.giver());
+            R.discover(c.me, o.id(), "the check"); String why = R.eligibility(c.me, o); t.need(role + ": eligible (" + why + ", profile " + c.profile.tier() + ")", why == null);
+            work(o.entry()); t.need(role + ": the trial gets an offer", R.stage(c.me, o.id()) == dark.role.Roles.Stage.OFFERED); t.need(role + ": in", R.accept(c.me, o.id()) == null && R.rankName(c.me, role).equals(R.ranks(role)[0]));
+            t.need(role + ": and the others are shut (" + R.incompatible(c.me, dark.role.Roles.Role.MAFIA) + ")", R.incompatible(c.me, dark.role.Roles.Role.MAFIA) != null);
+            int[] duties = {0, 3, 6, 10, 15};
+            for (int rank = 1; rank < 5; rank++) {
+                t.need(role + ": no free ride to " + R.ranks(role)[rank], R.promotionReady(c.me, role) != null);
+                while (R.record(c.me, role).duties < duties[rank] - (rank == 1 ? 1 : 0)) { if (rank == 1) work(lo + "_duty"); else R.dutyDone(c.me, role); }
+                if (rank == 1) work(lo + "_duty"); String ms = R.milestoneFor(c.me, role); work(ms); String no = R.promote(c.me, boss, role); t.need(role + ": " + c.tasks.defs.get(ms).title() + ", " + R.rankName(c.me, role) + " (" + no + ")", no == null && R.record(c.me, role).rank == rank);
+            }
+            t.need(role + ": runs it", R.orgs.get(o.org()).leader == c.me); t.need(role + ": and can walk away", R.resign(c.me, role) == null && R.record(c.me, role) == null && R.orgs.get(o.org()).leader != c.me);
+        }
+        g.ui.console.core.set("ai_ignore_player", "0");
+    }
+    /** Does a task for real: walks up to whoever it is, stands where it says. */
+    private static void work(String id) {
+        String no = c.tasks.start(id); if (!t.need("start " + id + " (" + no + ")", no == null)) return; int steps = c.tasks.active.def.steps().size(), last = -1;
+        for (int f = 0; f < 60 * 90 && c.tasks.active != null; f++) {
+            if (c.tasks.active.step != last || f % 60 == 0) { last = c.tasks.active.step; var s = c.tasks.active.current(); float[] at = c.tasks.waypoint(); if (at == null) break; float off = s != null && s.kind().equals("meet") ? 1.4f : 0;
+                if (s != null && s.to() != null && g.actor(dark.ai.Residents.id(s.to())) instanceof rpg.ai.Npc n) { g.teleport(g.player, n.x + (float) Math.sin(n.yaw) * off, n.y, n.z + (float) Math.cos(n.yaw) * off); g.player.yaw = rpg.actor.Actor.wrap(n.yaw + (float) Math.PI); } else g.teleport(g.player, at[0], at[1], at[2]); t.frames(4); if (c.tasks.active != null && c.tasks.active.step != last && s != null && s.kind().equals("meet") && last == steps - 2) t.shot("crew-" + id); }
+            t.frames(1);
+        }
+        if (c.tasks.active != null) { t.need(id + " finished (stuck at " + c.tasks.label() + ")", false); c.tasks.abandon(); }
+    }
+
     static void heatIcons() {
         t.section("0.0.1.5: heat icons say what the police really have");
         CityChecks.daytime();

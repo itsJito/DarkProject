@@ -33,7 +33,7 @@ public final class Elapsed {
             city.clock();
             boolean hour = Math.floor(g.state.minutes / 60) != hour0;
             if (hour) { city.streetSales.quietHour(); }
-            city.population.turnOver(); city.grub.update();
+            city.population.turnOver(); city.grub.update(); city.turf.update(); city.rackets.update(); if (city.events.enabled) city.events.housebreak.skipped(d);
             for (Npc n : g.npcs) { live(n, d); mend(n, d); }
         } } finally { city.trade.away = false; unseenAt.clear(); }
     }
@@ -76,8 +76,8 @@ public final class Elapsed {
         if (r == null || g.law.inCustody(n) || city.recovery.isDowned(n)) { if (n.hunger > .55f) n.hunger -= dark.item.CityItems.PLATE; return; }
         int day = (int) (g.state.minutes / 1440); double h = g.state.hourOfDay();
         Life l = lives.computeIfAbsent(n.id, k -> new Life());
-        if (r.visitor == null && r.bedtime(h)) { l.sleep += (int) d; l.slept.set(day); n.fatigue = Math.max(0, n.fatigue - (float) d / 300f); return; }
-        n.fatigue = Math.min(1, n.fatigue + (float) d / 1920f);
+        if (r.visitor == null && r.bedtime(h)) { if (city.trade.away && !l.slept.get(day)) city.life.belongings.night(n); l.sleep += (int) d; l.slept.set(day); n.fatigue = Math.max(0, n.fatigue - (float) d / dark.item.CityItems.SLEEPS); return; }
+        n.fatigue = Math.min(1, n.fatigue + (float) d / dark.item.CityItems.TIRES);
         boolean shift = r.working(h) && r.visitor == null && !city.roles.striking(n.id);
         // a copper with a donut in his pocket has the donut, watched or not
         if (n.hunger > .55f && n.watch() && n.duty == null && n.inv.has(dark.item.CityItems.DONUT, 1)) {
@@ -87,7 +87,7 @@ public final class Elapsed {
         if (shift) {
             l.work += (int) d; l.worked.set(day); r.workedMinutes += d;
             if (r.employer != null && r.paidDay != day && r.workedMinutes >= 240) { city.life.payShift(n, r, day); l.shifts++; }
-        } else { shop(n, h); l.leisure += (int) d; l.out.set(day); n.social = Math.max(0, n.social - (float) d / 240f); }
+        } else { city.nightlife.skipped(n, h); shop(n, h); l.leisure += (int) d; l.out.set(day); n.social = Math.max(0, n.social - (float) d / 240f); }
     }
     /** Same shops, same questions as when they're watched. Nowhere to go and nothing in: they stay hungry. */
     private void eat(Npc n, Life l, int day) {

@@ -32,6 +32,8 @@ public final class CityRadar {
 
     public CityRadar(Rpg g, City city, Hud hud) { this.g = g; this.city = city; this.hud = hud; }
 
+    /** The clock for anything that blinks. Somebody asked for less motion, it don't run. */
+    private double now() { return hud.settings.values.reducedMotion ? 0 : hud.now; }
     /** The baked picture's texture (built on first use, again after the world's map columns change). */
     int texture() {
         if (tex == 0 || !g.mapColumns.isEmpty()) {
@@ -148,11 +150,12 @@ public final class CityRadar {
             boolean chase = city.enforcement.activelyPursued();
             for (var pm : city.enforcement.knownPerimeters()) perimeter(ui, pm, chase, cx, cy, co, si);
             float[] pa = city.enforcement.pursuitArea();
-            if (pa != null) { float[] c = toScreen(pa[0], pa[1], cx, cy, co, si); zone(ui, "PURSUIT", c[0], c[1], pa[2] * SCALE, cx, cy, R - 1, hud.now); }
+            if (pa != null) { float[] c = toScreen(pa[0], pa[1], cx, cy, co, si); zone(ui, "PURSUIT", c[0], c[1], pa[2] * SCALE, cx, cy, R - 1, now()); }
             // blips, clamped to the rim when beyond it
             // places beyond the rim are left off (a pile of far-off icons on the rim says nothing); your own property and
             // the waypoint stay clamped to the rim so they can always be found
             for (Object[] b : blips()) blip(ui, (String) b[0], (float) b[1], (float) b[2], cx, cy, co, si, ((String) b[0]).startsWith("radar_property"));
+            for (float[] m : city.story.marks()) waypoint(ui, m[0], m[1], cx, cy, co, si, false);
             float[] wp = city.tasks.waypoint();
             boolean custom = wp == null && city.phone.pin != null;
             if (wp == null) wp = city.phone.pin;
@@ -162,7 +165,7 @@ public final class CityRadar {
                 if (!n.alive || !n.loaded || !city.enforcement.isOfficer(n.id) || n.distTo(g.player) > 60 || !g.vox.sight(g.player.x, g.player.eyeY(), g.player.z, n.x, n.eyeY(), n.z)) continue;
                 float[] s = toScreen(n.x, n.z, cx, cy, co, si);
                 if (Math.hypot(s[0] - cx, s[1] - cy) > R - 4) continue;
-                boolean flash = (hud.now * 4 % 2) < 1;
+                boolean flash = (now() * 4 % 2) < 1;
                 ui.disc(s[0], s[1], 4.5f, flash ? 0xFFE0483C : 0xFF4A7CE8);
             }
             // the player: an arrow pointing where they face (the map turns with the camera)
@@ -178,7 +181,7 @@ public final class CityRadar {
         }
         private void perimeter(Ui2D ui, dark.law.Enforcement.Perimeter pm, boolean chase, float cx, float cy, float co, float si) {
             float[] c = toScreen(pm.x, pm.z, cx, cy, co, si);
-            zone(ui, chase && pm.type.equals("CONTAINMENT") ? "PURSUIT" : pm.type, c[0], c[1], pm.r * SCALE, cx, cy, R - 1, hud.now);
+            zone(ui, chase && pm.type.equals("CONTAINMENT") ? "PURSUIT" : pm.type, c[0], c[1], pm.r * SCALE, cx, cy, R - 1, now());
         }
         private float[] uv(float cx, float cy, float sx, float sy, float px0, float pz0, float co, float si) {
             float dx = (sx - cx) / SCALE, dy = (sy - cy) / SCALE;
@@ -227,9 +230,9 @@ public final class CityRadar {
             // the same heat areas as the minimap: grey for an investigation, red for heat, red and blue in a pursuit
             boolean chase = city.enforcement.activelyPursued();
             for (var pm : city.enforcement.knownPerimeters())
-                zone(ui, chase && pm.type.equals("CONTAINMENT") ? "PURSUIT" : pm.type, ox + (pm.x - wx0) * sc, oy + (pm.z - wz0) * sc, pm.r * sc, 0, 0, 0, hud.now);
+                zone(ui, chase && pm.type.equals("CONTAINMENT") ? "PURSUIT" : pm.type, ox + (pm.x - wx0) * sc, oy + (pm.z - wz0) * sc, pm.r * sc, 0, 0, 0, now());
             float[] pa = city.enforcement.pursuitArea();
-            if (pa != null) zone(ui, "PURSUIT", ox + (pa[0] - wx0) * sc, oy + (pa[1] - wz0) * sc, pa[2] * sc, 0, 0, 0, hud.now);
+            if (pa != null) zone(ui, "PURSUIT", ox + (pa[0] - wx0) * sc, oy + (pa[1] - wz0) * sc, pa[2] * sc, 0, 0, 0, now());
             String hoverLabel = null;
             for (Object[] b : blips()) {
                 float bx = ox + ((float) b[1] - wx0) * sc, by = oy + ((float) b[2] - wz0) * sc;
@@ -237,6 +240,7 @@ public final class CityRadar {
                 icon(ui, (String) b[0], bx - 12, by - 12, 24);
                 if (ui.hover(bx - 12, by - 12, 24, 24)) hoverLabel = (String) b[3];
             }
+            for (float[] m : city.story.marks()) { float bx = ox + (m[0] - wx0) * sc, by = oy + (m[1] - wz0) * sc; ui.disc(bx, by, 8, 0xFF000000); ui.disc(bx, by, 6, 0xFFF2D34A); }
             float[] wp = city.tasks.waypoint();
             boolean custom = wp == null && city.phone.pin != null;
             if (wp == null) wp = city.phone.pin;
@@ -272,7 +276,7 @@ public final class CityRadar {
             for (var pm : city.enforcement.knownPerimeters()) types.add(chase && pm.type.equals("CONTAINMENT") ? "PURSUIT" : zoneKind(pm.type));
             if (pa != null) types.add("PURSUIT");
             for (String ty : types) {
-                int col = zoneColour(ty, hud.now);
+                int col = zoneColour(ty, now());
                 ui.disc(lx + 11, ly + 9, 9, (col & 0xFFFFFF) | 0x60000000); ui.ring(lx + 11, ly + 9, 9, 2, col | 0xFF000000);
                 ui.text(zoneName(ty), lx + 30, ly + 2, 14, Style.TEXT); ly += 28;
             }
@@ -304,7 +308,7 @@ public final class CityRadar {
      */
     static void zone(Ui2D ui, String type, float px, float py, float pr, float clipX, float clipY, float clipR, double now) {
         if (pr < 2) return;
-        int rgb = zoneColour(type, now);
+        int rgb = zoneColour(type, now); String kind = zoneKind(type);
         // a light wash inside, stronger towards the rim: overlapping areas (a spree's several) stay readable over the
         // streets instead of adding up to a solid sheet, and the edge of the search still stands out
         int fill = 0x26 << 24 | rgb, band = 0x2C << 24 | rgb, edge = 0xE6 << 24 | rgb, shadow = 0x80 << 24;
@@ -323,10 +327,11 @@ public final class CityRadar {
         }
         for (int i = 0; i < n; i++) {
             double a0 = i * Math.PI * 2 / n, a1 = (i + 1) * Math.PI * 2 / n;
+            if (kind.equals("INVESTIGATION") && i % 4 > 1) continue;   // David: dashes while they're lookin', solid when it's hot, red and blue pieces when they're comin'. Works with no color at all
             float x0 = px + (float) Math.cos(a0) * pr, y0 = py + (float) Math.sin(a0) * pr, x1 = px + (float) Math.cos(a1) * pr, y1 = py + (float) Math.sin(a1) * pr;
             if (clipR > 0 && (Math.hypot(x0 - clipX, y0 - clipY) > clipR - 2 || Math.hypot(x1 - clipX, y1 - clipY) > clipR - 2)) continue;
             ui.line(x0 + 1, y0 + 1, x1 + 1, y1 + 1, 3f, shadow);
-            ui.line(x0, y0, x1, y1, 2f, edge);
+            ui.line(x0, y0, x1, y1, 2f, kind.equals("PURSUIT") ? 0xE6 << 24 | ((i / 6 & 1) == 0 ? 0xE5322B : 0x2F6BFF) : edge);
         }
     }
     /** A point pulled in to the clip disc's rim when outside it (no clipping when clipR is 0). */

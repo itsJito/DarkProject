@@ -1,15 +1,15 @@
 {
-  "version": "3.2",
-  "routes": 147,
+  "version": "3.3",
+  "routes": 149,
   "by_region": {
     "PC": 35,
     "VT": 29,
     "RS": 33,
     "SU": 25,
-    "national": 25
+    "national": 27
   },
-  "connected_to_R1": 143,
-  "within_print_precision": 147,
+  "connected_to_R1": 145,
+  "within_print_precision": 149,
   "trailhead_offsets": [
     {
       "route": "TR-LM-03",
@@ -33,13 +33,13 @@
     }
   ],
   "highway_length_m": 8898.9334,
-  "total_centerline_m": 81063.87,
+  "total_centerline_m": 84074.29,
   "largest_length_residual_m": 0.064186,
   "crossings": [
     {
       "id": "BR-01",
       "route": "R1",
-      "water": "Emerald River",
+      "water": "Esmerelda River",
       "east": 1345.397,
       "north": -656.393,
       "structure": "bridge reservation",
@@ -48,7 +48,7 @@
     {
       "id": "BR-02",
       "route": "R1",
-      "water": "Lutetia River",
+      "water": "Delgado River",
       "east": 642.123,
       "north": 1121.575,
       "structure": "bridge reservation",
@@ -183,7 +183,7 @@
     {
       "id": "BR-17",
       "route": "Lake circuit",
-      "water": "Emerald River",
+      "water": "Esmerelda River",
       "east": 549.909,
       "north": -426.372,
       "structure": "bridge reservation",
@@ -204,6 +204,15 @@
       "water": "Avista Creek",
       "east": -750.0,
       "north": 345.0,
+      "structure": "bridge reservation",
+      "offset": 0.0
+    },
+    {
+      "id": "BR-20",
+      "route": "R3",
+      "water": "Esmerelda River",
+      "east": 814.0,
+      "north": -452.0,
       "structure": "bridge reservation",
       "offset": 0.0
     }

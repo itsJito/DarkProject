@@ -1,0 +1,27 @@
+// Made in Director mode. The json goes in data/films, this goes in src/main/missions.
+public CHECK
+
+:CHECK
+scene_begin
+open_film "check"
+set_stage "check"
+create_actor "Mafia" "Mafia" "Mafia start"
+create_actor "Kinfolk" "Kinfolk" "Kinfolk start"
+create_actor "You" "You" "You start"
+camera_film "check"
+fade 0 0.3
+walk_to "Mafia" "Mafia 0" 1.5
+walk_to "Kinfolk" "Kinfolk 0" 1.5
+wait 2200
+act "Mafia" "handshake" 1.60
+act "Kinfolk" "handshake" 1.60
+mood "Mafia" "happy" 3.00
+wait 1800
+say_line "Mafia" "You got the money or not?"
+wait 2000
+perform "You" "You cfl6"
+wait 2400
+title_card "The *End*" 1.50
+wait 1500
+scene_end
+end_script

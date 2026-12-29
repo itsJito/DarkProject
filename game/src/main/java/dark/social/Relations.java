@@ -38,9 +38,13 @@ public final class Relations {
     public void nudge(long from, long to, float d, String why) {
         if (from == to) return;
         boolean direct = why == null || !why.startsWith("knows of your");
+        // being nice while you're on something. Works better on some of it than you'd like
+        if (direct && d > 0 && g.actor(to) instanceof rpg.actor.Actor who) d *= who.drug(dark.life.Habits.Stat.SOCIAL);
         if (direct) dealt.add(Math.min(from, to) + ":" + Math.max(from, to));
         // a first-hand wrong to someone is a grievance they hold; hearsay alone is not
         if (direct && d < 0 && to == city.me && city.adversaries != null) city.adversaries.grievance(from, why, d);
+        // Simon: they hold it against each other too, not only against you
+        if (direct && d <= -.25f && to != city.me && from != city.me && city.adversaries != null && why != null) city.adversaries.feuds.wrong(from, to, Adversaries.tag(why), Adversaries.about(why), 15);
         float v = Math.max(-1, Math.min(1, of(from, to) + d));
         regard.computeIfAbsent(from, k -> new LinkedHashMap<>()).put(to, v);
         if (Math.abs(d) >= 0.05f) { log.add(g.state.clockText() + " " + g.nameOf(from) + " -> " + g.nameOf(to) + String.format(" %+.2f (%s)", d, why)); if (log.size() > 200) log.remove(0); }

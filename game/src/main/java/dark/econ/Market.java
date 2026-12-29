@@ -80,12 +80,12 @@ public final class Market {
         var m = Data.obj("market");
         seed = Data.lng(m, "seed", 7319);
         spread = Data.num(m, "spread", 0.3); variation = Data.num(m, "variation", 0.15); demandFactor = Data.num(m, "demandFactor", 1.3);
-        for (Map<String, Object> c : Data.list(m, "commodities")) {
+        for (Map<String, Object> c : Drug.listed()) {
             ItemDef d = new ItemDef(Data.str(c, "id", "?"), Data.str(c, "name", "?"));
             d.value = 0; d.color = (int) Data.lng(c, "color", 0x808080); d.stackable = true;
             d.examine = "Controlled substance. Possession is illegal.";
             d = Items.register(d);
-            commodities.put(d.id, new Commodity(d.id, d.name, (int) Data.lng(c, "tier", 1), Data.lng(c, "reference", 50), d));
+            commodities.put(d.id, new Commodity(d.id, d.name, (int) Data.lng(c, "risk", 1), Math.round(Drug.of(d).value(1)), d));
         }
         Data.obj(m, "factions").forEach((k, v) -> factionModifier.put(k, ((Number) v).doubleValue()));
         for (Map<String, Object> d : Data.list(m, "dealers")) {
@@ -172,6 +172,8 @@ public final class Market {
         refreshIndex = idx;
         scheduleEvents(idx);
     }
+    /** Chris: a fifth either way. It said a quarter, Hoodie, and nobody could tell me who picked that. */
+    static final double DRIFT = .2;
     double mid(Dealer d, Commodity c, int idx) {
         long h = seed * 0x9E3779B97F4A7C15L ^ idx * 0xC2B2AE3D27D4EB4FL ^ d.key.hashCode() * 31L ^ c.id.hashCode();
         h ^= h >>> 33; h *= 0xFF51AFD7ED558CCDL; h ^= h >>> 33;
@@ -184,12 +186,12 @@ public final class Market {
     public Quote quote(Dealer d, String commodity) {
         refresh();
         Commodity c = commodities.get(commodity);
-        double mid = c.reference()*Math.clamp(mid(d,c,refreshIndex)/c.reference(),.75,1.25);
+        double mid = c.reference()*Math.clamp(mid(d,c,refreshIndex)/c.reference(),1-DRIFT,1+DRIFT);
         double now = g.state.minutes;
         double buy = mid * (1 + spread / 2);
         double sellMid = mid * (1 - spread / 2);
         for (Event e : events) if (e.active(now) && e.type.equals("DEMAND") && e.dealer.equals(d.key) && e.commodity.equals(commodity)) sellMid *= e.factor;
-        double sell=Math.min(c.reference()*1.25*(1-spread/2),sellMid);
+        double sell=Math.min(c.reference()*(1+DRIFT)*(1-spread/2),sellMid);
         Quote q = new Quote(seq++, d.key, commodity, buy, sell, refreshIndex, now, (refreshIndex+1)*1440.0);
         quotes.put(q.id, q);
         while (quotes.size() > 40) quotes.remove(quotes.keySet().iterator().next());
@@ -212,8 +214,14 @@ public final class Market {
 
     public long total(Quote q,int qty,boolean buying,int discount) {
         Commodity c=commodities.get(q.commodity);
-        double scale=Drug.of(c.def()).value(qty)/c.reference();
+        double scale=worth(q,qty,buying)/c.reference();
         return Math.max(1,Math.round(scale*(buying?q.ask:q.bid)*(100-discount)/100.0));
+    }
+    /** What's actually going across, grade and all. If there isn't that much there, it's priced as ordinary. */
+    private double worth(Quote q,int qty,boolean buying) {
+        Commodity c=commodities.get(q.commodity); Drug drug=Drug.of(c.def());
+        if(qty>(buying?stock(dealers.get(q.dealer),c.id()):carried(c.id()))) return drug.value(qty);
+        return drug.value(preview(dealers.get(q.dealer),c,qty,buying));
     }
     public int payable(Dealer d,Quote q) {
         long room=Math.min(city.ledger.balance(d.account()), city.money.pocketMax-city.money.pocketOf(city.me));
@@ -264,6 +272,10 @@ public final class Market {
         long total = total(q,qty,true,discount(d,q,qty));
         if(city.money.pocketOf(city.me)<total) return Trade.no("Not enough Cash ($"+total+").");
         if(city.ledger.balance(d.account())+total>city.money.pocketMax) return Trade.no("Their cash pocket is full.");
+        return bought(d,c,qty,total,q.id,request);
+    }
+    /** Paid and handed over. Everything that could stop it has been looked at by now. */
+    private Trade bought(Dealer d, Commodity c, int qty, long total, long from, long request) {
         if(!city.ledger.transfer(Money.pocket(city.me),d.account(),total,"purchase: "+c.name(),city.ledger.newEvent()))
             return Trade.no(city.ledger.lastRefusal);
         requests.add(request);
@@ -273,7 +285,7 @@ public final class Market {
         for(ItemStack lot:taken) g.player.store(lot);
         double held = carried(c.id()) - got;
         basisCarried.put(c.id(), (held * basisCarried.getOrDefault(c.id(), 0.0) + total) / Math.max(1, held + got));
-        g.state.commit(request, "TradeBuy", city.me, Residents.IDS.getOrDefault(d.key, 0L), DevCity.CITY, q.id, got + " " + c.name() + " for $" + total);
+        g.state.commit(request, "TradeBuy", city.me, Residents.IDS.getOrDefault(d.key, 0L), DevCity.CITY, from, got + " " + c.name() + " for $" + total);
         count(request, () -> { purchases++; unitsBought += qty; expenditure += total; });
         exchange(d,c,qty,taken.get(0),true);
         return new Trade(true, "Bought " + qty + " " + c.name() + " for $" + total + ".", qty);
@@ -290,6 +302,9 @@ public final class Market {
         int allowed=payable(d,q);
         if(qty>allowed) return Trade.no("Cash limit. You can sell "+allowed+".",allowed);
         if(!stash(d).contents.canAddAll(preview(d,c,qty,false))) return Trade.no("Their pack is full.");
+        return sold(d,c,qty,total,q.id,request);
+    }
+    private Trade sold(Dealer d, Commodity c, int qty, long total, long from, long request) {
         requests.add(request);
         if (!city.ledger.transfer(d.account(), Money.pocket(city.me), total, "sale: " + qty + " " + c.name(), city.ledger.newEvent())) { requests.remove(request); return Trade.no(city.ledger.lastRefusal); }
         var moved = g.player.takeItems(c.def(), qty);
@@ -297,7 +312,7 @@ public final class Market {
         double basis = basisCarried.getOrDefault(c.id(), 0.0) * qty;
         if (carried(c.id()) == 0) basisCarried.remove(c.id());
         city.notices.money("+$" + total + " Sale");
-        g.state.commit(request, "TradeSell", city.me, Residents.IDS.getOrDefault(d.key, 0L), DevCity.CITY, q.id, qty + " " + c.name() + " for $" + total);
+        g.state.commit(request, "TradeSell", city.me, Residents.IDS.getOrDefault(d.key, 0L), DevCity.CITY, from, qty + " " + c.name() + " for $" + total);
         long profit = Math.round(total - basis);
         count(request, () -> { sales++; unitsSold += qty; revenue += total; realizedProfit += profit; });
         milestone("first_sale", "Milestone: first sale");
@@ -305,6 +320,100 @@ public final class Market {
         exchange(d,c,qty,moved.get(0),false);
         return new Trade(true, "Sold " + qty + " " + c.name() + " for $" + total + ".", qty);
     }
+    // ------------------------------------------------------------------ haggling
+    /** Deals being argued over, when they'll next argue, how many there have been, and what he's promised them off the next one. */
+    private final Map<String, Haggle> talks = new LinkedHashMap<>();
+    private final Map<String, Double> cool = new LinkedHashMap<>();
+    private final Map<String, Integer> argued = new LinkedHashMap<>(), promised = new LinkedHashMap<>();
+    private static String deal(Dealer d, String commodity, boolean buying) { return d.key + "/" + commodity + "/" + (buying ? "buy" : "sell"); }
+
+    /** Why there's no arguing with them about that. Null: go ahead. */
+    public String refusal(Dealer d, String commodity, boolean buying) {
+        if (d == null) return "No such contact."; if (!d.discovered) return "You don't know them.";
+        if (!d.catalog.contains(commodity)) return "They don't deal in that.";
+        String why = unavailable(d); if (why != null) return why; if (g.law.inCustody(g.player)) return "Not while in custody.";
+        refresh(); Haggle h = talks.get(deal(d, commodity, buying)); if (h != null && h.day == refreshIndex) return null;
+        double till = Math.max(cool.getOrDefault(d.key, 0.0), cool.getOrDefault(deal(d, commodity, buying), 0.0));
+        if (g.state.minutes < till) return "Not again so soon.";
+        if ((buying ? stock(d, commodity) : carried(commodity)) <= 0) return buying ? "Sold out" : "You've got none.";
+        return null;
+    }
+    /** The deal they were on already, or a new one. Null: see refusal. */
+    double misreads() { return city.habits.misreads(g.player); }
+    public Haggle haggle(Dealer d, String commodity, int units, boolean buying) {
+        if (refusal(d, commodity, buying) != null) return null;
+        String key = deal(d, commodity, buying); Haggle h = talks.get(key);
+        // Chris: came back with better stuff than he left with. Same argument, same patience, but it's priced on what's there now
+        if (h != null && h.day == refreshIndex) { if (!h.over && standard(h) != h.standard) h.price(); return h; }
+        int most = buying ? stock(d, commodity) : carried(commodity), n = Math.clamp(units, 1, Math.min(most, Drug.of(commodities.get(commodity).def()).maxUnits()));
+        long s = seed * 31 + key.hashCode(); s = s * 31 + refreshIndex; s = s * 31 + argued.getOrDefault(key, 0);
+        h = new Haggle(this, d, commodity, n, buying, false, refreshIndex, s, regard(d), leans(d, commodity, buying), city.ledger.balance(d.account())); talks.put(key, h); return h;
+    }
+    /** Chris: David, two things they'd never say out loud. They can get it from somebody else, and how badly they need it themselves. */
+    public int leans(Dealer d, String commodity, boolean buying) {
+        int by = 0; boolean rival = false; for (Dealer o : dealers.values()) if (o != d && o.discovered && o.catalog.contains(commodity) && stock(o, commodity) > 0 && npc(o) instanceof Npc n && n.alive && !g.law.inCustody(n)) rival = true;
+        if (rival) by += buying ? Haggle.rule("givesRival", 4) : -Haggle.rule("givesRival", 4);
+        if (!buying && npc(d) instanceof Npc n && city.habits.need(n, Drug.of(commodities.get(commodity).def())) >= 60) by += Haggle.rule("givesHooked", 25);
+        return by;
+    }
+    float regard(Dealer d) { Npc n = npc(d); return n == null ? 0 : city.relations.of(n.id, city.me); }
+    int available(Haggle h, String commodity) { return h.buying ? stock(h.dealer, commodity) : carried(commodity); }
+    long standard(Haggle h) {
+        double v = 0; for (var p : h.parts) v += total(quote(h.dealer, p.commodity), p.units, h.buying, 0);
+        int off = promised.getOrDefault(h.dealer.key, 0); return Math.max(1, Math.round(v * (100 + (h.buying ? off : -off)) / 100.0));
+    }
+    private List<ItemStack> lots(Haggle h, Haggle.Part p) { int n = Math.min(p.units, available(h, p.commodity)); return n <= 0 ? List.of() : preview(h.dealer, commodities.get(p.commodity), n, h.buying); }
+    String gradeOf(Haggle h, Haggle.Part p) { Drug.Grade g = null; for (ItemStack s : lots(h, p)) { if (g != null && g != Drug.grade(s)) return "Mixed"; g = Drug.grade(s); } return g == null ? "" : g.title; }
+    /** Talking up his own, or down theirs. It's in front of both of them, so it has to be true. */
+    String pitch(Haggle h) {
+        for (ItemStack s : lots(h, h.parts.getFirst())) { var q = Drug.grade(s); if (h.buying ? q.compareTo(Drug.Grade.STANDARD) >= 0 : q.compareTo(Drug.Grade.FINE) < 0) return h.buying ? "Nothing wrong with it" : "Not good enough"; }
+        return null;
+    }
+    String interrupted(Haggle h) {
+        if (h.day != (int) Math.floor(g.state.minutes / 1440.0)) return "That was yesterday's price.";
+        if (!h.phone) { String why = unavailable(h.dealer); if (why != null) return why; } if (g.law.inCustody(g.player)) return "Not while in custody.";
+        for (var p : h.parts) if (available(h, p.commodity) < p.units) return "There isn't that much any more.";
+        return null;
+    }
+    private void finished(Haggle h) { String key = deal(h.dealer, h.parts.getFirst().commodity, h.buying); talks.remove(key); argued.merge(key, 1, Integer::sum); cool.put(key, g.state.minutes + Haggle.rule("cooldown", 60)); }
+    /** Somebody's had enough. He walks off, that's a bit rude. They run out of patience with a seller, that's worse. */
+    void walked(Haggle h, boolean him) {
+        finished(h); cool.put(h.dealer.key, g.state.minutes + Haggle.rule("cooldown", 60)); Npc n = npc(h.dealer); if (n == null) return;
+        if (him || !h.buying) city.relations.nudge(n.id, city.me, him ? -.01f : -.03f, "walked away from a deal");
+    }
+    /**
+     * Chris: David, call this one when they've agreed. Both hands go out, and close() runs when they touch. told gets what
+     * came of it. Somebody backs out or gets shot halfway: nothing's moved and the deal's still on the table.
+     */
+    public void shake(Haggle h, java.util.function.Consumer<Trade> told) {
+        Npc n = h == null ? null : npc(h.dealer); var all = h == null ? List.<ItemStack>of() : lots(h, h.parts.getFirst()); long req = g.state.newRequestId();
+        if (n == null || h.phone || all.isEmpty() || city.smart.instant) { told.accept(close(h, req)); return; }
+        var goods = dark.smart.Exchange.Held.of(all.getFirst()); var cash = dark.smart.Exchange.Held.CASH;
+        if (!city.smart.exchange.start(g.player, n, h.buying ? cash : goods, h.buying ? goods : cash, () -> { Trade t = close(h, req); told.accept(t); return t.ok(); }, () -> told.accept(Trade.no("Deal's off.")))) told.accept(close(h, req));
+    }
+    /** Shaken on: the money and all of it across, or none of it. */
+    public Trade close(Haggle h, long request) {
+        if (requests.contains(request)) return Trade.no("That request was already handled.");
+        if (h == null || !h.over || h.agreed <= 0 || h.closed) return Trade.no("Nothing's agreed.");
+        String why = interrupted(h); if (why != null) return Trade.no(why); Dealer d = h.dealer; long price = h.agreed;
+        if (standard(h) != h.standard) { finished(h); h.closed = true; return Trade.no("Not the same goods any more."); }
+        List<ItemStack> all = new ArrayList<>(); List<int[]> moves = new ArrayList<>();
+        for (var p : h.parts) { int free = h.sweet == 1 && p == h.parts.getFirst() ? 1 : 0; if (available(h, p.commodity) < p.units + free) return Trade.no("There isn't that much any more."); all.addAll(preview(d, commodities.get(p.commodity), p.units + free, h.buying)); moves.add(new int[]{p.units + free}); }
+        long from = h.buying ? city.money.pocketOf(city.me) : city.ledger.balance(d.account()), to = h.buying ? city.ledger.balance(d.account()) : city.money.pocketOf(city.me);
+        if (from < price) return Trade.no(h.buying ? "Not enough Cash ($" + price + ")." : "They haven't got $" + price + "."); if (to + price > city.money.pocketMax) return Trade.no(h.buying ? "Their cash pocket is full." : "You can't carry that much cash.");
+        if (h.buying ? !g.player.canStoreAll(all) : !stash(d).contents.canAddAll(all)) return Trade.no(h.buying ? "Your pack has no room for them." : "Their pack is full.");
+        // Chris: a price for each thing in it, so the books work. Whatever doesn't divide goes on the last one, same as every bar tab I've ever split
+        double whole = 0; double[] each = new double[h.parts.size()]; for (int i = 0; i < each.length; i++) { var p = h.parts.get(i); whole += each[i] = total(quote(d, p.commodity), p.units, h.buying, 0); }
+        long left = price; for (int i = 0; i < each.length; i++) {
+            Commodity c = commodities.get(h.parts.get(i).commodity); long share = i == each.length - 1 ? left : Math.min(left - (each.length - 1 - i), Math.max(1, Math.round(price * each[i] / whole))); left -= share;
+            Trade t = h.buying ? bought(d, c, moves.get(i)[0], share, 0, i == 0 ? request : g.state.newRequestId()) : sold(d, c, moves.get(i)[0], share, 0, i == 0 ? request : g.state.newRequestId());
+            if (!t.ok()) return t;
+        }
+        h.closed = true; finished(h); if (h.sweet == 2) promised.put(d.key, Haggle.rule("tokenPercent", 5)); else promised.remove(d.key);
+        if (!h.buying) { orders++; if (milestones.add("order:" + d.key + ":" + h.day)) city.relations.nudge(npc(d).id, city.me, .05f, "a deal that went right"); }
+        return new Trade(true, (h.buying ? "Bought for $" : "Sold for $") + price + ".", 0);
+    }
+
     String validate(Dealer d, long quoteId, int qty) {
         if (d == null) return "No such contact.";
         if (!d.discovered) return "You don't know them.";
@@ -323,10 +432,12 @@ public final class Market {
         Npc n=npc(d);
         var p=g.player;
         float x=(p.x+n.x)*.5f, y=(p.chestY()+n.chestY())*.5f-.18f, z=(p.z+n.z)*.5f;
-        n.wantYaw=(float)Math.atan2(n.x-p.x,n.z-p.z);
-        p.reach(g.time,rpg.actor.Actor.Reach.CASH,x,y,z);
-        n.reach(g.time,rpg.actor.Actor.Reach.CASH,x,y,z);
-        (buying?p:n).receivedLot=lot.copyWhole();
+        if(!city.smart.exchange.on(n)) {
+            n.wantYaw=(float)Math.atan2(n.x-p.x,n.z-p.z);
+            p.reach(g.time,rpg.actor.Actor.Reach.CASH,x,y,z);
+            n.reach(g.time,rpg.actor.Actor.Reach.CASH,x,y,z);
+            (buying?p:n).receivedLot=lot.copyWhole();
+        }
         int witnesses=g.law.crime(p,"DEALING",n.id,Drug.of(c.def()).fine*Drug.of(c.def()).multiplier(qty),null,g.state.newRequestId());
         boolean police=false;
         if(witnesses>0) for(Npc w:g.npcs) if(w.watch() && w.distTo(n)<9 && g.ai.canSee(n,w)) { police=true; break; }
@@ -334,7 +445,7 @@ public final class Market {
             g.ai.say(n,"Police. We're done talking.");
         else if(stock(d,c.id())==0) g.ai.say(n,"That was the last of it.");
         else if(!buying) g.ai.say(n,"Count's right. We're square.");
-        else if(Drug.grade(lot)==Drug.Grade.PREMIUM) g.ai.say(n,"That's the good stuff.");
+        else if(Drug.grade(lot).compareTo(Drug.Grade.FINE)>=0) g.ai.say(n,"That's the good stuff.");
         else g.ai.say(n,"All yours.");
     }
 
@@ -491,6 +602,7 @@ public final class Market {
         m.put("requests", new ArrayList<>(requests)); m.put("counted", new ArrayList<>(counted));
         m.put("milestones", new ArrayList<>(milestones)); m.put("messageIds", new ArrayList<>(messageIds)); m.put("messages", new ArrayList<>(messages));
         m.put("orders",orders);
+        List<Object> hs = new ArrayList<>(); for (Haggle h : talks.values()) hs.add(h.save()); m.put("haggling", hs); m.put("cool", new LinkedHashMap<>(cool)); m.put("argued", new LinkedHashMap<>(argued)); m.put("promised", new LinkedHashMap<>(promised));
         m.put("stats", List.of(purchases, sales, unitsBought, unitsSold, expenditure, revenue, realizedProfit, unitsLost, lossBasis));
         return m;
     }
@@ -513,6 +625,9 @@ public final class Market {
         milestones.clear(); for (Object o : (List<Object>) m.getOrDefault("milestones", List.of())) milestones.add(String.valueOf(o));
         messageIds.clear(); for (Object o : (List<Object>) m.getOrDefault("messageIds", List.of())) messageIds.add(String.valueOf(o));
         messages.clear(); for (Object o : (List<Object>) m.getOrDefault("messages", List.of())) messages.add(String.valueOf(o));
+        talks.clear(); cool.clear(); argued.clear(); promised.clear();
+        ((Map<String, Object>) m.getOrDefault("cool", Map.of())).forEach((k, v) -> cool.put(k, d(v))); ((Map<String, Object>) m.getOrDefault("argued", Map.of())).forEach((k, v) -> argued.put(k, (int) n(v))); ((Map<String, Object>) m.getOrDefault("promised", Map.of())).forEach((k, v) -> promised.put(k, (int) n(v)));
+        for (Object o : (List<Object>) m.getOrDefault("haggling", List.of())) { Map<String, Object> x = (Map<String, Object>) o; Dealer dl = dealers.get((String) x.get("dealer")); if (dl == null) continue; Haggle h = new Haggle(this, dl, x); talks.put(deal(dl, h.parts.getFirst().commodity, h.buying), h); }
         List<Object> s = (List<Object>) m.getOrDefault("stats", List.of(0, 0, 0, 0, 0, 0, 0, 0, 0));
         orders=n(m.getOrDefault("orders",0)); purchases = n(s.get(0)); sales = n(s.get(1)); unitsBought = n(s.get(2)); unitsSold = n(s.get(3)); expenditure = n(s.get(4)); revenue = n(s.get(5)); realizedProfit = n(s.get(6)); unitsLost = n(s.get(7)); lossBasis = n(s.get(8));
     }

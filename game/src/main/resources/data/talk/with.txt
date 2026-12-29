@@ -1,0 +1,136 @@
+# Whoever's walkin' with you. They got eyes, they got feet, and you ain't never told 'em where y'all goin'.
+# Hoodie, you said companions talk like they're stuck in a lift with you. So I wrote 'em some folks you'd wanna be stuck with.
+
+## with
+[tag=fought hurt]
+That's going to hurt tomorrow. You alright?
+[tag=fought !hurt]
+What was their problem? You alright?
+[tag=yours]
+What was that about? They didn't do anything to you.
+[tag=fight]
+My heart's going a mile a minute. You okay?
+[tag=over]
+Okay. That's better. Where to?
+[grave !hurt !grief]
+Oh God. Is that person okay?
+We should call somebody.
+[youhurt grave]
+You look rough. You should see a doctor.
+[youarmed]
+Can you put that away? You're making me nervous.
+[copnear heat]
+Cops. Keep your head down.
+[copnear job~hustler|dealer|regular]
+Cop. Just keep walking.
+[copnear !heat]
+Lot of police around today.
+[rain]
+Of course it's raining.
+My shoes are soaked.
+Is this a walk or a car wash?
+[clear]
+Can't complain about this weather.
+Nice out. Quick, somebody ruin it.
+[hungry]
+I could eat something soon.
+I'm at the point where the pigeons look seasoned.
+[running]
+Slow down a little, will you?
+Are we late, or are we guilty?
+[seated]
+I needed to sit down.
+We could just stay here all day.
+[at=store|shop]
+Do you need anything in here?
+Everything costs more every week.
+Self checkout. So I work here now, for free.
+[at=diner|restaurant]
+Smells good in here.
+The coffee's fine. Don't expect more than that.
+Is it "market price" because they're ashamed?
+[at=hospital]
+I hate the smell of these places.
+Don't touch anything. They'll bill you for touching it.
+[at=gunstore]
+What do you need in a gun store?
+They've got a loyalty card. For guns.
+[at=police]
+Why are we in a police station?
+Act natural. No, not like that. Like somebody else.
+[at=clothing]
+Get yourself something nice. You could use it.
+That shirt's two hundred dollars and it comes with the holes.
+[at=clubhouse|compound]
+Are we even allowed in here?
+Everyone in here has a nickname. That's never good.
+[at=home|unit|apartments]
+So this is where people live, huh? Mine's smaller.
+[morning hour<9]
+I'm not awake yet. Give me a minute.
+You're up early.
+[hour>11.7 hour<13.5]
+Everybody's out for lunch.
+[hour>17 hour<18.5]
+Look at them. All going home from work.
+[hour>19 hour<20.5]
+I like the town better when the lights come on.
+[hour>20.5]
+It's getting late. Where are we going?
+I'll have to go home soon.
+[dayoff]
+Day off. I needed this.
+I turned my phone off. My boss is in there somewhere, screaming.
+[temper=warm]
+This is nice. We should do this more.
+So how have you been? Really.
+I'm glad you asked me along.
+If we ever get arrested, I'm telling everyone you were lovely.
+[temper=hotheaded]
+So what's the plan? I'm getting bored.
+That guy looked at me funny.
+We're walking in circles, aren't we?
+Somebody's going to say something to me today, and I hope they do.
+[temper=timid]
+It's a lot of people out here.
+Can we take the quiet street?
+Sorry. I don't talk much.
+I practiced something to say, and it's gone.
+[temper=calm|reserved]
+Quiet today.
+I don't mind walking. Clears the head.
+You're not much of a talker, are you?
+[]
+I had a dream my bank apologized to me.
+If this turns into a crime, I'd like to be asked first.
+You ever notice every shop here sells the bag for the thing, and not the thing?
+[job=landlord]
+Nice walk. Everything we've passed is undervalued.
+[job=retiree]
+That used to be a hardware store. That was a hardware store, too. We had a lot of screws.
+[job~cook|waiter]
+Don't eat there. I know the guy. I know what he did.
+[job=stylist]
+Don't turn around. That haircut's a crime scene.
+[job~construction]
+I built that. Don't lean on it.
+[holds !gang]
+That {holds.at} building's got {holds} in it. Let's cross the street like we planned to.
+[breakin breakin.who]
+{breakin.who} got robbed, did you hear? They took the {breakin}. I've been hiding my toaster.
+[out]
+{out.at}'s out of {out}. We should've started with {out}.
+[crew=kinfolk]
+Where we goin'? I'm just askin' 'cause my feet are.
+You walk like you got a plan. You ain't got no plan.
+I coulda been in a meetin' right now. So, thank you.
+[crew=demonios]
+Where we headed, homes? I told them I'd be back by the count.
+If anybody asks, this is a business walk.
+You know everybody's looking at us, right? Good.
+[crew=yakuza]
+Where we go? You walk, no agenda.
+You are quiet. I like. Meeting is never quiet.
+[crew=mafia]
+Walk slower. People who hurry look like they did something.
+You see that guy? I know his father. Don't look.

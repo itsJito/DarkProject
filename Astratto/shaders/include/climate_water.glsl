@@ -19,3 +19,17 @@ vec3 reflectedWeather(vec3 position,vec3 direction,vec3 sky,mat4 viewProjection,
     }
     return sky;
 }
+
+#include "include/rain_hit.glsl"
+uniform vec4 uCanopyWind; // shares the wrapped weather clock with precipitation
+vec2 impactSlope(vec2 xz,float distanceMetres,float rain) {
+    if (rain<.001 || distanceMetres>15.) return vec2(0.);
+    vec4 hit=rainHit(floor(xz*2.),uCanopyWind.z);
+    if (hit.w>rain || hit.z<=0. || hit.z>.35) return vec2(0.);
+    vec2 radius=xz-hit.xy;
+    float r=length(radius);
+    // Two damped capillary waves. Stay inside the cell even at maximum radius.
+    float front=r-.36*hit.z;
+    float wave=clamp(1.-abs(front)*58.,0.,1.)-.63*clamp(1.-abs(front+.023)*60.,0.,1.);
+    return radius/max(.004,r)*(.14*wave*(1.-smoothstep(.06,.35,hit.z))*(1.-smoothstep(5.,15.,distanceMetres)));
+}

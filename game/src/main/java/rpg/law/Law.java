@@ -87,7 +87,7 @@ public final class Law {
 
     /** Clock-driven custody; sleeping on a cell slab uses the same release path. */
     public void update() {
-        roofs();
+        roofs(); quits();
         // A fine's unanswered conversation expires even if a doorway prevents the officer catching up.
         for(var entry:new java.util.ArrayList<>(haltedAt.entrySet()))if(g.time-entry.getValue()>10) {
             Actor offender=g.actor(entry.getKey());
@@ -185,7 +185,7 @@ public final class Law {
         settledAt.put(a.id, g.time);
         // (0.4.9) a settled case ends its quarrels: who swung first in them no longer decides a fresh one
         assaultAt.keySet().removeIf(k -> k.offender() == a.id || k.victim() == a.id);
-        swingAt.keySet().removeIf(k -> k.offender() == a.id || k.victim() == a.id);
+        swingAt.keySet().removeIf(k -> k.offender() == a.id || k.victim() == a.id); noQuarrels(a.id);
         // and its sprees: what they do next is a new matter, not more of the one just closed
         sprees.keySet().removeIf(k -> k.culprit() == a.id);
         a.cs.cancel(); a.cs.blocking = false; a.cs.draw = 0;
@@ -412,21 +412,26 @@ public final class Law {
         // a sweep, a yard entered after a suspect (an officer whose missed shots were booked as vandalism was named a suspect
         // and shot by his own side)
         if (culprit instanceof Npc on && (on.watch() || on.soldier) && (kind.equals("VANDALISM") || kind.equals("TRESPASS") || kind.equals("LOCKPICKING"))) return 0;
-        if (g.scripted) System.out.printf("      [crime] %s by %s against %s at (%.1f, %.1f), t %.1f%n", kind, culprit.name, g.nameOf(victim), culprit.x, culprit.z, g.time);
-        crimes++;rememberName(culprit);if(g.actor(victim)!=null)rememberName(g.actor(victim));
+        // the door and then the box behind it: one break-in, one charge. Whoever sees the second bit still saw it
+        double[] in0 = kind.equals("LOCKPICKING") ? sprees.get(new Spree(culprit.id, kind, where != null ? where.jurisdiction() : Places.jurisdiction(culprit.x, culprit.z))) : null;
+        boolean sameJob = in0 != null && in0[2] == victim && g.time - in0[1] < BREAK_IN && (where == null || in0[3] != where.id);   // the same lock twice is him doing it twice
+        if (kind.equals("ROBBERY") || kind.equals("BRANDISHING")) started(culprit, g.actor(victim));
+        if (g.scripted && !sameJob) System.out.printf("      [crime] %s by %s against %s at (%.1f, %.1f), t %.1f%n", kind, culprit.name, g.nameOf(victim), culprit.x, culprit.z, g.time);
+        if (!sameJob) crimes++;
+        rememberName(culprit);if(g.actor(victim)!=null)rememberName(g.actor(victim));
         String jur = where != null ? where.jurisdiction() : Places.jurisdiction(culprit.x, culprit.z);
         double[] spree = SPREE_KINDS.contains(kind) ? sprees.get(new Spree(culprit.id, kind, jur)) : null;
-        boolean repeat = spree != null && g.time - spree[1] < SPREE_WINDOW;
+        boolean repeat = sameJob || spree != null && g.time - spree[1] < SPREE_WINDOW;
         // (DarkProject) the Social Profile weighs the act whether or not anyone saw it (dark.social.Profile)
-        if (culprit == g.player && !repeat) g.city.profile.crime(kind, innocent(victim) || kind.equals("BRANDISHING"), kind.toLowerCase() + " against " + g.nameOf(victim));
+        if (culprit == g.player && !repeat) g.city.profile.crime(kind, innocent(victim), victim, kind.toLowerCase() + " against " + g.nameOf(victim));
         if (culprit instanceof Npc offender && g.player.alive && g.ai.canSee(offender, g.player) && offender.distTo(g.player) < 25) g.city.law.playerSaw(offender);
-        var ev = g.state.commit("CrimeCommitted", culprit.id, victim, jur, cause, kind + " value=" + value);
+        var ev = g.state.commit(sameJob ? "CrimeContinued" : "CrimeCommitted", culprit.id, victim, jur, cause, kind + " value=" + value);
         // (0.3.4, gamefixes: a 200 dollars bounty for vandalism) one rampage is one offence: every pane of a window and every
         // lock forced in the same burst of damage joins the first act's incident, so witnesses remember and report it once
         // and the police charges the scheduled amount once, not ten dollars a shard
         long incident = repeat ? (long) spree[0] : ev.id();
-        if (repeat) spree[1] = g.time;
-        else if (SPREE_KINDS.contains(kind)) sprees.put(new Spree(culprit.id, kind, jur), new double[]{ev.id(), g.time});
+        if (repeat) { spree[1] = g.time; if (sameJob && where != null) spree[3] = where.id; }
+        else if (SPREE_KINDS.contains(kind)) sprees.put(new Spree(culprit.id, kind, jur), new double[]{ev.id(), g.time, victim, where == null ? 0 : where.id});
         // (DarkProject) every offence is an incident on record (private truth); nobody knows of it until it is reported
         var in = g.city.enforcement.incident(incident, kind, culprit, where != null ? where.x : culprit.x, where != null ? where.z : culprit.z);
         // the person it was done to (a recovered round, a call record and blood are read against them)
@@ -456,7 +461,7 @@ public final class Law {
         seen.removeIf(w -> w.friendUntil > g.time && culprit == g.player);
         if (directWitness != null && !seen.contains(directWitness)) seen.add(directWitness);
         for (Npc w : seen) {
-            w.remember(new Memory(kind, who, victim, jur, g.state.minutes, 1f, "witnessed", incident, value, kind.toLowerCase() + " at " + (where == null ? "?" : where.name) + (who == 0 ? " (by a stranger)" : "")), 24);
+            w.remember(new Memory(kind, who, victim, jur, g.state.minutes, 1f, "witnessed", incident, value, kind.toLowerCase() + " at " + (where == null ? "?" : where.name) + (who == 0 ? " (by a stranger)" : "")), Npc.MEMORIES);
             w.memories.get(w.memories.size()-1).witness=w.id;
             // (0.3.5) and what they took in of the culprit, from where they stood
             Memory account = w.memories.get(w.memories.size()-1);
@@ -474,7 +479,7 @@ public final class Law {
             // Jim: seen somebody get hurt. How long that takes to land, and what they do then, is up to them (dark.ai.Shock)
             if (violent && affected != null && affected != culprit && g.city.alarm.shock.violence(w, culprit, affected, kind.equals("MURDER"))) continue;
             if (kind.equals("VANDALISM") && g.city != null && g.city.alarm.shock.rampage(w, culprit, incident)) continue;
-            w.wantYaw=(float)Math.atan2(-(culprit.x-w.x),-(culprit.z-w.z)); if (protest!=null && (!repeat || w.speech == null)) g.ai.say(w,protest);
+            w.wantYaw=(float)Math.atan2(-(culprit.x-w.x),-(culprit.z-w.z)); if (protest!=null && w.companionOf!=culprit.id && (!repeat || w.speech == null)) g.ai.say(w,protest);   // your own mate doesn't yell for the cops, he tells you to your face (Crew)
             // (0.3.0) a start at it, then fear - or, for the police and the hard, anger
             rpg.render.Faces.startle(g, w, w.combatant() ? rpg.render.Faces.Mood.ANGRY : kind.equals("MURDER") || kind.equals("ASSAULT") ? rpg.render.Faces.Mood.AFRAID : rpg.render.Faces.Mood.DISGUSTED, 4);
             w.nextThink = 0;
@@ -486,7 +491,7 @@ public final class Law {
                 report(w, w.memories.get(w.memories.size() - 1), w);
             // violence is shouted to everyone in earshot at once (word of mouth, not a broadcast)
             // (not by the one bleeding out: he's in no state to tell the street who it was)
-            if (w != affected || w.hp > w.maxHp() * .35f) g.ai.rumors.alarm(w, w.memories.get(w.memories.size() - 1));
+            if ((w != affected || w.hp > w.maxHp() * .35f) && (w.companionOf==0 || w.companionOf!=culprit.id)) g.ai.rumors.alarm(w, w.memories.get(w.memories.size() - 1));
         }
         if (kind.equals("VANDALISM") && !repeat && g.city != null) g.city.alarm.shock.crash(culprit, incident, seen);   // Jim: the ones with their backs to it have still got ears
         if (culprit == g.player) {
@@ -500,7 +505,7 @@ public final class Law {
 
     /** Property offences that run on (a smashed window is many panes): repeats within the window are the same incident. */
     private static final Set<String> SPREE_KINDS = Set.of("VANDALISM", "LOCKPICKING", "TRESPASS");
-    static final double SPREE_WINDOW = 90;
+    static final double SPREE_WINDOW = 90, BREAK_IN = 300;
     private record Spree(long culprit, String kind, String jurisdiction) {}
     private final Map<Spree, double[]> sprees = new HashMap<>();
 
@@ -531,7 +536,7 @@ public final class Law {
             if (!seesAftermath) continue;
             Memory m = new Memory(kind, culprit.id, victimId, jur, g.state.minutes, confidence, "circumstantial", eventId, 0, detail);
             m.reported = true;   // never a report: an opinion is not testimony
-            w.remember(m, 24);
+            w.remember(m, Npc.MEMORIES);
             g.state.commit("CrimeSuspected", w.id, culprit.id, jur, eventId, kind + " (circumstantial) by " + w.name);
             if (g.city.alarm.shock.busy(w)) continue;
             if (w.speech == null) g.ai.say(w, kind.equals("MURDER") ? "What did you do to them?" : "What's going on there?");
@@ -544,6 +549,11 @@ public final class Law {
     /** Whether a blow struck by one person on another is a wrong in the law's eyes (not self-defence, an arrest, an outlaw). */
     public boolean unlawful(Actor a, Actor v) { return !lawfulForce(a, v); }
 
+    /** Gave up, cuffed, out cold or on the floor. A second's grace, nobody pulls a punch halfway through a swing. */
+    private boolean finished(Npc s) {
+        var c = g.city.apprehension.cases.get(s.id);
+        return s.restraint != 0 || s.wentDown && g.time - s.reactSince > 1 || c != null && c.step == dark.law.Apprehension.Step.SURRENDER && g.time - c.stepAt > 1;
+    }
     private boolean lawfulForce(Actor a, Actor v) {
         if (rpg.ai.AiSystem.alliedWatch(a,v))return true;
         if (a == null || v == null || a == v || !(a == g.player || a instanceof Npc)) return true;
@@ -554,6 +564,17 @@ public final class Law {
         // no defence in the blows that follow, the one swung at has, from the first swing on
         // (the law's own force first: an outlaw may always be fought, an officer may strike someone wanted, and nobody
         // has a defence against an officer taking them in on a bounty)
+        // Simon: hands up or flat on his back, he's done. A cop who keeps clubbing him is a thug with a badge
+        if (a instanceof Npc cop && cop.watch() && v instanceof Npc s && g.city != null && finished(s) && !g.city.raids.on(cop)) return false;
+        // a bullet answers for itself. A price on his head gets him chased and cuffed, it doesn't get him shot
+        if (a instanceof Npc gun && gun.watch() && !gun.soldier && g.city != null && g.time - gun.gunShotAt <= 1 && !g.city.raids.on(gun)) return g.city.policeArms.shotAllowed(gun, v);
+        // whoever's being robbed or belted can hit back, so can whoever steps in, till he packs it in. After that it's just a kicking
+        if (!(a instanceof Npc badge && (badge.watch() || badge.soldier))) {
+            if (started.containsKey(new Assault(a.id, v.id))) return false;
+            if (at(v, a)) return true;
+            if (quitAt.containsKey(v.id)) return false;
+            if (first(v.id, a.id) > -1 && at(a, null)) return false;
+        }
         if (v instanceof Npc outlaw && (outlaw.role == Npc.Role.MUGGER || outlaw.role == Npc.Role.THUG)) return true;
         if (a instanceof Npc officer && (officer.role == Npc.Role.GUARD || officer.role == Npc.Role.OFFICER) && bounty(v.id, officer.homeJurisdiction) > 0) return true;
         if (v instanceof Npc officer && (officer.role == Npc.Role.GUARD || officer.role == Npc.Role.OFFICER) && bounty(a.id, officer.homeJurisdiction) > 0) return false;
@@ -563,6 +584,8 @@ public final class Law {
         if (a instanceof Npc cop && cop.watch() && (cop.provokedBy(v.id, g.time) || v == g.player && g.city.enforcement.hud()[0] > 0)) return true;
         // whoever's shooting it out with the police is fair game to all of them, not just the one they shot at first
         if (a instanceof Npc cop && cop.watch() && v instanceof Npc s && g.city.apprehension.resisting(s.id) && (g.city.policeArms.lethal(s) || g.city.policeArms.firedRecently(s))) return true;
+        // fists or a stick on somebody who's fighting the cuffs or running from them. That's the job. A bullet answers for itself above
+        if (a instanceof Npc cop && cop.watch() && v instanceof Npc s && g.city != null && g.city.apprehension.resisting(s.id) && g.time - cop.gunShotAt > 1) return true;
         if (a instanceof Npc unit && unit.soldier && g.city.military.authorizedForce(unit, v)) return true;
         double theirs = first(v.id, a.id), mine = first(a.id, v.id);
         if (theirs > -1 || mine > -1) {
@@ -586,10 +609,60 @@ public final class Law {
     public void swung(Actor a, Actor v) {
         if (a == null || v == null || a == v) return;
         Assault k = new Assault(a.id, v.id);
+        if (started.containsKey(k)) started.put(k, g.time); else started(a, v);
         Double was = swingAt.get(k);
         if (was == null || g.time - was > QUARREL) swingAt.put(k, g.time);
         if (swingAt.size() > 256) swingAt.values().removeIf(t -> g.time - t > QUARREL);
     }
+    /** Who went for whom, and when he was last at it. "Give me your wallet" counts, that's a punch that hasn't landed yet. */
+    private final Map<Assault, Double> started = new HashMap<>();
+    /** Since when he's looked like he's packing it in, and when he really had. */
+    private final Map<Long, Double> quitting = new HashMap<>(), quitAt = new HashMap<>();
+    static final float STEP_IN = 25;
+    /** Somebody just made the first move on somebody. Hitting back or stepping in isn't one. */
+    public void started(Actor a, Actor v) {
+        if (a == null || v == null || a == v || lawfulForce(a, v)) return;
+        started.put(new Assault(a.id, v.id), g.time); quitting.remove(a.id); quitAt.remove(a.id);
+    }
+    /** Still at it: with this one, or with somebody close enough for this one to step in. Null: with anybody. */
+    private boolean at(Actor a, Actor other) {
+        for (var k : started.keySet()) if (k.offender == a.id && (other == null || k.victim == other.id || g.actor(k.victim) instanceof Actor x && x.distTo(other) < STEP_IN)) return true;
+        return false;
+    }
+    /** At somebody within reach, right now. */
+    public boolean attacking(Actor a) {
+        for (var k : started.keySet()) if (k.offender == a.id && g.actor(k.victim) instanceof Actor x && x.alive && x.distTo(a) < 5) return true;
+        return false;
+    }
+    /** Hands up, on the floor or legging it. Backing off a step to swing again isn't any of those. */
+    private boolean done(Actor a) {
+        if (a.restraint != 0 || g.city != null && g.city.consciousness.unconscious(a)) return true;
+        if (a instanceof Npc n && (n.wentDown || g.city != null && g.city.apprehension.surrendered(n.id))) return true;
+        boolean gun = !a.sheathed && a.main() != null && dark.item.CityItems.firearm(a.main());
+        if (g.time - a.cs.lastAttack < 1 || gun && g.time - a.gunShotAt < 5) return false;
+        if (a.handsUpUntil > g.time) return true;
+        for (var k : started.keySet()) {
+            if (k.offender != a.id || !(g.actor(k.victim) instanceof Actor x)) continue;
+            float dx = a.x - x.x, dz = a.z - x.z, d = (float) Math.hypot(dx, dz);
+            if (d < 14 && (d < 3 || (a.vx * dx + a.vz * dz) / d < 1.5f)) return false;
+        }
+        return true;
+    }
+    /** A second of that and it's over: the slate's wiped, and the next one to swing is the one who started it. */
+    private void quits() {
+        quitAt.values().removeIf(t -> g.time - t > QUARREL);
+        if (started.isEmpty()) { quitting.clear(); return; }
+        started.values().removeIf(t -> g.time - t > QUARREL);
+        Set<Long> who = new HashSet<>(); for (var k : started.keySet()) who.add(k.offender);
+        quitting.keySet().retainAll(who);
+        for (long id : who) {
+            Actor a = g.actor(id); if (a == null || !a.alive || !done(a)) { quitting.remove(id); continue; }
+            if (g.time - quitting.computeIfAbsent(id, k -> g.time) < 1) continue;
+            started.keySet().removeIf(k -> k.offender == id); quitting.remove(id); quitAt.put(id, g.time);
+            swingAt.keySet().removeIf(k -> k.offender == id || k.victim == id); assaultAt.keySet().removeIf(k -> k.offender == id || k.victim == id);
+        }
+    }
+    private void noQuarrels(long id) { started.keySet().removeIf(k -> k.offender == id || k.victim == id); quitting.remove(id); quitAt.remove(id); }
     /** When a's quarrel with v began on a's side (the first swing or blow within the window), or -1. */
     private double first(long a, long v) {
         Assault k = new Assault(a, v);
@@ -607,7 +680,7 @@ public final class Law {
         Assault key = new Assault(a.id, v.id);
         Double last = assaultAt.get(key);
         if (last != null && g.time - last < 10) return;
-        assaultAt.put(key, g.time);
+        assaultAt.put(key, g.time); started(a, v);
         // a bare-handed brawl is disorderly conduct; a weapon makes it assault
         crime(a, a.main() == null ? "DISORDERLY" : dark.item.CityItems.firearm(a.main()) ? "ARMED_ASSAULT" : "ASSAULT", v.id, 0, null, cause);
     }
@@ -615,7 +688,7 @@ public final class Law {
     public void onKilled(Actor victim, Actor killer, long cause) {
         if(killer!=null && killer.domain!=astratto.ai.AgentDomain.HUMAN && (victim==g.player || victim instanceof Npc)) {
             for(Npc observer:g.ai.witnesses(killer)) if(observer.distTo(victim)<25 && g.vox.sight(observer.x,observer.eyeY(),observer.z,victim.x,victim.chestY(),victim.z)) {
-                observer.remember(new Memory("BEAST_ATTACK",killer.id,victim.id,Places.jurisdiction(victim.x,victim.z),g.state.minutes,1,"witnessed",cause,0,"saw a creature kill "+victim.name),24);
+                observer.remember(new Memory("BEAST_ATTACK",killer.id,victim.id,Places.jurisdiction(victim.x,victim.z),g.state.minutes,1,"witnessed",cause,0,"saw a creature kill "+victim.name), Npc.MEMORIES);
                 g.ai.say(observer,"That beast killed "+victim.name+"!"); observer.fearOf=killer.id;observer.fearX=killer.x;observer.fearZ=killer.z;observer.fearSeenAt=g.time;
             }
             return;
@@ -706,7 +779,7 @@ public final class Law {
         m.reported = true;
         reports++;
         var ev = g.state.commit("CrimeReported", witness.id, m.subject, jur, m.eventId, m.kind + " reported to " + officer.name + "; bounty " + before + " -> " + after);
-        g.city.law.reported(witness, m, officer, ev.id());
+        g.city.law.reported(witness, m, officer, ev.id()); if (m.subject == g.city.me) g.city.adversaries.told(witness);
         g.state.commit("BountyChanged", officer.id, m.subject, jur, ev.id(), before + " -> " + after);
         // a named killing on a case already open: the account goes into it
         if (m.kind.equals("MURDER") && m.victim != 0 && homicide.of(m.victim) != null) homicide.of(m.victim).suspects.merge(m.subject, m.confidence, Float::sum);
@@ -842,7 +915,7 @@ public final class Law {
             other.goal = rpg.ai.Brain.Goal.HELD;
             g.state.commit("WrongfulArrest", guard.id, other.id, guard.homeJurisdiction, 0, other.name + " held on the account of " + account.kind.toLowerCase());
             for (Npc w : g.npcs) if (w != other && w.alive && w.loaded && w.distTo(other) < 14)
-                w.remember(new Memory("SEEN_ARREST", other.id, guard.id, guard.homeJurisdiction, g.state.minutes, 1f, "witnessed", 0, 0, "saw " + other.name + " taken in on a description"), 24);
+                w.remember(new Memory("SEEN_ARREST", other.id, guard.id, guard.homeJurisdiction, g.state.minutes, 1f, "witnessed", 0, 0, "saw " + other.name + " taken in on a description"), Npc.MEMORIES);
             settle(suspect, guard.homeJurisdiction);
             if (g.ui != null) g.ui.closeDialog();
             if (suspect == g.player) g.chat.say(other.name + " is taken in for it. The witness's account fit them as well as you.");
@@ -1010,7 +1083,7 @@ public final class Law {
             jailAdmissions++;
             var incident = g.state.commit("JailAdmission", a.id, by == null ? 0 : by.id, jur, 0, "admission " + jailAdmissions);
             if (by != null && !witnesses.contains(by)) witnesses.add(by);
-            for (Npc witness : witnesses) witness.remember(new Memory("IMPRISONED", a.id, 0, jur, g.state.minutes, 1, "witnessed", incident.id(), jailAdmissions, "was taken to jail"), 24);
+            for (Npc witness : witnesses) witness.remember(new Memory("IMPRISONED", a.id, 0, jur, g.state.minutes, 1, "witnessed", incident.id(), jailAdmissions, "was taken to jail"), Npc.MEMORIES);
             g.city.law.booked(by, b, incident.id(), escrow);
         } else if (a instanceof Npc n) {
             n.arrestedUntil = g.state.minutes + duration;
@@ -1109,7 +1182,7 @@ public final class Law {
         }
     }
 
-    public void clear() { defiance.clear();confronted.clear(); fineAsked.clear(); fineAskedAt.clear(); lastJurisdiction = ""; reminder = ""; roofWarnings.clear();roofCheck=0; reportedCrimes.clear(); reportedLegacy.clear(); swingAt.clear(); bounties.clear(); charges.clear(); homicide.cases.clear(); resisting.clear(); haltedAt.clear(); assaultAt.clear(); settledAt.clear(); sentenceUntil = -1; sentenceJurisdiction = ""; jailAdmissions = 0; sentenceBounty = 0; }
+    public void clear() { defiance.clear();confronted.clear(); fineAsked.clear(); fineAskedAt.clear(); lastJurisdiction = ""; reminder = ""; roofWarnings.clear();roofCheck=0; reportedCrimes.clear(); reportedLegacy.clear(); swingAt.clear(); started.clear(); quitting.clear(); quitAt.clear(); bounties.clear(); charges.clear(); homicide.cases.clear(); resisting.clear(); haltedAt.clear(); assaultAt.clear(); settledAt.clear(); sentenceUntil = -1; sentenceJurisdiction = ""; jailAdmissions = 0; sentenceBounty = 0; }
 
     /** Below this a bounty costs nothing at death; from it the law takes its share of what the dead carried (gamefixes). */
     public static final int FORFEIT_FROM = 25;

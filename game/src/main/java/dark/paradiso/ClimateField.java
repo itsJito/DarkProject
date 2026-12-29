@@ -13,13 +13,14 @@ final class ClimateField {
     final byte[] pixels;
     private final Island.Region[] regions;
     private final Site[] sites;
+    private float lastX=Float.NaN,lastZ,lastHeat,lastDawn;
     private final float[] previous=new float[IDS.length*6];
 
     static final class Site {
         final float[] weights=new float[IDS.length];
         int region;
         String district="";
-        float height, lift, precipitation, air, breeze;
+        float height, lift, precipitation, air, breeze, convergence,trade;
     }
 
     ClimateField(Island map) {
@@ -49,8 +50,7 @@ final class ClimateField {
 
     private static float edge(Island.Region r,float x,float z) {
         double best=Double.MAX_VALUE;
-        var p=r.points();
-        for (int k=1;k<p.length;k++) {
+        for (var p:r.rings()) for (int k=1;k<p.length;k++) {
             double u=x-p[k-1].x(), v=z-p[k-1].z();
             double dx=p[k].x()-p[k-1].x(), dz=p[k].z()-p[k-1].z();
             double a=Math.clamp((dx*u+dz*v)/Math.max(.0001,dx*dx+dz*dz),0,1);
@@ -90,6 +90,11 @@ final class ClimateField {
         s.lift=smooth(72,350,s.height)*(.65f+.23f*grade+.12f*windward);
         s.precipitation=1+windward*(RULES.windward-1)+leeward*(RULES.leeward-1);
         float inland=onIsland ? smooth(15,725,coast) : 0;
+        // Florida-style opposing sea breezes favour inland afternoon growth.
+        // Moist Caribbean hills build cap cloud, while the windward trade
+        // showers favour the early hours, as on the Hawaiian ridges.
+        s.convergence=inland*(.66f+.34f*s.lift)*(1-.85f*leeward);
+        s.trade=windward*s.lift;
         s.air=.94f+.15f*inland+.22f*s.lift;
         s.breeze=1.09f-.18f*inland+.29f*s.lift;
         var district=map.locate("district",x,z);
@@ -109,9 +114,53 @@ final class ClimateField {
 
     private static byte pack(float x) { return (byte)Math.round(clamp(x)*255); }
 
-    /** Rebuild only while a transition or drying actually changes one of the render channels. */
-    void update(Track[] tracks) {
-        boolean dirty=false;
+    // The same moving banks drive cloud density, distant curtains and local drops.
+    // Both noise periods divide the shader's 16 km drift wrap. Interpolating a
+    // small repeating lattice avoids trigonometry or allocations per climate texel.
+    private static final float[] BANKS=new float[64*64];
+    static {
+        for (int i=0;i<BANKS.length;i++) BANKS[i]=(float)variate(DEFAULT_SEED,0,i);
+    }
+
+    private static float noise(float x,float z,int mask) {
+        int ix=(int)Math.floor(x), iz=(int)Math.floor(z);
+        float fx=smooth(x-ix), fz=smooth(z-iz);
+        int a=ix&mask, b=(ix+1)&mask, c=(iz&mask)*64, d=((iz+1)&mask)*64;
+        return mix(mix(BANKS[c+a],BANKS[c+b],fx),mix(BANKS[d+a],BANKS[d+b],fx),fz);
+    }
+
+    static float bank(float x,float z) {
+        float n=.67f*noise(x/512,z/512,31)+.33f*noise(z/256+13,-x/256+7,63);
+        return smooth(.19f,.81f,n);
+    }
+
+    static float showers(float rain,float bank) {
+        // Showers have open edges. A storm keeps a continuous sheet of rain.
+        return rain*(1+(bank-.5f)*(1.62f-.97f*rain));
+    }
+
+    static float cover(float cloud,float rain,float bank) {
+        float build=cloud+smooth(.055f,.39f,cloud)*(.46f*(bank-.5f));
+        return clamp(Math.max(build,Math.min(.97f,rain*1.18f)));
+    }
+
+    // These modulate existing banks. The same seven canonical states,
+    // seasonal weights, county draws and saved clocks remain authoritative.
+    // Do not invalidate every 32 m texel on every frame for sub-byte changes.
+    static float heat(float hour) { return Math.round(1024*smooth(10,15,hour)*(1-smooth(16,20,hour)))/1024f; }
+    static float dawn(float hour) { return Math.round(1024*smooth(1,5,hour)*(1-smooth(6,10,hour)))/1024f; }
+    static float localBank(Site s,float bank,float heat,float dawn) {
+        float lift=s.convergence*heat*.34f+s.trade*dawn*.36f;
+        return bank+(1-bank)*lift;
+    }
+
+    void update(IslandClimate climate,float dx,float dz) {
+        var tracks=climate.tracks;
+        float heat=heat(climate.hour()), dawn=dawn(climate.hour());
+        boolean dirty=dx!=lastX || dz!=lastZ || heat!=lastHeat || dawn!=lastDawn;
+        lastHeat=heat; lastDawn=dawn;
+        lastX=dx;
+        lastZ=dz;
         int n=0;
         for (Track t:tracks) {
             dirty|=previous[n]!=t.cloud; previous[n++]=t.cloud;
@@ -137,9 +186,14 @@ final class ClimateField {
                 breeze+=t.wind*RULES.zones[k].breeze()*w;
             }
             int p=4*i;
-            pixels[p]=pack(cloud);
-            pixels[p+1]=pack(rain*s.precipitation);
-            pixels[p+2]=pack(fog*s.air);
+            float x=map.terrain.x0+(i%width+.5f)*CELL;
+            float z=map.terrain.z0+(i/width+.5f)*CELL;
+            float bank=localBank(s,bank(x-dx,z-dz),heat,dawn);
+            rain=showers(rain,bank)*s.precipitation;
+            pixels[p]=pack(cover(cloud,rain,bank));
+            pixels[p+1]=pack(rain);
+            // The volume pass adds its own mist under rain shafts.
+            pixels[p+2]=pack(fog*s.air*(1-.42f*clamp(rain)));
             pixels[p+3]=pack(wet);
             p+=sites.length*4;
             pixels[p+2]=pack(storm);

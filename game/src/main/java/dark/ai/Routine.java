@@ -108,21 +108,23 @@ public final class Routine {
     public double messBy = -1;
     /** What time their shift starts on each day of the rota (under nought: a day off), and where they come in on it. */
     public double[] rota; public int slot;
+    /** Hoodie: a week with real days off in it. What days they work, Sunday first (null: the old way). */
+    public boolean[] week;
     /** A standard shift (h). */
     public static final double SHIFT = 6.4;
     private double start(int day) { return rota[Math.floorMod(day + slot, rota.length)]; }
     /** Two days off in seven, back to back, not everybody's at once. Nobody skives on the very first day. */
-    public boolean rests(int day) { if (rota != null) return start(day) < 0; if (alone || visitor != null || schedule == Schedule.IDLE || day <= 0) return false; int k = Math.floorMod(day + (int) (early * 1023) % 7, 7); return k < 2; }
+    public boolean rests(int day) { if (week != null) return day > 0 && !week[Math.floorMod(day, 7)]; if (rota != null) return start(day) < 0; if (alone || visitor != null || schedule == Schedule.IDLE || day <= 0) return false; int k = Math.floorMod(day + (int) (early * 1023) % 7, 7); return k < 2; }
 
-    /** Alex: one person and a till. They used to lock up at six with OPEN TILL 20:00 on the door and half the town outside. */
-    private static final java.util.Set<String> ONE_KEEPER = java.util.Set.of("clothing", "jeweler", "gunstore");
+    /** Which job it is, whoever's doing it: gunClerk, gunClerk2 and gunClerk3 all sell guns. */
+    public String job() { return key.replaceAll("\\d+$", ""); }
     /** The working hours of a schedule: {start, end} in hours of the day. */
     public double[] hours() {
         if (rota != null) { double at = start(today); for (int d = 1; at < 0 && d < rota.length; d++) at = start(today + d); return new double[]{at, at + SHIFT}; }
         if (watch != 0) return watch == 1 ? new double[]{7, 13.4} : new double[]{12.6, 19};
         return switch (schedule) {
             case CONSTRUCTION -> new double[]{7, 19};
-            case SHOP -> ONE_KEEPER.contains(postPlace) && "clerk".equals(postPoint) ? dark.econ.Trade.hours(postPlace) : new double[]{8, 18};
+            case SHOP -> new double[]{8, 18};
             case OFFICE -> new double[]{9, 17};
             case BANK -> new double[]{9, 17};
             case POLICE, PATROL -> new double[]{7, 19};

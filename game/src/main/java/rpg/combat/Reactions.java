@@ -69,6 +69,17 @@ public final class Reactions {
         fallen++;
     }
 
+    /** Chris: a shoulder in the back or the ribs. All of him goes, not just the top half: hit up at the chest he dived on his face faster than you can fall. */
+    public void barged(Actor a, float dx, float dz, float impulse) {
+        struck(a, dx, .1f, dz, impulse * .5f, impulse, a.x - dx * .1f, a.y + a.height * .45f, a.z - dz * .1f); if (a.ragdoll == 0) return;
+        g.game.commands().ragdollHit(a.ragdoll, RD_NECK, dx, 0, dz, impulse * .28f, 0); g.game.commands().ragdollControl(a.ragdoll, CONTROL_COLLAPSE, 1); a.cs.cancel(); fallen++;
+    }
+    /** Chris: his foot stops and the rest of him doesn't. */
+    public void tripped(Actor a) {
+        float v = (float) Math.hypot(a.vx, a.vz), dx = v > .3f ? a.vx / v : (float) -Math.sin(a.yaw), dz = v > .3f ? a.vz / v : (float) -Math.cos(a.yaw);
+        struck(a, -dx, .1f, -dz, 38 + 6 * v, 10, a.x + dx * .1f, a.y + .08f, a.z + dz * .1f); if (a.ragdoll == 0) return;
+        g.game.commands().ragdollHit(a.ragdoll, RD_NECK, dx, -.1f, dz, 34 + 6 * v, 0); g.game.commands().ragdollControl(a.ragdoll, CONTROL_COLLAPSE, 1); a.cs.cancel(); fallen++;
+    }
     /** A long fall hands the existing body to Sydney even outside the renderer's view. */
     public void falling(Actor a, float verticalSpeed) {
         if (!a.alive || a.reacting || a instanceof rpg.animal.Animal) return;
@@ -174,6 +185,36 @@ public final class Reactions {
         n.dropped = g.objects.drop(w, tx, n.y + 0.05f, tz);
         n.eq.set(rpg.item.ItemDef.Slot.MAIN, null);
     }
+    /** Where his wrists were a frame ago, for whoever's on his way to the floor. */
+    private final java.util.Map<Long, float[]> reach = new java.util.HashMap<>();
+    private static final boolean HANDS = !"0".equals(System.getenv("HANDS"));
+    /** Chris: awake and going over. Hands get to the ground first, the elbows give, chest after that, face last if at all. Nudges only, SYDNEY does the falling. */
+    private void catchFall(Actor n, Snapshots.Ragdoll rd) {
+        if (!HANDS) return;
+        float dt = (float) g.lastDt, vx = (rd.comX - n.x) / dt, vz = (rd.comZ - n.z) / dt, v = (float) Math.hypot(vx, vz), floor = g.vox.navigation.standY(rd.comX, rd.comY, rd.comZ); float[] p = rd.p, was = reach.get(n.id), now = new float[14];
+        int nk = RD_NECK * 3, pl = RD_PELVIS * 3, hd = RD_HEAD * 3; float tx = p[nk] - p[pl], tz = p[nk + 2] - p[pl + 2], tl = (float) Math.hypot(tx, tz);   // which way he's tipping, not which way he's sliding
+        if (!Float.isFinite(floor) || p[nk + 1] - floor < .16f) { reach.remove(n.id); return; }
+        float dx = tl > .12f ? tx / tl : v > .3f ? vx / v : 0, dz = tl > .12f ? tz / tl : v > .3f ? vz / v : 0; if (dx == 0 && dz == 0) return;
+        boolean front = dx * -(float) Math.sin(rd.yaw) + dz * -(float) Math.cos(rd.yaw) > .2f; int planted = 0;
+        for (int k = 0; k < 2; k++) {
+            if (g.gore != null && g.gore.lost(n, k == 0 ? Gore.Part.ARM_L : Gore.Part.ARM_R)) continue;
+            int s = (k == 0 ? RD_L_SHOULDER : RD_R_SHOULDER) * 3, w = (k == 0 ? RD_L_WRIST : RD_R_WRIST) * 3, at = 6 + k * 3; float[] j = new float[3]; float l = 0;
+            float down = Math.min(.465f, p[s + 1] - floor - .05f), out = (float) Math.sqrt(Math.max(.02f, .48f * .48f - down * down)); float[] to = {p[s] + dx * out, p[s + 1] - down, p[s + 2] + dz * out};
+            // once it's down it stays down, that's the hand taking the weight. following the shoulder it slid along beside him
+            boolean stuck = was != null && was[at + 1] != 0; if (stuck) { to[0] = was[at]; to[1] = floor + .04f; to[2] = was[at + 2]; }
+            if (stuck || p[w + 1] - floor < .12f) { planted++; now[at] = stuck ? was[at] : p[w]; now[at + 1] = 1; now[at + 2] = stuck ? was[at + 2] : p[w + 2]; }
+            for (int i = 0; i < 3; i++) { now[k * 3 + i] = p[w + i]; float have = was == null ? i == 0 ? vx : i == 2 ? vz : 0 : (p[w + i] - was[k * 3 + i]) / dt, body = stuck ? 0 : i == 0 ? vx : i == 2 ? vz : -1; j[i] = Math.clamp((to[i] - p[w + i]) * 18, -8, 8) + body - have; l += j[i] * j[i]; }
+            l = (float) Math.sqrt(l); if (l > .2f) g.game.commands().ragdollHit(n.ragdoll, w / 3, j[0] / l, j[1] / l, j[2] / l, Math.min(2.8f, l * .3f), 0);
+        }
+        now[12] = p[nk + 1]; now[13] = p[hd + 1];
+        if (planted > 0 && front && was != null) {   // the arms are a spring, not a pole: slower the nearer the chest gets
+            float h = p[nk + 1] - floor, fall = (now[12] - was[12]) / dt, want = -Math.max(.35f, (h - .2f) * 3.2f), push = Math.clamp((want - fall) * PROP * planted / 2, 0, PROP * 1.1f);
+            if (push > .1f) for (int s : new int[]{RD_L_SHOULDER, RD_R_SHOULDER}) g.game.commands().ragdollHit(n.ragdoll, s, 0, 1, 0, push / 2, 0);
+            float lift = Math.clamp((p[nk + 1] + .1f - p[hd + 1]) * 14 - (now[13] - was[13]), 0, 3); if (lift > .1f) g.game.commands().ragdollHit(n.ragdoll, RD_HEAD, 0, 1, 0, lift, 0);   // chin up, that's his face
+        }
+        reach.put(n.id, now);
+    }
+    private static final float PROP = Float.parseFloat(System.getenv().getOrDefault("PROP", "9"));
     /** After the engine's frame: where each held body is, and whether it is back on its feet. */
     public void afterFrame(Snapshots.Bodies bodies) {
         for (int i = held.size() - 1; i >= 0; i--) {
@@ -191,6 +232,7 @@ public final class Reactions {
                 }
                 continue;
             }
+            if (rd.state == SYDNEY_FALL && g.time >= n.unconsciousUntil && g.time >= n.shockUntil && g.lastDt > 1e-4) catchFall(n, rd); else reach.remove(n.id);
             // the person is where the body is: its mover follows (so others see, hear and path round it there)
             n.x = rd.comX; n.z = rd.comZ; n.y = footY(rd);
             if (n.body != 0) g.game.commands().moverInput(n.body, 0, 0, 0, 0, 0, MOVER_POSED);
@@ -258,7 +300,7 @@ public final class Reactions {
                     sx = o.x + ox / ol * min; sz = o.z + oz / ol * min;
                 }
                 n.x = sx; n.z = sz; n.yaw = rd.yaw;
-                if (rising) n.riseAt = g.time;
+                if (rising) { n.riseAt = n.riseDipFor = g.time; n.riseDip = Math.max(0, Math.min(10, (n.height * .875f - headUp) / rpg.actor.Body.PX)); }   // Chris: from where he actually is. He used to stand up, squat, and stand up again
                 // back on their feet, the weapon knocked from their hand is theirs again only if it's right at their
                 // feet and nobody's stood over it - not snatched back from across the pavement in one frame
                 boolean guarded = false;

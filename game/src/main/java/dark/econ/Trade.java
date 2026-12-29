@@ -20,7 +20,7 @@ public final class Trade {
     public static final class Book { public int sold; public long money; public final int[] hours = new int[24]; public final int[][] no = new int[No.values().length][24]; public final Set<Long> buyers = new HashSet<>(); public final List<Set<Long>> turned = List.of(new HashSet<>(), new HashSet<>(), new HashSet<>(), new HashSet<>()); }
     public enum Want { GROCERIES, DINNER, CLOTHES, TREAT }
     /** Something somebody means to go out and buy today. */
-    public static final class Errand { public Want want; public String shop; public double at; public long budget; public int tries; public double since = Double.NaN; int day; }
+    public static final class Errand { public Want want; public String shop; public double at; public long budget; public int tries; public double since = Double.NaN; int day, shutAt = -1; }
 
     /** A bag of shopping, and when it's time for another (portions). */
     static final int BAG = 5, LOW = 3;
@@ -81,7 +81,7 @@ public final class Trade {
 
     // ------------------------------------------------------------------ the shop
     public static double[] hours(String shop) {
-        return switch (shop) { case "restaurant" -> new double[]{11.5, 22}; case "diner" -> new double[]{7, 22}; default -> shop.startsWith("vend") ? new double[]{0, 24} : new double[]{8, 20}; };
+        return switch (shop) { case "restaurant", "diner" -> new double[]{7, 22}; case "clubhouse" -> new double[]{15.6, 22}; default -> shop.startsWith("vend") ? new double[]{0, 24} : new double[]{8, 20}; };
     }
     public boolean open(String shop) { double[] h = hours(shop); return hour() >= h[0] && hour() < h[1]; }
     static DevCity.Place place(String shop) { return DevCity.placeOrNull(shop.equals("storefront") ? "commercial" : shop); }
@@ -244,6 +244,7 @@ public final class Trade {
         if (fed(n) && !army(n) || guest(n) || n.id == city.me || !city.ledger.has(Money.checking(n.id)) || done.getOrDefault(n.id, -1) == day()) return null;
         Errand e = plans.get(n.id);
         if (e == null || e.day != day()) { plans.put(n.id, e = plan(n)); if (e.want != null) wish(n, e.want, null); }
+        if (e.want != null && !away && e.shutAt != day() && hour() >= hours(e.shop)[1] && hour() < hours(e.shop)[1] + .5) { e.shutAt = day(); city.life.reactions.shut(n, e.shop); }   // Hoodie, they walk all that way, it shuts, and they just forgot about it. Now they get to swear
         if (e.want == null || hour() < e.at || hour() >= hours(e.shop)[1]) return null;
         return n.routine.working(hour()) || n.routine.bedtime(hour()) ? null : e;
     }
@@ -316,7 +317,8 @@ public final class Trade {
         }
         No why = sell(n, e.shop, sku, qty);
         if (why == null) {
-            if (e.want == Want.GROCERIES) { larder.put(n.id, larder(n) + qty); city.households.groceries += sum; } else city.households.spent += sum;
+            if (e.want == Want.GROCERIES) { larder.put(n.id, larder(n) + qty); city.households.groceries += sum; city.life.lost.armful.took(n, sku, qty); /* Hoodie, he carries it home now. Simon */ } else city.households.spent += sum;
+            if (e.want == Want.CLOTHES || e.want == Want.TREAT) city.life.belongings.bought(n, e.shop, sku);   // Simon: paid for a coat, got a coat
             if (e.want == Want.DINNER) { fill(n, sku, 1); bite(n, e.shop, true); }
             done.put(n.id, day());
             return null;

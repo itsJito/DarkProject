@@ -140,7 +140,7 @@ public final class Alarm {
         // nobody plays it cool with his hands up, or while it's still going off
         if (n.speech == null && !city.apprehension.surrendered(n.id) && city.firearms.shotsNear(n.x, n.z, 45, 12) == 0)
             g.ai.say(n, s.bodies() > 0 ? "There's a body here. We were never here." : n.id % 2 == 0 ? "Not our problem. Walk." : "I didn't see nothing.");
-        n.remember(new Memory(s.bodies() > 0 ? "FOUND_BODY" : "SAW_BLOOD", 0, s.about(), DevCity.CITY, g.state.minutes, 2, "saw", 0, 0, s.bodies() > 0 ? "found a body" : "saw a lot of blood"), 24);
+        n.remember(new Memory(s.bodies() > 0 ? "FOUND_BODY" : "SAW_BLOOD", 0, s.about(), DevCity.CITY, g.state.minutes, 2, "saw", 0, 0, s.bodies() > 0 ? "found a body" : "saw a lot of blood"), Npc.MEMORIES);
     }
 
     /** Somebody's call about a find got through: the open case nearest it hears of it, and so does whoever collects the dead. */

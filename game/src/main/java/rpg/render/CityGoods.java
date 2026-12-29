@@ -27,7 +27,7 @@ public final class CityGoods {
             case "flowers" -> flowers();
             case "pet_food" -> petFood();
             case "trash_bag" -> trashBag();
-            default -> null;
+            default -> Cocktails.of(id);
         };
     }
 

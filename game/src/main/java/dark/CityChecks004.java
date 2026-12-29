@@ -270,6 +270,8 @@ final class CityChecks004 {
         // these sections start a free resident: a sentence or an escape left over from the jail sections is ended the
         // way the game ends one (released: the custody record closed, the player at the station's door)
         c.standoff.reset("scenario reset");
+        // Chris: and the copper gets off his back. He'd start the next one face down with somebody still cuffing him
+        c.arrests.reset(); { var p = g.player; p.proneTilt = 0; p.restraintBlend = 0; p.restraintStyle = 0; p.cs.staggered = 0; if (p.ragdoll != 0) g.reactions.cancel(p); }
         if (c.law.state != dark.law.CityLaw.State.FREE) c.law.release();
         for (var cs : c.law.casesAgainst(c.me)) cs.status = "CLOSED";
         g.player.hp = g.player.maxHp();
@@ -588,13 +590,14 @@ final class CityChecks004 {
     }
     static boolean hotkeyDrawsNothing() { for (int k = 0; k < 5; k++) { g.ui.hotkey(k); if (c.loadout.drawn() != null) return false; } return true; }
 
+    static int cells(rpg.actor.Actor a, rpg.item.ItemDef d) { int k = 0; for (var grid : a.grids()) for (ItemStack s : grid.stacks()) if (s.def == d) k++; return k; }
     /** Reloads: never while holstered; interrupted before the magazine seats nothing moves; the sound matches the gun. */
     static void reloads() {
         t.section("004 Reloads");
         var p = g.player;
         ItemStack gun = gun();
         var st = CityItems.GUNS.get(gun.def.id);
-        if (!p.has(st.ammo(), 2)) { p.store(new ItemStack(st.ammo(), 3)); g.state.mint(st.ammo(), 3); System.out.println("    (scenario) ammunition boxes given for the checks"); }
+        if (!p.has(st.ammo(), 30)) { p.store(new ItemStack(st.ammo(), 60)); g.state.mint(st.ammo(), 60); System.out.println("    (scenario) rounds given for the checks"); }
         c.loadout.draw(gun); t.frames(30);
         gun.charges = Math.max(0, st.magazine() - 4);
         int charges0 = gun.charges, boxes0 = p.count(st.ammo());
@@ -607,10 +610,16 @@ final class CityChecks004 {
         t.need("a drawn gun starts reloading", c.firearms.reloading());
         t.frames(6);
         c.loadout.holsterHand(); t.frames(120); gun = byOrigin(serial);
-        t.need("holstered before the magazine seats: no rounds moved, no box opened", gun.charges == charges0 && p.count(st.ammo()) == boxes0);
+        t.need("holstered before the magazine seats: no rounds moved", gun.charges == charges0 && p.count(st.ammo()) == boxes0);
         c.loadout.draw(gun); t.frames(30); gun = byOrigin(serial);
         c.firearms.reloadRequest(p); t.frames(300); gun = byOrigin(serial);
-        t.need("a reload that finishes fills the gun and opens one box", gun.charges == st.magazine() && p.count(st.ammo()) == boxes0 - 1);
+        t.need("a reload only takes the 4 that were missing", gun.charges == st.magazine() && p.count(st.ammo()) == boxes0 - 4);
+        // two in his pocket, gun dry: two go in, no more
+        int rest = p.count(st.ammo()) - 2; p.takeItems(st.ammo(), rest); g.state.burn(st.ammo(), rest); gun.charges = 0;
+        c.firearms.reloadRequest(p); t.frames(300); gun = byOrigin(serial);
+        t.need("two rounds left load two (" + gun.charges + ")", gun.charges == 2 && p.count(st.ammo()) == 0);
+        g.give(p, st.ammo(), 60); t.need("sixty rounds take one cell", cells(p, st.ammo()) == 1);
+        g.give(p, st.ammo(), 1); t.need("the sixty-first starts a new stack", cells(p, st.ammo()) == 2);
         String snd = dark.combat.Firearms.reloadSound(dark.item.Guns.model(gun.def));
         t.need("the reload sound matches the mechanism (" + snd + ")", g.sfx == null || g.sfx.has(snd));
         relax();
@@ -1445,7 +1454,10 @@ final class CityChecks004 {
         t.need("an officer's pistol fires (one round from its magazine)", fired && c.firearms.shots == shots0 + 1 && sidearm.charges == st.magazine() - 1);
         sidearm.charges = 0; o.cs.reload = 0;
         g.combat.shootCrossbow(o, o.yaw, 1.2f);
-        t.need("empty, the officer reloads from a carried box (the magazine full, one box spent, the gun busy meanwhile)", sidearm.charges == st.magazine() && o.count(st.ammo()) == boxes - 1 && o.cs.reload > 0.5f);
+        t.need("empty, the officer reloads from what he carries (magazine full, that many rounds gone, the gun busy meanwhile)", sidearm.charges == st.magazine() && o.count(st.ammo()) == boxes - st.magazine() && o.cs.reload > 0.5f);
+        // Hoodie, same thing with the pump: it's shells out his pocket now, not a box a pull
+        c.policeArms.ready(sg, g.player); sg.goal = rpg.ai.Brain.Goal.IDLE; sg.fightTarget = 0; ItemStack pump = sg.eq.get(rpg.item.ItemDef.Slot.MAIN); var shells = CityItems.GUNS.get("pump_shotgun"); int had = sg.count(shells.ammo());
+        sg.sheathed = false; sg.cs.reload = 0; if (t.need("the pump's in his hands", pump != null && pump.def.id.equals("pump_shotgun"))) { pump.charges = 0; g.combat.shootCrossbow(sg, sg.yaw, 1.2f); int in = pump.charges, left = sg.count(shells.ammo()); t.need("the sergeant loads real shells (" + in + " in, " + had + " to " + left + ")", in > 0 && in <= shells.magazine() && had - left == in); }
         cleanSlate(); c.policeArms.update(); t.frames(40); c.policeArms.update();
         // put away after a warning: settled, no star
         o = officerAhead("officer2", 7);

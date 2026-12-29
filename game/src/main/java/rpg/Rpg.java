@@ -70,6 +70,8 @@ public final class Rpg implements GameModule {
     public float[] reviewCam;
     /** Trying something on: nobody else gets in the mirror. */
     public boolean fitting;
+    /** David: whoever wants the last word on the camera (the inventory). */
+    public java.util.function.Consumer<rpg.actor.PlayerController> staged;
     public rpg.actor.Traversal traversal;
     public rpg.actor.Ladders ladders;
     public rpg.actor.BodyCarry carrying;
@@ -141,7 +143,8 @@ public final class Rpg implements GameModule {
     /** Set when a block edit should refresh the minimap. */
     public boolean mapDirty = true;
     private final boolean audioOnRequest;
-    private final float[] mix = new float[2 * 4096];
+    /** The last frame of sound, when there's no speaker to send it to (checks). */
+    public final float[] mix = new float[2 * 4096];
 
     public Rpg(Game game, String name, Appearance look, boolean scripted) {
         this.game = game;
@@ -332,7 +335,7 @@ public final class Rpg implements GameModule {
         boolean frozen = aiDisabled();
         if (frozen && !wasFrozen) { ai.holdAll(); animals.holdAll(); }
         wasFrozen = frozen;
-        if (!frozen) { repairs.update(); ai.update(dt); city.life.scenarios.update(dt); city.life.onlookers.update(dt); city.life.habits.update(); city.life.motives.update(); city.life.space.update(); city.life.quarrels.update(); city.life.wary.update(); riding.update(dt); animals.update(dt); riding.landings(); }
+        if (!frozen) { repairs.update(); ai.update(dt); city.life.scenarios.update(dt); city.life.onlookers.update(dt); city.life.habits.update(); city.life.motives.update(); city.life.space.update(); city.life.quarrels.update(); city.life.aid.update(dt); city.life.lost.update(); city.life.belongings.update(); city.life.wary.update(); city.life.reactions.update(); riding.update(dt); animals.update(dt); riding.landings(); }
         if (PROF) mark(6);
         carrying.update();
         if (PROF) mark(7);
@@ -481,7 +484,7 @@ public final class Rpg implements GameModule {
         return rememberedNames.getOrDefault(id,"someone");
     }
 
-    public boolean notarget() { return ui != null && ui.console.invisible; }
+    public boolean notarget() { return ui != null && ui.console.invisible || city != null && city.story != null && (city.story.stage.on() || city.story.ignored()); }
     /** The console's ai_disabled: every mind is frozen. */
     private boolean wasFrozen;
     public boolean aiDisabled() { return ui != null && ui.console.on("ai_disabled"); }
@@ -517,7 +520,7 @@ public final class Rpg implements GameModule {
         if(worldReady && !plannedEdits && repairs!=null && before!=id && !rpg.world.Blocks.objectCell(before) && before!=rpg.world.Blocks.DOOR && before!=rpg.world.Blocks.LOCKED_DOOR
                 && (id==rpg.world.Blocks.AIR || rpg.world.Blocks.charred(id) || rpg.world.Blocks.dual(before) && id==rpg.world.Blocks.survivorOf(before)))repairs.broken(x,y,z,before,"damage");
         vox.edited(x,y,z,before,id);
-        if (worldReady && before != id && (before == rpg.world.Blocks.LAMP || id == rpg.world.Blocks.LAMP)) lampEdits.add(new int[]{x, y, z, id});
+        if (worldReady && before != id && (before == rpg.world.Blocks.LAMP || id == rpg.world.Blocks.LAMP || before == rpg.world.Blocks.SOFT_LAMP || id == rpg.world.Blocks.SOFT_LAMP)) lampEdits.add(new int[]{x, y, z, id});
         game.commands().blockSet(x, y, z, id); mapDirty = true; mapColumns.add(x << 16 | (z & 0xFFFF));
         if (chemistry != null && (id == rpg.world.Blocks.AIR || id == rpg.world.Blocks.EMBERS || id == rpg.world.Blocks.WATER)) chemistry.cleared(x, y, z);
     }

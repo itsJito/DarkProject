@@ -203,7 +203,7 @@ public final class ItemActions {
             a.takeItems(food, 1);
             g.state.burn(food, 1);
             float before = a.hp;
-            a.hp = Math.min(a.maxHp(), a.hp + food.heal);
+            a.hp = Math.min(a.maxHp(), a.hp + a.maxHp() * dark.item.CityItems.meal(food).hp() / 100 * (a == g.player ? g.city.needs.help('h') : 1));
             a.cs.castCooldown = 0.4f;
             g.state.commit(req, "Ate", a.id, 0, null, 0, food.name + String.format(" hp %.0f -> %.0f", before, a.hp));
             // (DarkProject) in DevCity what is eaten feeds the hunger meter (dark.life.Needs)
@@ -211,6 +211,7 @@ public final class ItemActions {
                 n.hunger = Math.max(0,n.hunger-dark.item.CityItems.NUTRITION.get(food.id));
                 if (n.routine != null) { n.routine.lastSnack = g.time; g.city.trade.snack(n); }
             }
+            if (dark.item.CityItems.cocktail(food)) { g.city.alcohol.sip(a, dark.item.CityItems.COCKTAILS.get(food.id)); var bar = g.city.smart.counters.bars.stream().filter(b -> a.distTo(b.f.x, b.f.z) < 14).findFirst().orElse(null); if (bar != null) bar.leave(a, food.id); }   // Simon: the glass stays there, you don't walk out with it
             if (a == g.player) { g.city.needs.ate(food); if (g.sfx != null) g.sfx.ui("eat", 0.6f); return Result.ok(); }
             return Result.ok();
         }));
@@ -296,8 +297,7 @@ public final class ItemActions {
         // ammunition of the same kind joins the worn stack
         ItemStack worn = a.eq.get(where);
         if (where == Slot.AMMO && worn != null && worn.sameKind(s)) {
-            grid.take(slot, s.amount);
-            worn.absorb(s);
+            worn.absorb(grid.take(slot, s.amount));   // Chris: my bug from the shelf, but with bullets. take() empties s, so this was topping you up with none and eating the box
             g.state.commit(req, "Equipped", a.id, 0, null, 0, d.name + " -> " + where);
             return Result.ok();
         }

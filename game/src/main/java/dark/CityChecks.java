@@ -8,9 +8,12 @@ import dark.property.Leases;
 import dark.role.Roles;
 import dark.world.CityFixtures;
 import dark.world.DevCity;
+import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import rpg.SaveSystem;
+import rpg.actor.Actor;
 import rpg.ai.Npc;
 import rpg.item.ItemDef;
 import rpg.item.ItemStack;
@@ -55,7 +58,7 @@ final class CityChecks {
                     if (name.trim().equals("allEvents")) { CityChecksEvents.all(); continue; }
                     if (name.trim().equals("allStress")) { CityChecksStress.all(); continue; }
                     if (name.trim().equals("allArrest")) { CityChecksStress.arrestSet(); continue; }
-                    for (Class<?> k : new Class<?>[]{CityChecks.class, CityChecksScenes.class, CityChecksLife.class, CityChecksReported.class, CityChecksReel.class, CityChecksCorner.class, CityChecksMonth.class, CityChecksDispatch.class, CityChecksPrompts.class, CityChecksBrickle.class, CityChecksBreakIn.class, CityChecksContracts.class, CityChecksMoves.class, CityChecksRampage.class, CityChecksSquads.class, CityChecksCompound.class, CityChecksClothes.class, CityChecksUi.class, CityChecksNerve.class, CityChecksRobbery.class, CityChecksBank.class, CityChecksSmart.class, CityChecksV12.class, CityChecks004.class, CityChecks005.class, CityChecks006.class, CityChecks008.class, CityChecks010.class, CityChecksEvents.class, CityChecksChaos.class, CityChecksQa.class, CityChecksHeist.class, CityChecksMelee.class, CityChecksStress.class, CityChecks015.class, CityChecks020.class, CityChecksRaid.class, CityChecksTalk.class, CityChecksBodies.class, CityChecksGore.class}) { try { m = k.getDeclaredMethod(name.trim()); break; } catch (NoSuchMethodException e) { } }
+                    for (Class<?> k : new Class<?>[]{CityChecks.class, CityChecksScenes.class, CityChecksLife.class, CityChecksReported.class, CityChecksReel.class, CityChecksStory.class, CityChecksCrew.class, CityChecksCorner.class, CityChecksMonth.class, CityChecksDispatch.class, CityChecksPrompts.class, CityChecksBrickle.class, CityChecksBreakIn.class, CityChecksContracts.class, CityChecksMoves.class, CityChecksRampage.class, CityChecksSquads.class, CityChecksCompound.class, CityChecksTurf.class, CityChecksClothes.class, CityChecksUi.class, CityChecksNerve.class, CityChecksRobbery.class, CityChecksBank.class, CityChecksSmart.class, CityChecksDrugs.class, CityChecksV12.class, CityChecks004.class, CityChecks005.class, CityChecks006.class, CityChecks008.class, CityChecks010.class, CityChecksEvents.class, CityChecksChaos.class, CityChecksQa.class, CityChecksHeist.class, CityChecksMelee.class, CityChecksStress.class, CityChecks015.class, CityChecks020.class, CityChecksRaid.class, CityChecksTalk.class, CityChecksBodies.class, CityChecksGore.class}) { try { m = k.getDeclaredMethod(name.trim()); break; } catch (NoSuchMethodException e) { } }
                     if (m == null) throw new NoSuchMethodException(name);
                     m.setAccessible(true); m.invoke(null);
                 }
@@ -195,6 +198,39 @@ final class CityChecks {
         t.frames(3);
         t.hud.dialog(g.dialogue.talk(n));
         return t.hud.open();
+    }
+    /**
+     * Simon: Howard caught one of ours walking into a street lamp. So: nobody gets a spot till the line to it's clear. Shins, belt
+     * and head, shoulders' width (half is half of that), furniture, posts, and nobody stood in it except whoever's meant to be.
+     */
+    static boolean open(float ax, float az, float bx, float bz, float half, Collection<? extends Actor> meant) { return inTheWay(ax, az, bx, bz, half, meant) == null; }
+    /** What's in the way, by name and where. Null: go on, walk. */
+    static String inTheWay(float ax, float az, float bx, float bz, float half, Collection<? extends Actor> meant) {
+        float dx = bx - ax, dz = bz - az, l = Math.max(.01f, (float) Math.hypot(dx, dz)), nx = -dz / l * half, nz = dx / l * half, h = rpg.world.Ground.at(ax, az);
+        for (var o : g.objects.near((ax + bx) / 2, (az + bz) / 2, l / 2 + 2)) if (Math.abs(o.y - h) < 2 && off(o.x, o.z, ax, az, dx, dz, l) < half + .45f) return String.format(Locale.ROOT, "%s at %.1f,%.1f", o instanceof rpg.objects.Furniture f ? f.name : o.getClass().getSimpleName().toLowerCase(Locale.ROOT), o.x, o.z);
+        for (Npc n : g.npcs) if (n.loaded && n.alive && !meant.contains(n) && off(n.x, n.z, ax, az, dx, dz, l) < half + .35f) return String.format(Locale.ROOT, "%s at %.1f,%.1f", n.name, n.x, n.z);
+        for (int k = 0; k <= l * 2; k++) { float u = Math.min(1, k / (l * 2)), x = ax + dx * u, z = az + dz * u, y = rpg.world.Ground.at(x, z); if (Math.abs(y - h) > .6 || !g.vox.navigation.validPoint(x, y, z, d -> false)) return String.format(Locale.ROOT, "nowhere to stand at %.1f,%.1f", x, z); }
+        for (float s : new float[]{-1, 0, 1}) for (float y : new float[]{.25f, 1, 1.7f}) if (!g.vox.clear(ax + nx * s, h + y, az + nz * s, bx + nx * s, rpg.world.Ground.at(bx, bz) + y, bz + nz * s)) return String.format(Locale.ROOT, "something solid %.1f m up", y);
+        return null;
+    }
+    private static float off(float x, float z, float ax, float az, float dx, float dz, float l) { float u = Math.clamp(((x - ax) * dx + (z - az) * dz) / (l * l), 0, 1); return (float) Math.hypot(x - ax - dx * u, z - az - dz * u); }
+    /**
+     * The spot moves, the check doesn't. (cx, cz) is the middle of the scene, a and b are the ends of the walk measured from it. Back
+     * comes the nearest middle where the whole walk's clear. Null, and the run's failed: there isn't one within 16 m.
+     */
+    static float[] way(float cx, float cz, float ax, float az, float bx, float bz, float half, Collection<? extends Actor> meant) {
+        String why = inTheWay(cx + ax, cz + az, cx + bx, cz + bz, half, meant); if (why == null) return new float[]{cx, cz};
+        for (int k = 1; k < 420; k++) { double a = k * 2.4, d = .8 * Math.sqrt(k); float x = cx + (float) (Math.cos(a) * d), z = cz + (float) (Math.sin(a) * d); if (!open(x + ax, z + az, x + bx, z + bz, half, meant)) continue; System.out.printf(Locale.ROOT, "    (way) %s, so the scene's moved %.1f m to %.1f,%.1f%n", why, d, x, z); return new float[]{x, z}; }
+        t.need("a clear way to walk (" + why + ")", false); return null;
+    }
+    /** Holding forward and going nowhere: a second of that and the run's failed. Pushing a wall on purpose? Say pushing = true first. */
+    static boolean pushing; private static float px, py, pz; private static int held; private static boolean told;
+    static void walked() {
+        if (g == null) return; var p = g.player; if (p == null || g.controller == null || pushing || g.controller.in.forward <= 0 || !p.alive || p.reacting || p.ragdoll != 0 || p.restraint != 0 || p.riding != 0 || p.swimMode != 0 || p.working != null || g.ui != null && g.ui.screen != null) { held = 0; told = false; return; }
+        if (held++ == 0) { px = p.x; py = p.y; pz = p.z; return; } if (held < 60) return; double went = Math.hypot(p.x - px, p.z - pz) + Math.abs(p.y - py); held = 0;   // up a ladder counts
+        if (went >= .5) { told = false; return; } if (told) return; told = true;
+        float fx = -(float) Math.sin(g.controller.camYaw), fz = -(float) Math.cos(g.controller.camYaw); String what = inTheWay(p.x + fx * .3f, p.z + fz * .3f, p.x + fx * 1.2f, p.z + fz * 1.2f, .3f, List.of());
+        t.need(String.format(Locale.ROOT, "the player's not walking into anything (%.2f m in a second at %.1f,%.1f: %s)", went, p.x, p.z, what == null ? "nothing I can name" : what), false);
     }
     static void close() { t.hud.closeDialog(); }
     /** Stands at one point of a place facing another (for a screenshot of an interior), and lets the prompts settle. */
@@ -504,7 +540,7 @@ final class CityChecks {
         t.need("there is no global role switch: the journal lists offers but cannot change role", c.roles.accept(c.me, "store_job") != null);
         talk("manager"); pick("Any work?"); talk("manager"); pick("Trial: "); runTask();
         talk("manager"); pick("Hear offer"); pick("Accept");
-        t.need("accepting through the giver makes the resident a Service Worker (Employee)", c.roles.has(c.me, Roles.Role.SERVICE_WORKER) && c.roles.rankName(c.me).equals("Employee"));
+        t.need("accepting through the giver makes the resident a Service Worker (Entry)", c.roles.has(c.me, Roles.Role.SERVICE_WORKER) && c.roles.rankName(c.me).equals("Entry"));
         close();
     }
 
@@ -806,8 +842,8 @@ final class CityChecks {
         g.player.vx = 9; g.player.vz = 0; g.player.grounded = true;
         c.needs.update(5); float tired = c.needs.fatigue;
         g.player.vx = 0;
-        c.needs.update(5);
-        t.need("sprinting builds fatigue, resting eases it", tired > 0 && c.needs.fatigue < tired);
+        c.needs.slept(60);
+        t.need("sprinting builds fatigue, only sleep takes it off", tired > 0 && c.needs.fatigue < tired);
         Npc lena = npc("lena");
         for (int i = 0; i < 3; i++) { talk("lena"); pick("Compliment"); g.time += 50; }
         g.give(g.player, CityItems.FLOWERS, 1); talk("lena"); pick("Give flowers");
@@ -1755,7 +1791,7 @@ final class CityChecks {
         Dialog d = talk("grace");
         t.need("an informed resident responds to what they know", d.text.contains("know what you did"));
         close();
-        while (c.profile.tierIndex() < 3) c.profile.event("RAMPAGE", 0, "test: sustained cruelty");
+        while (c.profile.tierIndex() < 3) c.profile.event("MURDER", 0, "test: sustained cruelty");
         String police = c.roles.eligibility(c.me, c.roles.offers.get("police_job"));
         t.need("a profile-gated opportunity changes (the police won't take a Criminal-tier resident)", c.profile.tier().equals("Criminal") && police != null);
         t.need("Social Profile alone is never grounds for arrest", c.law.casesAgainst(c.me).stream().noneMatch(cs -> cs.charges.isEmpty()));
@@ -2056,7 +2092,7 @@ final class CityChecks {
                 && npc("unionPresident").routine.postPlace.equals("union") && npc("mafiaBoss").routine.postPlace.equals("clubhouse") && npc("sergeant").routine.postPlace.equals("police"));
         t.need("independent crime needs no enrolment (Dee and Tasha belong to no organisation)", c.roles.org(Residents.id("gangLeader")) == null && c.roles.org(Residents.id("gangMember")) == null);
         // the Italian Mafia: a little edge, then a word from Sal and the business-service assignment (Union + Mafia is permitted)
-        while (c.profile.tierIndex() < 1) c.profile.event("BRIBE", 0, "test: greased a palm");
+        while (c.profile.tierIndex() < 1) c.profile.event("ABUSE_OF_AUTHORITY", 0, "test: greased a palm");
         c.relations.nudge(Residents.id("mafiaMember"), c.me, 1.5f, "test fixture");
         atWork("mafiaMember"); atWork("mafiaBoss");
         talk("mafiaMember"); pick("The owner?");

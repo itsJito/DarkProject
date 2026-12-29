@@ -516,14 +516,30 @@ public final class ItemModels {
         int c = mat(d.color), dark = sh(c, 0.7f), strap = mat(0x3A2614), buckle = metal(0xB8A060);
         switch (d.id) {
             case "basic_backpack" -> {
-                VoxModel m = new VoxModel(13, 15, 8);
-                m.box(1, 0, 1, 11, 11, 6, c);
-                m.box(1, 9, 1, 11, 13, 7, dark);           // the flap
-                m.box(3, 2, 7, 9, 6, 7, c);                // the front pocket
-                m.set(6, 9, 8 - 1, buckle);
-                m.box(3, 0, 0, 3, 13, 0, strap); m.box(9, 0, 0, 9, 13, 0, strap);
-                m.box(5, 14, 3, 7, 14, 4, strap);          // the carry loop
-                return new Model(m, 6.5f, 0.5f, 3.5f);
+                // canvas, a lid, a front pocket, a bottle pocket each side, straps on the back of it
+                VoxModel m = new VoxModel(16, 18, 10); int web = mat(0x20242A), lite = sh(c, 1.18f);
+                m.box(2, 0, 1, 13, 14, 6, c); m.box(3, 15, 1, 12, 16, 6, c); m.box(2, 0, 1, 13, 1, 6, dark); m.box(2, 12, 1, 13, 12, 7, web);
+                m.box(2, 13, 6, 13, 15, 7, lite); m.box(4, 2, 7, 11, 8, 8, lite); m.box(4, 8, 7, 11, 8, 8, dark); m.box(4, 6, 8, 11, 6, 8, web);
+                m.box(1, 1, 2, 1, 6, 5, dark); m.box(14, 1, 2, 14, 6, 5, dark); m.box(1, 6, 2, 1, 6, 5, web); m.box(14, 6, 2, 14, 6, 5, web);
+                for (int x : new int[]{5, 10}) { m.box(x, 9, 7, x, 13, 7, web); m.set(x, 10, 8, buckle); }
+                m.box(4, 1, 0, 5, 14, 0, web); m.box(10, 1, 0, 11, 14, 0, web); m.box(6, 17, 3, 9, 17, 4, web); m.set(6, 16, 3, web); m.set(9, 16, 3, web);
+                return new Model(m, 8f, 0.5f, 1f);
+            }
+            case "stash_bag" -> {
+                // a gym duffel: round body, hard ends, zip down the top, two grab loops
+                VoxModel m = new VoxModel(24, 14, 12); int web = mat(0x596472), zip = metal(0xA7AFB8), lite = sh(c, 1.35f);
+                for (int x = 1; x < 23; x++) for (int y = 0; y < 11; y++) for (int z = 0; z < 11; z++) { float dy = (y - 4.8f) / 5.2f, dz = (z - 5) / 5.4f; if (dy * dy * dy * dy + dz * dz * dz * dz > 1) continue; boolean end = x < 3 || x > 20; m.set(x, y, z, end ? dark : y < 2 ? dark : x == 3 || x == 20 ? web : c); }
+                m.box(4, 10, 5, 19, 10, 5, zip); m.set(18, 10, 6, buckle); m.box(8, 3, 11, 15, 7, 11, lite); m.box(8, 7, 11, 15, 7, 11, zip);
+                for (int x : new int[]{6, 17}) { m.box(x, 1, 11, x, 9, 11, web); m.box(x, 1, 0, x, 9, 0, web); m.box(x, 10, 8, x, 12, 8, web); m.box(x, 10, 2, x, 12, 2, web); }
+                m.box(7, 12, 8, 16, 12, 8, web); m.box(7, 12, 2, 16, 12, 2, web);
+                return new Model(m, 12f, 5f, 0.5f);
+            }
+            case "duffel_strap" -> {
+                // round him: hip to shoulder in front, over the top, back down behind
+                VoxModel m = new VoxModel(17, 24, 10); int web = mat(0x596472);
+                for (int y = 0; y < 23; y++) { int x = 1 + Math.round(y * 12 / 22f); m.box(x, y, 0, x + 2, y, 0, web); m.box(x, y, 9, x + 2, y, 9, web); }
+                m.box(13, 23, 0, 15, 23, 9, web); m.box(0, 0, 0, 0, 1, 9, web); m.box(6, 9, 0, 9, 11, 0, metal(0x8E98A4));
+                return new Model(m, 8.5f, 0, 5f);
             }
             case "leather_pouch" -> {
                 VoxModel m = new VoxModel(9, 8, 5);

@@ -88,7 +88,7 @@ g. Brand Vision. Projects developed, published, or supported under Astratto Game
 
 Platforms may include, but are not limited to, personal computers, Xbox One, PlayStation 4, Xbox Series S/X, PlayStation 5, Nintendo Switch, Nintendo Switch 2, and successor or emerging platforms, subject to technical feasibility, licensing, and approval.
 
-Principal Project. DarkProject, an internal working name, is designated the primary development project of Astratto Games. DarkProject is a third-person, open-world modern-life role-playing game and immersive simulation, designated M (Mature 17+) for content classification, set on the fictional Island of Paradiso and powered by the ASTRATTO Engine. The player creates a resident within a persistent, autonomous society and may pursue employment, business ownership, relationships, property, recreation, public service, or criminal affiliations within an interconnected economy and legal system shaped by player agency, emergent events, and lasting consequences.
+Principal Project. Public Record, internally referred to as “DarkProject,” is designated the primary development project of Astratto Games. The project is a third-person, open-world modern-life role-playing game and immersive simulation, designated M (Mature 17+) for content classification, set on the fictional Island of Paradiso and powered by the ASTRATTO Engine. The player creates a resident within a persistent, autonomous society and may pursue employment, business ownership, relationships, property, recreation, public service, or criminal affiliations within an interconnected economy and legal system shaped by player agency, emergent events, and lasting consequences.
 
 
 Section 3: Administrative Structure and Authority
@@ -161,7 +161,7 @@ f. Smaller-scale games and prototypes intended to test engine features or explor
 
 Technology and Engine. Astratto North shall maintain the Technology and Engine functions formerly assigned to Astratto East. These functions shall support development and maintenance of proprietary engines, internal tools, middleware, reusable technical frameworks, and development systems used across Astratto Games.
 
-ASTRATTO Engine. The ASTRATTO Engine (Advanced Simulation and Transformative Rendering for Animated, Tactile, and Totally Optimized Worlds) is recognized as a completed, independent, reusable voxel game engine. The engine revision incorporated into DarkProject is version 2.1.0, with documented API revisions through version 2.7. Its architecture includes a C++17 native core, Java 21 bindings, and modular Java/C++ gameplay integration through a versioned C interface. Its established capabilities include editable voxel worlds, multithreaded chunk meshing and dynamic relighting; OpenGL 4.5 hybrid global illumination, deferred lighting, soft shadows, ambient occlusion, reflections, volumetric effects, foliage, props, decals, temporal upscaling, and post-processing; character, rigid-body, soft-body, and vehicle physics, including Impulsis and Sydney 3 biomechanical ragdolls; policy-driven artificial intelligence, perception, adaptive pathfinding, and navigation; UltraEngine positional audio with occlusion and reverb; input systems, 2D rendering, fonts, tools, and automated testing. Completion as an independent engine does not eliminate the continuing requirements for maintenance, optimization, platform validation, and game-specific integration.
+ASTRATTO Engine. The ASTRATTO Engine (Advanced Simulation and Transformative Rendering for Animated, Tactile, and Totally Optimized Worlds) is recognized as a completed, independent, reusable voxel game engine. The engine revision incorporated into Public Record (internally designated “DarkProject”) is version 2.1.0, with documented API revisions through version 2.7. Its architecture includes a C++17 native core, Java 21 bindings, and modular Java/C++ gameplay integration through a versioned C interface. Its established capabilities include editable voxel worlds, multithreaded chunk meshing and dynamic relighting; OpenGL 4.5 hybrid global illumination, deferred lighting, soft shadows, ambient occlusion, reflections, volumetric effects, foliage, props, decals, temporal upscaling, and post-processing; character, rigid-body, soft-body, and vehicle physics, including Impulsis and Sydney 3 biomechanical ragdolls; policy-driven artificial intelligence, perception, adaptive pathfinding, and navigation; UltraEngine positional audio with occlusion and reverb; input systems, 2D rendering, fonts, tools, and automated testing. Completion as an independent engine does not eliminate the continuing requirements for maintenance, optimization, platform validation, and game-specific integration.
 
 The ASTRATTO Engine and all related software tools, middleware, and technical frameworks shall be owned by LVR and, by extension, VEIN Enterprises. Astratto North shall manage and maintain those assets on behalf of LVR and VEIN Enterprises.
 
@@ -171,11 +171,11 @@ Current North Personnel. The following personnel constitute the current North ro
 
 a. Charles Eget — Technical Director, Astratto North.
 
-b. Jim Greene — Junior Programmer.
+b. Simon Nasir — Junior Programmer.
 
-c. Adam White — Junior Programmer.
+c. Chris Hyde — Junior Programmer.
 
-d. Alex Brown — Junior Programmer.
+d. David Morales — Junior Programmer.
 
 North personnel shall report to the Technical Director, subject to the production and executive reporting structure established in Section 3. The personnel list above replaces the legacy numerical staffing schedule in prior versions of this Article. It records the presently established roster and does not create a mandatory minimum headcount or guarantee that additional positions are filled.
 
@@ -223,7 +223,7 @@ a. Mark Leonard — Technical Director, Astratto South.
 
 b. Aaron Rogers — Junior 3D Artist.
 
-c. Leslie Mills — Junior 3D Artist.
+c. Mr. Leslie Mills — Junior 3D Artist.
 
 d. Andrew Horton — Junior 3D Artist.
 

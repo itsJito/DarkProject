@@ -55,14 +55,12 @@ void main() {
     vec2 slope = (rip.rb-.5)*.26+(grain.rg-.5)*.12+(flecks.br-.5)*.080;
     slope += .021*sin(q*vec2(1.9,3.1)+.77*uTime);
     slope *= (1.-smoothstep(15.,240.,dist))*(.57+.42*river);
+    vec2 impact=vec2(0.);
     if (uClimateOn!=0) {
         float rain=climateAt(vP.xz).g;
         slope*=1.+.39*rain;
-        float ripples=rain*(1.-smoothstep(5.,44.,dist));
-        if (ripples>.001) {
-            vec2 rings=texture(uDetail,u*.51+vec2(-.04,.08)*uTime).rg-.5;
-            slope+=rings*.09*ripples;
-        }
+        impact=impactSlope(u,dist,rain);
+        slope+=impact;
     }
     vec3 N = normalize(vN+vec3(slope.x,0.,slope.y));
     vec3 R = reflect(-V,N);
@@ -88,6 +86,7 @@ void main() {
     vec3 trans = exp(-path*vec3(.9,.39,.34));
     float sunTrans=uVolumeOn!=0 ? skyTransmission(vP,uSunDir) : 1.;
     vec3 col = mix(mix(scatter,bed,trans)*mix(.82,1.,sunTrans),reflected,f);
+    col+=length(impact)*(.28+.48*abs(dot(V.xz,normalize(impact+vec2(.00001)))))*uDay*vec3(.68,.84,1.);
     vec3 H = normalize(V+uSunDir);
     col += uSunCol*(.055*pow(max(dot(H,N),0.),68.)+.82*pow(max(dot(H,N),0.),1550.))*sunTrans;
     float lace = max(foam*river*min(1.,speed*.68),.38*foam*(1.-smoothstep(.01,.26,depth)));

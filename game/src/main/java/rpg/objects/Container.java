@@ -52,12 +52,15 @@ public class Container extends WorldObject {
     public Container(long id, String def, String name, String kind, float x, float y, float z, int size, long owner) {
         super(id, def, name, x, y, z);
         this.kind = kind; this.owner = owner;
-        // a chest is a 10 x 10 grid, a corpse 10 x 4 like a person's own, a cart's crate 10 x 6
-        int[] dims = switch (kind) { case "chest" -> size > 100 ? new int[]{16, Math.max(1, (size + 15) / 16)} : new int[]{10, 10}; case "corpse" -> new int[]{10, 4}; case "cargo" -> new int[]{10, 6}; case "memorial", "claim", "escrow" -> new int[]{16, Math.max(1,(size+15)/16)}; default -> new int[]{10, Math.max(1, (size + 9) / 10)}; };
+        // a chest is a 10 x 10 grid, a corpse 8 x 5 like a person's own, a cart's crate 10 x 6
+        int[] dims = switch (kind) { case "chest" -> size > 100 ? new int[]{16, Math.max(1, (size + 15) / 16)} : new int[]{10, 10}; case "corpse" -> new int[]{8, 5}; case "cargo" -> new int[]{10, 6}; case "memorial", "claim", "escrow" -> new int[]{16, Math.max(1,(size+15)/16)}; default -> new int[]{10, Math.max(1, (size + 9) / 10)}; };
         this.contents = new Inventory(dims[0], dims[1]);
         // custody holds the complete possessions, including filled worn bags
         this.contents.container = !kind.equals("corpse") && !kind.equals("claim") && !kind.equals("escrow");
     }
+
+    /** Puts it in even if the grid gotta get longer. For lockers and holsters, where "no room" used to mean somebody's gun was just gone. */
+    public boolean keep(ItemStack s) { for (int i = 0; i < 6; i++) { if (contents.add(s)) return true; contents.growRows(contents.h + 2); } return contents.add(s); }
 
     /** The drawn chest's half extents (Gfx: a 0.94 x 0.66 x 0.64 box on the floor). */
     public static final float CHEST_HX = 0.47f, CHEST_HY = 0.34f, CHEST_HZ = 0.32f;
@@ -89,6 +92,8 @@ public class Container extends WorldObject {
 
 
     public boolean isTheft(Actor a) { return owner != 0 && owner != a.id; }
+    /** Locked, for this one. */
+    protected boolean shut(Actor a) { return locked; }
 
     @Override public List<Option> options(Rpg g, Actor a) {
         List<Option> o = new ArrayList<>();
@@ -109,7 +114,7 @@ public class Container extends WorldObject {
         if (why != null) return Result.no(why);
         if (kind.equals("claim") || kind.equals("escrow")) return Result.no("Held by police");
         if (action.equals("open")) {
-            if (locked) return Result.no("Locked");
+            if (shut(a)) return Result.no("Locked");
             // (0.4.9, gamefixes: opening a chest is an act the body does - interruptible - and the screen shows only once
             // the chest is open) a person stoops to a lidded chest and lifts the lid; moved or struck before it is up,
             // they stop; up, its contents are theirs to see. A lid already up (they were just in it) opens at once.
@@ -201,18 +206,26 @@ public class Container extends WorldObject {
     public Result take(Rpg g, Actor a, int slot, int n, long req) {
         String why = reach(g, a, g.cfg.interactRange);
         if (why != null) return Result.no(why);
-        if (locked) return Result.no("Locked");
+        return lift(g, a, slot, n, req);
+    }
+    public Result lift(Rpg g, Actor a, int slot, int n) { return lift(g, a, slot, n, g.state.newRequestId()); }
+    /** Out of here and into that spot, or it stays put. */
+    public Result hand(Rpg g, Actor a, int slot, int n, Inventory to, int[] at) { String why = reach(g, a, g.cfg.interactRange + .3f); if (why != null) return Result.no(why); spot = at; into = to; try { return lift(g, a, slot, n); } finally { spot = null; into = null; } }
+    private transient int[] spot; private transient Inventory into;
+    /** The handover, once they're close enough. */
+    private Result lift(Rpg g, Actor a, int slot, int n, long req) {
+        if (shut(a)) return Result.no("Locked");
         ItemStack s = contents.get(slot);
         if (s == null) return Result.no("That's no longer there.");
         if (ownerOnly && owner != a.id) return Result.no("That isn't yours to search.");
         n = Math.min(n, s.amount);
-        ItemStack moving = s.copy(n);
+        ItemStack moving = n == s.amount ? s.copyWhole() : s.copy(n);   // David: a plain copy of a bag is an empty bag. Folks was losin' they shit
         boolean theft = isTheft(a) && moving.owner != a.id;
         if (theft) moving.markStolen(owner);
-        if (!a.canStore(moving)) return Result.no("You don't have enough inventory space.");
+        if (into != null ? !into.putAt(moving, spot[0], spot[1], spot[2] == 1) : !a.canStore(moving)) return Result.no("No room");
         contents.take(slot, n);
         a.grab(g.time, x, y + 0.4f, z);
-        a.store(moving);
+        if (into == null) a.store(moving);
         var ev = g.state.commit(req, "ItemTaken", a.id, id, jurisdiction(), 0, moving + " from " + name);
         if (theft) g.law.theft(a, owner, moving, this, ev.id());
         if (a == g.player && g.sfx != null) g.sfx.pickup(moving, 0.5f);
@@ -225,7 +238,7 @@ public class Container extends WorldObject {
     @Override public String inspect(Rpg g) { return super.inspect(g) + "\n  locked=" + locked + " contents=" + contents.stacks(); }
 
     @Override public Map<String, Object> save() { Map<String, Object> m = super.save(); m.put("locked", locked); m.put("gridCells", contents.size()); m.put("items", ItemIO.inventory(contents)); if (!custodySlots.isEmpty()) m.put("custodySlots", new java.util.HashMap<>(custodySlots)); if (custodyOf != 0) m.put("custodyOf", custodyOf); return m; }
-    @Override public void load(Rpg g, Map<String, Object> m) { super.load(g, m); locked = astratto.util.Json.bool(m, "locked", locked); ItemIO.inventory(contents, astratto.util.Json.list(m, "items")); custodySlots.clear(); custodyOf = (long) astratto.util.Json.num(m, "custodyOf", 0); if (removed) unsolid(g);
+    @Override public void load(Rpg g, Map<String, Object> m) { super.load(g, m); locked = astratto.util.Json.bool(m, "locked", locked); ItemIO.homeless.clear(); ItemIO.inventory(contents, astratto.util.Json.list(m, "items")); for (ItemStack s : ItemIO.homeless) { while (!contents.canAdd(s) && contents.h < 60) contents.growRows(contents.h + 1); contents.add(s); } ItemIO.homeless.clear(); custodySlots.clear(); custodyOf = (long) astratto.util.Json.num(m, "custodyOf", 0); if (removed) unsolid(g);
         var slots = astratto.util.Json.obj(m, "custodySlots"); if (slots != null) for (var entry : slots.entrySet()) if (entry.getValue() instanceof Number value) custodySlots.put(entry.getKey(), value.intValue());
     }
 }

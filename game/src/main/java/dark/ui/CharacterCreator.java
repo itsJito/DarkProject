@@ -112,6 +112,7 @@ public final class CharacterCreator {
             var walks = rpg.actor.Gait.Style.PLAYER;
             l.add(new Choice("Walk", walks.length, () -> java.util.Arrays.asList(walks).indexOf(walk), v -> walk = walks[v], v -> rpg.actor.Gait.Style.PLAYER_NAMES[v], null));
         } else if (tab == 2) {
+            l.add(new Choice("Face", Appearance.FACES, () -> look.face, v -> look.face = v, v -> rpg.render.FaceShape.of(look.female, v).name(), null));
             l.add(new Choice("Eye colour", Appearance.EYE_COLORS, () -> look.eyeColor, v -> look.eyeColor = v, v -> Appearance.EYE_NAMES[v], Appearance.EYES));
             if (!look.female) {
                 l.add(new Choice("Facial hair", Appearance.BEARDS, () -> look.beard, v -> look.beard = v, v -> Appearance.BEARD_NAMES[v], null));

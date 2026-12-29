@@ -1,0 +1,7 @@
+0 cam-summit: 0.3 s, 6 pictures, filmed at 20 a second
+   mark    0.0  Clear  day 0  9.1999998 h  E 73.5  N 907.5  H 663.0
+   pictures 9.4/10 over 6 | best 9.4 at 0.0 s | worst 9.4 at 0.0 s | worst tenth 9.4
+   framing 9.4/10 on average (7.0 and up is good)
+   GRADE 9.4/10 (pictures 9.4)
+   nothing obviously broken. Watch it anyway.
+no ugly moments to lay out

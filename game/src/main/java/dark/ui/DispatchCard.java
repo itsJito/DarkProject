@@ -43,7 +43,7 @@ final class DispatchCard extends Fragment {
         var f = c.card.at((float) (g.time - c.start), calm);
         float a = ui.alpha, h = tall(c), oh = HEAD + (h - HEAD) * f.open() * f.out();
         ui.alpha = a * Math.min(f.open() * 1.6f, 1) * f.out();
-        x -= f.slide() * 46;
+        x -= f.slide() * 18;   // in from the side, never off the glass
         // the slab, and a light bar down the side of it
         ui.rect(x + 3, y + 4, W, oh, 0x50000000);
         ui.rect(x, y, W, oh, INK); ui.rect(x, y, W, HEAD, INK2);

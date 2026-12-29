@@ -66,7 +66,7 @@ public final class PoliceArms {
         gun.origin = g.state.newEntityId();
         if (n.store(gun)) g.state.mint(d, 1);
         ItemDef box = st.ammo();
-        if (box != null) for (int i = 0; i < SPARE_BOXES; i++) if (n.store(new ItemStack(box, 1))) g.state.mint(box, 1);
+        if (box != null) for (int i = 0; i < SPARE_BOXES; i++) if (n.store(new ItemStack(box, box.box))) g.state.mint(box, box.box);
     }
 
     private double tidyAt;
@@ -337,6 +337,17 @@ public final class PoliceArms {
         for (Npc o : g.npcs) if (o != n && o.alive && o.loaded && o.distTo(n) < 20 && !rpg.ai.Squads.crew(n, o)
                 && Math.abs(Math.IEEEremainder(n.yaw - Math.atan2(-(o.x - n.x), -(o.z - n.z)), Math.PI * 2)) < .35) return true;
         var p = g.player; return p.alive && p.distTo(n) < 20 && Math.abs(Math.IEEEremainder(n.yaw - Math.atan2(-(p.x - n.x), -(p.z - n.z)), Math.PI * 2)) < .35;
+    }
+    /** Who each copper last had good reason to shoot at, and when. He can drop it while the round's in the air. */
+    private final java.util.Map<Long, double[]> clear = new java.util.HashMap<>();
+    public void cleared(Npc by, Actor t) { clear.put(by.id, new double[]{t.id, g.time}); }
+    static final double JUST = 5;
+    /** Whether that bullet was all right: he's a killer, he's just fired, or he's laying into somebody with something in his hand. */
+    public boolean shotAllowed(Npc by, Actor t) {
+        double[] ok = clear.get(by.id); if (ok != null && ok[0] == t.id && g.time - ok[1] <= 1) return true;
+        if (t instanceof Npc n && (n.restraint != 0 || city.apprehension.surrendered(n.id) && !armed(n))) return false;
+        Double s = shotAt.get(t.id);
+        return lethal(t) || s != null && g.time - s < JUST || deadlyAssault(by, t) || armed(t) && g.time - t.cs.lastAttack < 3 && g.law.attacking(t);
     }
     /** As far as this officer knows. */
     public boolean lethal(Npc by, Actor t) {

@@ -21,10 +21,13 @@ class Navigation026Test {
         assertEquals(4,vox.standY(21.5f,4,21.5f));assertEquals(10,vox.standY(21.5f,10,21.5f));
         long far=vox.chunkVersion(50,50);vox.edited(21,9,21,1,0);assertEquals(far,vox.chunkVersion(50,50));assertTrue(vox.chunkVersion(21,21)>0);
     }
-    @Test void blockedRoutesRetainTheirPenaltyThroughSavingAndDoNotSpreadAsVerifiedNews(){
-        var book=new RouteBook();var npc=new Npc(999,"Walker",Npc.Role.CITIZEN,"Walker",10,10);npc.legsX=40;npc.legsZ=40;
-        book.begin(npc,40,40,new int[0],1);assertEquals(3,book.failed(npc,1));book.begin(npc,40,40,new int[0],4);assertEquals(34,book.failed(npc,4));
-        var restored=new RouteBook();restored.load(book.save(5),100);assertEquals(129,restored.avoiding(40,40,100));assertEquals(0,book.tell(new RouteBook(),5));
+    @Test void blockedRoutesKeepTheirPenaltyAndSpreadAsAWarningNeverAsVerifiedNews(){
+        var book=new RouteBook();var npc=new Npc(999,"Walker",Npc.Role.CITIZEN,"Walker",10,10);npc.legsX=40;npc.legsZ=40;npc.gx=25;npc.goalY=4;npc.gz=25;
+        book.begin(npc,40,4,40,new int[0],1);assertEquals(3,book.failed(npc,1));book.begin(npc,40,4,40,new int[0],4);assertEquals(34,book.failed(npc,4));
+        assertEquals(1,book.routes.size());assertEquals(34,book.routes.get(0).avoidUntil);assertEquals(24,book.penalty(25,4,25,5));assertEquals(0,book.penalty(25,4,25,35));
+        var friend=new RouteBook();assertEquals(0,book.tell(friend,5),"a dead end ain't a route");assertEquals(12,friend.penalty(25,4,25,6));assertTrue(friend.routes.stream().allMatch(r->r.confidence==0));
+        // a load rebuilds the town, so a clean head is right
+        book.load(List.of(),100);assertTrue(book.routes.isEmpty());assertEquals(0,book.penalty(25,4,25,5));
     }
     @Test void anUnreachableFloorEmitsBlockedInsteadOfFreezingAtTheSameHorizontalPosition(){
         world(48,48);int[] arrived={0},stuck={0};long[] agent={0};
@@ -35,10 +38,10 @@ class Navigation026Test {
 
     @Test void arrivingAtAnUnrelatedErrandCannotVerifyAnInterruptedJourney(){
         world(64,64);var vox=new Voxels(game.view());var npc=new Npc(993,"Walker",Npc.Role.CITIZEN,"Walker",10,10);var book=npc.routeBook;
-        book.begin(npc,40,40,new int[0],0);book.success(vox,10,10,4,10);
-        assertNull(book.recall(npc,40,40,vox,10,door->true));
-        book.begin(npc,40,40,new int[0],10);book.success(vox,20,40,4,40);
-        assertNotNull(book.recall(npc,40,40,vox,20,door->true),"only arrival at that route's destination verifies it");
+        book.begin(npc,40,4,40,new int[0],0);book.success(vox,10,10,4,10);
+        assertNull(book.recall(npc,40,4,40,vox,10,door->true));
+        book.begin(npc,40,4,40,new int[0],10);book.success(vox,20,40,4,40);
+        assertNotNull(book.recall(npc,40,4,40,vox,20,door->true),"only arrival at that route's destination verifies it");
     }
 
 }

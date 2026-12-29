@@ -100,6 +100,7 @@ public final class Social {
     }
     private Klasp.Action special(Npc n) {
         String key = n.routine == null ? "" : n.routine.key;
+        if (n.companionOf == city.me) return n.order == rpg.ai.Companions.Order.FOLLOW ? new Klasp.Action(Klasp.Slot.SPECIAL, "wait", "Wait", true, null) : new Klasp.Action(Klasp.Slot.SPECIAL, "follow", "Follow", true, null);
         if (police(n) && g.law.pursued(g.player.id, DevCity.CITY)) return new Klasp.Action(Klasp.Slot.SPECIAL, "surrender", "Surrender", true, null);
         if (g.player.sneaking && behind(n) && !police(n)) {
             Object pick = n.options(g, g.player).stream().filter(o -> o.id().equals("pickpocket-direct")).findFirst().orElse(null);
@@ -108,8 +109,8 @@ public final class Social {
         return switch (key) {
             case "cook", "cook2", "cook3", "cook4" -> new Klasp.Action(Klasp.Slot.SPECIAL, "order", "Order", true, null);
             case "manager", "employee", "employee2", "employee3" -> new Klasp.Action(Klasp.Slot.SPECIAL, "shop", "Shop", true, null);
-            case "gunClerk" -> new Klasp.Action(Klasp.Slot.SPECIAL, "guns", "Shop", true, null);
-            case "jeweler" -> new Klasp.Action(Klasp.Slot.SPECIAL, "jewels", "Shop", true, null);
+            case "gunClerk", "gunClerk2", "gunClerk3" -> new Klasp.Action(Klasp.Slot.SPECIAL, "guns", "Shop", true, null);
+            case "jeweler", "jeweler2", "jeweler3" -> new Klasp.Action(Klasp.Slot.SPECIAL, "jewels", "Shop", true, null);
             case "stylist" -> new Klasp.Action(Klasp.Slot.SPECIAL, "clothes", "Shop", true, null);
             case "medic" -> {
                 String why = hurt() ? city.stores.get("clinic") != null && city.stores.get("clinic").stock("trauma_kit") > 0 ? null : "No trauma kits" : "Not hurt";
@@ -151,7 +152,7 @@ public final class Social {
     public rpg.ui.Dialog conversation() { return conv; }
     /** Takes a resident's dialogue onto the prompt instead of a box. False: not one for the prompt (a menu, a shop board). */
     public boolean converse(rpg.ui.Dialog d) {
-        if (d == null || d.npc == 0 || d.pauseMenu || d.market != null || d.employment != null || d.offer != null) return false;
+        if (d == null || d.npc == 0 || d.pauseMenu || d.haggle != null || d.employment != null || d.offer != null) return false;
         if (!(g.actor(d.npc) instanceof Npc n) || !n.alive) return false;
         conv = d.choices.isEmpty() ? null : d; convPage = 0; moodAt(n);
         if (d.text != null && !d.text.isBlank()) { n.speech = null; g.ai.say(n, d.text); }
@@ -256,83 +257,26 @@ public final class Social {
             case "surrender" -> { g.ai.say(n, "Hands where I can see them. You're coming with me."); outcome(n, "surrender", "arrested on surrender"); city.arrests.player(n, true); }
             case "pickpocket" -> g.interact.request(g.player, n, "pickpocket-direct", req);
             case "threaten" -> threaten(n, h);
+            case "wait" -> city.crew.order(n, rpg.ai.Companions.Order.HOLD, n.x, n.z);
+            case "follow" -> city.crew.order(n, rpg.ai.Companions.Order.FOLLOW, 0, 0);
             case "lower" -> { city.loadout.holsterHand(); outcome(n, "lower", "weapon put away"); }
             case "dismiss" -> { city.loadout.holsterHand(); city.events.holdup.dismiss(n); outcome(n, "dismiss", "let go"); }
             default -> { }
         }
         g.state.commit("KlaspIntent", g.player.id, n.id, DevCity.CITY, 0, id + ": " + last);
+        city.crew.spoken(n, id);
     }
 
     private boolean family(Npc n) { return city.roles.has(n.id,dark.role.Roles.Role.MAFIA); }
 
-    private enum FamilyLine {
-        ARMED("Put the iron away. We're talking here.",
-                "You come to a sit-down like that?",
-                "Easy, cowboy. Put it away.",
-                "You planning a conversation or a funeral?",
-                "Lose the piece, then we'll talk.",
-                "Show me some manners. Holster it."),
-        BUSY("Business first, paisan.",
-                "Wait outside. I'll find you.",
-                "You see me taking appointments?",
-                "Later. I'm on the clock.",
-                "Give me a minute, will you?"),
-        COLD("You got some nerve showing your face.",
-                "I don't know you. Understand?",
-                "We got nothing to discuss.",
-                "You forgot who did you a favor?",
-                "Take a walk. A long one.",
-                "You burned that bridge yourself.",
-                "Respect goes both ways, remember?"),
-        REPEAT("What, you miss me already?",
-                "You collecting hellos now?",
-                "Once is a greeting. Twice is a tax.",
-                "You forget something, sweetheart?",
-                "We doing laps around the block?",
-                "Get to the point, already."),
-        HEAT("You got the law on you. Keep walking.",
-                "You trying to bring the cops to my door?",
-                "I don't need the police asking about my friends.",
-                "You and the badges got business. Leave me out.",
-                "Do me a favor. Come back when the heat's off."),
-        HELLO("Come on in, who sent you?",
-                "How's the family? Everybody eating?",
-                "You got a minute for an old friend?",
-                "Look who finally came around!",
-                "You here for coffee or business?",
-                "What do I owe the pleasure?",
-                "Hey, paisan. What's the word?",
-                "Keep your voice down. These walls got cousins.",
-                "We doing favors today?",
-                "You got news for me or just a good suit?",
-                "Sit down sometime. We'll talk numbers.",
-                "Any word from the club?",
-                "You hungry? I know a place.",
-                "How's business treating you?",
-                "Tell me something good, will you?",
-                "Hey, salute! How you been?"),
-        FIGHT("That's it. Roll up your sleeves.",
-                "You want a lesson in respect?",
-                "Now it's personal.",
-                "We're settling this right here.",
-                "You had your chance to walk."),
-        WARN("Try that again in front of the boss.",
-                "You got a big mouth for a small occasion.",
-                "Pick your next words real careful.",
-                "Who taught you manners?",
-                "Do I look like I'm here to entertain you?",
-                "Careful. I remember faces."),
-        CALM("I'm letting that slide. Once.",
-                "Forget it. We're among friends.",
-                "Save the drama for Sunday dinner.",
-                "Let's keep this civil, eh?",
-                "I got better things to do than make enemies.");
-        final String[] lines;
-        FamilyLine(String... lines) { this.lines=lines; }
-        String get(Npc n,History h) {
-            return lines[Math.floorMod(n.id*31L+h.spoken,lines.length)];
-        }
+    /** You run with somebody now. His people say what's up different, and the other side knows whose you are. */
+    private String ours(Npc n) {
+        var me = city.roles.crew(city.me); var them = city.roles.crew(n.id); if (me == null || them == null || me.suspended || them.suspended) return null;
+        return city.roles.sameFamily(n.id, city.me) ? "hi.crew" : me.role.feels(them.role) < 0 ? "hi.rival" : null;
     }
+
+    /** David: every reply on this card lives in data/talk/card.txt now, the Family's too. Whoever typed sixty of 'em in here, I read 'em all, some of 'em slapped. */
+    private String line(Npc n, String what) { return city.banter.line("card." + what, n, g.player, true); }
 
     private void greet(Npc n, History h) {
         h.greets++;
@@ -341,19 +285,19 @@ public final class Social {
         boolean again = g.time - h.greetedAt < ENGAGED;
         h.greetedAt = g.time;
         city.life.space.said(n, -.05f, 0);
-        if (armedVisibly()) { say(n, family(n) ? FamilyLine.ARMED.get(n,h) : pick(n, "Put that thing away first.", "Not while you're holding that.", "I'm not talking to you like this.")); h.mood -= 0.1f; outcome(n, "greet", "declined (armed)"); return; }
+        if (armedVisibly()) { say(n, line(n, "armed")); h.mood -= 0.1f; outcome(n, "greet", "declined (armed)"); return; }
         // whatever's staring them both in the face comes before hello
         var now = Moment.of(g, city, n);
-        if (now != null && now.ends()) { if (!busy(n)) face(n); say(n, pick(n, now.lines())); rpg.render.Faces.react(g, n, now.face(n), 3.5); outcome(n, "greet", "moment: " + now.what()); return; }
-        if (busy(n)) { say(n, family(n) ? FamilyLine.BUSY.get(n,h) : pick(n, "Not now!", "Can't talk!", "Later.")); outcome(n, "greet", "ignored (busy)"); return; }
+        if (now != null && now.ends()) { if (!busy(n)) face(n); say(n, now.line(g, city, n)); rpg.render.Faces.react(g, n, now.face(n), 3.5); outcome(n, "greet", "moment: " + now.what()); return; }
+        if (busy(n)) { say(n, line(n, "busy")); outcome(n, "greet", "ignored (busy)"); return; }
         face(n);
         if (family(n) && city.enforcement.stars() > 0 && knowsCrime(n)) {
-            say(n, FamilyLine.HEAT.get(n,h));
+            say(n, line(n, "heat"));
             outcome(n, "greet", "declined (police attention)");
             return;
         }
         if(n.intoxication!=null && n.intoxication.strength>.2f) {
-            say(n,n.intoxication.reply());
+            String hi = city.banter.line("card.hi.high", n, g.player, false); say(n, hi != null ? hi : n.intoxication.reply());
             outcome(n,"greet","distracted");
             return;
         }
@@ -368,25 +312,15 @@ public final class Social {
             return;
         }
         if (regard <= -0.35f || h.mood < -0.4f || knowsCrime(n) && t != Temper.WARM) {
-            say(n, family(n) ? FamilyLine.COLD.get(n,h) : pick(n, "We've got nothing to say to each other.", "Keep walking.", "Don't.", "I know who you are."));
+            say(n, line(n, "cold"));
             outcome(n, "greet", "declined (cold)"); return;
         }
         if (again && h.greets > 2) {
-            say(n, family(n) ? FamilyLine.REPEAT.get(n,h) : pick(n, "Yes, hello. Again.", "We've done this.", "You already said hi."));
+            say(n, line(n, "again"));
             if (h.greets > 4) { h.mood -= 0.05f; city.relations.nudge(n.id, city.me, -0.01f, "a greeting too many"); }
             outcome(n, "greet", "repeated"); return;
         }
-        String line = switch (t) {
-            case WARM -> pick(n, "Hey! Good to see you.", "Hi there! How's it going?", "Oh, hello!", "Hey, you. How's your day?");
-            case HOTHEADED -> pick(n, "Yeah?", "What.", "Hey.", "Mm. Hi.");
-            case CALM -> pick(n, "Hello.", daypart() + ".", "Good to see you.", "Hi. All well?");
-            case TIMID -> pick(n, "Oh - h-hi.", "...Hello.", "Um, hi.", "Hey.");
-            case OFFICIAL -> pick(n, daypart() + ".", daypart() + ". Everything all right?", "Hello there. Stay safe.", "How's it going?");
-            case RESERVED -> pick(n, "Hi.", "Hello.", "Hey.", "Hm? Oh, hi.");
-        };
-        if (family(n)) line = FamilyLine.HELLO.get(n,h);
-        else if(!police(n)) line=hello(n,h,line);
-        if (now != null) line = pick(n, now.lines());
+        String line = now != null ? now.line(g, city, n) : ours(n) != null ? line(n, ours(n)) : family(n) ? line(n, "hi.family") : police(n) ? line(n, "hi.official") : hello(n, h);
         gesture(n,t==Temper.WARM || regard>=.45f ? Npc.Reply.WAVE : Npc.Reply.NOD);
         say(n, line);
         float d = t == Temper.WARM ? 0.04f : t == Temper.HOTHEADED || t == Temper.TIMID ? 0.015f : 0.025f;
@@ -398,16 +332,16 @@ public final class Social {
         outcome(n, "greet", now == null ? "engaged" : "engaged, moment: " + now.what());
     }
 
-    private String hello(Npc n,History h,String fallback) {
+    private String hello(Npc n,History h) {
         if(h.defusedAt>g.time-180 && h.defusedAt>h.antagonizedAt)
-            return pick(n,"Fresh start? I can do that.","Look at us, being civil.","We're good. Let's keep it that way.");
-        if(n.grief>.2f) return pick(n,"Thanks for checking in. Tough day.","Sorry. My mind's somewhere else.");
-        if(n.smoking!=null) return pick(n,"Hey. Last one, I swear.","Just getting some fresh air. Sort of.");
-        if(n.leisure==Npc.Leisure.MAP) return pick(n,"You local? I've walked past this corner twice.","Please tell me I'm holding this the right way up.");
-        if(n.leisure==Npc.Leisure.READ) return pick(n,"Hi. Hang on, I lost my place.","Oh, hey. Good bit coming up.");
-        if(n.leisure==Npc.Leisure.SELFIE) return pick(n,"Hey! You're in the shot now.","Smile. We get one take.");
+            return line(n, "hi.truce");
+        if(n.grief>.2f) return line(n, "hi.grief");
+        if(n.smoking!=null) return line(n, "hi.smoke");
+        if(n.leisure==Npc.Leisure.MAP) return line(n, "hi.map");
+        if(n.leisure==Npc.Leisure.READ) return line(n, "hi.read");
+        if(n.leisure==Npc.Leisure.SELFIE) return line(n, "hi.selfie");
         if(n.routine!=null && n.routine.pet!=null) for(var pet:g.animals.all()) if(pet.owner==n.id && pet.alive && pet.distTo(n)<4)
-            return pick(n,"We're out for a walk. I'm mostly along for the ride.","Hey. Somebody here smells a snack.");
+            return line(n, "hi.pet");
         var dealer=city.market.dealerFor(n);
         if(dealer!=null && dealer.discovered) {
             for(var event:city.market.events) if(event.dealer.equals(dealer.key) && event.active(g.state.minutes) && event.notified) {
@@ -415,16 +349,16 @@ public final class Social {
                 if(event.type.equals("DEMAND")) return "Looking for "+name+" today. I'm paying extra.";
                 if(city.market.stock(dealer,event.commodity)>0) return "You're in luck. Got more "+name+" in.";
             }
-            return pick(n,"Back for business or just saying hello?","Hey. Take a look if you've got time.");
+            return line(n, "hi.dealer");
         }
-        if(city.relations.partner(n.id)) return pick(n,"There you are. I was looking for you.","Hey, you. Staying out of trouble?");
-        if(city.relations.of(n.id,city.me)>=.45f) return pick(n,"There's my favorite troublemaker.","Hey! You still owe me that story.","I was hoping I'd run into you.");
-        if(n.rainCover>.2f) return pick(n,"Lovely weather for a swim.","Got room under an umbrella?","I picked a great day to walk.");
-        if(n.fatigue>.7f) return pick(n,"Hey. If you see an empty bench, it's mine.","I'm running on fumes today.");
-        if(n.routine!=null && "TOURIST".equals(n.routine.visitor)) return pick(n,"Hi! Any idea where to eat?","Do I look as lost as I feel?");
+        if(city.relations.partner(n.id)) return line(n, "hi.partner");
+        if(city.relations.of(n.id,city.me)>=.45f) return line(n, "hi.friend");
+        if(n.rainCover>.2f) return line(n, "hi.wet");
+        if(n.fatigue>.7f) return line(n, "hi.tired");
+        if(n.routine!=null && "TOURIST".equals(n.routine.visitor)) return line(n, "hi.tourist");
         if(n.routine!=null && n.routine.onShift(g.state.hourOfDay()))
-            return pick(n,"Hey. I'm still on the clock.","Hi. You caught me between jobs.",daypart()+". What can I do for you?");
-        return fallback;
+            return line(n, "hi.work");
+        return line(n, "hi." + temper(n).name().toLowerCase(java.util.Locale.ROOT));
     }
 
     private void gesture(Npc n,Npc.Reply reply) {
@@ -436,14 +370,15 @@ public final class Social {
     /** The face that goes with a gesture. */
     public static rpg.render.Faces.Mood face(Npc.Reply reply) {
         return switch(reply) {
-            case LAUGH -> rpg.render.Faces.Mood.LAUGHING;
+            case LAUGH, DOUBLE -> rpg.render.Faces.Mood.LAUGHING;
             case WAVE, CLAP -> rpg.render.Faces.Mood.HAPPY;
             case NOD, POINT -> rpg.render.Faces.Mood.WARM;
             case WHISPER -> rpg.render.Faces.Mood.SMUG;
             case SHAKE -> rpg.render.Faces.Mood.DISGUSTED;
             case ARGUE -> rpg.render.Faces.Mood.ANGRY;
             case STOP -> rpg.render.Faces.Mood.DETERMINED;
-            case SHRUG -> rpg.render.Faces.Mood.THINKING;
+            case SHRUG, WAVEOFF -> rpg.render.Faces.Mood.THINKING;
+            case BACKOFF, TURNAWAY -> rpg.render.Faces.Mood.DISGUSTED;
         };
     }
 
@@ -462,16 +397,16 @@ public final class Social {
         city.relations.nudge(n.id, city.me, provoke ? -0.12f : -0.06f, provoke ? "provoked" : "antagonized");
         if (police(n)) {
             // the law does not rise to it: a warning, then (provoked, in public) disorderly conduct
-            if (!provoke) { say(n, pick(n, "Watch your mouth.", "Move along.", "Keep it civil.")); outcome(n, "antagonize", "warned"); }
+            if (!provoke) { say(n, line(n, "cop.warn")); outcome(n, "antagonize", "warned"); }
             else {
-                say(n, pick(n, "That's enough. You're being written up.", "Right, that's disorderly conduct.", "That was your last warning."));
+                say(n, line(n, "cop.charge"));
                 g.law.crime(g.player, "DISORDERLY", n.id, 0, null, g.state.newRequestId());
                 outcome(n, "provoke", "charged (disorderly)");
             }
             return;
         }
         if(city.ems.out(n)) {
-            say(n,pick(n,"I need space to work.","Talk later. Someone needs help."));
+            say(n,line(n, "medic.busy"));
             outcome(n,provoke?"provoke":"antagonize","kept working");
             return;
         }
@@ -479,15 +414,15 @@ public final class Social {
         if(provoke) city.life.scenarios.interrupt(n);
         if(!family(n) && t!=Temper.TIMID && h.recentProvokes<2) {
             String answer=null;
-            if(g.time-h.defusedAt<120) answer=pick(n,"So much for that apology.","We're doing this again? Already?");
+            if(g.time-h.defusedAt<120) answer=line(n, "insult.truce");
             else if(regard>=.45f || city.relations.partner(n.id))
-                answer=pick(n,"I thought we were friends.","That one actually hurt.","You know me better than that.");
+                answer=line(n, "insult.friend");
             else if(g.time-h.greetedAt<30 && !provoke)
-                answer=pick(n,"You were nicer five seconds ago.","That was a short friendship.","So much for hello.");
+                answer=line(n, "insult.greeted");
             else if(t!=Temper.CALM && n.routine!=null && n.routine.onShift(g.state.hourOfDay()) && !provoke)
-                answer=pick(n,"I don't get paid enough for this.","Take a number. Complaints start tomorrow.");
+                answer=line(n, "insult.work");
             else if(t==Temper.WARM && provoke)
-                answer=pick(n,"Is this your whole act?","Save some charm for the rest of town.","You practice that in a mirror?");
+                answer=line(n, "insult.warm");
             if(answer!=null) {
                 say(n,answer);
                 outcome(n,provoke?"provoke":"antagonize","insulted");
@@ -496,28 +431,28 @@ public final class Social {
         }
         switch (t) {
             case TIMID -> {
-                say(n, pick(n, "I-I don't want any trouble!", "Leave me alone!", "Please, just go away."));
+                say(n, line(n, "insult.timid"));
                 // they leave: away from the player for a while, and they may report a menace
                 g.ai.scare(n, g.player);
                 if (provoke && !g.city.roles.tight(n.id)) { g.law.crime(g.player, "DISORDERLY", n.id, 0, null, g.state.newRequestId()); outcome(n, "provoke", "fled and reported"); }
                 else outcome(n, "antagonize", "left");
             }
             case CALM -> {
-                if (!provoke || h.recentProvokes < 2) { say(n, family(n) ? FamilyLine.CALM.get(n,h) : pick(n, "Let's not do this.", "I'm not going to rise to that.", "Have a good day.", "Okay. I'll be going.")); outcome(n, provoke ? "provoke" : "antagonize", "defused"); }
+                if (!provoke || h.recentProvokes < 2) { say(n, line(n, "insult.calm")); outcome(n, provoke ? "provoke" : "antagonize", "defused"); }
                 else if (g.city.roles.tight(n.id)) { say(n, "I'm done talking."); outcome(n, "provoke", "walked off"); g.ai.scare(n, g.player); }
-                else { say(n, pick(n, "That's it - I'm calling someone.", "Enough. The police can deal with you.")); g.law.crime(g.player, "DISORDERLY", n.id, 0, null, g.state.newRequestId()); outcome(n, "provoke", "reported"); }
+                else { say(n, line(n, "insult.report")); g.law.crime(g.player, "DISORDERLY", n.id, 0, null, g.state.newRequestId()); outcome(n, "provoke", "reported"); }
             }
             case HOTHEADED -> {
                 if (provoke && (regard < 0 || h.recentProvokes >= 2)) {
-                    say(n, family(n) ? FamilyLine.FIGHT.get(n,h) : pick(n, "You want to go? Let's go!", "That's it!", "You asked for this!"));
+                    say(n, line(n, "insult.fight"));
                     g.ai.provoked(n, g.player);
                     outcome(n, "provoke", "escalated (fight)");
-                } else { say(n, family(n) ? FamilyLine.WARN.get(n,h) : pick(n, "Say that again. I dare you.", "You looking for trouble?", "Watch it.", "What did you just say?")); outcome(n, provoke ? "provoke" : "antagonize", "insulted"); }
+                } else { say(n, line(n, "insult.dare")); outcome(n, provoke ? "provoke" : "antagonize", "insulted"); }
             }
             default -> {
                 if (provoke && h.recentProvokes >= 2 && regard < -0.2f) {
-                    say(n, pick(n, "I've had enough of you.", "Back off. Now.")); g.ai.scare(n, g.player); outcome(n, "provoke", "left");
-                } else { say(n, pick(n, "Excuse me?", "Wow. Okay.", "What's your problem?", "Rude.")); outcome(n, provoke ? "provoke" : "antagonize", "insulted"); }
+                    say(n, line(n, "insult.enough")); g.ai.scare(n, g.player); outcome(n, "provoke", "left");
+                } else { say(n, line(n, "insult.plain")); outcome(n, provoke ? "provoke" : "antagonize", "insulted"); }
             }
         }
     }
@@ -533,6 +468,7 @@ public final class Social {
         h.lastAt = g.time;
         antagonize(n, h, provoke);
         g.state.commit("KlaspIntent", g.player.id, n.id, DevCity.CITY, 0, (provoke ? "provoke" : "antagonize") + ": " + last);
+        city.crew.spoken(n, "antagonize");
     }
     /** A compliment in conversation: taken by temperament, and worth less each time it is repeated within a few minutes. */
     public void compliment(Npc n) {
@@ -541,17 +477,17 @@ public final class Social {
         boolean again = g.time - h.complimentedAt < 180;
         h.complimentedAt = g.time;
         face(n); rpg.render.Faces.react(g, g.player, rpg.render.Faces.Mood.HAPPY, 2.2);
-        if (h.mood < -0.4f || city.relations.of(n.id, city.me) <= -0.35f) { say(n, pick(n, "Save it.", "Flattery won't fix this.", "Uh-huh.")); gesture(n, Npc.Reply.SHAKE); outcome(n, "compliment", "rebuffed"); return; }
-        if (again) { say(n, pick(n, "You said that already.", "Alright, alright.", "Okay, now you're laying it on thick.")); h.mood -= 0.05f; gesture(n, Npc.Reply.SHRUG); outcome(n, "compliment", "repeated"); return; }
+        if (h.mood < -0.4f || city.relations.of(n.id, city.me) <= -0.35f) { say(n, line(n, "nice.save")); gesture(n, Npc.Reply.SHAKE); outcome(n, "compliment", "rebuffed"); return; }
+        if (again) { say(n, line(n, "nice.again")); h.mood -= 0.05f; gesture(n, Npc.Reply.SHRUG); outcome(n, "compliment", "repeated"); return; }
         city.relations.compliment(n);
         h.mood = Math.min(1, h.mood + 0.1f);
         say(n, switch (t) {
-            case WARM -> pick(n, "Aw, that's sweet of you!", "Ha - thanks! You made my day.", "Hey! Knock it off!");
-            case HOTHEADED -> pick(n, "...Yeah. Thanks.", "Huh. Okay.", "Don't get soft on me.");
-            case CALM -> pick(n, "That's kind of you.", "Thank you.", "Appreciated.");
-            case TIMID -> pick(n, "Oh - um, thank you.", "R-really? Thanks.", "That's... nice of you.");
-            case OFFICIAL -> pick(n, "Noted. Thank you.", "Appreciate it. Stay out of trouble.", "Thanks. Appreciate it.");
-            case RESERVED -> pick(n, "Thanks.", "Oh. Thank you.", "Hm. Thanks.");
+            case WARM -> line(n, "nice.warm");
+            case HOTHEADED -> line(n, "nice.hot");
+            case CALM -> line(n, "nice.calm");
+            case TIMID -> line(n, "nice.timid");
+            case OFFICIAL -> line(n, "nice.official");
+            case RESERVED -> line(n, "nice.reserved");
         });
         gesture(n, t == Temper.WARM ? Npc.Reply.LAUGH : Npc.Reply.NOD);
         outcome(n, "compliment", "pleased");
@@ -563,7 +499,7 @@ public final class Social {
         Temper t = temper(n);
         boolean fighting = n.fightTarget == g.player.id;
         boolean takes = !fighting || n.cs.lastHurt < g.time - 6 && (t == Temper.CALM || t == Temper.WARM || h.mood > -0.8f);
-        if (!takes) { say(n, pick(n, "Too late for sorry!", "Save it!")); outcome(n, "defuse", "refused"); return; }
+        if (!takes) { say(n, line(n, "sorry.late")); outcome(n, "defuse", "refused"); return; }
         h.defusedAt=g.time;
         city.life.space.said(n, -.15f, 0);
         h.recentProvokes=0;
@@ -572,7 +508,7 @@ public final class Social {
         h.mood = Math.min(0.2f, h.mood + 0.45f);
         h.antagonizedAt = h.provokedAt = -1e9;
         city.relations.nudge(n.id, city.me, 0.04f, "made peace");
-        say(n, pick(n, "Fine. Forget it.", "...Alright. We're good.", "Just don't do it again.", "Apology accepted."));
+        say(n, line(n, "sorry.ok"));
         outcome(n, "defuse", "calmed");
     }
 
@@ -580,8 +516,8 @@ public final class Social {
         h.mood = -1;
         city.relations.nudge(n.id, city.me, -0.3f, "threatened at gunpoint");
         g.law.crime(g.player, "BRANDISHING", n.id, 0, null, g.state.newRequestId());
-        if (police(n)) { say(n, pick(n, "Drop the weapon!", "Put it down, now!")); g.ai.provoked(n, g.player); outcome(n, "threaten", "police respond"); return; }
-        say(n, pick(n, "Okay! Okay! Don't shoot!", "Please - I have a family!", "Take it easy - I'm going!"));
+        if (police(n)) { say(n, line(n, "gun.cop")); g.ai.provoked(n, g.player); outcome(n, "threaten", "police respond"); return; }
+        say(n, line(n, "gun.scared"));
         g.ai.scare(n, g.player);
         outcome(n, "threaten", "fled");
     }
@@ -591,7 +527,7 @@ public final class Social {
         if (!hurt()) { say(n, "You look fine to me."); return; }
         if (clinic == null || !city.stores.take(clinic, "trauma_kit", 1)) { say(n, "We're out of kits. Sorry."); return; }
         g.player.restore();
-        say(n, pick(n, "Hold still... there. You'll live.", "That'll hold. Take it easy for a while.", "Patched up. Try not to do that again."));
+        say(n, line(n, "patched"));
         g.state.commit("PlayerTreated", n.id, g.player.id, DevCity.CITY, 0, "treated by " + n.name + " with a clinic trauma kit");
         outcome(n, "treat", "treated");
     }
@@ -600,8 +536,8 @@ public final class Social {
     private void say(Npc n,String line) {
         History h=of(n);
         if(g.time-n.lastSaid(line)<12 && !family(n) && !police(n) && !busy(n)) {
-            line=h.mood<-.1f ? pick(n,"I meant what I said.","You heard me.","I'm done talking.")
-                : pick(n,"Still here?","Yeah, I'm listening.","Something else?");
+            line=h.mood<-.1f ? line(n, "still.mad")
+                : line(n, "still.fine");
         }
         g.ai.reply(n,line);
         h.spoken++;
@@ -611,8 +547,6 @@ public final class Social {
     private void face(Npc n) { n.lookAt = g.player.id; n.lookUntil = g.time + 3; }
     private boolean knowsCrime(Npc n) { for (var m : n.memories) if (m.subject == city.me && m.crime() && m.confidence >= 0.45f) return true; return false; }
     /** A line chosen with variety: not the one this resident said last time. */
-    /** The greeting word for the hour ("Morning", "Afternoon", "Evening"; late at night a plain "Hey"). */
-    private String daypart() { double h = g.state.hourOfDay(); return h >= 4 && h < 12 ? "Morning" : h >= 12 && h < 18 ? "Afternoon" : h >= 18 && h < 23 ? "Evening" : "Hey"; }
     private String pick(Npc n, String... lines) {
         History h = of(n);
         int i = (int) Math.floorMod(n.id * 31 + h.spoken * 7 + (long) (g.time * 3), lines.length);

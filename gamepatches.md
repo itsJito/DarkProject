@@ -1,62 +1,166 @@
-# Alpha 0.0.2.4 · Round the Bend
+# Alpha 0.0.2.5 - Nothing to Declare
 
-Astratto South · Shadow, Aaron Rogers, Leslie Mills and Andrew Horton
+Astratto North: Hoodie, Simon Nasir, Chris Hyde and David Morales
+Astratto South: Shadow, Aaron Rogers, Leslie Mills and Andrew Horton
+
+You wash up in your underwear and somebody else already owns the block.
 
 ## New Features
+
+### Blocks
+- Added citrus groves along Orchard Highway, with grass, shells and basalt now visible underfoot
+- Added four empty buildings that crews can now move into, with boards on the windows until somebody does
+- Added ohia lehua, taro and hibiscus to PARADISO
+
+### NPCs
+- Added five faces for men and five for women that players can now choose from in the character creator
+- Added crews that now take over buildings by themselves, and take them from each other
+- Added protection money. Crews can now ask businesses for a share, including yours, and refusing may cost you a window
+
 ### Gameplay
-- Added a river camera that now looks along Emerald River
+- Added an intro cinematic, "Nothing to Declare", that now follows you off the ferry and into the square in one take. Space, Enter or Esc skips it
 
 ## Changes
-### Gameplay
-- Changed the island’s five natural waterways so they now curve between surveyed points
-- Changed coastal planting so trailing vines and sea oats now move differently in the breeze
-- Changed storm lighting so the ridges now stay visible longer after a flash
+
+### Blocks
+- Changed the summit camera so it now frames the ridge with Lake Eden behind it
+- Changed the PARADISO survey so it now shows the expanded city limits, Jefferson, Lake Eden and the Esmerelda and Delgado rivers
+- Changed the banks of the island's five natural waterways so they now vary in height, with gravel bars in the water
+- Changed the four mountain springs so the water now emerges between basalt rocks
+- Changed distant koa and pine trees so their crowns now hold their shape
 
 ### Items
-- Changed shirts, denim and shoes so seams and panels now catch the light as you move
+- Changed gun sounds so ten guns now have better recordings, shots ring out longer and suppressors now really quiet them
+- Changed deals so goods and money now pass from hand to hand
+- Changed clothing so lettering now follows the chest, and collars, cuffs and jackets no longer overlap
+
+### Gameplay
+- Changed the wanted level so one witness is no longer enough, and one or two stars now end at the county line
+- Changed windward hills so they now catch more morning showers, with clouds building inland in the afternoon
+- Changed raindrops so gusts now push them into short splashes on soil and spreading rings on water
+- Changed rain so it now follows the clouds across the map and falls in fine and heavy drops
 
 ## Technical Changes
+
 ### Gameplay
-- Changed film reviews so they now rate framing and the recorded picture on a five-point scale
+- Added AstrattoSkript, our own language for missions and cinematics, with its compiler KMPYLR and SERVELLO, the part of the engine that now runs them
+- Added a Cinematic mode to AstrattoCam that now picks the lens, spot and camera move for scenes
+- Added a Director mode to AstrattoCam, now in the pause menu. Players can build a set, cast it, walk people through a scene and cut it into a film
+- Changed the developer console so it now runs inside the Astratto Engine
+- Changed the name of the engine's sound to UltraAudio, with new reverb, reflections and distance that now make places sound their size
+- Changed AstrattoCam so full-body shots now lose marks when feet slip past the side of the frame
+- Changed EXSTRESS so a sustained stretch of poor footage can now fail a take even when its average passes
+- Changed EXSTRESS so it now grades films out of 10, rejects anything under 5 and films fights, shootings and close-ups at 30 pictures a second
 
 ## Fixed Bugs
+
+### Blocks
+- AE-01134 - Fixed bug where a strip of dry land cut rivers off from the lake or sea
+- AE-01138 - Fixed bug where boards stayed on the windows after a crew moved in
+
 ### Items
-- Changed seated skirts to follow the thighs more closely
+- AE-01135 - Fixed bug where heels had sneaker stripes and the front of bare feet was missing
 
----
+### Gameplay
+- AE-01139 - Fixed bug where sounds at the edge of the map echoed like they were indoors
+- AE-01136 - Fixed bug where jumping during a downhill sprint sometimes failed
+- AE-01137 - Fixed bug where a second flash of lightning jumped across the island or disappeared
 
-# Alpha 0.0.2.4 · Branch Office
+# Alpha 0.0.2.4 - Come Hell or High Water
 
-Astratto South · Shadow, Aaron Rogers, Leslie Mills and Andrew Horton
+Astratto North: Hoodie, Simon Nasir, Chris Hyde and David Morales
+Astratto South: Shadow, Aaron Rogers, Leslie Mills and Andrew Horton
+
+The neighbors now have your back, or your wallet.
+
+## Team News
+- Simon Nasir, Chris Hyde and David Morales have joined Astratto North. Jim Greene, Adam White and Alex Brown have left
 
 ## New Features
-### Gameplay
+
+### Blocks
+- Added storage boxes to every home. Players can now store items in theirs, and pick, rob or smash the others
 - Added palms, pines and woodland to PARADISO, with ground cover that now changes from beach to hillside
 - Added silver thatch, beach sunflowers and heliconia that now grow in different parts of the island
 
-## Changes
+### Items
+- Added a backpack and a duffel bag that players can now wear and open in the inventory. The gunstore now sells the backpack
+
+### NPCs
+- Added companions. Residents who like you can now come along, some of them for pay, and wait, follow, help in a fight or leave for reasons of their own
+- Added arguments between residents that can now turn into fights, with friends stepping in and bystanders helping the hurt
+- Added burglaries. Residents short on money can now break into homes, and owners can catch them
+- Added muggings between residents. Victims can now pay, refuse or offer help, and bystanders can step in
+- Added lost cash that residents can now find and keep or give back
+
 ### Gameplay
-- Changed the survey map to show the current map revision and a scale measured at sea level
-- Changed how palms and pines bend so they now react differently to the same gust
-- Changed storm clouds and rain so squalls now have a darker leading edge
+- Added a new inventory that now shows your character, weapons, bags and money on one screen
+- Added a fight camera that now moves to the side so you can see your punches land
+- Added limps after leg wounds that now fade as the leg heals
+- Added a river camera that now looks along Emerald River
+
+## Changes
+
+### Blocks
+- Changed the island's five natural waterways so they now curve between surveyed points
+- Changed river currents so ripples now turn with the bends
+- Changed plants so palms, pines, trailing vines and sea oats now each move differently in the wind
 
 ### Items
-- Changed clothing and shoes so seams, cuffs and soles now follow the shape of the wearer
+- Changed clothing and shoes so seams, cuffs and soles now follow the shape of the wearer and catch the light as you move
+- Changed trouser cuffs so sandals, socks and heels now show when you stand or crouch
+- Changed food so it now stacks up to five, ammo boxes up to 60 and explosives up to two
+
+### NPCs
+- Changed residents so their temperament now shows in how they fight
+- Changed muggings so a resident who really needs the money now comes up to you, and you can now offer help instead
+
+### Gameplay
+- Changed hand-to-hand combat. Punches, blocks, dodges, shoves and falls now have new animations and reactions
+- Changed conversations so a small card now shows who you are talking to and their mood
+- Changed the inventory so the world now keeps moving while it is open, and getting hit now closes it
+- Changed dispatch messages so they now only cover your own crimes and disappear sooner
+- Changed storms so squalls now have a darker leading edge and ridges now stay visible longer after a flash
+- Changed the survey map so it now shows the current map revision and a scale measured at sea level
+- Removed the yellow marker over objects you can use
 
 ## Technical Changes
+
 ### Gameplay
+- Changed film reviews so they now rate framing and the recorded picture on a five-point scale and finish faster
 - Changed the survey camera so it now checks for trunks and inland water when picking a view
 
 ## Fixed Bugs
-### Gameplay
-- Fixed swimming at river bends so the water now ends at the visible bank
-- Fixed walking speed drifting as you moved away from the middle of the map
-- Fixed landing inside a tree when switching off flight in PARADISO
-- Fixed a dark line across the horizon during lightning flashes over the mountain
+
+### Blocks
+- AE-01116 - Fixed bug where opening one gunstore locker opened all three
 
 ### Items
-- Fixed a blue stripe across the waist of white T-shirts
-- Fixed ball jerseys flaring out over the hips
+- AE-01131 - Fixed bug where white T-shirts had a blue stripe across the waist
+- AE-01132 - Fixed bug where ball jerseys flared out over the hips
+- AE-01133 - Fixed bug where skirts did not follow the thighs when seated
+
+### NPCs
+- AE-01112 - Fixed bug where residents read out their own description when you talked to them
+- AE-01113 - Fixed bug where some replies, such as Compliment, got no answer
+- AE-01114 - Fixed bug where gang members called for the police
+- AE-01115 - Fixed bug where ponytails floated behind the head
+- AE-01118 - Fixed bug where witnesses froze when an Officer stood behind a wall
+- AE-01119 - Fixed bug where Officers were charged with assault for subduing someone resisting arrest
+- AE-01120 - Fixed bug where Officers clubbed or shot people just for having a bounty
+- AE-01121 - Fixed bug where people were charged with a crime for defending themselves
+- AE-01125 - Fixed bug where residents stayed frozen after being moved out of a seat
+- AE-01126 - Fixed bug where a helper following you ignored a fire next to them
+
+### Gameplay
+- AE-01117 - Fixed bug where dispatch messages stayed on screen after death or booking
+- AE-01122 - Fixed bug where punches at someone on the ground never reached
+- AE-01123 - Fixed bug where elbows and wrists snapped during punches
+- AE-01124 - Fixed bug where shots at the hip counted as hits to the torso
+- AE-01127 - Fixed bug where you could swim past the visible bank at river bends
+- AE-01128 - Fixed bug where walking speed drifted as you moved away from the middle of the map
+- AE-01129 - Fixed bug where you landed inside a tree after switching off flight in PARADISO
+- AE-01130 - Fixed bug where a dark line crossed the horizon during lightning flashes over the mountain
 
 # Alpha 0.0.2.3
 

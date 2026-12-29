@@ -1,0 +1,20 @@
+// Nobody ever plays these. CITY_ONLY=storyMachine does, so if you change how the language works, change them too.
+
+{
+VAR_INT check_total
+
+check_count:
+SCRIPT_NAME chkcnt
+check_total = 0
+WHILE check_total < 40
+	WAIT 100
+	check_total ++
+ENDWHILE
+SET_OBJECTIVE CHK_40
+TERMINATE_THIS_SCRIPT
+
+check_broken:
+SCRIPT_NAME chkbad
+SET_CHAR_OBJ_GOTO_MARK 999 nowhere 1.0
+TERMINATE_THIS_SCRIPT
+}

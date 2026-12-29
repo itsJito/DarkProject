@@ -432,7 +432,7 @@ final class CityChecks005 {
         g.state.mint(def, 1); gs.charges = 1;
         c.loadout.registry.put(gs.origin, "gunstore");
         c.loadout.holster().contents.add(gs);
-        if (st.ammo() != null) { g.state.mint(st.ammo(), 4); g.player.store(new rpg.item.ItemStack(st.ammo(), 4)); }
+        if (st.ammo() != null) { g.state.mint(st.ammo(), 60); g.player.store(new rpg.item.ItemStack(st.ammo(), 60)); }
         rpg.item.ItemStack held = null; for (var s : c.loadout.carried()) if (s.origin == gs.origin) held = s;
         c.loadout.draw(held); t.frames(30);
         return c.loadout.drawn();

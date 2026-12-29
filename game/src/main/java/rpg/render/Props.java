@@ -174,7 +174,7 @@ public final class Props {
             case CCTV_CAMERA -> Furnishings.cctvCamera(h);
             case FOOTAGE_COMPUTER -> Furnishings.footageComputer();
             case ALARM_PANEL -> Furnishings.alarmPanel();
-            case SAFE, JEWEL_CASE, VENDING, JUKEBOX, DUMBBELLS, FLOOR_LAMP -> new Layer[0];   // SmartModels has these
+            case SAFE, JEWEL_CASE, VENDING, JUKEBOX, DUMBBELLS, FLOOR_LAMP, LOCKBOX, FOOTLOCKER, TRUNK, CABINET -> new Layer[0];   // SmartModels has these
             case CREMATOR -> Furnishings.crematory(w, d);
             case STREET_LIGHT, LAMP_POST, TRAFFIC_LIGHT, CROSSING_LIGHT, BUS_STOP, HYDRANT, PARKING_METER, STREET_SIGN, NEWS_BOX, PHONE_BOOTH, TRASH_CAN, WHEEL_BIN, DUMPSTER, WOOD_FENCE, GARDEN_FENCE, CHAIN_LINK, METAL_FENCE, ROAD_BARRIER -> StreetModels.make(kind);
         };
@@ -339,6 +339,15 @@ public final class Props {
         return new Layer[]{new Layer(notes, 0.88f, 0, 0)};
     }
 
+    /** Somebody's whole wallet, folded over and fanned at one end. A single note's invisible from across the road. */
+    static Layer[] cashWad() {
+        Meshes.Boxes n = new Meshes.Boxes();
+        n.rgb(0, 0, -.12f, .19f, .1f, .32f, 0x6F9A6C);
+        for (int i = 0; i < 4; i++) n.rgb((i - 1.5f) * .055f, .058f + i * .011f, -.18f - i * .03f, .17f, .011f, .31f, i % 2 == 0 ? 0xBCDDAE : 0x4C7A55);
+        n.rgb(0, .002f, -.06f, .2f, .112f, .055f, 0xF1E3BA);
+        return new Layer[]{new Layer(n, 0.88f, 0, 0)};
+    }
+
     /** Local origin is the register base. One cached mesh per count, translated as a unit. */
     static Layer[] drawer(int bundles) {
         float ox = 0, oy = 0, oz = 0;
@@ -483,6 +492,51 @@ public final class Props {
             }
         }
         return new Layer[]{new Layer(frame, 0.72f, 0.04f, 0), new Layer(stock, 0.92f, 0, 0)};
+    }
+
+    private static final int[] PACKS = {0xBD604B, 0x95B5A0, 0xD5AB56, 0x7E9FB7, 0xC4A886, 0xA98DA6};
+    private static float shelfTier(int tier, float height) { return 0.13f + tier * (height - 0.39f) / 3.5f; }
+    /** Chris: the shop's shelf with nothing on it. One bay for every two things sold, so what's in front of you is one thing and not a jumble. */
+    public static Layer[] shopShelf(float w, float d, int h, int lots) {
+        Meshes.Boxes f = new Meshes.Boxes(); float width = w - 0.15f, depth = Math.min(0.84f, d - 0.1f), height = Math.min(1.92f, h - 0.06f), lot = width / lots;
+        for (int i = 0; i <= lots; i++) if (i % 2 == 0 || i == lots) f.rgb(i * lot - width / 2, height / 2, 0, 0.034f, height, depth, 0x657579);
+        f.rgb(0, height / 2, 0, width, height - 0.1f, 0.02f, 0x7A878A);   // the back, so a gap's a gap and not a window
+        for (int side : new int[]{-1, 1}) {
+            float edge = side * (width / 2 + 0.027f); f.rgb(edge, height * 0.5f, 0, 0.014f, height * 0.94f, depth * 0.92f, 0x314952);
+            f.rgb(edge + side * 0.01f, height * 0.87f, 0, 0.012f, height * 0.12f, depth * 0.84f, PACKS[side > 0 ? 3 : 0]);
+        }
+        for (int tier = 0; tier < 4; tier++) {
+            float y = shelfTier(tier, height); f.rgb(0, y, 0, width, 0.045f, depth, 0x949590);
+            for (int side : new int[]{-1, 1}) {
+                f.rgb(0, y - 0.012f, side * depth / 2, width, 0.06f, 0.024f, 0x5A7478);
+                for (int i = 0; i < lots; i++) f.rgb((i + 0.5f) * lot - width / 2, y - 0.012f, side * (depth / 2 + 0.015f), 0.12f, 0.03f, 0.006f, 0xDAD3B7);
+            }
+        }
+        return new Layer[]{new Layer(f, 0.72f, 0.04f, 0)};
+    }
+    /** The order they come off in, last one here first: eye level, then the top, and nobody bends down till they have to. {tier, column} */
+    private static final int[][] OFF = {{0, 0}, {0, 1}, {1, 1}, {1, 0}, {3, 0}, {3, 1}, {2, 1}, {2, 0}};
+    /** Where the last of so many is stood, in the shelf's own space (its face, half way up): that's where a hand goes. */
+    public static float[] packAt(float w, float d, int h, int lots, int at, int many, int side) {
+        float width = w - 0.15f, depth = Math.min(0.84f, d - 0.1f), height = Math.min(1.92f, h - 0.06f), lot = width / lots; int[] o = OFF[Math.clamp(many, 1, OFF.length) - 1];
+        return new float[]{(at + 0.5f) * lot - width / 2 + (o[1] - 0.5f) * (lot - 0.05f) / 2 * side, shelfTier(o[0], height) + 0.023f + packTall(at) / 2, side * (depth * 0.31f + depth * 0.135f)};
+    }
+    private static float packTall(int at) { return at % 3 == 0 ? 0.24f : at % 3 == 1 ? 0.17f : 0.21f; }
+    /** So many of one thing, on both sides of the shelf. */
+    public static Layer[] shopLot(float w, float d, int h, int lots, int at, int many) {
+        Meshes.Boxes b = new Meshes.Boxes(); float width = w - 0.15f, depth = Math.min(0.84f, d - 0.1f), height = Math.min(1.92f, h - 0.06f), lot = width / lots, step = (lot - 0.05f) / 2;
+        int colour = PACKS[at % PACKS.length], other = PACKS[(at + 2) % PACKS.length], label = at % 2 == 0 ? 0xF6E4BD : 0x253C43, shape = at % 3;
+        float tall = packTall(at), deep = depth * 0.27f, wide = Math.min(0.24f, step * (shape == 2 ? 0.66f : 0.86f));
+        for (int side : new int[]{-1, 1}) for (int k = 0; k < Math.min(many, OFF.length); k++) {
+            float x = (at + 0.5f) * lot - width / 2 + (OFF[k][1] - 0.5f) * step * side, y = shelfTier(OFF[k][0], height) + 0.023f, z = side * depth * 0.31f, face = z + side * (deep / 2 + 0.003f);
+            b.rgb(x, y + tall / 2, z, wide, tall, deep, colour);
+            if (shape == 0) { b.rgb(x, y + tall * 0.77f, face, wide * 0.94f, 0.036f, 0.006f, label); b.rgb(x, y + tall * 0.43f, face, wide * 0.42f, 0.067f, 0.007f, other); }
+            else {
+                b.rgb(x, y + tall * 0.54f, face, wide, tall * 0.34f, 0.006f, label); b.rgb(x, y + tall * 0.54f, face + side * 0.005f, wide * 0.56f, 0.013f, 0.006f, colour);
+                b.rgb(x, y + tall + 0.012f, z, wide * (shape == 1 ? 0.9f : 0.55f), 0.024f, deep * (shape == 1 ? 1 : 0.6f), shape == 1 ? 0xB6AEA0 : 0xDAD3B7);
+            }
+        }
+        return new Layer[]{new Layer(b, 0.92f, 0, 0)};
     }
 
     /** A plain plank bench: a thick seat on two splayed trestle legs with a stretcher between them. */
@@ -650,12 +704,25 @@ public final class Props {
     }
 
     /** Somebody made this bed, badly: quilted squares, a sheet turned back over the top, a pillow with a dent where a head goes. */
+    /** Chris: the same blanket with somebody under it, from the foot up, so it can be pulled. */
+    public static Layer[] quilt(int seed) {
+        Meshes.Boxes b = new Meshes.Boxes(); int[] cloth = QUILTS[Math.floorMod(seed, QUILTS.length)]; java.util.Random r = new java.util.Random(seed * 31L + 11); int nx = 6, nz = 8; float w = .94f / nx, d = 1.27f / nz, top = Furniture.MATTRESS;
+        for (int kz = 0; kz < nz; kz++) {
+            float cz = (kz + .5f) * d, up = (kz == 0 ? .2f : kz < 4 ? .23f : .3f) + r.nextFloat() * .012f;
+            for (int kx = 0; kx < nx; kx++) {
+                boolean edge = kx == 0 || kx == nx - 1; float h = up - (edge ? .07f : 0) - (kx == 2 && kz < 4 && kz > 0 ? .03f : 0), cx = -.47f + (kx + .5f) * w; int col = shade(cloth[(kx + kz) % 2], .92f + r.nextFloat() * .13f);
+                b.rgb(cx, top + h / 2, cz, w - .003f, h, d - .003f, shade(col, .9f)); b.rgb(cx, top + h + .004f, cz, w * .74f, .012f, d * .74f, shade(col, 1.05f));
+            }
+        }
+        b.rgb(0, top + .3f, 1.27f, .95f, .035f, .1f, 0xEFEADC);   // the sheet, turned back under his chin
+        return new Layer[]{new Layer(b, .95f, 0, 0)};
+    }
+    private static final int[][] QUILTS = {{0x5F7396, 0x8397B5, 0xD9D2BE}, {0x93402F, 0xB2604A, 0xE0CFA8}, {0x4A6E4E, 0x6C8F6A, 0xD8D3B4}, {0x9C8347, 0xBCA468, 0x6E4B33}, {0x57406A, 0x7A618C, 0xCFC3D4}};
     static Meshes.Boxes bedding(int seed) {
         Meshes.Boxes b = new Meshes.Boxes();
         // cloth, its second colour, the odd square out
-        int[][] sets = {{0x5F7396, 0x8397B5, 0xD9D2BE}, {0x93402F, 0xB2604A, 0xE0CFA8}, {0x4A6E4E, 0x6C8F6A, 0xD8D3B4}, {0x9C8347, 0xBCA468, 0x6E4B33}, {0x57406A, 0x7A618C, 0xCFC3D4}};
-        int[] cloth = sets[Math.floorMod(seed, sets.length)];
-        int pattern = Math.floorMod(seed / sets.length, 3);
+        int[] cloth = QUILTS[Math.floorMod(seed, QUILTS.length)];
+        int pattern = Math.floorMod(seed / QUILTS.length, 3);
         java.util.Random r = new java.util.Random(seed * 31L + 7);
         final float top = Furniture.MATTRESS;
         b.span(-0.44f, 0.36f, -0.93f, 0.44f, 0.52f, 0.91f, 0xE8E2D2);                                                 // mattress

@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 /** Keep repeat photography locked to the survey. Let AstrattoCam scout additional
- * low, unobstructed views of the summit air and of water at each channel bank. */
+ * low, unobstructed views of the summit ridge and of water at each channel bank. */
 final class IslandCamera implements AstrattoCam.Sight {
     private final Island island;
     private final AstrattoCam director = new AstrattoCam(this);
@@ -49,9 +49,9 @@ final class IslandCamera implements AstrattoCam.Sight {
                 yield new Subject("Strike "+bolt.event(),Role.LEAD,bolt.x(),bolt.y(),bolt.z(),
                         bolt.base()-bolt.y(),68,.28f,.96f);
             }
-            case "cam-summit" -> new Subject("Summit air",Role.LEAD,-102.5f,479.9f,-502.5f,125,80,-.4f,.92f);
+            case "cam-summit" -> new Subject("Mount Paradiso",Role.LEAD,-102.5f,480.5f,-502.5f,1,270,0,0);
             case "cam-emerald" -> {
-                var river=island.channels.stream().filter(c -> c.name().equals("Emerald River")).findFirst().orElseThrow();
+                var river=island.channels.stream().filter(c -> c.name().equals("Esmerelda River")).findFirst().orElseThrow();
                 int i=river.path().length/2;
                 var a=river.path()[i];
                 var b=river.path()[i+1];
@@ -71,13 +71,19 @@ final class IslandCamera implements AstrattoCam.Sight {
         if (subject!=null) {
             var size=v.name().equals("cam-strike") ? Size.FULL : Size.WIDE;
             var brief = new Brief(size,Angle.FRONT,p.fov,aspect,null,32);
-            if (v.name().equals("cam-emerald")) {
+            if (v.name().equals("cam-summit")) {
+                // Frame the actual crest above centre with Lake Eden behind it.
+                // A tall marker above the peak made an empty sky score perfectly.
+                float x=subject.x(),z=subject.z();
+                var ridge=new Brief(size,Angle.ANY,p.fov,aspect,null,32);
+                shot=director.grade(x+176,663,z-405,x,388,z,List.of(subject),ridge,null);
+            } else if (v.name().equals("cam-emerald")) {
                 // The first scout gave us a lovely grove and no river. Aim
-                // through the canopy at the water itself, along the current.
+                // across the bend so both banks frame the current.
                 float x=subject.x(),y=subject.y(),z=subject.z();
-                float ex=x+subject.fx()*63,ez=z+subject.fz()*63;
+                float ex=x-subject.fz()*43+subject.fx()*9,ez=z+subject.fx()*43+subject.fz()*9;
                 var riverBrief=new Brief(size,Angle.FRONT,p.fov,aspect,null,65);
-                shot=director.grade(ex,y+78,ez,x,y,z,List.of(subject),riverBrief,null);
+                shot=director.grade(ex,y+30,ez,x,y,z,List.of(subject),riverBrief,null);
             } else shot=director.find(List.of(subject),brief,null);
             if (shot==null) throw new IllegalStateException("No clear camera for "+v.name());
             p.x=shot.ex(); p.y=shot.ey(); p.z=shot.ez();

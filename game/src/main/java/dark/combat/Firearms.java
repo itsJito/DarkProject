@@ -62,8 +62,17 @@ public final class Firearms {
     /** How far off the line a round can really go: up on the sights or not, their nerve, their bad arm. The safety check and the shot use the same number. */
     private float cone(Actor a, ItemStack gun) {
         boolean aimed = a == g.player ? g.controller.aimHeld : a.cs.aim >= 0.85f;
-        return Guns.spread(gun, aimed) * (a == g.player ? city.cover.spread() : FightStyle.spread(g, a)) * (1 + 1.5f * a.hurtArms());
+        return Guns.spread(gun, aimed) * (a == g.player ? city.cover.spread() * steady() : FightStyle.spread(g, a)) * (1 + 1.5f * a.hurtArms()) * a.drug(dark.life.Habits.Stat.SPREAD);
     }
+    /** What the last few rounds did to his aim. The first one goes where it's pointed, and it's gone half a second after he lets up. */
+    public float bloom; private static final float BLOOM = 1.2f;
+    /** Chris: feet, knees and trigger finger. Stood still is 1, a flat run about twice that, on a knee a bit better. */
+    public float steady() {
+        var p = g.player; float pace = (float) Math.min(6, Math.hypot(p.vx, p.vz));
+        return (1 + .17f * pace) * (p.sneaking && pace < 2.5f ? .8f : 1) * (p.grounded ? 1 : 1.8f) * (1 + bloom);
+    }
+    /** How wide the player's next one could go (radians), for the crosshair. */
+    public float cone() { var gun = city.loadout.drawn(); return gun == null ? 0 : cone(g.player, gun); }
     private Actor inDanger(Actor shooter, Actor target, float dx, float dz, float len, float spread) {
         float ox = shooter.x, oz = shooter.z;
         ItemStack gun = shooter.eq.get(ItemDef.Slot.MAIN);
@@ -139,13 +148,15 @@ public final class Firearms {
         if (a instanceof rpg.ai.Npc && !a.inHand(g.time)) return false;   // halfway into the holster doesn't count
         if (gun.charges <= 0) {
             // an empty gun clicks (once per pull), then reloads if there is anything to load
-            if (g.sfx != null && g.time - dryAt > 0.35) { dryAt = g.time; g.sfx.play("gun.dry", a.x, a.eyeY(), a.z, 0.5f, 1f, 10); }
+            if (g.sfx != null && g.time - dryAt > 0.35) { dryAt = g.time; g.sfx.play(Guns.model(gun.def).cls() == Guns.GunClass.REVOLVER && g.sfx.has("gun.dry.revolver") ? "gun.dry.revolver" : "gun.dry", a.x, a.eyeY(), a.z, 0.5f, 1f, 10); }
             a.cs.reload = 0.25f;
             reload(a, gun, stats); return false;
         }
         // hands up, or running with nothing in them: the shot he'd made his mind up to doesn't get taken
-        if (a instanceof rpg.ai.Npc badge && badge.watch() && g.actor(badge.fightTarget) instanceof rpg.ai.Npc done && done.alive
-                && !city.policeArms.mayFire(badge, done) && !city.policeArms.deadlyAssault(badge, done)) { heldFire++; return false; }
+        if (a instanceof rpg.ai.Npc badge && badge.watch() && g.actor(badge.fightTarget) instanceof Actor done && done.alive && (done != g.player || !city.raids.on(badge))) {
+            if (!city.policeArms.mayFire(badge, done) && !city.policeArms.deadlyAssault(badge, done)) { heldFire++; return false; }
+            city.policeArms.cleared(badge, done);
+        }
         // last look before the trigger: whoever wandered in since the decision to shoot is still a person
         if (a instanceof rpg.ai.Npc cop && (cop.watch() || cop.soldier) && g.actor(cop.fightTarget) instanceof Actor mark && mark.alive && unsafeLine(a, mark, yaw) != null) { heldFire++; return false; }
         // he dropped, or got away, with the trigger half pulled: the round still goes somewhere
@@ -229,25 +240,46 @@ public final class Firearms {
         float radius = Guns.noise(gun);
         if (city.life != null && !"suppressor".equals(Guns.mod(gun, "muzzle"))) city.life.onlookers.shot(mx, mz);
         if (g.sfx != null) {
-            boolean suppressed = "suppressor".equals(Guns.mod(gun, "muzzle"));
             // automatic fire: each round chokes the boom of the one before (a quick fade, not a click), so a burst is a
             // string of cracks over one room tail rather than a mud of stacked booms. The reverb send keeps the space
-            long prev = lastReport.getOrDefault(a.id, 0L);
-            if (prev != 0 && g.time - lastReportAt.getOrDefault(a.id, -9.0) < 0.35) g.sfx.cut(prev, 0.085f);
-            long v = g.sfx.voiceOf(Guns.sound(gun), mx, my, mz, suppressed ? .58f : 1f,
-                    .985f + .03f * (float) g.roll(g.state.tick, shots), radius * 1.5f);
-            lastReport.put(a.id, v); lastReportAt.put(a.id, g.time);
+            long[] prev = lastReport.get(a.id);
+            if (prev != null && g.time - lastReportAt.getOrDefault(a.id, -9.0) < 0.35) for (long v : prev) if (v != 0) g.sfx.cut(v, 0.085f);
+            lastReport.put(a.id, bang(gun, model, mx, my, mz, radius * 1.5f, .985f + .03f * (float) g.roll(g.state.tick, shots))); lastReportAt.put(a.id, g.time);
+            if (a != g.player) past(a, gun);
             if (lastReport.size() > 256) { lastReport.clear(); lastReportAt.clear(); }
         }
-        g.noise(a, mx, my, mz, radius, 1f);
+        g.noise(a, mx, my, mz, radius, 1f); if (city.life != null && !Guns.suppressed(gun)) city.life.reactions.farShot(a, mx, my, mz, radius);
         if (model.mode() == Guns.Mode.PUMP || model.mode() == Guns.Mode.BOLT) { cycleAt = g.time + 0.35; cycleBy = a; cycleSound = cycleSound(model); }
         g.ai.arms.shown(a, rpg.ai.Arms.Kind.SHOT);
         g.state.commit("ShotFired", a.id, first == null ? 0 : first.id, rpg.world.Places.jurisdiction(a.x, a.z), 0, gun.def.name + (first == null ? " (missed)" : " hit " + first.name));
         // recoil: the player's view kicks up (and a little sideways) by the gun's recoil, less when aimed
-        if (a == g.player) { float kick = Guns.profile(gun).recoil() * (g.controller.aimHeld ? 0.7f : 1f); g.controller.camPitch = Math.min(1.35f, g.controller.camPitch + kick); g.controller.camYaw += kick * 0.3f * (float) (g.roll(g.state.tick, 99) - 0.5); }
+        if (a == g.player) { float kick = Guns.profile(gun).recoil() * (g.controller.aimHeld ? 0.7f : 1f); float was = g.controller.camPitch; g.controller.camPitch = Math.min(1.35f, was + kick); g.controller.climb += (g.controller.camPitch - was) * .75f; bloom = Math.min(BLOOM, bloom + switch (model.mode()) { case AUTO, BURST -> .14f; case SEMI -> .22f; default -> 0; }); g.controller.camYaw += kick * 0.3f * (float) (g.roll(g.state.tick, 99) - 0.5); }
         if (gun.charges <= 0) reload(a, gun, stats);
         return true;
     }
+    /** Up close it's the gun. Past thirty metres the tape of one down the block comes up under it, and by ninety that's all there is. */
+    private long[] bang(ItemStack gun, Guns.Model model, float x, float y, float z, float reach, float pitch) {
+        String near = Guns.sound(gun), far = "gun.far." + switch (model.cls()) { case PISTOL, REVOLVER, SMG -> "pistol"; case SHOTGUN -> "shotgun"; default -> "rifle"; };
+        if (g.sfx.has(near + ".in") && roof(x, y, z)) near += ".in";
+        float[] ear = ear(); float off = (float) Math.sqrt((x - ear[0]) * (x - ear[0]) + (y - ear[1]) * (y - ear[1]) + (z - ear[2]) * (z - ear[2]));
+        float t = Guns.suppressed(gun) || !g.sfx.has(far) ? 0 : Math.max(0, Math.min(1, (off - 30) / 60));
+        return new long[]{t < 1 ? g.sfx.voiceOf(near, x, y, z, (float) Math.cos(t * Math.PI / 2), pitch, reach) : 0, t > 0 ? g.sfx.voiceOf(far, x, y, z, (float) Math.sin(t * Math.PI / 2), pitch, reach * 4 /* a rifle was dead silent past ninety metres. People still only react as far as they did */) : 0};
+    }
+    private boolean roof(float x, float y, float z) { for (int k = 1; k < 9; k++) if (g.vox.solid((int) Math.floor(x), (int) Math.floor(y) + k, (int) Math.floor(z))) return true; return false; }
+    private float[] ear() { return g.reviewCam != null ? g.reviewCam : new float[]{g.controller.cx, g.controller.cy, g.controller.cz}; }
+    /** One went by your head. Supersonic ones snap, the rest just hiss, and either way you hear it before the bang. */
+    private void past(Actor a, ItemStack gun) {
+        ShotLine l = recent.peekLast(); if (l == null || l.shooter() != a.id) return;
+        float[] e = ear(); float t = (e[0] - l.x()) * l.dx() + (e[1] - l.y()) * l.dy() + (e[2] - l.z()) * l.dz();
+        if (t < 4 || t > l.length()) return;   // never got as far as you
+        float x = l.x() + l.dx() * t, y = l.y() + l.dy() * t, z = l.z() + l.dz() * t, off = (float) Math.sqrt((x - e[0]) * (x - e[0]) + (y - e[1]) * (y - e[1]) + (z - e[2]) * (z - e[2]));
+        if (off > 8) return;
+        passed++;
+        g.sfx.play(rpg.audio.Sfx.fast(Guns.sound(gun)) && g.sfx.has("bullet.crack") ? "bullet.crack" : "bullet.pass", x, y, z, .85f * (1 - off / 10), 1f, 24);
+    }
+    /** Rounds that went by the player's ear. */
+    public int passed;
+
     /** One into the lock from a foot away. It's a breaching round: it stops at the door. */
     public void breachShot(Actor a, float x, float y, float z) {
         ItemStack gun = a.eq.get(ItemDef.Slot.MAIN);
@@ -455,7 +487,7 @@ public final class Firearms {
     }
     public int windowsBroken;
     /** Each shooter's last report and when (auto fire chokes it). */
-    private final java.util.Map<Long, Long> lastReport = new java.util.HashMap<>();
+    private final java.util.Map<Long, long[]> lastReport = new java.util.HashMap<>();
     private final java.util.Map<Long, Double> lastReportAt = new java.util.HashMap<>();
     /** Panes carrying a web from a round they survived: the next one puts them through. */
     private final java.util.Set<Long> crackedPanes = new java.util.HashSet<>();
@@ -474,13 +506,18 @@ public final class Firearms {
         return b == rpg.world.Blocks.PLANKS || b == rpg.world.Blocks.FENCE || b == rpg.world.Blocks.TARRED_PLANKS || b == rpg.world.Blocks.CRATE;
     }
 
-    /** Fills the gun from a box of rounds in the pack: a magazine swapped, a revolver's cylinder emptied and refilled, or shells loaded one at a time. */
+    /** Puts in what's missin', no more, and only what's in his pockets. Three rounds left means three rounds loaded. */
+    private void load(Actor a, ItemStack gun, ItemDef round, int most) {
+        int k = Math.min(Math.min(most, Guns.magazine(gun) - gun.charges), a.count(round));
+        if (k <= 0) return;
+        a.takeItems(round, k); g.state.burn(round, k); gun.charges += k;
+    }
     /**
      * A reload under way: the rounds move when the magazine seats (or the cylinder closes), not when the key is
-     * pressed. Interrupted before that point - the gun put away, swapped, dropped, the shooter downed - nothing moves and no
-     * box is opened; after it, what was loaded stays loaded.
+     * pressed. Interrupted before that point - the gun put away, swapped, dropped, the shooter downed - nothing
+     * moves; after it, what was loaded stays loaded.
      */
-    record Pending(Actor by, ItemStack gun, int charges, ItemDef box, double commitAt) {}
+    record Pending(Actor by, ItemStack gun, ItemDef box, double commitAt) {}
     private Pending pending;
     void reload(Actor a, ItemStack gun, CityItems.GunStats stats) {
         if (a.sheathed || a.eq.get(ItemDef.Slot.MAIN) != gun) return;   // a gun that is put away is not reloaded
@@ -493,17 +530,16 @@ public final class Firearms {
         double t;
         switch (model.cls().reload) {
             case SHELLS -> {
-                // shell by shell: a box is opened for the first shell, and each one goes in on its own beat
-                a.takeItems(box, 1); g.state.burn(box, 1);
-                loadingShells = gun; nextShell = g.time + model.reload() * slow; t = model.reload() * slow * (Guns.magazine(gun) - gun.charges);
+                // shell by shell, each on its own beat, till it's full or his pocket's empty
+                loadingShells = gun; nextShell = g.time + model.reload() * slow; t = model.reload() * slow * Math.min(Guns.magazine(gun) - gun.charges, a.count(box));
             }
             case CYLINDER -> {
                 // the empties ejected together and the cylinder refilled: longer the more chambers are spent
                 int spent = Guns.magazine(gun) - gun.charges;
                 t = (0.8 + model.reload() * spent / Guns.magazine(gun)) * slow;
-                pending = new Pending(a, gun, Guns.magazine(gun), box, g.time + t * 0.85);
+                pending = new Pending(a, gun, box, g.time + t * 0.85);
             }
-            default -> { t = model.reload() * slow; pending = new Pending(a, gun, Guns.magazine(gun), box, g.time + t * 0.72); }
+            default -> { t = model.reload() * slow; pending = new Pending(a, gun, box, g.time + t * 0.72); }
         }
         reloadUntil = g.time + t;
         a.gunReloadStart = g.time; a.gunReloadTime = (float) t; a.gunReloadBeat = model.cls().reload == Guns.Reload.SHELLS ? model.reload() * slow : 0;
@@ -512,7 +548,7 @@ public final class Firearms {
     }
     /**
      * Anyone but the player reloads on their own clock: the gun cannot fire until the reload is done (the actor's own
-     * recovery timer), one box spent for the magazine, or one per shell loaded. Nothing is shared with the player's reload.
+     * recovery timer), the rounds he puts in come off him. Nothing is shared with the player's reload.
      */
     private void npcReload(Actor a, ItemStack gun, CityItems.GunStats stats, ItemDef box) {
         if (box == null || !a.has(box, 1)) return;
@@ -524,8 +560,7 @@ public final class Firearms {
             case CYLINDER -> (0.8 + model.reload() * spent / Guns.magazine(gun)) * slow;
             default -> model.reload() * slow;
         };
-        if (model.cls().reload == Guns.Reload.SHELLS) { int k = Math.min(spent, a.count(box)); a.takeItems(box, k); g.state.burn(box, k); gun.charges += k; }
-        else { a.takeItems(box, 1); g.state.burn(box, 1); gun.charges = Guns.magazine(gun); }
+        load(a, gun, box, 999);
         a.cs.reload = (float) t;
         a.gunReloadStart = g.time; a.gunReloadTime = (float) t; a.gunReloadBeat = model.cls().reload == Guns.Reload.SHELLS ? model.reload() * slow : 0;
         if (g.sfx != null) g.sfx.play(reloadSound(model), a.x, a.eyeY(), a.z, 0.65f, reloadRate(model, t), 16);
@@ -613,13 +648,22 @@ public final class Firearms {
     public boolean firedWithin(double seconds) { return g.time - lastShot < seconds; }
 
     /** A gun drawn where people can see it: the street reacts (more for a long gun, and the longer it stays out). */
+    private final java.util.ArrayDeque<double[]> landing = new java.util.ArrayDeque<>();
     private final java.util.ArrayDeque<double[]> ejects = new java.util.ArrayDeque<>();
     public void update(float dt) {
+        if (bloom > 0 && g.time - lastShot > .12) bloom = Math.max(0, bloom - dt * 2.4f);
+        // half a second later the case hits the floor. Grass and carpet eat it, a shotgun hull's mostly plastic
+        while (!landing.isEmpty() && landing.peekFirst()[0] <= g.time) {
+            double[] e = landing.pollFirst(); int under = g.vox.block((int) Math.floor(e[1]), (int) Math.floor(e[2] - .1), (int) Math.floor(e[3]));
+            float hard = switch (rpg.audio.Sfx.surface(under)) { case "stone", "metal", "glass", "ice" -> 1; case "wood" -> .6f; default -> 0; };
+            if (hard > 0 && g.sfx != null && g.sfx.has("gun.case")) g.sfx.play("gun.case", (float) e[1], (float) e[2] + .05f, (float) e[3], (e[4] > 0 ? .12f : .3f) * hard, 1f, 12);
+        }
         while (!ejects.isEmpty() && ejects.peekFirst()[0] <= g.time) {
             double[] e = ejects.pollFirst();
             if (g.fx != null && g.actor((long) e[1]) instanceof Actor s && s.alive) {
                 float rx = (float) Math.cos(s.yaw), rz = -(float) Math.sin(s.yaw), fx = -(float) Math.sin(s.yaw), fz = -(float) Math.cos(s.yaw);
                 g.fx.casing(s.x + rx * 0.22f + fx * 0.35f, s.eyeY() - 0.28f, s.z + rz * 0.22f + fz * 0.35f, rx, rz, e[2] > 0);
+                landing.addLast(new double[]{g.time + .5, s.x + rx * .9, s.y, s.z + rz * .9, e[2]});
             }
         }
         // a staged reload: interrupted before the magazine seats, nothing moves; at the seat the rounds go in
@@ -627,7 +671,7 @@ public final class Firearms {
             Actor by = pending.by();
             if (!by.alive || by.sheathed || by.eq.get(ItemDef.Slot.MAIN) != pending.gun()) interruptReload(by);
             else if (g.time >= pending.commitAt()) {
-                if (by.has(pending.box(), 1)) { by.takeItems(pending.box(), 1); g.state.burn(pending.box(), 1); pending.gun().charges = pending.charges(); }
+                load(by, pending.gun(), pending.box(), 999);
                 pending = null;
             }
         }
@@ -636,7 +680,7 @@ public final class Firearms {
         if (loadingShells != null && g.time >= nextShell) {
             var st = CityItems.GUNS.get(loadingShells.def.id);
             if (st == null || g.player.eq.get(ItemDef.Slot.MAIN) != loadingShells) loadingShells = null;
-            else { loadingShells.charges++; if (g.sfx != null) g.sfx.play("gun.shell", g.player.x, g.player.eyeY(), g.player.z, 0.5f); nextShell = g.time + Guns.model(loadingShells.def).reload() * (1 + 0.6f * (reloadingBy == null ? 0 : reloadingBy.hurtArms())); if (loadingShells.charges >= st.magazine()) { loadingShells = null; reloadUntil = g.time; } }
+            else { load(g.player, loadingShells, st.ammo(), 1); if (g.sfx != null) g.sfx.play("gun.shell", g.player.x, g.player.eyeY(), g.player.z, 0.5f); nextShell = g.time + Guns.model(loadingShells.def).reload() * (1 + 0.6f * (reloadingBy == null ? 0 : reloadingBy.hurtArms())); if (loadingShells.charges >= Guns.magazine(loadingShells) || !g.player.has(st.ammo(), 1)) { loadingShells = null; reloadUntil = g.time; } }
         }
         if (burstLeft > 0 && burstBy != null && burstBy.cs.reload <= 0) { burstLeft--; Actor by = burstBy; if (burstLeft == 0) burstBy = null; bursting = true; boolean went = fire(by, burstYaw, burstPitch); bursting = false; if (!went) { burstLeft = 0; burstBy = null; } else if (burstLeft == 0) by.cs.reload = 0.35f; }
         if (cycleAt > 0 && g.time >= cycleAt) { cycleAt = -1; if (g.sfx != null && cycleBy != null) g.sfx.play(cycleSound, cycleBy.x, cycleBy.eyeY(), cycleBy.z, 0.55f, "gun.lever".equals(cycleSound) ? 1.15f : 1f, 20); }

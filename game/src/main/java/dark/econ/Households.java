@@ -63,7 +63,7 @@ public final class Households {
     }
     /** Work done for somebody off the island, by the hour somebody was actually there to do it. */
     private void outside(Npc n) {
-        String to = switch (n.routine.key) { case "teller" -> "biz:bank"; case "jeweler" -> "biz:jeweler"; case "supplier" -> "biz:supplier"; default -> null; };
+        String to = switch (n.routine.job()) { case "teller" -> "biz:bank"; case "jeweler" -> "biz:jeweler"; case "supplier" -> "biz:supplier"; default -> null; };
         if (to != null) city.ledger.transfer("ext:contracts", to, 28, to.equals("biz:bank") ? "keeping outside accounts" : to.equals("biz:jeweler") ? "outside repair work" : "outside freight", city.ledger.newEvent());
     }
 
@@ -115,7 +115,7 @@ public final class Households {
         if (role == Roles.Role.INDEPENDENT_CRIMINAL) return new Pay("ext:contracts", 60, false, "odd jobs");
         if (r.schedule == Routine.Schedule.IDLE) return t.contains("retiree") ? new Pay(Wallets.HOUSEHOLDS, 60, false, "pension") : new Pay("ext:contracts", 60, true, "freelance work");
         String till = t.contains("teller") ? "biz:bank" : t.contains("jeweler") ? "biz:jeweler" : t.contains("gunstore") ? "biz:gunstore" : t.contains("store manager") ? "biz:store"
-                : t.contains("warehouse") ? "biz:supplier" : t.contains("landlord") ? "biz:landlord" : "ext:contracts";
+                : t.contains("stylist") || t.contains("shop assistant") ? city.wardrobe.salonAccount : t.contains("warehouse") ? "biz:supplier" : t.contains("landlord") ? "biz:landlord" : "ext:contracts";
         return new Pay(till, till.equals("biz:bank") ? 205 : 165, true, "a day's work");
     }
 

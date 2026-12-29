@@ -19,27 +19,27 @@ import rpg.render.InteriorModel;
 public final class Homes {
     private Homes() {}
     public static final long FIRST = Ids.CITY_FIXTURES + 300_000; private static final int EACH = 10;
-    private static final int DRESSER = 0, FRIDGE = 1, TV = 2, SEAT = 3, LAMP = 4, STOOL = 5;
-    /** What was in the house already and got moved: as it was, as it is. Same number, so a save knows it. */
-    private record Move(DevCity.Place place, Furniture was, Furniture now) {}
-    private static final java.util.List<Move> MOVES = new java.util.ArrayList<>();
-    /** One house, and only in a run with HOMES=1, till it's been looked at. */
-    private static boolean wanted(DevCity.Place p) { return "1".equals(System.getenv("HOMES")) && p.id.equals("home_1"); }
+    private static final int DRESSER = 0, FRIDGE = 1, TV = 2, SEAT = 3, LAMP = 4, STOOL = 5, STOVE = 6;
     public static boolean ours(long id) { return id >= FIRST && id < FIRST + 50_000; }
     /** Do they live there? They've got a key to the front door, then. */
     public static boolean lives(String place, long who) { var d = CityFixtures.DOORS.get(place + "/Front door"); return d != null && d.keeps(who); }
 
     static void install(Rpg g) {
-        long id = FIRST; MOVES.clear();
+        long id = FIRST;
         for (DevCity.Place p : DevCity.PLACES) {
             if (p.use != DevCity.Use.HOME) continue;
             long at = id; id += EACH;
-            if (wanted(p)) fill(g, p, at);
+            fill(g, p, at);
         }
     }
     private static void fill(Rpg g, DevCity.Place p, long at) {
-        // four beds to a room and no floor left over: a dresser, if there's a gap for one, and nothing gets moved for it
-        if (!CityFixtures.FURNITURE.containsKey(p.id + "/Table")) { piece(g, p, at + DRESSER, Kind.DRESSER, null, "Dresser", 1, "bed"); return; }
+        // David: four beds to a room and no floor left over. A cooker first, then the fridge, then the dresser, and none of it goes in if it walls somebody up
+        if (!CityFixtures.FURNITURE.containsKey(p.id + "/Table")) {
+            squeeze(g, p, at + STOVE, InteriorModel.RANGE.kind, InteriorModel.RANGE, "Stove", 1, "inside");
+            Furniture hob = CityFixtures.FURNITURE.get(p.id + "/Stove"); if (hob != null) beside(g, p, at + FRIDGE, hob);
+            if (!CityFixtures.FURNITURE.containsKey(p.id + "/Fridge")) squeeze(g, p, at + FRIDGE, InteriorModel.FRIDGE.kind, InteriorModel.FRIDGE, "Fridge", 2, "inside");
+            squeeze(g, p, at + DRESSER, Kind.DRESSER, null, "Dresser", 1, "bed"); return;
+        }
         telly(g, p, at);
         // the bed stays where it is, there's people asleep in it. Everything else in the bedroom comes to the bed
         piece(g, p, at + DRESSER, Kind.DRESSER, null, "Dresser", 1, "bed");
@@ -55,7 +55,7 @@ public final class Homes {
     private static Furniture move(Rpg g, DevCity.Place p, Furniture was, int x, int z, int facing) {
         was.place(g, false);
         var now = new Furniture(was.id, was.kind, x, z, x, z, was.h, facing, was.owner, false, was.floor);
-        now.name = was.name; now.state = was.state; now.interior = was.interior; swap(g, was, now); MOVES.add(new Move(p, was, now)); return now;
+        now.name = was.name; now.state = was.state; now.interior = was.interior; swap(g, was, now); return now;
     }
     private static void swap(Rpg g, Furniture out, Furniture in) {
         out.place(g, false); out.removed = true; in.removed = false;
@@ -75,12 +75,14 @@ public final class Homes {
             if (d >= score) continue;
             for (int side = -1; side <= 1; side += 2) for (int k = 2; k <= 3; k++) {
                 int tx = x + sx * side * k, tz = z + sz * side * k, cx = tx + ox, cz = tz + oz;   // along the wall from it, the chair on the room's side
+                int hx = x - sx * side, hz = z - sz * side; if (!SmartFixtures.fits(g, p, hx, hz, f, 1, 1, floor)) continue;   // David: cooker on the other side. A kitchen with no cooker is a cupboard, Jim
                 if (d + k * .1 >= score || !spot(g, p, tx, tz, floor) || !spot(g, p, cx, cz, floor) || !spot(g, p, cx + ox, cz + oz, floor)) continue;
-                score = d + k * .1; best = new int[]{x, z, f, tx, tz, cx, cz};
+                score = d + k * .1; best = new int[]{x, z, f, tx, tz, cx, cz, hx, hz};
             }
         }
         if (best == null) { table.place(g, true); return false; }
         put(g, p, new Furniture(at + FRIDGE, InteriorModel.FRIDGE.kind, best[0], best[1], best[0], best[1], 2, best[2], 0, false, floor), InteriorModel.FRIDGE, "Fridge");
+        put(g, p, new Furniture(at + STOVE, InteriorModel.RANGE.kind, best[7], best[8], best[7], best[8], 1, best[2], 0, false, floor), InteriorModel.RANGE, "Stove");
         Furniture now = move(g, p, table, best[3], best[4], table.facing);
         Furniture chair = new Furniture(at + STOOL, Kind.CHAIR, best[5], best[6], best[5], best[6], 1, (best[2] + 2) % 4, 0, false, floor);
         Placing.LOOKS.put(chair, new float[]{now.x, now.z}); put(g, p, chair, null, "Chair");
@@ -102,26 +104,34 @@ public final class Homes {
         Furniture f = new Furniture(id, Kind.FLOOR_LAMP, best[0], best[1], best[0], best[1], 2, chair.facing, 0, false, DevCity.FLOOR); f.state = 1;
         put(g, p, f, null, "Floor lamp");
     }
-    /** For the list: everything stood in every house that hasn't got it yet, till takeBack. Nobody plays like this. */
-    public static Map<DevCity.Place, java.util.List<Furniture>> tryOut(Rpg g) {
-        var out = new java.util.LinkedHashMap<DevCity.Place, java.util.List<Furniture>>(); long id = FIRST; boolean was = g.plannedEdits; g.plannedEdits = true;
-        for (DevCity.Place p : DevCity.PLACES) {
-            if (p.use != DevCity.Use.HOME) continue;
-            long at = id; id += EACH; if (wanted(p)) continue;
-            int n = g.objects.furniture.size(); fill(g, p, at); out.put(p, new java.util.ArrayList<>(g.objects.furniture.subList(n, g.objects.furniture.size())));
-        }
-        g.plannedEdits = was; return out;
-    }
-    public static void takeBack(Rpg g, Map<DevCity.Place, java.util.List<Furniture>> tried) {
-        boolean was = g.plannedEdits; g.plannedEdits = true;
-        MOVES.removeIf(m -> { if (!tried.containsKey(m.place)) return false; swap(g, m.now, m.was); return true; });
-        tried.forEach((p, l) -> { for (Furniture f : l) { f.place(g, false); f.removed = true; g.objects.furniture.remove(f); Placing.LOOKS.remove(f); CityFixtures.FURNITURE.remove(p.id + "/" + f.name); } });
-        g.plannedEdits = was;
-    }
     private static void piece(Rpg g, DevCity.Place p, long id, Kind kind, InteriorModel model, String name, int h, String near) {
         int[] at = SmartFixtures.wall(g, p, new SmartFixtures.Spec(p.id, kind, name, 1, h, 0, near), DevCity.FLOOR);
         if (at == null) { System.out.println("[Homes] no room for a " + name.toLowerCase() + " in " + p.id); return; }
         put(g, p, new Furniture(id, kind, at[0], at[1], at[2], at[3], h, at[4], 0, false, DevCity.FLOOR), model, name);
+    }
+    /** In, look at the floor, and back out if somebody can't get to their bed no more. */
+    private static boolean keep(Rpg g, DevCity.Place p, Furniture f, InteriorModel model, String name, int cut) {
+        put(g, p, f, model, name); if (cutOff(g, p) <= cut) return true;
+        f.place(g, false); f.removed = true; g.objects.unlist(java.util.List.of(f)); g.objects.furniture.remove(f); CityFixtures.FURNITURE.remove(p.id + "/" + name); return false;
+    }
+    private static void squeeze(Rpg g, DevCity.Place p, long id, Kind kind, InteriorModel model, String name, int h, String near) {
+        int cut = cutOff(g, p); int[] at = SmartFixtures.wall(g, p, new SmartFixtures.Spec(p.id, kind, name, 1, h, 0, near), DevCity.FLOOR);
+        if (at == null || !keep(g, p, new Furniture(id, kind, at[0], at[1], at[2], at[3], h, at[4], 0, false, DevCity.FLOOR), model, name, cut)) System.out.println("[Homes] no room for a " + name.toLowerCase() + " in " + p.id);
+    }
+    private static void beside(Rpg g, DevCity.Place p, long id, Furniture hob) {
+        int sx = hob.facing % 2 == 0 ? 1 : 0, sz = 1 - sx, cut = cutOff(g, p);
+        for (int k = -1; k <= 1; k += 2) { int x = hob.x0 + sx * k, z = hob.z0 + sz * k; if (SmartFixtures.fits(g, p, x, z, hob.facing, 1, 2, DevCity.FLOOR) && keep(g, p, new Furniture(id, InteriorModel.FRIDGE.kind, x, z, x, z, 2, hob.facing, 0, false, DevCity.FLOOR), InteriorModel.FRIDGE, "Fridge", cut)) return; }
+    }
+    /** Free floor nobody can walk to from the middle of the room, and a lot more if one of the spots by the beds went with it. */
+    private static int cutOff(Rpg g, DevCity.Place p) {
+        float[] in = p.point("inside"); var seen = new java.util.HashSet<Long>(); var next = new java.util.ArrayDeque<int[]>(); next.add(new int[]{(int) Math.floor(in[0]), (int) Math.floor(in[2])});
+        while (!next.isEmpty()) {
+            int[] q = next.poll(); if (!p.inside(q[0] + .5, q[1] + .5) || !SmartFixtures.clear(g, q[0], q[1], DevCity.FLOOR, 2) || !seen.add((long) q[0] << 32 | q[1] & 0xFFFFFFFFL)) continue;
+            for (int[] b : SmartFixtures.BACK) next.add(new int[]{q[0] + b[0], q[1] + b[1]});
+        }
+        int cut = 0; for (int x = p.x0 + 1; x < p.x1; x++) for (int z = p.z0 + 1; z < p.z1; z++) if (SmartFixtures.clear(g, x, z, DevCity.FLOOR, 2) && !seen.contains((long) x << 32 | z & 0xFFFFFFFFL)) cut++;
+        for (var e : p.points.entrySet()) if (e.getKey().startsWith("bed") && !seen.contains((long) (int) Math.floor(e.getValue()[0]) << 32 | (int) Math.floor(e.getValue()[2]) & 0xFFFFFFFFL)) cut += 100;
+        return cut;
     }
     private static void put(Rpg g, DevCity.Place p, Furniture f, InteriorModel model, String name) { f.interior = model; SmartFixtures.add(g, p.id, f, name); }
 
@@ -151,39 +161,4 @@ public final class Homes {
         for (float[] pt : p.points.values()) if (Math.abs(pt[1] - floor) < 1 && Math.hypot(pt[0] - x - .5, pt[2] - z - .5) < 1.1) return false;
         return true;
     }
-
-    /** An old save, and there's a fridge now where somebody stood, or where his gun was lying. Once, after the load: over to the middle of the room. */
-    public static int clearOut(Rpg g) {
-        int moved = 0;
-        // whatever was left on the table goes with the table
-        for (Move m : MOVES) for (var o : new java.util.ArrayList<>(g.objects.everything()))
-            if (!o.removed && o instanceof GroundItem i && in(m.was, i.x, i.y - .3f, i.z, .1f) && i.y > m.was.floor + .5f) {
-                if (i.rigid != 0) { g.game.commands().release(i.rigid); i.rigid = 0; }
-                i.x += m.now.x - m.was.x; i.z += m.now.z - m.was.z; System.out.println("[Homes] " + i.name + " went with the " + m.now.name.toLowerCase());
-            }
-        for (Map.Entry<String, Furniture> e : CityFixtures.FURNITURE.entrySet()) {
-            Furniture f = e.getValue(); if (!ours(f.id) && MOVES.stream().noneMatch(m -> m.now == f)) continue;
-            var p = DevCity.placeOrNull(e.getKey().substring(0, e.getKey().indexOf('/'))); if (p == null || !p.has("inside")) continue;
-            float[] to = p.point("inside");
-            for (Actor a : g.actors()) {
-                if (!a.alive || a instanceof Npc n && n.seatFurniture == f.id || a == g.player && g.city.smart.sitting.on() == f || !in(f, a.x, a.y, a.z, .15f)) continue;
-                System.out.println("[Homes] " + a.name + " was in the " + f.name.toLowerCase()); g.teleport(a, to[0], to[1], to[2]); moved++;
-            }
-            for (var o : new java.util.ArrayList<>(g.objects.everything())) {
-                if (o.removed || Ids.fixture(o.id) || !(o instanceof GroundItem || o instanceof Container) || !in(f, o.x, o.y, o.z, o instanceof Corpse ? .3f : .1f)) continue;
-                System.out.println("[Homes] " + (o instanceof Corpse ? "a body" : o.name) + " was in the " + f.name.toLowerCase());
-                float x = to[0] + (moved % 3 - 1) * .3f, z = to[2] + (moved / 3 % 3 - 1) * .3f; moved++;
-                if (o instanceof GroundItem i) { if (i.rigid != 0) { g.game.commands().release(i.rigid); i.rigid = 0; } i.lodged = false; i.vx = i.vy = i.vz = i.wx = i.wy = i.wz = 0; }
-                if (o instanceof Corpse c && g.actor(c.body) instanceof Npc dead) {
-                    if (dead.ragdoll != 0) { g.game.commands().release(dead.ragdoll); dead.ragdoll = 0; }
-                    dead.x = x; dead.y = to[1]; dead.z = z;
-                }
-                o.x = x; o.y = to[1] + (o instanceof Corpse ? .2f : .05f); o.z = z;
-                if (o instanceof Corpse c && g.actor(c.body) instanceof Npc dead) g.ai.ensureCorpsePhysical(dead);
-            }
-        }
-        if (moved > 0) System.out.println("[Homes] moved out from under the furniture: " + moved);
-        return moved;
-    }
-    private static boolean in(Furniture f, float x, float y, float z, float by) { return x > f.x0 - by && x < f.x1 + 1 + by && z > f.z0 - by && z < f.z1 + 1 + by && y > f.floor - .5f && y < f.floor + f.h; }
 }

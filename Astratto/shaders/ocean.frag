@@ -60,6 +60,9 @@ void main() {
     slope *= amp;
     vec4 wk = wakeAt(vWorld.xz);
     slope += wk.yz;
+    vec2 impact=vec2(0.);
+    if (uClimateOn!=0 && dist<15.) impact=impactSlope(vWorld.xz,dist,climateAt(vWorld.xz).g);
+    slope+=impact;
     vec3 N = normalize(vec3(-slope.x, 1.0, -slope.y));
     // far off, the waves are finer than a pixel: the surface reads rougher and flatter
     N = normalize(mix(N, vec3(0.0, 1.0, 0.0), smoothstep(400.0, 2500.0, dist) * 0.6));
@@ -129,6 +132,7 @@ void main() {
     float ndh = max(dot(N, H), 0.0), a2 = rough * rough * rough * rough;
     float D = a2 / (3.14159 * pow(ndh * ndh * (a2 - 1.0) + 1.0, 2.0));
     col += uSunCol * D * fres * 0.25 * step(-0.02, uSunDir.y) * (1.0 - uRain * 0.85)*sunTrans;
+    col+=length(impact)*(.28+.48*abs(dot(V.xz,normalize(impact+vec2(.00001)))))*uDay*vec3(.68,.84,1.);
     // ---- foam: folds, breaking surf, wakes; broken up by a noise so it reads as lace, not paint
     float lace = texture(uWaterNoise, vWorld.xz * 0.11 + vec2(uTime * 0.01)).r * 0.6 + texture(uWaterNoise, vWorld.xz * 0.37 - vec2(uTime * 0.02)).g * 0.4;
     float shoreWash = (1.0 - smoothstep(0.0, 1.2, abs(vShore))) * (0.28 + 0.22 * sin(uTime * 1.5 + lace * 5.0));

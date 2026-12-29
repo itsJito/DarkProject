@@ -1,5 +1,5 @@
-// Astratto Engine - UltraEngine, native. The mixing law, the attenuation, the late reverb and the dynamics are the
-// Java engine's (astratto.audio.UltraEngine and astratto.audio.gun.AudioMixer); what is new is that the world they
+// Astratto Engine - UltraAudio, native. The mixing law, the attenuation, the late reverb and the dynamics are the
+// Java engine's (astratto.audio.UltraAudio and astratto.audio.gun.AudioMixer); what is new is that the world they
 // listen through is the engine's own.
 #include "audio/audio_service.h"
 
@@ -24,14 +24,16 @@ float knee(float x) {
 }
 constexpr float HEADROOM = 0.85f, THRESHOLD = 0.62f, RATIO = 3.2f, CEILING = 0.92f;
 constexpr size_t MAX_VOICES = 128;
+/** Four points instead of a straight line between two (Catmull-Rom). On the sample itself it's the sample. */
+inline float curve(float a, float b, float c, float d, float t) { return b + 0.5f * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))); }
 }  // namespace
 
 // ------------------------------------------------------------------ the late reverb
 LateReverb::LateReverb(int rate) : rate_(rate) {
-    for (int i = 0; i < 4; i++) line_[i].assign(static_cast<size_t>(len_[i]), 0);
+    static const int SMEARS[SMEAR] = {113, 197, 331, 557};
+    for (int i = 0; i < LINES; i++) line_[i].assign(static_cast<size_t>(len_[i]), 0);
+    for (int i = 0; i < SMEAR; i++) ap_[i].assign(static_cast<size_t>(SMEARS[i]), 0);
     pre_.assign(static_cast<size_t>(rate / 8), 0);
-    ap1_.assign(441, 0);
-    ap2_.assign(149, 0);
     gains();
 }
 
@@ -39,36 +41,46 @@ void LateReverb::target(float decay, float wet, float damp, float predelay) {
     tDecay_ = clampf(decay, 0.15f, 4); tWet_ = clampf(wet, 0, 0.8f); tDamp_ = clampf(damp, 0.05f, 0.9f); tPre_ = clampf(predelay, 0.001f, 0.11f);
 }
 
-void LateReverb::gains() { for (int i = 0; i < 4; i++) g_[i] = std::pow(10.0f, -3.0f * static_cast<float>(len_[i]) / (decay_ * static_cast<float>(rate_))); }
+void LateReverb::gains() { for (int i = 0; i < LINES; i++) g_[i] = std::pow(10.0f, -3.0f * static_cast<float>(len_[i]) / (decay_ * static_cast<float>(rate_))); }
 
 void LateReverb::process(const float* in, float* outL, float* outR, int n) {
+    constexpr float LEVEL = 0.7f;   // eight lines come out 3 dB hotter than the four did
     const float k = std::min(1.0f, static_cast<float>(n) / (static_cast<float>(rate_) * 0.25f));
     decay_ += (tDecay_ - decay_) * k; wet_ += (tWet_ - wet_) * k; damp_ += (tDamp_ - damp_) * k; predelay_ += (tPre_ - predelay_) * k;
     gains();
     const int plen = static_cast<int>(pre_.size());
     const int pd = std::max(1, std::min(plen - 1, static_cast<int>(predelay_ * static_cast<float>(rate_))));
+    const float wet = wet_ * LEVEL, open = 1 - damp_;
     for (int f = 0; f < n; f++) {
         pre_[static_cast<size_t>(preAt_)] = in[f];
         int rp = preAt_ - pd;
         if (rp < 0) rp += plen;
-        const float x = pre_[static_cast<size_t>(rp)];
+        float x = pre_[static_cast<size_t>(rp)];
         if (++preAt_ == plen) preAt_ = 0;
-        const float d1 = ap1_[static_cast<size_t>(a1_)], y1 = d1 - 0.6f * x; ap1_[static_cast<size_t>(a1_)] = x + 0.6f * y1; if (++a1_ == static_cast<int>(ap1_.size())) a1_ = 0;
-        const float d2 = ap2_[static_cast<size_t>(a2_)]; float y2 = d2 - 0.6f * y1; ap2_[static_cast<size_t>(a2_)] = y1 + 0.6f * y2; if (++a2_ == static_cast<int>(ap2_.size())) a2_ = 0;
-        const float s0 = line_[0][static_cast<size_t>(at_[0])], s1 = line_[1][static_cast<size_t>(at_[1])], s2 = line_[2][static_cast<size_t>(at_[2])], s3 = line_[3][static_cast<size_t>(at_[3])];
-        const float sum = (s0 + s1 + s2 + s3) * 0.5f;
-        const float f0 = s0 - sum, f1 = s1 - sum, f2 = s2 - sum, f3 = s3 - sum;
-        lp_[0] += (f0 - lp_[0]) * (1 - damp_); lp_[1] += (f1 - lp_[1]) * (1 - damp_); lp_[2] += (f2 - lp_[2]) * (1 - damp_); lp_[3] += (f3 - lp_[3]) * (1 - damp_);
-        for (float& v : lp_) if (std::fabs(v) < 1e-18f) v = 0;
-        if (std::fabs(y2) < 1e-18f) y2 = 0;
-        for (int i = 0; i < 4; i++) { line_[i][static_cast<size_t>(at_[i])] = y2 + lp_[i] * g_[i]; if (++at_[i] == len_[i]) at_[i] = 0; }
-        outL[f] = (s0 - s2 + s1 * 0.5f) * wet_;
-        outR[f] = (s1 - s3 + s0 * 0.5f) * wet_;
+        for (int a = 0; a < SMEAR; a++) {
+            float& cell = ap_[a][static_cast<size_t>(apAt_[a])];
+            const float y = cell - 0.62f * x;
+            cell = x + 0.62f * y;
+            if (++apAt_[a] == static_cast<int>(ap_[a].size())) apAt_[a] = 0;
+            x = y;
+        }
+        if (std::fabs(x) < 1e-18f) x = 0;
+        float s[LINES], sum = 0;
+        for (int i = 0; i < LINES; i++) { s[i] = line_[i][static_cast<size_t>(at_[i])]; sum += s[i]; }
+        sum *= 2.0f / LINES;
+        for (int i = 0; i < LINES; i++) {
+            lp_[i] += (s[i] - sum - lp_[i]) * open;
+            if (std::fabs(lp_[i]) < 1e-18f) lp_[i] = 0;
+            line_[i][static_cast<size_t>(at_[i])] = (i & 1 ? -x : x) + lp_[i] * g_[i];
+            if (++at_[i] == len_[i]) at_[i] = 0;
+        }
+        outL[f] = (s[0] - s[2] + s[4] - s[6]) * wet;
+        outR[f] = (s[1] - s[3] + s[5] - s[7]) * wet;
     }
 }
 
 // ------------------------------------------------------------------ the mixer
-Mixer::Mixer(int rate) : rate_(rate), reverb_(rate) {}
+Mixer::Mixer(int rate) : rate_(rate), reverb_(rate), past_(PAST, 0.0f) { std::fill(need_, need_ + AHEAD, 1.0f); std::fill(hold_, hold_ + AHEAD, 1.0f); }
 
 void Mixer::post(const Change& c) { std::lock_guard<std::mutex> g(lock_); inbox_.push_back(c); }
 
@@ -83,6 +95,12 @@ void Mixer::pause(uint32_t busPaused) { std::lock_guard<std::mutex> g(lock_); bu
 void Mixer::room(float decay, float wet, float damp, float predelay) {
     std::lock_guard<std::mutex> g(lock_);
     roomDecay_ = decay; roomWet_ = wet; roomDamp_ = damp; roomPre_ = predelay;
+}
+
+void Mixer::walls(const Echo* e) {
+    std::lock_guard<std::mutex> g(lock_);
+    std::copy(e, e + ECHOES, wallsNext_);
+    wallsNew_ = true;
 }
 
 void Mixer::takeEnded(std::vector<uint64_t>& out) {
@@ -130,17 +148,18 @@ void Mixer::mix(float* out, int frames) {
         paused = busPaused_;
         for (int b = 0; b < ASTRATTO_BUSES; b++) level[b] = muted_ || (busMuted_ >> b & 1u) ? 0.0f : master_ * bus_[b];
         reverb_.target(roomDecay_, roomWet_, roomDamp_, roomPre_);
+        if (wallsNew_ && wallsMix_ >= 1) { std::copy(walls_, walls_ + ECHOES, wallsOld_); std::copy(wallsNext_, wallsNext_ + ECHOES, walls_); wallsMix_ = 0; wallsNew_ = false; }
     }
     for (Change& c : changes) {
         if (c.kind == Change::PLAY) {
-            // over the cap the quietest voice that is not looping makes room: it fades out over 15 ms rather than
+            // over the cap the quietest voice that is not looping makes room (a gun counts four times, somebody talking twice): it fades out over 15 ms rather than
             // stopping dead (a click), so a voice already fading does not count against the cap
             size_t live = 0;
             for (const Voice& v : voices_) if (v.fadeTarget > 0) live++;
             if (live >= MAX_VOICES || voices_.size() >= MAX_VOICES + 32) {
                 size_t q = voices_.size();
                 float ql = 1e9f;
-                for (size_t i = 0; i < voices_.size(); i++) { const float l = voices_[i].tgl + voices_[i].tgr; if (!voices_[i].loop && voices_[i].fadeTarget > 0 && l < ql) { ql = l; q = i; } }
+                for (size_t i = 0; i < voices_.size(); i++) { const float l = (voices_[i].tgl + voices_[i].tgr) * (voices_[i].loud ? 4.0f : voices_[i].bus == ASTRATTO_BUS_VOICE ? 2.0f : 1.0f); if (!voices_[i].loop && voices_[i].fadeTarget > 0 && l < ql) { ql = l; q = i; } }
                 if (q == voices_.size()) { ended_.push_back(c.v.id); continue; }
                 if (voices_.size() >= MAX_VOICES + 32) { ended_.push_back(voices_[q].id); voices_.erase(voices_.begin() + static_cast<std::ptrdiff_t>(q)); }
                 else { voices_[q].fadeTarget = 0; voices_[q].fadeSpeed = 1.0f / (0.015f * static_cast<float>(rate_)); }
@@ -162,6 +181,7 @@ void Mixer::mix(float* out, int frames) {
         }
     }
     const size_t n = static_cast<size_t>(frames);
+    topL_.assign(n, 0); topR_.assign(n, 0); loud_.assign(n, 0);
     left_.assign(n, 0); right_.assign(n, 0); send_.assign(n, 0); wetL_.assign(n, 0); wetR_.assign(n, 0);
     float peak[ASTRATTO_BUSES] = {};
     const float invN = 1.0f / static_cast<float>(frames);
@@ -173,22 +193,26 @@ void Mixer::mix(float* out, int frames) {
         const Sound& s = *v.sound;
         if (s.ring) { mixStream(v, *s.ring, level[v.bus < ASTRATTO_BUSES ? v.bus : 0], n, invN, peak); continue; }
         const float* d = s.data.data();
-        const bool stereo = s.channels == 2;
+        const bool stereo = s.channels == 2, top = v.loud || v.bus == ASTRATTO_BUS_UI;
         const int64_t len = static_cast<int64_t>(s.frames);
         const float lvl = level[v.bus < ASTRATTO_BUSES ? v.bus : 0];
         const float dgl = (v.tgl - v.gl) * invN, dgr = (v.tgr - v.gr) * invN, dlp = (v.tlp - v.lp) * invN, dsend = (v.tsend - v.send) * invN;
-        for (size_t f = 0; f < n; f++) {
+        size_t f0 = 0;
+        if (v.wait > 0) { const double w = std::min(v.wait, static_cast<double>(n)); v.wait -= w; f0 = static_cast<size_t>(w); if (f0 >= n) continue; }
+        for (size_t f = f0; f < n; f++) {
             int64_t i0 = static_cast<int64_t>(v.pos);
             if (i0 >= len - 1) {
                 if (v.loop && len > 1) { v.pos -= static_cast<double>(len - 1); i0 = static_cast<int64_t>(v.pos); }
                 else { v.stopped = true; break; }
             }
             const float frac = static_cast<float>(v.pos - static_cast<double>(i0));
+            // the neighbours at the ends: a loop's are round the other side, a one-shot's are itself
+            const int64_t im = i0 > 0 ? i0 - 1 : v.loop ? len - 2 : 0, i2 = i0 + 2 < len ? i0 + 2 : v.loop ? 1 : len - 1;
             float sl, sr;
             if (stereo) {
-                sl = d[i0 * 2] + (d[(i0 + 1) * 2] - d[i0 * 2]) * frac;
-                sr = d[i0 * 2 + 1] + (d[(i0 + 1) * 2 + 1] - d[i0 * 2 + 1]) * frac;
-            } else sl = sr = d[i0] + (d[i0 + 1] - d[i0]) * frac;
+                sl = curve(d[im * 2], d[i0 * 2], d[(i0 + 1) * 2], d[i2 * 2], frac);
+                sr = curve(d[im * 2 + 1], d[i0 * 2 + 1], d[(i0 + 1) * 2 + 1], d[i2 * 2 + 1], frac);
+            } else sl = sr = curve(d[im], d[i0], d[i0 + 1], d[i2], frac);
             v.gl += dgl; v.gr += dgr; v.lp += dlp; v.send += dsend;
             const float keep = v.lp;
             if (keep > 0) { v.lpL += (sl - v.lpL) * (1 - keep); v.lpR += (sr - v.lpR) * (1 - keep); sl = v.lpL; sr = v.lpR; }
@@ -198,7 +222,8 @@ void Mixer::mix(float* out, int frames) {
             }
             const float k = v.fade * lvl;
             const float l = sl * k * v.gl, r = sr * k * v.gr;
-            left_[f] += l; right_[f] += r;
+            if (top) { topL_[f] += l; topR_[f] += r; if (v.loud) loud_[f] += std::max(std::fabs(l), std::fabs(r)); }
+            else { left_[f] += l; right_[f] += r; }
             send_[f] += (l + r) * 0.5f * v.send;
             const float a = std::max(std::fabs(l), std::fabs(r));
             if (a > peak[v.bus]) peak[v.bus] = a;
@@ -206,10 +231,28 @@ void Mixer::mix(float* out, int frames) {
         }
     }
     reverb_.process(send_.data(), wetL_.data(), wetR_.data(), frames);
+    // the walls answer first, then the room. Walk past a building and they change over a tenth of a second
+    const float wallStep = 1.0f / (0.1f * static_cast<float>(rate_));
+    for (size_t f = 0; f < n; f++) {
+        past_[static_cast<size_t>(pastAt_)] = send_[f];
+        for (int i = 0; i < ECHOES; i++) {
+            const float now = past_[static_cast<size_t>((pastAt_ - walls_[i].late) & (PAST - 1))] * wallsMix_;
+            wetL_[f] += now * walls_[i].l; wetR_[f] += now * walls_[i].r;
+            if (wallsMix_ >= 1) continue;
+            const float then = past_[static_cast<size_t>((pastAt_ - wallsOld_[i].late) & (PAST - 1))] * (1 - wallsMix_);
+            wetL_[f] += then * wallsOld_[i].l; wetR_[f] += then * wallsOld_[i].r;
+        }
+        wallsMix_ = std::min(1.0f, wallsMix_ + wallStep);
+        pastAt_ = (pastAt_ + 1) & (PAST - 1);
+    }
     float pk = 0;
     uint32_t lim = 0;
     for (size_t f = 0; f < n; f++) {
-        float l = (left_[f] + wetL_[f]) * HEADROOM, r = (right_[f] + wetR_[f]) * HEADROOM;
+        // a gun goes off and the rest of the street drops up to 10 dB, then comes back over about half a second. Far-off
+        // guns and suppressed ones are quiet by the time they get here, so they hardly move it
+        loudEnv_ += (loud_[f] - loudEnv_) * (loud_[f] > loudEnv_ ? 0.02f : 0.00009f);
+        duck_ = loudEnv_ <= 0.08f ? 1.0f : std::max(0.316f, 1.0f / (1.0f + 4.5f * (loudEnv_ - 0.08f)));
+        float l = (left_[f] * duck_ + topL_[f] + wetL_[f]) * HEADROOM, r = (right_[f] * duck_ + topR_[f] + wetR_[f]) * HEADROOM;
         // level riding, then a peak limiter, then a soft knee that should never be reached
         const float a = std::max(std::fabs(l), std::fabs(r));
         env_ += (a - env_) * (a > env_ ? 0.0035f : 0.00012f);
@@ -217,8 +260,19 @@ void Mixer::mix(float* out, int frames) {
         comp_ += (want - comp_) * (want < comp_ ? 0.004f : 0.00025f);
         l *= comp_; r *= comp_;
         const float raw = std::max(std::fabs(l), std::fabs(r));
-        if (raw * lim_ > CEILING) { lim_ = CEILING / raw; lim++; } else lim_ += (1 - lim_) * 0.0004f;
-        l *= lim_; r *= lim_;
+        // the peak limiter sees a millisecond and a half ahead, so it's already down when the bang lands instead of chopping the top off it
+        need_[aheadAt_] = raw > CEILING ? CEILING / raw : 1.0f;
+        if (raw > CEILING) lim++;
+        float least = 1;
+        for (float v : need_) least = std::min(least, v);
+        lim_ = std::min(least, lim_ + (1 - lim_) * 0.0004f);
+        hold_[aheadAt_] = lim_;
+        float turn = 0;
+        for (float v : hold_) turn += v;
+        turn /= AHEAD;
+        aheadL_[aheadAt_] = l; aheadR_[aheadAt_] = r;
+        aheadAt_ = (aheadAt_ + 1) % AHEAD;
+        l = aheadL_[aheadAt_] * turn; r = aheadR_[aheadAt_] * turn;
         l = knee(l); r = knee(r);
         if (l != l) l = 0;
         if (r != r) r = 0;
@@ -268,22 +322,30 @@ int32_t AudioService::createSound(Engine& e, const astratto_sound_desc& d, astra
     s->channels = d.channels;
     if (static_cast<int>(d.rate) == rate_) { s->frames = d.frames; s->data.assign(d.samples, d.samples + static_cast<size_t>(d.frames) * d.channels); }
     else {
-        // resampled once, linearly, to the mixer's rate
-        const double ratio = static_cast<double>(d.rate) / rate_;
+        // resampled once, through a 32-point windowed sinc. Going down, everything over the new top is cut first, or it folds back in as fizz
+        const double ratio = static_cast<double>(d.rate) / rate_, cut = ratio > 1 ? 0.94 / ratio : 1.0;
         const uint32_t n = static_cast<uint32_t>(static_cast<double>(d.frames - 1) / ratio) + 1;
+        const int half = static_cast<int>(std::ceil(16 / cut));
+        const int64_t last = static_cast<int64_t>(d.frames) - 1;
         s->frames = n;
         s->data.resize(static_cast<size_t>(n) * d.channels);
         for (uint32_t i = 0; i < n; i++) {
             const double p = i * ratio;
-            const uint32_t i0 = std::min(static_cast<uint32_t>(p), d.frames - 2);
-            const float fr = static_cast<float>(p - i0);
-            for (uint32_t c = 0; c < d.channels; c++) {
-                const float a = d.samples[i0 * d.channels + c], b = d.samples[(i0 + 1) * d.channels + c];
-                s->data[static_cast<size_t>(i) * d.channels + c] = a + (b - a) * fr;
+            const int64_t mid = static_cast<int64_t>(p);
+            double acc[2] = {0, 0}, all = 0;
+            for (int64_t q = mid - half + 1; q <= mid + half; q++) {
+                const double t = p - static_cast<double>(q), a = 3.14159265358979 * t * cut, u = t / half;
+                if (std::fabs(u) >= 1) continue;
+                const double w = (std::fabs(a) < 1e-9 ? 1.0 : std::sin(a) / a) * (0.5 + 0.5 * std::cos(3.14159265358979 * u));
+                all += w;
+                if (q < 0 || q > last) continue;
+                for (uint32_t c = 0; c < d.channels; c++) acc[c] += w * d.samples[static_cast<size_t>(q) * d.channels + c];
             }
+            for (uint32_t c = 0; c < d.channels; c++) s->data[static_cast<size_t>(i) * d.channels + c] = static_cast<float>(acc[c] / all);
         }
     }
-    for (float& v : s->data) if (!(v == v)) v = 0;
+    // one infinity in here and the reverb never comes back from it
+    for (float& v : s->data) v = std::isfinite(v) ? clampf(v, -8, 8) : 0.0f;
     std::lock_guard<std::mutex> g(soundsLock_);
     const astratto_handle h = sounds_.reserve();
     sounds_.put(h, std::unique_ptr<std::shared_ptr<const Sound>>(new std::shared_ptr<const Sound>(s)));
@@ -365,6 +427,8 @@ void AudioService::place(Engine&, VoiceRec& v, Mixer::Change& c, float hear) {
         gl = g * std::sqrt(0.5f * (1 - p)); gr = g * std::sqrt(0.5f * (1 + p));
         lp = std::max(clampf((d - 12) / std::max(40.0f, v.range * 0.5f), 0, 0.93f), std::min(0.9f, (1 - hear) * 0.95f));
         send = std::max(send, 0.25f + 0.5f * listenerIndoor_);
+        // a gun in a small room is mostly the room. Outside this does nothing
+        if (v.flags & ASTRATTO_VOICE_LOUD) send *= 1 + 2 * listenerIndoor_;
     } else {
         const float p = clampf(v.pan, -1, 1);
         float g = v.gain;
@@ -385,12 +449,22 @@ void AudioService::listenerRoom(Engine& e) {
     fan[12][0] = 0; fan[12][1] = 1; fan[12][2] = 0; fan[13][0] = 0; fan[13][1] = -1; fan[13][2] = 0;
     float close = 0, total = 0, roof = 0, sum = 0, absorb = 0;
     int hits = 0;
+    Mixer::Echo echo[Mixer::ECHOES] = {};
     for (int k = 0; k < 14; k++) {
         const RayHit h = castRay(*w, lx_, ly_, lz_, fan[k][0], fan[k][1], fan[k][2], 60);
         const float wt = k == 12 ? 3.0f : 1.0f;
         total += wt;
-        if (h.t < 0) continue;
+        // the edge of the world stops feet, there is no wall there to hear. Stood on the corner of the map you used to be half indoors
+        if (h.t < 0 || (h.y >= 0 && !w->inBounds(h.x, h.y, h.z))) continue;
         if (k != 13) { sum += std::min(h.t, 40.0f); hits++; absorb += static_cast<float>(w->defOf(h.block).absorb) / 255.0f; }
+        // out to the wall and back. It's from where the ear is, not from where the gun is, which is close enough when it's yours
+        if (k < 8 || k == 12) {
+            Mixer::Echo& w1 = echo[k == 12 ? 8 : k];
+            const float back = (1 - static_cast<float>(w->defOf(h.block).absorb) / 255.0f) * 0.5f / (1 + h.t / 3);
+            const float side = clampf(fan[k][0] * std::cos(lyaw_) - fan[k][2] * std::sin(lyaw_), -1, 1);
+            w1.late = std::min(Mixer::PAST - 1, 1 + static_cast<int>(2 * h.t / 343.0f * static_cast<float>(rate_)));
+            w1.l = back * std::sqrt(0.5f * (1 - side)); w1.r = back * std::sqrt(0.5f * (1 + side));
+        }
         if (h.t < 14) close += wt * (1 - h.t / 28);
         if (k == 12 && h.t < 9) roof = 1;
     }
@@ -403,6 +477,7 @@ void AudioService::listenerRoom(Engine& e) {
     const float pre = std::min(0.09f, 0.006f + mean / 343.0f);
     listenerIndoor_ = indoor;
     mixer_.room(roomDecay_, roomWet_, damp, pre);
+    mixer_.walls(echo);
 }
 
 int AudioService::command(Engine& e, uint32_t type, const uint8_t* rec, uint32_t bytes) {
@@ -411,13 +486,14 @@ int AudioService::command(Engine& e, uint32_t type, const uint8_t* rec, uint32_t
         case ASTRATTO_CMD_LISTENER: {
             astratto_cmd_listener c;
             if (!readRecord(rec, bytes, c)) return ASTRATTO_ERR_STREAM;
-            lx_ = c.x; ly_ = c.y; lz_ = c.z; lyaw_ = c.yaw;
+            if (std::isfinite(c.x + c.y + c.z + c.yaw)) { lx_ = c.x; ly_ = c.y; lz_ = c.z; lyaw_ = c.yaw; }
             return ASTRATTO_OK;
         }
         case ASTRATTO_CMD_VOICE_PLAY: {
             astratto_cmd_voice_play c;
             if (!readRecord(rec, bytes, c)) return ASTRATTO_ERR_STREAM;
             if (!voices_.valid(c.voice)) { e.error(type, ASTRATTO_ERR_HANDLE, c.voice); return ASTRATTO_OK; }
+            if (!std::isfinite(c.gain + c.pan + c.x + c.y + c.z + c.range)) { c.gain = 0; c.pan = c.x = c.y = c.z = 0; c.range = 30; }   // nowhere: not heard
             std::shared_ptr<const Sound> snd;
             { std::lock_guard<std::mutex> g(soundsLock_); std::shared_ptr<const Sound>* s = sounds_.get(c.sound); if (s) snd = *s; }
             if (!snd) { e.error(type, ASTRATTO_ERR_HANDLE, c.sound); return ASTRATTO_OK; }
@@ -430,9 +506,11 @@ int AudioService::command(Engine& e, uint32_t type, const uint8_t* rec, uint32_t
             v->playing = true;
             Mixer::Change ch{};
             ch.kind = Mixer::Change::PLAY;
-            ch.v.id = v->id; ch.v.sound = snd; ch.v.pitch = snd->ring ? 1.0f : v->pitch; ch.v.bus = v->bus; ch.v.loop = (c.flags & ASTRATTO_VOICE_LOOP) != 0;
+            ch.v.id = v->id; ch.v.sound = snd; ch.v.pitch = snd->ring ? 1.0f : v->pitch; ch.v.bus = v->bus; ch.v.loop = (c.flags & ASTRATTO_VOICE_LOOP) != 0; ch.v.loud = (c.flags & ASTRATTO_VOICE_LOUD) != 0;
             ch.v.fade = c.fade_in > 0 ? 0.0f : 1.0f; ch.v.fadeTarget = 1; ch.v.fadeSpeed = c.fade_in > 0 ? 1.0f / (c.fade_in * static_cast<float>(rate_)) : 0;
             place(e, *v, ch, v->hear);
+            // light first, bang after: a shot 100 metres off gets here 0.29 seconds late
+            if (ch.v.loud && (v->flags & ASTRATTO_VOICE_POSITIONAL) && !ch.v.loop) ch.v.wait = static_cast<double>(rate_) / 343.0 * std::sqrt((v->x - lx_) * (v->x - lx_) + (v->y - ly_) * (v->y - ly_) + (v->z - lz_) * (v->z - lz_));
             // a positional one-shot nobody would hear is not played at all (the game's rule)
             if ((v->flags & ASTRATTO_VOICE_POSITIONAL) && !ch.v.loop && ch.v.tgl + ch.v.tgr < 0.012f) {
                 voices_.put(c.voice, std::move(v));
@@ -450,9 +528,9 @@ int AudioService::command(Engine& e, uint32_t type, const uint8_t* rec, uint32_t
             if (!readRecord(rec, bytes, c)) return ASTRATTO_ERR_STREAM;
             VoiceRec* v = voices_.get(c.voice);
             if (!v) { e.error(type, ASTRATTO_ERR_HANDLE, c.voice); return ASTRATTO_OK; }
-            if (c.what & ASTRATTO_SET_GAIN) v->gain = c.gain;
-            if (c.what & ASTRATTO_SET_PITCH) v->pitch = clampf(c.pitch, 0.05f, 4);
-            if (c.what & ASTRATTO_SET_POSITION) { v->x = c.x; v->y = c.y; v->z = c.z; }
+            if ((c.what & ASTRATTO_SET_GAIN) && std::isfinite(c.gain)) v->gain = c.gain;
+            if ((c.what & ASTRATTO_SET_PITCH) && std::isfinite(c.pitch)) v->pitch = clampf(c.pitch, 0.05f, 4);
+            if ((c.what & ASTRATTO_SET_POSITION) && std::isfinite(c.x + c.y + c.z)) { v->x = c.x; v->y = c.y; v->z = c.z; }
             Mixer::Change ch{};
             ch.kind = Mixer::Change::SET; ch.v.id = v->id; ch.what = c.what; ch.v.pitch = v->pitch; ch.fadeTo = c.fade_to; ch.fadeTime = c.fade_time;
             place(e, *v, ch, v->hear);

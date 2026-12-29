@@ -11,9 +11,9 @@ public final class Config {
     public float sneakSpeed = 1.45f;
     /** Everybody else's walk. They used to borrow the player's and power-walk to the bench. */
     public float npcWalk = 1.5f;
-    public float walkSpeed = 2.45f, jogSpeed = 4.6f, runSpeed = 8.2f, jumpSpeed = 7.4f, dodgeSpeed = 9.5f, dodgeTime = 0.28f;
+    public float walkSpeed = 2.45f, jogSpeed = 4.6f, runSpeed = 8.2f, jumpSpeed = 7.4f, dodgeSpeed = 7.6f, dodgeTime = 0.35f;
     /** Stamina costs and regeneration. */
-    public float staminaLight = 8, staminaHeavy = 18, staminaDodge = 20, staminaSprint = 9, staminaRegen = 22, staminaBlockPerDamage = 0.5f;
+    public float staminaLight = 8, staminaHeavy = 18, staminaDodge = 15, staminaSprint = 9, staminaRegen = 10, staminaBlockPerDamage = 0.5f;
     /** Combat XP per HP: melee splits Attack/Strength; Health shares dealt damage; Defense follows harm or guard. */
     /** Parry window: a guard raised this long before contact parries. */
     public float parryWindow = 0.2f;

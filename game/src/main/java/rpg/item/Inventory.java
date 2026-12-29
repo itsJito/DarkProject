@@ -9,7 +9,7 @@ import java.util.List;
  * matters as well as its weight, and gear is arranged like a puzzle. An item may lie turned (its footprint rotated).
  * Stackable items of one kind (and one owner and provenance) merge into one stack in one place.
  *
- * <p>A character carries a base grid of 4 x 10; equipped containers (a backpack, a pouch) are grids of their own, not
+ * <p>A character carries a base grid of 8 x 5; equipped containers (a backpack, a pouch) are grids of their own, not
  * more cells in this one; world containers and corpses are grids too, and a container may be made of several
  * compartments (a shelf of small grids). A container item (a bag) holds a grid of its own and goes with it wherever it
  * goes; it may be put into another grid only when it is empty.
@@ -20,6 +20,7 @@ import java.util.List;
  */
 public final class Inventory {
     public static final int STACK_CAP = Integer.MAX_VALUE;
+    public static int cap(ItemDef d) { return d.maxStack > 0 ? d.maxStack : STACK_CAP; }
     /** The grid's size in cells. */
     public final int w;
     public int h;
@@ -140,7 +141,7 @@ public final class Inventory {
         int there = at(x, y);
         if (there >= 0 && s.def.stackable && stacks[there].sameKind(s)) {
             if(dark.econ.Drug.of(s.def)!=null) return mergeLot(there,s);
-            if ((long) stacks[there].amount + s.amount > STACK_CAP) return false; stacks[there].absorb(s); return true; }
+            if ((long) stacks[there].amount + s.amount > cap(s.def)) return false; stacks[there].absorb(s); return true; }
         return placeNew(s.copyWhole(), x, y, turn);
     }
 
@@ -165,7 +166,7 @@ public final class Inventory {
     /** Whether all of the stack fits (into a matching stack, or into free space shaped for it; one place a unit when it does not stack). */
     public boolean canAdd(ItemStack s) {
         if (!accepts(s)) return false;
-        if(dark.econ.Drug.of(s.def)!=null) return copy().add(s);
+        if(dark.econ.Drug.of(s.def)!=null || s.def.maxStack > 0) return copy().add(s);
         if (s.def.stackable) {
             for (ItemStack t : stacks) if (t != null && t.sameKind(s)) return (long) t.amount + s.amount <= STACK_CAP;
             return findSpace(s.footprint(), -1) != null;
@@ -208,6 +209,7 @@ public final class Inventory {
         if (!accepts(s)) return false;
         var drug=dark.econ.Drug.of(s.def);
         if(drug!=null) return addLot(s,drug.maxUnits());
+        if (s.def.stackable && s.def.maxStack > 0) return copy().pile(s) && pile(s);
         if (s.def.stackable) {
             for (ItemStack t : stacks) if (t != null && t.sameKind(s)) { if ((long) t.amount + s.amount > STACK_CAP) return false; t.absorb(s); return true; }
             int[] sp = findSpace(s.footprint(), -1);
@@ -226,6 +228,14 @@ public final class Inventory {
         return true;
     }
 
+    /** Tops up what's there, then starts new piles. Try it on a copy first, it don't roll back. */
+    private boolean pile(ItemStack s) {
+        ItemStack rest = s.copyWhole(); int max = cap(s.def);
+        for (ItemStack t : stacks) if (t != null && t.sameKind(rest) && t.amount < max) { int n = Math.min(max - t.amount, rest.amount); t.absorb(rest.copy(n)); rest.amount -= n; if (rest.amount == 0) return true; }
+        while (rest.amount > 0) { ItemStack part = rest.copy(Math.min(max, rest.amount)); int[] at = findSpace(part.footprint(), -1); if (at == null || !placeNew(part, at[0], at[1], at[2] == 1)) return false; rest.amount -= part.amount; }
+        return true;
+    }
+
     public int count(ItemDef d) { int n = 0; for (ItemStack t : stacks) if (t != null && t.def == d) n += t.amount; return n; }
     public boolean has(ItemDef d, int n) { return count(d) >= n; }
     public int first(ItemDef d) { for (int i = 0; i < stacks.length; i++) if (stacks[i] != null && stacks[i].def == d) return i; return -1; }
@@ -235,9 +245,10 @@ public final class Inventory {
         if (count(d) < n) return null;
         List<ItemStack> out = new ArrayList<>();
         int left = n;
-        for (int i = stacks.length - 1; i >= 0 && left > 0; i--) {
+        // Jim: his own first. Eating the sandwich you paid for isn't stealing the one you haven't
+        for (int pass = 0; pass < 2; pass++) for (int i = stacks.length - 1; i >= 0 && left > 0; i--) {
             ItemStack t = stacks[i];
-            if (t == null || t.def != d) continue;
+            if (t == null || t.def != d || (t.unpaid != null) != (pass == 1)) continue;
             int take = Math.min(left, t.amount);
             merge(out, t.copy(take));
             reduce(i,take);
@@ -262,6 +273,41 @@ public final class Inventory {
         s.amount-=amount;
         if(s.amount==0) stacks[i]=null;
         else mark(i,i);
+    }
+
+    /**
+     * David: one move, all of it or none of it. at = {x, y, turned}, null finds a spot; lands on one other thing, they trade places.
+     * Null when it's done, else why it ain't.
+     */
+    public static String shift(Inventory from, int slot, int n, Inventory to, int[] at) {
+        ItemStack s = from.get(slot);
+        if (s == null || n <= 0) return "Gone";
+        if (s.inner == to) return "Can't go in itself";
+        if (from != to && !to.accepts(s)) return "Doesn't go in there";
+        if (from == to && n >= s.amount) { if (at == null) return null; if (from.move(slot, at[0], at[1], at[2] == 1)) return null; }
+        Inventory a = from.copy(), b = from == to ? a : to.copy();   // try it on paper first
+        if (!hop(a, slot, n, b, at)) return "No room";
+        hop(from, slot, n, to, at);
+        return null;
+    }
+    private static boolean hop(Inventory from, int slot, int n, Inventory to, int[] at) {
+        int ox = from.px[slot], oy = from.py[slot]; boolean ot = from.turned[slot], whole = n >= from.stacks[slot].amount;
+        ItemStack moving = from.take(slot, n);
+        if (at == null) return to.add(moving);
+        if (to.putAt(moving, at[0], at[1], at[2] == 1)) return true;
+        int other = whole ? to.only(moving.footprint(), at[0], at[1], at[2] == 1) : -1;
+        if (other < 0 || !to.accepts(moving)) return false;
+        ItemStack back = to.stacks[other]; boolean bt = to.turned[other];
+        if (!from.accepts(back)) return false;
+        back = to.take(other, back.amount);
+        return to.placeNew(moving, at[0], at[1], at[2] == 1) && (from.placeNew(back, ox, oy, bt) || from.placeNew(back, ox, oy, ot) || from.add(back));
+    }
+    /** The one thing lyin' in the way there, or -1: nothin', more than one, or off the edge. */
+    public int only(ItemDef d, int x, int y, boolean turn) {
+        int ww = fw(d, turn), hh = fh(d, turn), one = -1;
+        if (x < 0 || y < 0 || x + ww > w || y + hh > h) return -1;
+        for (int j = y; j < y + hh; j++) for (int i = x; i < x + ww; i++) { int c = cell[j * w + i]; if (c < 0 || c == one) continue; if (one >= 0) return -1; one = c; }
+        return one;
     }
 
     public void swap(int a, int b) {
@@ -300,7 +346,8 @@ public final class Inventory {
         List<ItemStack> l = new ArrayList<>();
         outer:
         for (ItemStack s : stacks()) {
-            for (int i = 0; i < l.size(); i++) if (s.def.stackable && dark.econ.Drug.of(s.def)==null && l.get(i).sameKind(s)) { ItemStack m = l.get(i).copyWhole(); m.absorb(s.copyWhole()); l.set(i, m); continue outer; }
+            if (s.def.maxStack > 0 && s.def.stackable) for (int i = 0; i < l.size(); i++) { ItemStack t = l.get(i); int n = t.sameKind(s) ? Math.min(cap(s.def) - t.amount, s.amount) : 0; if (n <= 0) continue; ItemStack m = t.copyWhole(); m.absorb(s.copy(n)); l.set(i, m); if (n == s.amount) continue outer; s = s.copyWhole(); s.amount -= n; }
+            else for (int i = 0; i < l.size(); i++) if (s.def.stackable && dark.econ.Drug.of(s.def)==null && l.get(i).sameKind(s)) { ItemStack m = l.get(i).copyWhole(); m.absorb(s.copyWhole()); l.set(i, m); continue outer; }
             l.add(s);
         }
         l.sort(TIDY);

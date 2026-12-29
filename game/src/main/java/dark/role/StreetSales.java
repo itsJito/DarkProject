@@ -53,13 +53,16 @@ public final class StreetSales {
     public void update() {
         if (g.time < next) return;
         next = g.time + .2;
+        // Hoodie: Marcus kept selling Kinfolk product outside the Yakuza's front door. New owners, new corner
+        sellers.values().removeIf(s -> s.mark == 0 && site(s) != null && site(s).op != null && !runs(site(s), s.id));
         for (var site : city.compounds.sites) if (site.op != null && !sellers.containsKey(site.id)) {
             String key = city.compounds.sellerAt(site.id); Long id = key == null ? null : Residents.IDS.get(key);
-            if (id != null) sellers.put(site.id, new Seller(site.id, id));
+            if (id != null && runs(site, id)) sellers.put(site.id, new Seller(site.id, id));
         }
         for (Seller s : sellers.values()) work(s);
     }
 
+    private boolean runs(Compounds.Site s, long who) { var m = city.roles.crew(who); return m != null && s.op.life != Compounds.Life.WITHDRAWN && m.role == s.op.operator; }
     private void step(Seller s, Step to) { s.step = to; s.since = g.time; }
     /** Drop it, whatever it was. */
     private void off(Seller s, Npc n, double rest) {
@@ -192,6 +195,7 @@ public final class StreetSales {
                 step(s, Step.PART);
             }
             case PART -> {
+                if (city.smart.exchange.on(n)) return;
                 if (t < 1.6) { if (m != null) look(n, m); return; }
                 if (!s.yes && n.speech == null) g.ai.say(n, say(n, "Aight, no pressure. You ain't seen me.", "You ain't gotta be all like that.", "Say less. Have a blessed one."));
                 s.lastSeen = s.mark; off(s, n, 9 + g.roll(n.id, s.asked) * 14);
@@ -256,14 +260,19 @@ public final class StreetSales {
     private Container source(Compounds.Site site) { for (Container c : site.stores) if (!c.removed) for (ItemStack i : c.contents.stacks()) if (i != null && Drug.of(i.def) != null && street(i.def)) return c; return null; }
 
     // ------------------------------------------------------------------ yes, and no
+    /** Chris: the bag and the money go across when the hands touch. It used to be done before either of them had moved. */
     private boolean deal(Seller s, Npc n, Npc m) {
+        ItemStack it = held(n); if (it == null || city.money.pocketOf(m.id) < price(it.def)) return false;
+        return city.smart.instant ? sale(s, n, m) : city.smart.exchange.start(n, m, dark.smart.Exchange.Held.of(it.copy(1)), dark.smart.Exchange.Held.CASH, () -> sale(s, n, m), null);
+    }
+    private boolean sale(Seller s, Npc n, Npc m) {
         ItemStack it = held(n); if (it == null) return false;
         long due = price(it.def); if (city.money.pocketOf(m.id) < due) return false;
         ItemStack one = it.copy(1); if (!m.store(one)) return false;
         long ev = city.ledger.newEvent(); long got = city.money.hand(m.id, n.id, due, "street sale: " + it.def.name, ev);
         n.inv.remove(it.def, 1);
         float x = (n.x + m.x) / 2, y = (n.chestY() + m.chestY()) / 2 - .18f, z = (n.z + m.z) / 2;
-        n.reach(g.time, Actor.Reach.CASH, x, y, z); m.reach(g.time, Actor.Reach.CASH, x, y, z); m.receivedLot = one.copyWhole();
+        if (!city.smart.exchange.on(n)) { n.reach(g.time, Actor.Reach.CASH, x, y, z); m.reach(g.time, Actor.Reach.CASH, x, y, z); m.receivedLot = one.copyWhole(); }
         s.sold++; s.takings += got; regulars.add(m.id); note(m.name + " bought " + it.def.name + " for $" + got);
         g.state.commit("StreetSale", n.id, m.id, DevCity.CITY, ev, it.def.name + " $" + got);
         long top = g.state.eventsTotal;
@@ -289,7 +298,7 @@ public final class StreetSales {
     }
     private void offer(Npc n, Npc m, Npc who, String what, boolean tells) {
         Memory k = new Memory("OFFER", n.id, m.id, DevCity.jurisdiction(n.x, n.z), g.state.minutes, 1, "witnessed", g.state.commit("OfferWitnessed", who.id, n.id, DevCity.CITY, 0, what).id(), 0, what);
-        k.witness = who.id; k.withheld = !tells; k.navKnown = true; k.navX = n.x; k.navY = n.y; k.navZ = n.z; who.remember(k, 24);
+        k.witness = who.id; k.withheld = !tells; k.navKnown = true; k.navX = n.x; k.navY = n.y; k.navZ = n.z; who.remember(k, Npc.MEMORIES);
     }
     /** Whether this one picks the phone up. */
     boolean tells(Npc m) {
@@ -318,16 +327,18 @@ public final class StreetSales {
                     ItemStack it = c.contents.get(i); if (it == null || Drug.of(it.def) == null || !street(it.def)) continue;
                     long due = price(it.def); if (city.money.pocketOf(id) < due) break;
                     city.ledger.transfer(Money.pocket(id), "org:" + site.op.operator.name().toLowerCase(Locale.ROOT), due, "street sale: " + it.def.name, city.ledger.newEvent());
-                    g.state.burn(it.def, 1); if (--it.amount <= 0) c.contents.set(i, null);
+                    took(m, it); g.state.burn(it.def, 1); if (--it.amount <= 0) c.contents.set(i, null);
                     s.sold++; asked.put(id, day()); break;
                 }
             }
         }
     }
 
+    /** Chris: Hoodie, your regulars were buying every day of the week and never once got high. One a night, what's over goes down the sink. */
+    private void took(Npc m, ItemStack k) { city.habits.use(m, Drug.of(k.def), Drug.quality(k)); }
     /** Whatever they bought doesn't last the night. */
     public void nightly() {
-        for (long id : regulars) if (g.actor(id) instanceof Npc m) for (int i = 0; i < m.inv.size(); i++) { ItemStack k = m.inv.get(i); if (k != null && Drug.of(k.def) != null && street(k.def)) { m.inv.set(i, null); g.state.burn(k.def, k.amount); } }
+        for (long id : regulars) if (g.actor(id) instanceof Npc m) for (int i = 0; i < m.inv.size(); i++) { ItemStack k = m.inv.get(i); if (k != null && Drug.of(k.def) != null && street(k.def)) { m.inv.set(i, null); g.state.burn(k.def, k.amount); if (m.alive) took(m, k); } }
     }
     public Map<String, Object> save() {
         Map<String, Object> m = new LinkedHashMap<>(), l = new LinkedHashMap<>();

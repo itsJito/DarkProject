@@ -28,7 +28,7 @@ public final class CharModel {
         CharModel m = new CharModel();
         Body b = s.body;
         int[] h = b.head, t = b.torso, a = b.arm, l = b.leg;
-        m.seg(Seg.HEAD, s, Part.HEAD, Part.HAT, 0.5f, -h[0] / 2f, 0, -h[2] / 2f, h[0] / 2f, h[1], h[2] / 2f, 0, true, true, 0, 0);
+        m.head(s, h);
         // the silhouette fills out or draws in the torso and limbs (the same texels stretch over them)
         float tx = t[0] * b.girth / 2f, tz = t[2] * b.depth / 2f;
         if (b.bust <= 0) m.seg(Seg.TORSO, s, Part.TORSO, Part.JACKET, 0.25f, -tx, 0, -tz, tx, t[1], tz, 0, true, true, 0, 0);
@@ -95,6 +95,18 @@ public final class CharModel {
         }
         base[Seg.TORSO.ordinal()] = concat(in);
         outer[Seg.TORSO.ordinal()] = concat(out);
+    }
+
+    /** Down to the cheekbones in one piece, then the jaw a painted row at a time. Two big triangles pulled the mouth crooked. */
+    private void head(Skin s, int[] h) {
+        float x = h[0] / 2f, z = h[2] / 2f, row = 1f / Skin.T; int jaw = 5;
+        for (int layer = 0; layer < 2; layer++) {
+            Part p = layer == 0 ? Part.HEAD : Part.HAT; float u = layer * .5f; var l = new java.util.ArrayList<float[]>();
+            l.add(box(s, p, u, -x - u, jaw * row, -z - u, x + u, h[1] + u, z + u, 0, true, false, 0, 0));
+            for (int i = 0; i < jaw; i++) l.add(box(s, p, u, -x - u, i == 0 ? -u : i * row, -z - u, x + u, (i + 1) * row, z + u, h[1] * Skin.T - 1 - i, false, i == 0, 0, 0));
+            float[] v = concat(l); for (int i = 0; i < v.length; i += 10) v[i] *= s.shape.in(v[i + 1] / h[1] - .5f);
+            (layer == 0 ? base : outer)[Seg.HEAD.ordinal()] = v;
+        }
     }
 
     private static float[] concat(java.util.List<float[]> parts) {

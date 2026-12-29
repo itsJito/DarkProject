@@ -387,6 +387,7 @@ void AiService::follow(Engine& e, Agent& a, const VoxelWorld* w, float dt, Physi
             }
             const float slow = last ? std::min(1.0f, d / 0.8f + 0.25f) : 1.0f;
             wantX = dx * a.speed * slow * a.rate; wantZ = dz * a.speed * slow * a.rate;
+            shoulders(a, wantX, wantZ);
             // (2.10) round what the game asks walkers to keep clear of, toward the end of the route as well as along it
             if (!avoids_.empty()) { const size_t last3 = a.route.size() >= 3 ? a.route.size() - 3 : 0; steerClear(a, a.route.empty() ? a.destX : static_cast<float>(a.route[last3]) + 0.5f, a.route.empty() ? a.destZ : static_cast<float>(a.route[last3 + 2]) + 0.5f, wantX, wantZ); }
             // a body with weight slows for a sharp turn rather than swinging wide round the cell it has to reach
@@ -451,6 +452,33 @@ void AiService::follow(Engine& e, Agent& a, const VoxelWorld* w, float dt, Physi
         a.x += wantX * dt; a.z += wantZ * dt;
         if (!a.route.empty() && a.routeAt * 3 < a.route.size()) a.y += (static_cast<float>(a.route[a.routeAt * 3 + 1]) - a.y) * std::min(1.0f, dt * 8);
     }
+}
+
+/*
+ * Chris: your two in the shop. Bodies only push apart where the collision boxes meet, and the arms stick out past those, so
+ * two people off to the same place rubbed shoulders all the way there. Walking pace only, a fight has its own rules.
+ */
+void AiService::shoulders(const Agent& a, float& wantX, float& wantZ) const {
+    constexpr float ROOM = 1.05f;
+    const float sp = std::sqrt(wantX * wantX + wantZ * wantZ);
+    if (sp < 0.05f || sp > 2.2f) return;
+    const float dx = wantX / sp, dz = wantZ / sp;
+    float side = 0, ease = 1;
+    for (astratto_handle h : order_) {
+        const Agent* o = agents_.get(h);
+        if (o == nullptr || o->self == a.self || o->self == a.target || std::fabs(o->y - a.y) > 1.2f) continue;
+        const float ox = o->x - a.x, oz = o->z - a.z, d2 = ox * ox + oz * oz;
+        if (d2 > ROOM * ROOM) continue;
+        const float d = std::sqrt(d2), near = 1 - d / ROOM, ahead = ox * dx + oz * dz, right = -ox * dz + oz * dx;
+        // dead level and dead centre there's no side to pick, so the handle picks one
+        const float away = std::fabs(right) > 0.05f ? (right > 0 ? -1.0f : 1.0f) : (a.self < o->self ? -1.0f : 1.0f);
+        side += away * near * 1.6f;
+        if (o->moving && (ahead > 0.12f || (ahead > -0.12f && a.self > o->self))) ease = std::min(ease, 1 - 0.6f * near);
+    }
+    if (side == 0 && ease >= 1) return;
+    side = std::max(-0.9f, std::min(0.9f, side));
+    const float nx = dx - dz * side, nz = dz + dx * side, l = std::sqrt(nx * nx + nz * nz);
+    wantX = nx / l * sp * ease; wantZ = nz / l * sp * ease;
 }
 
 /*

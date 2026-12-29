@@ -1,0 +1,106 @@
+# Simon: somebody with a history comes up to you, or to each other. why= is what really happened, {what} says it out loud.
+# David, these are mine. Tear 'em up, but whatever you write has to come from what they did to each other.
+
+## rival.recognition
+You. I know you. {what}, and I never forget a face I'd like to hit.
+Hold on. It's you. {what}. I've been telling people about you.
+[why=gun]
+You're the one with the gun. You look a lot smaller without it.
+I know you! You stuck a gun in my face! I had to do breathing exercises!
+[why=beat]
+You. You put me on the floor. I missed a dentist appointment.
+[why=robbed]
+That's him! That's the wallet guy! That had my loyalty card in it!
+[why=lip]
+I remember you. The mouth. I thought of a great comeback in the shower.
+[why=turf]
+You're with the people who took {place}. My mug was in there.
+
+## rival.escalation
+Look who it is. Still out walking. {what}, and you're buying gum.
+[why=gun]
+No gun today? Must be laundry day.
+[why=beat]
+I walk funny when it rains now. Guess who I think about when it rains.
+[why=robbed]
+Nice shoes. Did I pay for those?
+[why=lip]
+Go on, say something clever. I've got all day and no friends.
+[why=turf]
+How's {place}? Did you find the bad stair yet? Take your time.
+
+## rival.confrontation
+We settle this now. {what}. I'm done letting it go. My therapist's done too.
+[why=gun]
+You pointed a gun at me, and I went home and thanked my toaster for being there. We're settling this.
+[why=beat]
+You put me on the ground in front of people. People I know. Let's talk about that.
+[why=robbed]
+I want it back. All of it. And an apology, and the loyalty card.
+[why=turf]
+{place} was ours. You know it, I know it, the raccoons know it.
+
+## rival.ambush
+Remember me? {what}. My turn.
+[why=beat]
+You should've kept walking the last time. I've been doing push-ups. Eleven of them.
+[why=robbed]
+You took mine. Now I take yours. That's just math.
+[why=turf]
+This is for {place}. And the mug.
+
+## rival.reconciliation
+Hey. About before. I've thought about it, and I'm tired. Water under the bridge?
+[why=beat]
+You hit me, I healed. I don't want to be ninety and still mad. Are we good?
+[why=lip]
+We both said things. Mine were funnier. Truce?
+[why=robbed]
+It was only money. It was all my money, but it was only money. Truce?
+
+## rival.return
+Thought you'd seen the last of me? You put me down. I got back up.
+The hospital says hi. They know me by name now. That's on you.
+I had a lot of time to think, and soup. Mostly soup. Here I am.
+
+## rival.recruitment
+[why=saved]
+You got me up off that pavement. I don't forget that. If you need somebody next to you, I'm around.
+I was dying and you showed up. My own brother didn't pick up the phone. You need a hand with anything?
+[why=peace]
+We made it right, you and me. Better next to you than across from you. Got room?
+You hit harder than anybody I know. I'd like to be standing behind that for once.
+
+## rival.betrayal
+[why=told]
+I told the police what I saw you do. I'm not proud of it. I'm a little proud of it.
+Before you hear it from somebody else: it was me. I talked. They gave me a donut.
+[why=unpaid]
+I'm out. You owe me money, and I don't work for exposure.
+I walked around with you all day and got paid in fresh air. We're finished.
+[why=hurt]
+You hit me. I was on YOUR side. I was standing right next to you!
+I had your back, and you put a hole in mine. Don't call me.
+
+## rival.rescue
+Hey! Leave them alone! I owe this one!
+[why=saved]
+You kept me alive once. Get behind me!
+Not this one! This one carried me off the street!
+
+## rival.leadership
+[why=ours]
+{who}'s out. I run things now. Same work, better coffee.
+You heard about {who}? Good. Then you know who you answer to.
+[why=yourwork]
+You put {who} down, and I got the chair. I should send you flowers. I should also watch my back.
+[why=grudge]
+{who}'s gone and it's my crew now. I remember you. {what}. So will they.
+
+## rival.aftermath
+[why=ours]
+Your people took {place} off us. I had a plant in there. Is anybody watering it?
+Enjoy {place}. It leaks, the neighbor sings, and we're coming back.
+[why=lost]
+They took {place}. Where were you? I was throwing chairs. Where were you?
+We lost {place}. Half of us are limping, and you look well rested.

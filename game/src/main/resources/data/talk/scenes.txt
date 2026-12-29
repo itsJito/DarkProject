@@ -1,0 +1,533 @@
+# When there's a whole scene goin' on: couples, bars, counters, a fight with a crowd. Simon puts 'em there, these are the mouths.
+
+## chat.interrupted
+# Two people mid-conversation and the world butts in. Banter.java swaps what they was sayin' for one of these, right there.
+[tag=body grave]
+Oh my God. Are they breathing? >> I don't know. Call somebody. Call somebody!
+Wait. Wait, look. >> Oh no. No, no. Get help.
+[tag=fight]
+Hold on. Are they fighting? >> Don't stop walking. Okay, stop. I want to see.
+Whoa, whoa. You seeing this? >> I got ten on the loud one.
+I was going to tell you something. >> It can wait. Look at this guy.
+[tag=fight soft]
+Can we go? I want to go. >> Yeah. Yeah, come on.
+[tag=fight type=influencer]
+Stop talking. I'm filming. >> Somebody should help them. >> Somebody will. Then I'll film that.
+[tag=fight type=hoa]
+Excuse me! There's a sign! >> There's no sign. >> There's going to be a sign!
+[tag=fight type=crypto]
+That's two guys arguing over real money. >> How do you know? >> Nobody bleeds for the other kind. I've checked.
+[tag=rain]
+Oh, come on. It was dry a second ago. >> You said it wouldn't rain. >> I said I didn't check.
+Is that rain? >> Either that or somebody's air conditioner. >> I'm going with rain.
+[tag=rain type=wellness]
+It's raining! Open your mouth! >> Please don't. >> That's four dollars a gulp at my place.
+[tag=cop crew=kinfolk samecrew]
+Hold up. Cop. >> So how's your grandma? >> She good. She real good. She love... gardens.
+[tag=cop crew=demonios samecrew]
+Cop, homes. >> And that's why I like soccer. >> Me too. Big soccer guy.
+[tag=cop crew=mafia samecrew]
+We got company. >> Nice weather for the bakery. >> The bakery loves this weather.
+[tag=cop crew=yakuza samecrew]
+Police. >> So. Tax is good this year. >> Yes. I love tax.
+
+## quarrel.couple
+# Two people who go home to the same bed. Nobody fights over what they fightin' over.
+[]
+You said ten minutes. >> It was ten minutes. >> I had a birthday in there.
+Fine. >> Is it fine? >> I said fine. You know what fine means. >> ...It's not fine.
+You left the dishes again. >> They're soaking. >> They've been soaking since March.
+You didn't tell me your mother was coming. >> I did tell you. >> When? >> When you said "uh-huh".
+Are you even listening? >> Yes. >> What did I say? >> ...That I don't listen.
+You bought another one? >> It was on sale. >> We don't have a boat. Why do we have a boat cover?
+You never say sorry. >> I'm sorry you feel that way. >> Oh, that's a new one. Who taught you that?
+Who's Dana? >> From work. >> Why does Dana from work have a heart next to her name? >> She's a nurse. In cardiology.
+[broke]
+Where did the money go? >> Rent. Food. >> And? >> ...There was a man with a watch.
+[hungry]
+Where do you want to eat? >> I don't care. >> Tacos? >> Not tacos.
+Just pick a place! >> You always say that, and then you make the face. >> What face? >> That one!
+[drunk]
+I had two drinks. >> Two? >> Two of everything. It's still two.
+[type=crypto]
+You sold the car? >> I moved it into something safer. >> Than a car? >> It has a dog on it.
+[bare]
+There's nothing in the kitchen. >> There's mustard. >> We can't raise a family on mustard. >> We don't have a family. >> Because of the mustard!
+Who was supposed to buy food? >> We said we'd both do it. >> So nobody. >> We're very equal.
+[owes]
+We're behind on the rent. >> I know. >> You bought a drone. >> It's how I'm going to see the landlord coming.
+[o.owes]
+Did you pay the rent? >> Define pay. >> Oh my God.
+[type=wellness]
+You threw out all the food. >> It had a frequency. >> It had cheese. I wanted the cheese.
+[type=influencer]
+Can we have one dinner without the light on your phone? >> Say that again, but sadder. That was good.
+[type=hoa]
+You fined me. >> You left the bin out. >> I live with you! >> Then you knew the rule.
+[job=landlord]
+You charged me for the couch. >> It's for one night. >> I live here! >> Then it's monthly.
+
+## crowd.cheer
+[]
+Hit him! No, the other him!
+My grandma hits harder! She's got the hip, too!
+Use your legs! No, not to leave!
+Ten on the shirt! Which shirt? Any shirt!
+Finish it! I've got a bus!
+[type=influencer]
+Turn this way! You're both in shadow!
+[type=crypto]
+I'm taking bets! Coins only!
+[type=guru]
+Yes! That's what boundaries look like!
+[type=radio]
+They're paid actors! Hit him anyway!
+[type=politics]
+I support both sides! Is anybody recording that?
+[type=flipper]
+Not the window! I've got a showing!
+[tourist]
+Is this every day, or just Sundays?
+[crew=kinfolk]
+Body! Go to the body! He ain't got no body!
+[crew=demonios]
+Órale! My sister fights better, and she's nice!
+[crew=yakuza]
+Bad form. Very bad form. Again!
+[crew=mafia]
+Keep your hands up! What do they teach you people?
+[rain]
+Hurry up and hit him! We're getting wet out here!
+[drunk]
+Which one's the tall one? They're both the tall one!
+[hungry]
+Is somebody selling anything? You can't have a fight with no snacks!
+[job=landlord]
+Careful of the wall! That's a load-bearing wall, and I'm the load!
+[job=bartender]
+Outside! Good! For once somebody listened!
+[type=founder]
+Great energy! Is anybody sponsoring this?
+[type=brunch]
+Left! No, his left! Ugh, I can't look, tell me everything!
+[type=hoa]
+One foot is on the grass! That's a separate fine!
+[type=wellness]
+Breathe through the punch! Through it!
+## crowd.row
+# Nobody's swingin' yet. Folks been standin' here two minutes hopin'.
+[]
+What are they fighting about? Don't tell me. I've got my own version.
+I came out for milk. I've been here ten minutes. I don't even want milk now.
+Ooh. No. You don't come back from that one.
+He's got a point. They've both got a point. That's the problem.
+Louder! We can't hear you at the back!
+Somebody's going to say "calm down". That's when it gets good.
+[soft]
+Should we do something? I feel like somebody should do something.
+[rain]
+It's pouring, and I'm not leaving till she answers that.
+[drunk]
+I'm with him! Who is he?
+[hungry]
+Hold my place. I'm getting a hot dog. Don't let them finish.
+[type=crypto]
+I put five on the quiet one. The quiet ones are undervalued.
+[type=guru]
+Beautiful. That's the wound talking. I do a weekend on that.
+[type=hoa]
+It's past the talking-loud hours. I have the hours on a card.
+[type=influencer]
+Can you two do that last bit again? My thumb was over it.
+[type=founder]
+This is just a meeting. I've had this exact meeting.
+[type=politics]
+I agree with whoever's winning. Who's winning?
+[type=flipper]
+See, that's community. You can't build that in. I'm adding it to the listing.
+[type=wellness]
+So much bile. Have either of you tried celery?
+[type=radio]
+Notice how nobody's asking who benefits. Shoe companies. Think about it.
+[type=brunch]
+This is better than the show, and I didn't have to find the remote.
+[tourist]
+Do we tip them? In the book it says you tip.
+[job=landlord]
+If they break up, there's a one-bedroom. I'm just saying. If they break up.
+[medic]
+Twenty minutes. That's my guess. Then somebody needs ice.
+[cop]
+As long as it's only words, folks. Words are free.
+[crew=kinfolk]
+Nah, he cooked. That man is done on both sides.
+[crew=demonios]
+My parents did this for thirty years, homes. Happiest people I know.
+[crew=yakuza]
+In my family we do this silent. Eleven years, one time.
+[crew=mafia]
+Nobody touch nobody. I want to hear how he gets out of it.
+## crowd.stop
+[]
+Hey! That's enough! He's done!
+Somebody break it up! Not me. Somebody.
+Come on, you're both too old for this.
+[soft]
+Stop it! Please, you're going to kill him!
+[type=hoa]
+This is a residential area! Take it to the park!
+[medic]
+Break it up! I just got off shift, don't make me work!
+[crew=kinfolk]
+Aight, that's enough. He got the message.
+[crew=demonios]
+Ya, ya! Enough, homes. Cops are coming.
+[crew=yakuza]
+Enough. He has lost. Everybody saw.
+[crew=mafia]
+All right. You made your point. Pick him up.
+
+## drunk.ramble
+[any]
+I'm not lost. I'm taking the scenic route home.
+I love you, man. I don't know you, but I love you.
+Who keeps moving the sidewalk?
+I should call her. I shouldn't call her. I'm calling her.
+I'm a good dancer. Nobody knows that. Nobody asked.
+You know what your problem is? Me neither. I forgot.
+[type=crypto]
+I was a millionaire for eleven minutes. On a Tuesday. I was in the shower.
+[type=founder]
+What if a bar... but it's in your house? No. Wait. Write that down.
+[type=hoa]
+I never liked the hedge rule. Don't tell them. Don't tell the hedge.
+[type=guru]
+I don't know the nine steps. There's four. I just kept charging.
+[type=influencer]
+I'm not even like this. This is a character. Where's my shoe?
+[type=politics]
+He's never going to fix the bridge. There's no bridge. I've said too much.
+[job=landlord]
+I fixed a sink once. In '09. I cried after. It felt so good.
+[job=retiree]
+I had a boat! No, I didn't. I knew a man with a boat.
+[job=bank_teller]
+It's all just numbers. There's no room full of money. I checked. Twice.
+
+# Simon: David, two people sat at a bar. These are mine so there's something to film, tear 'em up
+## bar.two
+[]
+You ever think about quitting? >> Every day. Around nine. >> What stops you? >> Lunch.
+My landlord raised the rent again. >> What did you get for it? >> A letter. >> Nice paper? >> No!
+I'm only having the one. >> You said that at the last one. >> This is the one I meant.
+What's in this? >> Rum, I think. >> It's blue. >> Then it's blue rum.
+My cousin's got a boat now. >> Your cousin's got a job? >> I said a boat.
+I joined a gym. >> Since when? >> January. >> Have you been? >> I've been past it.
+Somebody stole my trash can. >> Just the can? >> They left the trash!
+[drunk]
+You're my best friend. You know that? >> We met on Tuesday. >> Best Tuesday of my life!
+I could've gone pro. >> At what? >> Don't. Don't ask me that right now.
+I'm going to tell you a secret. >> Go on. >> I forgot it. >> It's safe, then.
+Do I seem drunk to you? >> You're holding my drink. >> That's not what I asked!
+[o.drunk]
+How many fingers am I holding up? >> All of them! >> Okay. Water for you.
+[hurt]
+Don't look at my face. >> What happened? >> I said don't look at it.
+[broke]
+You're getting this one, right? >> I got the last one. >> And you were great at it.
+## bar.serve
+[]
+There you go. It's strong. So's the price.
+One of those. You want a tab, or are you honest?
+Here. If you start crying, there's a napkin. If you start singing, there's a door.
+Careful, it's full. That's a mistake, enjoy it.
+[o.hurt]
+On the house. You look like you've had a day.
+[o.drunk]
+Last one, and I'm watching you drink a water with it.
+[o.type=founder]
+There you go. And no, I don't want to hear about the app.
+[o.type=influencer]
+You going to drink it, or photograph it till it's warm?
+[o.type=wellness]
+It's got a lime in it. So it's a salad.
+[o.type=crypto]
+Cash. We've talked about this.
+[o.cop]
+Here you go, officer. Everybody in here just got really quiet, by the way.
+## bar.refuse
+[]
+You're done for tonight. Water's free.
+No more. You just ordered from the coat rack.
+I like you too much to pour that. Go home.
+You've thanked me four times, and I haven't given you anything.
+[o.type=politics]
+You're cut off. You promised the whole bar a bridge.
+[o.type=hoa]
+You're done. You wrote the jukebox a ticket.
+
+## shop.serve
+[]
+That's everything? You want a bag? The bag's extra. I know.
+Have a good one. I have to say that, but I mean it a little.
+Receipt? It's about four feet long.
+Did you find everything? I haven't either.
+[dear]
+Yeah, I know. {dear.price}. Don't look at me, I buy it here too.
+[out]
+We're out of {out}. Truck's late. Truck's been late since I started.
+[o.hurt]
+Are you okay? You're bleeding on the gum. It's fine. Keep the gum.
+[o.type=crypto]
+No, we don't take that. No, we don't take that one either.
+[o.type=influencer]
+You can't film in here. The lights make everybody look like that.
+[o.type=hoa]
+Yes, you can speak to the manager. He's hiding. I'll get him.
+[o.type=wellness]
+It's just water. That's all it says. Water.
+[o.tourist]
+It's real money, yes. No, you can't keep it.
+[o.vagrant]
+Take the sandwich. It's past the date, and I didn't see you.
+
+# Simon, why= is your seven, small letters. hot: they ain't lettin' it go. Yours stay in as the fallback, you wrote some good ones.
+[job=landlord]
+Not on the steps! I just had those steps blamed on somebody else!
+[rain]
+You'll catch a cold! Both of you! Then who's sorry?
+[type=politics]
+Gentlemen! There's a process! Nobody knows what it is, but there's a process!
+[type=influencer]
+Okay, stop, stop, I got it. I got the shot. You can stop.
+[type=guru]
+Hug! Don't think, hug! That's two hundred dollars of advice!
+
+## quarrel.start
+[why=bump]
+Hey! Was I invisible, or just in your way?
+You got the whole sidewalk, and you picked me?
+That's my shoulder! I was using it!
+[why=bump type=hoa]
+There's a right side of the sidewalk! It's the right side!
+[why=bump type=influencer]
+You walked through my shot! That was a good one!
+[why=bump type=founder]
+Do you know what a minute of my time costs? You owe me nine dollars.
+[why=blood]
+Oh, good. You. My day was going so well.
+You've got some nerve, walking on a street.
+[why=high]
+Why's everybody looking at me? Why are YOU looking at me?
+You were talking about me. I heard it. I heard it in the lamp.
+[why=talk]
+What's that supposed to mean?
+Say that again, but like I'm standing here.
+You always do that. The voice. That voice.
+[why=rent]
+Rent was Friday. You know what today is? Not Friday.
+You bought new shoes. I'm looking at my rent, and it's on your feet.
+[why=theft]
+Hey! That's mine! I've got a picture of it being mine!
+You just picked that up like it had your name on it.
+[why=break_in]
+This is my house! What are you doing in my HOUSE?
+Put it down! Whatever it is, put it down!
+## quarrel.answer
+[why=bump hot]
+You stopped in the middle of the sidewalk to read a text!
+What are you, traffic? Move!
+[why=bump !hot]
+Sorry. I was looking at my phone. It wasn't even good.
+[why=blood hot]
+I was here first. I'm always here first.
+[why=blood !hot]
+Not today. I've got groceries.
+[why=high hot]
+You're yelling at a mailbox, pal. I'm just next to it.
+[why=high !hot]
+Nobody's looking at you. Drink some water.
+[why=talk hot]
+It means exactly what it sounded like.
+[why=talk !hot]
+I said "nice jacket". It's a nice jacket.
+[why=rent hot]
+You want it in quarters? Because I'll do it in quarters.
+[why=rent !hot]
+I know. I'm short. I'm shorter than you think.
+[why=theft hot]
+Prove it! Has it got your name on it? In pen?
+[why=theft !hot]
+Oh, this is yours? I was keeping it safe. From people like me.
+[why=break_in hot]
+Then lock your door! Who doesn't lock their door?
+[why=break_in !hot]
+Wrong apartment. Lovely place, though. I'm going.
+## quarrel.worse
+[]
+Say it again! Come on, you've got an audience!
+You want to do this? I've got nowhere to be till four!
+I was going to let it go. Then you made that face.
+Back up. I can smell what you had for lunch.
+[type=wellness]
+You are ruining my cortisol! I'll end you!
+[type=guru]
+I'm choosing peace! I'm choosing it one more time!
+[type=crypto]
+I've lost four hundred grand this year! You think I'm scared of you?
+[type=hoa]
+I'll have your car towed! I'll have YOU towed!
+[type=politics]
+I'll remember this! In November!
+[crew=kinfolk]
+Keep talkin'. You 'bout to be a story I tell.
+[crew=demonios]
+You want to go, homes? I had a bad meeting. Please say yes.
+[crew=yakuza]
+I am very calm. This is me calm.
+[crew=mafia]
+You're talking with your hands. Careful where they land.
+[why=bump]
+You bumped me with your WHOLE body! There were options!
+I had a coffee! It's on my shoe! I hope you've got a lawyer and a dry shoe!
+[why=blood]
+Every street I walk down, there you are, like gum!
+You don't get to breathe near me! Do it over there!
+[why=high]
+Stop using your outside face at me!
+There's two of you and I'm not scared of any of the three!
+[why=talk]
+Oh, NOW it's a joke! Everybody, he was joking! Laugh!
+You've been saying it wrong my whole life! It's my NAME!
+[why=rent]
+You owe me two months and you've got a new haircut! That's my haircut!
+I will sleep in your bathtub till I'm paid! I'll bring my own duck!
+[why=theft]
+It's in your hand! It's in your HAND! What are you holding, a memory?
+Give it back! I haven't even finished paying for it!
+[why=break_in]
+You're wearing my slippers! You broke in and got COMFORTABLE?
+I've got one good lamp, and it's under your arm!
+## quarrel.more
+# Third time round and it's still goin'. Not screamin' yet. This is the part where somebody could walk away, and never do.
+[]
+No, no. Finish what you were saying. I want to hear how it ends.
+Don't sigh at me. That was a sigh. I know a sigh.
+I'm not raising my voice. This is just how loud I'm right.
+Oh, you've got a point? Go ahead. I'll wait here and age.
+That's not even an insult. That's just a list of things I've done.
+[why=bump]
+There's nine feet of sidewalk. You found me in all nine.
+Say excuse me. It's two words. I'll help you with the first one.
+[why=blood]
+I heard what you told people. I heard it from people.
+We said we'd stay on our own sides. This is my side. I sweep it.
+[why=high]
+Slow down. You're answering questions nobody asked.
+I'm fine! I'm finer than you! Look how fine my hands are!
+[why=talk]
+You said it with your eyebrows. Don't act like they're not yours.
+I'm not angry. I'm writing it down. That's different.
+[why=rent]
+You said Friday. Then you said "a" Friday.
+It's not about the money. No, wait. It's all about the money.
+[why=theft]
+You found it. In my bag. Inside the zipper. You found it there.
+I'll describe it for you. It's right there, and it's mine.
+[why=break_in]
+Was the door open? No. So which part of no did you climb through?
+Stop looking around! You're not buying the place!
+[drunk]
+I'm not drunk! I'm just parked wrong!
+[broke]
+Go ahead, sue me. You'll get half of this sandwich.
+[hungry]
+Can we do this somewhere with food? I hate you, but I'm starving.
+[rain]
+We're both getting soaked, and I'm still going to be right!
+[type=founder]
+Let's take this offline. I mean outside. We're outside. Let's take it further outside.
+[type=wellness]
+You're all fire and no water. Also, you're a jerk. That's not a chart, that's me.
+[type=politics]
+I never said that. And if I did, I was talking about somebody shorter.
+[type=brunch]
+I've been up since ten, I've had one mimosa, and now THIS?
+[crew=kinfolk]
+See, you still talkin'. That's crazy to me. That's real crazy to me.
+[crew=demonios]
+Lower your hand, homes. I've got a therapist, but she's off today.
+[crew=yakuza]
+You speak a lot. I count nine mistake.
+[crew=mafia]
+I'm being nice. You want to see the end of nice? It's right over there.
+## quarrel.cool
+# He's comin' down off it. Half a sorry, never a whole one.
+[]
+Okay. Okay. Maybe that was a lot.
+I'm just tired, all right? I've been on my feet since six.
+I didn't mean it like that. I meant it, but not like that.
+Can you stop pointing? I'll stop if you stop.
+[why=bump]
+All right, it's a sidewalk. We both walk on the side. It happens.
+[why=blood]
+I don't even remember who started it. I think it was your cousin.
+[why=high]
+I might be a bit... is it bright out? It's really bright out.
+[why=talk]
+Maybe I heard it wrong. Your voice does that.
+[why=rent]
+Give me till Monday. A real Monday. With a date on it.
+[why=theft]
+Look, take it. It doesn't even work. Did you know it doesn't work?
+[why=break_in]
+Okay, I'm backing up. See? This is me, going back to the window.
+[crew=kinfolk]
+Aight. Aight. You got that one. Don't get used to it.
+[crew=demonios]
+Okay, homes. I'm breathing. In for four. You're lucky I can count.
+[crew=yakuza]
+I am tired of this. My tea is cold because of you.
+[crew=mafia]
+Forget about it. I said it, you said it, nobody writes it down.
+## quarrel.makeup
+[]
+Look, I'm sorry. I haven't eaten.
+Forget it. I was mad at my boss. You were just closer.
+We good? I don't even remember what it was.
+This is stupid. You want a coffee?
+[type=guru]
+We grew just now. I'd normally charge for that.
+[type=hoa]
+Fine. I'll reduce it to a warning.
+
+## chat.left
+# You walked off in the middle of it. He ain't chasin' you with the ending
+[]
+Anyway. Tell you later.
+Never mind. It was better in my head.
+Hold that thought. I'm already bored of it.
+Forget it. Where were we eating?
+[crew=kinfolk]
+See, now I forgot the end. That's on you.
+[crew=demonios]
+I'll finish it later, homes. It gets worse.
+[crew=yakuza]
+Enough. Rest is not important.
+[crew=mafia]
+Leave it. You had to be there. You were there.
+
+# Simon: on his own, sober, and the bartender can't leave. That's the whole relationship.
+## bar.alone
+You ever notice nobody comes in here happy at five o'clock?
+I told my wife I'm at the gym. This is my third week at the gym.
+My apartment's got one chair. One. The landlord calls it minimalist.
+I'm not lonely. I'm between people.
+How do you do this every night? I'd have hit somebody by Tuesday.
+My boss gave me a plant instead of a raise. The plant's doing great.
+I came here to forget something, and it's working, because I don't know what.
+They raised my rent and took the elevator away. I live on the second floor, but still.
+I had a date tonight. She took one look at me and remembered she had a cat.
+Is it always this loud, or is that just him over there?
+My doctor says one drink a day. I'm on next March.
+Forty years old and I just learned you're supposed to clean the filter.

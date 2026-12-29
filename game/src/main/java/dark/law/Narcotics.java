@@ -218,7 +218,7 @@ public final class Narcotics {
         stage(f, Stage.CLOSED, f.raid == null ? "over" : f.raid.packages + " packages, " + f.raid.guns + " guns, " + f.raid.dumped + " flushed");
         // the ones who rang get to see it was worth ringing
         for (long id : f.tips) if (g.actor(id) instanceof Npc w && w.alive) {
-            w.remember(new Memory("RAID", 0, 0, DevCity.CITY, g.state.minutes, 1, "personal", f.event, f.raid == null ? 0 : f.raid.packages, "drugs"), 24);
+            w.remember(new Memory("RAID", 0, 0, DevCity.CITY, g.state.minutes, 1, "personal", f.event, f.raid == null ? 0 : f.raid.packages, "drugs"), Npc.MEMORIES);
             if (w.loaded && !w.asleep() && w.speech == null && w.fightTarget == 0) g.ai.say(w, "They actually did something about it. Good.");
         }
     }

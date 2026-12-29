@@ -347,6 +347,7 @@ public final class Wreckage {
         f.place(g, false);
         f.placed = false;
         wrecked++;
+        if (g.city != null) g.city.storage.spill(f);
         if (g.sfx != null) { g.sfx.play("wood.heavy", f.x, f.floor + 0.5f, f.z, 0.9f, 0.95f, 26); g.sfx.play("wood", f.x, f.floor + 0.5f, f.z, 0.7f, 1.2f, 20); }
         if (g.fx != null) g.fx.chips(f.x, f.floor + 0.5f, f.z, 16);
         g.noise(by, f.x, f.floor + 0.5f, f.z, 16, 0.8f);

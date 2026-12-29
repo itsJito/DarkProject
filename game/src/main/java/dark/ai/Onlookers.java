@@ -23,10 +23,23 @@ public final class Onlookers {
     /** What there is to look at: where, what kind, who it's about (0: nobody in particular). */
     public record Spectacle(long key, String kind, float x, float y, float z, long subject) {}
 
+    /** Who they are in the crowd at a fight. Filmed fights say somebody nearly always steps in or shouts stop, the ones egging it on are the odd two, and somebody's always leaving. */
+    public enum Part { WATCH, FILM, CHEER, STOP, BACK, LEAVE }
+    /** For the checks: how the crowds have split up. */
+    public final Map<Part, Integer> parts = new java.util.EnumMap<>(Part.class);
+    private Part part(Npc n, Spectacle s, boolean films) {
+        Temperament t = Temperament.of(n); double roll = g.roll(n.id * 13, s.key()); int loud = 0; for (Watch w : watching.values()) if (w.s.key() == s.key() && w.part == Part.CHEER) loud++;
+        if (roll < .12 + .25 * t.flee) return Part.LEAVE;
+        if (t.objective == Temperament.Objective.DEFUSE || t.objective == Temperament.Objective.DEFEND || t.objective == Temperament.Objective.REPORT && roll > .6) return Part.STOP;
+        if (t.flee >= .5f) return Part.BACK;
+        if (loud < 2 && !films && (t.fight >= .5f || "restless".equals(n.routine.trait) || "cheerful".equals(n.routine.trait)) && roll > .45) return Part.CHEER;
+        return films ? Part.FILM : roll > .75 ? Part.BACK : Part.WATCH;
+    }
+
     /** One gawper: what they're watching, where they stand, when they came and when they'll lose interest. */
     static final class Watch {
         Spectacle s; float x, z; final double since; double until; final boolean films;
-        boolean spoke, arrived; double cheer = -1;
+        boolean spoke, arrived; double cheer = -1; Part part = Part.WATCH;
         Watch(Spectacle s, float x, float z, double since, double until, boolean films) { this.s = s; this.x = x; this.z = z; this.since = since; this.until = until; this.films = films; }
     }
 
@@ -62,7 +75,7 @@ public final class Onlookers {
     /** Watching from their place in the ring (not still on the way to it). */
     public boolean settled(Npc n) { Watch w = watching.get(n); return w != null && w.arrived; }
     /** They've got something better to do than stand there. */
-    void leave(Npc n) { if (watching.remove(n) != null) { n.filming = false; n.phoneUp = 0; if (n.routine != null) n.routine.beatUntil = -1; } }
+    public void leave(Npc n) { if (watching.remove(n) != null) { n.filming = false; n.phoneUp = 0; if (n.routine != null) n.routine.beatUntil = -1; } }
     /** How far back they stand. Nobody watches a slapping match from across the road. */
     private static float ring(Spectacle s) { return s.kind().equals("row") || s.kind().equals("fight") ? 4.4f : RING; }
     /** What they're gawping at and from where, for the checks. */
@@ -119,16 +132,23 @@ public final class Onlookers {
         n.wantYaw = (float) Math.atan2(n.x - w.s.x(), n.z - w.s.z());
         if (!w.arrived) { w.arrived = true; if (w.films && !n.filming) filmed++; n.filming = w.films; }
         if (n.routine != null) n.routine.doing = w.films ? "filming the " + noun(w.s) : "watching the " + noun(w.s);
-        if (!w.spoke && g.time - w.since > 3 + (n.id % 5)) { w.spoke = true; String l = line(n, w); if (l != null) { g.ai.say(n, l); lines++; } }
-        if (w.s.kind().equals("fight") && !n.filming && g.time > w.cheer) cheer(n, w);
+        if (!w.spoke && g.time - w.since > 3 + (n.id % 5)) { w.spoke = true; w.cheer = g.time + 9 + 9 * g.roll(n.id * 5, w.s.key()); String l = w.s.kind().equals("row") ? row(n) : null; if (l == null) l = line(n, w); if (l != null) { g.ai.say(n, l); lines++; } }
+        if (w.s.kind().equals("fight") && (w.part == Part.CHEER || w.part == Part.STOP) && g.time > w.cheer) cheer(n, w);
+        // an argument gets a crowd too, Simon, and they got notes
+        if (w.spoke && w.s.kind().equals("row") && w.part != Part.LEAVE && g.time > w.cheer && n.speech == null) { w.cheer = g.time + 10 + 10 * g.roll(n.id * 7, (long) g.time); String l = row(n); if (l != null) { g.ai.say(n, l); lines++; } }
         return true;
     }
-    /** Simon: a crowd that just stands there is a bus queue. Some of them want blood, and say so. */
+    /** One mouth at a time back there, or don't nobody hear the argument. */
+    private String row(Npc n) {
+        for (Npc o : watching.keySet()) if (o != n && o.speech != null && o.speechUntil > g.time && o.distTo(n) < 9) return null;
+        return g.city.banter.line("crowd.row", n, (Actor) null, false);
+    }
+    /** David, I had the whole ring clapping like it was fight night at the Garden. Two of them do that. One's yelling stop, the rest just look, like people do. */
     private void cheer(Npc n, Watch w) {
-        boolean first = w.cheer < 0; w.cheer = g.time + 3.5 + 5 * g.roll(n.id, (long) g.time); if (first) return;
-        boolean kind = switch (n.routine.trait) { case "nervous", "wary", "calm", "practical" -> true; default -> false; };
-        n.reply = kind ? Npc.Reply.STOP : (n.id + (long) g.time) % 3 == 0 ? Npc.Reply.POINT : Npc.Reply.CLAP; n.replyAt = g.time;
-        if (g.roll(n.id * 3, (long) g.time) < .5) { String l = line(n, w); if (l != null) { g.ai.say(n, l); lines++; } }
+        boolean first = w.cheer < 0, stop = w.part == Part.STOP; w.cheer = g.time + 3.5 + 5 * g.roll(n.id, (long) g.time); if (first) return;
+        n.reply = stop ? Npc.Reply.STOP : (n.id + (long) g.time) % 3 == 0 ? Npc.Reply.POINT : Npc.Reply.CLAP; n.replyAt = g.time;
+        if (g.roll(n.id * 3, (long) g.time) > .6 || n.speech != null) return;
+        String l = g.city.banter.line(stop ? "crowd.stop" : "crowd.cheer", n, (Actor) null, false); if (l == null) l = line(n, w); if (l != null) { g.ai.say(n, l); lines++; }
     }
 
     private static boolean armed(Actor a) { return a.main() != null && !a.sheathed; }
@@ -177,7 +197,7 @@ public final class Onlookers {
             for (Spectacle now : spectacles) if (now.key() == w.s.key()) {
                 w.s = now;
                 double gap = Math.hypot(w.x - now.x(), w.z - now.z());
-                float keep = now.kind().equals("fire") ? HEAT : ring(now);
+                float keep = now.kind().equals("fire") ? HEAT : ring(now) + (w.part == Part.BACK ? 2 : 0);
                 if (gap >= keep - .5f && gap <= keep + RING_SPREAD + 3) break;
                 float[] spot = spot(now, n, 0);
                 if (spot != null) { w.x = spot[0]; w.z = spot[1]; w.arrived = false; }
@@ -203,8 +223,10 @@ public final class Onlookers {
                 double stay = 25 + 35 * g.roll(n.id, s.key());
                 // each in their own time, and no two at once
                 double from = g.time + .3 + 2.2 * g.roll(n.id, s.key() * 5 + 2) * g.roll(n.id, s.key() * 11 + 3) + have * .13;
-                boolean films = g.roll(n.id ^ 0x5F, s.key()) < (s.kind().equals("body") ? 0.25 : s.kind().equals("fight") ? 0.65 : 0.45) && rain < 0.15f;
-                watching.put(n, new Watch(s, spot[0], spot[1], from, from + stay, films));
+                boolean films = g.roll(n.id ^ 0x5F, s.key()) < (s.kind().equals("body") ? 0.25 : s.kind().equals("fight") ? 0.4 : 0.45) && rain < 0.15f;
+                Part part = s.kind().equals("fight") ? part(n, s, films) : films ? Part.FILM : Part.WATCH; films = part == Part.FILM; if (part == Part.LEAVE) stay = 5 + 5 * g.roll(n.id, s.key());
+                if (part == Part.BACK) { float ox = spot[0] - s.x(), oz = spot[1] - s.z(), k = 1 + 2.2f / Math.max(.5f, (float) Math.hypot(ox, oz)); if (g.vox.navigation.validPoint(s.x() + ox * k, rpg.world.Ground.at(s.x() + ox * k, s.z() + oz * k), s.z() + oz * k, door -> false)) { spot[0] = s.x() + ox * k; spot[1] = s.z() + oz * k; } }
+                Watch w = new Watch(s, spot[0], spot[1], from, from + stay, films); w.part = part; if (s.kind().equals("fight")) parts.merge(part, 1, Integer::sum); watching.put(n, w);
                 if (n.routine != null) n.routine.beatUntil = -1;
                 have++; drawn++; if (trace) System.out.printf("      (crowd) %.1f %s comes to see the %s, %.1f m off%n", g.time, n.name, noun(s), Math.hypot(n.x - s.x(), n.z - s.z()));
             }

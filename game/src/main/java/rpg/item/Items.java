@@ -25,6 +25,8 @@ public final class Items {
         if (d == null) throw new IllegalArgumentException("no item " + id);
         return d;
     }
+    /** Something in a glass, off the bar. */
+    public static boolean drink(ItemDef d) { return dark.item.CityItems.cocktail(d); }
     public static ItemDef find(String id) { return BY_ID.get(id); }
     /** An item another game layer defines (dark.item.CityItems), registered beside the inherited ones. */
     public static ItemDef register(ItemDef d) {
@@ -302,8 +304,8 @@ public final class Items {
         ItemDef boots = def("leather_boots", "Leather boots", 6, 0x6A4424, "Sturdy boots."); boots.slot = Slot.FEET; boots.family = Family.ARMOR; boots.armor = 1; boots.reqSkill = Skill.DEFENSE; boots.reqLevel = 1;
         ItemDef gloves = def("leather_gloves", "Leather gloves", 6, 0x7A5030, "Sturdy gloves."); gloves.slot = Slot.HANDS; gloves.family = Family.ARMOR; gloves.armor = 1; gloves.reqSkill = Skill.DEFENSE; gloves.reqLevel = 1;
         // worn containers: each a grid of its own (Backpack slot; gamefixes: equipped containers add separate grids)
-        ItemDef pack = def("basic_backpack", "Basic backpack", 650, 0x7A5A34, "A leather backpack: a second grid on your back.");
-        pack.slot = Slot.BACK; pack.family = Family.BAG; pack.bagW = 8; pack.bagH = 6;
+        ItemDef pack = def("basic_backpack", "Backpack", 45, 0x4C5B4A, "Rides high. Don't put a gun in it.");
+        pack.slot = Slot.BACK; pack.family = Family.BAG; pack.bagW = 5; pack.bagH = 4; pack.gw = pack.gh = 3;
         ItemDef pouch = def("leather_pouch", "Leather pouch", 60, 0x8A6A40, "A belt pouch: a small grid at your hip.");
         pouch.slot = Slot.BELT; pouch.family = Family.BAG; pouch.bagW = 4; pouch.bagH = 2;
         ItemDef sack = def("sack", "Sack", 25, 0xB8A070, "A rough sack: carried, it holds a grid of its own.");

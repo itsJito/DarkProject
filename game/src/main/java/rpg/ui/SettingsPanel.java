@@ -108,6 +108,9 @@ public final class SettingsPanel {
             rows.add((ax, arx, ay) -> { if (row(ui, "Invert vertical look", yes(values.invertY), ax, arx, ay)) { values.invertY = !values.invertY; changed(); } });
             rows.add((ax, arx, ay) -> { if (row(ui, "Crouch input", values.toggleCrouch ? "Toggle" : "Hold", ax, arx, ay)) { values.toggleCrouch = !values.toggleCrouch; changed(); } });
             rows.add((ax, arx, ay) -> { if (row(ui, "Sprint input", values.toggleSprint ? "Toggle" : "Hold", ax, arx, ay)) { values.toggleSprint = !values.toggleSprint; changed(); } });
+            rows.add((ax, arx, ay) -> { if (row(ui, "Aim input", values.toggleAim ? "Toggle" : "Hold", ax, arx, ay)) { values.toggleAim = !values.toggleAim; changed(); } });
+            rows.add((ax, arx, ay) -> { if (row(ui, "HUD", values.hudAlways ? "Always" : "Fades", ax, arx, ay)) { values.hudAlways = !values.hudAlways; changed(); } });
+            rows.add((ax, arx, ay) -> { if (row(ui, "High contrast", yes(values.highContrast), ax, arx, ay)) { values.highContrast = !values.highContrast; changed(); } });
         }
         if (!rows.isEmpty()) layRows(ui, rows, x, w, lx, top, bottom);
         if (!compact) ui.text("Changes apply immediately", lx, y + h - 76, 12, Style.DIM);

@@ -4,7 +4,7 @@ import java.util.*;
 import astratto.util.Json;
 import rpg.world.Voxels;
 
-/** Personal, bounded travel memory. Only completed trips become verified routes; failures survive saves. */
+/** Where they have been and which way was blocked. Gone when the game closes, none of it gets saved. */
 public final class RouteBook {
     public record Landmark(String kind,float x,float z) {}
     public static final class Route {

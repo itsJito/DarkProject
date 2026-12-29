@@ -74,9 +74,11 @@ extern "C" {
  * snapshot; the renderer's sun shafts, smoke volumes, leaf cards, soft shadows, motion blur and depth of field.
  * 2.6: appended agent navigation telemetry and local-voxel model dissolution.
  * 2.7: ladder exclusion flag; negative agent fact 15 temporarily forbids ladders.
- * 2.10: avoid discs - places walking agents steer round (a body lying in the street). */
+ * 2.10: avoid discs - places walking agents steer round (a body lying in the street).
+ * 2.11: SERVELLO, the machine mission scripts run on.
+ * 2.13: scripts in the new language only (ASK2): variables the game fills in, rows of them, texts in them, and interrupt. */
 #define ASTRATTO_API_MAJOR 2
-#define ASTRATTO_API_MINOR 10
+#define ASTRATTO_API_MINOR 13
 #define ASTRATTO_API_VERSION ((uint32_t)((ASTRATTO_API_MAJOR << 16) | ASTRATTO_API_MINOR))
 
 /* ------------------------------------------------------------------ status */
@@ -945,7 +947,7 @@ typedef struct astratto_evt_agent {
 
 /* ------------------------------------------------------------------ audio (commands 96-127, events 96-127) */
 /*
- * UltraEngine, native: a software mixer on its own thread. Voices are routed to five buses under a master; a
+ * UltraAudio, native: a software mixer on its own thread. Voices are routed to five buses under a master; a
  * positional voice is attenuated with distance, panned from the listener's facing, muffled with distance and by
  * whatever of the active world stands between it and the listener (the engine's own sight lines), and sent into one
  * shared late reverb whose room is measured round the listener from the world's geometry. A compressor, a peak
@@ -974,7 +976,8 @@ ASTRATTO_API int32_t astratto_sound_create(astratto_engine* engine, const astrat
 typedef struct astratto_cmd_listener { astratto_record head; float x, y, z, yaw; } astratto_cmd_listener;   /* yaw 0 faces -z */
 /* ASTRATTO_VOICE_OUTDOOR (2.16): a non-positional bed of the open air (wind, rain, birdsong) heard through walls when the
  * listener is indoors: low-passed and lowered by how enclosed the listener is, eased as they go in and out. */
-enum { ASTRATTO_VOICE_LOOP = 1u << 0, ASTRATTO_VOICE_POSITIONAL = 1u << 1, ASTRATTO_VOICE_OCCLUDE = 1u << 2, ASTRATTO_VOICE_REVERB = 1u << 3, ASTRATTO_VOICE_OUTDOOR = 1u << 4 };
+enum { ASTRATTO_VOICE_LOOP = 1u << 0, ASTRATTO_VOICE_POSITIONAL = 1u << 1, ASTRATTO_VOICE_OCCLUDE = 1u << 2, ASTRATTO_VOICE_REVERB = 1u << 3, ASTRATTO_VOICE_OUTDOOR = 1u << 4,
+       ASTRATTO_VOICE_LOUD = 1u << 5 /* a gun, a blast: everything else but the interface makes room for it while it is loud at the ear */ };
 typedef struct astratto_cmd_voice_play {
     astratto_record head;
     astratto_handle voice;             /* reserved beforehand (ASTRATTO_KIND_VOICE) */
@@ -1605,6 +1608,80 @@ typedef struct astratto_render_io {
 ASTRATTO_API int32_t astratto_render_frame(astratto_renderer* renderer, astratto_engine* engine, astratto_render_io* io);
 /* The window as it was last drawn: width * height * 4 bytes, RGBA, bottom row first. */
 ASTRATTO_API int32_t astratto_render_read_pixels(astratto_renderer* renderer, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint8_t* out);
+
+/* ------------------------------------------------------------------ mission scripts: SERVELLO (2.11)
+ * Runs main.ask, what KMPYLR (tools/askript) makes out of AstrattoSkript. Needs no engine. It never calls the game: run
+ * goes until a script wants something, says what in the io, and stops. The game does it, puts the answer in and calls
+ * again, until the event is IDLE. Texts it hands out are its own, good until the script is destroyed or, for io.text,
+ * the next call. */
+typedef struct astratto_script astratto_script;
+enum { ASTRATTO_SCRIPT_INT = 1, ASTRATTO_SCRIPT_FLOAT = 2, ASTRATTO_SCRIPT_OUT = 3, ASTRATTO_SCRIPT_TEXT = 4 };   /* OUT: put a kind (INT or FLOAT) and bits in its place before you answer, or leave it and the variable stays as it was */
+enum { ASTRATTO_SCRIPT_UNANSWERED = -1, ASTRATTO_SCRIPT_NO = 0, ASTRATTO_SCRIPT_YES = 1, ASTRATTO_SCRIPT_HOLD = 2 /* not done yet, ask again next tick */ };
+enum { ASTRATTO_SCRIPT_IDLE = 0, ASTRATTO_SCRIPT_CALL, ASTRATTO_SCRIPT_FAULT, ASTRATTO_SCRIPT_BEGAN, ASTRATTO_SCRIPT_ENDED, ASTRATTO_SCRIPT_FAILED };
+typedef struct astratto_script_value { uint32_t kind; uint32_t bits; const char* text; } astratto_script_value;
+typedef struct astratto_script_io {
+    uint32_t struct_size;
+    uint32_t advance_ms;                /* in: 0 carries on with this tick, more starts the next one */
+    int32_t answer;                     /* in: to the last CALL */
+    uint32_t event, script, op, argc, reserved;
+    const char* text;                   /* a mission's name, or what went wrong and on which line */
+    astratto_script_value args[16];
+} astratto_script_io;
+typedef struct astratto_script_data { const uint8_t* data; uint64_t bytes; } astratto_script_data;
+ASTRATTO_API astratto_script* astratto_script_create(const astratto_script_data* ask, uint32_t* status);
+ASTRATTO_API void astratto_script_destroy(astratto_script* script);
+ASTRATTO_API int32_t astratto_script_start(astratto_script* script, const char* label);   /* its number, or a status below 0 */
+ASTRATTO_API int32_t astratto_script_stop(astratto_script* script, uint32_t which);
+ASTRATTO_API int32_t astratto_script_interrupt(astratto_script* script);                   /* the player died or got arrested: missions drop what they're doing and clean up. How many did (2.13) */
+ASTRATTO_API int32_t astratto_script_run(astratto_script* script, astratto_script_io* io);
+ASTRATTO_API int32_t astratto_script_get(astratto_script* script, const char* name, astratto_script_value* out);
+ASTRATTO_API int32_t astratto_script_set(astratto_script* script, const char* name, const astratto_script_value* value);
+ASTRATTO_API int32_t astratto_script_save(astratto_script* script, astratto_script_data* out);
+ASTRATTO_API int32_t astratto_script_restore(astratto_script* script, const astratto_script_data* saved);
+
+/* ------------------------------------------------------------------ the developer console (2.12)
+ * All of it lives here: commands, variables, aliases, key binds, scripts from a folder, history, Tab, the scrollback and
+ * the window. Needs no engine. A game names its own commands and variables. run, key, startup and input line work up and
+ * return a mark; next hands over what's the game's to do, one thing at a time, until it's back down to that mark and says
+ * IDLE. A command may run more lines while it's being done. Texts are good until the next call. Everything is UTF-8. */
+typedef struct astratto_console astratto_console;
+enum { ASTRATTO_CONSOLE_IDLE = 0, ASTRATTO_CONSOLE_COMMAND /* one of the game's: do it */, ASTRATTO_CONSOLE_CHANGED /* a variable: name, and line is its value */,
+       ASTRATTO_CONSOLE_RAN /* one of the engine's own, done already */, ASTRATTO_CONSOLE_OFFER /* Tab after a command's name: line is what's there so far, answer with offer */ };
+enum { ASTRATTO_CONSOLE_NAMES = 0, ASTRATTO_CONSOLE_MATCHES, ASTRATTO_CONSOLE_BINDS /* key, tab, command */, ASTRATTO_CONSOLE_ALIASES, ASTRATTO_CONSOLE_INPUT };
+enum { ASTRATTO_CONSOLE_KEY_ENTER = 1, ASTRATTO_CONSOLE_KEY_BACKSPACE = 2, ASTRATTO_CONSOLE_KEY_UP = 4, ASTRATTO_CONSOLE_KEY_DOWN = 8, ASTRATTO_CONSOLE_KEY_TAB = 16 };
+typedef struct astratto_console_io {
+    uint32_t struct_size;
+    uint32_t event;
+    const char* name;
+    const char* line;
+    uint32_t argc, reserved;
+    const char* const* args;            /* the name first */
+} astratto_console_io;
+typedef struct astratto_console_paint { float x, y, w, h; uint32_t color, reserved; const char* text; } astratto_console_paint;   /* a box, or with text words h high. Color is 0xAARRGGBB */
+typedef struct astratto_console_view {
+    uint32_t struct_size;
+    float width, height, dt;            /* in */
+    uint32_t count, reserved;           /* out: nothing at all while it's shut */
+    const astratto_console_paint* paint;
+} astratto_console_view;
+ASTRATTO_API astratto_console* astratto_console_create(const char* name, const char* version);
+ASTRATTO_API void astratto_console_destroy(astratto_console* console);
+ASTRATTO_API int32_t astratto_console_command(astratto_console* console, const char* name, const char* help);
+ASTRATTO_API int32_t astratto_console_variable(astratto_console* console, const char* name, const char* def, const char* help);
+ASTRATTO_API const char* astratto_console_get(astratto_console* console, const char* name);
+ASTRATTO_API int32_t astratto_console_set(astratto_console* console, const char* name, const char* value);   /* no CHANGED for this one, you know already */
+ASTRATTO_API int32_t astratto_console_folder(astratto_console* console, const char* path);
+ASTRATTO_API int32_t astratto_console_run(astratto_console* console, const char* line, uint32_t typed);
+ASTRATTO_API int32_t astratto_console_key(astratto_console* console, const char* key);
+ASTRATTO_API int32_t astratto_console_startup(astratto_console* console);   /* config.cfg and autoexec.cfg, if they're there */
+ASTRATTO_API int32_t astratto_console_input(astratto_console* console, const char* typed, uint32_t keys, int32_t page);
+ASTRATTO_API int32_t astratto_console_next(astratto_console* console, uint32_t mark, astratto_console_io* io);
+ASTRATTO_API int32_t astratto_console_offer(astratto_console* console, const char* list);   /* one a line */
+ASTRATTO_API int32_t astratto_console_print(astratto_console* console, const char* text, uint32_t color);
+ASTRATTO_API int32_t astratto_console_toggle(astratto_console* console);   /* 1 it's open now, 0 it's shut */
+ASTRATTO_API const char* astratto_console_line(astratto_console* console, uint32_t back);   /* 0 the newest, null past the oldest */
+ASTRATTO_API const char* astratto_console_text(astratto_console* console, uint32_t what);
+ASTRATTO_API int32_t astratto_console_draw(astratto_console* console, astratto_console_view* view);
 
 #ifdef __cplusplus
 }

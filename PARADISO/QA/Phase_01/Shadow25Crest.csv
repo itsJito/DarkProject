@@ -1,0 +1,2 @@
+build,phase,pass,camera,E,N,eye_H,yaw,pitch,fovY,hour,width,height,triangles,resident_mesh_bytes,uploads,upload_bytes,prepare_ms,cpu_ms,gpu_ms
+0.0.2.5,1,Shadow25Crest,cam-summit,73.5000,907.5000,663.0000,-156.512,-31.913,51.000,9.200,1280,720,3631465,133537636,901,88430496,856.152,1.619,19.095

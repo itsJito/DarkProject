@@ -120,6 +120,7 @@ public final class Sfx {
         bank("step.snow", "foley/footstep_snow_00", 5);
         // (0.4.6) the other halves of the layered footfalls: a splash for wading and mud, a shod hoof's ring, a board's knock
         bank("step.water", "elements/water", 3, ".ogg", 1);
+        one("story.horn", "story/ship_horn.ogg", 0); bank("stamp", "foley/bookPlace", 3, ".ogg", 1);
         bank("step.metal", "foley/impactMetal_light_00", 5);
         bank("step.plank", "foley/impactPlank_medium_00", 5);
         // combat (gamefixes: recorded swings and impacts). Bare-handed swings keep the swish pack; weapons swing with
@@ -264,18 +265,17 @@ public final class Sfx {
         // Build once from recorded takes. One spatial voice per round, even with a suppressor.
         for (var mix : FirearmMix.values()) for (int take = 0; take < mix.takes; take++) {
             String primary = "firearms/" + mix.source + "_" + take + ".wav";
-            String quiet = "firearms/suppressed_" + (take % 2) + ".wav";
-            if (game == null) { ahead(primary, 0); ahead(quiet, 0); continue; }
+            String quiet = "firearms/" + mix.hush + "_" + (take % 2) + ".wav";
+            String second = mix.under == null ? null : "firearms/" + mix.under + "_" + take + ".wav";
+            if (game == null) { ahead(primary, 0); ahead(quiet, 0); if (second != null) ahead(second, 0); continue; }
             try {
-                float[] raw = decode(primary, 0), suppressed = decode(quiet, 0);
-                if (raw == null || suppressed == null) throw new IOException("Missing firearm recording " + primary);
-                float[] report = trimLead(raw);
-                weight(report);
-                String key = "gun." + mix.name();
-                registerShot(key, mix.render(report, null));
-                registerShot(key + ".suppressed", mix.render(report, trimLead(suppressed)));
+                float[] raw = decode(primary, 0), suppressed = decode(quiet, 0), under = second == null ? null : decode(second, 0);
+                if (raw == null || suppressed == null || second != null && under == null) throw new IOException("Missing firearm recording " + primary);
+                float[] own = trimLead(raw); String key = "gun." + mix.name;
+                guns.add(key); guns.add(key + ".in"); float[] shot = mix.report(own, under == null ? null : trimLead(under)); registerShot(key, shot); registerShot(key + ".in", FirearmMix.inside(shot));
+                if (mix.quiet > 0) registerShot(key + ".suppressed", mix.quiet(own, trimLead(suppressed)));
             } catch (IOException | Codecs.Failure e) {
-                System.err.println("[sfx] " + mix + ": " + e.getMessage());
+                System.err.println("[sfx] " + mix.name + ": " + e.getMessage());
             }
         }
         one("gun.reload.pistol", "firearms/reload_pistol.wav", 0); one("gun.reload.smg", "firearms/reload_smg.wav", 0);
@@ -284,6 +284,11 @@ public final class Sfx {
         // a gun drawn (its mechanism readied), a bolt worked and a lever thrown: BigSoundBank's gun mechanism recordings (CC0)
         bank("gun.draw", "firearms/draw_", 2, ".ogg", 0); alias("gun.drop", "step.metal"); bank("gun.bolt", "firearms/bolt_", 2, ".ogg", 0); alias("gun.lever", "gun.bolt");
         one("gun.shell", "firearms/shell_load.wav", 0); one("gun.pump", "firearms/shotgun_pump.wav", 0); one("gun.dry", "firearms/dry_fire.wav", 0);
+        // off the old film tapes: the same guns from down the block, rounds going by, brass on the floor. CREDITS.txt says which
+        for (String k : new String[]{"pistol", "rifle", "shotgun"}) tapes("gun.far." + k, "far_" + k);
+        tapes("bullet.pass", "pass"); tapes("bullet.crack", "crack"); tapes("impact.ricochet", "rico"); tapes("gun.case", "case");
+        tapes("gun.dry", "dry_rifle"); tapes("gun.dry.revolver", "dry_revolver"); tapes("gun.bolt", "boltwork"); tapes("gun.shell", "shellin"); tapes("gun.draw", "slidework");
+        banks.remove("gun.lever"); tapes("gun.lever", "leverwork"); if (!has("gun.lever")) alias("gun.lever", "gun.bolt");
         // a round striking: the arrow-strike recordings of stone, wood and metal, already in the game
         numbered("bullet.hard", "archery/arrow_stone_", 12); numbered("bullet.wood", "archery/arrow_wood_", 12); numbered("bullet.metal", "archery/arrow_metal_", 12);
         // bullet strikes by surface, from recorded impact packs in sounds/impacts/ (see CREDITS.txt): concrete_01.ogg and on.
@@ -439,7 +444,7 @@ public final class Sfx {
             }
         }
         int profile=tone*2+(a.look.female?1:0);
-        voice("speech."+profile+"."+beat.slice(),a.x,a.y+a.height*.88f,a.z,beat.gain(),beat.pitch());
+        voice("speech."+profile+"."+beat.slice(),a.x,a.y+a.height*.88f,a.z,beat.gain()*(1+.6f*dark.life.Intoxication.loose(a)),beat.pitch());
     }
 
     /** The same voices, in your ear off a radio instead of out of somebody's mouth. */
@@ -513,6 +518,12 @@ public final class Sfx {
     /** A sound in the world, heard from where it happened. */
     public void play(String name, float x, float y, float z, float gain) { play(name, x, y, z, gain, 0.94f + rnd.nextFloat() * 0.12f, 28); }
 
+    /** The ones everybody else shuts up for. Not with a can on. */
+    private final java.util.Set<String> guns = new java.util.HashSet<>();
+    /** firearms/name_0.wav and up, as many as there are. */
+    private void tapes(String bank, String name) { for (int i = 0; i < 12 && Sfx.class.getResource("/sounds/firearms/" + name + "_" + i + ".wav") != null; i++) one(bank, "firearms/" + name + "_" + i + ".wav", 0); if (bank.startsWith("gun.far.")) guns.add(bank); }
+    /** Rounds from this one get there before the bang does. */
+    public static boolean fast(String gun) { for (var m : FirearmMix.values()) if (gun.startsWith("gun." + m.name)) return m.crack; return false; }
     /** Told every sound asked for, by name (checks listen with it; null in play). */
     public java.util.function.Consumer<String> tap;
     public void play(String name, float x, float y, float z, float gain, float pitch, float range) { voiceOf(name, x, y, z, gain, pitch, range); }
@@ -522,7 +533,7 @@ public final class Sfx {
         Long s = pick(name);
         if (s == null) return 0;
         long v = game.reserve(AstrattoNative.KIND_VOICE);
-        game.commands().voicePlay(v, s, AstrattoNative.BUS_SFX, AstrattoNative.VOICE_POSITIONAL | AstrattoNative.VOICE_OCCLUDE | AstrattoNative.VOICE_REVERB,
+        game.commands().voicePlay(v, s, AstrattoNative.BUS_SFX, AstrattoNative.VOICE_POSITIONAL | AstrattoNative.VOICE_OCCLUDE | AstrattoNative.VOICE_REVERB | (guns.contains(name) ? AstrattoNative.VOICE_LOUD : 0),
                 gain, pitch, 0, x, y, z, range, 0);
         played++;
         return v;

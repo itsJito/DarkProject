@@ -27,10 +27,11 @@ public final class CityLife {
     public final PublicWorks works = new PublicWorks();
     /** The street stopping to stare at a body, an arrest, the police at work. */
     public final Onlookers onlookers;
-    public CityLife(Rpg g, City city) { this.g = g; this.city = city; scenarios = new Scenarios(g,this); onlookers = new Onlookers(g); habits = new Habits(g); motives = new Motives(g); space = new PersonalSpace(g, city); drives = new Drives(g); wary = new Wary(g, city); quarrels = new Quarrels(g, city); }
+    public CityLife(Rpg g, City city) { this.g = g; this.city = city; scenarios = new Scenarios(g,this); onlookers = new Onlookers(g); habits = new Habits(g); motives = new Motives(g); flight = new Flight(g); space = new PersonalSpace(g, city); drives = new Drives(g); wary = new Wary(g, city); quarrels = new Quarrels(g, city); aid = new Aid(g, city); lost = new LostProperty(g, city); belongings = new Belongings(g, city); reactions = new Reactions(g, city); }
     /** What people do with themselves while they stand about. */
     public final Habits habits;
     /** How scared everybody is, and what they do about it. */
+    public final Flight flight;
     public final Motives motives;
     /** Fun, company or peace and quiet: what their spare time goes on. */
     public final Drives drives;
@@ -40,13 +41,21 @@ public final class CityLife {
     public final PersonalSpace space;
     /** Who's having it out with who, and how that's going. */
     public final Quarrels quarrels;
+    /** Who's on their knees next to somebody bleeding, and hasn't legged it yet. */
+    public final Aid aid;
+    /** Whose money's on the pavement, and who's just seen it. */
+    public final LostProperty lost;
+    /** The small stuff: a pane goes, somebody sprints past, it starts pissing down. */
+    public final Reactions reactions;
+    /** What they own and which box it's in. */
+    public final Belongings belongings;
 
     /** The routine's goals, scored beside the brain's reactive ones (a threat, a crime to report and so on outweigh them). */
     public void score(Npc n, List<Brain.Score> s, rpg.actor.Actor threat) {
         Routine r = n.routine;
         double hour = g.state.hourOfDay();
         r.walk = Math.hypot(n.homeX - r.postX, n.homeZ - r.postZ) * ROUND / g.cfg.npcWalk * g.minuteRate() / 60;
-        n.pace = pace(n, r, hour);
+        n.pace = pace(n, r, hour) * reactions.pace(n);
         // tiredness shows in the walk (past half-worn, a heavier carriage)
         n.weary += (Math.max(0, Math.min(1, (n.fatigue - 0.5f) * 2)) - n.weary) * 0.2f;
         if (threat != null) { r.eatingUntil = -1; return; }
@@ -90,14 +99,18 @@ public final class CityLife {
         return Math.clamp(late ? own * 1.2f : work ? own : own * .9f, .75f, 1.3f);
     }
 
+    /** For the checks: what's got in the way of somebody's evening, and when he last got round to it. */
+    private final java.util.Map<Long, String> kept = new java.util.HashMap<>(); private final java.util.Map<Long, Double> acted = new java.util.HashMap<>();
+    private void kept(Npc n, String by) { kept.put(n.id, by); }
+    public String keeping(Npc n) { return String.format(java.util.Locale.ROOT, "kept by %s, his own business %.1f s ago, thinks in %.1f s", kept.getOrDefault(n.id, "nobody"), g.time - acted.getOrDefault(n.id, -1.0), n.nextThink - g.time); }
     /** The routine's own errands, done: the walk to work and the post kept, a meal bought and eaten, an evening out. */
-    public void act(Npc n, float dt) {
+    public void act(Npc n, float dt) { acted.put(n.id, g.time);
         Routine r = n.routine;
         if (r == null) { g.ai.desire(n, AiSystem.A_IDLE); return; }
-        if (city.raids.keptBack(n)) return;   // there's a raid on. Work can wait
-        if (city.alarm.shock.after(n)) return;
-        if (quarrels.hold(n)) return;
-        if (onlookers.hold(n)) return;
+        kept.remove(n.id); if (city.raids.keptBack(n)) { kept(n, "a raid"); return; }   // there's a raid on. Work can wait
+        if (city.alarm.shock.after(n)) { kept(n, "shock"); return; }
+        if (quarrels.hold(n, dt)) { kept(n, "a row"); return; }
+        if (onlookers.hold(n)) { kept(n, "gawping at something"); return; }
         double hour = g.state.hourOfDay();
         if (snackReady(n)) {
             var donut=dark.item.CityItems.DONUT;
@@ -110,7 +123,8 @@ public final class CityLife {
         if (petty(n, hour)) { pocket(n, r); return; }
         // Jim: his hand's nearly on the snack machine. He finishes that before he thinks about a proper dinner
         var on = scenarios.using(n); if (on != null && scenarios.play(n, on)) { n.lastOutcome = r.doing + " at " + on.name; return; }
-        String at = city.trade.peckish(n) ? nextMeal(n) : null;
+        if (city.nightlife.out(n) && city.nightlife.tend(n, r)) return;   // Simon: he's got a drink in his hand, dinner can wait
+        String at = city.trade.peckish(n) && !city.smart.counters.wanted(n) ? nextMeal(n) : null;
         if (at != null && r.standing()) at = Trade.HOME;   // Alex: Carl got hungry at two and walked off the gate to buy lunch. You eat what you brought, stood there
         if (at != null && !at.equals(Trade.HOME)) { eat(n, r, city.stores.get(at)); return; }
         if (at != null && eatIn(n, r, hour)) return;
@@ -126,15 +140,16 @@ public final class CityLife {
             r.doing = gate ? "on the gate" : "walking the fence"; n.lastOutcome = r.doing; r.workedMinutes += dt * g.minuteRate(); return;
         }
         if (r.onShift(hour)) {
-            if (tellyOff(n)) return;
+            if (tellyOff(n) || belongings.tend(n, r, true)) return;
             if (r.schedule==Routine.Schedule.CONSTRUCTION && works.act(g,n,this)) return;
             work(n, r, dt); return;
         }
         if (r.visitor == null && city.smart.rubbish.out(n, r)) return;   // on the way out anyway, so the bag goes first
+        if (city.nightlife.tend(n, r)) return;
         if (errand(n, r)) return;
         // done in town? back through the gate. they don't get the run of the parks
         if (r.key.startsWith("military:")) { r.activity = Routine.Activity.LEISURE; r.doing = travel(n, n.postX, n.postY, n.postZ, 1.5f) ? "off duty" : "back to base"; n.lastOutcome = r.doing; return; }
-        if (r.visitor == null && (eveningIn(n, r, hour) || tellyOff(n))) return;
+        if (belongings.tend(n, r, false) || r.visitor == null && (eveningIn(n, r, hour) || tellyOff(n)) || belongings.tend(n, r, true)) return;
         leisure(n, r);
     }
     /** How many evenings somebody with a telly stays in with it (0 to 1). */
@@ -248,18 +263,38 @@ public final class CityLife {
     }
     /** Off to buy what they're after today, and what they do about it if there's none. */
     private boolean errand(Npc n, Routine r) {
+        if (city.smart.counters.serving(n)) { r.doing = "at the till"; n.lastOutcome = r.doing; g.ai.desire(n, AiSystem.A_HOLD); n.nextThink = 0; return true; }   // paid, but she's still got the change out
         var e = city.trade.errand(n); if (e == null) return false;
         if (e.want == Trade.Want.DINNER && n.hunger < .3f && Double.isNaN(e.since)) return false;   // just ate. Nobody goes straight out for dinner after that
         float[] till = Trade.till(e.shop); if (Double.isNaN(e.since)) e.since = g.time;
         if (till == null || g.time - e.since > 420) { city.trade.drop(n, e); return false; }
         if (n.seatFurniture != 0) g.ai.brain().seating.stand(n);
         r.activity = Routine.Activity.LEISURE; r.beat = ""; r.beatUntil = -1; r.doing = switch (e.want) { case GROCERIES -> "getting the shopping in"; case DINNER -> "off out for dinner"; default -> "round the shops"; };
+        // Chris: David, they'd walk up to the till and a bag of shopping just happened to them. Now it comes off the shelf first. Mostly.
+        if (e.want == Trade.Want.GROCERIES && city.smart.shelves.fetch(n, e.shop)) { n.lastOutcome = r.doing; return true; }
+        // the till's got a line now, and the player's in it with them
+        var desk = city.smart.instant ? null : city.smart.counters.desk(e.shop); var lines = city.smart.counters;
+        if (desk != null && !lines.shut(desk)) {
+            if (lines.place(desk, n) < 0 && Math.hypot(n.x - till[0], n.z - till[2]) > 7) { travel(n, till[0], till[1], till[2], 5); n.lastOutcome = r.doing; return true; }
+            if (!lines.room(desk, n)) { r.doing = "waiting for the line to go down"; n.lastOutcome = r.doing; g.ai.desire(n, AiSystem.A_HOLD); return true; }
+            float[] q = lines.wait(n, desk);
+            if (q == null) { city.smart.shelves.putBack(n, null); city.trade.drop(n, e); n.lastOutcome = "gave up on the line"; return false; }
+            r.doing = lines.place(desk, n) == 0 ? "at the till" : "in line at the till"; n.lastOutcome = r.doing; n.nextThink = 0;
+            if (travel(n, q[0], q[1], q[2], .3f)) { g.ai.desire(n, AiSystem.A_HOLD); float[] a = lines.ahead(desk, n); n.wantYaw = (float) Math.atan2(n.x - a[0], n.z - a[2]); }
+            return true;
+        }
         if (!travel(n, till[0], till[1], till[2], 1.2f)) { n.lastOutcome = r.doing; return true; }
+        settle(n, e); return true;
+    }
+    /** From the till, when it's their go. */
+    public boolean settle(Npc n) { var e = city.trade.errand(n); return e != null && settle(n, e); }
+    private boolean settle(Npc n, Trade.Errand e) {
+        city.smart.shelves.counter(n);
         var no = city.trade.buy(n, e); g.ai.desire(n, AiSystem.A_HOLD); n.nextThink = 0;
         n.lastOutcome = no == null ? "bought something" : "came away with nothing";
         String say = no == null ? g.ai.fresh(n, "Thanks.", "Cheers.", "That's me done.") : switch (no) { case NOBODY -> g.ai.fresh(n, "Hello? Anyone?", "Who's serving?"); case SOLD_OUT -> g.ai.fresh(n, "None left? Great.", "Sold out. Typical."); case SHUT -> g.ai.fresh(n, "Shut. Course it is."); case BROKE -> g.ai.fresh(n, "How much?", "Not at that price."); };
         if (say != null) g.ai.say(n, say);
-        return true;
+        return no == null;
     }
 
     private void picket(Npc n, Routine r) {
@@ -307,7 +342,7 @@ public final class CityLife {
         var store = city.stores.get(r.employer);
         if (store == null) return;
         r.paidDay = day; r.workedMinutes = 0;
-        long base = dark.econ.Stores.shift(store.id), wage = city.roles.unionGross(n.id, base);   // the Union's 5% on an active member's shift, funded by the employer
+        long base = city.nightlife.wage(n, store.id, dark.econ.Stores.shift(store.id)), wage = city.roles.unionGross(n.id, base);   // the Union's 5% on an active member's shift, funded by the employer
         // a legitimate wage: the employer funds the gross, 6% is withheld for the treasury
         var out = city.money.wage(store.account, n.id, base, wage, Money.Route.CHECKING, "shift wages from " + store.name, city.ledger.newEvent());
         if (out.unpaid() == 0) wagesPaid += wage;
@@ -580,12 +615,15 @@ public final class CityLife {
     private java.util.List<String> stations(DevCity.Place place, Routine r) {
         java.util.List<String> out = new java.util.ArrayList<>();
         if ("corner".equals(r.postPoint)) return out;   // his office is the pavement
+        float[] till = Trade.till(r.postPlace); if (till != null && Math.hypot(till[0] - r.postX, till[2] - r.postZ) < 1.2) till = null;
         for (var e : place.points.entrySet()) {
             float[] p = e.getValue();
             if (e.getKey().equals(r.postPoint) || Math.hypot(p[0] - r.postX, p[2] - r.postZ) > 14 || Math.abs(p[1] - r.postY) > 2.5f) continue;
             if (!place.inside(p[0], p[2]) && place.inside(r.postX, r.postZ)) continue;   // never out of the door while on shift
             if (THEIRS.contains(e.getKey()) || e.getKey().matches("p\\d+")) continue;
             if (e.getKey().startsWith("bed") || e.getKey().equals("cell") || e.getKey().startsWith("customer")) continue;
+            // Chris: that was Joan. She works there and she was stood in the line, on the same tile as the customer
+            if (till != null && Math.hypot(p[0] - till[0], p[2] - till[2]) < 1.2) continue;
             if (Scenarios.slot(e.getKey()) || manned(r, e.getKey())) continue;
             out.add(e.getKey());
         }

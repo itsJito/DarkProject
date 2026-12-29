@@ -124,7 +124,7 @@ public final class PhoneScreen implements Screen {
                 }
                 if (confirm) openApp(Phone.APPS[v.focus]);
             }
-            case CAMERA -> { if (confirm) capture(); if (dy != 0) zoom = Math.max(1, Math.min(4, zoom - dy * 0.5f)); if (dx != 0) selfie(!selfie); }
+            case CAMERA -> { if (confirm) capture(); if (dy != 0) zoom = Math.max(1, Math.min(4, zoom - dy * 0.5f)); if (dx < 0) selfie(!selfie); if (dx > 0) { lens = (lens + 1) % 3; snd("click_list", .3f); } }
             case CALL -> {
                 var c = city.phone.call;
                 if (c == null) { pop(); return true; }
@@ -287,8 +287,14 @@ public final class PhoneScreen implements Screen {
         View v = new View(Kind.LIST, g.player.name);
         v.face = g.player.id;
         v.text = "Social Profile: " + city.profile.tier() + "\nCash $" + city.money.pocketOf(city.me);
+        v.rows.add(new Row("Conduct", city.profile.history.isEmpty() ? "Nothing yet" : dark.social.Profile.word(city.profile.history.getLast().reason()), 0, () -> push(conduct())));
         v.rows.add(new Row("Adversaries", city.adversaries.known().size() + " known", 0, () -> push(adversaries())));
         return v;
+    }
+    /** What you did, newest on top. No numbers, he knows what he did. */
+    View conduct() {
+        View v = new View(Kind.LIST, "Conduct"); v.text = city.profile.tier();
+        for (var e : city.profile.history.reversed()) v.rows.add(new Row(dark.social.Profile.word(e.reason()), "Day " + ((long) (e.at() / 1440) + 1), 0, null)); return v;
     }
     /** Whose head a message thread wears: the sender, when a resident goes by that name. */
     long faceOf(String name) {
@@ -411,7 +417,6 @@ public final class PhoneScreen implements Screen {
                     v.rows.add(new Row("Ringtone", Phone.RINGTONES[d.ringtone], 0, () -> { d.ringtone = (d.ringtone + 1) % Phone.RINGTONES.length; v.refresh.run(); hud.deviceSound("brickle.ring" + d.ringtone, .5f); }));
                     v.rows.add(new Row("Key tones", d.keyTones ? "On" : "Off", 0, () -> { d.keyTones = !d.keyTones; v.refresh.run(); }));
                     v.rows.add(new Row("Text size", d.largeTiles ? "Large" : "Normal", 0, () -> { d.largeTiles = !d.largeTiles; v.refresh.run(); }));
-                    v.rows.add(new Row("Brightness", new String[]{"Low", "Medium", "High"}[d.bright], 0, () -> { d.bright = (d.bright + 1) % 3; v.refresh.run(); }));
                 }
                 case PANE -> {
                     v.rows.add(new Row("Accent colour", "Change", 0, () -> { d.accent = next(Phone.ACCENTS, d.accent); v.refresh.run(); }));
@@ -420,16 +425,22 @@ public final class PhoneScreen implements Screen {
                 case KORE -> {
                     v.rows.add(new Row("Wallpaper", Phone.wallName(d.model, d.wallpaper), 0, () -> { d.wallpaper = (d.wallpaper + 1) % Phone.walls(d.model).length; v.refresh.run(); }));
                     v.rows.add(new Row("Appearance", d.dark ? "Dark" : "Light", 0, () -> { d.dark = !d.dark; v.refresh.run(); }));
-                    v.rows.add(new Row("Ringtone", Phone.RINGTONES[d.ringtone], 0, () -> { d.ringtone = (d.ringtone + 1) % Phone.RINGTONES.length; v.refresh.run(); }));
                 }
                 case AURORA -> {
                     v.rows.add(new Row("Wallpaper", Phone.wallName(d.model, d.wallpaper), 0, () -> { d.wallpaper = (d.wallpaper + 1) % Phone.walls(d.model).length; v.refresh.run(); }));
                     v.rows.add(new Row("Accent palette", "Change", 0, () -> { d.accent = next(Phone.ACCENTS, d.accent); v.refresh.run(); }));
                     v.rows.add(new Row("Home arrangement", d.widgetBelow ? "Icons first" : "Widget first", 0, () -> { d.widgetBelow = !d.widgetBelow; v.refresh.run(); }));
                     v.rows.add(new Row("Navigation", d.gestures ? "Gestures" : "Buttons", 0, () -> { d.gestures = !d.gestures; v.refresh.run(); }));
-                    v.rows.add(new Row("Ringtone", Phone.RINGTONES[d.ringtone], 0, () -> { d.ringtone = (d.ringtone + 1) % Phone.RINGTONES.length; v.refresh.run(); }));
                 }
             }
+            // these ain't a brand thing, every phone got a volume
+            if (d.model != Phone.Model.BRICKLE) {
+                v.rows.add(new Row("Ringtone", Phone.RINGTONES[d.ringtone], 0, () -> { d.ringtone = (d.ringtone + 1) % Phone.RINGTONES.length; v.refresh.run(); hud.deviceSound(city.phone.tone(true), .5f); }));
+                v.rows.add(new Row("Text size", d.bigText ? "Large" : "Normal", 0, () -> { d.bigText = !d.bigText; v.refresh.run(); }));
+            }
+            v.rows.add(new Row("Alert", Phone.RINGTONES[d.alert], 0, () -> { d.alert = (d.alert + 1) % Phone.RINGTONES.length; v.refresh.run(); hud.deviceSound(city.phone.tone(false), .5f); }));
+            v.rows.add(new Row("Vibrate", d.buzz ? "On" : "Off", 0, () -> { d.buzz = !d.buzz; v.refresh.run(); if (d.buzz) hud.deviceSound("phone.buzz", .5f); }));
+            v.rows.add(new Row("Brightness", new String[]{"Low", "Medium", "High"}[d.bright], 0, () -> { d.bright = (d.bright + 1) % 3; v.refresh.run(); }));
             for (var other : city.phone.devices) if (other != d) v.rows.add(new Row("Switch to " + other.model.title, "Device #" + other.id, 0, () -> { city.phone.activate(other); home(); }));
         };
         v.refresh.run();
@@ -458,7 +469,8 @@ public final class PhoneScreen implements Screen {
     }
 
     // ------------------------------------------------------------------ the camera
-    float zoom = 1; boolean selfie;
+    float zoom = 1; boolean selfie; int lens;
+    static final String[] LENS = {"No filter", "Mono", "Warm"};
     /** Selfie mode turns the device camera round to face the resident (the view swings to the front of the body). */
     void selfie(boolean on) {
         if (on == selfie) return;
@@ -468,7 +480,7 @@ public final class PhoneScreen implements Screen {
         else g.player.camDist = selfieDist;
     }
     private float selfieDist = 3;
-    void leaveCamera() { selfie(false); zoom = 1; hud.cameraZoom = 1; }
+    void leaveCamera() { selfie(false); rpg.render.Atmosphere.lens = lens = 0; zoom = 1; hud.cameraZoom = 1; }
     void capture() {
         Phone.Device d = dev();
         if (d.photos.size() >= Phone.PHOTO_SLOTS) { city.notices.critical("Gallery full (10/10). Delete a photo first."); return; }
@@ -637,6 +649,7 @@ public final class PhoneScreen implements Screen {
             case CALL -> call(ui, x, top, W, H - 32 * s, s, d, v, fg, dim);
             default -> list(ui, x + ox, top + oy, W, H - 32 * s, s, d, v, fg, dim, light);
         }
+        if (d.model != Phone.Model.BRICKLE && d.bright < 2) ui.rect(x, y, W, H, (2 - d.bright) * 0x30 << 24);
         // incoming call banner over any view but the call itself
         var c = city.phone.call;
         if (c != null && c.state == Phone.CallState.RINGING && v.kind != Kind.CALL) {
@@ -832,13 +845,14 @@ public final class PhoneScreen implements Screen {
         } else if (!v.text.isEmpty() && v.kind == Kind.LIST) {
             yy += ui.wrap(v.text, x + pad, yy, W - pad * 2, 12 * s, dim) + 8 * s;
         }
+        float big = d.bigText ? 1.25f : 1;
         if (v.kind == Kind.TEXT) {
             yy += 4 * s;
-            ui.wrap(v.text.isEmpty() ? "No messages." : v.text, x + pad, yy - v.scroll, W - pad * 2, 13 * s, fg);
+            ui.wrap(v.text.isEmpty() ? "No messages." : v.text, x + pad, yy - v.scroll, W - pad * 2, 13 * s * big, fg);
             return;
         }
         boolean people = v.rows.stream().anyMatch(r -> r.face() != 0);
-        float rowH = (people ? 64 : 50) * s, bottom = y + H - 30 * s;
+        float rowH = (people ? 64 : 50) * s * (d.bigText ? 1.15f : 1), bottom = y + H - 30 * s;
         // keep the focused row in view
         int visible = (int) Math.max(1, (bottom - yy) / rowH);
         int first = Math.max(0, Math.min(v.focus - visible + 1, v.rows.size() - visible));
@@ -855,7 +869,7 @@ public final class PhoneScreen implements Screen {
                     case AURORA -> ui.roundRect(x + 8 * s, yy - 2 * s, W - 16 * s, rowH - 4 * s, 22 * s, (d.accent & 0xFFFFFF) | 0x38000000);
                 }
             }
-            float size = (d.model == Phone.Model.PANE ? 19 : 16) * s;
+            float size = (d.model == Phone.Model.PANE ? 19 : 16) * s * (d.bigText ? 1.2f : 1);
             // a person's row carries their own head (the phone's contact pictures are the people themselves)
             float inset = 0;
             if (r.face() != 0 && g.actor(r.face()) != null) {
@@ -878,9 +892,9 @@ public final class PhoneScreen implements Screen {
             ui.text(d.model == Phone.Model.PANE ? ui.location : ui.body, label, x + pad + 4 * s + inset, yy + lift + (r.sub() == null ? 10 * s : 2 * s), size, r.action() == null && !on ? dim : fg);
             if (r.sub() != null) {
                 String sub = r.sub();
-                while (sub.length() > 4 && ui.width(ui.body, sub, 12 * s) > W - pad * 2 - 36 * s - inset) sub = sub.substring(0, sub.length() - 2);
+                while (sub.length() > 4 && ui.width(ui.body, sub, 12 * s * big) > W - pad * 2 - 36 * s - inset) sub = sub.substring(0, sub.length() - 2);
                 if (!sub.equals(r.sub())) sub = sub.trim() + "...";
-                ui.text(ui.body, sub, x + pad + 4 * s + inset, yy + lift + 24 * s, 12 * s, d.model == Phone.Model.PANE ? d.accent | 0xFF000000 : dim);
+                ui.text(ui.body, sub, x + pad + 4 * s + inset, yy + lift + 24 * s * (d.bigText ? 1.15f : 1), 12 * s * big, d.model == Phone.Model.PANE ? d.accent | 0xFF000000 : dim);
             }
             if (r.badge() > 0) { ui.disc(x + W - pad - 8 * s, yy + 20 * s, 10 * s, d.model == Phone.Model.KORE ? 0xFFFF3B30 : d.accent); ui.flatCentered(ui.body, String.valueOf(r.badge()), x + W - pad - 8 * s, yy + 12 * s, 12 * s, 0xFFFFFFFF); }
             else if (r.action() != null && d.model == Phone.Model.KORE) ui.text(ui.body, ">", x + W - pad - 8 * s, yy + 12 * s, 16 * s, dim);
@@ -982,7 +996,7 @@ public final class PhoneScreen implements Screen {
     void drawViewfinder(Ui2D ui, int w, int h) {
         Phone.Device d = dev();
         g.player.phoneUp = 1; g.player.phoneShell = d.model.shell & 0xFFFFFF;
-        hud.cameraZoom = zoom;
+        hud.cameraZoom = zoom; rpg.render.Atmosphere.lens = lens;
         if (brick()) { flip().viewfinder(ui, w, h, zoom, selfie); if (rpg.Main.capture != null) shotAt = g.time; return; }
         int c = 0xC0FFFFFF; float m = 60, L = 40;
         ui.line(m, m, m + L, m, 3, c); ui.line(m, m, m, m + L, 3, c);
@@ -998,8 +1012,8 @@ public final class PhoneScreen implements Screen {
         }
         ui.text(ui.body, String.format("%.1fx", zoom), cx + 70, by - 10, 18, 0xFFFFFFFF);
         ui.text(ui.body, d.photos.size() + "/10", cx - 120, by - 10, 18, d.photos.size() >= 10 ? 0xFFFF7A6A : 0xFFFFFFFF);
-        ui.text(ui.body, selfie ? "Selfie" : "Rear", cx - 120, by + 14, 15, 0xD0FFFFFF);
-        ui.centered(ui.body, "Enter  Capture     Up / Down  Zoom     Left / Right  Selfie     Backspace  Back", cx, h - 40, 15, 0xD0FFFFFF);
+        ui.text(ui.body, selfie ? "Selfie" : "Rear", cx - 120, by + 14, 15, 0xD0FFFFFF); ui.text(ui.body, LENS[lens], cx + 70, by + 14, 15, 0xD0FFFFFF);
+        ui.centered(ui.body, "Enter  Capture     Up / Down  Zoom     Left  Selfie     Right  Filter     Backspace  Back", cx, h - 40, 15, 0xD0FFFFFF);
         if (rpg.Main.capture == null && g.time - shotAt < 0.15) ui.rect(0, 0, w, h, 0x80FFFFFF);
         if (rpg.Main.capture != null) shotAt = g.time;
         hud.cameraZoom = zoom;

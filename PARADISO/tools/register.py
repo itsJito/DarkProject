@@ -1,4 +1,4 @@
-"""PARADISO Map 3.2. Resolve §8.2 against the project's unrounded metric records.
+"""PARADISO Map 3.3. Resolve §8.2 against the project's unrounded metric records.
 
 Run with --extract once to recover the inherited geometry from the ALPHA revision.
 Ordinary rebuilds work entirely from the reviewed Phase 1 sources on disk.
@@ -21,10 +21,11 @@ SOURCE = PD / "source"
 GAME = ROOT / "game/src/main/resources/maps/PARADISO"
 QA = PD / "QA/Phase_01"
 BASE = "7af3b9e1e5a1a9be3a89971a5987872ff8969600"
-BUILD = "0.0.2.4"
-VERSION = "3.2"
+BUILD = "0.0.2.5"
+VERSION = "3.3"
 sys.path.insert(0, str(ROOT / "game/build/paradiso-tools"))
 
+import shapely as sh
 import numpy as np
 from PIL import Image
 from shapely import Polygon, LineString, Point, get_coordinates, union_all
@@ -73,12 +74,15 @@ def pairs(s):
 def geometry():
     """Read the same unrounded rings as Island and convert positive north to -Z."""
     data = json.loads((GAME/"geography.geojson").read_text(encoding="utf8"))
-    require(data["version"] == VERSION, "Rebuild the Map 3.2 geography register first")
+    require(data["version"] == VERSION, "Rebuild the Map 3.3 geography register first")
     result = {}
     for f in data["features"]:
         g = f["geometry"]
         p = g["coordinates"] if g["type"] == "LineString" else g["coordinates"][0]
-        result[f["id"]] = dict(f["properties"], points=np.array(p)*[1, -1])
+        if g["type"] == "MultiPolygon":
+            p = p[0]
+        result[f["id"]] = dict(f["properties"], points=np.array(p)*[1, -1],
+                               shape=sh.transform(sh.geometry.shape(g), lambda xy: xy*[1,-1]))
     return result
 
 
@@ -149,8 +153,13 @@ def bends(line, profile, crossings):
             d = length*t
             fade = min([1.] + [np.clip((abs(distances[i]+d-x)-11)/65, 0, 1) for x in decks])
             phase = i*2.37 + line.length*.019
-            drift = min(14., length*.04, length**2*.00018)*np.sin(t*np.pi)**2 * (
-                np.sin(2*np.pi*t+phase) + .16*np.sin(5*np.pi*t-phase))
+            # Alternate long sweeps with shorter, asymmetric return bends.
+            # A flat-ended envelope preserves each station's shared tangent.
+            wave = 2*np.pi*t
+            sweep = np.sin(wave + phase + .45*np.sin(wave-phase))
+            ripple = np.sin((2.3+.32*np.cos(phase))*wave - phase)
+            drift = min(29., length*.083, length**2*.00034)*np.sin(np.pi*t)**2 * (
+                .94*sweep + .22*ripple + .38*np.cos(phase*1.7))
             turn = d*(1-t)**2*tangent(i) - (length-d)*t*t*tangent(i+1)
             offset = (drift + turn)*fade**2*(3-2*fade)
             out.append((a+t*(b-a)+normal*offset).tolist())
@@ -162,6 +171,29 @@ def bends(line, profile, crossings):
     require(curve.is_simple and np.array_equal(np.array(out)[controls],points), "river controls")
     require(all(abs(curve.distance(c)-line.distance(c))<1e-6 for c in crossings), f"crossing moved {[(line.distance(c),curve.distance(c)) for c in crossings]}")
     return curve, levels, controls
+
+
+def annex(row, core, county, taken):
+    # Planning vertices are printed to whole metres. Resolve a shared control
+    # first, then a point on an edge, within the half-metre rounding diagonal.
+    vertices = []
+    for a in pairs(row[3]):
+        pt = Point(a)
+        for bound in (core.exterior, county.exterior):
+            near = min(bound.coords, key=lambda b: pt.distance(Point(b)))
+            if pt.distance(Point(near)) <= .71:
+                a = near
+                break
+            if pt.distance(bound) <= .71:
+                a = bound.interpolate(bound.project(pt)).coords[0]
+                break
+        vertices.append(a)
+    require(vertices[0] == vertices[-1], row[0]+" closure")
+    # SU-D4 doubles back on the rounded county edge. Discard line remnants.
+    raw = sh.make_valid(Polygon(vertices)).intersection(county).difference(taken)
+    land = union_all([p for p in sh.get_parts(raw) if p.geom_type == "Polygon"])
+    require(abs(land.area-int(row[2])) < 200, row[0]+" exceeds planning tolerance")
+    return land
 
 
 def build():
@@ -202,6 +234,8 @@ def build():
     require(abs(island.area - 10_000_000) < .00001, "coast area")
     counties, places, cities, district_areas = [], {}, {}, {}
     city_rows = [r for r in rows if len(r) == 7 and r[2] in ("PC", "RS", "SU", "VT")]
+    annexes = {r[1]:r for r in rows if re.fullmatch(r"[A-Z]{2}-D[1-4]-A1",r[0])}
+    require(len(annexes)==14,"Map 3.3 annex count")
     for county, city, cid, area, population, city_area, bounds in city_rows:
         contour = next(l for l in lines if l.startswith(f"**{county} County boundary."))
         poly = record("county", "COUNTY-" + cid, county, pairs(contour), city=cid)
@@ -209,38 +243,51 @@ def build():
         counties.append(poly)
         places[cid] = city
         parts, residents = [], 0
-        district_rows = [r for r in rows if r[0].startswith(cid+"-D")]
+        district_rows = [r for r in rows if re.fullmatch(cid+r"-D[1-4]",r[0])]
         precision.update(districts(district_rows, poly, route))
+        core = taken = union_all([Polygon(precision[r[0]]) for r in district_rows])
         for did, label, people, meters, ring in district_rows:
             district = record("district", did, label, pairs(ring), city=cid, population=int(people))
-            # Areas are published in whole square metres, vertices in decimetres.
-            require(abs(district.area - float(meters)) < 1, f"{did} area {district.area} m² vs {meters}")
-            district_areas[did] = dict(measured_m2=district.area, gdd_m2=int(meters))
+            original = district.area
+            extra = annexes.get(did)
+            if extra:
+                land = annex(extra, core, poly, taken)
+                district = district.union(land)
+                taken = taken.union(land)
+                require(district.is_valid and district.geom_type in ("Polygon","MultiPolygon"), did)
+                features[-1]["geometry"] = district.__geo_interface__
+                features[-1]["properties"].update(annex=extra[0], core=precision[did])
+            require(abs(original + (int(extra[2]) if extra else 0) - int(meters)) < 1, did+" core area")
+            district_areas[did] = dict(measured_m2=district.area, gdd_m2=int(meters), core_m2=original,
+                                       delta_m2=district.area-int(meters))
             parts.append(district)
             residents += int(people)
         require(len(parts) == 4 and residents == int(population), city)
         urban = union_all(parts)
-        require(urban.geom_type == "Polygon" and not urban.interiors, f"{city} split or gap")
+        require(urban.geom_type == "Polygon" and urban.is_valid, f"{city} split or gap")
         require(abs(sum(p.area for p in parts)-urban.area) < .00001, city + " overlap")
-        require(np.allclose(urban.bounds, np.array(pairs(bounds)).ravel(), rtol=0, atol=.05000001),
+        require(np.allclose(urban.bounds, np.array(pairs(bounds)).ravel(), rtol=0, atol=.50000001),
                 city + " bounds")
         require(urban.difference(poly).area < .00001, f"{city} outside county")
         require(abs(urban.area - float(city_area)*1e6) < 500, f"{city} area")
         precision[cid] = list(urban.exterior.coords)
         record("city", cid, city, county="COUNTY-"+cid, population=residents)
+        features[-1]["geometry"] = urban.__geo_interface__
         cities[cid] = dict(area_m2=urban.area, bounds_EN=urban.bounds, population=residents)
     city_total = sum(place["area_m2"] for place in cities.values())
     require(len(district_areas) == 16 and sum(p["population"] for p in cities.values()) == 500,
             "district register")
-    require(abs(city_total-2_846_000) < 500, "combined city area")
+    planned = sum(a["gdd_m2"] for a in district_areas.values())
+    require(abs(planned-4_008_000)<500 and abs(city_total-planned)<500, "combined city area")
     union = union_all(counties)
     overlap = sum(c.area for c in counties) - union.area
     gap = island.symmetric_difference(union).area
     require(len(counties) == 4 and abs(overlap) < .00001 and gap < .00001, "county partition")
-    lake = record("lake", "Great Lake", "Great Lake", surface=65)
+    lake = record("lake", "Great Lake", "Lake Eden", surface=65)
     require(abs(lake.area - 600_000) < .00001 and island.contains(lake), "Great Lake")
     waterways = {}
     for name, width, direction, verts in (r for r in rows if len(r) == 4 and r[1].isdigit()):
+        key = {"Esmerelda River":"Emerald River", "Delgado River":"Lutetia River"}.get(name,name)
         canal = name == "Palm Canal"
         coords = pairs(verts)
         if canal:
@@ -252,10 +299,10 @@ def build():
                       for p in coords]
             profile = [[h, h-policy["depth_m"]] for h in levels]
         else:
-            profile = source["water_and_bed_m"][name]
+            profile = source["water_and_bed_m"][key]
         require(len(profile) == len(coords) and all(w > b for w, b in profile), name)
         require(all(b[0] < a[0] for a, b in zip(profile, profile[1:])), f"{name} grade")
-        curve = record("canal" if canal else "river", name, name, coords, width=float(width),
+        curve = record("canal" if canal else "river", key, name, coords, width=float(width),
                        profile=profile, provisional=canal)
         if not canal:
             decks = [Point(float(row[3]),float(row[4])) for row in

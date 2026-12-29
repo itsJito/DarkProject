@@ -39,7 +39,7 @@ final class LockpickWindow {
         hud.pickPulse = Math.max(0, hud.pickPulse - dt * 1.6f);
         hud.pickMsgT += dt;
         if (t.over && hud.pickMsgT > 1.3f) {
-            if (t.open && t.lock instanceof rpg.objects.Container box && g.ui != null) { hud.picking = null; g.ui.openContainer(box); return; }
+            if (t.open && t.lock instanceof rpg.objects.Container box && g.ui != null) { hud.picking = null; if (box instanceof rpg.objects.StorageBox b) g.interact.request(g.player, b.body, "box_open"); else g.ui.openContainer(box); return; }
             hud.picking = null; return;
         }
         ui.consumed = true;

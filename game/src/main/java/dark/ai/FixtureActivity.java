@@ -71,7 +71,7 @@ public enum FixtureActivity {
                     default -> null;
                 };
             }
-            default -> "ATM".equals(f.name) && g.city.money.pocketOf(n.id)<40 && g.city.money.checkingOpen(n.id) && g.city.money.checkingOf(n.id)>=60 ? CASH : null;
+            default -> "ATM".equals(f.name) && dark.smart.SmartObjects.banking(g.city,n)!=0 ? CASH : null;
         };
     }
     /** Mid-use the reason for it goes away (the song's on, the pocket's full). Don't drop it halfway because of that. */
@@ -112,11 +112,7 @@ public enum FixtureActivity {
                 }
             });
             case LIFT -> { n.wantYaw=n.yaw; g.city.smart.pump(n,f); g.city.life.drives.enjoyed(n); }
-            case CASH -> {
-                long want=Math.min(100,g.city.money.checkingOf(n.id)/20*20);
-                if(want<20) { g.ai.say(n,"Declined? Come on."); return Result.no("declined"); }
-                g.city.smart.press(n,f,()->{ if(!g.city.money.withdraw(n.id,want).ok()) g.ai.say(n,"Declined? Come on."); });
-            }
+            case CASH -> g.city.smart.bank(n,f);
             case WATCH -> g.city.smart.press(n,f,()->g.city.smart.telly(f,true));
             case WASH -> {
                 boolean out=f.state==2;
@@ -133,7 +129,7 @@ public enum FixtureActivity {
 
     public Result use(Rpg g,Actor a,Furniture f,long request) {
         if(ordinal()>=SNACK.ordinal()) return a instanceof Npc n && !n.cs.busy() && n.restraint==0 && n.ragdoll==0 && g.city.life.scenarios.available(f,n) ? working(g,n,f) : Result.no("Unavailable");
-        if(of(f)!=this || !g.city.life.scenarios.available(f,a)) return Result.no("In use");
+        if(of(f)!=this || !g.city.life.scenarios.available(f,a)) return Result.no(null);
         if(a.cs.busy() || a.restraint!=0 || a.ragdoll!=0) return Result.no("Busy");
         var scenarios=g.city.life.scenarios;
         if(a==g.player) scenarios.beginBreak(f);

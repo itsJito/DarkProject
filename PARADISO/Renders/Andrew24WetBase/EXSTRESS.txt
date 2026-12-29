@@ -1,0 +1,11 @@
+0 great-lake: 0.1 s, 3 pictures, filmed at 20 a second
+   mark    0.0  Heavy Rain  day 0  9.1000004 h  E 60.0  N -804.0  H 67.5
+   pictures 7.0/10 over 3 | best 7.0 at 0.0 s | worst 7.0 at 0.0 s | worst tenth 7.0
+   GRADE 7.0/10 (pictures 7.0) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+1 strand: 0.1 s, 3 pictures, filmed at 20 a second
+   mark    0.0  Heavy Rain  day 0  9.6999998 h  E -128.0  N -1656.0  H 2.6
+   pictures 7.0/10 over 3 | best 7.0 at 0.0 s | worst 7.0 at 0.0 s | worst tenth 7.0 | contrast
+   GRADE 7.0/10 (pictures 7.0) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+no ugly moments to lay out

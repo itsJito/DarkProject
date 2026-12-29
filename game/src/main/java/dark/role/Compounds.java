@@ -154,10 +154,10 @@ public final class Compounds {
     static final double SETTLE = 25;
 
     /** A lot somebody's already got: which block, what's built on it, who runs it and what's in the crates on day one. */
-    public record Placement(String site, String place, int bx, int bz, String plan, String title, String[] rows, Role who, String primary, List<String> secondary, String seller, Map<String, Object> stock) {
-        /** Middle of the block. */
-        public int x0() { return DevCity.block0(bx) + (DevCity.BLOCK - rows[0].length()) / 2; }
-        public int z0() { return DevCity.block0(bz) + (DevCity.BLOCK - rows.length) / 2; }
+    public record Placement(String site, String place, int bx, int bz, String plan, String title, String[] rows, Role who, String primary, List<String> secondary, String seller, Map<String, Object> stock, List<?> at) {
+        /** Middle of the block, or exactly where "at" says: a real map hasn't got blocks. No "who": it's empty, and anybody's. */
+        public int x0() { return !at.isEmpty() ? ((Number) at.get(0)).intValue() : DevCity.block0(bx) + (DevCity.BLOCK - rows[0].length()) / 2; }
+        public int z0() { return !at.isEmpty() ? ((Number) at.get(1)).intValue() : DevCity.block0(bz) + (DevCity.BLOCK - rows.length) / 2; }
     }
     private static Map<String, Object> book() {
         try (InputStream in = Compounds.class.getResourceAsStream("/data/compounds.json")) {
@@ -169,8 +169,8 @@ public final class Compounds {
         var m = book(); List<Placement> l = new ArrayList<>();
         for (var o : Data.list(Data.obj(m, "placements"), map)) {
             var p = Data.obj(Data.obj(m, "plans"), Data.str(o, "plan", "")); var b = Data.raw(o, "block");
-            l.add(new Placement(Data.str(o, "site", ""), Data.str(o, "place", ""), ((Number) b.get(0)).intValue(), ((Number) b.get(1)).intValue(), Data.str(o, "plan", ""), Data.str(p, "name", "Compound"),
-                    words(p, "rows").toArray(String[]::new), Role.parse(Data.str(o, "who", "")), Data.str(o, "primary", ""), words(o, "secondary"), Data.str(o, "seller", ""), Data.obj(o, "stock")));
+            l.add(new Placement(Data.str(o, "site", ""), Data.str(o, "place", ""), b.isEmpty() ? 0 : ((Number) b.get(0)).intValue(), b.isEmpty() ? 0 : ((Number) b.get(1)).intValue(), Data.str(o, "plan", ""), Data.str(p, "name", "Compound"),
+                    words(p, "rows").toArray(String[]::new), Role.parse(Data.str(o, "who", "")), Data.str(o, "primary", ""), words(o, "secondary"), Data.str(o, "seller", ""), Data.obj(o, "stock"), Data.raw(o, "at")));
         }
         return l;
     }
@@ -191,15 +191,57 @@ public final class Compounds {
     private void settleIn() {
         for (Placement p : placements(rpg.world.WorldMap.active().id)) {
             if (sites.stream().anyMatch(s -> s.id.equals(p.site))) continue;
-            placed.put(p.site, p); raise(p.site, p.plan, p.x0(), p.z0(), DevCity.FLOOR).fitAt = g.time + .4;
+            if (p.who != null) placed.put(p.site, p); raise(p.site, p.plan, p.x0(), p.z0(), DevCity.FLOOR).fitAt = g.time + .4;
         }
     }
     private void open(Site s, Placement p) {
-        List<ItemStack> stock = new ArrayList<>();
-        for (var e : p.stock.entrySet()) { var d = rpg.item.Items.find(e.getKey()); int n = ((Number) e.getValue()).intValue(); if (d == null) continue; if (dark.econ.Drug.of(d) != null) stock.add(dark.econ.Drug.lot(d, n, p.who.name().toLowerCase(java.util.Locale.ROOT))); else for (int i = 0; i < n; i += Math.max(1, d.stackable ? n : 1)) stock.add(new ItemStack(d, d.stackable ? n : 1)); }
+        List<ItemStack> stock = goods(p.stock, p.who);
         String no = commission(s, p.who, p.primary, p.secondary, posted(p), stock);
         if (no == null) { for (ItemStack i : stock) g.state.mint(i.def, i.amount); placed.remove(s.id); } else System.out.println("[Compound] " + s.id + " stays shut: " + no);
         if (no != null) placed.remove(s.id);
+    }
+
+    // ------------------------------------------------------------------ for whoever takes one over (Turf)
+    private final Map<String, Map<String, Object>> opening = new HashMap<>(); private final Map<Role, Integer> cues = new HashMap<>(); private final Map<Role, String[]> hangouts = new HashMap<>(); private Map<String, Placement> lots;
+    private Map<String, Placement> lots() { if (lots == null) { lots = new LinkedHashMap<>(); for (Placement p : placements(rpg.world.WorldMap.active().id)) lots.put(p.site, p); } return lots; }
+    /** The address people get sent to work at, or null for one that isn't on the map (the demo, the checks). */
+    public String placeOf(String site) { Placement p = lots().get(site); return p == null ? null : p.place; }
+    /** What goes in the crates when somebody opens up, and what it costs them. */
+    public Map<String, Object> opening(String activity) { return opening.getOrDefault(activity, Map.of()); }
+    public String[] hangout(Role r) { return hangouts.get(r); }
+    public List<ItemStack> goods(Map<String, Object> what, Role who) {
+        List<ItemStack> stock = new ArrayList<>();
+        for (var e : what.entrySet()) { var d = rpg.item.Items.find(e.getKey()); int n = ((Number) e.getValue()).intValue(); if (d == null) continue; if (dark.econ.Drug.of(d) != null) stock.add(dark.econ.Drug.lot(d, n, who.name().toLowerCase(java.util.Locale.ROOT))); else for (int i = 0; i < n; i += Math.max(1, d.stackable ? n : 1)) stock.add(new ItemStack(d, d.stackable ? n : 1)); }
+        return stock;
+    }
+    private long each(rpg.item.ItemDef d) { var c = city.market.commodities.get(d.id); return Math.max(1, Math.round((c == null ? d.value : c.reference()) * WHOLESALE)); }
+    public long price(Map<String, Object> what) { long sum = 0; for (var e : what.entrySet()) { var d = rpg.item.Items.find(e.getKey()); if (d != null) sum += each(d) * ((Number) e.getValue()).longValue(); } return sum; }
+    public boolean fits(Site s, Activity a) {
+        if (!a.subtypes.contains(s.plan.subtype)) return false; var has = s.has();
+        for (String so : a.fixtures) if (java.util.Arrays.stream(so.split("\\|")).noneMatch(has::contains)) return false; return true;
+    }
+    /** What they keep in there: the day one list while it's still that lot, their own once somebody else has it. */
+    private Map<String, Object> keeps(Site s) { Placement p = lots().get(s.id); return p != null && p.who == s.op.operator && p.primary.equals(s.op.primary.id) ? p.stock : opening(s.op.primary.id); }
+    /** Sorted out with nobody watching. Lost: whoever ran it is gone, what's in the crates stays in the crates. */
+    void settled(Operation op, boolean lost) {
+        op.hit = new Hit(g.time); op.hit.taken = lost ? 1 : 0; over(op, lost ? "run out of the place" : "beaten off"); if (lost) quit(op, "taken off them");
+    }
+    private void quit(Operation op, String why) { life(op, Life.WITHDRAWN, why); city.turf.out(op); op.staff.clear(); dress(op.site); }
+    /**
+     * Who's in, from across the street: their color over the front door. Nobody in: boards up at the windows. Chris, if you
+     * can hang a proper sign off this instead, be my guest. The rest of the building stays nobody's.
+     */
+    void dress(Site s) {
+        boolean in = s.op != null && s.op.life != Life.WITHDRAWN, was = g.plannedEdits; int cue = in ? cues.getOrDefault(s.op.operator, 0) : 0, wall = s.plan.of("wall", Blocks.BRICK), w = s.plan.w(), d = s.plan.d(); g.plannedEdits = true;
+        int[][] front = openings(s.plan).getFirst();
+        for (int z = 0; z < d; z++) for (int x = 0; x < w; x++) {
+            boolean edge = x == 0 || z == 0 || x == w - 1 || z == d - 1; if (!edge) continue; int X = s.x0 + x, Z = s.z0 + z;
+            if (s.plan.at(x, z) == 'g') for (int y = 1; y < 3; y++) { int b = due(X, s.floor + y, Z); if (in ? b == Blocks.PLANKS : b != Blocks.PLANKS && (x + z + y) % 5 != 0) set(X, s.floor + y, Z, in ? Blocks.GLASS : Blocks.PLANKS); }
+            int near = 99; for (int[] c : front) if (front[0][0] == 0 || front[0][0] == w - 1 ? x == c[0] : z == c[1]) near = Math.min(near, Math.abs(x - c[0]) + Math.abs(z - c[1]));
+            boolean corner = (x == 0 || x == w - 1) && (z == 0 || z == d - 1);
+            if (near <= 3 && !corner) for (int y : near == 0 ? new int[]{2, 3, 5} : new int[]{5}) { int b = cue == 0 ? wall : cue; if (due(X, s.floor + y, Z) != b) set(X, s.floor + y, Z, b); }
+        }
+        g.plannedEdits = was;
     }
 
     public Compounds(Rpg g, City city) {
@@ -207,6 +249,9 @@ public final class Compounds {
         Map<String, Object> m = book();
         Data.obj(m, "orgs").forEach((k, v) -> owners.put(k, v.toString()));
         for (var e : Data.obj(m, "staff").entrySet()) { List<?> l = (List<?>) e.getValue(); bands.put(e.getKey(), new int[]{((Number) l.get(0)).intValue(), ((Number) l.get(1)).intValue()}); }
+        var turf = Data.obj(m, "turf"); for (var e : Data.obj(turf, "opening").keySet()) opening.put(e, Data.obj(Data.obj(turf, "opening"), e));
+        Data.obj(turf, "cue").forEach((k, v) -> cues.put(Role.parse(k), ((Number) v).intValue()));
+        Data.obj(Data.obj(turf, "hangouts"), rpg.world.WorldMap.active().id).forEach((k, v) -> hangouts.put(Role.parse(k), v.toString().split(":")));
         var subs = Data.obj(m, "subtypes");
         for (String k : subs.keySet()) { var o = Data.obj(subs, k); subtypes.put(k, new Subtype(k, Data.str(o, "name", k), words(o, "base"))); }
         for (var o : Data.list(m, "activities")) { var a = new Activity(Data.str(o, "id", ""), Data.str(o, "name", ""), words(o, "subtypes"), words(o, "fixtures"), Data.str(o, "work", "")); if (activities.put(a.id, a) != null) throw new IllegalStateException("two of " + a.id); }
@@ -295,7 +340,9 @@ public final class Compounds {
     private final Map<Long, Integer> coming = new HashMap<>(); private double comingAt;
     private static long cell(int x, int y, int z) { return (long) x << 32 ^ (z & 0xFFFFFL) << 10 ^ y; }
     private void set(int x, int y, int z, int b) { coming.put(cell(x, y, z), b); comingAt = g.time; g.setBlock(x, y, z, b); }
-    private void put(Site s, int x, int y, int z, int b) { Integer due = coming.get(cell(x, y, z)); int was = due != null ? due : g.vox.block(x, y, z); if (was != b) { s.was.add(new int[]{x, y, z, Blocks.objectCell(was) ? Blocks.AIR : was}); set(x, y, z, b); } }
+    /** What's there once everything on its way has landed. Move in the same minute the boards go up and you'd be livin' behind 'em. */
+    private int due(int x, int y, int z) { Integer b = coming.get(cell(x, y, z)); return b != null ? b : g.vox.block(x, y, z); }
+    private void put(Site s, int x, int y, int z, int b) { int was = due(x, y, z); if (was != b) { s.was.add(new int[]{x, y, z, Blocks.objectCell(was) ? Blocks.AIR : was}); set(x, y, z, b); } }
 
     /** Doors, crates, desks and somewhere to put the goods. */
     public void fit(Site s) {
@@ -327,7 +374,7 @@ public final class Compounds {
         for (long id : s.crates) if (g.objects.get(id) instanceof Container c) { s.stores.add(c); c.solid(g); }   // the walls went up after it did
         List<Door> all = new ArrayList<>(s.ways); all.addAll(s.inner);
         for (int i = 0; i < all.size() && i < s.doorsWere.size(); i++) { int d = ((Number) s.doorsWere.get(i)).intValue(); all.get(i).setLocked(g, (d & 1) != 0); if ((d & 2) != 0) all.get(i).setOpen(g, true, null, g.state.newRequestId()); }
-        g.plannedEdits = was;
+        g.plannedEdits = was; if (lots().containsKey(s.id)) dress(s);
     }
     private Door door(Site s, int[][] run, String name, boolean locked) {
         int[][] cells = new int[run.length][];
@@ -427,7 +474,7 @@ public final class Compounds {
         }
         Operation op = new Operation(g.state.newEntityId(), s, who, activities.get(primary), secondary.stream().map(activities::get).toList(), g.state.minutes);
         for (Npc n : staff) op.staff.add(n.id);
-        op.stocked = stock.size(); s.op = op;
+        op.stocked = stock.size(); s.op = op; if (lots().containsKey(s.id)) dress(s);
         life(op, Life.OPERATING, op.primary.name + ", " + staff.size() + " on");
         work(op);
         return null;
@@ -648,7 +695,8 @@ public final class Compounds {
             boolean go = here.size() < 2 || op.site.stock() == 0 || op.raid != null;
             if (!here.isEmpty()) { Npc n = here.getFirst(); if (n.speech == null) g.ai.say(n, line(op, go ? 4 : 3)); }
             for (Npc n : here) if (n.duty != null && mine(n)) n.duty = null;
-            if (go) { life(op, Life.WITHDRAWN, here.isEmpty() ? "nobody left to run it" : op.site.stock() == 0 ? "cleaned out" : "too hot, or too few of them"); op.staff.clear(); }
+            if (go && op.raid != null) city.factionOps.shut(op.operator, op.site.cx(), op.site.cz());
+            if (go) quit(op, here.isEmpty() ? "nobody left to run it" : op.site.stock() == 0 ? "cleaned out" : "too hot, or too few of them");
             else life(op, Life.RECOVERING, here.size() + " of " + op.staff.size() + " still on their feet");
             return;
         }
@@ -783,17 +831,16 @@ public final class Compounds {
     public void resupply() {
         for (Site s : sites) {
             if (s.op == null || s.op.life != Life.OPERATING || s.op.operator == null) continue;
-            Placement p = null; for (Placement q : placements(rpg.world.WorldMap.active().id)) if (q.site.equals(s.id)) p = q;
+            var keeps = keeps(s);
             String pot = "org:" + s.op.operator.name().toLowerCase(java.util.Locale.ROOT);
-            if (p == null || !city.ledger.has(pot)) continue;
-            for (var e : p.stock.entrySet()) {
-                var d = rpg.item.Items.find(e.getKey()); var c = d == null ? null : city.market.commodities.get(d.id);
-                if (c == null) continue;
-                int want = ((Number) e.getValue()).intValue() - count(s, d.id); long each = Math.max(1, Math.round(c.reference() * WHOLESALE));
+            if (keeps.isEmpty() || !city.ledger.has(pot)) continue;
+            for (var e : keeps.entrySet()) {
+                var d = rpg.item.Items.find(e.getKey()); if (d == null) continue;
+                int want = ((Number) e.getValue()).intValue() - count(s, d.id); long each = each(d);
                 // half the pot stays in the pot
                 int buy = (int) Math.min(want, city.ledger.balance(pot) / 2 / each);
                 if (buy <= 0) continue;
-                ItemStack in = dark.econ.Drug.lot(d, buy, s.op.operator.name().toLowerCase(java.util.Locale.ROOT)); boolean put = false;
+                ItemStack in = dark.econ.Drug.of(d) == null ? new ItemStack(d, buy) : dark.econ.Drug.lot(d, buy, s.op.operator.name().toLowerCase(java.util.Locale.ROOT)); boolean put = false;
                 for (Container q : s.stores) if (!q.removed && q.contents.add(in)) { put = true; break; }
                 if (!put) continue;
                 if (!city.ledger.transfer(pot, "ext:market", buy * each, "wholesale: " + buy + " " + d.name, city.ledger.newEvent())) { for (Container q : s.stores) for (int i = 0; i < q.contents.size(); i++) if (q.contents.get(i) == in) q.contents.set(i, null); continue; }

@@ -6,7 +6,7 @@ import astratto.render.Vector2D;
 /**
  * The Astratto Engine: a voxel game engine with a native core (C++17, {@code native/}) that owns the world, rendering,
  * physics (Sydney's ragdolls, characters and cars), AI (NeuralAI's perception, routes and decisions) and audio
- * (UltraEngine's mixer), and a Java library ({@code astratto.*}) that binds it ({@code astratto.bridge}), runs a game's
+ * (UltraAudio's mixer), and a Java library ({@code astratto.*}) that binds it ({@code astratto.bridge}), runs a game's
  * modules round its tick ({@code astratto.game}) and carries the reusable Java systems (window and input, 2D, models,
  * events). Nothing in it names a game. How it is divided, and why, is in {@code docs/ARCHITECTURE.md}.
  *
@@ -40,7 +40,7 @@ public final class Astratto {
     public static final String COPYRIGHT = "Astratto North of LudusValley Recreations, under VEIN Enterprises";
     public static final String NOTICE = "Copyright (c) " + COPYRIGHT;
     /** The systems that make it up, as they are credited. */
-    public static final String[] SYSTEMS = {"Hybrid GI renderer", "NeuralAI", "Sydney Engine", "UltraEngine audio", "Native core (C++)"};
+    public static final String[] SYSTEMS = {"Hybrid GI renderer", "NeuralAI", "Sydney Engine", "UltraAudio", "Native core (C++)"};
 
     /**
      * The mark (1.2): a capital A, cut. Two heavy strokes that meet in a flat-topped apex and stand on two feet; the

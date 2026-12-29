@@ -97,7 +97,7 @@ public final class Gunsmith {
         StringBuilder note = new StringBuilder();
         for (Guns.Part q : set) {
             ItemDef item = Guns.partItem(q.id());
-            if (g.player.has(item, 1)) g.player.takeItems(item, 1); else city.stores.take(store, item.id, 1);
+            if (g.player.has(item, 1)) { g.player.takeItems(item, 1); g.state.burn(item, 1); } else city.stores.take(store, item.id, 1);
             String there = Guns.mod(gun, q.slot());
             if (there != null) g.give(g.player, Guns.partItem(there), 1);
             Guns.setMod(gun, q.slot(), q.id());

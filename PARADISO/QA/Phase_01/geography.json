@@ -1,8 +1,8 @@
 {
-  "build": "0.0.2.4",
+  "build": "0.0.2.5",
   "author": "Shadow",
   "map": "PARADISO",
-  "version": "3.2",
+  "version": "3.3",
   "revision": "7af3b9e1e5a1a9be3a89971a5987872ff8969600",
   "vector_m2": 10000000.000000002,
   "inherited_1m_mask_m2": 10000042,
@@ -21,113 +21,145 @@
   },
   "city_polygons": {
     "PC": {
-      "area_m2": 1097233.957800536,
+      "area_m2": 1544192.6427568747,
       "bounds_EN": [
         -877.5251679313133,
         -1674.5358976101104,
-        900.0,
-        -970.0
+        1097.144,
+        -762.1559999999997
       ],
       "population": 170
     },
     "VT": {
-      "area_m2": 806120.0,
+      "area_m2": 1141986.6226634535,
       "bounds_EN": [
-        1030.0,
-        -560.0,
-        1780.0,
-        700.0
+        927.0,
+        -663.0,
+        1883.0,
+        803.1141139715907
       ],
       "population": 140
     },
     "RS": {
-      "area_m2": 569178.75,
+      "area_m2": 794142.7053394394,
       "bounds_EN": [
-        -1000.0,
-        930.0,
-        100.0,
-        1655.0
+        -1083.2317596566525,
+        873.9635613612926,
+        183.0,
+        1694.352890481236
       ],
       "population": 105
     },
     "SU": {
-      "area_m2": 373400.0,
+      "area_m2": 528313.5803734544,
       "bounds_EN": [
-        -1770.0,
-        -660.0,
-        -1200.0,
-        0.0
+        -1862.7973298858033,
+        -767.0224720102889,
+        -1093.0,
+        83.0
       ],
       "population": 85
     }
   },
-  "total_city_m2": 2845932.707800536,
-  "city_coverage_pct": 28.459327078005355,
+  "total_city_m2": 4008635.5511332215,
+  "city_coverage_pct": 40.08635551133221,
   "district_count": 16,
   "districts": {
     "PC-D1": {
-      "measured_m2": 286469.49280487804,
-      "gdd_m2": 286469
+      "measured_m2": 472365.428076923,
+      "gdd_m2": 472359,
+      "core_m2": 286469.49280487804,
+      "delta_m2": 6.4280769230099395
     },
     "PC-D2": {
-      "measured_m2": 278704.05172413785,
-      "gdd_m2": 278704
+      "measured_m2": 539766.8014084316,
+      "gdd_m2": 539680,
+      "core_m2": 278704.05172413785,
+      "delta_m2": 86.80140843160916
     },
     "PC-D3": {
       "measured_m2": 377237.87464046024,
-      "gdd_m2": 377238
+      "gdd_m2": 377238,
+      "core_m2": 377237.87464046024,
+      "delta_m2": -0.1253595397574827
     },
     "PC-D4": {
       "measured_m2": 154822.5386310597,
-      "gdd_m2": 154822
+      "gdd_m2": 154822,
+      "core_m2": 154822.5386310597,
+      "delta_m2": 0.5386310596950352
     },
     "VT-D1": {
-      "measured_m2": 375000.0,
-      "gdd_m2": 375000
+      "measured_m2": 552018.9289756744,
+      "gdd_m2": 551860,
+      "core_m2": 375000.0,
+      "delta_m2": 158.92897567444015
     },
     "VT-D2": {
-      "measured_m2": 68020.0,
-      "gdd_m2": 68020
+      "measured_m2": 76130.32119995813,
+      "gdd_m2": 76083,
+      "core_m2": 68020.0,
+      "delta_m2": 47.32119995812536
     },
     "VT-D3": {
-      "measured_m2": 74480.0,
-      "gdd_m2": 74480
+      "measured_m2": 94050.0,
+      "gdd_m2": 94050,
+      "core_m2": 74480.0,
+      "delta_m2": 0.0
     },
     "VT-D4": {
-      "measured_m2": 288620.0,
-      "gdd_m2": 288620
+      "measured_m2": 419787.37248782086,
+      "gdd_m2": 419879,
+      "core_m2": 288620.0,
+      "delta_m2": -91.62751217914047
     },
     "RS-D1": {
-      "measured_m2": 111043.26462987855,
-      "gdd_m2": 111043
+      "measured_m2": 149753.03551644788,
+      "gdd_m2": 149658,
+      "core_m2": 111043.26462987855,
+      "delta_m2": 95.0355164478824
     },
     "RS-D2": {
-      "measured_m2": 289645.82492236025,
-      "gdd_m2": 289646
+      "measured_m2": 371199.24515600037,
+      "gdd_m2": 371027,
+      "core_m2": 289645.82492236025,
+      "delta_m2": 172.2451560003683
     },
     "RS-D3": {
-      "measured_m2": 82905.9104477612,
-      "gdd_m2": 82906
+      "measured_m2": 141198.33308252261,
+      "gdd_m2": 141190,
+      "core_m2": 82905.9104477612,
+      "delta_m2": 8.333082522614859
     },
     "RS-D4": {
-      "measured_m2": 85583.75000000001,
-      "gdd_m2": 85584
+      "measured_m2": 131992.0915844685,
+      "gdd_m2": 132018,
+      "core_m2": 85583.75000000001,
+      "delta_m2": -25.908415531506762
     },
     "SU-D1": {
-      "measured_m2": 145140.0,
-      "gdd_m2": 145140
+      "measured_m2": 198485.76856150196,
+      "gdd_m2": 198586,
+      "core_m2": 145140.0,
+      "delta_m2": -100.23143849804183
     },
     "SU-D2": {
-      "measured_m2": 62000.0,
-      "gdd_m2": 62000
+      "measured_m2": 115708.5,
+      "gdd_m2": 115708,
+      "core_m2": 62000.0,
+      "delta_m2": 0.5
     },
     "SU-D3": {
-      "measured_m2": 23760.0,
-      "gdd_m2": 23760
+      "measured_m2": 35369.5,
+      "gdd_m2": 35370,
+      "core_m2": 23760.0,
+      "delta_m2": -0.5
     },
     "SU-D4": {
-      "measured_m2": 142500.0,
-      "gdd_m2": 142500
+      "measured_m2": 178749.81181195242,
+      "gdd_m2": 178804,
+      "core_m2": 142500.0,
+      "delta_m2": -54.188188047584845
     }
   },
   "county_overlap_m2": 0.0,
@@ -154,7 +186,7 @@
         65.0
       ],
       "provisional": false,
-      "interpolated_length_m": 786.2435,
+      "interpolated_length_m": 801.0931,
       "interpolated_stations": 112,
       "crossing_offsets_m": [
         9.4e-05
@@ -171,14 +203,14 @@
         65.0
       ],
       "provisional": false,
-      "interpolated_length_m": 858.8091,
+      "interpolated_length_m": 891.158,
       "interpolated_stations": 121,
       "crossing_offsets_m": [
         0.0,
         0.000246
       ]
     },
-    "Emerald River": {
+    "Esmerelda River": {
       "stations": 7,
       "length_m": 1412.3191,
       "width_m": 8,
@@ -192,14 +224,15 @@
         0.0
       ],
       "provisional": false,
-      "interpolated_length_m": 1431.5419,
+      "interpolated_length_m": 1459.5266,
       "interpolated_stations": 202,
       "crossing_offsets_m": [
         0.0,
-        9.1e-05
+        9.1e-05,
+        0.0
       ]
     },
-    "Lutetia River": {
+    "Delgado River": {
       "stations": 4,
       "length_m": 846.33,
       "width_m": 5,
@@ -210,7 +243,7 @@
         0.0
       ],
       "provisional": false,
-      "interpolated_length_m": 854.31,
+      "interpolated_length_m": 870.6902,
       "interpolated_stations": 122,
       "crossing_offsets_m": [
         0.000104
@@ -228,7 +261,7 @@
         0.0
       ],
       "provisional": false,
-      "interpolated_length_m": 1306.5352,
+      "interpolated_length_m": 1338.0812,
       "interpolated_stations": 186,
       "crossing_offsets_m": [
         0.000381,

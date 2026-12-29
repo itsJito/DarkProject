@@ -35,6 +35,8 @@ public final class Pawn {
     public record Quote(ItemStack stack, int amount, int condition, long offer, long resale, double expires) {}
     /** A used item on the shelf: what it is, how many, its condition and its resale price. */
     public static final class Used { public final String item; public int amount; public final int condition; public final long price;
+        /** Simon: whose it was and who brought it, 0 when it's legit. The shop doesn't say. Neither should you. */
+        public long from, by;
         Used(String item, int amount, int condition, long price) { this.item = item; this.amount = amount; this.condition = condition; this.price = price; } }
 
     private final Rpg g;
@@ -112,6 +114,19 @@ public final class Pawn {
         g.state.commit("PawnAcquired", city.me, 0, DevCity.CITY, 0, what + " (condition " + q.condition + ") for $" + q.offer);
         return null;
     }
+    /**
+     * Simon: a resident with something to sell. Hoodie, this is the hole you asked for. Straight clerks send the hot stuff packing
+     * four times in five, bent ones once in five. Paid from the till into whoever's account, null when it's done; he takes it out of his own coat.
+     */
+    public String consign(rpg.ai.Npc who, ItemStack s, String payTo) {
+        var shop = city.stores.get(store); if (shop == null) return "No shop."; ItemDef d = s.def;
+        if (CityItems.firearm(d) || d == CityItems.GRENADE || d == CityItems.STICKY_BOMB || CityItems.AMMO.contains(d.id) || city.market.commodities.containsKey(d.id) || d.questItem || d.natural || d.value <= 0 || s.inner != null && !s.inner.isEmpty() || condition(s) <= 0) return "Not something the store buys.";
+        if (s.stolen) { var t = dark.social.Temperament.of(g.actor(shop.clerk) instanceof rpg.ai.Npc c ? c : null); boolean straight = t == dark.social.Temperament.DUTIFUL || t.objective == dark.social.Temperament.Objective.REPORT || t.objective == dark.social.Temperament.Objective.DEFEND; if (g.roll(who.id * 113 + d.id.hashCode(), g.state.day()) < (straight ? dark.events.Housebreak.STRAIGHT : dark.events.Housebreak.BENT)) return "Not without a receipt."; }
+        if (shelf.size() >= SHELF) return "The store has no room for more used stock.";
+        int c = condition(s); long pay = offerFor(d.value, c) * s.amount; if (city.ledger.balance(account()) < pay || !city.ledger.transfer(account(), payTo, pay, "used " + d.name + " over the counter", city.ledger.newEvent())) return "The store can't afford it right now.";
+        g.state.burn(d, s.amount); Used u = new Used(d.id, s.amount, c, resaleFor(d.value, c)); if (s.stolen) { u.from = s.owner; u.by = who.id; } shelf.add(u); bought++; paidOut += pay;
+        g.state.commit("PawnAcquired", who.id, 0, DevCity.CITY, 0, d.name + " (condition " + c + ") for $" + pay); return null;
+    }
     /** Buys one used item off the shelf: the resale price plus 3% sales tax, the usual way to pay. */
     public String buy(Used u) {
         if (!city.staffed(city.stores.get(store))) return "Nobody is serving.";
@@ -131,13 +146,13 @@ public final class Pawn {
         return null;
     }
     int shelfCount() { int n = 0; for (Used u : shelf) n += 1; return n; }
-    Used find(String item, int condition) { for (Used u : shelf) if (u.item.equals(item) && u.condition == condition) return u; return null; }
+    Used find(String item, int condition) { for (Used u : shelf) if (u.from == 0 && u.item.equals(item) && u.condition == condition) return u; return null; }
     public static String name(Used u) { ItemDef d = Items.find(u.item); return d == null ? u.item : d.name; }
 
     // ------------------------------------------------------------------ persistence
     public Map<String, Object> save() {
         Map<String, Object> m = new LinkedHashMap<>();
-        List<Object> l = new ArrayList<>(); for (Used u : shelf) l.add(List.of(u.item, u.amount, u.condition, u.price));
+        List<Object> l = new ArrayList<>(); for (Used u : shelf) l.add(List.of(u.item, u.amount, u.condition, u.price, u.from, u.by));
         m.put("shelf", l);
         m.put("counts", List.of(bought, sold, paidOut, takenIn));
         return m;
@@ -145,7 +160,7 @@ public final class Pawn {
     @SuppressWarnings("unchecked")
     public void load(Map<String, Object> m) {
         shelf.clear(); quotes.clear();
-        for (Object o : (List<Object>) m.getOrDefault("shelf", List.of())) { List<Object> l = (List<Object>) o; shelf.add(new Used(String.valueOf(l.get(0)), ((Number) l.get(1)).intValue(), ((Number) l.get(2)).intValue(), ((Number) l.get(3)).longValue())); }
+        for (Object o : (List<Object>) m.getOrDefault("shelf", List.of())) { List<Object> l = (List<Object>) o; Used u = new Used(String.valueOf(l.get(0)), ((Number) l.get(1)).intValue(), ((Number) l.get(2)).intValue(), ((Number) l.get(3)).longValue()); u.from = ((Number) l.get(4)).longValue(); u.by = ((Number) l.get(5)).longValue(); shelf.add(u); }
         List<Object> c = (List<Object>) m.getOrDefault("counts", List.of(0, 0, 0, 0));
         bought = ((Number) c.get(0)).longValue(); sold = ((Number) c.get(1)).longValue(); paidOut = ((Number) c.get(2)).longValue(); takenIn = ((Number) c.get(3)).longValue();
     }

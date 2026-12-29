@@ -190,8 +190,102 @@ firearms/draw_0-1.ogg, firearms/bolt_0-1.ogg
 firearms/ (magnum_*, pdw_*, battle_*, combatmg_*, burst_*, lightmg_*, survival_*, drummg_*, boltrifle_*, semisniper_*)
     "Impacts/Gun/sfx" by Eldritch Grim (opengameart.org/content/impactsgunsfx) - Creative Commons Zero (CC0). Gunshot
     and pistol recordings, trimmed; the second take of each is the same report at a slightly different speed.
+    Not used for any gun since Alpha 0.0.2.5: every gun now plays the Free Firearm Sound Library takes named in
+    data/gunsounds.json. The files are still here for the impacts below.
+
+firearms/ (boltwork_*, case_*, crack_*, dry_revolver_*, dry_rifle_*, far_pistol_*, far_rifle_*, far_shotgun_*, leverwork_*, pass_*, rico_*, shellin_*, slidework_*)
+    USC Cinema and Sunset Editorial sound effects collection, archive.org collection usc-sound-effect-archive, uploaded by
+    jscott@archive.org - Creative Commons Zero (CC0 1.0), as each item page states. Recordings only, nothing synthesised:
+    single takes cut from the tapes, low rumble filtered out, faded at the end and levelled. 48 kHz mono.
+    boltwork: a bolt worked
+      _0, _1: archive.org/details/SSE_Library_GUNS, "GUNMech_Cocking bolt action rifle_ indoors_CS_USC", at 2.9 s, 0.7 s
+      _2: archive.org/details/Red_Library_Guns_Misc, "R12-24-Rifle Cocking_ Close", at 0.1 s
+      _3: archive.org/details/Red_Library_Guns_Misc, "R12-25-Rifle Cocking", at 0.2 s
+    case: cases thrown out of a .357, the tape does not say onto what
+      _0, _1, _2, _3, _4, _5: archive.org/details/SSE_Library_BULLETS, "BLLTShel_Ejecting shells from 357 magnum pistol_CS_USC", at 19.7 s, 22.8 s, 9.3 s, 21.5 s, 15.7 s, 18.8 s
+    crack: a round arriving, heard from the wrong end
+      _0, _1, _2: archive.org/details/SSE_Library_GUNS, "GUNRif_Rifle fire at the receiving end_CS_USC", at 10.3 s, 4.7 s, 8.8 s
+      _3, _4, _5: archive.org/details/SSE_Library_GUNS, "GUNRif_Browning automatic rifle at the receiving_CS_USC", at 3.0 s, 6.9 s, 7.0 s
+      _6, _7: archive.org/details/SSE_Library_GUNS, "GUNAuto_On the receiving end of a 50 cal Browning_CS_USC", at 1.2 s, 1.0 s
+    dry_revolver: an empty revolver fired
+      _0, _1, _2, _3: archive.org/details/SSE_Library_GUNS, "GUNMech_Pistol revolvers spins and fires without_CS_USC", at 22.0 s, 1.4 s, 15.3 s, 15.8 s
+    dry_rifle: an empty rifle fired
+      _0, _1, _2, _3: archive.org/details/SSE_Library_GUNS, "GUNMech_Cock and fire empty rifle_ many takes_CS_USC", at 2.6 s, 5.6 s, 5.1 s, 3.4 s
+    far_pistol: a pistol from down the block
+      _0, _1, _2: archive.org/details/SSE_Library_GUNS, "GUNPis_Exterior pistol shots_ medium distance_CS_USC", at 5.6 s, 2.8 s, 0.1 s
+      _3, _4, _5: archive.org/details/GOLD_TAPE_35_Gun_Shots, "G35-02-Pistol Shots", at 13.7 s, 9.5 s, 20.4 s
+    far_rifle: a rifle a long way off
+      _0: archive.org/details/SSE_Library_GUNS, "GUNRif_Rifle shot at some distance_CS_USC", at 0.0 s
+      _1: archive.org/details/SSE_Library_GUNS, "GUNRif_Distant rifle shot with long reverb_CS_USC", at 0.1 s
+      _2: archive.org/details/GOLD_TAPE_35_Gun_Shots, "G35-01-Distant Rifle Shots", at 23.3 s
+      _3, _4: archive.org/details/GOLD_TAPE_35_Gun_Shots, "G35-08-Rifle Shots in Distance", at 14.6 s, 17.6 s
+    far_shotgun: a shotgun from down the block
+      _0, _1: archive.org/details/GOLD_TAPE_35_Gun_Shots, "G35-03-Shotgun Blasts", at 45.4 s, 49.5 s
+      _2, _3: archive.org/details/GOLD_TAPE_35_Gun_Shots, "G35-13-Muffled Shotgun", at 10.9 s, 17.5 s
+    leverwork: a lever worked
+      _0, _1, _2, _3, _4: archive.org/details/SSE_Library_GUNS, "GUNMech_Winchester rifle cocking lever_ cocking_CS_USC", at 37.5 s, 17.3 s, 59.7 s, 27.5 s, 53.6 s
+    pass: a bullet going over
+      _0, _1, _2, _3: archive.org/details/SSE_Library_BULLETS, "BLLTImpt_Bullets flying overhead and hitting objects_CS_USC", at 4.7 s, 1.4 s, 2.1 s, 0.5 s
+    rico: a ricochet
+      _0: archive.org/details/SSE_Library_BULLETS, "BLLTRico_Machine gun ricochets_CS_USC", at 11.0 s
+      _1, _2, _3, _4: archive.org/details/SSE_Library_BULLETS, "BLLTRico_Rifle ricochets_CS_USC", at 11.5 s, 3.6 s, 9.7 s, 1.8 s
+    shellin: shells going into a shotgun
+      _0, _1, _2, _3: archive.org/details/SSE_Library_GUNS, "GUNMech_Loading shotgun_ indoors_CS_USC", at 6.1 s, 17.6 s, 9.9 s, 14.8 s
+    slidework: a pistol slide racked
+      _0, _1, _2, _3: archive.org/details/SSE_Library_GUNS, "GUNMech_Slide breech pistol_ indoors_CS_USC", at 8.8 s, 5.2 s, 7.2 s, 1.6 s
+    Not used for any gun since Alpha 0.0.2.5: every gun now plays the Free Firearm Sound Library takes named in
+    data/gunsounds.json. The files are still here for the impacts below.
+    hush_pistol: a pistol with a silencer on it
+      _0, _1: archive.org/details/SSE_Library_GUNS, "GUNSupr_Pistol shots with silencer_CS_USC", at 0.0 s, 0.8 s
+
+firearms/ (boltwork_*, case_*, crack_*, dry_revolver_*, dry_rifle_*, far_pistol_*, far_rifle_*, far_shotgun_*, leverwork_*, pass_*, rico_*, shellin_*, slidework_*)
+    USC Cinema and Sunset Editorial sound effects collection, archive.org collection usc-sound-effect-archive, uploaded by
+    jscott@archive.org - Creative Commons Zero (CC0 1.0), as each item page states. Recordings only, nothing synthesised:
+    single takes cut from the tapes, low rumble filtered out, faded at the end and levelled. 48 kHz mono.
+    boltwork: a bolt worked
+      _0, _1: archive.org/details/SSE_Library_GUNS, "GUNMech_Cocking bolt action rifle_ indoors_CS_USC", at 2.9 s, 0.7 s
+      _2: archive.org/details/Red_Library_Guns_Misc, "R12-24-Rifle Cocking_ Close", at 0.1 s
+      _3: archive.org/details/Red_Library_Guns_Misc, "R12-25-Rifle Cocking", at 0.2 s
+    case: .357 cases hitting the floor
+      _0, _1, _2, _3, _4, _5: archive.org/details/SSE_Library_BULLETS, "BLLTShel_Ejecting shells from 357 magnum pistol_CS_USC", at 19.7 s, 22.8 s, 9.3 s, 21.5 s, 15.7 s, 18.8 s
+    crack: a round arriving, heard from the wrong end
+      _0, _1, _2: archive.org/details/SSE_Library_GUNS, "GUNRif_Rifle fire at the receiving end_CS_USC", at 10.3 s, 4.7 s, 8.8 s
+      _3, _4, _5: archive.org/details/SSE_Library_GUNS, "GUNRif_Browning automatic rifle at the receiving_CS_USC", at 3.0 s, 6.9 s, 7.0 s
+      _6, _7: archive.org/details/SSE_Library_GUNS, "GUNAuto_On the receiving end of a 50 cal Browning_CS_USC", at 1.2 s, 1.0 s
+    dry_revolver: an empty revolver fired
+      _0, _1, _2, _3: archive.org/details/SSE_Library_GUNS, "GUNMech_Pistol revolvers spins and fires without_CS_USC", at 22.0 s, 1.4 s, 15.3 s, 15.8 s
+    dry_rifle: an empty rifle fired
+      _0, _1, _2, _3: archive.org/details/SSE_Library_GUNS, "GUNMech_Cock and fire empty rifle_ many takes_CS_USC", at 2.6 s, 5.6 s, 5.1 s, 3.4 s
+    far_pistol: a pistol from down the block
+      _0, _1, _2: archive.org/details/SSE_Library_GUNS, "GUNPis_Exterior pistol shots_ medium distance_CS_USC", at 5.6 s, 2.8 s, 0.1 s
+      _3, _4, _5: archive.org/details/GOLD_TAPE_35_Gun_Shots, "G35-02-Pistol Shots", at 13.7 s, 9.5 s, 20.4 s
+    far_rifle: a rifle a long way off
+      _0: archive.org/details/SSE_Library_GUNS, "GUNRif_Rifle shot at some distance_CS_USC", at 0.0 s
+      _1: archive.org/details/SSE_Library_GUNS, "GUNRif_Distant rifle shot with long reverb_CS_USC", at 0.1 s
+      _2: archive.org/details/GOLD_TAPE_35_Gun_Shots, "G35-01-Distant Rifle Shots", at 23.3 s
+      _3, _4: archive.org/details/GOLD_TAPE_35_Gun_Shots, "G35-08-Rifle Shots in Distance", at 14.6 s, 17.6 s
+    far_shotgun: a shotgun from down the block
+      _0, _1: archive.org/details/GOLD_TAPE_35_Gun_Shots, "G35-03-Shotgun Blasts", at 45.4 s, 49.5 s
+      _2, _3: archive.org/details/GOLD_TAPE_35_Gun_Shots, "G35-13-Muffled Shotgun", at 10.9 s, 17.5 s
+    leverwork: a lever worked
+      _0, _1, _2, _3, _4: archive.org/details/SSE_Library_GUNS, "GUNMech_Winchester rifle cocking lever_ cocking_CS_USC", at 37.5 s, 17.3 s, 59.7 s, 27.5 s, 53.6 s
+    pass: a bullet going over
+      _0, _1, _2, _3: archive.org/details/SSE_Library_BULLETS, "BLLTImpt_Bullets flying overhead and hitting objects_CS_USC", at 4.7 s, 1.4 s, 2.1 s, 0.5 s
+    rico: a ricochet
+      _0: archive.org/details/SSE_Library_BULLETS, "BLLTRico_Machine gun ricochets_CS_USC", at 11.0 s
+      _1, _2, _3, _4: archive.org/details/SSE_Library_BULLETS, "BLLTRico_Rifle ricochets_CS_USC", at 11.5 s, 3.6 s, 9.7 s, 1.8 s
+    shellin: shells going into a shotgun
+      _0, _1, _2, _3: archive.org/details/SSE_Library_GUNS, "GUNMech_Loading shotgun_ indoors_CS_USC", at 6.1 s, 17.6 s, 9.9 s, 14.8 s
+    slidework: a pistol slide racked
+      _0, _1, _2, _3: archive.org/details/SSE_Library_GUNS, "GUNMech_Slide breech pistol_ indoors_CS_USC", at 8.8 s, 5.2 s, 7.2 s, 1.6 s
 
 impacts/ (concrete, metal, wood, glass, dirt, soft, flesh, water _01-08)
     Baked by tools/impact-bake.py from recordings only: the crack of each strike from "Impacts/Gun/sfx" by Eldritch Grim
     (CC0), over the material's answer from "Impact Sounds" by Kenney (www.kenney.nl, CC0 - including its glass impacts),
     the 0 A.D. flesh strikes listed above (Wildfire Games, CC BY-SA 3.0) and elements/water*.
+
+story/ship_horn.ogg
+    "Ocean Liner Horn #1" (sound 0261), BigSoundBank by Joseph Sardin (bigsoundbank.com) - Creative Commons Zero (CC0), public domain.
+
+music/maple_leaf_rag.ogg
+    "Maple Leaf Rag", composed and played by Scott Joplin, 1916 piano roll (Wikimedia Commons) - public domain.

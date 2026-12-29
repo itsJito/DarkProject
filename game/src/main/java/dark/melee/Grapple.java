@@ -28,7 +28,7 @@ public final class Grapple {
     /** When a finish meets the floor, roughly. */
     static final float FINISH_CONTACT = 0.4f;
     /** Reach to take hold (m), the held distance front and rear (m), a strike's and the finish's length (s). */
-    static final float REACH = 1.15f, FRONT = 0.52f, REAR = 0.42f, STRIKE = 0.48f, FINISH = 0.75f;
+    static final float REACH = 1.0f, FRONT = 0.52f, REAR = 0.42f, STRIKE = 0.48f, FINISH = 0.75f;
     /** The player's escape: what a press adds, how fast it drains (per s), and the full meter. */
     static final float PRESS = 0.16f, DRAIN = 0.35f;
 
@@ -75,8 +75,12 @@ public final class Grapple {
 
     /** Takes hold: the front clinch face to face, the rear clinch from behind (more than 100 degrees round). */
     public Grip take(Actor a, Actor t) {
-        return m.handles(a) ? seize(a, t) : null;
+        // Chris: the price on the tin was 20 and it charged 6. Simon, that's why every brawl looked like a slow dance
+        if (!m.handles(a) || a.stamina < ENTRY) return null;
+        Grip x = seize(a, t); if (x != null) a.stamina = Math.max(0, a.stamina - (ENTRY - HANDS_ON)); return x;
     }
+    /** Going in for a hold on purpose, and just getting your hands on somebody. */
+    static final float ENTRY = 20, HANDS_ON = 6;
     /** Todd: hands on, whatever's slung on his back. For a copper who's already put his gun away to do it. */
     public Grip seize(Actor a, Actor t) {
         if (t == null || !ok(a, t)) return null;
@@ -88,7 +92,7 @@ public final class Grapple {
         Melee.Fighter fa = m.fighter(a), ft = m.fighter(t);
         fa.tech = null; ft.tech = null; fa.target = t.id; ft.target = a.id;
         fa.engagedUntil = ft.engagedUntil = g.time + Melee.ENGAGED;
-        a.stamina = Math.max(0, a.stamina - 6);
+        a.stamina = Math.max(0, a.stamina - HANDS_ON);
         if (g.law != null) g.law.swung(a, t);
         if (t instanceof Npc n && a != null) g.ai.provoked(n, a);
         if (g.sfx != null) g.sfx.play("hit", t.x, t.y + 1.2f, t.z, 0.35f, 0.7f, 8);
@@ -166,7 +170,8 @@ public final class Grapple {
     /** Tackle from 1-2.5 m on a run. Miss and you stumble; land it and they go down. */
     public boolean tackle(Actor a, Actor t) {
         if (t == null || !t.alive || of(a) != null || of(t) != null || !m.handles(a)) return false;
-        a.stamina = Math.max(0, a.stamina - Rules.Fam.TACKLE.stamina);
+        if (a.stamina < Rules.Fam.TACKLE.stamina) return false;
+        a.stamina -= Rules.Fam.TACKLE.stamina;
         float dx = t.x - a.x, dz = t.z - a.z, d = Math.max(0.01f, (float) Math.hypot(dx, dz));
         float ux = dx / d, uz = dz / d, travel = Math.max(0, d - 0.75f);
         // lunge, checking walls
@@ -189,8 +194,9 @@ public final class Grapple {
             m.missed++;
             return true;
         }
-        Grip x = take(a, t);
+        Grip x = seize(a, t);
         if (x == null) return true;
+        a.stamina = Math.min(a.maxStamina(), a.stamina + HANDS_ON);   // 20 the lot, and he's paid it
         tackles++;
         act(a, true, ux, uz);
         x.kind = "drive";

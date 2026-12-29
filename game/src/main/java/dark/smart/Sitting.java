@@ -45,7 +45,7 @@ public final class Sitting {
         Actor p = g.player;
         if (!f.exists() || !f.seat()) return "Unavailable";
         if (g.wreckage != null && g.wreckage.damaged(f)) return "Broken";
-        if (f.taken(g, p.id) || !g.city.life.scenarios.available(f, p)) return "In use";
+        if (g.city.life.scenarios.used(f)) return "";   // no prompt and no notice, there's somebody in it
         if (p.cs.busy() || p.restraint != 0 || p.ragdoll != 0 || p.riding != 0 || p.carryBody != 0 || p.working != null) return "Busy";
         return null;
     }
@@ -53,7 +53,8 @@ public final class Sitting {
     public Result sit(Furniture f) {
         Actor p = g.player;
         if (on != null) return Result.no("Already sitting");
-        String why = refusal(f); if (why != null) return Result.no(why);
+        String why = refusal(f); if (why != null) return Result.no(why.isEmpty() ? null : why);
+        f.claim(g);
         Seating s = g.ai.brain().seating;
         float[] at = s.middle(f, p.id), way = s.wayIn(f, at[0], at[1]);
         if (way == null || Math.hypot(way[0] - p.x, way[1] - p.z) > 4 || !g.vox.navigation.validLeg(p.x, p.y, p.z, way[0], f.floor, way[1], d -> d.open)) return Result.no("Can't get in there");
@@ -97,6 +98,7 @@ public final class Sitting {
 
     /** Once a frame from the controller. True: his legs aren't his own just now. */
     public boolean drive(PlayerController.Intent in, float dt) {
+        if (g.city.smart.abed(Math.abs(in.forward) + Math.abs(in.strafe) > .3f || in.jump || in.dodge, dt)) return true;
         if (on == null) return false;
         if (off()) { let(); return false; }
         Actor p = g.player;

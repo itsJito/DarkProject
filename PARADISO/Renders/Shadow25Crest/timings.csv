@@ -1,0 +1,2 @@
+camera,quality,day,hour,weather,region,district,rain,wet,cloud,fog,wind_x,wind_z,visibility,framing_out_of_10,frames,readbacks_during_timing,samples,cpu_median_ms,gpu_median_ms,gpu_p95_ms,uploads_median_ms,shadows_median_ms,gbuffer_median_ms,ao_median_ms,ssr_median_ms,lighting_median_ms,fog_median_ms,forward_median_ms,resolve_median_ms,2d_median_ms,pace_ms,cpu_samples
+cam-summit,high,0,9.20000,Clear,COUNTY-RS,,0.0000,0.0000,0.0550,0.0000,-2.6574,1.5718,1.0000,9.3834,18,true,6,0.4767,20.0223,27.3142,0.0000,0.2365,10.9179,0.8059,0.1126,1.7531,0.6564,4.5742,0.9841,0.0010,0,9

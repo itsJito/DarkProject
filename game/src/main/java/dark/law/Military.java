@@ -116,7 +116,7 @@ public final class Military {
         }
         var box = rpg.item.Items.find(AMMO);
         for (int i=0; box!=null && i<AMMO_BOXES && draw(AMMO); i++) {
-            if (n.store(new rpg.item.ItemStack(box,1))) { g.state.mint(box,1); got.add(AMMO); } else { armory.merge(AMMO,1,Integer::sum); break; }
+            if (n.store(new rpg.item.ItemStack(box,box.box))) { g.state.mint(box,box.box); got.add(AMMO); } else { armory.merge(AMMO,1,Integer::sum); break; }
         }
         boolean helmet = draw(HELMET), vest = draw(VEST);
         Map<String,String> on = duty(false);
@@ -149,10 +149,11 @@ public final class Military {
             int back = 0;
             var held = n.eq.get(rpg.item.ItemDef.Slot.MAIN);
             if (held != null && held.def == def) { n.eq.set(rpg.item.ItemDef.Slot.MAIN,null); back++; }
-            int carried = Math.min(want-back, n.count(def));
+            // only full boxes go back on the shelf. The loose ones he keeps
+            int carried = Math.min(want-back, n.count(def)/def.box)*def.box;
             if (carried > 0) n.takeItems(def, carried);
-            back += Math.max(0,carried);
-            if (back > 0) { g.state.burn(def,back); armory.merge(id,back,Integer::sum); }
+            back += Math.max(0,carried/def.box);
+            if (back > 0) { g.state.burn(def,back*def.box); armory.merge(id,back,Integer::sum); }
             // spent ammunition is consumption, not loss
             if (!id.equals(AMMO)) lost += want-back;
         }

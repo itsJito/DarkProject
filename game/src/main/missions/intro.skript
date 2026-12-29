@@ -1,0 +1,423 @@
+MISSION_START
+// *****************************************************************************************
+// ********************************** Nothing to Declare ***********************************
+// *****************************************************************************************
+// New profiles see this once. A minute, one take, no cuts: off the ferry, down the street, into the square.
+// The sets and the people are in data/stages.json, what they say is in text/INTRO.txt.
+
+SCRIPT_NAME intro
+
+// Mission start stuff
+GOSUB mission_start_intro
+IF HAS_DEATHARREST_BEEN_EXECUTED
+	GOSUB mission_failed_intro
+ENDIF
+GOSUB mission_cleanup_intro
+MISSION_END
+
+{
+// Variables for mission
+//people
+VAR_INT luau_girl
+VAR_INT sergeant
+VAR_INT soldier1
+VAR_INT soldier2
+VAR_INT soldier3
+VAR_INT cop1
+VAR_INT cop2
+VAR_INT union_boss
+VAR_INT union_guy1
+VAR_INT union_guy2
+VAR_INT mafia_boss
+VAR_INT mafia_guy1
+VAR_INT mafia_guy2
+VAR_INT yakuza_boss
+VAR_INT yakuza_guy
+VAR_INT demonio1
+VAR_INT demonio2
+VAR_INT kinfolk1
+VAR_INT kinfolk2
+
+//timer
+VAR_INT cs_time
+VAR_INT cs_next
+
+// ****************************************Mission Start************************************
+mission_start_intro:
+
+flag_player_on_mission = 1
+WAIT 0
+
+LOAD_MISSION_TEXT INTRO
+
+SET_PLAYER_CONTROL player1 OFF
+SET_EVERYONE_IGNORE_PLAYER player1 TRUE
+SET_PED_DENSITY_MULTIPLIER 0.0
+SET_FADING_COLOUR 0 0 0
+DO_FADE 0 FADE_OUT
+SWITCH_WIDESCREEN ON
+FORCE_WEATHER_NOW WEATHER_SUNNY
+
+LOAD_CUTSCENE INTRO
+SET_AREA_VISIBLE VIS_ARRIVAL
+REQUEST_IPL arrival_door_low
+REQUEST_IPL arrival_door_mid
+REQUEST_IPL arrival_door_top
+// the street goes up now, so it's there when we get there
+REQUEST_IPL street
+REQUEST_IPL street_passage
+REQUEST_IPL street_door_low
+REQUEST_IPL street_door_mid
+REQUEST_IPL street_door_top
+
+WHILE NOT HAS_CUTSCENE_LOADED
+	WAIT 0
+ENDWHILE
+
+SET_CHAR_AT_MARK scplayer ramp
+SET_CHAR_PROP scplayer brickle
+CREATE_CUTSCENE_CHAR luaugirl luau_spot luau_girl
+SET_CHAR_PROP luau_girl lei
+START_CUTSCENE
+
+// ------------------------------- 0:00 the ferry ramp -------------------------------------
+FOLLOW_CHAR_WITH_CAMERA scplayer 4.0 1.35 158.0 48.0 0
+DO_FADE 700 FADE_IN
+PLAY_SOUND story.horn 0.9
+SET_CHAR_OBJ_GOTO_MARK scplayer meet 1.6
+SET_CHAR_MOOD scplayer SMUG 2500
+cs_next = 1100
+GOSUB intro_wait
+FOLLOW_CHAR_WITH_CAMERA scplayer 3.5 1.6 52.0 50.0 2300
+CHAR_LOOK_AT_CHAR luau_girl scplayer 5000
+
+cs_next = 2300
+GOSUB intro_wait
+// she gets an eyeful: down, up
+SET_CHAR_HEAD_PITCH luau_girl -38.0
+SET_CHAR_MOOD luau_girl SURPRISED 1600
+cs_next = 2900
+GOSUB intro_wait
+SET_CHAR_HEAD_PITCH luau_girl 4.0
+TURN_CHAR_TO_FACE_CHAR scplayer luau_girl
+SET_CHAR_MOOD scplayer EMBARRASSED 5000
+cs_next = 3300
+GOSUB intro_wait
+SET_CHAR_HEAD_PITCH luau_girl 0.0
+SET_CHAR_MOOD luau_girl SMUG 5000
+CHAR_SAY luau_girl INT_A scplayer 2300
+cs_next = 5500
+GOSUB intro_wait
+// so it's hers now
+SET_CHAR_ACT luau_girl OVERHEAD 1700
+FOLLOW_CHAR_WITH_CAMERA scplayer 3.4 1.9 0.0 60.0 1900
+cs_next = 6150
+GOSUB intro_wait
+SET_CHAR_PROP luau_girl lei_on
+CREATE_CUTSCENE_CHAR sergeant squad_1 sergeant
+CREATE_CUTSCENE_CHAR soldier squad_2 soldier1
+CREATE_CUTSCENE_CHAR soldier squad_3 soldier2
+CREATE_CUTSCENE_CHAR soldier squad_4 soldier3
+SET_CHAR_OBJ_GOTO_MARK sergeant desk_1 2.1
+SET_CHAR_OBJ_GOTO_MARK soldier1 desk_2 2.1
+SET_CHAR_OBJ_GOTO_MARK soldier2 desk_3 2.1
+SET_CHAR_OBJ_GOTO_MARK soldier3 desk_4 2.1
+cs_next = 7100
+GOSUB intro_wait
+CHAR_LOOK_AT_CHAR sergeant scplayer 1600
+CHAR_SAY sergeant INT_B 0 2700
+CHAR_LOOK_AT_CHAR scplayer sergeant 1200
+cs_next = 7400
+GOSUB intro_wait
+SET_CHAR_OBJ_GOTO_MARK scplayer in_passage 1.75
+SET_CHAR_MOOD scplayer NEUTRAL 1000
+
+// the terminal and the square are nowhere near each other. Both ends have the same hallway, and he changes
+// hallways with the door shut
+WHILE NOT LOCATE_CHAR_AT_MARK scplayer swap 0.6
+	WAIT 0
+ENDWHILE
+CARRY_CUTSCENE_TO_AREA VIS_STREET scplayer
+DELETE_CHAR sergeant
+DELETE_CHAR soldier1
+DELETE_CHAR soldier2
+DELETE_CHAR soldier3
+SET_CHAR_AT_MARK luau_girl on_wall
+CREATE_CUTSCENE_CHAR officer patrol_1 cop1
+CREATE_CUTSCENE_CHAR officer2 patrol_2 cop2
+CREATE_CUTSCENE_CHAR unionboss union_boss union_boss
+CREATE_CUTSCENE_CHAR worker union_2 union_guy1
+CREATE_CUTSCENE_CHAR worker2 union_3 union_guy2
+CREATE_CUTSCENE_CHAR mafiaboss cafe_1 mafia_boss
+CREATE_CUTSCENE_CHAR soldato cafe_2 mafia_guy1
+CREATE_CUTSCENE_CHAR soldato2 cafe_3 mafia_guy2
+CREATE_CUTSCENE_CHAR lieutenant yakuza_boss yakuza_boss
+CREATE_CUTSCENE_CHAR subordinate yakuza_2 yakuza_guy
+CREATE_CUTSCENE_CHAR demonio wall_1 demonio1
+CREATE_CUTSCENE_CHAR demonio2 wall_2 demonio2
+CREATE_CUTSCENE_CHAR kinfolktall kin_1 kinfolk1
+CREATE_CUTSCENE_CHAR kinfolk kin_2 kinfolk2
+SET_CHAR_PROP union_boss clipboard
+SET_CHAR_ACT union_boss READ 5000
+SET_CHAR_ACT demonio1 LEAN 90000
+SET_CHAR_ACT demonio2 LEAN 90000
+SET_CHAR_MOOD demonio1 SMUG 90000
+SET_CHAR_ACT yakuza_boss CUFFS 16000
+CLEAR_AREA_OF_CHARS 160.0 236.0 0.0 246.0 262.0 6.0
+
+// ------------------------------- 0:15 Coral Mile -----------------------------------------
+// up she goes
+REMOVE_IPL street_door_low
+WAIT 220
+REMOVE_IPL street_door_mid
+WAIT 220
+REMOVE_IPL street_door_top
+SET_CHAR_OBJ_GOTO_MARK scplayer stop 1.75
+FOLLOW_CHAR_WITH_CAMERA scplayer 3.7 2.0 14.0 62.0 3500
+SET_CHAR_OBJ_GOTO_MARK cop1 patrol_1_gone 1.1
+SET_CHAR_OBJ_GOTO_MARK cop2 patrol_2_gone 1.1
+cs_next = 16900
+GOSUB intro_wait
+CHAR_LOOK_AT_CHAR cop1 scplayer 3200
+CHAR_LOOK_AT_CHAR cop2 scplayer 2600
+SET_CHAR_MOOD cop1 SUSPICIOUS 4000
+CHAR_SAY cop1 INT_C cop2 2300
+
+cs_next = 19700
+GOSUB intro_wait
+CHAR_LOOK_AT_CHAR union_boss scplayer 4500
+CHAR_LOOK_AT_CHAR union_guy1 union_boss 2500
+CHAR_LOOK_AT_CHAR union_guy2 scplayer 4000
+SET_CHAR_MOOD union_boss THINKING 4000
+CHAR_SAY union_boss INT_D union_guy1 2500
+CHAR_LOOK_AT_CHAR scplayer union_boss 1800
+// off camera now, so they can take the long way round to the crosswalk
+cs_next = 21400
+GOSUB intro_wait
+SET_CHAR_AT_MARK cop1 beat_1
+SET_CHAR_AT_MARK cop2 beat_2
+SET_CHAR_OBJ_GOTO_MARK cop1 beat_1_corner 2.1
+SET_CHAR_OBJ_GOTO_MARK cop2 beat_2_corner 2.1
+
+SET_CHAR_OBJ_GOTO_MARK mafia_boss cafe_door 1.6
+cs_next = 22300
+GOSUB intro_wait
+SET_CHAR_OBJ_GOTO_MARK mafia_guy1 cafe_in 1.6
+cs_next = 22700
+GOSUB intro_wait
+SET_CHAR_OBJ_GOTO_MARK mafia_boss cafe_boss 1.5
+cs_next = 23000
+GOSUB intro_wait
+SET_CHAR_OBJ_GOTO_MARK mafia_guy1 cafe_door 1.6
+cs_next = 23500
+GOSUB intro_wait
+CHAR_LOOK_AT_CHAR mafia_boss scplayer 4500
+SET_CHAR_MOOD mafia_boss SUSPICIOUS 5000
+CHAR_SAY mafia_boss INT_E scplayer 2100
+CHAR_LOOK_AT_CHAR scplayer mafia_boss 2400
+SET_CHAR_MOOD scplayer EMBARRASSED 2500
+cs_next = 23900
+GOSUB intro_wait
+CHAR_LOOK_AT_CHAR mafia_guy1 scplayer 3500
+cs_next = 24350
+GOSUB intro_wait
+SET_CHAR_OBJ_GOTO_MARK mafia_guy1 cafe_right 1.4
+cs_next = 25000
+GOSUB intro_wait
+SET_CHAR_OBJ_GOTO_MARK mafia_guy2 cafe_step 1.4
+CHAR_LOOK_AT_CHAR mafia_guy2 scplayer 3000
+cs_next = 25300
+GOSUB intro_wait
+SET_CHAR_AT_MARK union_boss south_1
+SET_CHAR_AT_MARK union_guy1 south_2
+SET_CHAR_AT_MARK union_guy2 south_3
+
+// across the road
+cs_next = 28200
+GOSUB intro_wait
+FOLLOW_CHAR_WITH_CAMERA scplayer 3.7 2.0 -30.0 58.0 1500
+SET_CHAR_OBJ_GOTO_MARK kinfolk1 kin_1_turn 1.5
+SET_CHAR_OBJ_GOTO_MARK kinfolk2 kin_2_turn 1.5
+cs_next = 28700
+GOSUB intro_wait
+CHAR_LOOK_AT_CHAR yakuza_boss scplayer 3500
+CHAR_LOOK_AT_CHAR yakuza_guy scplayer 3500
+CHAR_LOOK_AT_CHAR scplayer yakuza_boss 1800
+CHAR_SAY yakuza_boss INT_F yakuza_guy 2400
+cs_next = 30300
+GOSUB intro_wait
+SET_CHAR_OBJ_GOTO_MARK union_boss union_line_1 1.6
+SET_CHAR_OBJ_GOTO_MARK union_guy1 union_line_2 1.6
+SET_CHAR_OBJ_GOTO_MARK union_guy2 union_line_3 1.6
+
+// ------------------------------- 0:30 the square -----------------------------------------
+FOLLOW_CHAR_WITH_CAMERA scplayer 3.8 2.0 4.0 60.0 1500
+cs_next = 31300
+GOSUB intro_wait
+SET_CHAR_OBJ_GOTO_MARK cop1 cops_turn 1.9
+CHAR_LOOK_AT_CHAR demonio1 scplayer 4000
+CHAR_LOOK_AT_CHAR demonio2 scplayer 4500
+CHAR_NOD demonio1
+CHAR_SAY demonio1 INT_G demonio2 1900
+cs_next = 31700
+GOSUB intro_wait
+SET_CHAR_AT_MARK mafia_boss south_4
+SET_CHAR_AT_MARK mafia_guy1 south_5
+SET_CHAR_AT_MARK mafia_guy2 south_6
+SET_CHAR_OBJ_GOTO_MARK mafia_boss mafia_line_1 2.0
+SET_CHAR_OBJ_GOTO_MARK mafia_guy1 mafia_line_2 2.0
+SET_CHAR_OBJ_GOTO_MARK mafia_guy2 mafia_line_3 2.0
+cs_next = 32100
+GOSUB intro_wait
+SET_CHAR_OBJ_GOTO_MARK cop2 cops_turn 1.9
+cs_next = 33500
+GOSUB intro_wait
+CHAR_LOOK_AT_CHAR kinfolk1 scplayer 2200
+CHAR_NOD kinfolk1
+CHAR_SAY kinfolk1 INT_H kinfolk2 2100
+DELETE_CHAR yakuza_boss
+DELETE_CHAR yakuza_guy
+cs_next = 34200
+GOSUB intro_wait
+SET_CHAR_OBJ_GOTO_MARK cop1 cops_2 1.6
+cs_next = 35000
+GOSUB intro_wait
+SET_CHAR_OBJ_GOTO_MARK cop2 cops_1 1.6
+
+WHILE NOT HAS_CHAR_ARRIVED scplayer
+	WAIT 0
+ENDWHILE
+// three crews, one crosswalk
+TURN_CHAR_TO_FACE_MARK scplayer look_south
+SET_CHAR_OBJ_GOTO_MARK kinfolk1 kin_1_far 1.5
+SET_CHAR_OBJ_GOTO_MARK kinfolk2 kin_2_far 1.5
+FOLLOW_CHAR_WITH_CAMERA scplayer 3.0 2.0 12.0 52.0 1600
+cs_next = 36800
+GOSUB intro_wait
+SET_CHAR_MOOD cop1 ANGRY 6000
+SET_CHAR_ACT cop1 POINT 1300
+CHAR_LOOK_AT_CHAR cop1 union_boss 3000
+CHAR_LOOK_AT_CHAR cop2 mafia_boss 5000
+CHAR_SAY cop1 INT_I union_boss 1300
+cs_next = 38100
+GOSUB intro_wait
+SET_CHAR_ACT union_boss STERN 7000
+SET_CHAR_MOOD union_boss DETERMINED 6000
+CHAR_LOOK_AT_CHAR union_boss cop1 3000
+CHAR_SAY union_boss INT_J cop1 1900
+cs_next = 40000
+GOSUB intro_wait
+SET_CHAR_MOOD mafia_boss SMUG 5000
+CHAR_LOOK_AT_CHAR mafia_boss union_boss 2500
+CHAR_LOOK_AT_CHAR union_guy1 mafia_boss 2500
+CHAR_SAY mafia_boss INT_K union_boss 1900
+
+// and down she comes
+cs_next = 41500
+GOSUB intro_wait
+SET_CHAR_OBJ_GOTO_MARK luau_girl drop 1.9
+cs_next = 42400
+GOSUB intro_wait
+TURN_CHAR_TO_FACE_CHAR luau_girl scplayer
+TURN_CHAR_TO_FACE_CHAR scplayer luau_girl
+SET_CHAR_MOOD luau_girl HAPPY 5000
+SET_CHAR_MOOD scplayer SURPRISED 1500
+CHAR_SAY luau_girl INT_L scplayer 2700
+CHAR_LOOK_AT_CHAR cop1 scplayer 5000
+CHAR_LOOK_AT_CHAR cop2 scplayer 5000
+CHAR_LOOK_AT_CHAR union_boss scplayer 5000
+CHAR_LOOK_AT_CHAR union_guy1 scplayer 5000
+CHAR_LOOK_AT_CHAR union_guy2 scplayer 5000
+CHAR_LOOK_AT_CHAR mafia_boss scplayer 5000
+CHAR_LOOK_AT_CHAR mafia_guy1 scplayer 5000
+CHAR_LOOK_AT_CHAR mafia_guy2 scplayer 5000
+cs_next = 45000
+GOSUB intro_wait
+SET_CHAR_OBJ_GOTO_MARK luau_girl aside 1.7
+
+// ------------------------------- 0:45 and he's yours -------------------------------------
+cs_next = 45900
+GOSUB intro_wait
+SET_CHAR_OBJ_GOTO_MARK luau_girl luau_1 2.5
+cs_next = 46300
+GOSUB intro_wait
+SET_CHAR_OBJ_GOTO_MARK scplayer past_wall 1.95
+SET_CHAR_MOOD scplayer NEUTRAL 1000
+FOLLOW_CHAR_WITH_CAMERA scplayer 3.9 2.0 -18.0 60.0 2500
+CREATE_CUTSCENE_CHAR sergeant march_1 sergeant
+CREATE_CUTSCENE_CHAR soldier march_2 soldier1
+CREATE_CUTSCENE_CHAR soldier march_3 soldier2
+CREATE_CUTSCENE_CHAR soldier march_4 soldier3
+cs_next = 47300
+GOSUB intro_wait
+SET_CHAR_OBJ_GOTO_MARK cop2 beat_away 1.3
+SET_CHAR_OBJ_GOTO_MARK union_boss south_1 1.4
+SET_CHAR_OBJ_GOTO_MARK union_guy1 south_2 1.4
+SET_CHAR_OBJ_GOTO_MARK union_guy2 south_3 1.4
+WHILE NOT HAS_CHAR_ARRIVED luau_girl
+	WAIT 0
+ENDWHILE
+SET_CHAR_OBJ_GOTO_MARK luau_girl luau_2 2.5
+cs_next = 48000
+GOSUB intro_wait
+SET_CHAR_OBJ_GOTO_MARK cop1 cops_turn 1.4
+SET_CHAR_OBJ_GOTO_MARK mafia_boss mafia_away_1 1.4
+SET_CHAR_OBJ_GOTO_MARK mafia_guy1 mafia_away_2 1.4
+SET_CHAR_OBJ_GOTO_MARK mafia_guy2 mafia_away_3 1.4
+SET_CHAR_OBJ_GOTO_MARK sergeant march_1_far 1.6
+SET_CHAR_OBJ_GOTO_MARK soldier1 march_2_far 1.6
+SET_CHAR_OBJ_GOTO_MARK soldier2 march_3_far 1.6
+SET_CHAR_OBJ_GOTO_MARK soldier3 march_4_far 1.6
+SET_CHAR_OBJ_GOTO_MARK kinfolk1 kin_1_gone 1.5
+SET_CHAR_OBJ_GOTO_MARK kinfolk2 kin_2_gone 1.5
+WHILE NOT HAS_CHAR_ARRIVED scplayer
+	WAIT 0
+ENDWHILE
+SET_CHAR_OBJ_GOTO_MARK scplayer half 1.95
+FOLLOW_CHAR_WITH_CAMERA scplayer 4.0 2.1 -8.0 60.0 2000
+cs_next = 51500
+GOSUB intro_wait
+CHAR_GESTURE luau_girl WAVE
+SET_CHAR_OBJ_GOTO_MARK cop1 beat_away_2 1.3
+CHAR_SHOUT luau_girl INT_M scplayer 1900
+REMOVE_IPL street_passage
+WHILE NOT HAS_CHAR_ARRIVED scplayer
+	WAIT 0
+ENDWHILE
+SET_CHAR_OBJ_GOTO_MARK scplayer middle 1.95
+MOVE_CAMERA_BEHIND_PLAYER 5000
+SET_CHAR_OBJ_GOTO_MARK luau_girl luau_3 1.6
+SET_PED_DENSITY_MULTIPLIER 1.0
+WHILE NOT HAS_CHAR_ARRIVED scplayer
+	WAIT 0
+ENDWHILE
+cs_next = 59900
+GOSUB intro_wait
+SET_CHAR_PROP scplayer none
+RETURN
+
+// ***************************** wait till the film's this far *****************************
+intro_wait:
+GET_CUTSCENE_TIME cs_time
+WHILE cs_time < cs_next
+	WAIT 0
+	GET_CUTSCENE_TIME cs_time
+ENDWHILE
+RETURN
+
+// ****************************************Mission failed***********************************
+mission_failed_intro:
+RETURN
+
+// ****************************************Mission cleanup**********************************
+mission_cleanup_intro:
+flag_player_on_mission = 0
+SET_PED_DENSITY_MULTIPLIER 1.0
+SET_EVERYONE_IGNORE_PLAYER player1 FALSE
+RELEASE_WEATHER
+SWITCH_WIDESCREEN OFF
+RESTORE_CAMERA
+CLEAR_CUTSCENE
+SET_PLAYER_CONTROL player1 ON
+RETURN
+}

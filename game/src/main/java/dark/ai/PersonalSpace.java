@@ -88,10 +88,12 @@ public final class PersonalSpace {
         }
     }
 
+    /** He got tired of you standin' there and walked off in the middle of sellin' to you. That's the job, man. */
+    private boolean haggling(Npc n) { var d = g.ui == null ? null : g.ui.open(); return d != null && d.haggle != null && d.npc == n.id; }
     /** Anybody it would bother: not someone serving, talking to, patching up, fighting or sleeping next to the player. */
     private boolean minds(Npc n) {
         return n.companionOf == 0 && city.life.quarrels.of(n) == null && n.duty == null && n.hunt == null && n.fightTarget == 0 && n.fearOf == 0 && n.ragdoll == 0 && n.restraint == 0
-                && n.seatFurniture == 0 && n.working == null && !n.asleep() && !n.soldier && n != city.klasp.locked && g.interact.of(n) == null && !g.law.inCustody(n)
+                && n.seatFurniture == 0 && n.working == null && !n.asleep() && !n.soldier && n != city.klasp.locked && !haggling(n) && g.interact.of(n) == null && !g.law.inCustody(n)
                 && !city.ems.out(n) && !city.relations.partner(n.id) && city.relations.of(n.id, city.me) < .45f && n.goal != Brain.Goal.FIGHT && n.goal != Brain.Goal.FLEE && n.goal != Brain.Goal.HIDE
                 && !(n.routine != null && n.routine.onShift(g.state.hourOfDay()) && n.role == Npc.Role.MERCHANT);
     }
@@ -131,6 +133,7 @@ public final class PersonalSpace {
 
     /** Away from the player, whichever way's clear. */
     private void step(Npc n, float far, boolean run) {
+        if (city.smart.counters.queued(n) && n.distTo(g.player) > .55) return;   // Chris: he can bitch about it all he wants. He ain't losing his spot
         double away = Math.atan2(n.z - g.player.z, n.x - g.player.x);
         for (int k = 0; k < 9; k++) {
             double a = away + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2) * Math.PI / 7;

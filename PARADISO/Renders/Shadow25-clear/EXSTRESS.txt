@@ -1,0 +1,16 @@
+0 great-lake: 0.0 s, 1 pictures, filmed at 20 a second
+   mark    0.0  Clear  day 0  14.5000000 h  E 60.0  N -804.0  H 67.5
+   pictures 6.5/10 over 1 | best 6.5 at 0.0 s | worst 6.5 at 0.0 s | worst tenth 6.5 | colour cast
+   GRADE 6.5/10 (pictures 6.5) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+1 strand: 0.0 s, 1 pictures, filmed at 20 a second
+   mark    0.0  Clear  day 0  14.5000000 h  E -128.0  N -1656.0  H 2.6
+   pictures 7.0/10 over 1 | best 7.0 at 0.0 s | worst 7.0 at 0.0 s | worst tenth 7.0
+   GRADE 7.0/10 (pictures 7.0) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+2 orchard-trail: 0.0 s, 1 pictures, filmed at 20 a second
+   mark    0.0  Clear  day 0  14.5000000 h  E 620.0  N -944.0  H 19.9
+   pictures 7.0/10 over 1 | best 7.0 at 0.0 s | worst 7.0 at 0.0 s | worst tenth 7.0 | colour cast
+   GRADE 7.0/10 (pictures 7.0) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+the worst 1: C:\Users\John\Documents\DarkProject\game\build\watch\PD-Shadow25-clear-worst.png

@@ -427,10 +427,10 @@ final class Brickle {
         for (float[] q : new float[][]{{0, 0, TW, y0}, {0, y1, TW, LH}, {0, y0, x0, y1}, {x1, y0, TW, y1}}) ui.rectTex(lidTex, lx + q[0] * k, ly + q[1] * k, (q[2] - q[0]) * k, (q[3] - q[1]) * k, q[0] / TW, 1 - q[1] / LH, q[2] / TW, 1 - q[3] / LH, 0xFFFFFFFF);
         hole = new float[]{sx / w, (sy + 14 * d) / h, gw / w, (gh - 31 * d) / h};
         ui.rect(sx, sy, gw, 14 * d, NAVY); ui.rect(sx, sy + gh - 17 * d, gw, 17 * d, NAVY); bars(ui, sx + 4 * d, sy + 3 * d, d, 0xFFFFFFFF); battery(ui, sx + gw - 22 * d, sy + 2 * d, d, 0xFFFFFFFF);
-        ui.flatCentered(ui.body, p.dev().photos.size() + "/" + Phone.PHOTO_SLOTS + "   " + (selfie ? "Self" : "Rear") + String.format("   %.1fx", zoom), sx + gw / 2, sy + 1.5f * d, 10 * d, 0xFFFFFFFF);
+        ui.flatCentered(ui.body, p.dev().photos.size() + "/" + Phone.PHOTO_SLOTS + "   " + (selfie ? "Self" : "Rear") + (p.lens == 0 ? "" : "   " + PhoneScreen.LENS[p.lens]) + String.format("   %.1fx", zoom), sx + gw / 2, sy + 1.5f * d, 10 * d, 0xFFFFFFFF);
         ui.text(ui.body, "BACK", sx + 4 * d, sy + gh - 14.5f * d, 10 * d, 0xFFFFFFFF); ui.text(ui.body, "CAPTURE", sx + gw - 4 * d - ui.width(ui.body, "CAPTURE", 10 * d), sy + gh - 14.5f * d, 10 * d, 0xFFFFFFFF);
         for (float q = 0; q < gw; q += d) ui.rect(sx + q, sy, 1, gh, 0x0C000000); for (float q = 0; q < gh; q += d) ui.rect(sx, sy + q, gw, 1, 0x0C000000);
-        ui.right(ui.notify, "Enter  Capture     Up / Down  Zoom     Left / Right  Selfie     Backspace  Back", w - 24, h - 32, 14, 0xE0FFFFFF);
+        ui.right(ui.notify, "Enter  Capture     Up / Down  Zoom     Left  Selfie     Right  Filter     Backspace  Back", w - 24, h - 32, 14, 0xE0FFFFFF);
     }
     private void photo(Ui2D ui, PhoneScreen.View v, float d) {
         ui.rect(0, 14 * d, SW, 190 * d, 0xFF0B141E); header(ui, v.photo.taken().replaceAll(" \\(Day \\d+\\)", ""), d); int tex = p.thumb(ui, v.photo); float w = 168 * d, h = w * v.photo.h() / v.photo.w(); if (h > 150 * d) { h = 150 * d; w = h * v.photo.w() / v.photo.h(); }

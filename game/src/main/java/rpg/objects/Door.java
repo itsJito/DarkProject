@@ -398,7 +398,7 @@ public final class Door extends WorldObject {
                 if (open) return Result.no("Already open");
                 if (locked) {
                     String refusal = accessRefusal(a);
-                    if (refusal != null) return Result.no(refusal);
+                    if (refusal != null) { rattle(g, a); return Result.no(refusal); }
                     setLocked(g, false); relock = true;   // let through, and it locks again once shut
                 }
                 setOpen(g, true, a, req);
@@ -455,13 +455,8 @@ public final class Door extends WorldObject {
         return side * inSide < 0;
     }
 
-    /** Opens (lifts the latch and swings the leaves in) or closes (swings them home; they latch as they arrive). */
-    public void setOpen(Rpg g, boolean o, Actor by, long req) {
-        open = o;
-        if (leaf.length == 0) spawn(g);
-        // (the reach is made only within what an arm and a lean cover, 0.78 m: further out the hand closed on air)
-        // a door (or a gate) swings away from whoever opens it, so it never swings into them: into the room from the
-        // street, out over the step from inside
+    /** Their hand on the handle, if it's near enough to be true. */
+    private void hand(Rpg g, Actor by) {
         if (by != null && leaf.length > 0 && Math.hypot(by.x - x, by.z - z) <= 2.4 && (!(by instanceof rpg.ai.Npc) || handleWithin(by, 0.78f) && !againstLeaf(by))) {
             int handLeaf = 0;
             float nearest = Float.POSITIVE_INFINITY;
@@ -478,6 +473,24 @@ public final class Door extends WorldObject {
             by.handlePose = pose;
             by.handleOffset = offset;
         }
+    }
+    private double rattledAt = -9;
+    /** Chris: locked, and you try it anyway. The handle goes, the door doesn't. It used to answer in total silence, like my landlord. */
+    public void rattle(Rpg g, Actor by) {
+        if (g.time - rattledAt < .7) return;
+        rattledAt = g.time; rattles++; hand(g, by); if (g.sfx != null) g.sfx.play("lock", x, floor + 1.02f, z, .55f, .7f, 14);
+    }
+    /** For the checks: how often this one's been tried and said no. */
+    public int rattles;
+
+    /** Opens (lifts the latch and swings the leaves in) or closes (swings them home; they latch as they arrive). */
+    public void setOpen(Rpg g, boolean o, Actor by, long req) {
+        open = o;
+        if (leaf.length == 0) spawn(g);
+        // (the reach is made only within what an arm and a lean cover, 0.78 m: further out the hand closed on air)
+        // a door (or a gate) swings away from whoever opens it, so it never swings into them: into the room from the
+        // street, out over the step from inside
+        hand(g, by);
         if (o && by != null) swingSign = alongXSide(by) ? 1 : -1;
         // a hand on the handle: the leaf stays where it is until the hand gets there, then goes with the push
         boolean reached = by != null && by.reachKind == Actor.Reach.HANDLE && by.grabAt == g.time;

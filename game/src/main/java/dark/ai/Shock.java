@@ -446,6 +446,7 @@ public final class Shock {
         if (!loud && !m.close) { say(n, pick(n, "Oh... oh no.", "Jesus.", "God. No.", "What in the...")); return; }
         String he = he(m.who, "he", "she");
         say(n, m.close ? first(m.who) + "!" : m.s.bodies() > 1 ? pick(n, "They're dead! They're all dead!", "Oh God! Oh God, all of them!") : m.s.bodies() == 0 ? m.s.limbs() > 0 ? pick(n, "That's an arm! Oh God, that's somebody's arm!", "What is that? What IS that?!") : pick(n, "There's blood everywhere!", "Oh God! Whose is that?!")
+                : city.life.aid.saveable(g.actor(m.who) instanceof Npc v ? v : null) ? pick(n, "Oh my God! Are they breathing?", "They're bleeding! Somebody do something!", "Somebody help them! Please!")   // Simon: he was looking right at us, breathing, and she's telling the street he's dead
                 : pick(n, "Oh my God! Oh my God!", he(m.who, "He's", "She's") + " dead! Oh God, " + he + "'s dead!", "Somebody! Somebody, please!", "No! No, no, no!"));
         scream(n, m.by, m.who);
     }
@@ -507,7 +508,9 @@ public final class Shock {
         if (m.close && m.s.bodies() > 0) help += .3f;   // that's not a body, that's somebody they had lunch with
         if (m.s.bodies() == 0) help = 0;
         boolean kind = t.objective == Temperament.Objective.DEFEND || t.objective == Temperament.Objective.DEFUSE;
-        if (help > flee && (help > report || kind && help > report - .2f)) { helped++; remember(m, false); m.phase = Phase.HELP; m.phaseAt = g.time; m.until = g.time + 12; return true; }
+        if (help > flee && (help > report || kind && help > report - .2f)) { helped++;
+            if (g.actor(m.who) instanceof Npc v && city.life.aid.take(n, v)) { remember(m, false); return false; }   // Simon: still breathing. Stop announcing the poor sod's dead
+            remember(m, false); m.phase = Phase.HELP; m.phaseAt = g.time; m.until = g.time + 12; return true; }
         if (flee > report + .05f) {
             // the ones who'd rather not know: some lock up first, the rest are off, and neither's ringing anybody
             remember(m, t.objective == Temperament.Objective.WITHDRAW);
@@ -537,7 +540,7 @@ public final class Shock {
                 boolean theirs = worksHere(n);
                 Memory k = new Memory("VANDALISM", 0, 0, rpg.world.Places.jurisdiction(m.x, m.z), g.state.minutes, theirs ? .8f : .5f, "witnessed", -m.who, 0, theirs ? "found the shop smashed up" : "found something smashed up");
                 k.witness = n.id; k.withheld = !theirs && g.roll(n.id, m.who + 9) > .35;   // most people reckon somebody else has rung
-                n.remember(k, 24);
+                n.remember(k, Npc.MEMORIES);
             }
             if (by != null && by.alive && g.ai.canSee(n, by)) { sinksIn(m); return true; }
             say(n, pick(n, "What was that?", "Something broke.", "Did you hear that?")); return false;
@@ -557,7 +560,7 @@ public final class Shock {
         String what = m.s.bodies() > 0 ? "a body" : m.s.limbs() > 0 ? "a severed limb" : "blood";
         for (Memory k : m.n.memories) if (k.kind.equals("MURDER") && k.victim == m.who && k.witnessed() && (k.subject != 0 || k.detail.endsWith(what))) return;   // one death, one call
         Memory k = new Memory("MURDER", 0, m.who, rpg.world.Places.jurisdiction(m.x, m.z), g.state.minutes, 1, "witnessed", id, 0, "found " + what);
-        k.withheld = keepsQuiet; m.n.remember(k, 24);
+        k.withheld = keepsQuiet; m.n.remember(k, Npc.MEMORIES);
         g.state.commit("EvidenceFound", m.n.id, m.who, k.jurisdiction, 0, String.format("%s at (%.1f, %.1f)", what, m.x, m.z));
     }
 

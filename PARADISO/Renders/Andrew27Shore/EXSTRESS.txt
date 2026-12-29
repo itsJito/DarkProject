@@ -1,0 +1,22 @@
+0 great-lake: 0.3 s, 6 pictures, filmed at 20 a second
+   mark    0.0  Showers  day 0  9.1000004 h  E 60.0  N -804.0  H 67.5
+   pictures 7.0/10 over 6 | best 7.0 at 0.0 s | worst 7.0 at 0.0 s | worst tenth 7.0 | contrast
+   GRADE 7.0/10 (pictures 7.0) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+1 cascade: 0.3 s, 6 pictures, filmed at 20 a second
+   mark    0.0  Showers  day 0  9.1000004 h  E 278.0  N -31.0  H 97.0
+   pictures 6.4/10 over 6 | best 6.4 at 0.0 s | worst 6.3 at 0.3 s | worst tenth 6.3 | brightness, contrast, washed out
+   GRADE 6.4/10 (pictures 6.4) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+2 lake-approach: 0.3 s, 6 pictures, filmed at 20 a second
+   mark    0.0  Showers  day 0  8.8999996 h  E 530.0  N -820.0  H 204.0
+   pictures 4.8/10 over 6 | best 5.3 at 0.0 s | worst 4.7 at 0.1 s | worst tenth 4.7 | soft, washed out
+   GRADE 4.7/10 (pictures 4.7. REJECTED, under 5) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+3 emerald-bends: 0.3 s, 6 pictures, filmed at 20 a second
+   mark    0.0  Showers  day 0  10.5000000 h  E 1000.0  N -550.0  H 390.0
+   pictures 4.8/10 over 6 | best 4.9 at 0.0 s | worst 4.7 at 0.2 s | worst tenth 4.7 | contrast, washed out, soft
+   GRADE 4.7/10 (pictures 4.7. REJECTED, under 5) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+the worst 3: C:\Users\John\Documents\DarkProject\game\build\watch\PD-Andrew27Shore-worst.png
+REJECTED 2 of 4: lake-approach, emerald-bends

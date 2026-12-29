@@ -14,7 +14,6 @@
       "cooldownMinutes": 480,
       "nerve": 0.45,
       "demandSeconds": 14,
-      "approachFrom": 22,
       "approachTo": 34
     }
   },
@@ -53,13 +52,15 @@
   },
   "needs": {
     "hungerPerGameHour": 0.03125,
-    "restPerGameHour": 0.03,
-    "fatiguePerSprintSecond": 0.006,
-    "fatigueRecoverPerSecond": 0.004,
-    "critical": 0.8
+    "restPerGameHour": 0.05,
+    "fatiguePerGameHour": 0.025,
+    "sleepPerGameHour": 0.25,
+    "fatiguePerSprintSecond": 0.001,
+    "critical": 0.75
   },
   "accounts": [
     { "id": "biz:jeweler", "label": "Fool's Fortune", "start": 4000 },
+    { "id": "biz:clubhouse", "label": "Social Club", "start": 2500 },
     { "id": "biz:vending", "label": "Paradise Vending", "start": 600 },
     {
       "id": "gov:treasury",
@@ -305,6 +306,11 @@
       "restockBelow": 10,
       "restockTo": 30,
       "stock": [
+        { "sku": "mai_tai", "price": 14, "cost": 3, "qty": 20 },
+        { "sku": "blue_paradiso", "price": 13, "cost": 3, "qty": 20 },
+        { "sku": "lava_flow", "price": 12, "cost": 3, "qty": 20 },
+        { "sku": "mojito", "price": 11, "cost": 2, "qty": 20 },
+        { "sku": "daiquiri", "price": 10, "cost": 2, "qty": 20 },
         { "sku": "apple", "price": 1, "cost": 1, "qty": 30 },
         { "sku": "coffee", "price": 5, "cost": 4, "qty": 30 },
         { "sku": "soda", "price": 3, "cost": 1, "qty": 30 },
@@ -314,6 +320,21 @@
         { "sku": "vegan_bowl", "price": 11, "cost": 8, "qty": 120 },
         { "sku": "taco_meal", "price": 12, "cost": 8, "qty": 120 },
         { "sku": "burger_meal", "price": 14, "cost": 10, "qty": 120 }
+      ]
+    },
+    "clubhouse": {
+      "account": "biz:clubhouse",
+      "supplier": "biz:supplier",
+      "restockBelow": 6,
+      "restockTo": 16,
+      "stock": [
+        { "sku": "mai_tai", "price": 14, "cost": 3, "qty": 12 },
+        { "sku": "blue_paradiso", "price": 13, "cost": 3, "qty": 12 },
+        { "sku": "lava_flow", "price": 12, "cost": 3, "qty": 12 },
+        { "sku": "mojito", "price": 11, "cost": 2, "qty": 12 },
+        { "sku": "daiquiri", "price": 10, "cost": 2, "qty": 12 },
+        { "sku": "coffee", "price": 5, "cost": 4, "qty": 12 },
+        { "sku": "soda", "price": 3, "cost": 1, "qty": 20 }
       ]
     },
     "gunstore": {
@@ -738,6 +759,12 @@
           "qty": 4
         },
         {
+          "sku": "basic_backpack",
+          "price": 45,
+          "cost": 22,
+          "qty": 4
+        },
+        {
           "sku": "knife",
           "price": 60,
           "cost": 30,
@@ -791,6 +818,8 @@
     }
   },
   "issuedGarments": [
+    { "sku": "bartender_shirt", "name": "Bartender Collared Shirt", "slot": "top", "index": 5, "color": 23 },
+    { "sku": "bartender_trousers", "name": "Bartender Service Trousers", "slot": "legs", "index": 1, "color": 23 },
     {"sku": "yakuza_jacket", "name": "Slate suit jacket", "slot": "outer", "index": 1, "color": 21},
     {"sku": "yakuza_jacket_ink", "name": "Ink-blue suit jacket", "slot": "outer", "index": 1, "color": 9},
     {"sku": "yakuza_shirt", "name": "Black dress shirt", "slot": "top", "index": 5, "color": 23},
@@ -1311,6 +1340,12 @@
         "label": "serious violence",
         "tier": 3
       },
+      "EXTORTION": {
+        "fine": 600,
+        "custody": 4,
+        "label": "extortion",
+        "tier": 2
+      },
       "ROBBERY": {
         "fine": 900,
         "custody": 6,
@@ -1343,21 +1378,21 @@
   "enforcement": {
     "ladder": {"_doc": "How many dead is several and how many is many, and how many dead police is several. Five and six each take something new that would have been worth four by itself, done after the last level was reached.", "several": 3, "many": 5, "police": 3},
     "_doc": "GDD 6.1 (fictional, data-driven): identification thresholds on combined independent-source confidence, contact range (blocks), search budget (active seconds), Heat decay, rosters and entry points (6.6), recognition thresholds with hysteresis and channel weights. Security cameras, recorders and alarms are the \"security\" section (GDD 2.5.4).",
-    "personOfInterest": 0.2,
-    "suspected": 0.45,
-    "confirmed": 0.7,
+    "personOfInterest": 0.35,
+    "suspected": 0.65,
+    "confirmed": 0.85,
     "confirmSources": 2,
     "contactRange": 28,
     "searchSeconds": 30,
-    "heatHalfLifeMinutes": 240,
-    "heatPerReport": 12,
+    "heatPerHour": 5,
+    "heatPerReport": 5,
     "stars": {
-      "1": "Investigation",
-      "2": "Apprehension",
-      "3": "Coordinated pursuit",
-      "4": "Tactical response",
-      "5": "Regional emergency",
-      "6": "Statewide emergency"
+      "1": "Patrol response",
+      "2": "Priority pursuit",
+      "3": "Major incident",
+      "4": "Tactical emergency",
+      "5": "County emergency",
+      "6": "National emergency"
     },
     "rosters": {
       "patrol": [
@@ -1546,55 +1581,11 @@
     ]
   },
   "market": {
-    "_doc": "GDD 4.8. Legacy package IDs remain stable for saved inventory.",
+    "_doc": "GDD 4.8. The three dealers and how prices move. What the drugs are is in drugs.json.",
     "seed": 7319,
     "spread": 0.4,
     "variation": 0.05,
     "demandFactor": 1.1,
-    "commodities": [
-      {
-        "id": "package_a",
-        "name": "Weed",
-        "tier": 1,
-        "reference": 25,
-        "color": 8302421
-      },
-      {
-        "id": "package_b",
-        "name": "Pills",
-        "tier": 2,
-        "reference": 50,
-        "color": 15565885
-      },
-      {
-        "id": "package_c",
-        "name": "Acid",
-        "tier": 3,
-        "reference": 100,
-        "color": 6208469
-      },
-      {
-        "id": "package_d",
-        "name": "Ecstasy",
-        "tier": 4,
-        "reference": 175,
-        "color": 15492250
-      },
-      {
-        "id": "package_e",
-        "name": "Cocaine",
-        "tier": 5,
-        "reference": 300,
-        "color": 11914717
-      },
-      {
-        "id": "package_f",
-        "name": "Heroin",
-        "tier": 6,
-        "reference": 500,
-        "color": 11636338
-      }
-    ],
     "factions": {
       "independent": 1.0,
       "crew": 0.95,
@@ -1630,6 +1621,7 @@
           "package_b",
           "package_c",
           "package_d",
+          "package_g",
           "package_e"
         ],
         "modifier": {
@@ -1640,6 +1632,7 @@
           "package_b": 8,
           "package_c": 3,
           "package_d": 6,
+          "package_g": 5,
           "package_e": 4
         },
         "funds": 1400
@@ -1651,6 +1644,7 @@
         "catalog": [
           "package_b",
           "package_c",
+          "package_g",
           "package_e",
           "package_f"
         ],
@@ -1661,6 +1655,7 @@
         "stock": {
           "package_b": 6,
           "package_c": 6,
+          "package_g": 6,
           "package_e": 5,
           "package_f": 3
         },
@@ -1672,7 +1667,7 @@
     "tiers": [
       [
         "Professional",
-        -1000000
+        0
       ],
       [
         "Sleazy",
@@ -1680,25 +1675,23 @@
       ],
       [
         "Corrupt",
-        60
+        50
       ],
       [
         "Criminal",
-        110
+        75
       ]
     ],
     "weights": {
-      "THEFT": 4,
-      "ASSAULT": 8,
-      "MURDER": 30,
-      "FINISHED_DOWNED": 40,
-      "VANDALISM": 3,
-      "BRIBE": 12,
+      "THEFT": 5,
+      "ROBBERY": 5,
+      "ASSAULT": 10,
+      "ARMED_ASSAULT": 10,
       "ABUSE_OF_AUTHORITY": 15,
-      "RAMPAGE": 25,
-      "BRANDISHING": 2
+      "HELPLESS": 20,
+      "MURDER": 30
     },
-    "recoveryPerGameHour": 0.6
+    "cleanDay": 2
   },
   "residents": [
     {
@@ -1981,6 +1974,7 @@
       "title": "Stylist",
       "post": "clothing:clerk",
       "schedule": "shop",
+      "rota": [8, 13.6, 8, 13.6, 13.6, -1, -1],
       "employer": "clothing",
       "pocket": 90,
       "checking": 700,
@@ -1997,6 +1991,9 @@
       "title": "Gunstore owner",
       "post": "gunstore:clerk",
       "schedule": "shop",
+      "employer": "gunstore",
+      "rota": [13.6, 8, -1],
+      "slot": 0,
       "pocket": 200,
       "checking": 2500,
       "trait": "wary",
@@ -2010,9 +2007,11 @@
       "npc": "CITIZEN",
       "role": "CIVILIAN",
       "rank": 0,
-      "title": "Resident",
-      "post": "plaza:gather",
-      "schedule": "idle",
+      "title": "Shop assistant",
+      "post": "clothing:floor2",
+      "schedule": "shop",
+      "employer": "clothing",
+      "rota": [-1, -1, 13.6, 8, 13.6, 8, 8],
       "pocket": 160,
       "checking": 600,
       "trait": "generous",
@@ -2057,9 +2056,11 @@
       "npc": "CITIZEN",
       "role": "CIVILIAN",
       "rank": 0,
-      "title": "Resident",
-      "post": "diner:seat",
-      "schedule": "idle",
+      "title": "Shop assistant",
+      "post": "clothing:floor",
+      "schedule": "shop",
+      "employer": "clothing",
+      "rota": [13.6, 8, -1, -1, 8, 13.6, 13.6],
       "pocket": 110,
       "checking": 900,
       "trait": "romantic",
@@ -2356,7 +2357,7 @@
     },
     {
       "key": "mafiaAssociate",
-      "rota": [11.5, 15.6, -1, -1],
+      "rota": [7, 11.3, 15.6, -1],
       "slot": 0,
       "name": "Joey Marino",
       "female": false,
@@ -2734,6 +2735,9 @@
       "title": "Bank teller",
       "post": "bank:teller",
       "schedule": "bank",
+      "employer": "bank",
+      "rota": [10.6, 9, -1],
+      "slot": 0,
       "pocket": 90,
       "checking": 1600,
       "trait": "patient",
@@ -2749,6 +2753,9 @@
       "title": "Jeweler",
       "post": "jeweler:clerk",
       "schedule": "shop",
+      "employer": "jeweler",
+      "rota": [13.6, 8, -1],
+      "slot": 0,
       "pocket": 120,
       "checking": 2100,
       "trait": "sharp",
@@ -2776,11 +2783,119 @@
     {"key": "cook2", "name": "Wes Holloway", "female": false, "npc": "MERCHANT", "role": "SERVICE_WORKER", "rank": 0, "title": "Diner cook", "post": "diner:cook", "schedule": "shop", "employer": "diner", "rota": [7, 11.3, 15.6, -1], "slot": 1, "pocket": 60, "checking": 350, "trait": "practical", "ambition": ""},
     {"key": "cook3", "name": "Bea Lindqvist", "female": true, "npc": "MERCHANT", "role": "SERVICE_WORKER", "rank": 0, "title": "Diner cook", "post": "diner:cook", "schedule": "shop", "employer": "diner", "rota": [7, 11.3, 15.6, -1], "slot": 2, "pocket": 60, "checking": 350, "trait": "calm", "ambition": ""},
     {"key": "cook4", "name": "Arturo Pina", "female": false, "npc": "MERCHANT", "role": "SERVICE_WORKER", "rank": 0, "title": "Diner cook", "post": "diner:cook", "schedule": "shop", "employer": "diner", "rota": [7, 11.3, 15.6, -1], "slot": 3, "pocket": 60, "checking": 350, "trait": "talkative", "ambition": ""},
-    {"key": "waiter2", "name": "Colette Duran", "female": true, "npc": "MERCHANT", "role": "SERVICE_WORKER", "rank": 0, "title": "Waiter", "post": "restaurant:dining", "schedule": "shop", "employer": "restaurant", "rota": [11.5, 15.6, -1, -1], "slot": 1, "pocket": 60, "checking": 350, "trait": "cheerful", "ambition": ""},
-    {"key": "waiter3", "name": "Desmond Achebe", "female": false, "npc": "MERCHANT", "role": "SERVICE_WORKER", "rank": 0, "title": "Waiter", "post": "restaurant:dining", "schedule": "shop", "employer": "restaurant", "rota": [11.5, 15.6, -1, -1], "slot": 2, "pocket": 60, "checking": 350, "trait": "quiet", "ambition": ""},
-    {"key": "waiter4", "name": "Yara Haddix", "female": true, "npc": "MERCHANT", "role": "SERVICE_WORKER", "rank": 0, "title": "Waiter", "post": "restaurant:dining", "schedule": "shop", "employer": "restaurant", "rota": [11.5, 15.6, -1, -1], "slot": 3, "pocket": 60, "checking": 350, "trait": "restless", "ambition": ""},
+    {"key": "waiter2", "name": "Colette Duran", "female": true, "npc": "MERCHANT", "role": "SERVICE_WORKER", "rank": 0, "title": "Waiter", "post": "restaurant:dining", "schedule": "shop", "employer": "restaurant", "rota": [7, 11.3, 15.6, -1], "slot": 1, "pocket": 60, "checking": 350, "trait": "cheerful", "ambition": ""},
+    {"key": "waiter3", "name": "Desmond Achebe", "female": false, "npc": "MERCHANT", "role": "SERVICE_WORKER", "rank": 0, "title": "Waiter", "post": "restaurant:dining", "schedule": "shop", "employer": "restaurant", "rota": [7, 11.3, 15.6, -1], "slot": 2, "pocket": 60, "checking": 350, "trait": "quiet", "ambition": ""},
+    {"key": "waiter4", "name": "Yara Haddix", "female": true, "npc": "MERCHANT", "role": "SERVICE_WORKER", "rank": 0, "title": "Waiter", "post": "restaurant:dining", "schedule": "shop", "employer": "restaurant", "rota": [7, 11.3, 15.6, -1], "slot": 3, "pocket": 60, "checking": 350, "trait": "restless", "ambition": ""},
     {"key": "employee2", "name": "Milo Sandoval", "female": false, "npc": "MERCHANT", "role": "SERVICE_WORKER", "rank": 0, "title": "Store clerk", "post": "store:aisle", "schedule": "shop", "employer": "store", "rota": [13.6, 8, -1], "slot": 0, "pocket": 60, "checking": 350, "trait": "easygoing", "ambition": ""},
-    {"key": "employee3", "name": "Joan Petrie", "female": true, "npc": "MERCHANT", "role": "SERVICE_WORKER", "rank": 0, "title": "Store clerk", "post": "store:aisle", "schedule": "shop", "employer": "store", "rota": [13.6, 8, -1], "slot": 2, "pocket": 60, "checking": 350, "trait": "nosy", "ambition": ""}
+    {"key": "employee3", "name": "Joan Petrie", "female": true, "npc": "MERCHANT", "role": "SERVICE_WORKER", "rank": 0, "title": "Store clerk", "post": "store:aisle", "schedule": "shop", "employer": "store", "rota": [13.6, 8, -1], "slot": 2, "pocket": 60, "checking": 350, "trait": "nosy", "ambition": ""},
+    {
+      "key": "gunClerk2",
+      "name": "Curtis Boyle",
+      "female": false,
+      "npc": "MERCHANT",
+      "role": "SERVICE_WORKER",
+      "rank": 0,
+      "title": "Gunstore clerk",
+      "post": "gunstore:clerk2",
+      "schedule": "shop",
+      "employer": "gunstore",
+      "rota": [13.6, 8, -1],
+      "slot": 1,
+      "pocket": 60,
+      "checking": 350,
+      "trait": "blunt",
+      "ambition": "a cabin up north"
+    },
+    {
+      "key": "gunClerk3",
+      "name": "Renee Ortega",
+      "female": true,
+      "npc": "MERCHANT",
+      "role": "SERVICE_WORKER",
+      "rank": 0,
+      "title": "Gunstore clerk",
+      "post": "gunstore:clerk",
+      "schedule": "shop",
+      "employer": "gunstore",
+      "rota": [13.6, 8, -1],
+      "slot": 2,
+      "pocket": 60,
+      "checking": 350,
+      "trait": "careful",
+      "ambition": "make the shooting team"
+    },
+    {
+      "key": "jeweler2",
+      "name": "Theo Lindqvist",
+      "female": false,
+      "npc": "MERCHANT",
+      "role": "SERVICE_WORKER",
+      "rank": 0,
+      "title": "Jeweler's assistant",
+      "post": "jeweler:clerk2",
+      "schedule": "shop",
+      "employer": "jeweler",
+      "rota": [13.6, 8, -1],
+      "slot": 1,
+      "pocket": 60,
+      "checking": 350,
+      "trait": "patient",
+      "ambition": "learn to set stones"
+    },
+    {
+      "key": "jeweler3",
+      "name": "Marisol Vega",
+      "female": true,
+      "npc": "MERCHANT",
+      "role": "SERVICE_WORKER",
+      "rank": 0,
+      "title": "Jeweler's assistant",
+      "post": "jeweler:clerk",
+      "schedule": "shop",
+      "employer": "jeweler",
+      "rota": [13.6, 8, -1],
+      "slot": 2,
+      "pocket": 60,
+      "checking": 350,
+      "trait": "charming",
+      "ambition": "a place of her own"
+    },
+    {
+      "key": "teller2",
+      "name": "Gail Whitcomb",
+      "female": true,
+      "npc": "MERCHANT",
+      "role": "SERVICE_WORKER",
+      "rank": 0,
+      "title": "Bank teller",
+      "post": "bank:teller2",
+      "schedule": "bank",
+      "employer": "bank",
+      "rota": [10.6, 9, -1],
+      "slot": 1,
+      "pocket": 60,
+      "checking": 350,
+      "trait": "cheerful",
+      "ambition": "a week on the water"
+    },
+    {
+      "key": "teller3",
+      "name": "Desmond Price",
+      "female": false,
+      "npc": "MERCHANT",
+      "role": "SERVICE_WORKER",
+      "rank": 0,
+      "title": "Bank teller",
+      "post": "bank:teller",
+      "schedule": "bank",
+      "employer": "bank",
+      "rota": [10.6, 9, -1],
+      "slot": 2,
+      "pocket": 60,
+      "checking": 350,
+      "trait": "fussy",
+      "ambition": "the branch manager's desk"
+    }
   ],
   "roles": {
     "CIVILIAN": {
@@ -2794,11 +2909,7 @@
       ]
     },
     "SERVICE_WORKER": {
-      "ranks": [
-        "Employee",
-        "Senior Employee",
-        "Supervisor"
-      ],
+      "ranks": ["Entry", "Experienced", "Veteran"],
       "org": "store",
       "perms": [
         [
@@ -2840,11 +2951,7 @@
       ]
     },
     "MEDICAL_RESPONDER": {
-      "ranks": [
-        "Trainee",
-        "Medic",
-        "Lead Medic"
-      ],
+      "ranks": ["Entry", "Experienced", "Veteran"],
       "org": "clinic",
       "perms": [
         [
@@ -3328,7 +3435,10 @@
       ],
       "entry": "mafia_collection",
       "rule": "profile:Sleazy"
-    }
+    },
+    {"id": "yakuza_intro", "role": "YAKUZA", "giver": "yakuzaLieutenant", "org": "yakuza", "pay": "$100-250 an assignment from the house, in cash", "obligations": "Discretion, and business done properly", "discover": ["talk", "referral"], "entry": "yakuza_trial", "rule": "none"},
+    {"id": "demonios_intro", "role": "DEMONIOS", "giver": "demoniosPalabrero", "org": "demonios", "pay": "$100-250 a job from the crew, in cash", "obligations": "Back the crew up, bring back what is theirs", "discover": ["talk", "referral"], "entry": "demonios_trial", "rule": "profile:Sleazy"},
+    {"id": "kinfolk_intro", "role": "KINFOLK", "giver": "kinfolkShotcaller", "org": "kinfolk", "pay": "$100-250 an assignment from the Nation, in cash", "obligations": "Show up for the set and for the block", "discover": ["talk", "referral"], "entry": "kinfolk_trial", "rule": "none"}
   ],
   "tasks": {
     "errand": {
@@ -4075,7 +4185,25 @@
           "seconds": 10
         }
       ]
-    }
+    },
+    "yakuza_trial": {"role": "YAKUZA", "title": "An introduction", "giver": "yakuzaLieutenant", "entry": true, "steps": [{"do": "meet", "to": "yakuzaMember", "label": "Introduce yourself to Kenji Mori", "say": "Mr. Takahashi mentioned you. Stand up straight."}, {"do": "use", "at": "restaurant:door", "seconds": 8, "label": "Watch the restaurant door"}, {"do": "meet", "to": "yakuzaLieutenant", "label": "Report to Hiroshi Takahashi", "say": "Good. You were on time. Most are not."}]},
+    "yakuza_duty": {"role": "YAKUZA", "title": "House business", "giver": "yakuzaLieutenant", "payer": "org:yakuza", "route": "POCKET", "pay": [100, 250], "duty": true, "steps": [{"do": "meet", "to": "yakuzaMember2", "label": "Pick up the box from Sayaka Inoue", "say": "Do not open it. Do not shake it."}, {"do": "carry", "item": "hot_goods", "at": "warehouse:door", "label": "Take the box to the warehouse"}, {"do": "meet", "to": "yakuzaLieutenant", "label": "Report to Hiroshi Takahashi", "say": "Then we are square."}]},
+    "yakuza_milestone2": {"role": "YAKUZA", "title": "Silent Oath", "giver": "yakuzaLieutenant", "payer": "org:yakuza", "route": "POCKET", "pay": [150, 250], "milestone": 2, "steps": [{"do": "meet", "to": "yakuzaMember", "label": "Hear Kenji out about the dispute", "say": "The diner says we never agreed to anything."}, {"do": "meet", "to": "cook", "label": "Settle it at the diner", "say": "Fine. Tell them fine. No trouble."}, {"do": "meet", "to": "yakuzaLieutenant", "label": "Tell Takahashi how it ended", "say": "And you said nothing to anybody. Good."}]},
+    "yakuza_milestone3": {"role": "YAKUZA", "title": "Black Ledger", "giver": "yakuzaLieutenant", "payer": "org:yakuza", "route": "POCKET", "pay": [150, 250], "milestone": 3, "steps": [{"do": "meet", "to": "yakuzaAssociate2", "label": "Put Mei Kobayashi on the shift", "say": "Two hours. I will count twice."}, {"do": "use", "at": "warehouse:dispatcher", "seconds": 12, "label": "Check the stock against the ledger"}, {"do": "meet", "to": "yakuzaLieutenant", "label": "Hand Takahashi the ledger", "say": "The numbers match. They did not last month."}]},
+    "yakuza_milestone4": {"role": "YAKUZA", "title": "Broken Order", "giver": "yakuzaLieutenant", "payer": "org:yakuza", "route": "POCKET", "pay": [150, 250], "milestone": 4, "steps": [{"do": "meet", "to": "yakuzaMember", "label": "Get Kenji's side", "say": "She gives my people orders. Mine."}, {"do": "meet", "to": "yakuzaMember2", "label": "Get Sayaka's side", "say": "Somebody has to. He sleeps until noon."}, {"do": "use", "at": "compound_yakuza:p0", "seconds": 12, "label": "Sit them down and settle it"}, {"do": "meet", "to": "yakuzaLieutenant", "label": "Report to Takahashi", "say": "They bowed to each other. I nearly fell over."}]},
+    "yakuza_milestone5": {"role": "YAKUZA", "title": "The Empty Chair", "giver": "yakuzaLieutenant", "payer": "org:yakuza", "route": "POCKET", "pay": [150, 250], "milestone": 5, "steps": [{"do": "meet", "to": "yakuzaMember", "label": "Ask Kenji for his support", "say": "You have it. You had it a while ago."}, {"do": "meet", "to": "yakuzaMember2", "label": "Ask Sayaka for hers", "say": "Yes. Do not make me regret it."}, {"do": "use", "at": "compound_yakuza:p0", "seconds": 12, "label": "Take the seat at the table"}, {"do": "meet", "to": "yakuzaLieutenant", "label": "Speak with Takahashi", "say": "The chair is yours. I am tired of it."}]},
+    "demonios_trial": {"role": "DEMONIOS", "title": "Meet the crew", "giver": "demoniosPalabrero", "entry": true, "steps": [{"do": "meet", "to": "demoniosHomeboy", "label": "Say hi to Héctor", "say": "So you're the new one. You don't look like much."}, {"do": "carry", "item": "hot_goods", "at": "court:hangout", "label": "Drop the box at the basketball court"}, {"do": "meet", "to": "demoniosPalabrero", "label": "Go back to Mateo", "say": "You came back. Half of them don't."}]},
+    "demonios_duty": {"role": "DEMONIOS", "title": "Crew work", "giver": "demoniosPalabrero", "payer": "org:demonios", "route": "POCKET", "pay": [100, 250], "duty": true, "steps": [{"do": "meet", "to": "demoniosHomeboy2", "label": "See what Marisol needs moved", "say": "This. Now. Don't stop for nobody."}, {"do": "carry", "item": "hot_goods", "at": "warehouse:door", "label": "Drop it at the warehouse"}, {"do": "meet", "to": "demoniosPalabrero", "label": "Tell Mateo it's done", "say": "Órale. That's how you do it."}]},
+    "demonios_milestone2": {"role": "DEMONIOS", "title": "One of Us", "giver": "demoniosPalabrero", "payer": "org:demonios", "route": "POCKET", "pay": [150, 250], "milestone": 2, "steps": [{"do": "meet", "to": "demoniosChequeo", "label": "Pick up Emiliano's problem", "say": "They won't pay me, bro. They laughed."}, {"do": "meet", "to": "cook", "label": "Talk to the diner about it", "say": "Okay, okay! Tell the kid he gets paid."}, {"do": "meet", "to": "demoniosPalabrero", "label": "Tell Mateo", "say": "You stood up for him. You're one of us now."}]},
+    "demonios_milestone3": {"role": "DEMONIOS", "title": "Red Horizon", "giver": "demoniosPalabrero", "payer": "org:demonios", "route": "POCKET", "pay": [150, 250], "milestone": 3, "steps": [{"do": "meet", "to": "demoniosWarehouse", "label": "Send Rafael to the warehouse", "say": "On it, jefe. Heh. Sounds weird."}, {"do": "meet", "to": "demoniosWarehouse2", "label": "Send Natalia with him", "say": "He's not driving, right?"}, {"do": "use", "at": "compound_demonios:p0", "seconds": 12, "label": "Count what came in"}, {"do": "meet", "to": "demoniosPalabrero", "label": "Account for it with Mateo", "say": "All of it? Nobody skimmed? Wow."}]},
+    "demonios_milestone4": {"role": "DEMONIOS", "title": "Fire Lines", "giver": "demoniosPalabrero", "payer": "org:demonios", "route": "POCKET", "pay": [150, 250], "milestone": 4, "steps": [{"do": "meet", "to": "demoniosHomeboy", "label": "Hear Héctor out", "say": "That corner was mine before she could walk."}, {"do": "meet", "to": "demoniosHomeboy2", "label": "Hear Marisol out", "say": "He's never on it! Ask anybody!"}, {"do": "use", "at": "compound_demonios:p0", "seconds": 12, "label": "Settle who works where"}, {"do": "meet", "to": "demoniosPalabrero", "label": "Tell Mateo", "say": "And nobody got stabbed. Look at you."}]},
+    "demonios_milestone5": {"role": "DEMONIOS", "title": "Crown of Ash", "giver": "demoniosPalabrero", "payer": "org:demonios", "route": "POCKET", "pay": [150, 250], "milestone": 5, "steps": [{"do": "meet", "to": "demoniosHomeboy", "label": "Get Héctor behind you", "say": "Always was. Go get it."}, {"do": "meet", "to": "demoniosHomeboy2", "label": "Get Marisol behind you", "say": "Took you long enough."}, {"do": "meet", "to": "demoniosWarehouse", "label": "Get Rafael behind you", "say": "The warehouse is with you."}, {"do": "meet", "to": "demoniosPalabrero", "label": "Face Mateo", "say": "It's heavy, you know. Here. It's yours."}]},
+    "kinfolk_trial": {"role": "KINFOLK", "title": "Come meet the family", "giver": "kinfolkShotcaller", "entry": true, "steps": [{"do": "meet", "to": "kinfolkYg", "label": "Meet Terrence at the court", "say": "Darius said somebody was coming. You eat yet?"}, {"do": "carry", "item": "hot_goods", "at": "court:hangout", "label": "Bring the box to the court"}, {"do": "meet", "to": "kinfolkShotcaller", "label": "Check in with Darius", "say": "You helped out and you didn't ask what for. I like that."}]},
+    "kinfolk_duty": {"role": "KINFOLK", "title": "For the set", "giver": "kinfolkShotcaller", "payer": "org:kinfolk", "route": "POCKET", "pay": [100, 250], "duty": true, "steps": [{"do": "meet", "to": "kinfolkYg2", "label": "See what Imani needs", "say": "Take this over there for me? Thank you, baby."}, {"do": "carry", "item": "hot_goods", "at": "warehouse:door", "label": "Drop it at the warehouse"}, {"do": "meet", "to": "kinfolkShotcaller", "label": "Check in with Darius", "say": "That's love. Appreciate you."}]},
+    "kinfolk_milestone2": {"role": "KINFOLK", "title": "Homecoming", "giver": "kinfolkShotcaller", "payer": "org:kinfolk", "route": "POCKET", "pay": [150, 250], "milestone": 2, "steps": [{"do": "meet", "to": "kinfolkBg", "label": "Find out what's up with Jalen", "say": "Moms is sick. I ain't been able to work."}, {"do": "meet", "to": "kinfolkBg2", "label": "Get Quincy to cover for him", "say": "Yeah, I got him. That's my brother."}, {"do": "meet", "to": "kinfolkShotcaller", "label": "Tell Darius", "say": "You handled that like family. So you're family."}]},
+    "kinfolk_milestone3": {"role": "KINFOLK", "title": "Hold the Line", "giver": "kinfolkShotcaller", "payer": "org:kinfolk", "route": "POCKET", "pay": [150, 250], "milestone": 3, "steps": [{"do": "meet", "to": "kinfolkYg", "label": "Give Terrence the court", "say": "I got the court. Go."}, {"do": "meet", "to": "kinfolkYg2", "label": "Give Imani the corner", "say": "Say less."}, {"do": "meet", "to": "kinfolkCorner", "label": "Sort out what's bothering Marcus", "say": "I just wanted somebody to ask me, man."}, {"do": "meet", "to": "kinfolkShotcaller", "label": "Tell Darius", "say": "Two people working and one calmed down. Nice."}]},
+    "kinfolk_milestone4": {"role": "KINFOLK", "title": "Common Blood", "giver": "kinfolkShotcaller", "payer": "org:kinfolk", "route": "POCKET", "pay": [150, 250], "milestone": 4, "steps": [{"do": "meet", "to": "kinfolkClub", "label": "Bring in Terrence Walker's set", "say": "If the court's in, we're in."}, {"do": "meet", "to": "kinfolkYg", "label": "Bring in the court", "say": "The club's coming? Then so are we."}, {"do": "use", "at": "compound_kinfolk:p0", "seconds": 12, "label": "Split the costs evenly"}, {"do": "meet", "to": "kinfolkShotcaller", "label": "Tell Darius", "say": "Both sets, one table, no arguing. First time ever."}]},
+    "kinfolk_milestone5": {"role": "KINFOLK", "title": "One Nation", "giver": "kinfolkShotcaller", "payer": "org:kinfolk", "route": "POCKET", "pay": [150, 250], "milestone": 5, "steps": [{"do": "meet", "to": "kinfolkClub2", "label": "Ask Simone for her set", "say": "You got us. All of us."}, {"do": "meet", "to": "kinfolkClub5", "label": "Ask Andre for his", "say": "We been waiting on you to ask."}, {"do": "meet", "to": "kinfolkYg2", "label": "Ask Imani", "say": "You don't even have to ask me."}, {"do": "meet", "to": "kinfolkShotcaller", "label": "Sit down with Darius", "say": "Then it's settled. Take care of them."}]}
   },
   "loadout": {
     "handguns": 2,
@@ -4116,10 +4244,5 @@
       "INDEPENDENT_CRIMINAL"
     ]
   ],
-  "noJointExecutive": [
-    [
-      "UNION",
-      "MAFIA"
-    ]
-  ]
+  "noJointExecutive": [["UNION", "MAFIA"], ["UNION", "YAKUZA"], ["UNION", "DEMONIOS"], ["UNION", "KINFOLK"]]
 }

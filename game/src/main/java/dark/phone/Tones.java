@@ -28,6 +28,13 @@ public final class Tones {
         m.put("brickle.end", make(rate, .3f, b -> { tick(b, rate, 0, .4f, 1900); poly(b, rate, .01f, .09f, 784, .15f); poly(b, rate, .1f, .16f, 523.25f, .15f); }));
         m.put("brickle.ringback", make(rate, 2.05f, b -> { sine(b, rate, 0, 2, 440, .10f); sine(b, rate, 0, 2, 480, .10f); band(b, rate); }));
         m.put("brickle.sms", make(rate, .9f, b -> { for (int r = 0; r < 2; r++) for (int i = 0; i < 3; i++) poly(b, rate, r * .4f + i * .075f, i == 2 ? .22f : .07f, new float[]{1568, 1864.7f, 2349.3f}[i], .19f); }));
+        // the smartphones. They had a ringtone menu and one ringtone, Simon. That's a menu with a picture of food on it
+        m.put("smart.ring1", make(rate, 1.5f, b -> { for (int r = 0; r < 2; r++) for (int i = 0; i < 4; i++) poly(b, rate, r * .62f + i * .11f, .16f, i % 2 == 0 ? 988 : 1319, .2f); }));
+        m.put("smart.ring2", make(rate, 1.9f, b -> { float[] n = {1047, 1319, 1568, 2093, 1568}; for (int i = 0; i < 5; i++) { sine(b, rate, i * .19f, .5f, n[i], .09f); poly(b, rate, i * .19f, .6f, n[i], .12f); } }));
+        m.put("smart.sms1", make(rate, .4f, b -> { poly(b, rate, 0, .1f, 988, .2f); poly(b, rate, .1f, .26f, 1319, .2f); }));
+        m.put("smart.sms2", make(rate, .7f, b -> { sine(b, rate, 0, .5f, 1568, .09f); sine(b, rate, .12f, .55f, 2093, .08f); }));
+        // a motor with a lump on it, in a pocket
+        m.put("phone.buzz", make(rate, .85f, b -> { for (int r = 0; r < 2; r++) { sine(b, rate, r * .45f, .32f, 158, .2f); sine(b, rate, r * .45f, .32f, 316, .08f); scrape(b, rate, r * .45f, .32f, .05f); } }));
         // semitones from A4, two notes to a beat. -99 is a rest
         m.put("brickle.ring0", tune(rate, .105f, new int[]{7, 12, 16, 19, 16, 12, 14, 17, 21, 17, 14, 11, 12, 16, 19, 24, -99, 24}, new int[]{-12, -99, -5, -99, -12, -99, -10, -99, -3, -99, -5, -99, -12, -99, -5, -99, -12, -99}));
         m.put("brickle.ring1", tune(rate, .125f, new int[]{3, -99, 3, 6, -99, 10, 8, 6, 3, -99, 3, 6, 13, -99, 10, -99}, new int[]{-21, -21, -99, -21, -99, -21, -16, -99, -21, -21, -99, -21, -14, -99, -16, -99}));

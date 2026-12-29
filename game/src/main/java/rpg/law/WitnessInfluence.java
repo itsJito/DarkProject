@@ -33,7 +33,9 @@ public final class WitnessInfluence {
         chance=Math.clamp(chance,0,0.85f);
         memory.influenceTried=true;
         boolean accepted=g.roll(witness.id,memory.eventId^request^method.hashCode())<chance;
-        String answer=accepted?(bribe?"Keep your voice down. I won't tell.":threat?"All right. Leave me alone.":"I'll leave this one to your conscience."):(bribe?"You cannot buy my silence. " + "The police" + " will hear about this offer.":threat?"Threats won't silence me. I'm telling " + "the police.":"I know what I saw. You must answer for it.");
+        // these folks talked like a church play ("You must answer for it"). Now they live on the block. data/talk/crime.txt
+        String answer=g.city.banter.line("witness."+(accepted?(bribe?"bribed":threat?"scared":"talked_round"):(bribe?"no_sale":threat?"not_scared":"wont")),witness,actor,true);
+        if(answer==null)answer=accepted?"Fine. I didn't see it.":"I know what I saw.";
         if(accepted) {
             memory.withheld=true;
             if(bribe)g.city.money.hand(actor.id,witness.id,price,"bribe to stay quiet",memory.eventId);
@@ -46,7 +48,7 @@ public final class WitnessInfluence {
                 String kind=bribe?"BRIBERY":"DISORDERLY";
                 var event=g.state.commit("CrimeCommitted",actor.id,witness.id,memory.jurisdiction,request,kind+" during an attempt to stop a witness");
                 var added=new Memory(kind,actor.id,witness.id,memory.jurisdiction,g.state.minutes,1,"witnessed",event.id(),0,bribe?"offered a bribe to stop a report":"threatened a witness");
-                added.witness=witness.id;witness.remember(added,24);g.law.crimes++;g.law.witnessed++;
+                added.witness=witness.id;witness.remember(added, Npc.MEMORIES);g.law.crimes++;g.law.witnessed++;
                 g.state.commit("CrimeWitnessed",witness.id,actor.id,memory.jurisdiction,event.id(),kind);
             }
             witness.nextThink=0;

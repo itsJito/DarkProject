@@ -90,9 +90,10 @@ public final class Technique {
     /** Centre to centre when it lands with the arm nearly straight. Stand closer than this and you're hugging him, which is all we ever did. */
     float gap() {
         if (gap > 0) return gap;
-        float[] k = keys[2]; float px = rpg.actor.Body.PX, arm = switch (shape()) { case HOOK -> lead() ? .38f : .44f; case RISING -> .33f; case OVER -> .23f; default -> body() ? .32f : .31f; };
-        float deep = switch (shape()) { case HOOK -> body() ? .05f : .10f; case RISING -> .17f; default -> body() ? .19f : .28f; };
-        return gap = (lead() ? 6 : -6) * px * (float) Math.sin(k[Pose.TWIST]) + .5f * (float) Math.sin(k[Pose.LEAN]) + k[Pose.SHIFT] * px + arm + deep;
+        float[] k = keys[2]; float px = rpg.actor.Body.PX, arm = switch (shape()) { case HOOK -> lead() ? .40f : .46f; case RISING -> .41f; case OVER -> .29f; default -> body() ? .35f : .35f; };
+        float deep = switch (shape()) { case HOOK -> body() ? .14f : .12f; case RISING -> .17f; default -> body() ? .19f : .28f; };
+        if (family == Family.PUSH || family == Family.SHOVE) return gap = .92f;   // hands on him inside a metre, however far back it started
+        return gap = (lead() ? 6 : -6) * px * (float) Math.sin(k[Pose.TWIST]) + .5f * (float) Math.sin(k[Pose.LEAN]) + k[Pose.SHIFT] * px + arm + deep - .04f;   // a thumb closer than the sums say, or half of them just brush him
     }
     private float gap;
 

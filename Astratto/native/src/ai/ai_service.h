@@ -84,6 +84,8 @@ private:
     /** (2.10) The places walkers steer round now: x, y, z, radius, and the time each lapses. */
     struct Avoid { float x, y, z, radius; double until; };
     std::vector<Avoid> avoids_;
+    /** Shoulder room for somebody walking: whoever is beside them is given space, whoever is just ahead is let go first. */
+    void shoulders(const Agent& a, float& wantX, float& wantZ) const;
     void steerClear(const Agent& a, float goalX, float goalZ, float& wantX, float& wantZ) const;
     std::vector<astratto_handle> order_;
     std::vector<std::unique_ptr<class Pathfinder>> finders_;

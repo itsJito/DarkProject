@@ -9,9 +9,11 @@ public final class Cue {
     public static final int INK = 0xE80B1017, HEAD = 0xF0121A24, TEXT = 0xFFEFF3F8, MUTED = 0xFF9BABBC, OFF = 0xFF7A8795, RULE = 0x30FFFFFF;
     public static final int BLUE = 0xFF8FC7FF, GREEN = 0xFF7FD69A, AMBER = 0xFFFFC46B, RED = 0xFFFF6A5C;
 
+    /** Black box, white edge, for whoever can't read gray on a sunset. Settings sets it. */
+    public static boolean contrast;
     public static void slab(Ui2D ui, float x, float y, float w, float h, int hue) {
-        ui.rect(x + 3, y + 4, w, h, 0x50000000);
-        ui.rect(x, y, w, h, INK);
+        if (!contrast) ui.rect(x + 3, y + 4, w, h, 0x50000000); else ui.rect(x - 2, y - 2, w + 4, h + 4, TEXT);
+        ui.rect(x, y, w, h, contrast ? 0xFF000000 : INK);
         ui.rect(x, y, 4, h, hue);
     }
     /** The strip along the top that carries the title. */

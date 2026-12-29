@@ -37,6 +37,7 @@ public final class CityAcceptance {
         motion = new MotionQa(g);
         File film = shots == null ? new File("build/reels/run.reel") : new File(new File(shots).getAbsoluteFile().getParentFile(), "reels/" + new File(shots).getName().replace("city-shots-", "") + ".reel");
         reel = gfx.exstress(win.width, win.height, film, Integer.parseInt(System.getenv().getOrDefault("EXSTRESS_MB", "384")));
+        reel.rate = take -> CityChecksReel.rate(take, lastSection == null ? "" : lastSection);
         gfx.findLamps(g.vox);
         // the rest get dressed when somebody first sees them: 500 at once was ten seconds of waiting
         gfx.preload(System.getenv("CITY_ONLY") == null ? g.npcs : g.npcs.stream().filter(n -> n.distTo(g.player) < 60).toList()); gfx.preload(List.of(g.player));
@@ -96,6 +97,7 @@ public final class CityAcceptance {
     private void timings() {
         closeTiming();
         if (timings.isEmpty()) return;
+        if (filmNs > 0) System.out.printf("    (where the time went) world %.0f s, finding the shot %.0f s, drawing %.0f s, saving pictures %.0f s%n", tickNs / 1e9, aimNs / 1e9, drawNs / 1e9, filmNs / 1e9);
         double total = 0; for (Timing x : timings) total += x.wall;
         List<Timing> slow = new ArrayList<>(timings);
         slow.sort((a, b) -> Double.compare(b.wall, a.wall));
@@ -178,12 +180,12 @@ public final class CityAcceptance {
             game.tick(1 / 60f);
             long t1 = System.nanoTime();
             // Explicit logic runs often advance one frame per call. Keep their cadence across calls.
-            simulationFrame++;
-            if (reel.rolling()) CityChecksReel.aim(1 / 60f);
+            simulationFrame++; CityChecks.walked();
+            if (reel.rolling()) CityChecksReel.aim(1 / 60f); long t2 = System.nanoTime(); aimNs += t2 - t1;
             if (drawAll || reel.rolling() || motion.recording() || g.ui.picking != null || FIXED_CADENCE && g.ui.screen != null || (FIXED_CADENCE ? simulationFrame % DRAW_EVERY == 0 : i % DRAW_EVERY == 0 || i == n - 1)) draw();
-            tickNs += t1 - t0; drawNs += System.nanoTime() - t1;
+            tickNs += t1 - t0; drawNs += System.nanoTime() - t2; long t3 = System.nanoTime();
             if (motion.recording()) { motion.sample(); captureMotion(); }
-            if (reel.rolling()) reel.frame(g.time, reel.due() ? CityChecksReel.facts(g) : List.of(), CityChecksReel.shot());
+            if (reel.rolling()) reel.frame(g.time, reel.due() ? CityChecksReel.facts(g) : List.of(), CityChecksReel.shot()); filmNs += System.nanoTime() - t3;   // Hoodie, that's the 180 seconds nobody could account for
             if (LEAK_WATCH && ++leakTick % 30 == 0) leakWatch();
         }
     }
@@ -205,7 +207,7 @@ public final class CityAcceptance {
         CityChecksReel.packUp(); reel.cut(); need("the film isn't blank (" + reel.blanks() + " blank)", reel.blanks() == 0);
     }
     /** Wall time spent stepping the world and drawing it (for the section times). */
-    long tickNs, drawNs;
+    long tickNs, drawNs, aimNs, filmNs;
     /** Adam: just before and just after a picture is taken. For showing a pose that isn't the game's own, like a fall out of the lab. */
     Runnable dress, undress;
     void draw() { if (dress == null) shoot(); else { dress.run(); try { shoot(); } finally { undress.run(); } } }

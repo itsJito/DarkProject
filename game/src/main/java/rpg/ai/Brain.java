@@ -90,16 +90,15 @@ public final class Brain {
         }
         // (0.3.9) a companion: the order rules, then the leader's fight (Companions), then themselves - badly hurt, they
         // get out of it, as anyone would
-        if (n.companionOf != 0) {
+        if (n.companionOf != 0 && !companions.ownTrouble(n)) {
             Actor leader = g.actor(n.companionOf), target = ai.threatFor(n);
-            boolean beaten = n.hp < n.maxHp() * 0.2f && target != null && n.order != Companions.Order.ATTACK;
+            boolean beaten = target != null && companions.runs(n, target);
             Goal next = beaten ? Goal.FLEE : target == null ? Goal.FOLLOW : Goal.FIGHT;
             if (next != n.goal) { n.hasGoalPos = false; n.legs = null; n.tactic = null; n.goalSince = g.time; g.interact.cancel(n, "companion's duty changed"); }
             n.goal = next; n.fightTarget = target == null || beaten ? 0 : target.id;
             if (beaten) { n.fearOf = target.id; n.fearX = target.x; n.fearZ = target.z; n.fearSeenAt = g.time; }
             n.hunt = null; n.investigation = null;
-            if (n.shieldWallUntil > 0 && g.time > n.shieldWallUntil) { n.shieldWallUntil = 0; g.combat.setBlock(n, false); }
-            n.goalReason = beaten ? "too badly hurt to go on fighting" : target != null ? (n.order == Companions.Order.ATTACK && target.id == n.orderTarget ? "attacking " + target.name + " as ordered" : "fighting " + target.name + " for " + (leader == null ? "the leader" : leader.name))
+            n.goalReason = beaten ? "too badly hurt to go on fighting" : target != null ? "fighting " + target.name + " beside " + (leader == null ? "the leader" : leader.name)
                     : n.order.name().toLowerCase() + " (" + (leader == null ? "no leader" : leader.name) + ")";
             n.scores.clear(); n.scores.add("1.00 " + next + " - " + n.goalReason);
             return;
@@ -227,6 +226,8 @@ public final class Brain {
         Memory unreported = unaware ? null : unreportedCrime(n);
         // (with the culprit standing right there, the report waits until it is safe to make)
         Actor culprit = unreported == null ? null : g.actor(unreported.subject);
+        // Simon: you don't hide from a guy while you're yelling in his face. Finish that, then ring it in
+        if (culprit != null && g.city != null && g.city.life.quarrels.arguing(n, culprit)) { unreported = null; culprit = null; }
         // nobody dives behind a bin because a man offered them weed: they walk off, then they ring
         boolean petty = unreported != null && (unreported.kind.equals("OFFER") || unreported.kind.equals("DEALING") || fists(unreported, culprit));
         boolean exposed = culprit != null && culprit.alive && n.distTo(culprit) < 15 && ai.canSee(n, culprit) && !n.combatant() && !ai.allies(n, culprit);
@@ -406,7 +407,7 @@ public final class Brain {
     private boolean fists(Memory m, Actor who) { return m != null && m.kind.equals("DISORDERLY") && who instanceof Npc && who.main() == null; }
     private Memory unreportedCrime(Npc n) {
         Memory first=null;
-        for (Memory m:n.memories) if (canReport(g,n,m)) {
+        for (Memory m:n.memories) if (g.time >= m.tryAgain && canReport(g,n,m)) {
             if ("MURDER".equals(m.kind)) return m;
             if (first==null || "ARMED_ASSAULT".equals(m.kind) && !"ARMED_ASSAULT".equals(first.kind)) first=m;
         }
@@ -445,11 +446,15 @@ public final class Brain {
             return true;
         }
         if (n.lookAt == 0 || g.time >= n.lookUntil) return false;
+        // Chris, David: in a line, or out with a glass, his ears work and so do his legs. This froze him till they stopped talking, and he lost his place every time
+        if (g.city != null && (g.city.smart.counters.queued(n) || g.city.nightlife.out(n))) return false;
         switch (n.goal) { case IDLE, LOOK, WANDER, WORK, PATROL, HOME, SOCIALIZE, CITY -> { } default -> { return false; } }
         if (n.seatFurniture != 0 || Float.isFinite(n.seatX)) return false;
         Actor who = g.actor(n.lookAt);
         if (who == null || !who.alive || n.distTo(who) > 10) { n.lookUntil = -1; return false; }
-        n.wantYaw = (float) Math.atan2(-(who.x - n.x), -(who.z - n.z));
+        n.wantYaw = Actor.wrap((float) Math.atan2(-(who.x - n.x), -(who.z - n.z)) + (g.city == null ? 0 : g.city.banter.open(n)));   // David: talkin' folks stand open, Banter says which way
+        if (g.time < n.stepTill && travel(n, n.stepX, n.y, n.stepZ, false, .12f)) n.stepTill = -1;
+        if (g.time < n.stepTill) return true;
         ai.desire(n, AiSystem.A_HOLD);
         return true;
     }
@@ -460,7 +465,7 @@ public final class Brain {
         n.cs.aim = Math.max(0, n.cs.aim - dt * AIM_EASE);
         n.hunger = Math.min(1, n.hunger + dt * (float) g.minuteRate() / dark.item.CityItems.STARVE);   // by the clock, however fast that's running
         n.social = Math.min(1, n.social + (n.combatant() ? 0 : dt / 300f));
-        n.fatigue = n.asleep() ? Math.max(0, n.fatigue - dt / 60f) : Math.min(1, n.fatigue + dt / 2400f);
+        { float m = dt * (float) g.minuteRate(); n.fatigue = n.asleep() ? Math.max(0, n.fatigue - m / dark.item.CityItems.SLEEPS) : Math.min(1, n.fatigue + m / dark.item.CityItems.TIRES); }
         n.sneaking = n.goal == Goal.STEAL;   // a thief at work creeps
         if (n.cs.staggered > 0) { ai.desire(n, AiSystem.A_IDLE); return; }
         // a leg gone: it cannot walk off (it lies where it fell, calling out)
@@ -709,12 +714,16 @@ public final class Brain {
             n.rideToX = there ? Float.NaN : x; n.rideToZ = z;
             return there;
         }
+        // Chris: that's your bartender. Time she wasn't trying to get there doesn't count as time she got nowhere
+        if (g.time - n.askedAt > 3) { n.stallX = -1e6f; n.nearTX = Float.NaN; } n.askedAt = g.time;
         // (0.4.6, gamefixes: AI spun round counters and stood "on the way" by them) a spot already found to be as close as the
         // body gets (a place before a counter a pew's end keeps a hand short of) stays reached while the body stays where it
         // stopped: it was called reached for one moment, then sought again for two seconds of pressing into the pew, over
         // and over, so a routine or an errand there never began
         if (Math.hypot(n.nearTX - x, n.nearTZ - z) < 0.6f && Math.hypot(n.x - n.nearPX, n.z - n.nearPZ) < 0.6f && (!Float.isFinite(targetY) || Math.abs(n.y - targetY) < 1.2f)) {
-            ai.desire(n, AiSystem.A_HOLD); n.legs = null; n.hasGoalPos = false; return true;
+            // somebody was stood in the way and now they're not? Then it isn't as close as it gets, is it
+            if (g.time - n.nearAt < 5 || Math.hypot(n.x - x, n.z - z) <= within || !straight(n, new float[]{x, z, Float.isFinite(targetY) ? targetY : n.y})) { ai.desire(n, AiSystem.A_HOLD); n.legs = null; n.hasGoalPos = false; return true; }
+            n.nearTX = Float.NaN; n.stallX = -1e6f;
         }
         if (g.time < n.backTill) { if (steppingBack(n)) return false; n.backTill = 0; n.legs = null; n.hasGoalPos = false; }
         final float askedX = x, askedZ = z;
@@ -731,7 +740,7 @@ public final class Brain {
             // not his patch and nobody sent him. He goes home, and whoever asked can see that he did
             x = n.spawnX; z = n.spawnZ; n.offPatch = g.time; n.lastOutcome = "off their patch, heading back";
         }
-        if(!Float.isFinite(targetY) && Math.hypot(n.x-x,n.z-z)<=within){ai.desire(n,AiSystem.A_HOLD);n.legs=null;n.hasGoalPos=false;if(stillOnTheWay(n))n.lastOutcome="arrived";return true;}
+        if(!Float.isFinite(targetY) && Math.hypot(n.x-x,n.z-z)<=within){n.stallX=-1e6f;ai.desire(n,AiSystem.A_HOLD);n.legs=null;n.hasGoalPos=false;if(stillOnTheWay(n))n.lastOutcome="arrived";return true;}
         // An interaction targets the near ground beside a solid object, not its roof.
         // (0.5.0) on a floor given as well as one sought at the walker's own height: a bed sought on its own storey was
         // aimed at the bed itself, and no way ended inside it
@@ -782,7 +791,7 @@ public final class Brain {
         // (0.3.3) a spot with nothing to stand on (a grave's stone, a block of furniture) is reached from beside it
         if(!Float.isFinite(surface) && Math.hypot(n.x-x,n.z-z)<=Math.max(within+0.9f,1.8f)){ai.desire(n,AiSystem.A_HOLD);n.legs=null;n.hasGoalPos=false;return true;}
         if(!Float.isFinite(surface)){ai.desire(n,AiSystem.A_HOLD);n.lastOutcome="looking for supported ground";return false;}
-        if (Math.hypot(n.x - x, n.z - z) <= within && (!Float.isFinite(targetY) || Math.abs(n.y-targetY)<1.2f)) { n.routeBook.success(g.vox,g.time,x,n.y,z);n.failStreak=0;if(stillOnTheWay(n))n.lastOutcome="arrived";ai.desire(n, AiSystem.A_HOLD); n.legs = null; n.hasGoalPos = false; return true; }
+        if (Math.hypot(n.x - x, n.z - z) <= within && (!Float.isFinite(targetY) || Math.abs(n.y-targetY)<1.2f)) { n.stallX=-1e6f;n.routeBook.success(g.vox,g.time,x,n.y,z);n.failStreak=0;if(stillOnTheWay(n))n.lastOutcome="arrived";ai.desire(n, AiSystem.A_HOLD); n.legs = null; n.hasGoalPos = false; return true; }
         if(n.navRevision!=g.vox.navigationRevision) {
             n.navRevision=g.vox.navigationRevision;
             if(n.legs!=null && n.hasGoalPos && !g.vox.navigation.validPoint(n.gx,n.goalY,n.gz,d->!d.locked || d.keeps(n.id) || d.key!=null && n.has(d.key,1))) {n.legs=null;n.hasGoalPos=false;}
@@ -947,7 +956,7 @@ public final class Brain {
             // (0.4.7) never on a ladder: a climber within reach of the landing is not there until off the rungs
             if (left <= Math.max(within + 2.2f, 3.2f) && (!Float.isFinite(targetY) || Math.abs(n.y - targetY) < 1.2f) && !n.onLadder) {
                 ai.desire(n, AiSystem.A_HOLD); n.legs = null; n.hasGoalPos = false;
-                n.nearTX = askedX; n.nearTZ = askedZ; n.nearPX = n.x; n.nearPZ = n.z;
+                n.nearAt = g.time; n.nearTX = askedX; n.nearTZ = askedZ; n.nearPX = n.x; n.nearPZ = n.z;
                 n.lastOutcome = "as close as I can get"; return true;
             }
             // (0.4.6, gamefixes: NPC AI still got stuck - a household stood all day on its stair, a step from
@@ -1559,6 +1568,16 @@ public final class Brain {
         }
         return true;
     }
+    /** Down where they are, or in through a door. False: legs or a bush, same as ever. */
+    private boolean drawn(Npc n, float fx, float fz) {
+        if (g.city == null || n.combatant() || n.duty != null) return false;
+        var p = g.city.life.flight.plan(n, fx, fz);
+        if (p.way == dark.ai.Flight.Way.COWER) { n.sneaking = false; n.duckUntil = g.time + .5; ai.desire(n, AiSystem.A_HOLD); n.wantYaw = (float) Math.atan2(n.x - fx, n.z - fz) + (float) Math.PI; n.lastOutcome = "down, hands over their head"; return true; }
+        if (p.way != dark.ai.Flight.Way.INSIDE) return false;
+        n.sneaking = false; n.lastOutcome = "getting indoors";
+        if (goTo(n, p.x, n.y, p.z, true, .8f)) { ai.desire(n, AiSystem.A_HOLD); n.wantYaw = (float) Math.atan2(-(fx - n.x), -(fz - n.z)); n.lastOutcome = "indoors, watching the door"; }
+        return true;
+    }
     private void runFrom(Npc n, Actor f) {
         if (n.speech == null && g.time - n.goalSince < 0.5) g.ai.say(n, f instanceof rpg.animal.Animal an ? beastCry(n, an) : "Stay away from me!");
         n.sneaking = false;
@@ -1566,6 +1585,7 @@ public final class Brain {
         // Jim: and somebody he can't see or hear is where he saw them last
         boolean lost = f == n || n.fearOf == f.id && !knows(n, f);
         float fx = lost ? n.fearX : f.x, fz = lost ? n.fearZ : f.z;
+        if (drawn(n, fx, fz)) return;
         // Jim: indoors you go for the door, not the far corner
         if (leave(n, f)) return;
         float ax = n.x - fx, az = n.z - fz, al = Math.max(0.1f, (float) Math.hypot(ax, az));
@@ -1604,6 +1624,7 @@ public final class Brain {
 
     /** Keeping hidden from what they fled (crouched where they cannot be seen), until it has been out of sight a while. */
     private void hide(Npc n) {
+        if (drawn(n, n.fearX, n.fearZ)) return;
         if (!n.hideSet) {
             float[] h = hideSpot(n, n.fearX, n.fearZ);
             n.hideX = h[0]; n.hideZ = h[1]; n.hideSet = true; n.hideAt = g.time;
@@ -1820,7 +1841,7 @@ public final class Brain {
         if ((d.kind==Duty.Kind.CLEAR || d.kind==Duty.Kind.RECOVER_BODY || d.kind==Duty.Kind.TREAT) && !withinReach) d.arrivedAt=-1;
         if (!d.arrived()) {
             boolean atPost = inspecting && withinReach && Math.hypot(n.x-d.x,n.z-d.z)<=0.7
-                    || goTo(n, d.x, d.y, d.z, d.run, d.within > 0 ? d.within : d.kind == Duty.Kind.CLEAR ? 0.7f : d.kind == Duty.Kind.ESCORT ? 0.45f : 1.2f);
+                    || goTo(n, d.x, d.y, d.z, d.run, d.within > 0 ? d.within : d.kind == Duty.Kind.CLEAR ? 0.7f : d.kind == Duty.Kind.ESCORT ? 0.45f : d.kind == Duty.Kind.MOVE_ASIDE && d.incident == 0 ? 0.35f : 1.2f);   // Chris: Simon, a step aside is a metre and a half and "close enough" was 1.2. They all shuffled and called it moving
             boolean requireArrival = d.within > 0 || d.kind == Duty.Kind.RECOVER_BODY || d.kind == Duty.Kind.ESCORT || d.kind == Duty.Kind.RETURN_POST || d.kind == Duty.Kind.TREAT || d.kind == Duty.Kind.CLEAR || d.kind == Duty.Kind.MOVE_ASIDE || d.kind == Duty.Kind.CORDON || d.kind == Duty.Kind.CHECK_CALL || d.kind == Duty.Kind.SCENE;
             if (atPost && (!requireArrival || withinReach)) {
                 d.arrivedAt = g.time;
@@ -2254,7 +2275,6 @@ public final class Brain {
         }
         if (bench != null && seating.sitOn(n, bench)) {
             if (n.chatUntil < g.time - 1) { n.chatUntil = g.time + 6; open(n, p); }
-            answer(n, p);
             if (g.time >= n.chatUntil) { int told = ai.share(n, p) + ai.share(p, n); n.social = 0; p.social = 0; n.lastOutcome = "talked with " + p.name + " on a bench" + (told > 0 ? "; exchanged " + told + " pieces of news" : ""); n.chatUntil = -9; n.socialSince = g.state.minutes; }
             return;
         }
@@ -2281,7 +2301,6 @@ public final class Brain {
             return;
         }
         if (n.chatUntil < g.time - 1) { n.chatUntil = g.time + 5; open(n, p); }
-        answer(n, p);
         n.wantYaw = (float) Math.atan2(-(p.x - n.x), -(p.z - n.z));
         if (g.time >= n.chatUntil) {
             int told = ai.share(n, p) + ai.share(p, n);
@@ -2291,25 +2310,13 @@ public final class Brain {
         }
     }
 
-    /** Says something to them, and has them stop and look round: it was one person yapping at somebody's back before. */
+    /** David: Simon, your "Beats me." guy retired. The whole back-and-forth comes out of data/talk now, and they stand there till it's done. */
     private void open(Npc n, Npc p) {
-        ai.say(n, ai.smallTalk(n, p));
-        n.answerAt = listens(p) ? g.time + 2.6 : -1;
-        if (n.answerAt > 0) { p.lookAt = n.id; p.lookUntil = n.chatUntil; }
+        if (listens(p) && g.city.banter.meet(n, p)) { p.lookAt = n.id; n.chatUntil = Math.max(n.chatUntil, g.city.banter.until(n)); p.lookUntil = n.chatUntil; }
     }
     private boolean listens(Npc p) {
-        return p.alive && p.loaded && p.duty == null && p.hunt == null && p.fightTarget == 0 && p.investigation == null && g.interact.of(p) == null
+        return p.alive && p.loaded && (g.city == null || !g.city.smart.counters.queued(p)) && p.duty == null && p.hunt == null && p.fightTarget == 0 && p.investigation == null && g.interact.of(p) == null
                 && (p.goal == Goal.CITY || p.goal == Goal.SOCIALIZE || p.goal == Goal.IDLE || p.goal == Goal.WANDER);
-    }
-    private void answer(Npc n, Npc p) {
-        if (n.answerAt < 0 || g.time < n.answerAt) return;
-        n.answerAt = -1;
-        if (!listens(p) || n.distTo(p) > 4) return;
-        boolean asked = n.speech != null && n.speech.endsWith("?");
-        String line = asked ? ai.fresh(p, "Couldn't tell you.", "Beats me.", "Wish I knew.", "Ask me tomorrow.")
-                : ai.fresh(p, "Tell me about it.", "Same here.", "That's how it goes.", "I hear you.", "Could be worse.", "Ain't that the truth.", "Right? Every time.", "You and me both.", "What can you do.", "Story of my life.", "I said the same thing yesterday.", "Mm. Figures.");
-        p.reply = asked ? Npc.Reply.SHRUG : Npc.Reply.NOD; p.replyAt = g.time;
-        if (line != null) ai.reply(p, line);
     }
 
     /** (DarkProject) Beyond this an officer is phoned rather than walked to (m); how long the call takes (s). */
@@ -2323,7 +2330,8 @@ public final class Brain {
         if (officer == n) { Result r = g.law.report(n, m, n); n.lastOutcome = "recorded " + m.kind.toLowerCase() + " he saw himself -> " + r.status(); return; }
         // (DarkProject) in the city a witness phones it in from where they stand, as people do, rather than walking off to
         // find an officer: a short call (stopped, phone to the ear), then the report reaches the department
-        if (n.distTo(officer) > PHONE_REPORT || g.time-n.goalSince > PHONE_CALL && n.distTo(officer)>2.5f) {
+        if (n.distTo(officer) > PHONE_REPORT || g.time-n.goalSince > PHONE_CALL && n.distTo(officer)>2.5f
+                || n.distTo(officer)<=2.5f && !g.vox.sight(n.x, n.eyeY(), n.z, officer.x, officer.eyeY(), officer.z)) {   // Simon: right behind a wall isn't next to her. She stood there telling the bricks
             ai.desire(n, AiSystem.A_HOLD);
             String told = g.city == null ? null : g.city.alarm.shock.onThePhone(n, m, g.time - n.goalSince);
             String call = told != null ? told : switch ((int) Math.floorMod(n.id, 4L)) { case 0 -> "Police? I want to report a crime."; case 1 -> "Officer! Officer, over here!"; case 2 -> "Excuse me. You need to hear this."; default -> "I need to talk to somebody. Something's happened."; };
@@ -2332,6 +2340,7 @@ public final class Brain {
             if (g.time - n.goalSince < PHONE_CALL) return;
             Result r = g.law.report(n, m, officer, true);
             if (g.city != null && m.reported) g.city.alarm.shock.gotThrough(n, m);
+            if (r.rejected()) { m.tryAgain = g.time + 120; n.nextThink = 0; if (g.scripted) System.out.printf("      (phone) %.1f %s hangs up on %s: %s%n", g.time, n.name, m.kind, r.reason()); }   // Simon: told no, hang up. One of them stood there on hold for a minute
             n.lastOutcome = "phoned in " + m.kind.toLowerCase() + " by " + g.nameOf(m.subject) + " -> " + r.status() + (r.reason() == null ? "" : " (" + r.reason() + ")");
             return;
         }
@@ -2495,7 +2504,8 @@ public final class Brain {
         boolean readIt = (telegraph && t.cs.t >= reaction) || t.cs.phase == Actor.Combat.Phase.ACTIVE && d < 3.2f;
         // bare-handed NPCs defend through the melee controller, not the old weapon dodge
         boolean fists = g.city != null && g.city.melee.handles(n);
-        boolean opening = t.cs.phase == Actor.Combat.Phase.RECOVER || t.cs.staggered > 0;
+        boolean opening = (t.cs.phase == Actor.Combat.Phase.RECOVER || t.cs.staggered > 0) && (!fists || g.city.melee.pounces(n, t));   // Chris: everybody jumped on every miss, so everybody fought the same
+        float[] temper = fists ? g.city.melee.temper(n) : null; float hangs = fists ? g.city.melee.hangs(n) : 0;
         // (0.4.9, gamefixes: fighters a step apart in height swung at the air) a blow is thrown only at someone within
         // the arm's reach up or down; further above or below, the way up (or down) to them is taken first
         boolean level = Math.abs(t.y - n.y) < LEVEL_REACH + reach * 0.4f;
@@ -2590,18 +2600,18 @@ public final class Brain {
                     // from there - it snapped level and shot in the same frame
                     if (g.combat.armsReady(n)) n.cs.aim = Math.min(1, n.cs.aim + dt * AIM_EASE * 2);
                     if (n.cs.reload <= 0 && onIt && n.cs.aim >= 0.85f && g.combat.shootCrossbow(n, aim[0] + ey, aim[1] + ep)) n.shotsHere++;
-                } else n.cs.draw = Math.min(1, n.cs.draw + dt / (n.volleyLeft > 0 ? 0.45f : 1.1f));   // (0.3.9) a volley: quick, short draws
-                if (n.cs.draw >= 1 && onIt) { if (g.combat.shoot(n, aim[0] + ey, aim[1] + ep, n.volleyLeft > 0 ? 0.8f : 1)) { n.shotsHere++; if (n.volleyLeft > 0) n.volleyLeft--; } n.cs.draw = 0; }
+                } else n.cs.draw = Math.min(1, n.cs.draw + dt / 1.1f);
+                if (n.cs.draw >= 1 && onIt) { if (g.combat.shoot(n, aim[0] + ey, aim[1] + ep, 1)) n.shotsHere++; n.cs.draw = 0; }
             } else { choice = "find a line of sight"; goTo(n, t.x, t.y, t.z, false, 6); }
         } else if (n.hp < n.maxHp() * 0.45f && hasFood(n) && d > 3.5f && !n.cs.busy()) {
             choice = "eat to recover";
             eatInFight(n);
-        } else if (d < (fists ? .5f : Math.min(0.55f, reach * 0.5f)) && !n.cs.busy()) {
+        } else if (d < (fists ? .72f : Math.min(0.55f, reach * 0.5f)) && !n.cs.busy()) {
             // pressed chest to chest: no blow can be thrown from there - a step back makes room for one (to well past
             // reach: the way back in passes through striking distance; a target nearer than a cell would not move him)
             choice = "make room";
             block(n, false);
-            backOff(n, t, fists ? 1.2f : Math.max(1.6f, reach + 0.9f));
+            backOff(n, t, fists ? 1.4f : Math.max(1.6f, reach + 0.9f));
         } else if (readIt && hasGuard && n.stamina > 15 && (t.cs.move != Move.HEAVY || n.off() != null) && !fists) {
             choice = "guard against " + t.cs.move;
             block(n, true);
@@ -2636,15 +2646,17 @@ public final class Brain {
         } else if (fists && facing && d <= 1.5f && !n.cs.busy() && !opening && g.city.melee.baits(n, t)) {
             choice = "wait for theirs";
             block(n, false);
-            circle(n, t, 1.2f);
-        } else if (facing && d <= reach + (fists ? .75f : .55f) && !n.cs.busy() && !opening && g.time < n.nextSwingAt) {
+            circle(n, t, hangs);
+        } else if (facing && d <= Math.max(reach + (fists ? .95f : .55f), hangs + .45f) && !n.cs.busy() && !opening && g.time < n.nextSwingAt) {
             // (0.3.0) between blows: a step to the side, guard up - not a blow the instant one is ready, nor standing still
             choice = "measure the next blow";
             block(n, hasGuard && t.cs.phase != Actor.Combat.Phase.IDLE);
-            circle(n, t, fists ? 1.15f : reach + 0.25f);   // Chris: arm's length. .85 is a cuddle
-        } else if (facing && !n.cs.busy() && d <= reach + (fists ? .75f : .55f) && (opening || n.stamina > 12 && !t.cs.blocking)) {
-            boolean heavy = n.powerNext || opening || t.cs.blocking || n.role == Npc.Role.THUG && (n.id + (long) (g.time * 2)) % 3 == 0;
-            if (n.powerNext) { n.powerNext = false; if (n.speech == null) ai.say(n, "Hah!"); }   // (0.3.9) the power strike called for
+            // Chris: arm's length plus a step. A pushy one walks straight at you, a quiet one straight away from you, the rest go round
+            if (fists && temper[0] > .5f) ai.closeIn(n, t.x + (n.x - t.x) / Math.max(.1f, d) * hangs, t.z + (n.z - t.z) / Math.max(.1f, d) * hangs);
+            else if (fists && temper[1] > .5f) backOff(n, t, hangs);
+            else circle(n, t, fists ? hangs : reach + 0.25f);
+        } else if (facing && !n.cs.busy() && d <= reach + (fists ? .95f : .55f) && (opening || n.stamina > 12 && !t.cs.blocking)) {
+            boolean heavy = opening || t.cs.blocking || n.role == Npc.Role.THUG && (n.id + (long) (g.time * 2)) % 3 == 0;
             // one star, no gun on them: cops go hands-on, they don't throw punches
             if (n.watch() && t == g.player && g.city != null && g.city.enforcement.stars() == 1 && !g.city.policeArms.lethal(t)) {
                 ai.closeIn(n, t.x, t.z); ai.desire(n, AiSystem.A_HOLD);

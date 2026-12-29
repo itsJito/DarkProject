@@ -18,6 +18,7 @@ public final class ItemIO {
         Map<String, Object> m = new HashMap<>();
         m.put("id", s.def.id); m.put("n", s.amount); m.put("owner", s.owner); m.put("stolen", s.stolen); m.put("origin", s.origin);
         if (s.def.maxCharges > 0) m.put("charges", s.charges);
+        if (s.unpaid != null) m.put("unpaid", s.unpaid);
         if (s.wear > 0) m.put("wear", (double) s.wear);
         if (s.mods != null && !s.mods.isEmpty()) m.put("mods", new HashMap<>(s.mods));
         if (s.stolen && s.victims().size() > 1) { Map<String, Object> v = new HashMap<>(); for (var e : s.victims().entrySet()) v.put(String.valueOf(e.getKey()), e.getValue()); m.put("victims", v); }
@@ -35,6 +36,7 @@ public final class ItemIO {
         if (s.inner != null) inventory(s.inner, Json.list(m, "inner"));
         if (d.maxCharges > 0) s.charges = Json.integer(m, "charges", d.maxCharges);
         s.wear = (float) Json.num(m, "wear", 0);
+        s.unpaid = Json.str(m, "unpaid", null);
         Map<String, Object> mods = Json.obj(m, "mods");
         if (mods != null && !mods.isEmpty()) { s.mods = new java.util.TreeMap<>(); for (var e : mods.entrySet()) s.mods.put(e.getKey(), String.valueOf(e.getValue())); }
         Map<String, Object> v = Json.obj(m, "victims");
@@ -102,6 +104,21 @@ public final class ItemIO {
         return rotated;
     }
 
+    /** What a save had that don't fit no more. Whoever's loadin' finds it a place, or it's gone. */
+    public static final List<ItemStack> homeless = new ArrayList<>();
+    /** Same stuff, forget where it lay: the grid's a different shape now. */
+    public static List<Object> loose(List<Object> saved) {
+        List<Object> l = new ArrayList<>(); if (saved == null) return l;
+        for (Object o : saved) if (o instanceof Map<?, ?> e) { Map<String, Object> m = new HashMap<>(); e.forEach((k, v) -> m.put(k.toString(), v)); m.remove("x"); m.remove("y"); m.remove("r"); l.add(m); }
+        return l;
+    }
+
+    /** Old saves got piles bigger than anybody's allowed now. Keep a full one, the rest goes next to it. */
+    private static void over(ItemStack s, List<ItemStack> rest) {
+        int cap = Inventory.cap(s.def); if (!s.def.stackable || s.amount <= cap) return;
+        ItemStack all = s.copyWhole(); s.amount = cap; for (int left = all.amount - cap; left > 0; left -= cap) rest.add(all.copy(Math.min(cap, left)));
+    }
+
     /** Puts a saved grid back: each item where it lay (or wherever it fits, for an old save without places). */
     @SuppressWarnings("unchecked")
     public static void inventory(Inventory inv, List<Object> l) {
@@ -112,10 +129,12 @@ public final class ItemIO {
             ItemStack s = stack(o);
             if (s == null) continue;
             Map<String, Object> m = (Map<String, Object>) o;
+            over(s, unplaced);
             if (m.containsKey("x") && inv.putAt(s, Json.integer(m, "x", 0), Json.integer(m, "y", 0), Json.bool(m, "r", false))) continue;
             unplaced.add(s);
         }
-        for (ItemStack s : unplaced) if (!inv.add(s)) System.err.println("[save] no room for " + s + " in a " + inv.w + " x " + inv.h + " grid");
+        unplaced.sort((a, b) -> b.footprint().gw * b.footprint().gh - a.footprint().gw * a.footprint().gh);
+        for (ItemStack s : unplaced) if (!inv.add(s)) homeless.add(s);
     }
 
     public static List<Object> equipment(Equipment eq) {
@@ -128,6 +147,6 @@ public final class ItemIO {
         eq.clear();
         if (l == null) return;
         ItemDef.Slot[] slots = ItemDef.Slot.values();
-        for (int i = 0; i < l.size() && i < slots.length; i++) eq.set(slots[i], stack(l.get(i)));
+        for (int i = 0; i < l.size() && i < slots.length; i++) { ItemStack s = stack(l.get(i)); if (s != null && s.def.maxStack > 0) over(s, homeless); eq.set(slots[i], s); }
     }
 }

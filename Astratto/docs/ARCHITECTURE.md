@@ -109,7 +109,7 @@ told by a fact, it routes through the gap, sees, approaches and arrives) and `In
 - `physics/sydney.cpp`, `ragdoll.cpp`: Sydney's fifteen-particle ragdoll and its controllers (balance, stepping,
   falling, bracing, getting up, dying), with profiles for humans, infected, crawlers and giants, and soft bodies.
 - `physics/bodies.cpp`: character bodies (movers) and cars (rigid body, suspension, tyres, transmission, surfaces).
-- `audio/`: UltraEngine's mixer on its own thread - five buses and a master, distance, panning, air absorption,
+- `audio/`: UltraAudio's mixer on its own thread - five buses and a master, distance, panning, air absorption,
   occlusion through the world, a shared reverb sized from the geometry round the listener, compressor and limiter - or
   rendered on request without a device.
 

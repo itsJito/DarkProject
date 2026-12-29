@@ -89,12 +89,12 @@ public final class Rumors {
     /** A good deed by the player: everyone who sees it remembers it (it will travel as they talk). */
     public void deed(String what, long beneficiary) {
         for (Npc w : ai.witnesses(g.player)) {
-            w.remember(new Memory("DEED", g.player.id, beneficiary, Places.jurisdiction(w.x, w.z), g.state.minutes, 1f, "witnessed", 0, 0, what), 24);
+            w.remember(new Memory("DEED", g.player.id, beneficiary, Places.jurisdiction(w.x, w.z), g.state.minutes, 1f, "witnessed", 0, 0, what), Npc.MEMORIES);
             w.knowsPlayer = true;
             deeds++;
         }
         if (g.actor(beneficiary) instanceof Npc b && b.alive) {
-            b.remember(new Memory("DEED", g.player.id, b.id, Places.jurisdiction(b.x, b.z), g.state.minutes, 1f, "witnessed", 0, 0, what), 24);
+            b.remember(new Memory("DEED", g.player.id, b.id, Places.jurisdiction(b.x, b.z), g.state.minutes, 1f, "witnessed", 0, 0, what), Npc.MEMORIES);
             b.knowsPlayer = true;
         }
     }
@@ -102,7 +102,7 @@ public final class Rumors {
     /** A witnessed threatening display is cautionary news, never moral credit. */
     public void arms(String what) {
         for(Npc witness:ai.witnesses(g.player)) {
-            witness.remember(new Memory("ARMS",g.player.id,0,Places.jurisdiction(witness.x,witness.z),g.state.minutes,1,"witnessed",0,0,what),24);
+            witness.remember(new Memory("ARMS",g.player.id,0,Places.jurisdiction(witness.x,witness.z),g.state.minutes,1,"witnessed",0,0,what), Npc.MEMORIES);
             witness.knowsPlayer=true;
         }
     }
@@ -209,7 +209,7 @@ public final class Rumors {
         if (g.city != null && g.city.enforcement.incidents.get(m.eventId) instanceof dark.law.Enforcement.Incident in && in.truth() == teller.id && teller.id != 0) return false;
         if (teller == hearer || !news(m) || m.subject == hearer.id || m.confidence < 0.25f ||
                 !teller.memories.contains(m) || knows(hearer, m) || !audible(teller, hearer, shout ? 14 : 4.5f)) return false;
-        hearer.remember(m.rumorFrom(teller), 24);
+        hearer.remember(m.rumorFrom(teller), Npc.MEMORIES);
         if (m.subject == g.player.id && teller.knowsPlayer) hearer.knowsPlayer = true;
         g.state.commit("RumorShared", teller.id, hearer.id, Places.jurisdiction(hearer.x, hearer.z), m.eventId, m.kind + " by " + g.nameOf(m.subject) + (shout ? " (shouted)" : ""));
         ai.shared++;
@@ -263,6 +263,8 @@ public final class Rumors {
     }
 
     /** What the teller says about it: surer the closer they were to it, and no two of them put it quite the same way. */
+    /** David: what I saw, the way I'd tell it. dark.talk asks for this one. */
+    public String news(Npc teller, Memory m) { return line(teller, m); }
     String line(Npc teller, Memory m) {
         boolean known = m.subject != 0;
         String who = !known ? "Somebody" : m.subject == g.player.id ? (teller.knowsPlayer ? g.player.name : "That stranger") : m.subject == teller.id ? "I" : g.nameOf(m.subject);

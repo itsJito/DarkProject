@@ -1,0 +1,167 @@
+# Guns out. Ain't nobody funny in here, Chris, they too busy bleedin' on your floor. Every spot's got a line for anybody, or somebody goes quiet mid-shootout.
+
+## fight.boss
+[any]
+They got the boss!
+## fight.last
+[any]
+I'm the last one! Shit, I'm the last one!
+They're all down! It's just me!
+[officer]
+I'm on my own here! Where's my backup?
+## fight.down
+[]
+Oh God, somebody's been shot!
+[name]
+Oh God, they shot {name}!
+Somebody help! {name}'s down!
+[officer]
+Officer down! Officer down!
+[officer name]
+Shots fired, officer hit! We need EMS here now!
+They hit {name}! Cover them, cover them!
+[officer soldier]
+Man down! Man down!
+[crew=demonios]
+They got one of the homies!
+[crew=demonios name]
+No! They smoked {name}!
+{name}! Get up, carnal! Get up!
+They got {name}! Light 'em up, homes!
+[crew=kinfolk]
+They got one of us!
+[crew=kinfolk name]
+Nah, nah - they got {name}!
+{name}! Stay with me, {name}!
+They dropped {name}! Get back on 'em!
+[crew=yakuza]
+They hit our brother!
+[crew=yakuza name]
+{name}! Get up! Okiro!
+They hit {name}! Make them pay!
+[crew=mafia]
+They hit one of ours!
+[crew=mafia name]
+They got {name}! Make 'em pay!
+{name}! Ah, Christ - {name}!
+We lost {name}! Don't stop shooting!
+## fight.got
+[]
+I got one!
+[officer]
+One down!
+Suspect hit!
+[crew=demonios]
+Got that puto!
+One less vato!
+[crew=kinfolk]
+Got one!
+He down! He down!
+[crew=yakuza]
+One down! Next!
+He fall! Keep go!
+[crew=mafia]
+Dropped one!
+Got him!
+## fight.over
+[]
+It's over... it's over.
+[officer]
+Suspect down! Hold your fire, hold your fire!
+That's the last of them. Get EMS rolling.
+[crew=demonios]
+That's all of 'em! Let's bounce, homes!
+They're down, ese! Vámonos!
+[crew=kinfolk]
+That's all of 'em! Let's bounce!
+They done. Move, move!
+[crew=yakuza]
+Finish. All down. We go!
+No more. Hayaku, we go!
+[crew=mafia]
+That's it, they're done. Let's go, let's go!
+[crew=mafia o.cop]
+Cops are down. Move!
+## fight.hit
+[]
+I'm shot... I'm shot!
+[officer]
+I'm hit, I'm hit - I'm okay!
+Took one! Still in it!
+[crew=demonios]
+Ay, cabrón! I'm hit, homes!
+They got me! I'm good, ese, I'm good!
+[crew=kinfolk]
+Ahh, shit! I'm hit!
+I'm hit, I'm still up!
+[crew=yakuza]
+Kuso! Hit... is nothing!
+I still stand! Keep go!
+[crew=mafia]
+Son of a bitch, I'm hit!
+Ah! It's nothing, keep shooting!
+## fight.coming
+[]
+Hold on, I'm coming!
+[officer]
+Hang on, I'm coming to you!
+Shots fired! Moving up!
+I'm on my way over, keep your head down!
+[officer name]
+Hang on, {name}, I'm coming to you!
+[crew=demonios]
+Hold on! I'm comin', homes!
+Órale, I'm comin'! Stay down, ese!
+[crew=demonios name]
+Hold on, {name}! I'm comin', homes!
+[crew=kinfolk]
+Hold on, I got you!
+I'm comin' to you! Stay down!
+[crew=kinfolk name]
+Hold on, {name}, I got you!
+[crew=yakuza]
+Stay down! I come!
+Matte! I come to you!
+[crew=yakuza name]
+Stay down, {name}! I come!
+[crew=mafia]
+They're shooting at us! Come on!
+I'm right behind you!
+[crew=mafia name]
+Hold on, {name}, I'm coming!
+## fight.side
+[]
+I'm on the side!
+[officer]
+I've got their flank!
+In position on the side!
+[crew=demonios]
+I'm on their side, homes!
+Got their side, ese!
+[crew=kinfolk]
+I'm around the side!
+I got the angle!
+[crew=yakuza]
+I am at their side!
+Good angle here!
+[crew=mafia]
+I'm round the side, I'm round!
+Got an angle on 'em!
+## fight.cover
+[]
+Go! I'll cover you!
+[officer]
+Covering! Move!
+I've got you, go!
+[crew=demonios]
+Go, homes! I got you!
+Dale, ese! Move!
+[crew=kinfolk]
+Go! I'm on 'em!
+Move, I got you covered!
+[crew=yakuza]
+Go! I shoot, you move!
+Ima da! Go!
+[crew=mafia]
+Keep their heads down!
+Go, go, I got you!

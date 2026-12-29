@@ -63,6 +63,22 @@ public final class Exits {
         }
         return null;
     }
+    /** Simon: the other way round. The nearest open door to get behind, and not past him to reach it: x, z, how far. Null: nothing open. */
+    public float[] into(Npc n, float fx, float fz, float most) {
+        float[] best = null; double least = most;
+        for (var e : CityFixtures.DOORS.entrySet()) {
+            Door d = e.getValue(); int cut = e.getKey().indexOf('/'); if (cut < 0 || Math.abs(d.floor - n.y) > 1.5) continue;
+            String id = e.getKey().substring(0, cut); boolean his = d.keeps(n.id); if (!his && (d.locked || g.city.stores.get(id) == null || g.city.trade != null && !g.city.trade.open(id))) continue;
+            var p = DevCity.placeOrNull(id); float[] o = p == null ? null : outward(d, p); if (o == null || p.inside(fx, fz)) continue;
+            double mine = Math.hypot(n.x - o[0], n.z - o[1]); if (mine >= least || Math.hypot(fx - o[0], fz - o[1]) < Math.max(5, mine * .75) || past(n.x, n.z, o[0], o[1], fx, fz)) continue;
+            for (float in = 6; in > 2; in -= 1) for (float side : new float[]{0, 2, -2}) {
+                float x = o[0] - o[2] * in - o[3] * side, z = o[1] - o[3] * in + o[2] * side;
+                if (best != null && best[2] == (float) mine || !p.inside(x, z) || !g.vox.navigation.validPoint(x, n.y, z, q -> false)) continue;
+                least = mine; best = new float[]{x, z, (float) mine};
+            }
+        }
+        return best;
+    }
     /** Where to run to from in here, with what they're running from at x, z. Null: they're outside, or there's no way out that isn't past him. */
     public float[] way(Npc n, float fx, float fz) { return look(n, fx, fz, null, true, null, new boolean[1]); }
     /** What a frightened man does indoors. A door she's just walked into isn't his door any more, but he doesn't change his mind every step either. Null: not my business. */

@@ -43,7 +43,7 @@ public final class GroundItem extends WorldObject {
     @Override public float focusRadius() { return 0.45f; }
     @Override public String label() { return stack.amount > 1 ? stack.def.name + " (" + stack.amount + ")" : stack.def.name; }
 
-    public boolean isTheft(Actor a) { return stack.owner != 0 && stack.owner != a.id && !stack.stolen; }
+    public boolean isTheft(Actor a) { return stack.owner != 0 && stack.owner != a.id && !stack.stolen && stack.unpaid == null; }
 
     @Override public List<Option> options(Rpg g, Actor a) {
         List<Option> o = new ArrayList<>();

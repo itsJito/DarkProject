@@ -1,5 +1,6 @@
 package dark;
 
+import astratto.cam.AstrattoCam;
 import dark.events.Events;
 import dark.events.Holdup;
 import dark.events.Mugging;
@@ -25,6 +26,8 @@ final class CityChecksEvents {
         bind();
         CityChecks004.fresh(); muggingComply();
         CityChecks004.fresh(); muggingAnswers();
+        CityChecks004.fresh(); muggingHelp();
+        CityChecks004.fresh(); muggingOld();
         CityChecks004.fresh(); eventDirector();
         CityChecks004.fresh(); holdup();
         CityChecks004.fresh(); holdupReactions();
@@ -39,15 +42,19 @@ final class CityChecksEvents {
         float[] p = CityChecks005.clearSpot(DevCity.spawnX + 34, DevCity.spawnZ + 10, 3, 3);
         g.teleport(g.player, p[0], DevCity.FLOOR, p[1]);
         g.player.yaw = 0; if (g.controller != null) g.controller.snapTo(0);
-        for (Npc n : g.npcs) if (n.watch() && n.alive && n.distTo(g.player) < 70) g.teleport(n, 470, DevCity.FLOOR, 40 + (n.id % 40));
+        noPolice();
         for (var r : new ArrayList<>(c.events.runs)) r.done = true;
         c.events.update(0);
         long have = c.money.pocketOf(c.me);
         if (have < cash) c.money.pay(CityChecks.FUNDS, c.me, cash - have, dark.econ.Money.Route.POCKET, "test cash", c.ledger.newEvent(), false);
         hour(22);
+        // under a lamp. Nobody gets robbed by somebody who can't see him
+        float[] lit = null; float most = .3f; for (int i = 0; i < 400; i++) { float x = p[0] + (i % 20 - 10) * 4, z = p[1] + (i / 20 - 10) * 4; float[] o = CityChecks005.clearSpot(x, z, 2, 2); float l = g.ai.stealth.light(o[0], DevCity.FLOOR + .2f, o[1]) - .002f * (float) Math.hypot(o[0] - p[0], o[1] - p[1]); if (l > most && DevCity.placeAt(o[0], o[1]) == null) { most = l; lit = o; } }
+        if (lit != null) { p = lit; g.teleport(g.player, p[0], DevCity.FLOOR, p[1]); } System.out.printf("    (scenario) light where he's standing: %.2f%n", g.ai.stealth.light(g.player)); noPolice();
         t.frames(30);
         return p;
     }
+    static void noPolice() { for (Npc n : g.npcs) if (n.watch() && n.alive && n.distTo(g.player) < 70) g.teleport(n, 470, DevCity.FLOOR, 40 + (n.id % 40)); }
     /** The player's own pistol (bought and registered if they have none) drawn. */
     static String drawPistol() {
         var h = c.loadout.holster().contents;
@@ -69,8 +76,27 @@ final class CityChecksEvents {
     static void hour(double h) { double now = g.state.hourOfDay(), to = ((h - now) % 24 + 24) % 24; if (to > 0.05) g.advanceTime(to * 60, "the test waits for the hour"); t.frames(3); }
     /** Jim: and everybody's where that hour wants them. With hour() alone they set off at one o'clock from wherever they were at breakfast. */
     static void jump(double h) { double was = g.state.minutes; hour(h); if (g.state.minutes - was >= 59) { c.morning(); t.frames(3); } }
+    /** Simon: somebody who really lives here, cleaned out and starving, stood up the road behind you. No extras. */
+    static Npc broke() {
+        // out of everybody's way: two's company and three's a witness
+        for (Npc n : g.npcs) if (n.alive && n.loaded && n.distTo(g.player) < 45) { float[] o = CityChecks005.clearSpot(g.player.x + 100 + (n.id % 7) * 3, g.player.z + 60, 1, 1); g.teleport(n, o[0], DevCity.FLOOR, o[1]); }
+        for (Npc who : g.npcs.stream().filter(n -> n.alive && n.routine != null && n.routine.home != null && !"Landlord".equals(n.title) && !g.law.inCustody(n) && !n.dummy && !n.watch() && !n.soldier && !n.combatant() && c.roles.crew(n.id) == null && c.records.stars(n.id) == 0 && c.relations.of(n.id, c.me) < .2f
+                && dark.social.Temperament.of(n).flee < .5f && !c.events.mugging.lastWith.containsKey(n.id)).sorted(Comparator.comparingLong(n -> n.id)).toList()) {
+            if (!who.loaded) g.ai.reload(who); g.ai.calm(who); who.duty = null; c.life.scenarios.interrupt(who); CityChecksLife.skint(who); if (who.seatFurniture != 0) g.ai.brain().seating.stand(who); int saw = 0, up = 0;
+            for (int k = 0, ring = -1; k < 24; k++) { if (k / 8 == ring) continue;
+                // out in the open, where the two of them can see each other. Behind a wall he's no use to anybody
+                float yaw = g.player.yaw + (k % 8) * 0.785f, far = 9.5f - k / 8 * 1.5f; float[] o = CityChecks005.clearSpot(g.player.x + (float) Math.sin(yaw) * far, g.player.z + (float) Math.cos(yaw) * far, 1, 1);
+                if (Math.hypot(o[0] - g.player.x, o[1] - g.player.z) > 15 || !g.vox.sight(o[0], DevCity.FLOOR + 1.6f, o[1], g.player.x, g.player.eyeY(), g.player.z)) continue; ring = k / 8; g.teleport(who, o[0], DevCity.FLOOR, o[1]); g.player.handsUpUntil = -99;
+                for (int f = 0; f < 40; f++) { if (who.goal != rpg.ai.Brain.Goal.CITY) { who.goal = rpg.ai.Brain.Goal.CITY; who.goalSince = g.time; } who.nextThink = g.time + 1; who.yaw = who.wantYaw = (float) Math.atan2(who.x - g.player.x, who.z - g.player.z); t.frames(1); if (f > 5) { boolean see = g.ai.canSee(who, g.player), would = c.events.stickup.desperate(who); if (see) saw++; if (would) up++; if (see && would) return who; } }
+            }
+            System.out.printf("    (scenario) not %s: saw %d, would %d, free %s, $%d, notarget %s, %.1f m, exposure %.2f%n", who.name, saw, up, c.life.quarrels.free(who), c.events.stickup.means(who), g.notarget(), who.distTo(g.player), g.ai.stealth.exposure(who, g.player));
+            float[] off = CityChecks005.clearSpot(g.player.x + 100 + (who.id % 7) * 3, g.player.z + 60, 1, 1); g.teleport(who, off[0], DevCity.FLOOR, off[1]);   // or they all stand round watching
+        }
+        return null;
+    }
     static Mugging.Run startMugging() {
-        String why = c.events.force(Mugging.KIND);
+        c.events.stickup.load(null); Npc b = broke(); System.out.println("    (scenario) skint: " + (b == null ? "nobody" : b.name + ", " + dark.social.Temperament.of(b) + ", $" + c.events.stickup.means(b) + ", would " + c.events.stickup.desperate(b)));
+        noPolice(); String why = c.events.force(Mugging.KIND);
         if (why != null) System.out.println("    (scenario) mugging held: " + why);
         return (Mugging.Run) c.events.active(Mugging.KIND);
     }
@@ -85,41 +111,36 @@ final class CityChecksEvents {
     /** A mugger comes out of the street, demands the cash; the player hands it over through KLASP (and the animation). */
     static void muggingComply() {
         bind();
-        t.section("Events: a mugging, paid");
+        t.section("Events: a mugging, paid"); CityChecksUi.dress();
         street(340);
-        long before = c.money.pocketOf(c.me);
+        long before = c.money.pocketOf(c.me); int people = g.npcs.size();
         Mugging.Run r = startMugging();
         t.need("the director starts a mugging on a quiet night street with cash in the pocket", r != null);
         if (r == null) return;
         Npc m = r.mugger();
         float d0 = m.distTo(g.player);
-        float fx = (float) -Math.sin(g.player.yaw), fz = (float) -Math.cos(g.player.yaw);
-        boolean behind = ((m.x - g.player.x) * fx + (m.z - g.player.z) * fz) / Math.max(0.1f, d0) < 0.3f;
-        t.need(String.format("the mugger comes from out of view, %.0f m off (%s)", d0, c.events.mugging.lastSpot), d0 >= 20 && d0 <= 36 && behind);
-        t.need("a street robber with a knife, not hostile on sight while they walk up", m.role == Npc.Role.MUGGER && m.main() != null && !m.hostileToPlayer);
+        t.need(String.format("he comes from where he already was, %.0f m off (%s), nobody made up", d0, c.events.mugging.lastSpot), d0 >= 5 && d0 <= 36 && g.npcs.size() == people);
+        t.need("he lives here, he's skint, and he's not hostile on sight while he walks up", m.role != Npc.Role.MUGGER && m.routine != null && m.routine.home != null && c.events.stickup.desperate(m) | c.events.stickup.means(m) < 12 && !m.hostileToPlayer);
+        String home = m.routine.home; float hx = m.homeX, hz = m.homeZ; if ("1".equals(System.getenv("CITY_DRAW"))) { t.cut(); g.controller.snapTo((float) Math.atan2(g.player.x - m.x, g.player.z - m.z)); t.frames(20); t.reel.roll("mugged"); }   // the camera you'd have, buttons and all
         t.need("they walk up and make the demand", until(r, "demand", 45));
-        t.need("the knife is out for the demand", !m.sheathed);
+        t.need("if he's got a knife it's out", m.main() == null || !m.sheathed);
         c.klasp.update(1 / 60f);
         var pos = c.klasp.bound(Klasp.Slot.POSITIVE);
         var neg = c.klasp.bound(Klasp.Slot.NEGATIVE);
         t.need("KLASP puts the demand to the player without holding aim: Pay $" + before + " (F) and Refuse (E)",
                 c.klasp.confronted == m && pos != null && pos.label().equals("Pay $" + before) && neg != null && neg.label().equals("Refuse"));
-        t.need("the robbery is on the books with the player as its victim",
-                c.enforcement.incidents.values().stream().anyMatch(in -> in.kind.equals("ROBBERY") && in.truth() == m.id));
-        g.reviewCam = cam(m, 3.4f);
-        t.frames(20); t.shot("010-mugging-demand");
+        t.frames(90); t.need(String.format(Locale.ROOT, "he's right up close (%.2f m) and the player's hands are up (%.2f)", m.distTo(g.player), g.player.handsUp), m.distTo(g.player) < 1.5f && g.player.handsUp > .8f);
+        t.shot("010-mugging-demand");
         t.need("pressing F hands it over", c.klasp.press(Klasp.Slot.POSITIVE));
-        for (int i = 0; i < 52; i++) t.frames(1);
-        t.frames(1); t.shot("010-mugging-handover");
-        boolean gesture = g.time - m.grabAt < 1.5 && m.reachKind == rpg.actor.Actor.Reach.CASH && g.time - g.player.grabAt < 1.5;
-        t.need("both hands meet over the notes (the cash gesture on the player and the mugger)", gesture);
-        t.frames(60);
+        int seen = 0; float gap = 9; for (int i = 0; i < 60 * 5 && r.phase.equals("handover"); i++) { t.frames(1); if (i == 100) t.shot("010-mugging-handover"); for (rpg.actor.Actor a : List.of(m, g.player)) if (a.reachKind == rpg.actor.Actor.Reach.CASH && g.time - a.grabAt >= .13 && g.time - a.grabAt < .4) { seen++; if (a == m && a.posePts != null) for (int w : new int[]{5, 8}) gap = Math.min(gap, (float) Math.sqrt(Math.pow(a.posePts[w * 3] - a.grabX, 2) + Math.pow(a.posePts[w * 3 + 1] - a.grabY, 2) + Math.pow(a.posePts[w * 3 + 2] - a.grabZ, 2))); break; } }
+        t.need(String.format(Locale.ROOT, "you see the money go across (%.1f s, his wrist %.2f m from it)", seen / 60f, gap), seen > 80 && gap < .3f);
+        t.need("the robbery is on the books with the player as its victim", c.enforcement.incidents.values().stream().anyMatch(in -> in.kind.equals("ROBBERY") && in.truth() == m.id));
         t.need("every dollar moved from the pocket to the mugger ($" + before + ")", c.money.pocketOf(c.me) == 0 && c.money.pocketOf(m.id) >= before && c.events.mugging.owed.getOrDefault(m.id, 0L) == before);
         t.need("then they leave", r.phase.equals("leave") || r.done);
-        g.reviewCam = null;
-        finish(r);
+        t.frames(150); t.cut(); finish(r); t.frames(30); t.need("hands down again after", g.player.handsUp < .2f && g.player.mW == 0);
         t.need("the event is recorded as paid", c.events.history.stream().anyMatch(e -> e.kind().equals(Mugging.KIND) && e.outcome().equals("paid")));
-        t.need("the mugger stays in the world, remembering the player", m.alive && m.knowsPlayer && c.events.mugging.crew.contains(m.id));
+        t.need("the mugger stays in the world, remembering the player", m.alive && m.knowsPlayer && "paid".equals(c.events.mugging.lastWith.get(m.id)));
+        t.need("and he's still got the same home", home.equals(m.routine.home) && m.homeX == hx && m.homeZ == hz);
     }
     /** A close three-quarter look at one person from in front and to their right, whichever way they face. */
     static float[] near(Npc m, float back) {
@@ -147,7 +168,7 @@ final class CityChecksEvents {
             c.klasp.press(Klasp.Slot.NEGATIVE);
             t.frames(3);
             boolean fought = r.phase.equals("fight") && m.fightTarget == g.player.id && m.hostileToPlayer;
-            boolean left = r.phase.equals("leave") && !m.hostileToPlayer;
+            boolean left = (r.phase.equals("leave") || r.begged()) && !m.hostileToPlayer;   // lost his nerve and asked nicely, that's backing off too
             t.need("refused (" + r.reason + "): they " + (fought ? "come at the player" : "back off") + " - and keep the pocket's cash where it is", (fought || left) && c.money.pocketOf(c.me) == 150);
             seen.add(fought ? "fight" : "leave");
             m.fightTarget = 0; m.hostileToPlayer = false; r.done = true; c.events.update(0);
@@ -183,7 +204,7 @@ final class CityChecksEvents {
             CityChecks004.fresh(); street(150);
             r = startMugging();
             if (r == null || !until(r, "demand", 45)) break;
-            for (int i = 0; i < 60 * 30 && r.phase.equals("demand"); i++) t.frames(1);
+            for (int i = 0; i < 60 * 45 && r.phase.equals("demand"); i++) t.frames(1);
             boolean interrupted = r.outcome != null && r.outcome.contains("officer came into view");
             if (!interrupted || tries == 2) t.need("ignored, they ask again and then act (" + r.outcome + ")", r.phase.equals("fight") || r.phase.equals("leave"));
             r.mugger().fightTarget = 0; r.mugger().hostileToPlayer = false; r.done = true; c.events.update(0);
@@ -212,6 +233,36 @@ final class CityChecksEvents {
             if (back != null) back.done = true;
             c.events.update(0);
         }
+    }
+
+    /** He's hungry, you help him out. Then the hard way: you say no, he loses his nerve and asks. And never two of these at once. */
+    static void muggingHelp() {
+        bind(); t.section("Events: a mugging that ends with a hand"); CityChecksUi.dress(); CityChecks004.fresh(); street(60); long had = c.money.pocketOf(c.me); var r = startMugging();
+        if (!t.need("somebody hungry goes for it", r != null && until(r, "demand", 45))) return; Npc m = r.mugger(); long his = c.money.pocketOf(m.id); float liked = c.relations.of(m.id, c.me);
+        if ("1".equals(System.getenv("CITY_DRAW"))) CityChecksReel.film("helped", AstrattoCam.Size.FULL, AstrattoCam.Angle.SIDE, List.of(m), List.of(g.player)); t.frames(120); c.klasp.update(1 / 60f); var help = c.klasp.bound(Klasp.Slot.SPECIAL);
+        t.need("there's a third way out (" + (help == null ? "none" : help.label()) + ")", help != null && help.label().startsWith("Help $")); t.need("two robberies at once: no", c.events.mugging.held(c.events) != null || c.events.active(Mugging.KIND) != null);
+        int tried = c.events.stickup.tried; for (int k = 0; k < 6; k++) { c.events.stickup.look(); t.frames(30); } t.need("nobody else gets robbed next to you meanwhile", c.events.stickup.tried == tried && c.events.active(dark.events.Stickup.KIND) == null);
+        c.klasp.press(Klasp.Slot.SPECIAL); t.frames(60 * 4); long gave = had - c.money.pocketOf(c.me); t.need("gave him $" + gave + " and he's got it", gave >= 5 && gave <= 20 && c.money.pocketOf(m.id) == his + gave);
+        t.need("he won't forget it", c.relations.of(m.id, c.me) > liked - .01f); t.frames(120); t.cut(); finish(r); t.need("and it stuck", c.relations.of(m.id, c.me) >= liked + .3f); t.need("nobody calls that a robbery", c.enforcement.incidents.values().stream().noneMatch(in -> in.kind.equals("ROBBERY") && in.truth() == m.id));
+        t.need("so there's nothing to give back", c.events.mugging.owed.getOrDefault(m.id, 0L) == 0);
+        // no, and no again, till one of them folds
+        boolean asked = false; for (int k = 0; k < 6 && !asked; k++) {
+            CityChecks004.fresh(); street(60); r = startMugging(); if (r == null || !until(r, "demand", 45)) continue; Npc n = r.mugger(); c.klasp.update(1 / 60f); c.klasp.press(Klasp.Slot.NEGATIVE); t.frames(5);
+            if (r.begged()) { asked = true; c.klasp.update(1 / 60f); var yes = c.klasp.bound(Klasp.Slot.POSITIVE); t.need("he folds and asks (" + n.speech + ", " + (yes == null ? "-" : yes.label()) + ")", yes != null && yes.label().startsWith("Help $") && !n.hostileToPlayer); c.klasp.press(Klasp.Slot.NEGATIVE); t.frames(5); t.need("no's no, and he goes", r.phase.equals("leave")); }
+            g.ai.calm(n); n.hostileToPlayer = false; r.done = true; c.events.update(0);
+        }
+        t.need("one of them asked instead", asked);
+    }
+    /** The ones an old save made up are still out there. They get first go, and a load doesn't lose them. */
+    static void muggingOld() {
+        bind(); t.section("Events: a mugger from an old save"); CityChecks004.fresh(); street(80); c.events.stickup.load(null); broke(); Npc old = dark.ai.People.make(g, dark.ai.People.Kind.MUGGER, g.player.x, g.player.z + 20, 0); old.hostileToPlayer = false; c.events.mugging.crew.add(old.id); c.events.mugging.lastWith.put(old.id, "refused");
+        c.events.load(c.events.save()); t.need("still on the books after a load", c.events.mugging.crew.contains(old.id) && "refused".equals(c.events.mugging.lastWith.get(old.id))); t.frames(5);
+        String why = c.events.force(Mugging.KIND); var r = (Mugging.Run) c.events.active(Mugging.KIND); if (!t.need("he's the one who comes (" + why + ")", r != null && r.mugger() == old)) return; if (!t.need("and he gets here", until(r, "demand", 45))) return;
+        c.klasp.update(1 / 60f); t.need("knife out, pay or refuse, he's not after charity", !old.sheathed && old.main() != null && c.klasp.bound(Klasp.Slot.POSITIVE).label().startsWith("Pay $") && r.actions(old).size() == 2); c.klasp.press(Klasp.Slot.POSITIVE); t.frames(60 * 5); t.need("paid", c.money.pocketOf(c.me) == 0);
+        finish(r); g.ai.discard(old); c.events.mugging.crew.clear();
+        // nobody broke, nobody about: then it doesn't happen
+        CityChecks004.fresh(); street(80); c.events.stickup.load(null); broke(); for (Npc n : g.npcs) if (n.distTo(g.player) < 45 && n.alive) g.teleport(n, 470, DevCity.FLOOR, 40 + (n.id % 40)); int people = g.npcs.size(); t.need("nobody there, nobody invented (" + c.events.force(Mugging.KIND) + ")", c.events.active(Mugging.KIND) == null && g.npcs.size() == people);
+        double was = g.state.minutes; g.state.minutes = 700; String first = c.events.heldKind(c.events.mugging); g.state.minutes = was; t.need("not on your first day (" + first + ")", "first day in town".equals(first));
     }
 
     /** The director: paced, capped, held back while the player is busy, a kind with nothing to take never chosen. */

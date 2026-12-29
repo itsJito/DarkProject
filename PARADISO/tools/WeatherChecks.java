@@ -21,12 +21,12 @@ public final class WeatherChecks {
                 landfall|=t.changed==h && t.to==State.STORM && RULES.targets[t.from.ordinal()].rain()==0;
             }
             if (!landfall) continue;
-            field.update(c.tracks);
+            field.update(c,0,0);
             byte[] start=field.pixels.clone(), last=start.clone();
             int plane=field.width*field.depth*4, largest=0;
             for (int tick=1;tick<=120;tick++) {
                 c.advance(RULES.blend/120);
-                field.update(c.tracks);
+                field.update(c,0,0);
                 for (int i=0;i<last.length;i++) {
                     int step=Math.abs((field.pixels[i]&255)-(last[i]&255));
                     largest=Math.max(largest,step);
@@ -42,8 +42,8 @@ public final class WeatherChecks {
             var restored=new IslandClimate(0,State.FOG);
             restored.restore(c.save());
             c.advance(HOUR);
-            field.update(c.tracks);
-            field.update(restored.tracks);
+            field.update(c,0,0);
+            field.update(restored,0,0);
             check(java.util.Arrays.equals(last,field.pixels),"restored canopy field differs");
             System.out.printf("PASS hour %d storm front, 120 steps, %d cells changed together, max step %d/255%n",h,moving,largest);
             return;
@@ -51,11 +51,70 @@ public final class WeatherChecks {
         throw new AssertionError("no dry county entered a storm");
     }
 
+    private static void movingShowers(ClimateField field) {
+        var c=new IslandClimate(DEFAULT_SEED,State.SHOWERS);
+        field.update(c,0,0);
+        byte[] start=field.pixels.clone();
+        field.update(c,16384,-16384);
+        check(java.util.Arrays.equals(start,field.pixels),"bank discontinuity across drift wrap");
+        field.update(c,350,-122);
+        int count=0;
+        for (int i=0;i<field.width*field.depth*4;i+=4) {
+            int rain=field.pixels[i+1]&255, cloud=field.pixels[i]&255;
+            check(cloud>=Math.min(246,rain*1.18f-2),"rain without a cloud bank");
+            if (Math.abs(rain-(start[i+1]&255))>24 && Math.abs(cloud-(start[i]&255))>12) count++;
+        }
+        check(count>field.width*field.depth/8,"showers stuck to county boundaries");
+        c.force(State.CLEAR);
+        field.update(c,350,-122);
+        for(int i=1;i<field.width*field.depth*4;i+=4)
+            check(field.pixels[i]==0,"clear air produced rain");
+        System.out.printf("PASS %d cells with moving showers, dry sky and drift wrap%n",count);
+    }
+
+    private static void returnStrokes(ClimateField field) {
+        var c=new IslandClimate(DEFAULT_SEED,null);
+        // In automatic weather these fronts cross the strike cutoff between pulses.
+        for (int event:new int[]{8041,15295,15961}) {
+            double onset=IslandLightning.at(DEFAULT_SEED,event);
+            c.seek(onset*15+.001);
+            var first=IslandLightning.strike(field,c);
+            check(first!=null && first.pulse()>.2f,"missing initial stroke "+event);
+            c.seek((onset+.19)*15);
+            var second=IslandLightning.strike(field,c);
+            check(second!=null && second.pulse()>.1f && second.event()==first.event() &&
+                    first.x()==second.x() && first.z()==second.z() && first.y()==second.y() &&
+                    first.base()==second.base(),"return stroke moved or disappeared "+event);
+            var restored=new IslandClimate(0,State.CLEAR);
+            restored.restore(c.save());
+            check(second.equals(IslandLightning.strike(field,restored)),"return stroke reload "+event);
+            var skipped=new IslandClimate(DEFAULT_SEED,null);
+            skipped.seek((onset+.19)*15);
+            check(second.equals(IslandLightning.strike(field,skipped)),"jump to return stroke "+event);
+        }
+        System.out.println("PASS three automatic storm fronts, return strokes and reloads");
+    }
+
     public static void main(String[] args) throws Exception {
         var map=new Island();
         var climate=new IslandClimate(DEFAULT_SEED,null);
         var field=new ClimateField(map);
+        for (float y:new float[]{-2.45f,0,65,72.3456f,477.1234f}) {
+            float liquid=IslandWeather.contact(y-1,y), dry=IslandWeather.contact(y,y-1);
+            check(Math.abs(liquid-y)<.0021 && Math.abs(dry-y)<.0011,"contact height");
+            check((Math.round(liquid*1000)&1)==1 && (Math.round(dry*1000)&1)==0,"contact material");
+        }
+        check(IslandWeather.contact(Float.NaN,0)==.001f,"offshore contact");
+        var ridge=field.at(380,-620);
+        var water=field.at(2200,0);
+        float afternoon=ClimateField.heat(15), morning=ClimateField.dawn(5);
+        check(ClimateField.localBank(ridge,.5f,afternoon,0)>.5f,"inland cloud buildup");
+        check(ClimateField.localBank(ridge,.5f,0,morning)>.5f,"windward trade showers");
+        check(ClimateField.localBank(water,.5f,afternoon,0)==.5f,"offshore convection");
+        System.out.println("PASS solid and liquid contacts, dawn lift and inland afternoon growth");
+        movingShowers(field);
         stormFront(field);
+        returnStrokes(field);
         int changes=0;
         for (int h=START+1;h<=24*56;h++) {
             climate.seek(h*HOUR);

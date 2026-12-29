@@ -67,6 +67,8 @@ public final class Skin {
         return new int[]{r[0] * T, r[1] * T, r[2] * T, r[3] * T};
     }
 
+    /** The bones under the paint. */
+    FaceShape shape = FaceShape.of(false, 0);
     public void injure(java.util.List<rpg.actor.Injuries.Cut> wounds,int severity) {
         holes = severity == 0 ? java.util.List.of() : wounds; fine.clear();
     }
@@ -238,6 +240,7 @@ public final class Skin {
     /** The skin with the blood on the body painted over it (on the clothes, and on armor where armor covers). */
     public static Skin paint(Appearance look, Armor armor, java.util.List<rpg.actor.Blood.Mark> blood, double now) {
         Skin s = new Skin(look, armor);
+        s.shape = FaceShape.of(look);
         s.seed = 0x51ED + look.skin * 31L + look.hair * 977L + look.top * 7L;
         s.head(look);
         s.torso(look);
@@ -378,24 +381,6 @@ public final class Skin {
             if ((look.tattoos & 8) != 0) for (int f : new int[]{FRONT, RIGHT, LEFT, BACK}) tattoo(Part.L_ARM, f, 6, new int[][]{{0, 0, ink}, {1, 0, ink}, {2, 0, ink}, {3, 0, ink}, {0, 1, ink}, {2, 1, ink}, {1, 2, ink}, {3, 2, ink}}, skin);
         }
     }
-    /** Block letters three pixels wide, five high (the vest's lettering). */
-    private static final java.util.Map<Character, int[]> GLYPHS = new java.util.HashMap<>(java.util.Map.of(
-            'S', new int[]{7, 4, 7, 1, 7}, 'W', new int[]{5, 5, 7, 7, 5}, 'A', new int[]{2, 5, 7, 5, 5}, 'T', new int[]{7, 2, 2, 2, 2},
-            'P', new int[]{6, 5, 6, 4, 4}, 'D', new int[]{6, 5, 5, 5, 6}, 'R', new int[]{6, 5, 6, 5, 5}, 'V', new int[]{5, 5, 5, 5, 2}, 'C', new int[]{7, 4, 4, 4, 7}, 'E', new int[]{7, 4, 6, 4, 7}));
-    static {
-        GLYPHS.putAll(java.util.Map.of('I', new int[]{7, 2, 2, 2, 7}, 'Y', new int[]{5, 5, 2, 2, 2}, 'F', new int[]{7, 4, 6, 4, 4}, 'L', new int[]{4, 4, 4, 4, 7}, 'X', new int[]{5, 5, 2, 5, 5},
-                'Z', new int[]{7, 1, 2, 4, 7}, 'G', new int[]{7, 4, 5, 5, 7}, 'K', new int[]{5, 5, 6, 5, 5}, 'M', new int[]{5, 7, 7, 5, 5}, 'N', new int[]{7, 5, 5, 5, 5}));
-    }
-    /** A word in block letters, centred on the face at row y (letters that do not fit are left off). */
-    private void letters(Part p, int f, String word, int y, int rgb) {
-        int w = faceW(p, f), n = Math.min(word.length(), (w + 1) / 4), x0 = (w - (n * 4 - 1)) / 2;
-        for (int k = 0; k < n; k++) {
-            int[] gl = GLYPHS.get(word.charAt(k));
-            if (gl == null) continue;
-            for (int j = 0; j < 5; j++) for (int i = 0; i < 3; i++) if ((gl[j] >> (2 - i) & 1) != 0) set(p, f, x0 + k * 4 + i, y + j, rgb);
-        }
-    }
-
     /**
      * What is worn over the top, on the body's outer shell: a tailored pinstripe suit jacket
      * (lapels open on the shirt beneath, buttoned at the waist, sleeves to the wrist) or a ballistic vest (a plate carrier:
@@ -456,7 +441,7 @@ public final class Skin {
             rect(p,FRONT,cx-1,0,cx+1,21,0xFF303A40);
             for(int x:new int[]{3,tw-5}) rect(p,TOP,x,0,x+2,th,0xFFE9EFCA);
         } else if (look.outer == Appearance.OUTER_VEST) {
-            int web = shade(c, 0.72f), plate = shade(c, 1.12f), pouch = shade(c, 0.9f), ink = 0xFFE6E6E0;
+            int web = shade(c, 0.72f), plate = shade(c, 1.12f), pouch = shade(c, 0.9f);
             // the marking says whose vest it is: SWAT's black carries the word, the Military's olive a name tape and a
             // subdued flag, anyone else's is plain (a civilian's armour announces nobody)
             boolean swat = look.outerColor == 23, military = look.outerColor == 5;
@@ -470,7 +455,6 @@ public final class Skin {
             rect(p, FRONT, 2, 3, w - 2, 12, plate); rect(p, FRONT, 2, 11, w - 2, 12, shade(c, 0.8f));
             if (swat) {
                 rect(p,FRONT,0,4,w,11,0xFF10161F);
-                letters(p,FRONT,"SWAT",5,0xFFF2F3EB);
                 for(int i:new int[]{2,w-4}) rect(p,FRONT,i,1,i+2,3,0xFF626B71);
             }
             else if (military) {
@@ -491,7 +475,6 @@ public final class Skin {
             rect(p, BACK, cx - 2, 1, cx + 2, 3, web);
             if (swat) {
                 rect(p,BACK,0,5,w,12,0xFF10161F);
-                letters(p,BACK,"SWAT",6,ink);
                 rect(p,BACK,3,2,w-3,3,0xFF515B67);
             }
             else if (military) { rect(p, BACK, 3, 6, w - 3, 8, shade(c, 0.6f)); rect(p, BACK, cx - 1, 9, cx + 1, 11, shade(c, 0.8f)); }
@@ -532,8 +515,7 @@ public final class Skin {
         }
         if ((look.bare & Appearance.BARE_FEET) != 0) {
             for (Part leg : new Part[]{Part.R_LEG, Part.L_LEG}) {
-                int from = (look.bare & Appearance.BARE_LEGS) != 0 ? 4 : 24 - Outfit.shoes(look).rows();
-                sides(leg, Math.max(from, 18), 24, skin, 0.025f);
+                sides(leg, 24 - Outfit.shoes(look).hemRows(true), 24, skin, 0.025f);
                 cap(leg, BOTTOM, shade(skin, 0.85f), 0.02f);
                 darken(leg, FRONT, 0, 23, 99, 24, 0.9f);
             }
@@ -601,7 +583,7 @@ public final class Skin {
 
     private void head(Appearance look) {
         int skin = 0xFF000000 | look.skinRgb(), hair = 0xFF000000 | Appearance.hairColor(look.hairColor);
-        all(Part.HEAD, skin, 0.025f);
+        all(Part.HEAD, skin, 0);   // no speckle. It read as dirt
         cap(Part.HEAD, BOTTOM, shade(skin, 0.78f), 0.02f);
         // the hair as it lies on the scalp under the volume: roots for the styles that have them, stubble on shaved sides
         int rows = HairMeshes.scalpRows(look.female, look.hair);
@@ -630,54 +612,26 @@ public final class Skin {
             for (int f : new int[]{RIGHT, LEFT, BACK}) for (int i = 0; i < 16; i++) for (int j = 0; j < 11; j++)
                 set(Part.HEAD, f, i, j, grain(mix(skin, hair, Math.max(0.08f, 0.62f - j * 0.055f)), Part.HEAD, f, i, j, 0.1f));
         }
-        // ears: on both sides, level with the eyes
-        for (int f : new int[]{RIGHT, LEFT}) {
-            int c0 = f == RIGHT ? 6 : 7;
-            rect(Part.HEAD, f, c0, 8, c0 + 3, 12, shade(skin, 0.9f));
-            rect(Part.HEAD, f, c0 + 1, 9, c0 + 2, 11, shade(skin, 0.74f));
-        }
         // the face (the viewer's left is the figure's right)
         int brow = look.hair == 0 && look.beard == 0 ? shade(hair, 0.8f) : shade(hair, 0.85f);
-        if (look.female) {
-            // hers are finer and arched: a thin line, high in the middle, falling at the outer ends, softened toward the skin
-            int fine = mix(skin, brow, 0.75f);
-            rect(Part.HEAD, FRONT, 3, 5, 6, 6, fine); set(Part.HEAD, FRONT, 2, 6, fine);
-            rect(Part.HEAD, FRONT, 10, 5, 13, 6, fine); set(Part.HEAD, FRONT, 13, 6, fine);
-        } else {
-            rect(Part.HEAD, FRONT, 2, 6, 6, 7, brow);
-            rect(Part.HEAD, FRONT, 10, 6, 14, 7, brow);
-        }
-        rect(Part.HEAD, FRONT, 2, 7, 7, 8, shade(skin, 0.9f));   // lids
-        rect(Part.HEAD, FRONT, 9, 7, 14, 8, shade(skin, 0.9f));
-        int iris = 0xFF000000 | Appearance.eyeColor(look.eyeColor);
+        int o = shape.set(), up = (look.female ? 5 : 6) + shape.browUp();
+        if (look.female || shape.browTall() < .8f) brow = mix(skin, brow, .75f);
         for (int e = 0; e < 2; e++) {
-            int x0 = e == 0 ? 3 : 10;
-            rect(Part.HEAD, FRONT, x0, 8, x0 + 3, 10, 0xFFF2EEE6);
-            int ix = x0 + 1;
-            rect(Part.HEAD, FRONT, x0, 8, x0 + 3, 9, 0xFFD5CAC0);
-            set(Part.HEAD, FRONT, ix, 8, mix(iris, 0xFF15151C, 0.78f));
-            set(Part.HEAD, FRONT, ix, 9, shade(iris, 1.14f));
-            set(Part.HEAD, FRONT, e == 0 ? x0 : x0 + 2, 8, mix(iris, skin, 0.38f));
-            rect(Part.HEAD, FRONT, x0, 10, x0 + 3, 11, shade(skin, 0.91f));
-            if (look.female) {
-                // lashes along the lid, flicked out at the outer corner
-                rect(Part.HEAD, FRONT, x0, 7, x0 + 3, 8, 0xFF1E1A1A);
-                set(Part.HEAD, FRONT, e == 0 ? x0 - 1 : x0 + 3, 7, 0xFF1E1A1A);
-                set(Part.HEAD, FRONT, e == 0 ? x0 - 1 : x0 + 3, 6, mix(skin, 0xFF1E1A1A, 0.6f));
-            }
+            int out = e == 0 ? 2 - o : 10 + o; rect(Part.HEAD, FRONT, out, up, out + 4, up + 1, brow);   // straight. The slant's in Faces, steps this size looked chewed
         }
-        rect(Part.HEAD, FRONT, 7, 8, 9, 11, shade(skin, 0.95f));   // the nose's bridge and tip
-        rect(Part.HEAD, FRONT, 6, 11, 10, 12, shade(skin, 0.82f));
-        set(Part.HEAD, FRONT, 6, 11, shade(skin, 0.7f)); set(Part.HEAD, FRONT, 9, 11, shade(skin, 0.7f));
-        int lip = mix(skin, look.female ? 0xFFB04050 : 0xFF8A4038, look.female ? 0.5f : 0.38f);
-        rect(Part.HEAD, FRONT, 6, 13, 10, 14, lip);
-        rect(Part.HEAD, FRONT, 6, 14, 10, 15, shade(skin, 0.9f));
-        if (look.female) { rect(Part.HEAD, FRONT, 2, 11, 4, 13, mix(skin, 0xFFE07080, 0.16f)); rect(Part.HEAD, FRONT, 12, 11, 14, 13, mix(skin, 0xFFE07080, 0.16f)); }
-        darken(Part.HEAD, FRONT, 0, 15, 16, 16, 0.9f);              // under the jaw
-        if (look.female) {                                           // a softer, narrower jaw: its corners fall into shadow
-            darken(Part.HEAD, FRONT, 0, 13, 1, 16, 0.86f); darken(Part.HEAD, FRONT, 15, 13, 16, 16, 0.86f);
-            darken(Part.HEAD, FRONT, 1, 15, 2, 16, 0.9f); darken(Part.HEAD, FRONT, 14, 15, 15, 16, 0.9f);
+        // eyes: white, a pupil, a colour. That's it. The rest was mud from three steps away
+        int iris = 0xFF000000 | Appearance.eyeColor(look.eyeColor), white = 0xFFF2EEE6, lash = mix(skin, 0xFF241C1C, shape.eyes() == 1 ? .6f : shape.eyes() == 2 ? .92f : shape.set() < 0 ? .5f : .75f);
+        for (int e = 0; e < 2; e++) {
+            int x0 = e == 0 ? 3 - o : 10 + o, ix = x0 + 1, top = shape.eyes() == 1 ? 9 : 8, end = shape.eyes() == 2 ? 11 : 10;
+            rect(Part.HEAD, FRONT, x0, top, x0 + 3, end, white);
+            rect(Part.HEAD, FRONT, ix, top, ix + 1, end, iris);
+            set(Part.HEAD, FRONT, ix, end == 11 ? 9 : top, mix(iris, 0xFF15151C, .8f));
+            if (look.female) { rect(Part.HEAD, FRONT, x0, top - 1, x0 + 3, top, lash); }
+            else if (top == 9) rect(Part.HEAD, FRONT, x0, 8, x0 + 3, 9, shade(skin, .8f));
         }
+        int lip = mix(skin, look.female ? 0xFFB04050 : 0xFF8A4038, look.female ? .55f : .34f), m0 = 8 - shape.mouth(), m1 = 8 + shape.mouth();
+        rect(Part.HEAD, FRONT, m0, 13, m1, 14, lip);
+        if (shape.full() > 1) rect(Part.HEAD, FRONT, m0, 14, m1, 15, mix(skin, lip, .7f));
         // stubble, and the shadow a beard's roots leave under its volume
         float st = look.female ? 0 : HairMeshes.stubble(look.beard);
         if (st > 0) {
@@ -690,7 +644,7 @@ public final class Skin {
             }
             rect(Part.HEAD, FRONT, 5, 12, 11, 13, mix(skin, 0xFF000000 | Appearance.hairColor(look.beardColor), st * 0.9f));
             for (int f : new int[]{RIGHT, LEFT}) for (int i = 0; i < 16; i++) for (int j = 12; j < 16; j++) if (f == RIGHT ? i >= 9 : i <= 6) set(Part.HEAD, f, i, j, bc);
-            rect(Part.HEAD, FRONT, 6, 13, 10, 14, lip);
+            rect(Part.HEAD, FRONT, m0, 13, m1, 14, lip);
         }
         // scars a fight left: a pale, slightly raised line with a darker edge, over everything but a mask
         if (look.scars != 0) {
@@ -753,9 +707,10 @@ public final class Skin {
         // details
         switch (t.detail()) {
             case Outfit.T_TEE -> {
-                rect(p, FRONT, cx - 3, 1, cx + 3, 2, shade(top, 0.83f));
-                // Bound neckline, shoulder seams and folds gathering at the hip.
-                rect(p, FRONT, cx - 2, 2, cx + 2, 3, shade(top, 0.93f));
+                // The baby tee has a deeper scoop. Keep the binding below the opening.
+                int neck=t.neck()==Outfit.NECK_SCOOP ? 4 : 1;
+                rect(p, FRONT, cx - 3, neck, cx + 3, neck+1, shade(top, 0.83f));
+                rect(p, FRONT, cx - 2, neck+1, cx + 2, neck+2, shade(top, 0.93f));
                 for (int y = 0; y < 3; y++) {
                     set(p, FRONT, y, y + 1, shade(top, 0.89f));
                     set(p, FRONT, w - 1 - y, y + 1, shade(top, 0.89f));
@@ -818,7 +773,6 @@ public final class Skin {
                 rect(p, FRONT, 1, 19, 3, 22, 0xFF22242A); rect(p, FRONT, w - 3, 19, w - 1, 22, 0xFF22242A);
                 rect(p, RIGHT, 1, 19, 4, 23, 0xFF1A1B1F); rect(p, LEFT, 1, 19, 4, 23, 0xFF1A1B1F);
                 rect(p,BACK,0,3,w,10,0xFF182333);
-                letters(p,BACK,Appearance.department(look.topColor),4,0xFFF3F2DC);
                 rect(p,BACK,1,10,w-1,11,shade(top,.76f));
             }
             case Outfit.T_TACTICAL -> {
@@ -904,9 +858,11 @@ public final class Skin {
             case 29 -> {
                 sides(p,19,h,skin,.025f);
                 sides(p,18,19,shade(top,.72f),0);
-                for(int j=-3;j<=3;j++) for(int i=-3;i<=3;i++)
-                    if(i*i+j*j<=5 || i==0 || j==0 || Math.abs(i)==Math.abs(j))
-                        set(p,FRONT,cx+i,11+j,i*i+j*j<=5 ? 0xFFFFB232 : ivory);
+                if (!look.apparel.cut(Apparel.Position.BASE, Apparel.Cut.CROP_TEE)) {
+                    for(int j=-3;j<=3;j++) for(int i=-3;i<=3;i++)
+                        if(i*i+j*j<=5 || i==0 || j==0 || Math.abs(i)==Math.abs(j))
+                            set(p,FRONT,cx+i,11+j,i*i+j*j<=5 ? 0xFFFFB232 : ivory);
+                }
             }
             case 30 -> plaid(p, h, top);
             case 31 -> {
@@ -1000,18 +956,16 @@ public final class Skin {
     // Keep the whole drawing on the chest. The old single disc made a sunset,
     // a piece of fruit and the tourist tank indistinguishable from the sidewalk.
     private void print(Part p,int a,int b,int g,String... rows) {
-        int x=(faceW(p,FRONT)-rows[0].length())/2;
+        int width=faceW(p,FRONT), x=(width-rows[0].length())/2;
         for(int j=0;j<rows.length;j++) for(int i=0;i<rows[j].length();i++) {
             char ink=rows[j].charAt(i);
-            if(ink!='.') set(p,FRONT,x+i,j+4,ink=='a' ? a : ink=='b' ? b : g);
+            if(ink!='.' && x+i>=0 && x+i<width) set(p,FRONT,x+i,j+4,ink=='a' ? a : ink=='b' ? b : g);
         }
     }
 
-    /** The bit on the chest. Short words get spelled out, the rest is a picture you can make out across the street. */
+    /** Chest pictures only. ApparelMesh fits lettering independently of the atlas width. */
     private void badge(Part p, Apparel.Style s, int cloth) {
-        int a = 0xFF000000 | s.trim(), b = 0xFF000000 | s.accent(), w = faceW(p, FRONT), cx = w / 2;
-        String word = switch (s.graphic()) { case CITY -> "CITY"; case FLYY -> "FLYY"; case XYZ -> "XYZ"; case SWAGGYS -> "SWAG"; default -> ""; };
-        if (!word.isEmpty()) { letters(p, FRONT, word, 7, a); rect(p, FRONT, 2, 13, w - 2, 14, b); return; }
+        int a = 0xFF000000 | s.trim(), b = 0xFF000000 | s.accent(), w = faceW(p, FRONT);
         switch (s.graphic()) {
             case ORANGE -> print(p,a,b,0xFF9EC873,
                     ".......gggg..","....gg.ggg...",".....aga.....","...aaabbbaa..","..aabbbbbaba.",
@@ -1049,9 +1003,20 @@ public final class Skin {
         if (f == Apparel.Fit.EMPTY) return;
         var socks = f.at(Apparel.Position.SOCKS);
         if (socks != null) {
-            int kind = Outfit.legs(look).kind(), leg = (look.bare & Appearance.BARE_LEGS) != 0 || kind == Outfit.L_MINI ? 5 : kind == Outfit.L_SHORTS ? 13 : 24;
-            int low = 24 - ((look.bare & Appearance.BARE_FEET) != 0 ? 0 : Outfit.shoes(look).rows());
-            for (Part p : new Part[]{Part.R_LEG, Part.L_LEG}) if (low > Math.max(leg, 17)) { sides(p, Math.max(leg, 17), low, 0xFF000000 | socks.rgb(), .06f); sides(p, Math.max(leg, 17), Math.max(leg, 17) + 1, shade(0xFF000000 | socks.rgb(), .86f), 0); }
+            int kind = Outfit.legs(look).kind();
+            var shoe = Outfit.shoes(look);
+            boolean barefoot = (look.bare & Appearance.BARE_FEET) != 0;
+            int leg = (look.bare & Appearance.BARE_LEGS) != 0 || kind == Outfit.L_MINI || kind == Outfit.L_SHORTS ? 17
+                    : kind == Outfit.L_CROPPED ? 19 : 24 - shoe.hemRows(barefoot);
+            int low = barefoot ? 24 : 24 - shoe.rows();
+            for (Part p : new Part[]{Part.R_LEG, Part.L_LEG}) {
+                int c = 0xFF000000 | socks.rgb();
+                if (low > leg) {
+                    sides(p, leg, low, c, .06f);
+                    sides(p, leg, leg + 1, shade(c, .86f), 0);
+                }
+                if (barefoot) cap(p, BOTTOM, shade(c, .85f), .02f);
+            }
         }
         boolean sleeves = (look.bare & Appearance.BARE_TOP) == 0 && Outfit.top(look).sleeve() == Outfit.SLEEVE_LONG || look.outer == Appearance.OUTER_JACKET;
         var wrist = f.at(Apparel.Position.WRIST); var watch = f.at(Apparel.Position.WATCH);
@@ -1266,19 +1231,24 @@ public final class Skin {
                 default -> { }
             }
         }
+        boolean barefoot = (look.bare & Appearance.BARE_FEET) != 0;
+        int hem = 24 - sh.hemRows(barefoot);
         // loose legs stand off the body
         if (l.loose() > 0 && clothEnd > 0 && Outfit.skirtLength(look) == 0) {
             Part o = right ? Part.R_PANTS : Part.L_PANTS;
             // down to where the shoe begins: over low shoes, tucked into tall boots (never hiding them)
-            int rows = Math.min(l.kind() == Outfit.L_DIVIDED ? 22 : clothEnd, 24 - (sh.sandal() ? 1 : sh.rows()));
+            int rows = Math.min(l.kind() == Outfit.L_DIVIDED ? 22 : clothEnd, hem);
             for (int f = RIGHT; f <= BACK; f++) { int[] r = face(o, f); for (int j = 0; j < Math.min(rows, r[3]); j++) for (int i = 0; i < r[2]; i++) set(o, f, i, j, get(p, f, i, j)); }
             cap(o, TOP, cloth, 0.04f);
         }
+        // Empty slots can keep the last shoe index. Never paint that shoe under bare feet.
+        if (barefoot) return;
         // the shoes
         int rows = sh.rows();
         int top = 24 - rows;
         if (sh.sandal()) {
             // a sole, the foot bare, straps of the style
+            sides(p, hem, 23, skin, 0.025f);
             sides(p, 23, 24, shade(shoe, 0.6f), 0.03f);
             cap(p, BOTTOM, shade(shoe, 0.5f), 0.04f);
             switch (sh.style()) {
@@ -1307,12 +1277,13 @@ public final class Skin {
             }
             sides(p, top, top + 1, shade(shoe, 0.8f), 0.03f);
             sides(p, 23, 24, shade(shoe, 0.5f), 0.04f);
-            if (look.shoes == 8) {
+            int legacyShoe = look.apparel.at(Apparel.Position.SHOES) == null ? look.shoes : -1;
+            if (legacyShoe == 8) {
                 sides(p, 23, 24, 0xFFD9D6CE, 0.02f);
                 rect(p, BACK, 1, 20, legsW - 1, 22, shade(shoe, 0.68f));
                 rect(p, FRONT, 1, 22, legsW - 1, 23, 0xFFE8E4D7);
             }
-            switch(look.shoes) {
+            switch(legacyShoe) {
                 case 20 -> sides(p,top,top+3,0xFFF1DFC1,.1f);
                 case 21 -> { sides(p,top,top+2,0xFFBA323E,.02f); rect(p,outside,1,20,7,22,0xFF333C61); }
                 case 22 -> {

@@ -51,7 +51,7 @@ public final class CounterScreen extends ShopFrame {
             List<Row> in = new ArrayList<>();
             for (Stores.Line l : store().lines.values()) {
                 ItemDef d = l.def();
-                if (d == null || !group(d, diner()).equals(grp)) continue;
+                if (d == null || !group(d, diner()).equals(grp) || CityItems.cocktail(d) && !dark.ai.Nightlife.ON) continue;
                 boolean left = l.qty > 0;
                 in.add(new Row(l.sku, l.name(), left ? "$" + String.format("%,d", city.stores.quote(store(),city.me,l,1)) : "Sold out", false, left, left ? Style.DIM : Style.BAD, null));
             }
@@ -104,7 +104,10 @@ public final class CounterScreen extends ShopFrame {
         Float fill = CityItems.NUTRITION.get(d.id);
         float sw = Math.min(760, pw);
         if (fill != null) { meter(ui, "Takes off your hunger", px, yy, sw, fill, String.format("%.0f%%", fill * 100), acc); yy += 34; }
-        if (d.heal > 0) { meter(ui, "Heals", px, yy, sw, Math.min(1, d.heal / 10f), "+" + d.heal, Style.GOOD); yy += 34; }
+        var m = CityItems.meal(d);
+        if (m.hp() > 0) { meter(ui, "Health", px, yy, sw, m.hp() / 100f, "+" + m.hp(), Style.GOOD); yy += 34; }
+        if (m.stamina() > 0) { meter(ui, "Stamina", px, yy, sw, m.stamina() / 100f, "+" + m.stamina(), Style.GOOD); yy += 34; }
+        if (m.focus() > 0 && city.focus.unlocked) { meter(ui, "Focus", px, yy, sw, m.focus() / 100f, "+" + m.focus(), Style.GOOD); yy += 34; }
         int cap = Math.max(l.qty, Math.max(1, store().restockTo));
         meter(ui, "On the shelf", px, yy, sw, l.qty / (float) cap, l.qty > 0 ? String.valueOf(l.qty) : "none", l.qty > 3 ? Style.TEXT : l.qty > 0 ? Style.WARN : Style.BAD);
         yy += 44;
@@ -186,6 +189,7 @@ public final class CounterScreen extends ShopFrame {
         if (l == null) return List.of();
         List<Action> a = new ArrayList<>();
         a.add(new Action(PAY + city.money.payLabel(), () -> { city.money.nextPay(); return null; }, true));
+        var bar = city.smart.counters.barOf(storeId); if (bar != null && CityItems.cocktail(l.def())) { a.add(new Action("Order", () -> bar.order(l.sku), l.qty > 0)); return a; }   // Simon: that one gets mixed first
         if (l.qty >= 3) a.add(new Action("Buy 3", () -> city.services.buy(store(), l.sku, 3), true));
         a.add(new Action("Buy", () -> city.services.buy(store(), l.sku, 1), l.qty > 0));
         return a;

@@ -5,7 +5,7 @@ import rpg.skill.Skill;
 /** An immutable item definition (content data). Instances are {@link ItemStack}s. */
 public final class ItemDef {
     /** Equipment slots, with BACK for a backpack and BELT for a pouch: containers worn, each its own grid. */
-    public enum Slot { HEAD, BODY, LEGS, FEET, HANDS, MAIN, OFF, AMMO, CAPE, BACK, BELT, RING, NECK }
+    public enum Slot { HEAD, BODY, LEGS, FEET, HANDS, MAIN, OFF, AMMO, CAPE, BACK, BELT, RING, NECK, DUFFEL }
     public enum Family { NONE, SWORD, AXE, MACE, DAGGER, BOW, SHIELD, PICKAXE, ARMOR, ARROW, TOOL, BAG,
         LONGSWORD, SCIMITAR, WARHAMMER, SPEAR, CLAWS, HALBERD, CROSSBOW, BOLT, THROWN, JEWEL, TORCH }
     public enum DamageType { NONE, SLASH, PIERCE, BLUNT }
@@ -14,6 +14,10 @@ public final class ItemDef {
 
     public final String id, name;
     public boolean stackable;
+    /** How many come in one sale: a box of rounds. Everything else is one. */
+    public int box = 1;
+    /** Most of it in one cell. 0: as many as you want. */
+    public int maxStack;
     /** A quest's own thing (a document, a keepsake, a relic): one of it in the world, never sold to a shop as stock. */
     public boolean questItem;
     /** Jewellery: the colour of its stone (0: none). */

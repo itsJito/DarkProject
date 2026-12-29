@@ -205,7 +205,7 @@ public final class HudFragments {
 
     // ------------------------------------------------------------------ over the world
     static final class Overlays extends Fragment {
-        private final float[] p2 = new float[3];
+        private final float[] p2 = new float[3]; private boolean small, under; /** Set for a line out of a script: the picture's edges, and his chin if there's no room over his head. */ private float roof, floor, chin;
         Overlays(Hud h) { super("overlays"); }
         @Override public float width() { return 0; }
         @Override public float height() { return 0; }
@@ -214,20 +214,25 @@ public final class HudFragments {
             var gfx = hud.gfx;
             Dialog talk = hud.dialog;
             var lines=new java.util.ArrayList<SpeechBudget.Line>();
-            for(Npc n:g.npcs)if(n.alive && n.loaded && n.distTo(g.player)<=18 && gfx.project(n.x,n.y+n.height+.35f,n.z,p2)) {
+            var light=g.city==null?null:g.city.banter.light;
+            for(Npc n:g.npcs)if(n.alive && n.loaded && n.distTo(g.player)<=(light!=null && light.featured(n)?22:18) && gfx.project(n.x,n.y+n.height+.35f,n.z,p2)) {
                 boolean speaking=talk!=null && talk.npc==n.id;
-                String words=speaking?talk.text:hud.settings.values.subtitles?n.speech:null;
-                int priority=speaking?1000:g.interact.focus==n?700:switch(n.goal){case FIGHT,FLEE->400;case REPORT_CRIME,HIDE->350;case REPORT_DAMAGE,INVESTIGATE->250;default->0;};
+                boolean hush=!speaking && light!=null && (light.muted(n) || g.city.banter.scene.talking(n));
+                String words=speaking?talk.text:hush?null:hud.settings.values.subtitles?n.speech:null;
+                int priority=speaking?1000:light!=null && light.featured(n)?800:g.interact.focus==n?700:switch(n.goal){case FIGHT,FLEE->400;case REPORT_CRIME,HIDE->350;case REPORT_DAMAGE,INVESTIGATE->250;default->0;};
                 lines.add(new SpeechBudget.Line(n.id,words,priority,n.distTo(g.player)));
             }
             var audible=SpeechBudget.select(lines);
-            placed.clear();
-            for (Npc n : g.npcs) {
+            placed.clear(); scripted(ui, 0);
+            // whoever's got the street goes first and gets the room. Everybody else fits round that or don't get drawn
+            var order=new java.util.ArrayList<>(g.npcs); if(light!=null) order.sort(java.util.Comparator.comparingInt(n->light.featured(n)?0:1));
+            for (Npc n : order) {
+                boolean star = light != null && light.featured(n); small = light != null && light.dim(n) && !(talk != null && talk.npc == n.id) && g.city.klasp.locked != n && n.goal != Brain.Goal.FIGHT && n.goal != Brain.Goal.FLEE && n.goal != Brain.Goal.REPORT_CRIME;
                 if (!n.alive || !n.loaded) continue;
                 float d = n.distTo(g.player);
                 if (d > 26 || !gfx.project(n.x, n.y + n.height + 0.35f, n.z, p2)) continue;
                 boolean focus = g.city.klasp.locked == n || g.city.klasp.direct == n;
-                String says = talk != null && talk.npc == n.id ? talk.text : hud.settings.values.subtitles ? n.speech : null;
+                String says = talk != null && talk.npc == n.id ? talk.text : light != null && (light.muted(n) || n.scripted > g.time) ? null : hud.settings.values.subtitles ? n.speech : null;
                 float top = p2[1] - 16;
                 if (d <= 18) {
                     if (focus || d < 7) {
@@ -258,7 +263,7 @@ public final class HudFragments {
                         for (int i = 0; i < ws; i++) ui.img(icon, sx + i * (sz + gap), sy, sz, 0xFFFFFFFF);
                     }
                 }
-                if (says != null && d <= 18 && audible.contains(n.id)) {
+                if (says != null && d <= (star ? 22 : 18) && audible.contains(n.id)) {
                     // talking: the words in the bubble, and how they are (if anything) at the bubble's side
                     float appear = says == n.speech && n.speechAt >= 0 ? (float) Math.min(Math.min(1, (g.time - n.speechAt) / 0.18), Math.max(0, (n.speechUntil - g.time) / 0.35)) : 1;
                     appear = Math.max(0.02f, appear * appear * (3 - 2 * appear));
@@ -271,20 +276,8 @@ public final class HudFragments {
                     var track=n.speechTrack;
                     int visible=track.index(g.time);
                     if(visible==0) continue;
-                    if(visible>track.cursor && g.sfx!=null) {
-                        // Drop missed sounds after an occlusion instead of playing a burst.
-                        for(int j=visible-1;j>=track.cursor;j--) {
-                            var beat=track.beats.get(j);
-                            if(beat.slice()<0) continue;
-                            if(g.time-track.lastSound>=.03 && g.time-track.start-beat.at()<.085) {
-                                g.sfx.letter(n,beat);
-                                track.lastSound=g.time;
-                            }
-                            break;
-                        }
-                        track.cursor=visible;
-                    }
-                    float bw = bubble(ui, track.prefix(g.time), p2[0], top - 4, d, talk != null && talk.npc == n.id ? Npc.Voice.SAY : n.voice, appear);
+                    voice(g, n, track, visible);
+                    float bw = bubble(ui, track.prefix(g.time), p2[0], top - 4, star ? 4 : d, talk != null && talk.npc == n.id ? Npc.Voice.SAY : n.voice, appear);
                     mood(ui, n, Math.max(14, p2[0] - bw / 2 - 14), top - 20, d);
                 } else if (!awareness(ui, n, p2[0], top - 14)) mood(ui, n, p2[0], top - 16, d);
             }
@@ -318,6 +311,33 @@ public final class HudFragments {
             if (g.player.alive && g.time - g.player.cs.lastHurt < 6 && gfx.project(g.player.x, g.player.y + 2.15f, g.player.z, p2))
                 bar(ui, p2[0], p2[1], g.player.hp / g.player.maxHp());
         }
+
+        private static void voice(Rpg g, Actor who, rpg.audio.SpeechTrack track, int visible) {
+            if (visible <= track.cursor || g.sfx == null) return;
+            // Drop missed sounds after an occlusion instead of playing a burst.
+            for (int j = visible - 1; j >= track.cursor; j--) {
+                var beat = track.beats.get(j); if (beat.slice() < 0) continue;
+                if (g.time - track.lastSound >= .03 && g.time - track.start - beat.at() < .085) { g.sfx.letter(who, beat); track.lastSound = g.time; }
+                break;
+            }
+            track.cursor = visible;
+        }
+        /**
+         * David: whoever a script's got talkin', the player too. bar: how much of the top and bottom's black. In a scene the HUD's off, so Hud calls this one itself.
+         * He's off the picture, his words sit at that edge. Close-up with no room up top, they go under his chin, never on his face.
+         */
+        void scripted(Ui2D ui, float bar) {
+            Rpg g = hud.g; if (g.city == null || !hud.settings.values.subtitles) return; roof = bar + 8; floor = hud.h - bar - 8; small = false;
+            try {
+                for (Actor a : g.city.banter.scene.speakers()) {
+                    var t = a.speechTrack; if (a.speech == null || t == null) continue; int seen = t.index(g.time); if (seen == 0) continue; voice(g, a, t, seen);
+                    float in = (float) Math.clamp(Math.min((g.time - a.speechAt) / .18, (a.speechUntil - g.time) / .35), .02, 1); boolean there = hud.gfx.project(a.x, a.y + a.height * .8f, a.z, p2); chin = there ? p2[1] : floor;
+                    if (!there || !hud.gfx.project(a.x, a.y + a.height + .2f, a.z, p2)) { p2[0] = hud.w / 2f; p2[1] = floor; }
+                    bubble(ui, t.prefix(g.time), p2[0], Math.min(p2[1] - 6, floor), 4, a.voice, in * in * (3 - 2 * in));
+                }
+            } finally { roof = floor = 0; under = false; }
+        }
+        void scene(Ui2D ui, float bar) { placed.clear(); scripted(ui, bar); }
 
         /**
          * How aware an NPC is of the player, over its head: a ring that fills as it grows, with "?" while it wonders or
@@ -432,7 +452,8 @@ public final class HudFragments {
             boolean shout = voice == Npc.Voice.SHOUT, whisper = voice == Npc.Voice.WHISPER, think = voice == Npc.Voice.THINK;
             Ui2D.Face face = shout ? ui.comicBold : ui.comic;
             float near = Math.max(0, Math.min(1, (dist - 4) / 14f));
-            float size = (shout ? 17.5f : 16.5f) - 2.0f * near, maxW = 240 - 30 * near, padX = 11, padY = 6, lh = size + 2.5f;
+            float big = roof > 0 ? Math.max(1, 1.7f * hud.h / 1080f) : 1;   // David: in a scene you're readin' it off a movie, not off some dude next to you
+            float size = ((shout ? 17.5f : 16.5f) - 2.0f * near) * (small ? .78f : big), maxW = (240 - 30 * near) * big, padX = 11 * big, padY = 6 * big, lh = size + 2.5f * big;
             List<String> lines = wrapIn(ui, face, text, size, maxW);
             // balanced lines: the narrowest box that keeps the same number of lines (no lone word on the last one)
             if (lines.size() > 1) {
@@ -447,14 +468,16 @@ public final class HudFragments {
             float rise = (1 - appear) * 5;
             float lift = (think ? 16 : 9) + rise;
             float bx = Math.max(6, Math.min(hud.w - bw - 6, x - bw / 2)), by = bottom - bh - lift;
+            if (small) for (float[] r : placed) if (bx - 3 < r[2] && bx + bw + 3 > r[0] && by - 3 < r[3] && by + bh + 3 > r[1]) return bw;
+            under = roof > 0 && by < roof; if (under) by = Math.min(Math.max(roof, chin + 12), floor - bh);
             // stacked, never overlapping: a later (farther) bubble steps up over the ones already placed
             for (int guard = 0; guard < 8; guard++) {
                 boolean moved = false;
-                for (float[] r : placed) if (bx - 3 < r[2] && bx + bw + 3 > r[0] && by - 3 < r[3] && by + bh + 3 > r[1]) { by = r[1] - bh - 4; moved = true; }
+                for (float[] r : placed) if (bx - 3 < r[2] && bx + bw + 3 > r[0] && by - 3 < r[3] && by + bh + 3 > r[1]) { by = under ? r[3] + 4 : r[1] - bh - 4; moved = true; }
                 if (!moved) break;
             }
             placed.add(new float[]{bx - 3, by - 3, bx + bw + 3, by + bh + 3});
-            float a = Math.max(0.5f, Math.min(1, 1 - (dist - 10) / 16f)) * appear * (whisper ? 0.85f : 1);
+            float a = Math.max(0.5f, Math.min(1, 1 - (dist - 10) / 16f)) * appear * (whisper ? 0.85f : 1) * (small ? .6f : 1);
             int panel = Style.fade(whisper ? 0xA8141218 : 0xC4120F0C, a);
             int edge = Style.fade(shout ? 0xD0B0603A : whisper ? 0x907A6A8A : 0xB0B89C64, a);
             int letters = Style.fade(shout ? 0xFFFFB46A : whisper ? 0xFFD9C2EC : think ? 0xFFC9C6BE : 0xFFF2EBDA, a);
@@ -467,6 +490,8 @@ public final class HudFragments {
             ui.rect(bx + round, by + 1, bw - 2 * round, 1, Style.fade(0x22FFFFFF, a));
             if (think) {
                 for (int i = 0; i < 3; i++) { float k = (i + 1) / 4f, r = 3.2f - i * 0.8f; ui.disc(tx, ty + 4 + (bottom - 2 - ty - 4) * k, r + 1, edge); ui.disc(tx, ty + 4 + (bottom - 2 - ty - 4) * k, r, panel); }
+            } else if (under) {
+                ui.tri(tx, by - 8, tx - 6, by, tx + 6, by, edge); ui.tri(tx, by - 7, tx - 5, by + 1, tx + 5, by + 1, panel);
             } else {
                 ui.tri(tx - 6, ty, tx + 6, ty, tx, tipY + 1, edge);
                 ui.tri(tx - 5, ty - 1, tx + 5, ty - 1, tx, tipY, panel);
@@ -551,15 +576,18 @@ public final class HudFragments {
                     ui.rect(bx + bw - 2, by + 20, 2, 10, 0xFFFFFFFF);
                 }
             }
+            boolean glass = hud.scene == Hud.Scene.WORLD && g.controller.through > .55f && g.reviewCam == null;
+            if (glass) sight(ui, g.city.loadout.drawn(), cx, cy);
             if (hud.scene == Hud.Scene.WORLD) {
                 ItemDef held = p.main();
                 boolean ranged = held != null && (held.family == ItemDef.Family.BOW || held.family == ItemDef.Family.CROSSBOW);
                 float gap = ranged ? 6 + 10 * (1 - p.cs.draw) : 4;
                 int aimColor = p.cs.reload > 0 ? Style.DIM : 0xD0FFFFFF;
                 if (g.controller.softTarget != 0) aimColor = Style.GOLD;
-                ui.rect(cx - 1, cy - 1, 2, 2, aimColor);
-                if (ranged) {
-                    if (held.family == ItemDef.Family.CROSSBOW && p.cs.reload <= 0) gap = 6;
+                if (!glass) ui.rect(cx - 1, cy - 1, 2, 2, aimColor);
+                if (glass) { if (p.cs.reload > 0) ui.flatCentered("Reloading", cx, cy + 29, 11, Style.DIM); }
+                else if (ranged) {
+                    if (held.family == ItemDef.Family.CROSSBOW) gap = Math.clamp(4 + cy * (float) (Math.tan(g.city.firearms.cone()) / Math.tan(Math.toRadians(35))), 6, 90);   // where the next one could go, no lyin
                     ui.line(cx - gap - 5, cy, cx - gap, cy, 1.5f, aimColor);
                     ui.line(cx + gap, cy, cx + gap + 5, cy, 1.5f, aimColor);
                     ui.line(cx, cy - gap - 5, cx, cy - gap, 1.5f, aimColor);
@@ -580,6 +608,23 @@ public final class HudFragments {
             if (p.cs.draw > 0) ui.ring(cx, cy, 16 - p.cs.draw * 8, 1.5f, p.cs.draw >= 1 ? Style.GOOD : 0xA0FFFFFF);
             // the interaction prompts are KLASP's, lower right (dark.ui.CityHud)
         }
+    }
+
+    /** What's in the glass. David: a tube's black round the outside, the little ones are just a frame and a dot. */
+    private static void sight(Ui2D ui, rpg.item.ItemStack gun, float cx, float cy) {
+        String k = gun == null ? null : dark.item.Guns.glass(gun); if (k == null) return; float r = cy * .86f, u = cy / 540f;
+        if (k.equals("reddot") || k.equals("holo")) {
+            boolean holo = k.equals("holo"); float f = cy * (holo ? .62f : .56f), wide = holo ? f * 1.25f : f, t = 26 * u;
+            if (holo) { ui.rect(cx - wide - t, cy - f - t, wide * 2 + t * 2, t, 0xFF0B0C0E); ui.rect(cx - wide - t, cy + f, wide * 2 + t * 2, t * 1.6f, 0xFF0B0C0E); ui.rect(cx - wide - t, cy - f, t, f * 2, 0xFF0B0C0E); ui.rect(cx + wide, cy - f, t, f * 2, 0xFF0B0C0E); ui.rect(cx - wide, cy - f, wide * 2, f * 2, 0x10A8C8FF); ui.ring(cx, cy, 34 * u, 2.2f * u, 0xE6FF3A2A); }
+            else { ui.ring(cx, cy, f + t, t, 0xFF0B0C0E); ui.ring(cx, cy, f, 3 * u, 0x60000000); ui.rect(cx - f * .32f, cy + f + t * .7f, f * .64f, cy - f - t * .7f, 0xFF0B0C0E); }
+            ui.disc(cx, cy, 3.2f * u, 0xFFFF3A2A); return;
+        }
+        float out = (float) Math.hypot(cx, cy) + 60; ui.ring(cx, cy, out, out - r, 0xFF040405); for (int i = 1; i <= 6; i++) ui.ring(cx, cy, r + 2, i * 6 * u, 0x22000000);   // the edge of the tube goes soft
+        int ink = 0xE0101010; boolean prism = k.equals("prism"); float gap = 14 * u;
+        for (int s : new int[]{-1, 1}) { ui.line(cx + s * gap, cy, cx + s * r, cy, 1.4f, ink); ui.line(cx + s * r * .45f, cy, cx + s * r, cy, 5 * u, ink); }
+        ui.line(cx, cy + gap, cx, cy + r, 1.4f, ink); ui.line(cx, cy + r * .45f, cx, cy + r, 5 * u, ink); if (!prism) { ui.line(cx, cy - gap, cx, cy - r, 1.4f, ink); ui.line(cx, cy - r * .45f, cx, cy - r, 5 * u, ink); }
+        for (int i = 1; i <= 4; i++) { float d = r * .1f * i, w = (prism ? 22 - i * 3 : 6) * u; ui.line(cx - w, cy + d, cx + w, cy + d, 1.4f, ink); if (!prism) for (int s : new int[]{-1, 1}) ui.line(cx + s * d, cy - w, cx + s * d, cy + w, 1.4f, ink); }
+        ui.disc(cx, cy, 2.4f * u, prism ? 0xFFFF3A2A : 0xF0101010);
     }
 
     static final class WorkBar extends Fragment {
@@ -682,54 +727,6 @@ public final class HudFragments {
             }
             return textLines;
         }
-        private void board(Ui2D ui,Dialog d,float x,float y) {
-            var p=d.market;
-            float w=width(), h=height(), rail=Math.min(218,w*.32f);
-            int accent=p.sale()?0xFFFFB466:0xFF79E2BC;
-            int white=0xFFF6F7EF, muted=0xFFA5B5C4;
-            ui.rect(x+5,y+7,w,h,0x55000000);
-            ui.rect(x,y,w,h,0xFA101820);
-            ui.rect(x,y,rail,h,p.sale()?0xFF302422:0xFF12312F);
-            ui.rect(x,y,w,3,accent);
-            ui.text(p.sale()?"02   /   SELL":"01   /   BUY",x+16,y+18,13,accent);
-            fit(ui,d.speaker,x+16,y+44,rail-30,17,white);
-            float size=Math.min(rail-52,h-148);
-            if(p.sample()!=null) hud.itemIcon(ui,p.sample(),x+(rail-size)/2,y+78,size,size,1);
-            else if(p.deadline()>0) {
-                float sx=x+(rail-size)/2;
-                ui.border(sx,y+78,size,size,1,0x88FFB466);
-                ui.centered("+",x+rail/2,y+78+size/2-24,24,accent);
-                ui.centered("EMPTY TRAY",x+rail/2,y+78+size/2+6,11,muted);
-            }
-            else {
-                ui.flush();
-                if(hud.g.actor(d.npc) instanceof Npc n)
-                    hud.gfx.portrait(n,x+(rail-size)/2,y+72,size,size,hud.now,ui.alpha);
-            }
-            fit(ui,p.metric(),x+16,y+h-53,rail-30,12,muted);
-            fit(ui,p.balance(),x+16,y+h-31,rail-30,13,accent);
-            float left=x+rail+18, span=w-rail-36;
-            fit(ui,p.heading(),left,y+16,span-85,24,white);
-            fit(ui,p.detail(),left,y+53,span,14,muted);
-            if(p.deadline()>0) {
-                float remain=Math.max(0,(float)(p.deadline()-hud.g.time));
-                ui.text((int)Math.ceil(remain)+" s",x+w-75,y+19,19,remain<6?0xFFFF7867:accent);
-                ui.rect(left,y+77,span*remain/30,3,accent);
-            } else ui.rect(left,y+77,span,1,0xFF39454E);
-            float step=Math.min(37,(h-113)/d.choices.size());
-            for(int i=0;i<d.choices.size();i++) {
-                float ry=y+87+i*step;
-                boolean hot=live && ui.hover(left,ry,span,step-3);
-                ui.rect(left,ry,span,step-3,hot?accent:i%2==0?0xFF24313C:0xFF1B2731);
-                ui.text(""+(i+1),left+11,ry+(step-18)/2,13,hot?0xFF17212A:accent);
-                fit(ui,d.choices.get(i).label(),left+37,ry+(step-19)/2,span-45,14,hot?0xFF101820:white);
-                if(live && ui.clicked(left,ry,span,step-3)) { hud.choose(i); return; }
-            }
-            ui.text("ESC   /   Leave",left,y+h-21,11,muted);
-        }
-        private void fit(Ui2D ui,String text,float x,float y,float width,float size,int color) {
-            ui.text(text,x,y,Math.min(size,size*width/Math.max(1,ui.width(text,size))),color);
-        }
         private float choiceHeight(int i) { return choiceLines.get(i).size() * CHOICE_LINE + 12; }
         DialogueCard(Hud h) { super("dialogue"); fadeIn = 0.12f; fadeOut = 0.15f; }
         @Override protected boolean active() { return hud.dialog != null && !hud.dialog.pauseMenu && hud.dialog.offer == null; }
@@ -737,7 +734,7 @@ public final class HudFragments {
         @Override public float height() {
             Dialog d = hud.dialog;
             if (d == null || hud.ui == null) return 200;
-            if(d.market!=null) return Math.min(hud.h-70,Math.max(260,128+d.choices.size()*37));
+            if (d.haggle != null) return d.haggle.height();
             int rows = Math.min(ROWS, lines(d).size());
             float replies = 0;
             for (int i = 0; i < Math.min(8, d.choices.size()); i++) replies += choiceHeight(i);
@@ -746,7 +743,7 @@ public final class HudFragments {
         @Override public void draw(Ui2D ui, float x, float y) {
             Dialog d = hud.dialog;
             if (d == null || d.pauseMenu || d.offer != null) return;
-            if(d.market!=null) { board(ui,d,(hud.w-width())/2,(hud.h-height())/2); return; }
+            if (d.haggle != null) { float hw = Math.min(840, hud.w - 32); d.haggle.draw(hud, ui, (hud.w - hw) / 2, hud.h - height() - 30, hw, live); return; }
             float cw = width(), ch = height();
             Cue.slab(ui, x, y, cw, ch, Cue.BLUE); Cue.head(ui, x, y, cw, 34);
             Cue.line(ui, ui.menu, d.speaker, x + 18, y + 8, 17, cw - 36, Cue.TEXT);

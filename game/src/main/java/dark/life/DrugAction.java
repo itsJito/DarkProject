@@ -34,6 +34,7 @@ public final class DrugAction {
             case ECSTASY -> 2.1f;
             case COCAINE -> 2.65f;
             case HEROIN -> 3.15f;
+            case METH -> 2.8f;
         }:1.65f+.22f*drug.tier(source.amount)+(Drug.loose(source)?.4f:0);
     }
     public static void idle(rpg.Rpg g,rpg.ai.Npc n) {
@@ -81,13 +82,13 @@ public final class DrugAction {
             if(use) {
                 grid.take(slot,1);
                 g.state.burn(source.def,1);
-                if(drug!=Drug.WEED) Intoxication.apply(a,drug);
+                if(drug!=Drug.WEED) g.city.habits.use(a,drug,Drug.quality(single));
                 if(a==g.player && a.count(source.def)==0) g.city.market.basisCarried.remove(source.def.id);
             } else Drug.toggle(source);
             g.state.commit(use?"DrugUsed":Drug.loose(source)?"Unpacked":"Packaged",a.id,0,null,0,
                 source.def.name+" "+drug.describe(use?single:source));
             if(use && drug==Drug.WEED) {
-                Smoking.roll(a,source.def,noticed);
+                Smoking.roll(a,source.def,noticed,Drug.quality(single));
                 a.drugAction=null;
                 return;
             }

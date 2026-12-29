@@ -4,6 +4,8 @@ import dark.ai.People;
 import dark.world.DevCity;
 import rpg.ai.Npc;
 import rpg.combat.Gore;
+import java.util.ArrayList;
+import java.util.List;
 
 import static astratto.bridge.AstrattoNative.*;
 import static dark.CityChecks.*;
@@ -190,15 +192,77 @@ final class CityChecksGore {
     /** He's got his knife back and he doesn't stay to look. His mind's frozen for the film, so somebody has to walk him. */
     private static void leaves(Npc k, double since) { if (since > .55 && since < 1.7 && k.body != 0) g.game.commands().moverPlace(k.body, k.x, k.y, k.z, .5f, 0, -1.3f); }
     /** What comes out of a shoulder, two seconds of it, from straight in front, so it goes across the picture. */
-    static void jetFilm() {
-        int[] lot = lot("Gore: what comes out"); float x = lot[0] + 6f, z = lot[1] + 8f;
+    static void jetFilm() { int[] lot = lot("Gore: what comes out"); jet(lot, ""); CityChecksEvents.hour(22.5); jet(lot, " night"); }
+    private static void jet(int[] lot, String when0) {
+        float x = lot[0] + 6f, z = lot[1] + 8f;
         Npc v = People.make(g, People.Kind.CIVILIAN, x, z, 0); v.duty = null; g.ai.desire(v, rpg.ai.AiSystem.A_IDLE); t.frames(20); g.teleport(v, x, F, z); v.yaw = v.wantYaw = 0; g.teleport(g.player, x + 5, F, z - 5);
         for (Npc o : g.npcs) if (o != v && o.alive && o.loaded && Math.hypot(o.x - x, o.z - z) < 12) g.teleport(o, 20.5f, F, 20.5f);
         v.skills.setLevel(rpg.skill.Skill.HEALTH, 40); v.hp = v.maxHp();
-        g.reviewCam = new float[]{x + .75f, F + 1.05f, z - 1.9f, x + .55f, F + .95f, z}; t.frames(8); t.reel.roll("jet"); t.frames(6);
+        g.reviewCam = new float[]{x + .75f, F + 1.05f, z - 1.9f, x + .55f, F + .95f, z}; t.frames(8); t.reel.roll("jet" + when0); t.frames(6);
         g.gore.sever(v, rpg.combat.Gore.Part.ARM_R, 1, .2f, g.player); t.reel.mark("arm"); double t0 = g.time;
-        for (double when : new double[]{.1, .25, .7, 1.4, 2}) { while (g.time - t0 < when) t.frames(1); t.shot("jet-" + when + "s"); }
+        for (double when : new double[]{.1, .25, .7, 1.4, 2}) { while (g.time - t0 < when) t.frames(1); t.shot("jet-" + when0.trim() + when + "s"); }
         t.cut(); t.need("it's his arm that's off", g.gore.lost(v, rpg.combat.Gore.Part.ARM_R)); g.gore.healed(v); g.ai.discard(v); cleared();
+    }
+    /** Chris: the same walk twice, once healthy, once with a bullet's worth missing out of his right leg. */
+    static void limpFilm() {
+        int[] lot = lot("Gore: a bad leg"); float x = lot[0] + 6f; float[] pace = new float[2], bob = new float[2], held = new float[2]; float z0 = lot[1] + 12f; Npc v = People.make(g, People.Kind.CIVILIAN, x, z0, 0);   // same guy both times, everybody's got their own pace
+        for (int go = 0; go < 3; go++) {
+            int k = Math.max(0, go - 1);   // first go doesn't count, he stands there till his head's been switched on once
+            g.teleport(v, x, F, z0); v.duty = null; v.yaw = v.wantYaw = 0;
+            for (Npc o : g.npcs) if (o != v && o.alive && o.loaded && Math.hypot(o.x - x, o.z - z0) < 16) g.teleport(o, 20.5f, F, 20.5f);
+            g.teleport(g.player, x + 7, F, z0); v.skills.setLevel(rpg.skill.Skill.HEALTH, 10); v.hp = v.maxHp();
+            if (k == 1) { v.hp = v.maxHp() * .7f; g.gore.of(v).hurt[rpg.combat.Gore.Part.LEG_R.ordinal()] = .3f; }
+            t.frames(10); v.gx = x; v.gy = F; v.gz = z0 - 11; v.hasGoalPos = true; g.game.commands().agentGoal(v.agent, x, F, z0 - 11); g.ai.desire(v, rpg.ai.AiSystem.A_GOTO);
+            g.ui.console.core.set("ai_disabled", "0");   // the pace comes from the mind's own tick. switched off he strolls on a shot leg
+            t.reel.roll(go == 0 ? "warming up" : k == 0 ? "healthy" : "limp"); float lo = 9, hi = 0, wasR = 0, wasL = 0; int right = 0, left = 0, n = 0; float from = 0; double at = 0;
+            for (int i = 0; i < (go == 0 ? 240 : 420); i++) {
+                g.reviewCam = new float[]{v.x + 1.5f, F + 1.15f, v.z - 2.1f, v.x, F + .82f, v.z - .1f}; v.nextThink = g.time + 9; v.waitUntil = 0; v.goal = rpg.ai.Brain.Goal.RETURN; v.spawnX = x; v.spawnZ = z0 - 11; t.frames(1); float[] j = v.posePts; if (j == null || i < 60 || v.z < z0 - 10 || n == 0 && Math.abs(v.vz) < .5f) continue;
+                if (n++ == 0) { from = v.z; at = g.time; } float hip = j[RD_PELVIS * 3 + 1] - v.y, r = j[RD_R_ANKLE * 3 + 2], l = j[RD_L_ANKLE * 3 + 2], quick = 1.3f * (float) g.lastDt; lo = Math.min(lo, hip); hi = Math.max(hi, hip); if (n > 1 && Math.abs(l - wasL) > quick) right++; if (n > 1 && Math.abs(r - wasR) > quick) left++; wasR = r; wasL = l;   // one foot's travelling, so he's stood on the other
+                if (n > 1) pace[k] = (float) ((from - v.z) / (g.time - at));
+            }
+            System.out.printf(java.util.Locale.ROOT, "    (limp) %s: hp %.1f of %.1f, leg %.2f, on the figure %s%n", k == 0 ? "healthy" : "limp", v.hp, v.maxHp(), g.gore.of(v).hurt[rpg.combat.Gore.Part.LEG_R.ordinal()], v.injury == null ? "nothing" : java.util.Arrays.toString(v.injury));
+            bob[k] = hi - lo; held[k] = right / (float) Math.max(1, left); t.cut(); g.ui.console.core.set("ai_disabled", "1"); g.gore.healed(v); t.frames(5);
+        }
+        g.ai.discard(v); System.out.printf(java.util.Locale.ROOT, "    (limp) pace %.2f then %.2f m/s, hips move %.3f then %.3f m, time on the right leg against the left %.2f then %.2f%n", pace[0], pace[1], bob[0], bob[1], held[0], held[1]);
+        t.need("he walks both times", pace[0] > .8f && pace[1] > .5f); t.need("slower on a bad leg", pace[1] > .3f && pace[1] < pace[0] * .95f); t.need("and off it as quick as he can", held[1] < held[0] * .8f); t.need("and he drops onto it", bob[1] > bob[0] * 1.3f); cleared();
+    }
+    /** Chris: two people flat out on the crossing, a crowd, two shots in the air. Whoever trips, trips. Nobody's pushed. */
+    static void streetTrip() {
+        int[] lot = lot("Gore: running through a scene"); float x = lot[0] + 7f, z = lot[1] + 4f; int was = g.gore.trips; float sec = -1; CityChecksMelee.dressed(); CityChecks005.arm("pistol"); int rounds = 0;
+        for (int round = 0; round < 6 && g.gore.trips == was; round++) {
+            rounds++; g.ui.console.core.set("ai_disabled", "1"); List<Npc> crowd = new ArrayList<>(), down = new ArrayList<>();
+            for (int i = 0; i < 3; i++) { Npc o = People.make(g, People.Kind.CIVILIAN, x + (i - 1) * 1.3f, z, 0); g.teleport(o, x + (i - 1) * 1.3f, F, z); down.add(o); }
+            for (int i = 0; i < 14; i++) { float cx = x + (i % 7 - 3) * .75f, cz = z + 4.5f + i / 7 * 1.1f; Npc o = People.make(g, People.Kind.CIVILIAN, cx, cz, 0); g.teleport(o, cx, F, cz); crowd.add(o); }
+            t.frames(10); for (Npc o : down) c.consciousness.knockOut(o, null, 1, 1, 0); g.teleport(g.player, x, F, z + 9.5f); g.player.yaw = 0; g.controller.snapTo(0); t.frames(110);
+            g.ui.console.core.set("ai_disabled", "0"); t.frames(20); g.reviewCam = new float[]{x + 2.2f, F + 3.4f, z - 4.6f, x, F + .4f, z - .4f}; t.reel.roll("street " + rounds);
+            g.controller.aimHeld = true; g.player.cs.aim = 1; g.controller.camPitch = 1; for (int i = 0; i < 300; i++) { if (i == 10 || i == 40) { g.player.cs.reload = 0; g.controller.fx = 0; g.controller.fy = .8f; g.controller.fz = -.6f; g.combat.shootCrossbow(g.player, 0, 1); } t.frames(1); if (sec < 0 && g.gore.trips > was) { sec = i / 60f; t.reel.mark("trips"); } }
+            g.controller.aimHeld = false; int ran = 0; for (Npc o : crowd) if (o.goal == rpg.ai.Brain.Goal.FLEE || o.goal == rpg.ai.Brain.Goal.HIDE) ran++; t.cut(); System.out.printf(java.util.Locale.ROOT, "    (street) round %d: %d of %d running, %d trips, first at %.2f s%n", rounds, ran, crowd.size(), g.gore.trips - was, sec);
+            crowd.addAll(down); for (Npc o : crowd) { g.gore.healed(o); g.reactions.cancel(o); g.ai.discard(o); } t.frames(10);
+        }
+        t.need("somebody goes over on their own", g.gore.trips > was); cleared();
+    }
+    /** Chris: people going over while they're wide awake. Where are the hands when the face gets there? HANDS=0 for how it was. */
+    static void tripFilm() {
+        int[] lot = lot("Gore: going over"); float x = lot[0] + 6f;
+        for (String how : new String[]{"barged", "tripped", "slipped"}) {
+            float z0 = lot[1] + 11f; Npc v = People.make(g, People.Kind.CIVILIAN, x, z0, 0); g.teleport(v, x, F, z0); v.duty = null; v.yaw = v.wantYaw = 0;
+            for (Npc o : g.npcs) if (o != v && o.alive && o.loaded && Math.hypot(o.x - x, o.z - z0) < 16) g.teleport(o, 20.5f, F, 20.5f);
+            g.teleport(g.player, x + 7, F, z0); v.hp = v.maxHp(); t.frames(10);
+            v.gx = x; v.gy = F; v.gz = z0 - 9; v.hasGoalPos = true; g.game.commands().agentGoal(v.agent, x, F, z0 - 9); g.ai.desire(v, rpg.ai.AiSystem.A_GOTO); t.frames(70); float cz = v.z - .7f;
+            g.reviewCam = new float[]{x + 2.7f, F + 1.15f, cz - .5f, x, F + .6f, cz - .3f}; t.reel.roll(how); t.frames(8);
+            if (how.equals("barged")) g.reactions.barged(v, 0, -1, 110);
+            else if (how.equals("tripped")) g.reactions.tripped(v);
+            else { g.reactions.struck(v, 0, .15f, -1, 100, 40, v.x, v.y + .08f, v.z); g.game.commands().ragdollControl(v.ragdoll, CONTROL_COLLAPSE, 1); }
+            t.reel.mark("going"); float hands = 9, face = 9, first = -1, palm = -1, chest = -1, nose = -1; int bracing = 0; double t0 = g.time;
+            for (int i = 0; i < 260; i++) {
+                t.frames(1); var b = v.ragdoll == 0 ? null : g.lastBodies.ragdoll(v.ragdoll); if (b == null) continue; if (b.activity == 1) bracing++; float w = Math.min(b.p[RD_L_WRIST * 3 + 1], b.p[RD_R_WRIST * 3 + 1]) - F, h = b.p[RD_HEAD * 3 + 1] - F;
+                float at = (float) (g.time - t0), top = b.p[RD_NECK * 3 + 1] - F; if (palm < 0 && w < .13f) palm = at; if (chest < 0 && top < .26f) chest = at; if (nose < 0 && h < .3f) nose = at;
+                if (first < 0 && h < .55f) { first = (float) (g.time - t0); hands = w; face = h; }
+            }
+            t.cut(); System.out.printf(java.util.Locale.ROOT, "    (trip) %s: head at %.2f m after %.2f s, lowest hand at %.2f by then, SYDNEY braced for %d frames, up again %s; palms %.2f s, chest %.2f s, face %.2f s%n", how, face, first, hands, bracing, v.ragdoll == 0, palm, chest, nose);
+            t.need(how + ": he goes down", first > 0); t.need(how + ": hands get there before his face", hands < .22f); t.need(how + ": palms, then the chest, and the face not first", palm > 0 && (chest < 0 || palm + .1f < chest) && (nose < 0 || nose > palm + .12f)); g.reactions.cancel(v); g.ai.discard(v); t.frames(5);
+        }
+        cleared();
     }
     static void stabFilm() {
         int[] lot = lot("Gore: a knife in the belly"); float x = lot[0] + 6f, z = lot[1] + 6f;
@@ -451,6 +515,7 @@ final class CityChecksGore {
         cleared();
     }
     /** along: 0 is the hip, 1 the knee. walks: he's coming at you. rises: wait for him to get up and film that too */
+    private static int retry;
     private static void leg(String name, float x, float z, float along, boolean walks, boolean rises) {
         float z0 = walks ? z + 4 : z; var p = g.player; var eye = g.controller; Npc v = People.make(g, People.Kind.CIVILIAN, x, z0, 0);
         g.teleport(v, x, F, z0); v.duty = null; v.yaw = v.wantYaw = 0; t.frames(12);
@@ -466,8 +531,26 @@ final class CityChecksGore {
             for (int k = 0; k < 3; k++) l[k] = j[RD_R_HIP * 3 + k] * (1 - along) + j[RD_R_KNEE * 3 + k] * along - (k == 0 ? eye.cx : k == 1 ? eye.cy : eye.cz);
             float len = (float) Math.sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]), yaw = (float) Math.atan2(-l[0], -l[2]), pitch = (float) Math.atan2(l[1], Math.hypot(l[0], l[2])); eye.camYaw = yaw; eye.camPitch = pitch;
             if (i < 4) { t.frames(1); continue; }
+            // one bullet's luck. two hundred down the same line, spread and all, says whether the leg's where it's drawn
+            if (i == 4) { int leg = 0, trunk = 0, other = 0; float cone = dark.item.Guns.spread(s, true);
+                for (int q = 0; q < 200; q++) { double off = Math.sqrt((q + .5) / 200) * cone, ang = q * 2.39996; float cu = (float) (Math.cos(ang) * off), cv = (float) (Math.sin(ang) * off), fl = (float) Math.hypot(l[0], l[2]);
+                    float ux = l[0] / len - l[2] / fl * cu, uy = l[1] / len + cv, uz = l[2] / len + l[0] / fl * cu, un = (float) Math.sqrt(ux * ux + uy * uy + uz * uz); ux /= un; uy /= un; uz /= un;
+                    float d = rpg.combat.HitVolumes.ray(g, v, eye.cx, eye.cy, eye.cz, ux, uy, uz, 12, .08f); var on = Float.isFinite(d) ? g.gore.partAt(v, eye.cx + ux * d, eye.cy + uy * d, eye.cz + uz * d) : null;
+                    if (on == rpg.combat.Gore.Part.LEG_R || on == rpg.combat.Gore.Part.LEG_L) leg++; else if (on == rpg.combat.Gore.Part.TORSO) trunk++; else other++; }
+                System.out.printf(java.util.Locale.ROOT, "    (leg) %s: 200 rounds in a %.3f cone from %.1f m: %d leg, %d trunk, %d other%n", name, cone, len, leg, trunk, other); 
+                // no luck in this one: dead straight, down from the hip, where does the leg start?
+                float from = 1; for (int q = 0; q <= 50; q++) { float w = q / 50f; float[] m = new float[3]; for (int k = 0; k < 3; k++) m[k] = j[RD_R_HIP * 3 + k] * (1 - w) + j[RD_R_KNEE * 3 + k] * w - (k == 0 ? eye.cx : k == 1 ? eye.cy : eye.cz);
+                    float n = (float) Math.sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]), d = rpg.combat.HitVolumes.ray(g, v, eye.cx, eye.cy, eye.cz, m[0] / n, m[1] / n, m[2] / n, 12, .08f);
+                    if (Float.isFinite(d) && g.gore.partAt(v, eye.cx + m[0] / n * d, eye.cy + m[1] / n * d, eye.cz + m[2] / n * d) == rpg.combat.Gore.Part.LEG_R) { from = w; break; } }
+                System.out.printf(java.util.Locale.ROOT, "    (leg) %s: the leg starts %.0f%% of the way down the thigh%n", name, from * 100); t.need(name + ": the leg starts at the hip", from <= .12f); }
             speed = (float) Math.hypot(v.vx, v.vz); p.yaw = yaw; p.cs.aim = 1; p.cs.reload = 0; eye.fx = l[0] / len; eye.fy = l[1] / len; eye.fz = l[2] / len; eye.aimHeld = true; g.combat.shootCrossbow(p, yaw, pitch); t.frames(1);
         }
+        // a pistol throws sixteen centimetres at this range and the hip's seven away: some of them are honest gut shots. This is about legs, so start over
+        if (v.hp < hp && !g.gore.legShot(v) && g.gore.of(v).last == rpg.combat.Gore.Part.TORSO && retry < 5) {
+            System.out.printf("    (leg) %s: that one went high, again%n", name); eye.aimHeld = false; t.cut(); g.gore.healed(v); v.blood.clear(); g.reactions.cancel(v); g.teleport(v, 16.5f, F, 16.5f); v.hp = v.maxHp(); g.ai.discard(v); c.enforcement.pardon(c.me, "scenario reset"); t.frames(7);
+            retry++; leg(name, x, z, along, walks, rises); return;
+        }
+        t.need(name + ": and it doesn't take all day (" + retry + " went high)", retry < 5); retry = 0;
         t.reel.mark("hit"); boolean hit = v.hp < hp, shot = hit && g.gore.legShot(v); long shots = c.firearms.shots - was; eye.aimHeld = false;
         float down = -1, high = 0; int last = -9; var states = new StringBuilder();
         for (int i = 1; i <= 360; i++) {
@@ -487,6 +570,15 @@ final class CityChecksGore {
             }
             t.shot("leg-" + name.replace(' ', '-') + "-up"); t.cut();
             System.out.printf("    (leg) %s: own feet after %.2f s, his lower ankle never more than %.2f m up on the way, states%s%n", name, up, air, states); t.need(name + ": he got up again", up > 0);
+            // Chris: and off home on it. the real bullet, not one I typed in
+            g.ui.console.core.set("ai_disabled", "0"); t.reel.roll(name + " walks off"); float went = 0, bad = 0; double from = 0;
+            for (int i = 0; i < 300; i++) {
+                v.nextThink = g.time + 9; v.waitUntil = 0; v.goal = rpg.ai.Brain.Goal.RETURN; v.spawnX = x; v.spawnZ = z + 9; g.reviewCam = new float[]{v.x - 1.5f, F + 1.15f, v.z + 2.1f, v.x, F + .82f, v.z}; t.frames(1);
+                float sp = (float) Math.hypot(v.vx, v.vz); if (sp > .5f) { went += sp; from++; } if (v.injury != null) bad = Math.max(bad, v.injury[rpg.combat.Gore.Part.LEG_R.ordinal()]);
+            }
+            t.cut(); g.ui.console.core.set("ai_disabled", "1"); System.out.printf(java.util.Locale.ROOT, "    (leg) %s: walks off at %.2f m/s, leg still %.2f hurt, hp %.1f%n", name, went / Math.max(1, from), bad, v.hp);
+            if (from <= 60) System.out.printf(java.util.Locale.ROOT, "    (leg) %s: stood there. %s, goal %s, duty %s, legs %s at %d, held %.1f, back till %.1f of %.1f, near %.1f %.1f from %.1f %.1f, he's at %.1f %.1f for %.1f %.1f, reacting %s, stagger %.1f, down %s%n", name, v.lastOutcome, v.goal, v.duty, v.legs == null ? "none" : v.legs.length, v.legAt, v.held, v.backTill, g.time, v.nearTX, v.nearTZ, v.nearPX, v.nearPZ, v.x, v.z, v.spawnX, v.spawnZ, v.reacting, v.cs.staggered, v.wentDown);
+            t.need(name + ": and he's limping on it", from > 60 && bad > .12f);
         }
         g.gore.healed(v); v.blood.clear(); if (!v.alive) g.ai.recoverDowned(v, 16.5f, F, 16.5f); else { g.reactions.cancel(v); g.teleport(v, 16.5f, F, 16.5f); }
         v.hp = v.maxHp(); g.ai.discard(v); c.enforcement.pardon(c.me, "scenario reset");

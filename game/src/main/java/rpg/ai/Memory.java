@@ -21,6 +21,8 @@ public final class Memory {
     /** Legal closure does not erase the remembered act or personal grudge. */
     public boolean settled;
     public boolean influenceTried,withheld;
+    /** They wouldn't take it down. Not trying again before this (game time). */
+    public transient double tryAgain;
     public final long eventId;
     public final int value;
     public final String detail;

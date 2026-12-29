@@ -1,4 +1,4 @@
-"""Audit the Map 3.2 public alignments for the in-world terrain survey.
+"""Audit the Map 3.3 public alignments for the in-world terrain survey.
 
 Only the Lake circuit is specified by reference in §8.3. The source file
 holds that one curve so ordinary builds do not depend on a Git checkout.
@@ -38,7 +38,7 @@ def extract():
 
 def tables():
     gdd = (ROOT/"GDD.md").read_text(encoding="utf-8")
-    section = gdd.split("### 8.3. Route 1,", 1)[1].split("### 8.4.", 1)[0]
+    section = gdd.split("### 8.3. ", 1)[1].split("### 8.4.", 1)[0]
     return [[s.strip() for s in line.strip("|").split("|")] for line in section.splitlines()
             if line.startswith("| ")]
 
@@ -57,7 +57,7 @@ def read_routes():
         require(kind in ("road","alley","trail") and float(width) > 0, key)
         routes.append(dict(id=key, name=name, region=region, kind=kind, width=float(width),
                            length=float(length.replace(",","")), points=points))
-    require(len(routes) == len({r["id"] for r in routes}) == 147, "Map 3.2 public route count")
+    require(len(routes) == len({r["id"] for r in routes}) == 149, "Map 3.3 public route count")
     return routes
 
 
@@ -67,6 +67,9 @@ def build():
     lines = {r["id"]:LineString(r["points"]) for r in routes}
     for key in ("R1","Lake circuit"):
         require(lines[key].is_ring, f"{key} must close")
+    for key in ("R2","R3"):
+        require(all(lines["R1"].intersects(Point(lines[key].coords[i])) for i in (0,-1)),
+                f"{key} must begin and end on Route 1")
     errors = {r["id"]:round(abs(lines[r["id"]].length-r["length"]),6) for r in routes}
     # Landmark trailheads are printed to a decimetre. Preserve the coordinates
     # and report the rounding instead of quietly moving a trail onto the road.
@@ -109,20 +112,22 @@ def build():
             alignment=lines[key]
         bridges.append(dict(id=bid, route=key, water=water, east=point.x, north=point.y,
                             structure=structure, offset=round(alignment.distance(point),6)))
-    require(len(bridges) == len({b["id"] for b in bridges}) == 19,"Bridge register count")
+    require(len(bridges) == len({b["id"] for b in bridges}) == 20,"Bridge register count")
+    require(any(b["id"]=="BR-20" and b["route"]=="R3" and b["water"]=="Esmerelda River"
+                and b["offset"]<.001 for b in bridges), "Missing Orchard Highway crossing")
     coverage = {region:sum(1 for r in routes if r["region"] == region)
                 for region in ("PC","VT","RS","SU","national")}
-    summary = dict(version="3.2", routes=len(lines), by_region=coverage, connected_to_R1=exact,
+    summary = dict(version="3.3", routes=len(lines), by_region=coverage, connected_to_R1=exact,
                    within_print_precision=len(reached), trailhead_offsets=joins,
                    highway_length_m=round(lines["R1"].length,4),
                    total_centerline_m=round(sum(line.length for line in lines.values()),3),
                    largest_length_residual_m=max(errors.values()), crossings=bridges,
                    scope="Printed lines, including 16 landmark spurs. MIL-W3 is an internal walk. No physical walkability claim.")
-    data = dict(version="3.2", coordinates="E,N metres", routes=routes, crossings=bridges)
+    data = dict(version="3.3", coordinates="E,N metres", routes=routes, crossings=bridges)
     OUTPUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":"))+"\n",encoding="utf-8")
     QA.parent.mkdir(exist_ok=True,parents=True)
     QA.write_text(json.dumps(summary,indent=2)+"\n",encoding="utf-8")
-    print(f"Map 3.2: {exact} linked exactly, {len(reached)} within print precision, {len(bridges)} reservations.")
+    print(f"Map 3.3: {exact} linked exactly, {len(reached)} within print precision, {len(bridges)} reservations.")
     for b in bridges:
         if b["offset"]>.05:
             print(f'{b["id"]}: {b["route"]} offset {b["offset"]} m')

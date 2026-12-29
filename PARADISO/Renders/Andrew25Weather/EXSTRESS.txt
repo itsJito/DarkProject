@@ -1,0 +1,27 @@
+0 great-lake: 0.2 s, 5 pictures, filmed at 20 a second
+   mark    0.0  Heavy Rain  day 0  9.1000004 h  E 60.0  N -804.0  H 67.5
+   pictures 7.0/10 over 5 | best 7.0 at 0.0 s | worst 7.0 at 0.0 s | worst tenth 7.0
+   GRADE 7.0/10 (pictures 7.0) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+1 strand: 0.2 s, 5 pictures, filmed at 20 a second
+   mark    0.0  Heavy Rain  day 0  9.6999998 h  E -128.0  N -1656.0  H 2.6
+   pictures 7.0/10 over 5 | best 7.0 at 0.0 s | worst 7.0 at 0.0 s | worst tenth 7.0 | contrast
+   GRADE 7.0/10 (pictures 7.0) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+2 windward: 0.2 s, 5 pictures, filmed at 20 a second
+   mark    0.0  Heavy Rain  day 0  8.5000000 h  E 1250.0  N 970.0  H 482.0
+   pictures 3.7/10 over 5 | best 3.7 at 0.0 s | worst 3.7 at 0.0 s | worst tenth 3.7 | contrast, washed out, soft
+   GRADE 3.7/10 (pictures 3.7. REJECTED, under 5 before rounding) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+3 rain-lake: 0.2 s, 5 pictures, filmed at 20 a second
+   mark    0.0  Heavy Rain  day 0  14.8999996 h  E 60.0  N -796.0  H 66.3
+   pictures 4.2/10 over 5 | best 4.7 at 0.0 s | worst 4.1 at 0.1 s | worst tenth 4.1 | soft, contrast
+   GRADE 4.1/10 (pictures 4.1. REJECTED, under 5 before rounding) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+4 rain-bank: 0.2 s, 5 pictures, filmed at 20 a second
+   mark    0.0  Heavy Rain  day 0  14.8999996 h  E 60.0  N -802.0  H 66.9
+   pictures 4.2/10 over 5 | best 4.7 at 0.0 s | worst 4.1 at 0.1 s | worst tenth 4.1 | soft, brightness, contrast
+   GRADE 4.1/10 (pictures 4.1. REJECTED, under 5 before rounding) nobody graded this camera, so 7 is the most it gets
+   nothing obviously broken. Watch it anyway.
+the worst 3: C:\Users\John\Documents\DarkProject\game\build\watch\PD-Andrew25Weather-worst.png
+REJECTED 3 of 5: windward, rain-lake, rain-bank

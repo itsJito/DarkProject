@@ -11,7 +11,7 @@ licence; nothing below is relicensed by the engine.
 | LWJGL 3.3.3 (core, GLFW, stb bindings) | window, GL context, input, foreign calls into the native core, font baking | BSD 3-Clause | Maven Central `org.lwjgl:*` |
 | GLFW 3.4 (inside LWJGL's natives) | platform window and input | zlib/libpng | bundled in `lwjgl-glfw` natives |
 | stb_truetype (inside LWJGL's natives) | baking TrueType glyphs | MIT / public domain | bundled in `lwjgl-stb` natives |
-| JLayer 1.0.1 (`javazoom:jlayer`) | MP3 decoding in UltraEngine | LGPL 2.1 (used unmodified, as a separate jar) | Maven Central |
+| JLayer 1.0.1 (`javazoom:jlayer`) | MP3 decoding in UltraAudio | LGPL 2.1 (used unmodified, as a separate jar) | Maven Central |
 | DejaVu Sans (`resources/fonts/DejaVuSans.ttf`) | the engine's default UI font | Bitstream Vera / DejaVu licence (permissive) | `resources/fonts/LICENSE-DejaVu.txt` |
 | JUnit 5 (tests only, not shipped) | engine test suite | EPL 2.0 | Maven Central |
 

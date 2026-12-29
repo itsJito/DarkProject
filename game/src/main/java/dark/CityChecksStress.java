@@ -243,6 +243,7 @@ final class CityChecksStress {
         t.need("what they do fits who they are (ran " + r + ", looked " + l + ", carried on " + k + "; hard cases who bolted " + stood + ", soft ones who stood there " + froze + ")", r >= 2 && stood == 0 && froze == 0);
         t.frames(60 * 4);
         long hid = street.stream().filter(n -> n.goal == rpg.ai.Brain.Goal.HIDE || n.goal == rpg.ai.Brain.Goal.FLEE).count();
+        int[] w = c.life.flight.drawn; System.out.printf("    (nerves) ran %d, hid %d, went down %d, got indoors %d%n", w[0], w[1], w[2], w[3]); t.need("they don't all do the same thing about it", java.util.Arrays.stream(w).filter(q -> q > 0).count() >= 2);
         t.need("the ones who ran are still keeping their heads down (" + hid + ")", hid >= 2);
         t.frames(60 * 45);
         long still = street.stream().filter(n -> n.goal == rpg.ai.Brain.Goal.HIDE || m.fear(n) > .2f).count();
@@ -1120,7 +1121,7 @@ final class CityChecksStress {
         gun.charges = Guns.magazine(gun); gun.origin = g.state.newEntityId();
         n.eq.set(rpg.item.ItemDef.Slot.MAIN, gun); g.state.mint(d, 1);
         rpg.item.ItemDef box = Guns.model(d).ammo();
-        if (n.store(new ItemStack(box, 5))) g.state.mint(box, 5);
+        if (n.store(new ItemStack(box, 60))) g.state.mint(box, 60);
         n.sheathed = false;
     }
 
@@ -1429,26 +1430,26 @@ final class CityChecksStress {
         g.ai.discard(thief);
         // two officers the department has not committed: one placed and given the scene (or any call) is swapped for another
         List<Npc> free = new ArrayList<>();
-        for (Npc n : g.npcs) if (c.shopTalk.atEase(n) && c.shopTalk.rested(n)) free.add(n);
+        for (Npc n : g.npcs) if (c.banter.atEase(n) && c.banter.rested(n)) free.add(n);
         float[] spot = CityChecks005.clearSpot(p[0] - 45, p[1], 4, 4);   // (away from the scene, where the crowd's own trouble goes on)
         g.teleport(g.player, spot[0] + 1, DevCity.FLOOR, spot[1] + 7); t.frames(10);   // (the place loaded first, then the two put in it)
         List<Npc> pair = new ArrayList<>();
         while (pair.size() < 2 && !free.isEmpty()) {
             Npc n = free.remove(0);
             g.teleport(n, spot[0] + pair.size() * 1.6f, DevCity.FLOOR, spot[1]); t.frames(2);
-            if (c.shopTalk.atEase(n)) pair.add(n);
+            if (c.banter.atEase(n)) pair.add(n);
         }
         if (pair.size() < 2) { t.need("two officers at ease to talk", false); return; }
-        int before = c.shopTalk.conversations;
-        for (int i = 0; i < 60 * 12 && c.shopTalk.conversations == before; i++) {
+        int before = c.banter.conversations;
+        for (int i = 0; i < 60 * 12 && c.banter.conversations == before; i++) {
             t.frames(1);
             // (standing together at their spots, as two officers stopped on a corner: the talk is what is checked here)
             for (int k = 0; k < 2; k++) { Npc n = pair.get(k); if (n.duty == null || n.duty.kind != rpg.ai.Duty.Kind.EVENT) { n.duty = null; n.hunt = null; n.fightTarget = 0; g.nudge(n, spot[0] + k * 1.6f, spot[1]); } }
         }
-        if (c.shopTalk.conversations == before) for (Npc n : pair) System.out.printf("    (diag) %s: at ease %s, goal %s, speech '%s', %.1f m from the player, rested %s%n", n.name, c.shopTalk.atEase(n), n.goal, n.speech, n.distTo(g.player), c.shopTalk.rested(n));
-        String said = c.shopTalk.heard.isEmpty() ? "" : c.shopTalk.heard.get(c.shopTalk.heard.size() - 1);
+        if (c.banter.conversations == before) for (Npc n : pair) System.out.printf("    (diag) %s: at ease %s, goal %s, speech '%s', %.1f m from the player, rested %s%n", n.name, c.banter.atEase(n), n.goal, n.speech, n.distTo(g.player), c.banter.rested(n));
+        String said = c.banter.heard.isEmpty() ? "" : c.banter.heard.get(c.banter.heard.size() - 1);
         System.out.println("    (scenario) overheard: " + said + "; case " + (in == null ? "none" : in.kind + " discovered " + in.discovered));
-        t.need("two officers at ease within earshot talk about a case", c.shopTalk.conversations > before);
+        t.need("two officers at ease within earshot talk about a case", c.banter.conversations > before);
         t.need("what they say is about a case the department holds", said.contains("Anything on that") || in == null || !in.discovered);
         for (Npc n : crowd) if (n.alive) g.ai.discard(n);
     }

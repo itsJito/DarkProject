@@ -54,13 +54,13 @@ public final class SampleOps {
 
     /** One-pole low-pass, twice (12 dB an octave): what distance does to a sound. */
     public static void lowpass(float[] d, float hz) {
-        float k = (float) (1 - Math.exp(-2 * Math.PI * hz / UltraEngine.RATE));
+        float k = (float) (1 - Math.exp(-2 * Math.PI * hz / UltraAudio.RATE));
         for (int pass = 0; pass < 2; pass++) { float s = 0; for (int i = 0; i < d.length; i++) { s += (d[i] - s) * k; d[i] = s; } }
     }
 
     /** Makes a bed loop without a seam: the last second is cross-faded into the first, and the bed is that much shorter. */
     public static float[] seam(float[] d) {
-        int n = Math.min(UltraEngine.RATE, d.length / 4);
+        int n = Math.min(UltraAudio.RATE, d.length / 4);
         float[] o = java.util.Arrays.copyOf(d, d.length - n);
         for (int i = 0; i < n; i++) { float t = i / (float) n; o[i] = d[i] * t + d[d.length - n + i] * (1 - t); }
         return o;

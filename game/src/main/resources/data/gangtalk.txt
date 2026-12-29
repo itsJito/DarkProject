@@ -637,3 +637,101 @@ I'm not looking for that. Sorry. | I ain't lookin' for all that. My bad. | I'm n
 Sure. I'm in. | Bet. I'm in. | Simón. I'm in, homes. | Yes. I do it.
 Okay. No hard feelings. | It's cool. No hard feelin's. | Está bien. No hard feelings, homes. | Okay. No problem.
 Here's the deal. You in? | Here's the deal. You in or what? | Here's the deal, homes. You in? | This is offer. You take?
+
+# --- the answer back. Simon, all three crews been answerin' like a hotel clerk this whole time, the test caught it
+Not here. | Not right here, man. | Not here, homes. | Not here.
+It's nice to have someone to talk to. | It's nice havin' somebody to talk to. | It's nice having somebody to talk to, homes. | Is good, to talk.
+Most days nobody stops to chat. | Most days don't nobody stop and talk. | Most days nobody stops, ese. | Most day, nobody stop.
+This city looks lovely at night. | City look good at night, though. | The city's beautiful at night, homes. | City at night. Beautiful.
+Do you believe in fate? | You believe in fate? | You believe in destiny, homes? | You believe in fate?
+Hmph. | Mm. | Hm. | Hn.
+Couldn't tell you. | Couldn't tell you, bruh. | Couldn't tell you, homes. | I not know.
+Beats me. | Man, I don't know. | Quién sabe, homes. | No idea.
+Wish I knew. | Wish I knew. I'd be rich. | I wish I knew, ese. | I want to know also.
+Ask me tomorrow. | Ask me tomorrow. | Mañana, homes. Ask me mañana. | Tomorrow, you ask.
+Tell me about it. | Man, tell me 'bout it. | Don't even get me started, homes. | Yes. I know this feeling.
+Same here. | Same. | Same, homes. | Me also.
+That's how it goes. | That's how it be. | That's how it goes, ese. | Shikata nai. Is life.
+I hear you. | I hear you. / I feel you. | I hear you, homes. | I hear.
+Could be worse. | Could be worse. | Could be worse, homes. Could be Monday. | Can be worse. Always.
+Ain't that the truth. | Ain't that the truth. | That's the truth, homes. | Is true.
+Right? Every time. | Every. Single. Time. | Every time, ese. | Always. Every time.
+You and me both. | Me and you both. | You and me both, homes. | You, me, same.
+What can you do. | What you gon' do. | Ni modo, homes. | What can we do.
+Story of my life. | That's my whole life story. | That's my life, ese. | My life. All of it.
+I said the same thing yesterday. | I just said that yesterday! | I said that yesterday, homes! | Yesterday, I say same.
+Mm. Figures. | Mm. Figures. | Hm. Figures. | Hn. Of course.
+
+# --- answering you, the ones that never had a crew version
+You local? I've walked past this corner twice. | You from here? I done passed this corner twice. | You from here, homes? I passed this corner twice. | You live here? This corner, I see two time.
+Please tell me I'm holding this the right way up. | Tell me I ain't got this map upside down. | Tell me this map ain't upside down, ese. | This map. Which way is up?
+Hi. Hang on, I lost my place. | Hold on, you made me lose my page. | Hold up, homes, I lost my page. | Wait. I lose page.
+Oh, hey. Good bit coming up. | Hey. It's just gettin' good. | Órale. It's just getting good. | Oi. Good part now.
+Hey! You're in the shot now. | Ayy, you in the picture now! | Ey, you're in the picture, homes! | Oi! You in photo now.
+Smile. We get one take. | Smile, I ain't doin' two of these. | Smile, ese. One take. | Smile. One time only.
+We're out for a walk. I'm mostly along for the ride. | We out walkin'. He run it, I just hold the leash. | He's walking me, homes. | I walk dog. No, dog walk me.
+Hey. Somebody here smells a snack. | Ay, he smell food on you. | Ey, he smells your lunch, homes. | He smell your food.
+Back for business or just saying hello? | You here to shop or to talk? | You buying or you visiting, homes? | You buy, or you talk?
+Hey. Take a look if you've got time. | What up. Look around if you got time. | Q-vo. Take a look, ese. | Osu. You look, take time.
+Morning. What can I do for you? | Mornin'. What you need? | Buenos días. What you need, homes? | Morning. What you need?
+Afternoon. What can I do for you? | What's good. What you need? | Buenas. What you need, homes? | Good day. What you need?
+Evening. What can I do for you? | Evenin'. What you need? | Buenas noches. What you need? | Evening. What you need?
+Hey. What can I do for you? | Hey. What you need? | Ey. What you need, homes? | Oi. What you need?
+I don't get paid enough for this. | They don't pay me enough for this. | They don't pay me enough, homes. | My pay is not enough for you.
+Take a number. Complaints start tomorrow. | Get in line. I'm mad at people tomorrow. | Get in line, ese. | Complaint is tomorrow. Bring form.
+Okay. I'll be going. | Aight. I'm out. | Órale. I'm out. | Okay. I go.
+Hey! Knock it off! | Stop playin'! | Ey, stop it, homes! | Oi! You stop that!
+Huh. Okay. | Huh. Aight. | Hm. Órale. | Hn. Okay.
+Oh - um, thank you. | Oh - uh, 'preciate you. | Oh - uh, gracias, homes. | Ah... d-domo.
+R-really? Thanks. | F-for real? Thanks. | For real, homes? Gracias. | H-honto? Thank you.
+That's... nice of you. | That's... real nice of you. | That's... nice of you, homes. | Is... kind of you.
+Hm. Thanks. | Mm. 'Preciate it. | Hm. Gracias. | Hn. Domo.
+I don't know. I'm sorry. | I don't know, man. I'm sorry. | I don't know, homes. I'm sorry. | I not know. I am sorry.
+I keep asking myself that. | I been askin' myself that all day. | I keep asking myself that, ese. | I ask myself same thing.
+I'm sorry. | I'm sorry, man. For real. | I'm sorry, carnal. | I am sorry.
+
+# --- after one lot robs another, from the ones who only watched
+One person went in there. Just one. | One dude went in there. By hisself. | One guy went in, homes. Alone. | One person go in. Only one.
+I heard it all from here. I'm not going near that building. | I heard all that. I ain't goin' near that building. | I heard it all, ese. I'm not going over there. | I hear everything. I stay here.
+Somebody hit that crew alone. They'll want blood for it. | Somebody hit they whole spot solo. They gon' want blood. | Somebody hit them alone, homes. They'll want blood. | One man hit them. They want blood now.
+One against all of them. Crazy. | One against all of 'em. That's wild. | One against everybody. Loco. | One against all. Crazy.
+I was on the floor the whole time. All that shooting. | I was on the floor the whole time, all that shootin'. | I was on the floor, homes, the whole time. | I lie on floor. So much shooting.
+They ran in there with guns. I just hid. | They ran up in there with straps. I hid. | They ran in with cuetes, ese. I hid. | They run in with gun. I hide.
+One gang robbed another. That's all I know. | One crew robbed another. That's all I know. | One clica robbed another. That's all I know. | One group rob other group. I know no more.
+You missed it. They shot that place to pieces. | You missed it. They lit that whole place up. | You missed it, homes. They tore that place up. | You miss it. They shoot everything.
+SWAT were here. With the ram and everything. | SWAT was out here. With the ram and everything. | SWAT was here, homes. With the ram and everything. | SWAT come. With big ram.
+I hid in the bathroom till they'd gone. | I hid in the bathroom 'til they left. | I hid in the bathroom, ese. | I hide in toilet. Long time.
+You missed the raid. | You missed the raid. | You missed the raid, homes. | You miss the raid.
+Cops took that house apart. You see it? | Twelve took that house apart. You see that? | The jura took that house apart. You see it? | Satsu break whole house. You see?
+
+# --- you leanin' on a witness, and the witness is one of us
+Keep your voice down. I won't tell. | Keep it down. I ain't sayin' nothin'. | Quiet, homes. I won't say nothing. | Quiet. I say nothing.
+See what? For that much, I didn't even come outside today. | See what? For that much I ain't even wake up today. | See what? For that much I was in church, homes. | See what? For this money, I am blind.
+Okay. Okay. I didn't see anything. Leave me alone. | Aight, aight. I ain't see nothin'. Back up. | Okay, ese, okay. I didn't see nothing. | Okay. I see nothing. Go away.
+I've got a terrible memory. It got worse just now. | My memory bad. It just got worse. | I got a bad memory, homes. Just got worse. | My memory is bad. Now very bad.
+All right. I'll leave this one with your conscience. | Aight. That's between you and you. | Okay. You carry that one, homes. | Fine. You carry this. Not me.
+I didn't see enough to swear to it. That's all you're getting. | I ain't see enough to swear on it. That's all you get. | I didn't see enough to swear on, ese. That's it. | I not see enough. That is all.
+You can't buy me. And now I'm telling the police about that, too. | You can't buy me. And I'm tellin' that part, too. | You can't buy me, homes. And I'm telling them you tried. | You cannot buy me. I tell this also.
+Put your money away. I know what I saw. | Put that money up. I know what I saw. | Put the feria away. I know what I saw. | Money, away. I know what I see.
+Don't you threaten me. I'm going to the police right now. | Don't threaten me. I'm goin' to tell it right now. | Don't threaten me, ese. I'm telling, right now. | You threaten me? I go now. I tell.
+You scare me less than my landlord does. I'm telling. | My landlord scarier than you. I'm tellin'. | My landlord's scarier than you, homes. I'm telling. | My landlord is more scary. I tell.
+I know what I saw. You have to answer for it. | I know what I saw. You gon' answer for that. | I know what I saw, homes. You answer for it. | I know what I see. You answer for it.
+No. Somebody got hurt, and I was standing right there. | Nah. Somebody got hurt, and I was right there. | No. Somebody got hurt, ese, and I was right there. | No. Person is hurt. I was there.
+
+# --- one drink past it, any color
+I'm not lost. I'm taking the scenic route home. | I ain't lost. I'm takin' the scenic route. | I'm not lost, homes. This is the scenic route. | I am not lost. Road is lost.
+I love you, man. I don't know you, but I love you. | I love you, bruh. I don't know you, but I love you. | I love you, homes. Who are you? | I respect you very much. Who are you?
+Who keeps moving the sidewalk? | Who keep movin' the sidewalk? | Ey, who keeps moving the sidewalk? | Who move the street?
+I should call her. I shouldn't call her. I'm calling her. | I should call her. Nah. Nah. I'm callin' her. | I should call her, homes. No. Yes. It's ringing. | I call her. No. Yes. I call.
+I'm a good dancer. Nobody knows that. Nobody asked. | I can dance, you know. Nobody ever ask me. | I can dance, ese. Nobody ever asks. | I dance very well. It is secret.
+You know what your problem is? Me neither. I forgot. | Know what your problem is? ...I had it a second ago. | You know what your problem is, homes? I lost it. | Your problem is... Wait. I forget.
+
+# --- whose block it is
+This street's ours now. | This our street now. | This calle's ours now, homes. | This street ours now.
+You heard him. | You heard him. | You heard him, ese. | You hear him.
+Your crew's done on this block. | Y'all done on this block. | Your clica's done on this block, homes. | Your group finish on this street.
+This is for last time. | This for last time. | This is for last time, puto. | This for last time.
+Then come and take it. | Then come take it. | Then come take it, ese. | Then come. Take it.
+Tell your people whose block this is. | Tell y'all people whose block this is. | Go tell your homeboys whose barrio this is. | Tell your people whose street this is.
+Yeah. Keep walking. | Yeah. Keep it movin'. | Simón. Keep walking, homes. | Hai. Keep walking.
+And don't come back. | And don't bring y'all ass back. | And don't come back, homes. | And not come back.

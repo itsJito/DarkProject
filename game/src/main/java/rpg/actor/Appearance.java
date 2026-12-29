@@ -30,6 +30,9 @@ public final class Appearance {
     public int hat, glasses, neck, tattoos;
     /** scars a fight left, a bit per mark (1 brow, 2 cheek, 4 chin): earned, never chosen. */
     public int scars;
+    /** Which of the five faces, his or hers ({@link rpg.render.FaceShape}). */
+    public int face;
+    public static final int FACES = 5;
     /**
      * The mask worn: its own slot, independent of headwear and eyewear (0 none, MASK_BALACLAVA covering the
      * head but the eyes, MASK_BANDANA the face from the nose down) and its colour.
@@ -110,7 +113,7 @@ public final class Appearance {
         a.apparel = apparel;
         a.female = female; a.bodyType = bodyType; a.skin = skin; a.hair = hair; a.hairColor = hairColor; a.beard = beard; a.beardColor = beardColor;
         a.top = top; a.topColor = topColor; a.bottom = bottom; a.bottomColor = bottomColor; a.shoes = shoes; a.shoesColor = shoesColor; a.eyeColor = eyeColor;
-        a.hat = hat; a.glasses = glasses; a.neck = neck; a.tattoos = tattoos; a.bare = bare; a.outer = outer; a.outerColor = outerColor; a.mask = mask; a.maskColor = maskColor; a.scars = scars;
+        a.hat = hat; a.glasses = glasses; a.neck = neck; a.tattoos = tattoos; a.bare = bare; a.outer = outer; a.outerColor = outerColor; a.mask = mask; a.maskColor = maskColor; a.scars = scars; a.face = face;
         return a;
     }
 
@@ -130,6 +133,7 @@ public final class Appearance {
         a.top = r.nextInt(EVERYDAY_TOPS); a.topColor = r.nextInt(COLORS);
         a.bottom = r.nextInt(EVERYDAY_BOTTOMS); a.bottomColor = r.nextInt(COLORS); a.shoes = r.nextInt(EVERYDAY_SHOES); a.shoesColor = r.nextInt(COLORS);
         a.eyeColor = r.nextInt(EYE_COLORS);
+        a.face = r.nextInt(FACES);   // last on purpose, or everybody in town wakes up with different trousers
         return a;
     }
 
@@ -170,7 +174,7 @@ public final class Appearance {
     private static int pick(Random r, int[] from) { return from[r.nextInt(from.length)]; }
     private static int[] sorted(int[] v) { int[] c = v.clone(); java.util.Arrays.sort(c); return c; }
 
-    public int[] toArray() { return apparel.appendTo(new int[]{female ? 1 : 0, bodyType, skin, hair, hairColor, beard, beardColor, top, topColor, bottom, bottomColor, shoes, shoesColor, eyeColor, hat, glasses, neck, tattoos, bare, outer, outerColor, mask, maskColor, scars}); }
+    public int[] toArray() { return apparel.appendTo(new int[]{female ? 1 : 0, bodyType, skin, hair, hairColor, beard, beardColor, top, topColor, bottom, bottomColor, shoes, shoesColor, eyeColor, hat, glasses, neck, tattoos, bare, outer, outerColor, mask, maskColor, scars | face << 3}); }
     public static Appearance fromArray(int[] v) {
         Appearance a = new Appearance();
         if (v == null || v.length < 13) return a;
@@ -180,7 +184,7 @@ public final class Appearance {
         if (v.length > 17) { a.hat = v[14]; a.glasses = v[15]; a.neck = v[16]; a.tattoos = v[17]; }
         if (v.length > 18) a.bare = v[18] & 7;
         if (v.length > 20) { a.outer = v[19]; a.outerColor = v[20]; }
-        if (v.length > 23) a.scars = v[23] & 7;
+        if (v.length > 23) { a.scars = v[23] & 7; a.face = v[23] >> 3; }
         if (v.length > 22) { a.mask = v[21]; a.maskColor = v[22]; }
         else { a.hair = LEGACY_HAIR[Math.floorMod(a.hair, 20)]; if (a.female && v[3] == 2) a.hair = 9; a.beard = LEGACY_BEARD[Math.floorMod(a.beard, 20)]; }
         a.apparel = Apparel.Fit.read(v, 24);
@@ -197,6 +201,7 @@ public final class Appearance {
 
     public void clamp() {
         bodyType = Math.floorMod(bodyType, BODY_TYPES); skin = Math.floorMod(skin, SKIN_TONES); hair = Math.floorMod(hair, HAIRSTYLES);
+        face = Math.floorMod(face, FACES);
         beard = female ? 0 : Math.floorMod(beard, BEARDS); top = Math.floorMod(top, TOPS); bottom = Math.floorMod(bottom, BOTTOMS); shoes = Math.floorMod(shoes, SHOES);
         hairColor = Math.floorMod(hairColor, HAIR_COLORS); beardColor = Math.floorMod(beardColor, HAIR_COLORS); if (top!=20 || topColor<24 || topColor>27) topColor = cloth(topColor);
         bottomColor = cloth(bottomColor); shoesColor = cloth(shoesColor); eyeColor = Math.floorMod(eyeColor, EYE_COLORS);

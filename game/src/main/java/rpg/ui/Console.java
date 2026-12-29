@@ -17,11 +17,9 @@ import rpg.item.Items;
 import rpg.world.Places;
 
 /**
- * The developer console, the game's side of it (gamefixes: no sv_cheats, no other engine's commands; the console runs
- * in the engine). The engine's {@link DevConsole} owns the registry, the parser, aliases, binds, scripts, history and
- * completion; this class adds the game's commands and variables to it under plain names and draws it - a pane that
- * drops down over the top of the screen and pauses the world while it is open. Everything is available at once: it is
- * a developer's tool, not a mode to be unlocked.
+ * The game's own commands for the developer console. The console itself, window and all, is in the engine's C++. This
+ * adds what only this game has (people, money, the law) and lends it our letters. Hoodie: want a command every game could
+ * use? It goes in native/src/console, not in here.
  *
  * <p>Items are given by id ({@code give godly_2hsword 1}), case and spaces ignored ({@code give Godly 2h sword}); a
  * near miss suggests what was meant. Everything a command does goes through the same rules the rest of the game does:
@@ -32,7 +30,6 @@ public final class Console {
     private final Hud hud;
     /** The engine's console, which this one fills with the game's commands. */
     public final DevConsole core;
-    private float slide;
 
     // ---- the debugging states the game reads
     public boolean god, immortal, noclip, invisible;
@@ -107,7 +104,6 @@ public final class Console {
         var("gravity", "22", "World gravity (m/s/s). The game's own is 22.", c -> g.game.commands().gravity(c.f(), c.f()));
         var("sensitivity", "1", "Mouse sensitivity multiplier.");
         var("volume", "1", "Master volume (0 - 1).");
-        var("console_filter", "", "Show only console lines containing this text (empty: all).");
         var("motion_blur", "0", "Camera motion blur (off by default).", c -> g.cfg.motionBlur = c.on());
         var("depth_of_field", "0", "Depth of field (off by default).", c -> g.cfg.depthOfField = c.on());
         var("dynamic_resolution", "1", "Dynamic resolution (the TAA upscales).", c -> g.cfg.autoScale = c.on());
@@ -478,40 +474,16 @@ public final class Console {
 
     private static String norm(String s) { return s.toLowerCase(Locale.ROOT).replaceAll("[\\s_\\-']", ""); }
 
-    // ------------------------------------------------------------------ drawing (only while it is shown)
+    /** The engine says what goes where, we've got the letters. */
     public void draw(Ui2D ui, int w, int h, float dt) {
-        slide += ((core.open ? 1 : 0) - slide) * Math.min(1, dt * 14);
-        if (slide < 0.01f) return;
-        float ch = h * 0.46f, top = -ch * (1 - slide);
-        ui.rect(0, top, w, ch, 0xE6101216);
-        ui.rect(0, top + ch - 2, w, 2, 0xFF3A4048);
-        float lh = 16, y = top + ch - 34 - lh;
-        String ft = core.get("console_filter").value.toLowerCase(Locale.ROOT);
-        var it = core.newestFirst();
-        for (int skip = 0; skip < core.scroll() && it.hasNext(); skip++) it.next();
-        while (it.hasNext() && y > top + 4) {
-            DevConsole.Line l = it.next();
-            if (!ft.isEmpty() && !l.text().toLowerCase(Locale.ROOT).contains(ft)) continue;
-            ui.text(l.text(), 12, y, 13, l.color());
-            y -= lh;
-        }
-        if (core.scroll() > 0) ui.text("^ ^ ^  (" + core.scroll() + " lines below)  ^ ^ ^", w / 2f - 90, top + ch - 50, 11, DIM);
-        // the prompt, with a blinking caret, and the completions under it
-        float py = top + ch - 26;
-        ui.rect(8, py - 3, w - 16, 22, 0xFF1C2026);
-        boolean caret = (System.nanoTime() / 500_000_000L) % 2 == 0;
-        ui.text("] " + core.inputText() + (caret ? "_" : ""), 14, py, 14, TEXT);
-        List<String> m = core.matches();
-        if (!m.isEmpty() && core.open) {
-            float my = top + ch + 4;
-            int n = Math.min(10, m.size());
-            ui.rect(14, my, 420, n * 17 + 6, 0xF0181B20);
-            for (int i = 0; i < n; i++) {
-                String nm = m.get(i);
-                var v = core.get(nm);
-                ui.text(nm + (v != null && core.isVar(nm) ? "  " + v.value : ""), 20, my + 3 + i * 17, 13, v != null ? ECHO : TEXT);
+        core.draw(new DevConsole.Painter() {
+            public void box(float x, float y, float bw, float bh, int c) { ui.rect(x, y, bw, bh, c); }
+            public void words(String t, float x, float y, float size, int c) {
+                // the engine lines things up with spaces, our letters aren't all one width: name in one column, the rest in the next
+                int gap = t.length() > 22 && t.charAt(0) != ' ' ? t.lastIndexOf("  ", 21) : -1; if (gap < 0 || t.substring(0, gap).trim().indexOf(' ') >= 0) { ui.text(t, x, y, size, c); return; }
+                ui.text(t.substring(0, gap).trim(), x, y, size, c); ui.text(t.substring(gap).trim(), x + size * 13, y, size, c);
             }
-        }
+        }, w, h, dt);
     }
 
     /** The living body nearest the middle of the view (within a few degrees), out to a range: anyone, any animal. */

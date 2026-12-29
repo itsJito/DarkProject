@@ -1,0 +1,539 @@
+# What folks say to each other on the street. Simon, Chris, Hoodie: add a line by typin' a line. That's the whole job.
+#
+#   ## topic            what kind of talk it is (street, answer, how, done, fight.down...)
+#   [job~cook night]    who and when, for everything under it, till the next bracket. [] is anybody
+#   Line one. >> The answer. >> And back.     two people takin' turns. No >> is one line, and they get an answer off the bottom of this page
+#   Line. +rent         remembers it for a day: ask for it with told.rent, or o.told.rent about the other one
+#   {name} {out}        a blank. No answer for the blank, no line
+#
+# Ask about: job trait goal type crew role, key=a|b, key~part of it, hour<9 hour>20, !key for not. o.key is whoever they're talkin' to.
+# Yes or no: cop medic soldier gang tourist vagrant onshift hurt grief hungry tired broke rich drunk soft hard knows named samecrew senior
+#            rain snow fog wind dry night morning afternoon evening. News is in news.txt. The whole list's at the top of Facts.java
+# The closest fit wins. Nobody jokes over a body unless you ask for it with grave. Crews and cops only get lines that name 'em, or any.
+# any = everybody can say it, and it's gotta have its three crew versions in gangtalk.txt. Keep a line under 95 letters or the bubble's a billboard.
+
+## street
+[any]
+Nice day for it.
+Keeping busy?
+Same as always round here.
+Money's tight. Tighter than usual.
+[any morning]
+Early start for you too?
+Morning. Not my best hour.
+Busy morning.
+[any afternoon]
+Half the day gone already.
+Long afternoon.
+The day's dragging.
+[any evening]
+Getting dark already.
+Evening already. Where did the day go?
+[any night]
+It's late to be out.
+Shouldn't you be in bed?
+I should be in bed.
+[any named]
+How's the family, {name}?
+Still alive, {name}?
+[any rain]
+This rain won't quit.
+Forgot my umbrella. Of course.
+Get under a roof, you'll catch your death.
+[any snow]
+Snow again. My feet haven't been warm in a week.
+Watch the ice on the steps.
+[any fog]
+Can't see a thing in this fog.
+Fog like this, anyone could walk right up on you.
+[any wind]
+Hold onto your hat.
+Wind's got teeth today.
+[any hungry]
+I'm starving. Haven't eaten all day.
+My stomach's been growling since noon.
+[any broke]
+I'm broke till payday.
+[any rich]
+Work's been good to me lately.
+Can't complain - got a little money put by.
+[any tired night]
+Late. I'm dead on my feet.
+[any hurt]
+I'm not right - I took a knock.
+Everything hurts today.
+[any o.hurt named]
+You're hurt, {name}. What happened?
+Jeez, {name}, sit down a minute.
+
+# ---------------------------------------------------------------- just people
+[]
+I got a letter saying I've been pre-approved. >> For what? >> It didn't say. I'm just happy to be approved.
+I canceled my gym membership. >> Nobody cancels a gym membership. >> I faked my death. They sent a wreath and an invoice.
+Bank charged me a fee for being broke. >> How much? >> Everything I had left.
+My therapist started a podcast. >> Is it any good? >> I'm in most of it.
+City fixed the pothole on my street. >> No kidding? >> They put a flag in it. It's a landmark now.
+I'm on a waiting list for a waiting list. >> For what? >> Parking.
+They laid off my whole floor. >> Oh no. What did the boss say? >> That we're a family. Then he changed the locks.
+I voted. >> Who won? >> The guy who sells the voting machines.
+[knows]
+You still owe me twenty bucks. >> I thought that was a gift. >> It was a loan with a smile. Don't confuse them.
+I put you down as a reference. >> For a job? >> For a payday loan. Answer your phone in a deep voice.
+You look tired. >> I look forty. >> That's what I said.
+[rain]
+I paid extra for the waterproof coat. >> You're soaked. >> It keeps the water in. Very waterproof.
+Weather guy said clear skies. >> He's been wrong all year. >> Nobody else keeps a job like that. I respect it.
+[wind]
+[fog]
+I love the fog. >> Why? >> It's the first time this street's looked expensive.
+[dry morning]
+Beautiful morning. >> What ruins it? >> Work. Nine o'clock.
+Sun's out. >> Give it time. Somebody'll put a meter on it.
+[hungry]
+I've been living on free samples. >> How is that? >> Tiny. Everything's tiny. I dream in toothpicks.
+I'm so hungry I read a menu for fun. >> How did it end? >> Eighteen dollars.
+[broke]
+I checked my account. >> And? >> It checked me back.
+I'm not broke. I'm pre-rich. >> How long have you been pre-rich? >> Since birth.
+[rich]
+I made some money, and now I have opinions. >> About what? >> Other people's money, mostly.
+[tired]
+[drunk]
+I'm not drunk. I'm networking. >> With who? >> That lamp. It's a great listener.
+I love this city. >> You were just crying about this city. >> I'm allowed two feelings. Three with gin.
+
+# ---------------------------------------------------------------- city hall. Hoodie, you asked for targets. This one can't move, it's a buildin'
+[]
+City hall's closed for a public hearing. >> On what? >> Access to city hall.
+The city sold the park. >> Who to? >> The parks department. At a loss. Everybody got a bonus.
+I went to city hall to pay a parking ticket. >> And? >> I got another one while I was in there.
+They cut the ribbon on the new shelter. >> That's good. >> No, just the ribbon. The shelter's phase nine.
+They renamed the potholes. >> To what? >> Affordable basements. There's a waiting list.
+Council gave itself a raise for cutting spending. >> What did they cut? >> The part where we vote on it.
+There's a hotline for complaints about the hotline. >> Does it work? >> It rings in the mayor's pool house.
+They're putting a toll on the sidewalk. >> For who? >> People with feet. Donors are exempt.
+City found forty million for a statue. >> Of who? >> The budget committee.
+I asked for a stop sign outside the school. >> Did they put one in? >> They moved the school.
+My bank was too big to fail. >> And you? >> I'm a great size to fail. They said so in the letter.
+The hospital sent me a bill for the bill. >> For what? >> Printing. And a facility fee for my mailbox.
+They're building luxury apartments in my building. >> Aren't you living in it? >> I'm part of the charm till March.
+My job made me train my replacement. >> Who is it? >> A tablet. It got the parking spot.
+
+# ---------------------------------------------------------------- brunch. Forty dollars an egg. I'm from Harlem, Simon, I seen that line around the block
+[type=brunch]
+Forty dollars for eggs. >> That's insane. >> It's an experience. You cook them yourself.
+We waited three hours for a table. >> How was it? >> They gave it to a couple with a ring light.
+The mimosas are bottomless. >> And? >> So's the bill. They've got my car.
+I lost my sister at brunch. >> What happened? >> The waitlist. She's got a family in there now.
+The toast comes with a story. >> What's the story? >> A farmer cried on it. That's why it's nineteen dollars.
+They tore down the orphanage for a brunch place. >> That's horrible. >> I know. They don't even take reservations.
+[type=brunch hungry]
+I'm starving. I just came from brunch. >> Didn't you eat? >> There was a leaf. We all took a picture of it.
+[type=brunch rain]
+We're eating outside. >> It's pouring. >> I know. The soup's getting bigger.
+[type=brunch o.vagrant]
+Could you move? You're in the window. >> I live here. >> That's so authentic. Stay. Look hungry.
+
+# ---------------------------------------------------------------- the crypto guy. One month from rich since 2019
+[type=crypto]
+I mortgaged the house for a coin with a dog on it. >> What happened? >> The dog owns the house now. I rent.
+The exchange got robbed by the guy who runs it. >> So he's in prison? >> He's the keynote.
+I bought land in a video game. >> What's on it? >> A bank. It foreclosed on me.
+I'm about a month away from being rich. >> You said that last month. >> And I was right. It's a rolling month. +rich
+I put my savings in a coin. >> Is it doing well? >> The founder is. Nobody can find him.
+It's not a loss until I sell. >> What if you never sell? >> Then I've never lost. That's the whole system.
+I lost the password to four million dollars. >> Can't you reset it? >> It wants my first pet's name. He had two.
+Banks are a scam. >> So where's your money? >> With a man called Wizard. He's offline right now.
+[type=crypto told.rich]
+You want to get in early? >> You're a month away, right? >> Twenty-nine days. See? Progress.
+[type=crypto broke]
+Can you spot me lunch? I'm asset rich. >> What's the asset? >> A picture of a frog. Don't laugh. It's a rare frog.
+[type=crypto rain]
+I'd have an umbrella, but I'm not liquid right now. >> You look pretty liquid to me.
+[type=crypto o.job~teller|bookkeeper|jeweler]
+You still using dollars? >> They pay my rent. >> For now, they do.
+
+# ---------------------------------------------------------------- the wellness influencer. Sells ocean air
+[type=wellness]
+I paid nine hundred dollars to be screamed at in the woods. >> By who? >> My old boss. He's a healer now.
+I only eat what falls off a tree. >> There's one tree on this block. >> That's a lamp post, and I've never felt better.
+I'm selling ocean air now. Hand bottled. >> The ocean's right there. >> That's the raw stuff. It's not even curated. +air
+I cut out sugar, salt, gluten and my sister. >> How do you feel? >> Faint. But clean.
+I'm doing a cleanse. >> What do you eat? >> Intention.
+My water is blessed by a man named Todd. >> Is he a priest? >> He's a Todd. It's more personal.
+You're carrying a lot of toxins. >> That's my groceries. >> That's what I said.
+I don't do medicine. I do frequencies. >> What about your broken toe? >> It's tuning.
+[type=wellness told.air]
+The air's up to forty dollars a bottle. >> Who buys that? >> People who breathe.
+[type=wellness fog]
+Don't breathe that. It's unfiltered sky. >> It's fog. >> It's fog to you. To me it's inventory.
+[type=wellness o.role=medic]
+You should tell your patients about my charcoal. >> Please stop giving people charcoal.
+[type=wellness hungry]
+I'm not hungry. Hunger is just your body lying. >> Your stomach's really loud. >> It's a very good liar.
+
+# ---------------------------------------------------------------- the HOA tyrant
+[type=hoa]
+I had a man's Christmas lights towed. >> You can tow lights? >> The house was attached.
+Your curtains are the wrong white. >> There's a right white? >> There's a binder. Come to the meeting.
+I fined a neighbor for wind chimes. >> That's cold. >> It was a unanimous vote. I was the only one there.
+I measure lawns. >> For who? >> For justice.
+Somebody painted their door teal. >> Is that a crime? >> Not yet. I'm meeting with a councilman.
+We have eleven rules about mailboxes. >> Why? >> Because ten wasn't stopping them.
+I've started a neighborhood watch. >> To watch for crime? >> To watch the neighbors. It's in the name.
+[type=hoa rain]
+This rain never submitted a form. >> It's weather. >> It's an unapproved water feature.
+[type=hoa litter]
+A stray had babies on the property. >> Aw. >> That's four unregistered tenants.
+[type=hoa o.vagrant]
+Do you have a permit to sit there? >> Do you have a permit to stand there? >> ...I'll have to check the binder.
+
+# ---------------------------------------------------------------- talk radio did this
+[type=radio]
+You know what they're putting in the water? >> What? >> They won't say. That's how you know.
+I do my own research. >> Where? >> In the car. A man yells it at me.
+Pigeons work for the city. >> Doing what? >> Have you ever seen one take a day off?
+I don't trust a man who agrees with me. >> I think that's smart. >> See? Now I don't trust you.
+They want you calm. >> Who does? >> He said he'd tell me if I bought the gold. +gold
+Used to be you could say anything. >> You say something every single day. >> And look how they've silenced me.
+[type=radio told.gold]
+My gold coins came. >> And? >> There's chocolate in them. That's how deep this goes.
+[type=radio o.cop]
+Am I being detained? >> You walked up to me. >> So you admit there's a record.
+[type=radio night]
+You ever notice it gets dark right after they tell you it will? >> That's evening. >> That's what they call it.
+
+# ---------------------------------------------------------------- the founder. Has reinvented the bus
+[type=founder]
+We replaced the whole staff with software. >> How's it going? >> It unionized.
+We raised forty million dollars. >> For what? >> You know, nobody asked.
+We're disrupting doors. >> What's wrong with doors? >> You own them. Ours are a subscription. +doors
+I'm building an app that reminds you to use my other app. >> What does that one do? >> It's in stealth. Even from me.
+We're a big family at work. >> How many people? >> Zero, since Thursday.
+I sleep four hours and drink my lunch. >> Are you okay? >> I'm on two magazine covers. So, no.
+Picture a car, but long, and strangers get in. >> That's a bus. >> Please sign this before you say that word again.
+We haven't made a dollar yet. >> Isn't that bad? >> It's called a runway. You only say crash at the end.
+[type=founder told.doors]
+Our doors went down last night. >> Down how? >> Nobody can leave. Engagement is incredible.
+[type=founder o.job~construction|warehouse|delivery|cook|waiter]
+I'd love to pick your brain. What do you do? >> I work. >> Love that. Very retro.
+[type=founder broke]
+Cash is a vanity metric. >> You can't pay for that coffee, can you? >> I'm offering you exposure to the bill.
+
+# ---------------------------------------------------------------- the guru. Nine steps, first one's a deposit
+[type=guru]
+I own nine cars, and nothing owns me. >> Who paid for them? >> The back row.
+I used to be like you. >> What happened? >> I started charging people like you.
+Get up at four in the morning. >> To do what? >> To tell people you got up at four in the morning.
+There are nine steps to freedom. >> What's the first one? >> A deposit.
+Say it with me. I am enough. >> I am enough. >> Great. For ninety dollars you can be more.
+Fear is a choice. >> There's a dog behind you. >> What? Where?
+I wrote a book about listening. >> What's it say? >> Sorry, what?
+[type=guru broke]
+I manifested an empty wallet. >> On purpose? >> I need to be more specific with the universe.
+[type=guru o.grief !o.hurt]
+I'm sorry for your loss. I mean it. No charge. >> Thank you.
+
+# ---------------------------------------------------------------- everybody's famous
+[type=influencer]
+I pulled a man out of the ocean. >> That's amazing! >> Took four takes. By the third he was fighting me.
+I posted my apology. >> What did you do? >> Nothing yet. It's scheduled for Thursday.
+I've got nine hundred followers. >> That's nice. >> Four of them are me, but the engagement's real.
+I'm filming a prank where I'm nice to people. >> What's the prank? >> I'm not.
+Can you act like you know me? >> Who are you? >> Perfect. Mysterious. Again, but closer to the light.
+I cried on camera and got a mattress deal. >> Why were you crying? >> I didn't have a mattress deal.
+Do you want to be in my video? >> No. >> That's fine, you've been in it since the corner.
+I donated to charity. >> Which one? >> The one with the best lighting.
+[type=influencer raid]
+The raid ruined my whole shoot. >> Were you scared? >> I was backlit.
+[type=influencer rain]
+My hair's a brand, and it's raining on the brand. >> Go inside. >> There's no audience inside.
+[type=influencer o.job~photographer]
+You shoot? Shoot me for free and I'll tell people. >> Tell people what? >> That I got it for free.
+
+# ---------------------------------------------------------------- politics is a business, business is good
+[type=politics]
+He's tough on crime. >> Isn't he on trial? >> Nobody knows the subject better.
+Can we count on your vote? >> What does he stand for? >> Whatever's polling. He's very flexible.
+He's a man of the people. >> Has he met any? >> We had two flown in.
+We cut the budget for the bridge. >> Which bridge? >> Well, exactly.
+There's a dinner to fight poverty. >> How much? >> Two thousand a plate. The poor can park the cars.
+He never took a bribe. >> Really? >> They're speaking fees. He just doesn't say anything.
+We're forming a committee on wasted time. >> When's it meet? >> The first four meetings are about the chairs.
+[type=politics breakin]
+Crime's down, by the way. >> Somebody just got robbed down the street. >> Down from the top of my speech, I mean.
+[type=politics out]
+He promised full shelves by spring. >> They're out of {out}. >> He didn't say which spring.
+[type=politics o.vagrant]
+What would you do with a better economy? >> Eat it.
+
+# ---------------------------------------------------------------- the flipper
+[type=flipper]
+It's not a closet, it's a micro loft. >> Where's the bathroom? >> The community has one.
+I bought it on Monday and sold it on Wednesday. >> Did you fix anything? >> I took a wide photo.
+This block's about to pop. >> People live here. >> Not at those prices, they won't.
+I love a place with character. >> There's a hole in the roof. >> Natural light. That's another two hundred a month.
+[type=flipper raid]
+Great news. A house just got raided. >> How is that great? >> Motivated seller. Open floor plan. No front door.
+[type=flipper holds]
+I called about that building. >> Isn't that {holds} in there? >> They offered me a car ride. Is that normal?
+[type=flipper hit]
+Shots fired on the block. >> That's terrible. >> That's twelve percent off.
+
+# ---------------------------------------------------------------- the ones you know by name
+[job=landlord]
+I'm charging extra for the view. >> There's no view. >> There is now. I knocked down the building across the street.
+I'm renting out the stairs. >> To who? >> Two nurses and a cellist. The cellist's got the landing.
+You know what they do all day? Breathe. My air. >> You can't charge for air. >> It's an amenity. I'm looking into it. +oxygen
+A tenant called about the heat. >> You fix it? >> I told him August is coming.
+I don't raise the rent. The market does. >> Who's the market? >> I am. But I feel terrible about it.
+It's not mold. It's a living wall. >> That costs extra, right? >> You're learning.
+[job=landlord told.oxygen]
+I priced it out. Four cents a breath. >> You're a monster. >> With a family discount.
+[job=landlord rain]
+Roof's leaking in 2B. >> You sending somebody? >> I'm sending a letter. That's a water feature.
+[job=landlord breakin]
+Somebody broke into a unit. >> Are they all right? >> The lock isn't. That comes out of the deposit.
+[job=store_manager]
+We're not understaffed. We're agile. >> There's one person working. >> And look how agile they are.
+Head office wants more smiling. >> More pay? >> No, just the teeth.
+I put up a sign that says we care. >> Do you? >> We care about the sign.
+[job=store_clerk]
+A man returned half a sandwich. >> You took it back? >> He had a receipt.
+Customer asked for the manager. I got the manager. >> And? >> The manager asked for the manager.
+It didn't scan, so guess what he says. >> "Must be free." >> Every one of them. Every day.
+[job~construction]
+Four guys, one shovel. >> What do the other three do? >> Safety.
+We built that wall in the wrong place. >> What did they say? >> It's art now. We got a grant.
+Been on this job two years. >> What is it? >> A sign that says work ahead.
+[job~warehouse]
+New system tracks my bathroom breaks. >> Is that legal? >> It gave me a gold star. I felt something.
+Box said fragile. >> So? >> So was I. Nobody put me on a cart.
+[job~cook]
+Table four sent the soup back. >> Too hot? >> Too soup.
+A critic came in. >> What did he say? >> Rustic. That's what they call it when you drop it.
+Health inspector's coming. >> You nervous? >> The mouse is. It's his name on the lease.
+[job=waiter]
+A guy tipped me in advice. >> What was it? >> Get a better job. I'd just brought him his.
+Two hours, one water, four phones charging. >> You throw them out? >> I'm on their wifi now.
+[job~restaurateur|restaurant_manager|maître]
+We made the plate bigger and the food smaller. >> Why? >> Now it's fine dining.
+A man asked what's fresh. >> What did you say? >> The bill.
+[job=bartender]
+Man told me his life story last night. >> Was it good? >> It was one drink too long.
+I cut a guy off at midnight. >> How'd he take it? >> He's a judge, so I'll find out Tuesday.
+[job=card_dealer]
+Guy's got a system. >> Does it work? >> For us, it's never failed.
+[job=stylist]
+A customer wanted a change. >> What did you do? >> Same cut, different price.
+He asked me to hide the bald spot. >> Did you? >> I turned the chair around.
+[job=jeweler]
+Man wanted a ring that says sorry. >> What did he do? >> About four carats' worth.
+It's not glass. It's lab-honest. >> What's that mean? >> It means it's glass.
+[job=bank_teller]
+We lost a man's life savings today. >> Oh my God. >> It's all right, we found it. It's under fees.
+We're here to help, up to eleven dollars. >> What happens at twelve? >> There's a form. It costs one dollar.
+[job=gunstore_owner]
+Customer wanted something for home defense. >> What did they buy? >> Enough that the other homes need defending.
+I sell peace of mind. >> How's it selling? >> By the box.
+[job=retiree]
+I've lived here forty years. Never seen it this bad. >> You said that last year. >> And I was right then, too.
+In my day we were robbed by people we knew. >> That's better? >> They'd ask about your mother.
+That one across the road, three visitors this week. Three. >> So? >> So nobody needs three friends.
+[job~union_president|shop_steward]
+They offered us a pizza party. >> What did you ask for? >> Dental.
+Management wants to meet us halfway. >> Halfway to what? >> The door.
+[job~photographer]
+Hold that. The despair. >> I'm waiting for a bus. >> And I'm giving it meaning.
+[job~hustler|dealer|regular !gang !job=card_dealer]
+Got a watch here. Real one. >> It says eleven. It's three. >> It's real somewhere.
+I'm legitimate now. >> Doing what? >> The same thing, but I made a flyer.
+[job~delivery]
+Address said ring the bell. >> And? >> There was no bell. There was no house. Four stars.
+
+# ---------------------------------------------------------------- tourists
+[tourist]
+Is this the real part of the city, or the fake part? >> What's the difference? >> Whether I can get a refund.
+We came for the culture. >> Find any? >> We found a man yelling at a duck. We tipped him.
+Is that crime scene open to the public? >> You can't be serious. >> The brochure said immersive.
+The room said ocean view. >> And? >> There's a picture of it.
+Everyone here is so rude and authentic. >> Move. >> See? You can't get that at home.
+[tourist rain]
+Do they turn the rain off at some point? >> I'll ask the manager.
+[tourist morning]
+What time does the city open? >> It never closed. >> Then why does everyone look like that?
+[tourist raid]
+We saw the police show! With the door! >> That was a raid. >> Do they do it again at four?
+[tourist hungry]
+Where do the locals eat? >> At home. We can't afford it out here.
+[o.tourist !tourist]
+You lost? >> We're exploring. >> You've passed me three times. That's an orbit.
+That map's upside down. >> It's an adventure. >> It's a parking garage.
+
+# ---------------------------------------------------------------- sleepin' rough. They get the best lines, they earned 'em
+[vagrant]
+Man in a suit told me to get a job. >> What did you say? >> I asked if I could have his. He started crying.
+I used to have an office. >> What happened? >> I looked out the window.
+City put spikes on my bench. >> That's cruel. >> They cost more than my rent used to.
+Somebody filmed themselves giving me a sandwich. >> At least you ate. >> Three takes. They kept the sandwich.
+I've got no debt. >> None? >> Not a penny. I'm the richest man on this street.
+Cold one last night. >> Where'd you sleep? >> On the bank's heating vent. First interest I ever got.
+[vagrant rain]
+Shelter's full, bench is wet. >> There's an awning over there. >> It's got a cover charge. It's a cafe.
+[o.vagrant !vagrant soft]
+You warm enough? >> I'm all right. >> I've got a spare coat upstairs. I'll bring it down.
+
+# ---------------------------------------------------------------- medics
+[medic]
+Guy called an ambulance for a splinter. >> Did you take him in? >> I took the splinter. He's getting the bill.
+Three calls back to back. >> Anything good? >> Somebody ate a bath bomb. He's fine. He smells incredible.
+Know what an ambulance ride costs? >> No. >> Neither do they. That's why they smile at us.
+[medic o.medic]
+Had a man glued to another man today. >> How? >> They were filming something.
+
+# ---------------------------------------------------------------- the Family. Nice coats, very busy
+[crew=mafia]
+We're legitimate now. >> Since when? >> Since city hall started charging more than we do.
+Nobody writes anything down anymore. >> That's good, no? >> The kid's got it all on his phone. With cartoons.
+My nephew wants in. >> What can he do? >> He's got a degree in it. Management. I almost cried.
+You know what kills this business? >> Cops? >> Parking.
+I told him, it's not personal. >> What did he say? >> He asked for a survey.
+He wants an apology. >> So give him one. >> I gave him a ham.
+The doctor says no cheese. >> So? >> So we're getting a new doctor.
+[crew=mafia senior]
+You're late. >> Traffic, boss. >> I own the traffic. Try again.
+You wearing that to the sit-down? >> What's wrong with it? >> Nothing, if it's a car wash.
+[crew=mafia rain]
+Two hundred dollar shoes, and it rains. >> Want me to talk to somebody? >> About the weather? ...Who do you know?
+
+# ---------------------------------------------------------------- the Kinfolk. Everybody's a CEO
+[crew=kinfolk type=podcast]
+Episode forty drops tonight. >> What's it about? >> Leadership. Also who touched my sandwich. +pod
+I had to cut twenty minutes out the podcast. >> Why? >> Lawyer said that's called a confession.
+[crew=kinfolk type=podcast told.pod]
+Podcast got eleven listeners. >> That's just us. >> It's twelve of us. I'm gon' find out who.
+[crew=kinfolk type=brand]
+We need a logo. >> We got a color. >> Color ain't scalable, bruh. You see that on a mug?
+I'm tryna diversify. >> Into what? >> Candles. Don't look at me like that, the margins is stupid.
+[crew=kinfolk type=foodie]
+Whoever did the mac at the cookout need to be removed. >> From the cookout? >> From the organization.
+[crew=kinfolk type=therapy]
+My therapist say I got trust issues. >> You believe her? >> Hell nah.
+I'm workin' on my anger. >> How's that goin'? >> It's gettin' bigger.
+[crew=kinfolk]
+We got a HR now. >> For what? >> I told a man I'd break his legs. She said "try 'I feel'."
+We got a meetin' at four. >> 'Bout what? >> 'Bout how come nobody come to the meetin's.
+Who scheduled me doors two nights in a row? >> You asked for doors. >> I asked for respect. I got doors.
+They want receipts now. >> For what? >> For the getaway car. For the gas.
+I'm the face of this whole operation. >> You wear a mask. >> And they still recognize the work.
+You see him wave at me? >> He was wavin' down a cab. >> That's how he wanted it to look.
+[crew=kinfolk senior]
+What I tell you 'bout on time? >> On time is late. >> So what's late? 'Cause that's you.
+[crew=kinfolk o.gang !samecrew]
+[crew=kinfolk rain]
+Can't do nothin' in this rain. >> You just don't wanna mess up them shoes. >> These shoes got a retirement plan.
+
+# ---------------------------------------------------------------- Los Demonios. Middle management with a neck tattoo
+[crew=demonios type=podcast]
+I started a podcast, homes. >> About us? >> About birds. Relax. It's my time.
+[crew=demonios type=brand]
+We should do merch. >> We're a secret, ese. >> A secret with hoodies. Think about it.
+[crew=demonios type=foodie]
+Who picked this taco spot? >> Me. Why? >> The salsa apologized to me, homes.
+[crew=demonios type=therapy]
+I set a boundary with the boss. >> What'd he say? >> He moved it.
+[crew=demonios]
+Boss wants us to share our feelings before work, homes. >> And? >> We missed the shipment. Beautiful, though.
+Palabrero wants a spreadsheet. >> Of what? >> He don't know. He likes the colors.
+I counted the money three times. >> And? >> Three different numbers, homes. I kept the big one.
+My mom thinks I do logistics. >> You do do logistics. >> Don't make this sadder than it is, ese.
+They gave me employee of the month. >> For real? >> No. But I bought the frame already.
+You ever think about what's next? In life, homes? >> Lunch. >> ...Yeah. Lunch.
+New guy asked about vacation days. >> What'd you tell him? >> County gives you up to ninety.
+[crew=demonios senior]
+Why's the truck facing that way? >> In case we gotta leave fast. >> That's a wall, homes.
+[crew=demonios o.gang !samecrew]
+[crew=demonios rain]
+Rain's bad for business. >> We work inside, homes. >> It's bad for my mood. My mood's the business.
+
+# ---------------------------------------------------------------- the Yakuza. Short words, long meetings. The boss likes 'em clipped, keep 'em clipped
+[crew=yakuza type=podcast]
+I listen to podcast. About leadership. >> What it say? >> Be vulnerable. I turn off. Is trap.
+[crew=yakuza type=brand]
+New business card. Feel the paper. >> Heavy. >> Heavy paper, light sentence. Lawyer have same one.
+[crew=yakuza type=foodie]
+This noodle place, one star. >> You write review? >> I visit. Now is five star.
+[crew=yakuza type=therapy]
+Doctor say, talk about feelings. >> So? >> I say, I have two. He write long time.
+[crew=yakuza]
+New man bow too low. Hit his head on table. >> He is okay? >> Table is antique. He pay for table.
+Meeting about meeting. Two hours. >> What we decide? >> Next meeting.
+Aniki say, suit is too shiny. >> Is very shiny. >> Is confident.
+I send melon. For apology. >> Melon? What you do to him? >> ...Is big melon.
+He pay late. >> You shout? >> I bow. Very slow. He pay double.
+Everybody bow today. Good day. >> My back hurt. >> Respect is exercise.
+Accountant quit. >> Why? >> He count too good.
+[crew=yakuza senior]
+You are four minute early. >> Hai, aniki. >> So you wait outside four minute.
+[crew=yakuza o.gang !samecrew]
+You walk wrong street. >> It's a street. >> It has owner.
+[crew=yakuza rain]
+Rain on new shoes. >> Walk between it. >> ...This is why you never get promoted.
+
+## answer
+# whoever got talked at. Simon, every "Beats me." in town was yours, out of Brain. I moved him in here and got him some company
+[any asked]
+Couldn't tell you.
+Beats me.
+Wish I knew.
+Ask me tomorrow.
+[any !asked]
+Tell me about it.
+Same here.
+That's how it goes.
+I hear you.
+Could be worse.
+Ain't that the truth.
+Right? Every time.
+You and me both.
+What can you do.
+Story of my life.
+I said the same thing yesterday.
+Mm. Figures.
+[any grave asked]
+I don't know. I'm sorry.
+I keep asking myself that.
+[any grave !asked]
+I'm sorry.
+I hear you.
+[o.hungry !asked]
+There's a vending machine. It bites, but it's food.
+[o.broke !asked]
+Join the club. We can't afford chairs.
+[rain !asked]
+At least it's free. For now.
+[o.tired !asked]
+Sleep's for people with paid leave.
+
+## chime
+# Somebody walkin' by heard the end of that and can't help theyself. gag is what the bit was about, the word after the plus. In them slides one line goes out to
+# everybody in earshot and whoever fits best takes it. We wasn't doin' that. Now we are
+[gag=rich]
+He told me a month in 2019.
+I gave him my kid's college fund. She's a plumber now. She's the rich one.
+[gag=rich vagrant]
+That's what I said, too. Scoot over, I'll save you a spot.
+[gag=air]
+You're standing in it! You're standing in the product!
+[gag=air job=landlord]
+Wait. Bottled? You can bottle it?
+[gag=gold]
+I'll give you four dollars for the chocolate.
+[gag=doors]
+I'm still locked in my kitchen from the trial!
+[gag=oxygen]
+I live in his building. I've been holding my breath since Tuesday.
+[gag=oxygen type=wellness]
+Forty a bottle, wholesale. Call me.
+[gag=pod crew=kinfolk]
+I listened. It's forty minutes of him sayin' "facts".

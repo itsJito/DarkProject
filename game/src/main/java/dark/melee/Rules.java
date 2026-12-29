@@ -41,7 +41,7 @@ public final class Rules {
     /** Parry: guard up this late before a punch lands, feet planted. */
     public static final float PARRY_WINDOW = 0.10f, PARRY_COST = 5;
     /** Evade: cost, time, distance. No i-frames. */
-    public static final float EVADE_COST = 15, EVADE_TIME = 0.35f, EVADE_SIDE = 0.55f, EVADE_BACK = 0.7f;
+    public static final float EVADE_COST = 15, EVADE_TIME = 0.35f, EVADE_SIDE = 0.78f, EVADE_BACK = 0.7f;
     /** Counter window, and how late a guard can go up and still earn one. */
     public static final float COUNTER_WINDOW = 0.35f, LATE_GUARD = 0.20f;
 
@@ -54,7 +54,7 @@ public final class Rules {
     public static final float MISS_PENALTY = 0.15f;
 
     // --- balance, falls and knockouts
-    public static final float BALANCE_MAX = 100, BALANCE_REGEN = 14, BALANCE_REGEN_DELAY = 1.0f, GETUP_BALANCE = 15;
+    public static final float BALANCE_MAX = 100, BALANCE_REGEN = 15, BALANCE_REGEN_DELAY = 1.0f, GETUP_BALANCE = 15;
     /** Out of balance and under this much health: lights out. */
     public static final float KO_HEALTH = 0.15f;
 

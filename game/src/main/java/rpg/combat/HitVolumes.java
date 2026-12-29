@@ -94,6 +94,9 @@ public final class HitVolumes {
     /** The joints of the limb that was hit, or null: a leg shot's felt in the leg, however near the hips it went in. */
     static int[] joints(Gore.Part p) { return p == null ? null : switch (p) { case ARM_L -> LIMB[0]; case ARM_R -> LIMB[1]; case LEG_L -> LIMB[2]; case LEG_R -> LIMB[3]; default -> null; }; }
 
+    /** Chris: how far down the spine the trunk's round end sits, so it stops level with the pelvis, like the shirt does. The bullet used to stop on the fat one that part() had already thrown out. */
+    private static float hem(float lengthSquared, float k, float pad) { return Math.max(.3f, 1 - (3.6f * Body.PX * k + pad) / (float) Math.sqrt(Math.max(1e-6f, lengthSquared))); }
+
     static Gore.Part part(Rpg g, Actor actor, float x, float y, float z) {
         float[] points = pose(g, actor);
         if (points == null || actor instanceof rpg.animal.Animal) return null;
@@ -108,11 +111,11 @@ public final class HitVolumes {
             int a = BONES[i][0] * 3, b = BONES[i][1] * 3;
             float ux = points[b] - points[a], uy = points[b + 1] - points[a + 1], uz = points[b + 2] - points[a + 2];
             float length = ux * ux + uy * uy + uz * uz;
-            float t = Math.max(0, Math.min(1, ((x - points[a]) * ux + (y - points[a + 1]) * uy + (z - points[a + 2]) * uz) / Math.max(1e-8f, length)));
+            float t = Math.max(0, Math.min(i == 0 ? hem(length, k, 0) : 1, ((x - points[a]) * ux + (y - points[a + 1]) * uy + (z - points[a + 2]) * uz) / Math.max(1e-8f, length)));
             dx = x - points[a] - ux * t; dy = y - points[a + 1] - uy * t; dz = z - points[a + 2] - uz * t;
             // Jon: the trunk stops at the pelvis. Rounded off like the end of a sausage it hung a hand down between the legs, and every
             // round high in the thigh was a gut shot
-            float distance = (float) Math.sqrt(dx * dx + dy * dy + dz * dz) - (i == 0 && t >= 1 ? 1.2f : i < 2 ? 3.6f : 2) * Body.PX * k;
+            float distance = (float) Math.sqrt(dx * dx + dy * dy + dz * dz) - (i < 2 ? 3.6f : 2) * Body.PX * k;
             if (distance < nearest) { nearest = distance; part = PARTS[i]; }
         }
         return part;
@@ -192,8 +195,9 @@ public final class HitVolumes {
             if (g.gore.lost(actor, PARTS[i])) continue;
             int a = BONES[i][0] * 3, b = BONES[i][1] * 3;
             float radius = (i < 2 ? 3.6f : 2f) * Body.PX * actor.figureScale() + pad;
+            float ux = pose[b] - pose[a], uy = pose[b + 1] - pose[a + 1], uz = pose[b + 2] - pose[a + 2], end = i == 0 ? hem(ux * ux + uy * uy + uz * uz, actor.figureScale(), pad) : 1;
             best = Math.min(best, capsule(ox, oy, oz, dx, dy, dz, pose[a], pose[a + 1], pose[a + 2],
-                    pose[b], pose[b + 1], pose[b + 2], radius, limit));
+                    pose[a] + ux * end, pose[a + 1] + uy * end, pose[a + 2] + uz * end, radius, limit));
         }
         return best;
     }

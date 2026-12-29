@@ -16,7 +16,7 @@ import rpg.ui.Ui2D;
 final class CityChecksPrompts {
     private CityChecksPrompts() {}
     /** Pinned to things in the world, or the whole screen: these are allowed to pass under the rest. */
-    private static final Set<String> WORLD = Set.of("", "overlays", "city.glyphs", "city.signs", "city.laser", "prompt", "radial", "death", "arrested", "pause", "menu", "dialogue", "offer", "city.map", "frame", "grids", "resident", "container", "vault");
+    private static final Set<String> WORLD = Set.of("", "overlays", "city.glyphs", "city.signs", "city.laser", "prompt", "radial", "death", "arrested", "pause", "menu", "dialogue", "offer", "city.map", "frame", "lock");   // the lock dims the whole screen behind it, that ain't a crash
     /** These sit on a panel of their own, so every letter has to be on it. */
     private static final Set<String> SLAB = Set.of("city.talk", "city.klasp", "city.queue", "city.qte", "city.cover", "city.task", "city.custody", "city.needs", "city.fight", "city.dispatch", "target", "sneak", "work", "offer", "dialogue", "menu", "city.range");
     private static final List<String> seen = new ArrayList<>();
@@ -134,23 +134,27 @@ final class CityChecksPrompts {
             if (t.hud.picking != null) { g.lockpicking.abandon(t.hud.picking); t.hud.picking = null; } d.setLocked(g, was);
         });
         scene("offer", () -> {
-            stage(who, 1.6f); who.inv.add(new ItemStack(dark.item.CityItems.CHIPS, 1)); g.state.mint(dark.item.CityItems.CHIPS, 1); who.offerAgain = -1;
+            stage(who, 1.6f); who.inv.add(new ItemStack(dark.item.CityItems.DONUT, 1)); g.state.mint(dark.item.CityItems.DONUT, 1);   // they only hand you what heals
+            who.offerAgain = -1;
             try { var m = rpg.ai.Brain.class.getDeclaredMethod("offer", Npc.class); m.setAccessible(true); m.invoke(g.ai.brain, who); } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
             t.frames(20); snap("offer", "offer");
         });
         scene("board", () -> { use("plaza/Notice board"); t.frames(14); snap("notice-board", "dialogue"); });
         scene("bank", () -> { CityChecksEvents.hour(13); atWork("teller"); use("bank/Bank counter"); t.frames(14); snap("bank", "dialogue"); CityChecksEvents.hour(hour); });
-        scene("deal", () -> { var d = c.market.dealers.values().stream().findFirst().orElse(null); if (d == null) return; Npc n = c.market.npc(d); stage(n, 1.8f); d.discovered = true; new MarketBoard(g, c, d, c.services).browse(false); t.frames(14); if (t.hud.dialog != null) snap("deal", "dialogue"); });
+        scene("deal", () -> { var d = c.market.dealers.values().stream().findFirst().orElse(null); if (d == null) return; Npc n = c.market.npc(d); stage(n, 1.8f); d.discovered = true; c.services.trade(d); t.frames(14); if (t.hud.dialog != null) snap("deal", "dialogue"); });
         scene("menu", () -> { stage(null, 0); g.give(g.player, dark.item.CityItems.CHIPS, 1); t.hud.toggle(Hud.Scene.INVENTORY); t.frames(20); var in = g.player.inv; int slot = in.first(dark.item.CityItems.CHIPS);
             for (int x = 0; x < in.w && !t.hud.menuOpen(); x++) for (int y = 0; y < in.h && !t.hud.menuOpen(); y++) { float[] at = t.hud.cellOnScreen(in, x + .5f, y + .5f); if (at == null) continue; t.ui.mx = at[0]; t.ui.my = at[1]; t.ui.rclick = true; hud(); t.ui.rclick = false; }
             hud(); hud(); snap("item-menu", "menu"); });
         scene("money", () -> { stage(null, 0); fixture(dark.econ.Money.pocket(c.me), 120); c.notices.money("+$120"); t.frames(24); snap("money", "city.queue", "city.status"); });
         scene("task", () -> { stage(null, 0); String no = c.tasks.start("omar_groceries"); if (no != null) for (var d : c.tasks.defs.values()) if (c.tasks.start(d.id()) == null) break; t.frames(24); snap("task", "city.task", "city.queue"); if (c.tasks.active != null) c.tasks.abandon(); t.frames(12); snap("task-dropped", "city.queue"); });
-        scene("refused", () -> { rpg.objects.Door d = null; for (var q : g.objects.doors()) if (!q.open && !q.fenceGate && !q.cellDoor && q.owner != 0 && q.owner != g.player.id && DevCity.inCity(q.x, q.z)) { d = q; break; } boolean was = d.locked; d.setLocked(g, true); toDoor(d); k.press(Slot.POSITIVE); t.frames(14); snap("refused", "city.queue", "city.klasp"); d.setLocked(g, was); });
+        scene("refused", () -> { c.tools.take(g.player, dark.tools.Tools.Tool.LOCKPICK);   // with a pick on you it starts pickin', and it should
+            rpg.objects.Door d = null; for (var q : g.objects.doors()) if (!q.open && !q.fenceGate && !q.cellDoor && q.owner != 0 && q.owner != g.player.id && DevCity.inCity(q.x, q.z)) { d = q; break; } boolean was = d.locked; d.setLocked(g, true); toDoor(d); k.press(Slot.POSITIVE); t.frames(14); snap("refused", "city.queue", "city.klasp"); d.setLocked(g, was); });
         scene("needs", () -> { stage(null, 0); var n = c.needs; float a = n.hunger, b = n.rest, f = n.fatigue; n.hunger = n.rest = n.fatigue = .97f; t.frames(24); snap("needs", "city.needs", "city.queue"); n.hunger = a; n.rest = b; n.fatigue = f; t.frames(4); });
         scene("warning", () -> { stage(null, 0); c.notices.sceneWarning("Step back"); t.frames(20); snap("warning", "city.queue"); c.notices.clearSceneWarning(); });
         scene("wanted", () -> { stage(null, 0); report(); c.enforcement.devWanted(3); long till = System.nanoTime(); for (int i = 0; i < 260 && c.dispatch.now == null; i++) t.frames(1); t.frames(150); snap("wanted", "city.dispatch", "city.stars"); c.enforcement.devWanted(0); CityChecks004.fresh(); CityChecksEvents.hour(hour); ai(false); });
-        scene("range", () -> { c.loadout.draw(CityChecks004.gun()); c.range.start(); t.frames(30); snap("range", "city.range"); c.range.active = false; });
+        scene("range", () -> { c.loadout.draw(CityChecks004.gun()); String no = c.range.start(); t.frames(30);
+            // eight to eight, same as the shop: at night there's nobody to pay, so no range
+            if (c.trade.open("gunstore")) snap("range", "city.range"); else { t.need(when + " range is shut: " + no, no != null && !c.range.active); snap("range-shut"); } c.range.active = false; });
         scene("mugging", () -> { ai(true); CityChecksEvents.street(340); var r = CityChecksEvents.startMugging(); if (r == null || !CityChecksEvents.until(r, "demand", 45)) throw new IllegalStateException("nobody came"); if (when.equals("day")) CityChecksEvents.hour(13); t.frames(14); snap("mugging", "city.klasp"); k.press(Slot.POSITIVE); t.frames(100); snap("mugging-paid", "city.queue"); r.done = true; c.events.update(0); ai(false); });
         scene("arrest", () -> {
             Npc o = CityChecks005.res("officer"); stage(o, 1.6f); ai(true); c.arrests.player(o, false);

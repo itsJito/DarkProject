@@ -65,22 +65,25 @@ public final class Services {
     }
 
     public void bind() {
-        solo("plaza/ATM", "Bank", null, this::atm);
-        solo("store/ATM", "Bank", null, this::atm);
         bind("bank/Bank counter", "Bank", this::noTeller, this::bank);
         bind("plaza/Notice board", "Read", null, this::noticeBoard);
-        bind("store/Store counter", "Shop", () -> staffedOr("store"), () -> shop("store"));
         bind("diner/Diner counter", "Order", () -> staffedOr("diner"), () -> shop("diner"));
         // the shelves can be pocketed from, the till emptied: real store losses, seen or not (A04, A12)
-        for (var e : CityFixtures.FURNITURE.entrySet()) if (e.getKey().startsWith("store/Store shelves")) e.getValue().service = new Svc("Steal", () -> city.stores.get("store").stock("sandwich") + city.stores.get("store").stock("soda") > 0 ? null : "The shelf is bare.", () -> shoplift("store"), false);
-        Furniture till = CityFixtures.FURNITURE.get("store/Store counter");
-        if (till != null) till.service = new Register(till.service, "store");
+        // Chris: any shop with shelves has a till on its counter, wherever somebody puts it down. It only knew the one on this map
+        for (String shop : city.stores.stores.keySet()) {
+            Furniture till = null; boolean racks = false;
+            for (var e : CityFixtures.FURNITURE.entrySet()) if (e.getKey().startsWith(shop + "/")) {
+                Furniture f = e.getValue(); if (f.kind == Furniture.Kind.COUNTER && till == null) till = f; if (f.kind != Furniture.Kind.SHELVES || !f.name.startsWith("Store shelves")) continue;
+                racks = true; f.service = new Svc("Steal", () -> city.stores.get(shop).stock("sandwich") + city.stores.get(shop).stock("soda") > 0 ? null : "The shelf is bare.", () -> shoplift(shop), false);
+            }
+            if (racks && till != null) till.service = new Register(new Svc("Shop", () -> staffedOr(shop), () -> shop(shop), false), shop);
+        }
         bind("gunstore/Gun counter", "Shop", () -> staffedOr("gunstore"), this::gunCounter);
         for (int i = 1; i <= dark.combat.Loadout.LOCKERS; i++) { int k = i; solo("gunstore/Gun locker " + k, "Open", null, () -> gunLocker(city.loadout.gunstoreLocker(k), "Gun Locker " + k)); }
         bind("clothing/Shop counter", "Shop", () -> city.wardrobe.clothingStaffed() ? null : "Nobody serving", () -> clothes(false));
         solo("clothing/Fitting room mirror", "Try on", null, () -> wardrobeMenu(true));
-        solo("clothing/Salon chair", "Haircut", () -> city.wardrobe.clothingStaffed() ? null : "The stylist isn't in.", this::salon);
-        bind("clothing/Tattoo counter", "Tattoos", () -> city.wardrobe.clothingStaffed() ? null : "The artist isn't in.", this::tattoos);
+        solo("clothing/Salon chair", "Haircut", () -> city.wardrobe.stylistIn() ? null : "The stylist isn't in.", this::salon);
+        bind("clothing/Tattoo counter", "Tattoos", () -> city.wardrobe.stylistIn() ? null : "The artist isn't in.", this::tattoos);
         bind("hospital/Medical supply cabinet", "Check", null, () -> say("Medical supplies", "Trauma kits in stock: " + city.stores.get("clinic").stock("trauma_kit") + ". Only medical responders on a call take them."));
         bind("police/Front desk", "Talk", null, () -> frontDesk(DevCity.CITY, "officer"));
         bind("townpolice/Front desk", "Talk", null, () -> frontDesk(DevCity.TOWN, "townOfficer"));
@@ -104,6 +107,7 @@ public final class Services {
         }
         doorAccess();
         city.smart.bind();
+        city.storage.bind();
     }
     final class Register implements Furniture.Service {
         final Furniture.Service shop;
@@ -111,6 +115,13 @@ public final class Services {
         Register(Furniture.Service shop, String id) { this.shop = shop; this.id = id; }
         @Override public boolean alone(Furniture f, String action) { return shop.alone(f, action); }
 
+        /** Chris: only there while he's holding something he hasn't paid for. */
+        private List<Option> pay(Actor actor, Furniture f, List<Option> was) {
+            if (actor == g.player && city.smart.counters.place(f, actor) >= 0) return List.of(Option.on("unqueue", "Leave line", 16, g.cfg.interactRange + 1));
+            if (actor != g.player || city.smart.shelves.basket(actor, id) == 0) return was;
+            String why = city.smart.wrecked(f) ? "Broken" : staffedOr(id);
+            var l = new ArrayList<>(was); l.add(Option.when(why == null, "pay", "Pay", 16, why, g.cfg.interactRange + .4f)); return l;
+        }
         boolean focused(Furniture f) {
             float w = f.facing % 2 == 0 ? f.width() : f.depth();
             float d = f.facing % 2 == 0 ? f.depth() : f.width();
@@ -134,10 +145,10 @@ public final class Services {
         }
 
         @Override public List<Option> options(Rpg game, Actor actor, Furniture f) {
-            if (actor != g.player || !focused(f)) return shop.options(game, actor, f);
+            if (actor != g.player || !focused(f)) return pay(actor, f, shop.options(game, actor, f));
             var store = city.stores.get(id);
             if (!store.drawerOpen) {
-                var list = new ArrayList<>(shop.options(game, actor, f));
+                var list = new ArrayList<>(pay(actor, f, shop.options(game, actor, f)));
                 list.add(Option.on("openTill", "Open till", 6, g.cfg.interactRange));
                 return list;
             }
@@ -148,6 +159,14 @@ public final class Services {
         }
 
         @Override public Result perform(Rpg game, Actor actor, Furniture f, String action, long req) {
+            if (action.equals("pay")) {
+                if (actor != g.player || city.smart.wrecked(f)) return Result.no("Broken");
+                if (city.smart.shelves.basket(actor, id) == 0) return Result.no("Nothing to pay for");
+                String no = city.smart.instant ? city.smart.shelves.pay(id) : city.smart.counters.join(f, null); return no == null ? Result.ok() : Result.no(no);
+            }
+            if (action.equals("unqueue")) { city.smart.counters.leave(f, actor); return Result.ok(); }
+            // Chris: the menu waits its turn as well. You could order over somebody's shoulder with the clerk out in the stockroom
+            if (action.equals("svc") && actor == g.player && !city.smart.instant) { String no = city.smart.counters.join(f, () -> shop(id)); return no == null ? Result.ok() : Result.no(no); }
             if (!action.equals("openTill") && !action.equals("grabCash") && !action.equals("closeTill"))
                 return shop.perform(game, actor, f, action, req);
             if (actor != g.player || !focused(f)) return Result.no("Face the till");
@@ -346,7 +365,7 @@ public final class Services {
     public void result(String refusal, String ok) { if (refusal != null) city.notices.refuse(refusal); else if (ok != null) city.notices.post(ok); }   // the chat box is gone, sayin' it there was talkin' to nobody
 
     // ------------------------------------------------------------------ the ATM
-    void atm() {
+    public void atm() {
         // In the world, the cabinet opens its own period terminal. Dialogs remain the phone and
         // headless/test fallback, while every transfer still uses Money's authoritative account rules.
         if (sink == null && g.ui != null) { g.ui.openScreen(new dark.ui.AtmScreen(g)); return; }
@@ -381,8 +400,8 @@ public final class Services {
         double hour = g.state.hourOfDay();
         if (hour < 9 || hour >= 17) return "Open 9 to 5";
         var p = DevCity.placeOrNull("bank");
-        boolean in = p != null && Residents.IDS.containsKey("teller") && g.actor(Residents.id("teller")) instanceof Npc n && n.alive && p.inside(n.x, n.z) && !g.law.inCustody(n)
-                && n.goal != rpg.ai.Brain.Goal.FLEE && n.goal != rpg.ai.Brain.Goal.HIDE && n.goal != rpg.ai.Brain.Goal.FIGHT;
+        boolean in = p != null && Residents.IDS.values().stream().anyMatch(id -> g.actor(id) instanceof Npc n && n.routine != null && n.routine.job().equals("teller") && n.alive && n.routine.onShift(hour) && p.inside(n.x, n.z) && !g.law.inCustody(n)
+                && n.goal != rpg.ai.Brain.Goal.FLEE && n.goal != rpg.ai.Brain.Goal.HIDE && n.goal != rpg.ai.Brain.Goal.FIGHT);
         return in ? null : "Nobody serving";
     }
     void bank() {
@@ -460,7 +479,7 @@ public final class Services {
         if (out.account().equals(Money.pocket(city.me))) s.depositCash(total);
         city.stores.take(s, sku, n, total);
         if (CityItems.firearm(d)) for (int i = 0; i < n; i++) city.loadout.bought(d);
-        else g.give(g.player, d, n);
+        else g.give(g.player, d, n * d.box);
         g.state.commit("Purchase", city.me, 0, DevCity.CITY, 0, n + " " + l.name() + " at " + s.name + " $" + total);
         return null;
     }
@@ -549,7 +568,7 @@ public final class Services {
     void homeMenu(Leases.Unit u) {
         var L = city.leases;
         Dialog d = new Dialog(u.name, (u.owned(city.me) ? "You own this home." + (city.bills.nextDue(u.id) > 0 ? " Bills next due " + Leases.clock(city.bills.nextDue(u.id)) + "." : "") + (city.bills.outstanding(city.me, u.id) > 0 ? " $" + city.bills.outstanding(city.me, u.id) + " owed in Bills." : "") + " "
-                : u.tenant == city.me ? "Rent paid until " + Leases.clock(u.due) + ". " : "You live here with the tenant's permission. ")
+                : u.tenant == city.me ? L.standing(u) + " " : "You live here with the tenant's permission. ")
                 + (u.id.equals(L.safehouse) ? "This is your safehouse." : "") + " Wake after a death at: " + (L.wake == Leases.Wake.SAFEHOUSE ? "safehouse" : "hospital") + ".");
         d.choice("Clothes", () -> wardrobeMenu(false));
         if (u.tenant == city.me) {
@@ -591,7 +610,7 @@ public final class Services {
     }
 
     void trade(dark.econ.Market.Dealer dealer) {
-        new MarketBoard(g,city,dealer,this).browse(false);
+        new dark.ui.HaggleBoard(g, city, dealer, this::open).browse(true);
     }
 
     /** The phone's market view: reference values, the quotes you've seen (with times), contacts, events, results. */
@@ -643,6 +662,7 @@ public final class Services {
         rule.accept("restaurant/Office door", a -> member(a, Roles.Role.MAFIA) ? null : "Family only");
         // the social club's back rooms are the Family's own (built locked, they had no rule: the boss was shut out of his office)
         rule.accept("clubhouse/Office door", a -> member(a, Roles.Role.MAFIA) ? null : "Family only");
+        rule.accept("clubhouse/Meeting room door", a -> member(a, Roles.Role.MAFIA) ? null : "Members only");
         rule.accept("clubhouse/Storeroom door", a -> member(a, Roles.Role.MAFIA) ? null : "Members only");
     }
     private boolean member(rpg.actor.Actor a, Roles.Role r) {
@@ -984,24 +1004,28 @@ public final class Services {
         d.npc = n.id;
         // their role's offers: discover, the entry task, accept or decline, duties, promotion
         for (Roles.Offer o : city.roles.offers.values()) if (Residents.IDS.getOrDefault(o.giver(), -1L) == n.id) offerChoices(d, n, o);
-        city.contracts.talk(d, n);
+        city.contracts.talk(d, n); city.rackets.talk(d, n);
         // what they sell
         switch (r == null ? "" : r.key) {
             case "manager", "employee", "employee2", "employee3" -> { d.choice("Buy", () -> shop("store")); d.choice("Phones", this::electronics); d.choice("Sell", this::pawnCounter); if (!city.pawn.shelf.isEmpty()) d.choice("Used goods", this::usedShelf); }
             case "cook", "cook2", "cook3", "cook4" -> d.choice("Order food", () -> shop("diner"));
-            case "gunClerk" -> d.choice("Guns", this::gunCounter);
-            case "jeweler" -> d.choice("Jewelry", this::jewelry);
+            case "gunClerk", "gunClerk2", "gunClerk3" -> d.choice("Guns", this::gunCounter);
+            case "jeweler", "jeweler2", "jeweler3" -> d.choice("Jewelry", this::jewelry);
             case "stylist" -> { d.choice("Clothes", () -> clothes(false)); d.choice("Haircut", this::salon); d.choice("Tattoos", this::tattoos); }
-            case "teller" -> d.choice("Banking", () -> result(noTeller(), null, this::bank));
+            case "teller", "teller2", "teller3" -> d.choice("Banking", () -> result(noTeller(), null, this::bank));
             case "landlord" -> landlordChoices(d);
-            case "omar" -> errand(d, n, "errand");
-            case "lena" -> errand(d, n, "errand2");
+            case "omar" -> { if (city.wardrobe.serving("omar")) d.choice("Clothes", () -> clothes(false)); errand(d, n, "errand"); }
+            case "lena" -> { if (city.wardrobe.serving("lena")) d.choice("Clothes", () -> clothes(false)); errand(d, n, "errand2"); }
             case "unionSteward" -> d.choice("The Union", () -> { city.roles.discover(city.me, "union_intro", "Mika at the Union Hall"); tell(n, "We stand up for working people. Members get paid better than the rest - the bosses cover it, not you. If you've got a job, talk to Mr. Arai in the back."); });
             case "gangMember" -> d.choice("Any news?", () -> { city.roles.discover(city.me, "illicit_work", "Tasha"); tell(n, "Nobody runs me. You want cash work, Kip in the alley behind the restaurant pays for deliveries."); });
             case "mafiaMember" -> d.choice("The owner?", () -> { if (rel.of(n.id, city.me) >= 0.3f || city.profile.tierIndex() >= 1) { city.roles.discover(city.me, "mafia_intro", "a word from Sal"); tell(n, "The boss might have a use for someone like you. Ask at the social club."); } else tell(n, "He's busy. Enjoy your meal."); });
             case "grace" -> d.choice("Gossip", () -> { city.roles.discover(city.me, "illicit_work", "Grace's gossip"); tell(n, "That Kip boy in the alley behind the restaurant? Pays cash for 'deliveries'. Nothing good, mark my words."); });
             default -> { }
         }
+        // ask one of a crew how you get in. They send you up to whoever runs it, if they like you or you've got a name
+        var crew = R(n); if (crew != null && crew.syndicate() && crew != Roles.Role.MAFIA) { var o = city.roles.offerFor(crew);
+            if (o != null && Residents.IDS.getOrDefault(o.giver(), -1L) != n.id && city.roles.record(city.me, crew) == null && city.roles.stage(city.me, o.id()) == null) d.choice("Who runs this?", () -> {
+                if (rel.of(n.id, city.me) >= .2f || city.profile.tierIndex() >= 1) { city.roles.discover(city.me, o.id(), "a word from " + n.name); tell(n, g.nameOf(Residents.id(o.giver())) + ". Say " + n.name.split(" ")[0] + " sent you."); } else tell(n, "Don't know you. Ask me again when I do."); }); }
         // a market contact: the introduction in person, then business
         var dealer = city.market.dealerFor(n);
         if (dealer != null && dealer.revealed) {
@@ -1015,7 +1039,7 @@ public final class Services {
             d.choice(grounds == null ? "Fine (no grounds)" : "Fine", () -> result(city.law.officerFine(n), "Fine issued."));
         }
         // the relationship: one conversation (it counts as time spent together), a compliment, an insult
-        d.choice("Chat", () -> { if (rel.chat(n) == null) tell(n, smallTalk(n)); else tell(n, "That's all I got, really.", "I should get back to it.", "Let's pick this up later."); });
+        d.choice("Chat", () -> { if (rel.chat(n) == null) tell(n, smallTalk(n)); else tell(n, city.banter.line("done", n, g.player, true)); });
         d.choice("Compliment", () -> city.klasp.social.compliment(n));
         if (g.player.has(CityItems.FLOWERS, 1)) d.choice("Give flowers", () -> result(rel.gift(n, CityItems.FLOWERS), null));
         var kind = rel.kind(n.id);
@@ -1029,11 +1053,26 @@ public final class Services {
             d.choice("Parcel to Omar", () -> order(n, "deliver", Residents.id("omar"), "I'll get it to Omar."));
             d.choice("Stand down", () -> order(n, "dismiss", 0, "Sure thing."));
         }
+        company(d, n);
         d.closeChoice(city.klasp.social.wouldProvoke(n) ? "Provoke" : "Insult", () -> city.klasp.social.insult(n));
         d.closeChoice("Goodbye", () -> {});
         return d;
     }
     private void tell(Npc n, String... lines) { city.klasp.social.tell(n, lines); }
+    /** David: askin' somebody along, payin' what you owe, sendin' 'em home. */
+    private void company(Dialog d, Npc n) {
+        var crew = city.crew; long owed = crew.owed(n);
+        if (owed > 0) d.choice("Pay $" + owed, () -> tell(n, crew.settle(n) ? "We're good. Thanks." : "You don't have it on you."));
+        if (crew.has(n)) { d.closeChoice("Go home", () -> crew.leave(n, "sent home", "Alright. This was good. See you.")); return; }
+        if (n.watch() || n.soldier) return;
+        d.choice("Join me", () -> {
+            String no = crew.no(n); if (no != null) { tell(n, no); return; }
+            long price = crew.price(n); if (price == 0) { crew.join(n); tell(n, "Sure, why not. Lead the way."); return; }
+            Dialog q = new Dialog(d.speaker, "My time's $" + price + " an hour. First one up front."); q.npc = n.id;
+            q.closeChoice("Pay $" + price, () -> tell(n, city.money.pocketOf(city.me) < price ? "Show me the money first." : crew.join(n) ? "Deal. Where are we going?" : "You know what, never mind.")); q.closeChoice("No thanks", () -> tell(n, "Suit yourself."));
+            show(q);
+        });
+    }
     private void order(Npc n, String what, long to, String yes) { String why = city.roles.command(what, to, null); if (why != null) city.notices.refuse(why); else tell(n, yes); }
     /** A task's pay as offered: its range, the Union rate where it applies, or that it is unpaid (a nonmonetary duty). */
     String payText(Tasks.Def t) {
@@ -1139,6 +1178,7 @@ public final class Services {
         d.closeChoice("Not now", () -> {});
         open(d);
     }
+    private Roles.Role R(Npc n) { return city.roles.role(n.id); }
     String pitch(Roles.Offer o) {
         return switch (o.role()) {
             case SERVICE_WORKER -> "I could use another pair of hands. Do a trial shift and the job's yours.";
@@ -1147,7 +1187,9 @@ public final class Services {
             case LAW_ENFORCEMENT -> "We take applications. Pass the qualification walk and we'll talk.";
             case INDEPENDENT_CRIMINAL -> "Maybe. I've got a box that needs to go somewhere quiet. No questions.";
             case UNION -> "Glad to hear it. Help one of our members with a pay claim first, so you know what we do.";
-            case DEMONIOS, KINFOLK -> "We don't know you like that.";
+            case DEMONIOS -> "You want in? Then do something for the crew first. We'll see who you are.";
+            case KINFOLK -> "We look out for each other here. Show me you can do that, then we talk.";
+            case YAKUZA -> "Trust is built slowly. Do one small thing, and do it properly.";
             case MAFIA -> "Perhaps. Do a small errand for the Family, and do it quietly.";
             default -> "Maybe.";
         };
@@ -1169,7 +1211,7 @@ public final class Services {
             default -> "Hi. I don't think we've met - I'm " + n.name.split(" ")[0] + ".";
         };
     }
-    String smallTalk(Npc n) { return dark.klasp.SmallTalk.line(g, n, trait(n)); }
+    String smallTalk(Npc n) { return city.banter.line("how", n, g.player, true); }
     /** A resident's temperament ("" for someone with no daily routine, such as a person just arrived). */
     static String trait(Npc n) { return n.routine == null || n.routine.trait == null ? "" : n.routine.trait; }
 }

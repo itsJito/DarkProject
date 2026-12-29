@@ -114,6 +114,7 @@ public final class Lockpicking {
         if (t.over) return null;
         if (!locked(t.lock)) { t.over = true; t.outcome = "Already open"; return t.outcome; }
         if (!t.tampered) { t.tampered = true; tamper(t); }
+        if (g.city != null && t.lock instanceof rpg.objects.StorageBox b) { t.who.yaw = (float) Math.atan2(t.who.x - b.x, t.who.z - b.z); g.city.storage.atLock(t.who, b); }
         float off = Math.abs(delta(t.pick, t.spot())), half = t.width / 2;
         // the drag: free far out, heavier the nearer the spot (the hand feels it before it sees it)
         float reach = half + t.width * DRAG_REACH;
@@ -148,8 +149,9 @@ public final class Lockpicking {
         }
     }
 
+    private void letGo(Attempt t) { if (g.city != null && t.lock instanceof rpg.objects.StorageBox) g.city.storage.letGo(t.who); }
     private void opened(Attempt t) {
-        t.open = true; t.over = true;
+        t.open = true; t.over = true; letGo(t);
         if (t.lock instanceof Door d) d.setLocked(g, false); else if (t.lock instanceof Container c) c.locked = false;
         g.state.commit("LockPicked", t.who.id, t.lock.id, t.lock.jurisdiction(), 0, String.format("%s (%s, %d pins, %d slips)", t.lock.name, t.difficulty.title.toLowerCase(), t.pins, t.interrupted));
         if (g.sfx != null) g.sfx.play("lock", t.lock.x, t.lock.y, t.lock.z, 0.7f);
@@ -172,7 +174,7 @@ public final class Lockpicking {
     }
 
     /** Gives an attempt up (the player stepped away, or let go of it). */
-    public void abandon(Attempt t) { if (!t.over) { t.over = true; t.outcome = "Stopped"; } }
+    public void abandon(Attempt t) { letGo(t); if (!t.over) { t.over = true; t.outcome = "Stopped"; } }
 
     // ------------------------------------------------------------------ hands that work by themselves
     /**

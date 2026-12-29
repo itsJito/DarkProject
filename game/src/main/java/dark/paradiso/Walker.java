@@ -139,6 +139,9 @@ final class Walker implements GameModule {
         for (int part=0;part<n;part++) {
             float nx=startX+sx*dt*(movedX+1)/n, nz=startZ+sz*dt*(movedZ+1)/n;
             float ground=island.ground.height(x,z);
+            // Test takeoff at the planted foot. The first downhill sprint
+            // substep can already be several centimetres below it.
+            if (part==0 && jump && !swimming && rise<=0 && y<=ground+EYE+.015f) rise=4.6f;
             if (canStep(ground,nx,nz)) {
                 movedX++; movedZ++;
             } else if (sx!=0 && sz!=0) {
@@ -156,7 +159,6 @@ final class Walker implements GameModule {
                 y=Math.max(ground+EYE,water+.35f);
                 rise=0;
             } else {
-                if (part==0 && jump && y<=ground+EYE+.015f) rise=4.6f;
                 rise-=step*9.81f;
                 y+=step*rise;
                 if (y<ground+EYE) { y=ground+EYE; rise=0; }

@@ -175,8 +175,18 @@ public final class Holdup {
             if (near || g.ai.canSee(o, g.player)) stirring.putIfAbsent(o.id, g.time + .35 + d * .07 + Math.floorMod(o.id * 7, 10) * .08);
         }
     }
+    /** One of 'em doesn't get behind something. It's one in a lot of robberies and you never see it coming. */
+    private Npc hero; private double heroAt; public int steppedIn;
+    private void brave(Npc victim) {
+        if (hero != null && g.time - heroAt < 20) return; boolean gun = g.player.main() != null && dark.item.CityItems.firearm(g.player.main());
+        hero = city.events.stickup.steps(victim, g.player, victim.id, gun ? .95f : .6f); if (hero == null) return; stirring.remove(hero.id); heroAt = g.time + 1.4 + hero.distTo(victim) * .08; hero.glance(g.time, g.player.x, g.player.z, 1.4f);
+    }
     /** Called every frame: anyone the gun has come off of gets away from the player while they can. */
     public void tick() {
+        if (hero != null && heroAt > 0 && g.time >= heroAt) {
+            Npc h = hero; hero = null; heroAt = 0;
+            if (h.alive && h.loaded && h.fearOf == 0 && h.fightTarget == 0 && h.distTo(g.player) < 20 && !g.law.inCustody(h)) { steppedIn++; stirring.remove(h.id); city.life.scenarios.interrupt(h); g.ai.say(h, pickFor(h, "Hey! Get away from them!", "Leave them alone!", "Not today, pal!")); g.ai.provoked(h, g.player); h.hostileToPlayer = true; }
+        }
         for (var it = stirring.entrySet().iterator(); it.hasNext(); ) {
             var e = it.next();
             if (g.time < e.getValue()) continue;
@@ -270,7 +280,7 @@ public final class Holdup {
         public long took() { return Math.max(0, took); }
 
         void begin() {
-            stir(v);
+            stir(v); brave(v);
             v.fearOf = 0; v.hunt = null;
             g.interact.cancel(v, "robbed");   // nobody finishes their lunch with a gun in their face
             shop = answer == Answer.COMPLY || answer == Answer.BREAKDOWN ? city.services.minding(v) : null;

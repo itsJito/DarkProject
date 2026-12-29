@@ -24,7 +24,7 @@ public final class Residents {
     public static long id(String key) { Long id = IDS.get(key); if (id == null) throw new IllegalArgumentException("no resident " + key); return id; }
 
     /** Posts with nobody to cover them. Take the clerk away and the shop's shut. */
-    static final java.util.Set<String> SOLO = java.util.Set.of("clerk", "aisle", "cook", "teller", "medic", "dispatcher", "landlord", "deskOfficer", "guard", "intakeGuard", "host", "contact", "corner");
+    static final java.util.Set<String> SOLO = java.util.Set.of("clerk", "clerk2", "teller2", "floor", "floor2", "aisle", "cook", "teller", "medic", "dispatcher", "landlord", "deskOfficer", "guard", "intakeGuard", "host", "contact", "corner");
     record Address(DevCity.Place place,String point) {}
     static final List<Address> beds=new java.util.ArrayList<>(), jobs=new java.util.ArrayList<>();
 

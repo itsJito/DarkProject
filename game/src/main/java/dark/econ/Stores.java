@@ -17,6 +17,7 @@ import rpg.item.Items;
 public final class Stores {
     public static final class Line {
         public final String sku; public long price; public final long base, cost; public int qty;
+        // Simon: the bar's five cost it 18 to 24 percent of what they go for. That's what trade guides say bars aim at (Toast, BinWise), not a study
         Line(String sku, long price, long cost, int qty) { this.sku = sku; this.price = this.base = price; this.cost = cost; this.qty = qty; }
         public ItemDef def() { return Items.find(sku); }
         public String name() { ItemDef d = def(); return d == null ? sku : d.name; }
@@ -378,6 +379,7 @@ public final class Stores {
             Store s = stores.get(e.getKey());
             if (s == null) continue;
             Map<String, Object> d = (Map<String, Object>) e.getValue();
+            if (d.get("qty") instanceof Map<?, ?> had) for (Line l : s.lines.values()) if (dark.item.CityItems.COCKTAILS.containsKey(l.sku) && !had.containsKey(l.sku)) l.qty = 0;   // Simon: an old save never had a bar. It orders its rum like anybody else
             ((Map<String, Object>) d.getOrDefault("qty", Map.of())).forEach((k, v) -> { Line l = s.line(k); if (l != null) l.qty = ((Number) v).intValue(); });
             ((Map<String, Object>) d.getOrDefault("price", Map.of())).forEach((k, v) -> { Line l = s.line(k); if (l != null) l.price = ((Number) v).longValue(); });
             if (d.get("drawer") instanceof List<?> amounts) {

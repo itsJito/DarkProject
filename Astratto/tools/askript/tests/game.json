@@ -1,0 +1,5 @@
+{"_constants": {"FADE_OUT": 0, "FADE_IN": 1, "WEATHER_SUNNY": 0},
+ "SET_EXTRA_COLOURS": {"code": "0100", "args": ["value", "value"]}, "SET_EVERYONE_IGNORE_PLAYER": {"code": "0101", "args": ["value", "value"]},
+ "SET_PLAYER_CONTROL": {"code": "0102", "args": ["value", "value"]}, "GET_CUTSCENE_TIME": {"code": "0103", "args": ["out"]},
+ "HAS_MODEL_LOADED": {"code": "0104", "args": ["text"], "cond": true}, "LOCATE_PLAYER": {"code": "0105", "args": ["value", "value", "value"], "cond": true},
+ "PRINT_NOW": {"code": "0106", "args": ["key", "value", "value"]}, "ADD_BLIP": {"code": "0107", "args": ["value", "value", "out"]}, "LOAD_ALL_MODELS_NOW": {"code": "0108", "args": [], "holds": true}}

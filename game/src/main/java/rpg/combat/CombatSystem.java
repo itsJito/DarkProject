@@ -153,7 +153,7 @@ public final class CombatSystem {
         if (!a.alive || a.cs.busy() || a.cs.blocking) return false;
         float cost = move == Move.HEAVY ? g.cfg.staminaHeavy : g.cfg.staminaLight;
         if (a.stamina < cost * 0.5f) { if (a == g.player) g.chat.warn("Too tired"); return false; }
-        a.stamina = Math.max(0, a.stamina - cost);
+        a.stamina = Math.max(0, a.stamina - cost * a.drug(dark.life.Habits.Stat.DRAIN));
         a.cs.regenDelay = 0.9f;
         ItemDef w = offHand ? a.off() : a.main();
         Actor.Combat c = a.cs;
@@ -272,7 +272,7 @@ public final class CombatSystem {
         a.cs.regenDelay = 0.8f;
         a.cs.cancel();
         a.cs.blocking = false;
-        a.cs.dodgeT = g.cfg.dodgeTime; a.cs.iframes = g.cfg.dodgeTime + 0.05f; a.cs.dodgeX = dx / l; a.cs.dodgeZ = dz / l;
+        a.cs.dodgeT = g.cfg.dodgeTime; a.cs.dodgeX = dx / l; a.cs.dodgeZ = dz / l;
         g.state.commit("Dodge", a.id, 0, null, 0, "");
         return true;
     }
@@ -549,7 +549,7 @@ public final class CombatSystem {
         if (c.staggered > 0) { c.staggered -= dt; c.blocking = false; }
         // Resources: stamina recovers outside guard/recovery.
         c.regenDelay -= dt;
-        if (c.regenDelay <= 0 && !c.blocking) a.stamina = Math.min(a.maxStamina(), a.stamina + g.cfg.staminaRegen * (1 + a.agility() * 0.006f) * coldRegen(a) * (1 - 0.5f * a.hurtTorso()) * dt);   // a hurt torso slows the breath
+        if (c.regenDelay <= 0 && !c.blocking) a.stamina = Math.min(a.maxStamina(), a.stamina + g.cfg.staminaRegen * a.drug(dark.life.Habits.Stat.REGEN) * (1 + a.agility() * 0.006f) * coldRegen(a) * (1 - 0.5f * a.hurtTorso()) * dt);   // a hurt torso slows the breath
         if (g.time - c.lastHurt > 8 && !a.dummy) a.hp = Math.min(a.maxHp(), a.hp + a.maxHp() * 0.004f * dt);
 
         if (c.hitstop > 0) {
@@ -1101,7 +1101,7 @@ public final class CombatSystem {
         g.noise(a, v.x, v.y, v.z, g.cfg.combatNoise, 0.8f);
         g.ai.onAttacked(v, a);
         if (v instanceof rpg.animal.Animal an && g.animals != null) g.animals.onHurt(an, a);
-        if (guarding && !bare && melee && g.time - v.cs.blockStart <= CombatMath.parryWindow(g.cfg.parryWindow, v.skills.level(Skill.DEFENSE))) {
+        if (guarding && !bare && melee && g.time - v.cs.blockStart <= CombatMath.parryWindow(g.cfg.parryWindow, v.skills.level(Skill.DEFENSE)) / v.drug(dark.life.Habits.Stat.REACTION)) {
             parried++;
             a.cs.cancel();
             a.cs.staggered = 0.9f;
@@ -1125,6 +1125,8 @@ public final class CombatSystem {
             // Roll once per contact after a successful parry has already returned. Defenses may still reduce it to zero.
             dmg = CombatMath.roll(maximum, a == g.player, damageRandom);
         }
+        // Chris: Simon, off his face and he feels a third less of it. He finds out later
+        dmg *= v.drug(dark.life.Habits.Stat.HURT); impact *= v.drug(dark.life.Habits.Stat.STAGGER);
         float blockedPart = 0;
         if (guarding) {
             // the guard stops its share - a better defender behind better armour stops more, and tires less doing it
@@ -1164,7 +1166,8 @@ public final class CombatSystem {
             dealt = Math.min(dealt, Math.max(0, (int) Math.ceil(v.hp) - 1));
             dmg = Math.min(dmg, Math.max(0, v.hp - 1));
         }
-        if (damageModel != null && dealt > 0 && !(v == g.player && g.ui != null && (g.ui.console.god || g.ui.console.immortal))) v.hp -= Math.min(dmg, Math.max(0, v.hp));   // fractional: small pellets add up exactly
+        if (dealt > 0 && g.city != null && g.city.story != null && g.city.story.proof(v, a, proj != null ? 0 : 4)) { }   // Hoodie: a mission said he doesn't feel it
+        else if (damageModel != null && dealt > 0 && !(v == g.player && g.ui != null && (g.ui.console.god || g.ui.console.immortal))) v.hp -= Math.min(dmg, Math.max(0, v.hp));   // fractional: small pellets add up exactly
         else v.hp -= dealt;
         // the wound shows on the body: cuts and stabs
         if(dealt>0 && (type==DamageType.SLASH || type==DamageType.PIERCE && (proj==null || v instanceof rpg.animal.Animal)))v.injuries.cut(v,px,py,pz,dealt);
@@ -1677,8 +1680,8 @@ public final class CombatSystem {
         if (a != g.player || g.timeSystem == null || g.timeSystem.weather == null) return 1;
         // (0.5.1, gamefixes: systems interconnected - the weather, the body and the fire) wet clothes drag on the wind
         // coming back; standing at a fire's warmth brings it back the quicker
-        float k = 1 - a.wet * WET_STAMINA;
-        if (g.ai != null) for (float[] f : g.ai.fires()) if (Math.hypot(f[0] - a.x, f[1] - a.z) < 3.2f) { k = FIRE_STAMINA; break; }
+        float wind = g.city == null ? 1 : g.city.needs.wind(), k = (1 - a.wet * WET_STAMINA) * wind;
+        if (g.ai != null) for (float[] f : g.ai.fires()) if (Math.hypot(f[0] - a.x, f[1] - a.z) < 3.2f) { k = FIRE_STAMINA * wind; break; }
         return k * coldBite(a);
     }
     static final float WET_STAMINA = rpg.Tuning.f("weather.wetStaminaCut", 0.25f), FIRE_STAMINA = rpg.Tuning.f("weather.fireStamina", 1.5f);

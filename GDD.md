@@ -1,10 +1,12 @@
 # DarkProject
 
 **Game Design**
-**Version:** 5.0
-**Map Version:** 3.2
+**Version:** 5.2
+**Map Version:** 3.3
 **Technology:** Astratto engine  
-**World:** The Island of Paradiso.
+**World:** The Island of Paradiso.  
+**Revision 5.2:** Map 3.3: Route 2 (Capitol Highway) and Route 3 (Orchard Highway) added; cities expanded to 40.1% of the island. Renamed: Vittoria Avenue to Victoria Avenue, San Lorenzo to Jefferson, Emerald River to Esmerelda River, Lutetia River to Delgado River, the Great Lake to Lake Eden. Octavia’s nickname is now the City of Politics. Stable IDs are unchanged.  
+**Revision 5.1:** Illicit commodity system rebuilt as a seven-commodity supply chain (§4.8): meth added, 22 fictional precursors, production chains, quality, haggling, customers, employees, street dealers, territory, laundering and investigative leads.
 
 > Create a person, move to the Island of Paradiso, make a living however you choose, and turn the money, relationships and influence you earn into a life of your own.
 
@@ -99,17 +101,25 @@
     - [4.7.12. Organization founding rosters, identity and culture](#sec-4-7-12)
     - [4.7.13. Government and Military Engineering Integration](#sec-4-7-13)
     - [4.7.14. Professional conduct, personal loyalty and conflicts of interest](#sec-4-7-14)
-  - [4.8. Illicit Commodity Trading](#sec-4-8)
-    - [4.8.1. Purpose and access](#sec-4-8-1)
-    - [4.8.2. Six commodities and risk ordering](#sec-4-8-2)
-    - [4.8.3. Dealers, stock and quotations](#sec-4-8-3)
-    - [4.8.4. Buying minigame — supplier package negotiation](#sec-4-8-4)
-    - [4.8.5. Selling minigame — timed customer order fulfillment](#sec-4-8-5)
+  - [4.8. Illicit Commodity Trading and Production](#sec-4-8)
+    - [4.8.1. Purpose, access and the supply-chain loop](#sec-4-8-1)
+    - [4.8.2. Seven commodities, risk ordering, packaging and valuation](#sec-4-8-2)
+    - [4.8.3. Suppliers, dealers, stock and quotations](#sec-4-8-3)
+    - [4.8.4. Haggling — the shared negotiation system](#sec-4-8-4)
+    - [4.8.5. Customers, samples, orders and meetups](#sec-4-8-5)
     - [4.8.6. Shared transaction contract](#sec-4-8-6)
-    - [4.8.7. Inventory, confiscation and cost basis](#sec-4-8-7)
+    - [4.8.7. Inventory, quality lots, confiscation and cost basis](#sec-4-8-7)
     - [4.8.8. Events, progression and feedback](#sec-4-8-8)
     - [4.8.9. Implementation boundary](#sec-4-8-9)
     - [4.8.10. Commodity economy, household finance and legal consequences](#sec-4-8-10)
+    - [4.8.11. Production chains and the precursor catalog](#sec-4-8-11)
+    - [4.8.12. Equipment, stations and property tiers](#sec-4-8-12)
+    - [4.8.13. Quality, dependency, consumption and tolerance](#sec-4-8-13)
+    - [4.8.14. Employees, street dealers and automation](#sec-4-8-14)
+    - [4.8.15. Street Presence, territory and disputes](#sec-4-8-15)
+    - [4.8.16. Cash handling and money laundering](#sec-4-8-16)
+    - [4.8.17. Heat, detection and investigative leads](#sec-4-8-17)
+    - [4.8.18. Data contract, persistence and balance fixtures](#sec-4-8-18)
   - [4.9. Living World, Affiliation Operations and Missions](#sec-4-9)
     - [4.9.1. One island, whether observed or not](#sec-4-9-1)
     - [4.9.2. Bounded affiliation operations](#sec-4-9-2)
@@ -382,12 +392,13 @@
       - [7.2.11.2. Programmer diagnostics and cross-system coverage checklist](#sec-7-2-11-2)
     - [7.2.12. Compound validation and acceptance](#sec-7-2-12)
     - [7.2.13. Assassination and grievance validation](#sec-7-2-13)
+    - [7.2.14. Illicit supply-chain validation](#sec-7-2-14)
   - [7.3. Diagnostics and Content Validation](#sec-7-3)
   - [7.4. Design Queries](#sec-7-4)
 - [8. Paradiso Map, Spatial Content and World Authoring](#sec-8)
   - [8.1. Scope, coordinate system and authority](#sec-8-1)
   - [8.2. National geography, counties and districts](#sec-8-2)
-  - [8.3. Route 1, street layout and pedestrian navigation](#sec-8-3)
+  - [8.3. National highways, street layout and pedestrian navigation](#sec-8-3)
   - [8.4. Environmental detail, landscape, architectural identity](#sec-8-4)
   - [8.5. Property catalog, floor plans and economic configuration](#sec-8-5)
   - [8.6. Public facilities, commercial services and housing](#sec-8-6)
@@ -470,7 +481,7 @@ Money is the shared resource across most livelihoods, but not the only reward. A
 |---|---|---|
 | Employee / civilian | Apply and accept one of ten civilian occupations → clock in → perform its physical loop and applicable minigame → receive funded wages → progress through three pay grades | Modest raises, reputation for reliability, clothing, housing, savings and independent business opportunities |
 | Entrepreneur | Rent or acquire premises → procure stock → sell goods → pay expenses → reinvest | Profit, employees, larger businesses, influence |
-| Independent criminal | Discover illicit opportunities → accept or decline supported assignments, including freelance criminal contracts (§4.9.10) → resolve authored objectives → manage consequences | Funded illicit income, contacts, equipment, legal and social risk |
+| Independent criminal | Source precursors → produce and package → recruit customers with samples → haggle and sell → hire workers and street dealers at a 20% cut → launder and reinvest in premises, equipment and territory (§4.8); also accept or decline supported assignments, including freelance criminal contracts (§4.9.10) → resolve authored objectives → manage consequences | Funded illicit income, contacts, equipment, premises, Street Presence, legal and social risk |
 | Union member | Work → earn enhanced wages → represent workers → resolve disputes → advance in rank | Higher eligible job pay, trust, representation and organizational responsibility |
 | Italian Mafia member | Earn family approval → complete sponsored duties and authored operations → advance through five ranks → coordinate eligible NPCs as Capo or higher → consolidate authorized business and local interests | Funded assignment pay, family access, trust, commercial influence and rank-scoped command |
 | Yakuza member | Sponsor duties → commercial operations → supervision → syndicate leadership | Funded earnings, trust and delegated management |
@@ -510,14 +521,14 @@ The Island of Paradiso consists of Tropica, Palmera, Lutetia and Avista Counties
 |---|---|---|
 | Tropica County / Paradise City | A bright coastal metropolis on the island’s southern edge with beach promenades, outdoor cafes, music spilling from courtyards, a strong hospitality economy and neighborhoods built around waterfront life. Pastel geometric hotels, shaded verandas, breezeways, lush gardens, glass towers and low-rise stucco streets meet working docks and humid backstreets. Civic life balances tourism, neighborhood identity and year-round outdoor gathering. | Warm maritime air, reliable sea breezes, humid wet periods and quick showers; greener windward slopes contrast with sunny sheltered coasts. Storms bring cloud, wind and rain without turning every district into identical weather. |
 | Palmera County / Ventura | A sprawling inland commercial and cultural center with tree-lined neighborhoods, porch-front houses, red-brick workshops, converted warehouses, modern business towers and a lively independent music, food and community-business scene. Neighborhood pride, industrial labor and ambitious new development create distinct local interests. The city name is a place name, not a judgment about its residents. | Humid subtropical lowlands and rolling wooded ground; hot wet summers, thunderstorm-prone afternoons and cooler, damp winters. Deep shade and green corridors separate denser commercial blocks. |
-| Lutetia County / Octavia | The City of Avenues: a Mediterranean-American capital with a cardinal street grid crossed by monumental diagonals, formal civic vistas, fountains, arcades, terracotta roofs and colonnaded public buildings. Plankton’s merchant blocks, Cortes’s monumental institutions, Aventine’s villas and San Lorenzo’s workshops preserve distinct generations of urban growth. Street dining, craft traditions, local festivals and public debate give daily life a communal rhythm. | Sheltered rocky hills with dry sunny summers and mild wetter winters; bright exposed squares, cool shaded alleys and occasional morning mist. Ancient-looking structures are original fictional civic heritage. |
+| Lutetia County / Octavia | The City of Politics: a Mediterranean-American capital with a cardinal street grid crossed by monumental diagonals, formal civic vistas, fountains, arcades, terracotta roofs and colonnaded public buildings. Plankton’s merchant blocks, Cortes’s monumental institutions, Aventine’s villas and Jefferson’s workshops preserve distinct generations of urban growth. Street dining, craft traditions, local festivals and public debate give daily life a communal rhythm. | Sheltered rocky hills with dry sunny summers and mild wetter winters; bright exposed squares, cool shaded alleys and occasional morning mist. Ancient-looking structures are original fictional civic heritage. |
 | Avista County / Suerte | An arid entertainment and logistics county organized around illuminated resort avenues, casinos, theatrical venues and night markets, with practical residential blocks and service yards beyond the spectacle. Neon signage, sculptural hotels, shaded pedestrian arcades, desert-modern homes and warehouse corridors contrast public luxury with the work sustaining it. | Hot, dry, sun-exposed days and cooler nights; sparse vegetation, dusty ridgelines, infrequent intense showers and occasional windblown haze. Water-conscious landscaping and shaded walking routes shape public space. |
 
 | County | Downtown district | Residential district | Government district | Factories district |
 |---|---|---|---|---|
 | Tropica | Coral Mile — waterfront commerce, hotels and nightlife | Palmhaven — verandas, gardens and neighborhood shops | Civic Key — courtside plazas, administration and public services | Tideworks — dock warehouses, repair yards and processing sheds |
 | Palmera | Downtown Ventura — offices, performance venues and market streets | Woodcrest — leafy blocks, porches and community spaces | Ivy Square — brick civic halls and public-service campuses | First Ward — rail-era warehouses, fabrication and distribution |
-| Lutetia | Plankton — historic commerce, arcades and neighborhood cafés | Aventine — terraced villas, cottages and garden apartments | Cortes — ceremonial avenues, government and public institutions | San Lorenzo — working-class housing, workshops and depots |
+| Lutetia | Plankton — historic commerce, arcades and neighborhood cafés | Aventine — terraced villas, cottages and garden apartments | Cortes — ceremonial avenues, government and public institutions | Jefferson — working-class housing, workshops and depots |
 | Avista | Old Suerte — historic townsite, resorts, casinos and neon promenades | Las Palmas — former ranch subdivision, shaded homes and neighborhood courts | Cabrera Square — desert-modern civic buildings and service plazas | Southgate — historic southern gateway, logistics depots, light industry and maintenance yards |
 
 **Avista County / Suerte — canonical place-name history and identity.** Avista's naming reflects layered Hispanic and Anglo-American settlement, ranching, municipal development, freight commerce and the later casino economy. Antonio Avista was an early regional surveyor; Avista County and Avista Creek preserve his surname. Rafael Navarro's former ranch lands became Las Palmas, a planned mid-century residential subdivision with palm-lined streets; Navarro Lane and Navarro Memorial Park preserve the family's legacy. Esteban Montoya was an early merchant and townsite landowner; Montoya Street carries his name. Isabel Cabrera was an early businesswoman and civic leader commemorated in Cabrera Avenue and Cabrera Square, the municipal and public-service district. Elena Carmona developed residential property and is commemorated in Carmona Avenue. Samuel Calder established early freight holdings in the historic southern approach to town, now Southgate; Calder Avenue, Calder Trail and the surviving Calder industrial properties retain that heritage. Industrial contractor William Morrow is commemorated in Morrow Road. Old Suerte is the original townsite and the modern entertainment district. The original north–south numbered grid survives in First, Fourth and Fifth Streets; former Second Street became Montoya Street and former Third Street became Suerte Boulevard. Maravilla Avenue commemorates the earlier Maravilla casino brand at the existing flagship casino site, now The Monarch; the road name survived the brand change. These historical figures and former land uses are fictional background, not new active residents, facilities, titles, geometry, or simulation obligations.
@@ -530,7 +541,7 @@ The Island of Paradiso consists of Tropica, Palmera, Lutetia and Avista Counties
 |---|---|---|---|---|---|
 | Tropica (170) | Coral Mile — 50 | Palmhaven — 45 | Civic Key — 40 | Tideworks — 35 | 170 |
 | Palmera (140) | Downtown Ventura — 42 | Woodcrest — 38 | Ivy Square — 32 | First Ward — 28 | 140 |
-| Lutetia (105) | Plankton — 32 | Aventine — 28 | Cortes — 25 | San Lorenzo — 20 | 105 |
+| Lutetia (105) | Plankton — 32 | Aventine — 28 | Cortes — 25 | Jefferson — 20 | 105 |
 | Avista (85) | Old Suerte — 28 | Las Palmas — 22 | Cabrera Square — 20 | Southgate — 15 | 85 |
 | Island total | — | — | — | — | 500 |
 
@@ -635,7 +646,8 @@ Paradiso contains the following facilities, residents, services and opportunitie
 | Mafia Social Club | Recruitment, five-tier progression, family routines, legitimate business interests, illicit assignments and authorized organizational management. |
 | Commercial unit / supplier | Lease, player management, imports, hiring, warehouse grid and workstations. |
 | Combat test spaces | Valid cover, obstructed muzzle cases, melee clearances, material impacts and destructible cover prop. |
-| Three dealer locations | Six commodities, finite stock/funds, separate buying/selling minigames and market events. |
+| Three dealer and three precursor-supplier locations | Seven commodities, 22 precursors, finite stock/funds, haggling sessions, public meetup spots and market events. |
+| Production premises (Class A, B and C) | Installed SO-81 stations, power capacity, operation signature, staffing and lease rights (§4.8.12). |
 
 All [§4.20](#sec-4-20) facility types, including restaurant/fast-food and cafe service, are required in Paradiso; functions can share building shells with distinct facility identities. State Prison may be a separately loaded interior reached through a booking transition; no playable vehicle transport or geography beyond Paradiso is required. Access and streaming retain one authoritative island state.
 
@@ -1336,7 +1348,7 @@ For ordinary retail purchases below $1,000, default to Pocket Cash if sufficient
 
 **Savings opening.** At a valid teller, select Open Savings, review the $500 opening transfer, and confirm. Validate $500 available in Checking, the unopened state and teller access. Atomically debit Checking by $500, credit Savings by $500, mark the account permanently open and post one receipt. This is a transfer, not a fee, expense, tax or earned-income event. No property, job, affiliation, age-of-account or lifetime-earnings requirement. Opening fails without state change if funds or access are insufficient; duplicate requests return the original result. Once opened, Savings remains open even at $0.
 
-**Savings access.** Deposit from Checking at an ATM or teller in any positive whole-dollar amount. Withdraw from Savings into Checking only at the staffed teller during opening hours, with immediate settlement on confirmation. No direct cash deposit/withdrawal, direct spending, fee deduction, garnishment for ordinary legal obligations, interest, inactivity fees, lock-in timer or automatic sweep. Deposit cash into Checking first; withdraw cash only from Checking. Account ownership, balances and opening receipt persist independently of devices, housing, rank and death.
+**Savings access.** Deposit from Checking at an ATM or teller in any positive whole-dollar amount. Withdraw from Savings into Checking only at the staffed teller during opening hours, with immediate settlement on confirmation. No direct cash deposit/withdrawal, direct spending, fee deduction, garnishment for ordinary legal obligations, interest, inactivity fees, lock-in timer or automatic sweep. Deposit cash into Checking first; withdraw cash only from Checking. Deposits of illicit-provenance cash follow [§4.8.16](#sec-4-8-16): each deposit above $1,000, or cumulative deposits above $1,000 in a rolling seven world days, creates a Large Cash Record. Account ownership, balances and opening receipt persist independently of devices, housing, rank and death.
 
 **Settlement and capacity rules:**
 
@@ -1367,7 +1379,7 @@ Cash is a tangible world item, just like jewelry, drugs, garments and other loot
 
 Bank reserves are backed by the declared monetary supply/settlement model. Deposits and withdrawals change custody and account liabilities together; do not double-count reserve cash and deposit liabilities as new money. Explicit external funding/imports and creation grants are the only permitted supply sources. NPCs, shops, dealers and affiliations use actual funded currency containers for cash settlement; bank payments remain ledger transfers. Cash receipts and wages may use a direct handover or an authorized physical collection source, but no UI credit without a matching item movement. Overflow remains at the source as a physical lot or funded claim. Preserve lot lineage on split/merge; value is conserved exactly. No per-frame collision or physics simulation is needed for stowed cash.
 
-Jewelry is a real item (wearable or loose), not a generic cash award. It can be taken, worn in compatible slots, stored, handed over or sold at a funded shop/pawn service; resale converts property to money only upon a committed transaction. Drugs retain their six commodity definitions, stacks, cost basis and legal metadata ([§4.8](#sec-4-8)). All three share world pickup, inspection, transfer, storage, ownership and evidence rules; only category-specific capabilities differ.
+Jewelry is a real item (wearable or loose), not a generic cash award. It can be taken, worn in compatible slots, stored, handed over or sold at a funded shop/pawn service; resale converts property to money only upon a committed transaction. Drugs retain their seven commodity definitions, quality grades, stacks, cost basis and legal metadata ([§4.8](#sec-4-8)). All three share world pickup, inspection, transfer, storage, ownership and evidence rules; only category-specific capabilities differ.
 
 <a id="sec-4-6-3"></a>
 #### 4.6.3. Businesses and employment
@@ -1376,7 +1388,7 @@ Commercial premises can be rented or acquired by eligible players, NPCs and affi
 
 A player with valid business management rights can stock goods, set permitted prices, sell goods, hire and dismiss willing employees, assign work and collect actual profit. Player management rights derive from ownership of the business or legitimate commercial lease/operating rights, never employment grade or a management-only hire. Premises title alone does not transfer inventory or an existing enterprise. Passive owners may delegate scoped management to qualified NPC staff; affiliation and employment restrictions still apply under [§4.7](#sec-4-7). Hiring creates an agreement defining pay, tasks and supervisor permissions. Employees use their own NPC schedules and needs. Crew payments use the same transaction rules.
 
-**Required Paradiso management scenario:** Provide one functional grocery/general store that can be operated by an NPC or transferred to the player through a testable commercial lease with explicit business operating rights or title/business transfer. Support one hired Retail Cashier, a restock order, sales and wages, and one simple transfer of profits. Include at least one eligible Union worker and a nonmember wage comparison, tax receipts, a funded labor-dispute resolution and a public funding transfer. Defer full market competition, complex manufacturing, additional tax types and franchise management.
+**Required Paradiso management scenario:** Provide one functional grocery/general store that can be operated by an NPC or transferred to the player through a testable commercial lease with explicit business operating rights or title/business transfer. Support one hired Retail Cashier, a restock order, sales and wages, and one simple transfer of profits. Include at least one eligible Union worker and a nonmember wage comparison, tax receipts, a funded labor-dispute resolution and a public funding transfer. Defer full market competition, complex manufacturing, additional tax types and franchise management. A lawful business with real customer sales may additionally serve as a front for the laundering rules of [§4.8.16](#sec-4-8-16); this adds no tax type, manufacturing or competition system.
 
 **Business financial separation.** Each business owns a distinct operating bank account and stationary cash till, with ownership shares totaling 100%, actual inventory, liabilities and commitments. A personal contribution is an explicit Checking-to-business-bank transfer (or a confirmed cash contribution into its till); it changes capital, not sales or wages. A business never draws a player's Checking or Savings automatically. Use its own funds for supplier purchases, leases, maintenance, payroll, taxes collected and approved expenses. A withdrawal by an owner is an authorized distribution, not gross revenue or taxable employment income under the two-tax model. For the Paradiso sole-owner scenario, all ownership shares belong to the current owner; NPC delegated management grants no equity or automatic profit claim. A player operating their own business may work its stations but cannot draw both personal employee wages and owner profit for the same self-assigned labor; owner distributions use the existing reserve and profit rules.
 
@@ -2218,31 +2230,37 @@ Disciplinary process: submitted complaint/observation → authorized review rese
 In-world presentation: KLASP exposes valid Disclose Conflict, Request Reassignment, Review Complaint, Report Concern, and eligible ordinary interaction choices to authorized actors. Acknowledgment/police dispatch and phone/journal authority views reflect known current assignment, not omniscient alternate options. Explain rejected restricted action; wrongdoing that the game explicitly supports remains a physical action with consequences, never permission masquerading as official action. NPC conversations may mention witnessed favoritism, resentment, gratitude or a legitimate sanction. The player can establish a personal bond with a professional without gaining a credential or protected access.
 
 <a id="sec-4-8"></a>
-### 4.8. Illicit Commodity Trading
-
+### 4.8. Illicit Commodity Trading and Production
 
 <a id="sec-4-8-1"></a>
-#### 4.8.1. Purpose and access
+#### 4.8.1. Purpose, access and the supply-chain loop
 
-The market connects exploration, dealer relationships, affiliation influence, grid capacity, money, fluctuating prices and police consequences. Core loop: **Explore → Discover → Evaluate → Play the trade interaction → Confirm → Resolve → Reinvest.** Financial values and risk categories are configurable balance parameters. Only the bounded, abstract compound batch and committed storage/exchange activities in §4.9.9 are required; no realistic preparation or distribution simulation.
+The illicit economy is a complete, player-and-resident supply chain, not a stand-alone market panel. Every one of the seven commodities is made from named precursor items through a chain of stations, packaged into the existing physical package tiers, sold to customers whom the actor recruits, and paid for in physical cash that must then be stored, carried, laundered or reinvested. Core loop: **Source precursors → Produce → Package → Recruit customers → Haggle and sell → Reinvest in property, equipment, employees and territory → Delegate until the operation runs without the player.** Financial values, durations and risk categories are configurable balance parameters; every number in §4.8 is an initial tuning default unless it is stated as a rule.
 
-Unaffiliated residents can discover contacts and trade when those contacts accept them. Organization membership provides distinct introductions, tasks and permissions rather than exclusive access to physical actions. Union membership does not grant illicit trade access; members can discover contacts through ordinary independent relationships. Police can physically engage in illicit conduct without formal criminal membership and face misconduct if discovered. Group-funded trading requires separate explicit authorization; personal trades never silently access treasury funds.
+**Any stage, any direction.** The player and every eligible resident may enter the chain at any stage and stay there: buy precursors only, grow or cook only, package only, sell only, buy and consume only, or run every step. A grower may sell wholesale and never meet a street customer; a dealer may resell without producing; a consumer may only buy. Every transfer between stages is an ordinary item/lot transfer through the shared ledger (§4.8.6, §4.8.7), so no stage has a private economy and no stage requires another. NPC participation follows §4.8.10 and uses exactly the same commands, stations, quotes, negotiation engine and settlement as the player.
+
+**Access.** Unaffiliated residents can discover contacts and trade when those contacts accept them. Organization membership provides distinct introductions, tasks and permissions rather than exclusive access to physical actions. Union membership does not grant illicit access; members can discover contacts through ordinary independent relationships. Police can physically engage in illicit conduct without formal criminal membership and face misconduct if discovered. Group-funded operations require separate explicit authorization; personal trades and personal production never silently access treasury funds, and group production never silently pays an individual.
+
+**Replaced systems.** The two earlier minigames (supplier package negotiation and the timed order tray) are removed. One haggling engine (§4.8.4) serves every purchase and sale. Automatic packaging is replaced by a physical packaging stage (§4.8.11). The abstract SO-81/LDM-01 batch is replaced by the production chains of §4.8.11–§4.8.12. The six-commodity catalog, three persistent dealers, four packaging tiers, cash-only settlement, quote snapshots, seeded persistent outcomes and atomic commit contract are retained and extended.
 
 <a id="sec-4-8-2"></a>
-#### 4.8.2. Six commodities and risk ordering
+#### 4.8.2. Seven commodities, risk ordering, packaging and valuation
 
-**Commodity catalog.** Six canonical commodity definitions share four physical packaging tiers. Commodity severity and quantity severity are independent. Street-facing dialogue and trade interfaces use ordinary commodity names; police records use formal substance descriptions and distinguish suspected from confirmed identity.
+**Commodity catalog.** Seven canonical commodity definitions share four physical packaging tiers. Commodity severity and quantity severity are independent. Street-facing dialogue and trade interfaces use ordinary commodity names; police records use formal substance descriptions and distinguish suspected from confirmed identity. **Meth** is added between Ecstasy and Cocaine; the six existing definitions keep their identity, packaging and values.
 
-| Commodity | Police description | Economic tier | Commodity risk | Tier I reference value | Base possession fine |
-|---|---|---:|---:|---:|---:|
-| Weed | Cannabis | $ | 1 | $25 | $25 |
-| Pills | Controlled prescription medication | $$ | 2 | $50 | $50 |
-| Acid | LSD | $$$ | 3 | $100 | $100 |
-| Ecstasy | Suspected MDMA | $$$$ | 4 | $175 | $200 |
-| Cocaine | Cocaine | $$$$$ | 5 | $300 | $400 |
-| Heroin | Heroin | $$$$$$ | 6 | $500 | $800 |
+| Commodity | Police description | Family | Economic tier | Commodity risk | Tier I reference value | Base possession fine |
+|---|---|---|---:|---:|---:|---:|
+| Weed | Cannabis | Grown | $ | 1 | $25 | $25 |
+| Pills | Controlled prescription medication | Synthesized | $$ | 2 | $50 | $50 |
+| Acid | LSD | Synthesized | $$$ | 3 | $100 | $100 |
+| Ecstasy | Suspected MDMA | Synthesized | $$$$ | 4 | $175 | $200 |
+| Meth | Methamphetamine | Synthesized | $$$$$ | 5 | $225 | $300 |
+| Cocaine | Cocaine | Grown | $$$$$$ | 6 | $300 | $400 |
+| Heroin | Heroin | Grown | $$$$$$$ | 7 | $500 | $800 |
 
-**Packaging tiers.** Each tier defines an inclusive maximum capacity per physical object, not a second stack of packages. Weighted commodities store integer milligrams; counted commodities store integer pieces. Display grams, ounces or pounds for Weed as appropriate, grams for powdered commodities, and counts for tablets or tabs. The configured capacities below are Paradiso gameplay values. Pound and ounce labels use rounded metric equivalents (453.592 g and 28.350 g); the displayed weight always reflects the actual quantity.
+Commodity risk 5–7 values replace the earlier 5–6 values wherever the offense catalog or configuration refers to commodity risk ordering; relative order of the original six is unchanged. The economic-tier symbols indicate unit-price rank, not bulk value.
+
+**Packaging tiers.** Each tier defines an inclusive maximum capacity per physical object, not a second stack of packages. Weighted commodities store integer milligrams; counted commodities store integer pieces. Display grams, ounces or pounds for Weed as appropriate, grams for powdered or crystalline commodities, and counts for tablets or tabs. The configured capacities are Paradiso gameplay values. Pound and ounce labels use rounded metric equivalents (453.592 g and 28.350 g); the displayed weight always reflects the actual quantity.
 
 | Commodity | I — Individual | II — Small | III — Bulk | IV — Maximum |
 |---|---|---|---|---|
@@ -2250,6 +2268,7 @@ Unaffiliated residents can discover contacts and trade when those contacts accep
 | Pills | Pill (1) | Packet (5) | Bottle (20) | Case (40) |
 | Acid | Tab (1) | Strip (5) | Sheet (20) | Bundle (40) |
 | Ecstasy | Tablet (1) | Packet (5) | Bag (20) | Case (40) |
+| Meth | Gram (1 g) | Baggie (5 g) | Package (20 g) | Slab (40 g) |
 | Cocaine | Gram (1 g) | Baggie (5 g) | Package (20 g) | Brick (40 g) |
 | Heroin | Gram (1 g) | Baggie (5 g) | Package (20 g) | Brick (40 g) |
 
@@ -2260,9 +2279,9 @@ Unaffiliated residents can discover contacts and trade when those contacts accep
 | III | 2×1 | Larger bulk container | 4 |
 | IV | 2×2 | Maximum-capacity parcel or case | 8 |
 
-A nonempty object uses the smallest tier whose capacity accommodates its quantity. Partial packages display actual quantity, not the nominal full package weight/count. Each commodity requires four finished packaging models/icons (24 presentation variants across six definitions), with matching world pickup, inventory preview and handover presentation. No manual packaging or mixing is required. Only the bounded abstract SO-81 game-batch activity in §4.9.9.4 is in scope; automatic physical packaging and the six-commodity catalog remain unchanged. Quantity changes drive packaging automatically under [§4.8.7](#sec-4-8-7).
+A nonempty object uses the smallest tier whose capacity accommodates its quantity. Partial packages display actual quantity, not the nominal full package weight/count. Each commodity requires four finished packaging models/icons (28 presentation variants across seven definitions), with matching world pickup, inventory preview and handover presentation. Quantity changes in inventory drive **repackaging** between tiers automatically under [§4.8.7](#sec-4-8-7); the **first packaging of freshly produced bulk output** is a physical production stage (§4.8.11) performed at a Packaging Table by the player or a worker. Raw, unpackaged output (leaf, harvest, crude product) is a separate precursor-class item family, cannot be sold to customers and is not a commodity.
 
-**Reference valuation.** Full-package reference values are initial balance anchors in Paradiso dollars, calibrated to local living costs, progression and the physical cash limit. They are not guaranteed quotes or profits.
+**Reference valuation.** Full-package reference values are initial balance anchors in Paradiso dollars at **Standard quality**, calibrated to local living costs, progression and the physical cash limit. They are not guaranteed quotes or profits.
 
 | Commodity | I | II | III | IV |
 |---|---:|---:|---:|---:|
@@ -2270,84 +2289,390 @@ A nonempty object uses the smallest tier whose capacity accommodates its quantit
 | Pills | $50 | $300 | $1,200 | $2,400 |
 | Acid | $100 | $600 | $2,400 | $4,800 |
 | Ecstasy | $175 | $1,050 | $4,200 | $8,400 |
+| Meth | $225 | $1,350 | $4,800 | $7,800 |
 | Cocaine | $300 | $1,800 | $5,400 | $8,500 |
 | Heroin | $500 | $3,000 | $6,500 | $9,000 |
 
-Calculate reference valuation from total quoted quantity, independent of its current package partition: interpolate between adjacent capacity/value anchors, including zero, and apply the Tier IV anchor to each complete maximum-capacity equivalent plus the interpolated remainder. Round once at quote total and apply bounded market modifiers under [§4.8.3](#sec-4-8-3). Positive valid quotes have a minimum value of $1. Repackaging alone does not realize income or reroll quotes. Actual transaction limits remain governed by physical cash, stock and grid capacity.
+Meth's steeper bulk discount is deliberate: it is the most scalable synthesized product and therefore the most competitive at volume. Calculate reference valuation from total quoted quantity, independent of its current package partition: interpolate between adjacent capacity/value anchors, including zero, and apply the Tier IV anchor to each complete maximum-capacity equivalent plus the interpolated remainder. Multiply by the **quality multiplier** of the lot (§4.8.13), round once at quote total and apply bounded market modifiers under [§4.8.3](#sec-4-8-3). Positive valid quotes have a minimum value of $1. Repackaging alone does not realize income or reroll quotes. Actual transaction limits remain governed by physical cash, stock and grid capacity.
 
-**Evidence and quantity severity.** Resolve the quantity tier from the aggregate discovered quantity of each commodity in the same incident, regardless of package count or inventory partition; quantities above the maximum remain Tier IV for categorical risk but retain their full measured quantity. Tier I represents small possession, Tier II elevated possession, Tier III bulk possession and Tier IV major bulk possession. These are internal Paradiso severity categories, not automatic criminal charges. Apply the quantity multiplier to the commodity risk for bounded observation/encounter evaluation only when relevant conduct or physical evidence is actually observable. Hidden inventory never becomes global NPC knowledge. Police reports record suspected/confirmed substance identity, measured weight or count, package count, evidence IDs, discovery grounds and supported offense. Bulk quantity may support suspicion of distribution; it does not establish a completed sale, guilt or a wanted level by itself.
+**Evidence and quantity severity.** Resolve the quantity tier from the aggregate discovered quantity of each commodity in the same incident, regardless of package count, quality or inventory partition; quantities above the maximum remain Tier IV for categorical risk but retain their full measured quantity. Tier I represents small possession, Tier II elevated possession, Tier III bulk possession and Tier IV major bulk possession. These are internal Paradiso severity categories, not automatic criminal charges. Apply the quantity multiplier to the commodity risk for bounded observation/encounter evaluation only when relevant conduct or physical evidence is actually observable. Hidden inventory never becomes global NPC knowledge. Police reports record suspected/confirmed substance identity, measured weight or count, package count, evidence IDs, discovery grounds and supported offense. Bulk quantity may support suspicion of distribution; it does not establish a completed sale, guilt or a wanted level by itself.
 
-For adjudicated possession, assess the base possession fine multiplied by the aggregate quantity-tier multiplier per commodity per incident, once. Preserve existing offense supersession and custody caps; distribution uses the same fine schedule plus its configured custody outcome. Quantity tier and commodity severity inform the configured O08/O19 response range; neither risk axis is a wanted-star count. No retroactive reassessment of resolved fines and no duplicate assessment from multiple evidence records.
+For adjudicated possession, assess the base possession fine multiplied by the aggregate quantity-tier multiplier per commodity per incident, once. Preserve existing offense supersession and custody caps; distribution uses the same fine schedule plus its configured custody outcome. Quantity tier and commodity severity inform the configured O08/O19 response range; neither risk axis is a wanted-star count. No retroactive reassessment of resolved fines and no duplicate assessment from multiple evidence records. Precursor items, equipment and raw (unfinished) lots have no possession fine; see §4.8.17 for how they function as investigative leads.
 
 <a id="sec-4-8-3"></a>
-#### 4.8.3. Dealers, stock and quotations
+#### 4.8.3. Suppliers, dealers, stock and quotations
 
-Paradiso has three persistent dealers, one associated with the Italian Mafia and two independent contacts with distinct personal networks; unaffiliated players can earn introductions. Each dealer has a real resident ID, schedule, location/access state, inventory container, cash and Checking account references, quotes and relationship requirements. All six commodities must be available across the scenario; a single dealer need not stock all six. Include a route to each commodity without requiring mutually incompatible memberships.
+**Three dealers for now.** Paradiso keeps three persistent dealers, one associated with the Italian Mafia and two independent contacts with distinct personal networks; unaffiliated players can earn introductions. Each has a real resident ID, schedule, location/access state, inventory container, cash and Checking account references, quotes and relationship requirements. All seven commodities must be available as finished product across the scenario; a single dealer need not stock all seven. Dealers are the **wholesale and introduction layer**: they sell finished product, buy finished product from producers within their budgets and, as relationships grow, introduce the player to the precursor suppliers below. Dealers cannot be hired as employees; a player's own street dealers are separate agreements under §4.8.14.
 
-All districts and at least two local-control areas share the affiliation-world model. Dealer availability follows schedules and actual stock; a map pin is not a promise that the resident is present or willing. Introduction records the known contact and usual location. Affiliation control can modify configured quotes/access only through valid communicated rules.
+**Three precursor suppliers.** Three further persistent residents supply the production side. Each is a real resident with a schedule, premises, inventory, cash and Checking references, relationship requirements and finite stock; none is a new invisible vendor.
 
-Generate positive integer quotes from the quantity/value curve in [§4.8.2](#sec-4-8-2), bounded local supply/demand, dealer relationship and affiliation modifiers, saved seeded variation and active events. Same-dealer buy/sell spread prevents immediate guaranteed arbitrage; designed cross-dealer opportunities can exist. Refresh once per in-game day initially. Persist refresh index and quote IDs so reopening a panel or loading cannot reroll. Price refresh never restocks items or money. Restocking uses actual import/transfer records and dealer budgets.
+| Supplier | Role and premises | Sells | Access |
+|---|---|---|---|
+| Horticulture supplier | A lawful retail counter at an existing eligible commercial premises designated in the §8.6 content pass | Class U items: Verdora, Loamix, Nutrivex, Tabulon, Glazex, Perforet, Dilutex, Prismalite and basic equipment (E1–E2 stations, pots, lights, racks, packaging table) | Open to any resident through ordinary retail rules and PaymentPolicy |
+| Chemical wholesaler | A lawful industrial wholesaler at an existing eligible warehouse or commercial premises | Class U plus Class R items: Solvane, Kolvane, Calcior, Lymex, Cerulyx and E3 equipment | Requires a business account or relationship ≥ configured threshold; purchases above a daily cap create a purchase record (§4.8.17) |
+| Broker | An introduced black-market contact with a private schedule/location | Class X items: Andrella, Somnivane, Brevadrin, Vermilex, Sporaline, Philamine, Vyrelin, Acyrel, Ambrosyl and Refined grades of any item; E4 equipment | Introduction by a dealer, Organization contact or ordinary relationship; cash only; no records |
 
-A quote snapshot lists commodity, unit price or package price, maximum quantity, validity, discount bounds and request identity. It remains fixed through the active interaction unless it expires. At commit revalidate stock, funds, permission and quote validity; if stale, show a refreshed offer for a new explicit confirmation. No silent repricing.
+Precursor class is a trade-access class, not a legal status: **U (Unrestricted)** items are ordinary goods; **R (Restricted)** items are legal to hold but gated and logged by lawful sellers; **X (Prohibited-market)** items can be obtained only from the broker or from other residents. Possession of any precursor is never an offense by itself ([§4.8.17](#sec-4-8-17)). Every precursor must be obtainable by at least one route that does not require mutually incompatible memberships.
+
+All districts and at least two local-control areas share the affiliation-world model. Dealer and supplier availability follows schedules and actual stock; a map pin is not a promise that the resident is present or willing. Introduction records the known contact and usual location. Affiliation control can modify configured quotes/access only through valid communicated rules.
+
+**Quotations.** Generate positive integer quotes from the quantity/value curve in [§4.8.2](#sec-4-8-2), lot quality, bounded local supply/demand, counterpart relationship and affiliation modifiers, saved seeded variation and active events. Same-counterpart buy/sell spread prevents immediate guaranteed arbitrage; designed cross-dealer opportunities can exist. Refresh once per in-game day initially. Persist refresh index and quote IDs so reopening a panel or loading cannot reroll. Price refresh never restocks items or money. Restocking uses actual import/transfer records and counterpart budgets; suppliers restock on weekly schedules from scenario-funded import records, and residents who produce may also sell to dealers and each other.
+
+A quote snapshot lists commodity or precursor, quality grade, unit price or package price, maximum quantity, validity, haggling band, standard (no-haggle) offer and request identity. It remains fixed through the active interaction unless it expires. At commit revalidate stock, funds, permission and quote validity; if stale, show a refreshed offer for a new explicit confirmation. No silent repricing after an accepted offer.
+
+**Precursor price anchors.** Precursor unit prices are fixed anchors in §4.8.11 and are subject to the same bounded market modifiers (±20%) and haggling band as commodities. Restock never exceeds the weekly import record.
 
 <a id="sec-4-8-4"></a>
-#### 4.8.4. Buying minigame — supplier package negotiation
+#### 4.8.4. Haggling — the shared negotiation system
 
-The buying GUI presents supplier stock, available quantity/price packages, player's available Pocket Cash, grid availability, a negotiation-budget display and the current proposed total. It is visually distinct from the selling order board. The player chooses a commodity, then evaluates packages with different quantities and bounded prices under a limited proposal budget.
+One **NegotiationSession** serves every illicit transaction: buying precursors or finished product from a supplier or dealer, selling to a customer face to face, answering a phone order, selling wholesale to a dealer, and setting terms with a street dealer or employee. It replaces the earlier supplier-package minigame and timed order tray. The GUI is a conversation panel showing the counterpart, the item/quantity on the table, the current offer, the player's last counter, a **Patience** meter, an **Interest** meter, a **Trust** readout and a short log of the counterpart's reactions. It is visually distinct from retail and bank interfaces and shares only reusable controls.
 
-Initial setup: three proposal tokens per NegotiationSession. The dealer offers three seeded package options reflecting its stock, relationship and quote bounds. Each submitted counterproposal selects a supported quantity/price band and consumes one token. Acceptance is resolved against the saved dealer threshold and relationship parameters; rejection preserves stock/money and reveals appropriate feedback. No free-text prices or unbounded discount accumulation. Reopening the same unfinished encounter restores its budget/result instead of rerolling. A configured world-time cooldown governs a genuinely new negotiation.
+**Hidden state.** At session creation the counterpart receives a seeded **reservation price** (the most a buyer will pay or the least a seller will take, per unit, for the proposed quantity and quality), a seeded **starting Patience** (default 3–6 rounds by temperament) and a seeded jitter of ±3%, all derived from the quote snapshot and the counterpart's profile and then saved. Reopening the same unfinished session restores it rather than rerolling. A genuinely new session with the same counterpart is governed by a configured world-time cooldown. The reservation price is never displayed as a number.
 
-At least one ordinary listed offer must remain available at its quoted terms while stock, physical cash and access remain valid. The player will be able to accept an offered package without gambling on a better price. Exhausting proposals ends bargaining, not the ability to buy an existing valid standard offer. Package quantity must fit the destination, the buyer’s actual Pocket Cash and the seller’s receiving capacity. Every price uses cash only, with no bank-account switch.
+**Reservation price inputs.** Quote reference (§4.8.2–§4.8.3), quality grade match, counterpart budget, price sensitivity, dependency on the commodity (§4.8.13), relationship and Trust, local supply and demand, active events and the counterpart's temperament. A dependent customer tolerates a higher price; a customer with a competing supplier tolerates less; a high-trust regular grants a bounded loyalty allowance.
 
-Successful negotiation produces an accepted **offer**, not a completed purchase. Display exact weight/count, resulting physical packages, total, Pocket Cash as the required method, free space after purchase and quote expiry. Only Confirm submits the transaction. Cancel or challenge interruption transfers nothing. After a valid commit the player receives actual item lots and the dealer receives actual physical currency lots. Seeded thresholds and proposal outcomes are saved; a failed request cannot charge a token twice.
+**Player moves.** Each round the player chooses one move; the counterpart answers with one reaction. Moves are:
+
+| Move | Effect |
+|---|---|
+| Counter price | Select a per-unit price in 5% steps inside the quote's haggling band (default −35% to +40% of the standard offer). Costs 1 Patience if refused, 0 if accepted. |
+| Adjust quantity | Propose more or fewer units. Bulk raises a buyer's tolerance per unit; smaller lots lower a seller's minimum. |
+| Quality pitch | Available only when the player holds a unit at or above the claimed grade. Raises the buyer's reservation within a bounded premium; a false claim is impossible because quality is a visible lot property. |
+| Sweetener | Add one Tier I free unit, a future-discount token (one deal, 5%) or a convenient meetup. At most one sweetener per session. Raises Interest; free units transfer on commit and are real inventory. |
+| Bundle | Add a second commodity to the deal; both quantities and prices settle together. |
+| Hold firm | Repeat the current offer. Costs 1 Patience; may raise Interest for confident counterparts and lower it for nervous ones. |
+| Accept standard offer | Immediately commit to the counterpart's standard offer. Always available until Patience reaches 0. |
+| Walk away | End the session without penalty to cash or goods; reduces Trust by a configured amount and may end the order. |
+
+**Reactions and tells.** The counterpart responds with Accept, Counter, Waver (consider), Offended (extra Patience loss) or Walk. Each reaction carries a **tell**: a short dialogue line and a mood icon (eager, comfortable, stretching, insulted) that indicates which band the counterpart's reservation lies in relative to the offer. Relationship, Trust and the player's reputation reveal finer bands; accessibility text and icon equivalents are always present. Tells are deterministic from the saved seed and reservation price, never random per view.
+
+**Resolution.** A counter is accepted when it is at or inside the counterpart's reservation price adjusted for current Interest, quality pitch, bundle and sweetener. Otherwise the counterpart answers from a saved concession schedule (a bounded step toward the player's price) or waivers. Patience decreases on refusal and offense and never increases within a session. At 0 the counterpart walks: a customer order ends and Trust drops; a supplier ends bargaining but its **standard offer remains valid** for a new session after the cooldown. Because results come from a saved reservation price and a finite Patience budget, the player cannot binary-search the exact price, but sensible reading of tells reliably beats the standard offer.
+
+**Fallback and no-gamble rule.** The counterpart's opening standard offer is always acceptable until Patience reaches 0, so the player never has to gamble to complete a trade. Negotiated results are bounded: sell prices cannot exceed 140% and buy prices cannot fall below 65% of the standard offer, and total sweeteners cannot exceed a configured fraction of the deal value. No free-text prices, no unbounded discount accumulation and no hidden price change after an offer is accepted. Performance in haggling changes price, relationship and Trust only through these visible rules; it never mints money.
+
+**Phone haggling.** A phone order (§4.8.5) uses the same session in an asynchronous form: the customer's message states the request and an opening price; the player may Accept, Decline, or send up to two counters (price or quantity) chosen from the same stepped options. Phone sessions show no mood icons and fewer tells; Patience is 2 counters. Unanswered orders expire at their stated deadline.
+
+**Supplier and wholesale haggling.** The same engine applies in reverse for purchases: leverage includes bulk commitment, repeat-business tokens, up-front cash (all cash is physical), relationship, and quality inspection of sample units. Dealers buying finished product from the player use the player's lot quality and quantity. Employee and street-dealer terms (§4.8.14) use a reduced session limited to wage, route and price floor.
+
+**World time and interruption.** Face-to-face sessions are world-active and not timed per round; Patience is round-based, not clock-based. An attack, range loss, arrest, access change or death interrupts an uncommitted session and cancels its reservations. Preparation and confirmation panels pause the simulation. Accessibility may add extra Patience or reveal tells textually without changing any price, stock or validation.
 
 <a id="sec-4-8-5"></a>
-#### 4.8.5. Selling minigame — timed customer order fulfillment
+#### 4.8.5. Customers, samples, orders and meetups
 
-The selling GUI shows an order ticket, requested commodity/quantity, agreed unit prices, countdown, the player's eligible stock and an order tray. Initial challenge duration: 30 active seconds. The player selects/splits the exact requested weight or count from carried inventory and places package references into the requested order tray before the timer expires. Show the resulting package model and quantity on each tray entry. Tickets can request one or several supported commodities, but only quantities the buyer can fund and the player could supply at challenge creation.
+**Customer record.** A customer is a real resident with a **CustomerProfile** for the player (or for any seller) holding: preferred commodity and secondary commodity, preferred quality band, weekly budget, price sensitivity, per-commodity dependency (§4.8.13), Trust, loyalty, home district, availability schedule, phone-known state, sample history and the seller's last-deal summary. Profiles derive from the resident's personality, needs, finances and schedule; nobody is a customer by default. A resident who is a law-abiding type, a police officer on duty, or otherwise unwilling is not recruitable and may report an offer. Preferences are discovered, not displayed: the player learns them through conversation, observation and prior deals.
 
-The tray contains reservations/references; it does not remove goods from canonical inventory. A correct completed tray stops the challenge and opens an explicit sale confirmation. Incorrect items can be removed while time remains. A timeout or cancel releases reservations and sells nothing; no unexplained confiscation, partial payment or item destruction. Timing success does not mint a bonus. Payment is the displayed agreed total; performance influences completion and optional relationship/task credit, not hidden price changes.
+**Recruitment by free sample.** The player (or a dealer) may **Offer Sample** to a willing eligible resident, a contextual KLASP action that transfers one Tier I unit of a chosen commodity. The sample is a real unit and a committed transfer: it consumes inventory, records quality and provenance, and counts as a transfer for legal purposes when observed ([§4.19.7](#sec-4-19-7) O19). Outcomes resolve once from a saved seed per customer, commodity and sample index:
+- **Converted**: the offered commodity matches a preference, quality meets the preferred band and a seeded interest threshold passes; the resident becomes a customer, gains the dependency effect of the first use and Trust.
+- **Interested**: partial match; the resident asks for a better fit and counts as a lead.
+- **Not interested**: no conversion; Trust unchanged.
+- **Refused or reported**: unwilling residents refuse; a resident whose personality supports reporting may report if the offer was witnessed or communicated, through the existing report and knowledge systems.
 
-The challenge reserves the player's offered units and a buyer funding claim within the interaction to prevent concurrent use, but final commit still validates ownership, balances, quote and capacity. Customers can buy only from stock actually carried and accessible; home storage is unavailable remotely. The transaction transfers actual currency lots from the buyer’s accessible carried cash to the player’s currency pocket or eligible carried container; both Pocket Cash projections update from the committed move. If the player's $10,000 cap would be exceeded, reject that order before the challenge and show the maximum payable quantity. No automatic Checking overflow. Buyer cash shortages cannot be paid from an invented account.
+A resident can be sampled at most once per commodity per configured cooldown. Tailoring the sample to the known preferred commodity and quality is the intended route; wasted samples are a real cost. No customer is ever created by hidden roll without a sample, an introduction or an ordinary relationship.
 
-Accessibility can extend or remove the sales deadline; stock, price, request and all validation remain identical. Mission grading must recognize that setting without penalizing access to the trading progression loop.
+**Customer capacity.** The number of active customers a seller can hold is bounded by **Street Presence** in each district (§4.8.15). Initial default: eight active customers at zero presence, plus four per 20 presence points, capped at 48 for the player. Customers beyond capacity remain known contacts but place no orders.
+
+**Orders.** Each customer evaluates demand once per world day: a customer with dependency, budget and an open window creates an **order** with commodity, quantity in canonical units, minimum quality, a price window (their haggling band), a deadline in world hours and a preferred meetup district. Dependent customers order more often and tolerate higher prices; satisfied or sated customers skip days. Orders arrive as Messages threads (§4.15.2) with an unread count and appear in the Town app **Market** tab under Orders. Customers may place orders with any known seller; unfilled or too-expensive orders may go to competitors, lowering Trust and loyalty.
+
+**Street deals.** A known customer or an opportunistic resident can also approach the player in the world, or the player can approach a resident, for an immediate deal. The same NegotiationSession runs face to face with full tells. Reserved quantity is pulled from carried inventory only; home storage is unavailable remotely.
+
+**Meetups.** An accepted phone order becomes a scheduled **meetup**: place (from a short list of public spots in the customer's district), time window, quantity and agreed price. The customer travels by their ordinary schedule; if the player or their dealer is absent, the order fails with a Trust penalty and no loss of goods. At the meetup the sale uses a short handover under §4.8.6; the customer pays the agreed total in physical cash taken from their carried cash. A customer cannot pay more than they carry. Customers may be robbed, arrested or die before the meetup, cancelling it; actual world events apply.
+
+**Observation.** Meetups and street deals are physical conduct. Witnesses, officers, cameras and affiliation members observe them through the ordinary perception, witness-reporting and knowledge systems ([§4.19.1](#sec-4-19-1)). A completed unauthorized transfer is trafficking conduct under O19; an offer, a declined sample or a cancelled meetup is not.
 
 <a id="sec-4-8-6"></a>
 #### 4.8.6. Shared transaction contract
 
-Both GUI flows use **discover/select → snapshot → challenge → accepted offer → confirm → validate → atomic commit → feedback**. Only the challenge mechanics differ. There is no second economic implementation. Both directions of illicit trade require actual Pocket Cash regardless of price. Neither Checking nor Savings can fund or receive these trades. Dealer operating accounts remain available for separately authorized lawful transactions but cannot substitute for physical settlement. Validate both parties’ carried-cash limits and any permitted stationary receiving container before offering/committing a trade.
+Every transfer in the chain uses **discover/select → snapshot → negotiate (when applicable) → accepted offer → confirm → validate → atomic commit → feedback**. Only the interface and counterpart differ. There is no second economic implementation. Both directions of illicit trade, including precursor purchases from the broker and every customer sale, require actual Pocket Cash regardless of price. Neither Checking nor Savings can fund or receive these trades. Dealer and supplier operating accounts remain available for separately authorized lawful transactions (for example, the horticulture counter and the chemical wholesaler's lawful retail sales under ordinary payment rules) but cannot substitute for physical settlement of illicit goods. Validate both parties' carried-cash limits and any permitted stationary receiving container before offering or committing a trade.
 
-Validate session/request ID, participants, current interaction access/range/state, quote and revisions, positive integer quantity in the commodity’s canonical measurement unit, reserved quantity, stock, legal transfer permissions within the game, resulting package footprints, payer funds and receiving capacity. Commit debit/credit, unit/cost-basis transfer, ownership/provenance, statistics event and task result together. Duplicate requests return the previous result without applying it again. Rejections leave all authoritative balances/items unchanged and explain the failed condition.
+Validate session/request ID, participants, current interaction access/range/state, quote and revisions, positive integer quantity in the item's canonical measurement unit, reserved quantity, stock, legal transfer permissions within the game, resulting package footprints, payer funds and receiving capacity. Commit debit/credit, unit/cost-basis transfer, quality and provenance transfer, sweetener units, ownership/provenance, statistics event, relationship/Trust change and task result together. Duplicate requests return the previous result without applying it again. Rejections leave all authoritative balances/items unchanged and explain the failed condition.
 
-World attacks, restraint, participant death, leaving range or cancellation interrupt an uncommitted session. If the transaction already committed, keep it committed and resolve subsequent crime/combat separately. Police consequences are generated by observations, not by partially rolling back commerce. A pause on the confirmation screen cannot expire time; concurrent already-committed state changes still require revision validation on resume/confirm.
+If the seller's $10,000 carried-cash cap would be exceeded by the payment, reject or reduce the quantity before the deal commits and show the maximum payable quantity. No automatic Checking overflow and no invented buyer funds. World attacks, restraint, participant death, leaving range or cancellation interrupt an uncommitted session. If the transaction already committed, keep it committed and resolve subsequent crime/combat separately. Police consequences are generated by observations, not by partially rolling back commerce. A pause on the confirmation screen cannot expire time; concurrent already-committed state changes still require revision validation on resume/confirm.
 
 <a id="sec-4-8-7"></a>
-#### 4.8.7. Inventory, confiscation and cost basis
+#### 4.8.7. Inventory, quality lots, confiscation and cost basis
 
-Drugs use the common grid and stack rules ([§4.14](#sec-4-14)), including equipped bag sub-inventories. Each physical package is one inventory instance with a commodity ID, positive canonical quantity, derived packaging tier, footprint, model and cost/provenance lots. No independent drug capacity or secondary stack of full packages exists. Capacity depends on valid free cells and the four tier footprints. Safehouse and store containers have their own grids; access requires actual presence/authorization.
+Drugs and precursors use the common grid and stack rules ([§4.14](#sec-4-14)), including equipped bag sub-inventories. Each physical package is one inventory instance with a commodity ID, positive canonical quantity, **quality grade**, derived packaging tier, footprint, model and cost/provenance lots. Precursors and raw lots are separate item definitions with fixed authored footprints and stack limits (§4.8.11). No independent drug capacity or secondary stack of full packages exists. Capacity depends on valid free cells and the four tier footprints. Safehouse, workstation and store containers have their own grids; access requires actual presence/authorization.
 
-**Automatic conversion.** Merge compatible quantities of the same commodity within an authorized inventory operation. Fill the selected destination package up to its Tier IV cap; any excess remains in or creates separate packages with their own instance IDs and footprints. New acquisitions consolidate into compatible accessible destination packages in stable instance-ID order before allocating new packages. Splitting derives the smallest fitting tier for both resulting quantities. A package can never exceed its commodity’s maximum. Repacking, pickup, purchase, sale, handover and storage transfers preflight all resulting footprints and reservations, including rotation and released source cells. If the complete requested result cannot fit, reject atomically without moving goods or silently dropping overflow; show the capacity conflict. No remote consolidation across inaccessible containers. Refresh world/held meshes and grid icons from committed state, not from independent presentation counters.
+**Automatic repackaging and quality.** Merge compatible quantities of the same commodity **and the same quality grade** within an authorized inventory operation. Lots of different grades never merge; free-form blending or cutting is out of scope, so differing grades remain separate packages. Fill the selected destination package up to its Tier IV cap; any excess remains in or creates separate packages with their own instance IDs and footprints. New acquisitions consolidate into compatible accessible destination packages in stable instance-ID order before allocating new packages. Splitting derives the smallest fitting tier for both resulting quantities. A package can never exceed its commodity's maximum. Repacking, pickup, purchase, sale, handover, workstation output and storage transfers preflight all resulting footprints and reservations, including rotation and released source cells. If the complete requested result cannot fit, reject atomically without moving goods or silently dropping overflow; show the capacity conflict. No remote consolidation across inaccessible containers. Refresh world/held meshes and grid icons from committed state, not from independent presentation counters.
 
-Maintain identity/provenance compatibility, ownership authority and reservations when merging; evidence-custody items cannot merge through ordinary inventory operations. Physical handovers show the actual resulting package variant; the trade challenge reserves quantities without changing ownership until confirmation. Apply the same rules to NPCs and the player.
+Maintain identity/provenance compatibility, ownership authority and reservations when merging; evidence-custody items cannot merge through ordinary inventory operations. Physical handovers show the actual resulting package variant; negotiation reserves quantities without changing ownership until confirmation. Apply the same rules to NPCs and the player.
 
-Keep cost-basis lots within stacks. Splitting/merging preserves total integer acquisition cost and original lot/provenance references; for a lot costing C dollars with Q original units, cumulative cost assigned to the first k units is R(C × k/Q); each split or sale receives the difference from the previous cumulative allocation. Persist original C, Q and consumed-unit count, so partitioning and reload never create or lose cost basis; use deterministic oldest-lot-first consumption when sold. A transfer is not a sale and never creates profit. Carried drugs are lost on death; arrest moves actual surviving units into evidence/forfeiture. Stored drugs persist unless a separate authorized search/seizure affects them. Loss events record value/cost separately from realized trading profit.
+**Cost basis.** Keep cost-basis lots within stacks. Produced goods carry cost equal to the consumed precursor lots plus configured utility and wage costs, allocated by integer arithmetic at the job commit. Splitting/merging preserves total integer acquisition cost and original lot/provenance references; for a lot costing C dollars with Q original units, cumulative cost assigned to the first k units is R(C × k/Q); each split or sale receives the difference from the previous cumulative allocation. Persist original C, Q and consumed-unit count, so partitioning and reload never create or lose cost basis; use deterministic oldest-lot-first consumption when sold. A transfer is not a sale and never creates profit. Carried drugs are lost on death; arrest moves actual surviving units into evidence/forfeiture. Stored drugs and equipment persist unless a separate authorized search/seizure affects them. Loss events record value/cost separately from realized trading profit. Sweetener units and employee or street-dealer shares are cost-basis events, not free output.
 
 <a id="sec-4-8-8"></a>
 #### 4.8.8. Events, progression and feedback
 
-Required market events: one temporary demand modifier and one supply event fulfilled by actual delivered inventory. Events store ID, affected dealer/commodity, start/end times, seed/index and priority. Resolve overlapping price modifiers deterministically and clamp them. Event expiry restores quote rules, not past transactions. Messages and markers go only to discovered eligible contacts; no global exposure of hidden events.
+Required market events: one temporary demand modifier and one supply event fulfilled by actual delivered inventory, extended to precursors (a supplier shortage raises precursor quotes; a delivered shipment restocks them). Events store ID, affected counterpart/commodity/precursor, start/end times, seed/index and priority. Resolve overlapping price modifiers deterministically and clamp them. Event expiry restores quote rules, not past transactions. Messages and markers go only to discovered eligible contacts; no global exposure of hidden events.
 
-Track purchases, sales, quantities, expenditure, gross revenue, realized profit, loss costs, discovered dealers, completed orders and relevant milestones. Progress comes from net profit, relationships, authored/repeatable assignments and broader economic goals. No extra trade currency or exclusive Role. Achievements consume persistent milestone IDs once; platform integration remains later work.
+Track purchases, sales, quantities, expenditure, gross revenue, realized profit, loss costs, discovered dealers and suppliers, customers recruited, orders completed and failed, batches produced by grade, laundered amount, street-dealer remittances and relevant milestones. Progress comes from net profit, relationships, Street Presence, authored/repeatable assignments and broader economic goals. No extra trade currency or exclusive Role. Achievements consume persistent milestone IDs once; platform integration remains later work.
 
 <a id="sec-4-8-9"></a>
 #### 4.8.9. Implementation boundary
 
-Required: all six commodities, four automatic physical packaging tiers per commodity, 24 presentation variants, three functioning contacts, both unique minigames, grid/bag/local storage integration, finite funding/stock, cash-only payment enforcement, quote refresh, two event types, evidence-based risk and quantity aggregation, confiscation, persistent statistics and task integration. Reuse Economy, Transaction, Inventory, Affiliation, Mission, Encounter, Notification and Save services. Static definitions are separate from runtime dealer/session/market state. Only the bounded fictional LDM-01 game-batch production task and actual compound storage/exchange under §4.9.9 are in scope. Realistic production mechanics, an unbounded global supply chain and a larger dealer network remain outside Paradiso scope.
+Required: seven commodities, four physical packaging tiers per commodity and 28 presentation variants, three dealers and three precursor suppliers, the 22 precursor items of §4.8.11, the production chains and station family of §4.8.11–§4.8.12, quality grades, the single haggling engine with phone, street and wholesale variants, customers, samples, orders and meetups, dependency and consumption, employees and street dealers at a 20% cut, Street Presence and bounded territory disputes, laundering through player-operated lawful businesses, investigative leads, cash-only settlement enforcement, quote refresh, two event types, evidence-based risk and quantity aggregation, confiscation, persistent statistics and task integration. Reuse Economy, Transaction, Inventory, Affiliation, Employment, Mission, Encounter, Notification, Knowledge, Personality and Save services. Static definitions are separate from runtime supplier/session/market/chain state.
+
+Outside scope: a larger dealer network than the three dealers and three suppliers, global trade routes, vehicle smuggling, real-process fidelity of any kind, free-form mixing/cutting of finished drugs, drug-dependent mission trees, and brand-new currencies. The production system is the same bounded, non-instructional model for the player, residents and Organization compounds (§4.9.9.4).
 
 <a id="sec-4-8-10"></a>
 #### 4.8.10. Commodity economy, household finance and legal consequences
 
-The six configured commodity markets, three real dealers, packaging/minigames, quote refresh and funding/risk contracts remain unchanged. A dealer is a persistent resident with actual inventory, funds, needs, relationships, career/life obligations and known restrictions. If unavailable through custody, death, injury or conflicting duty, only actual authorized successor or alternate dealer with stock may provide service; no new invisible supplier, reset stock or independent money. Marker effects apply only preauthored dealer quote modifiers at new quote issuance; no retroactive price change of accepted offer. Ordinary business or personal wealth never converts illicit goods into lawful stock, and private trade receipts do not automatically appear as public legal facts. Confiscation changes actual container/owner/custody and cost basis, then impacts dealer/buyer financial planning and outstanding obligations; no duplicated lost lots. A known verified conviction can affect unrelated career selection under [§4.19.12](#sec-4-19-12) without exposing private transactions. Friends may refuse, report, end commitments or react to known conduct; a mere association is not offense evidence. NPC seeking income evaluates feasible lawful and other supported opportunities within knowledge, temperament, eligibility and existing autonomous-operation cap; financial hardship does not automatically choose this market. Trade profits cannot satisfy bank documented eligible earning screen by hidden illicit income and cannot be silently routed into another treasury. A player cannot assign a task to an NPC based on hidden private dealer location or withdraw crew/affiliation money for personal trade without authorization. Preserve dealer availability, quote/reservation, actual stock/funds, activity costs, evidence and related history across load; interrupted challenges maintain prior settled transfers and cancel reservations as already specified.
+Dealers, suppliers, customers, street dealers and employees are persistent residents with actual inventory, funds, needs, relationships, career/life obligations and known restrictions. If one is unavailable through custody, death, injury or conflicting duty, only an actual authorized successor or alternate with stock may provide service; no new invisible supplier, reset stock or independent money. Marker effects apply only preauthored quote modifiers at new quote issuance; no retroactive price change of an accepted offer. Ordinary business or personal wealth never converts illicit goods into lawful stock, and private trade receipts do not automatically appear as public legal facts. Confiscation changes actual container/owner/custody and cost basis, then impacts counterparties' financial planning and outstanding obligations; no duplicated lost lots. A known verified conviction can affect unrelated career selection under [§4.19.12](#sec-4-19-12) without exposing private transactions. Friends may refuse, report, end commitments or react to known conduct; a mere association is not offense evidence.
+
+**Resident participation.** A resident seeking income evaluates feasible lawful and other supported opportunities within knowledge, temperament, eligibility and the existing autonomous-operation cap; financial hardship does not automatically choose this market. A resident may take any of these roles independently, each through the same commands as the player: **consumer**, **customer**, **street dealer** for an employer (§4.8.14), **grower or processor** at a station they have access to, **independent producer-seller** operating their own residential or leased premises, and **precursor reseller**. Each role depends on personality (law-abidingness, risk tolerance, greed, loyalty), needs, debts, knowledge of the opportunity and capability. Independent resident operators buy precursors, run stations, sell to dealers or customers and are subject to the same police response, theft and market constraints; their stock, cash and equipment are actual objects. The aggregate number of resident illicit operators is capped by the existing autonomous-operation cap so the island economy remains stable; limits are configurable.
+
+**Money rules.** Trade profits cannot satisfy the bank's documented eligible-earning screen through hidden illicit income and cannot be silently routed into another treasury. Laundered funds (§4.8.16) retain provenance and are likewise excluded from that screen. A player cannot assign a task to an NPC based on hidden private dealer location, or withdraw crew/affiliation money for personal trade or production, without authorization. Preserve supplier and dealer availability, quote/reservation, actual stock/funds, activity costs, evidence and related history across load; interrupted negotiations maintain prior settled transfers and cancel reservations as already specified.
+
+<a id="sec-4-8-11"></a>
+#### 4.8.11. Production chains and the precursor catalog
+
+**One chain model.** Every commodity is defined by a versioned **ProductionChainDef**: an ordered list of stages, each a transformation *input lots → station → output lots* with a duration, a care or attention policy, a quality contribution and a cost allocation. Two families share the model.
+
+- **Grown family (Weed, Cocaine, Heroin):** Plant → Water → Grow → Harvest → process stages (Weed: Dry; Cocaine and Heroin: Cauldron then Oven) → Package.
+- **Synthesized family (Pills, Acid, Ecstasy, Meth):** Chemistry Station (prepare) → reaction or finishing stages (Lab Oven, Pill Press, Blotter Table or Break Table, per drug) → Package.
+
+Stages exchange **intermediate lots** (Harvest Lot, Dried Lot, Base Lot, Prepared Mix, Reacted Batch, Finished Bulk Lot). Intermediate lots are real inventory objects with fixed footprints, carry quality progress, cost basis and provenance, are not commodities, cannot be sold to customers and may be moved between stations, containers and workers. Output is a **Finished Bulk Lot** that becomes sellable commodity packages only at the Packaging Table (§4.8.12), where the actor chooses the package tier(s) to produce from the lot, up to the commodity maximum.
+
+**Precursor catalog.** Twenty-two precursor items support the seven chains. Prices are Standard-grade anchors in Paradiso dollars; the **Refined** grade of any precursor costs +60%, is sold only through the broker (§4.8.3) and raises the quality ceiling (§4.8.13). Class: **U** unrestricted, **R** restricted, **X** prohibited-market (§4.8.3). "Role" is a gameplay label only.
+
+Commodity | Precursor | Role in the chain | Class | Unit price
+|---|---|---|:-:|---:|
+| Weed | **Cannabis Seed (Green)** | Seed stock for the planter | U | $14 |
+| Weed | **Cannabis Seed (Purple)** | Growing medium for the planter | U | $10 |
+| Weed | **Marijuna** | Nutrient feed during Grow | U | $6 |
+| Pills | **Safrole** | Active compound | X | $180 |
+| Pills | **Tabulon** | Tablet binder | U | $35 |
+| Pills | **Glazex** | Coating | U | $50 |
+| Acid | **Sporaline** | Active base | X | $300 |
+| Acid | **Perforet** | Blotter stock | U | $90 |
+| Acid | **Dilutex** | Carrier solution | U | $90 |
+| Ecstasy | **Ergot** | Core compound | X | $450 |
+| Ecstasy | **Ambrosyl** | Precursor oil | X | $350 |
+| Ecstasy | **Prismalite** | Press dye | U | $100 |
+| Meth | **Pseudo** | Base compound | X | $500 |
+| Meth | **Ephedrine** | Reaction catalyst | X | $350 |
+| Meth | **Red Phosphorus** | Process solvent | R | $150 |
+| Meth | **Cerulyx** | Blue finishing tint (premium additive) | R | $200 |
+| Cocaine | **Coca leaves** | Seedling stock for the planter | X | $320 |
+| Cocaine | **Ecgonine** | Extraction solvent | R | $170 |
+| Cocaine | **Calcior** | Conditioning agent | R | $110 |
+| Heroin | **Opium Poppy** | Bulb stock for the planter | X | $380 |
+| Heroin | **Morphine** | Conversion agent | X | $300 |
+| Heroin | **Lymex** | Precipitating agent | R | $110 |
+
+Precursors are ordinary stackable inventory items (1×1, stack 20) with lot cost basis and a freshness flag only where a stage requires it. Every precursor must be obtainable from at least one supplier in §4.8.3; no precursor can be sold to a customer or consumed as a commodity.
+
+**Standard batch table.** A Standard Batch is the unit a chain produces from one set of inputs at Standard quality. Grown-family chains run per plant lot; synthesized chains run per batch. Cost is the sum of Standard-grade inputs and the optional premium additive is an extra unit of the item shown, raising the quality ceiling by +8 (§4.8.13).
+
+| Commodity | Inputs per Standard Batch | Premium additive | Output (Standard) | Reference value | Input cost | Min. equipment | Chain stage durations (world hours) |
+|---|---|---|---|---:|---:|:-:|---|
+| Weed | 1 Cannabis Seed (Green) , 1 Cannabis Seed (Green), or 1 Cannabis Seed (Purpple) | +1 Marijuna | 28.350 g (Ounce) | $150 | $30 | E1 | Sprout 4, Grow 10, Flower 8, Dry 6 |
+| Pills | 2 Safrole, 2 Tabulon, 1 Glazex | +1 Glazex | 20 pills (Bottle) | $1,200 | $480 | E2 | Prepare 4, Press 3 |
+| Acid | 2 Sporaline, 2 Perforet, 2 Dilutex | +1 Dilutex | 20 tabs (Sheet) | $2,400 | $960 | E2 | Prepare 5, Cure 4 |
+| Ecstasy | 2 Ergot, 2 Ambrosyl, 1 Prismalite | +1 Prismalite | 20 tablets (Bag) | $4,200 | $1,700 | E3 | Prepare 6, Oven 8, Press 3 |
+| Meth | 2 Pseudo, 2 Ephedrine, 1 Red Phosphorus | +1 Cerulyx | 20 g (Package) | $4,800 | $1,650 | E3 | Prepare 6, Oven 10, Break 2 |
+| Cocaine | 4 Coca leaves, 3 Ecgonine, 2 Calcior | +1 Calcior | 20 g (Package) | $5,400 | $2,010 | E3 | Grow 36, Cauldron 8, Oven 6 |
+| Heroin | 4 Opium Poppy, 3 Morphine, 2 Lymex | +1 Lymex | 20 g (Package) | $6,500 | $2,640 | E3 | Grow 32, Cauldron 6, Oven 6 |
+**Stage rules.**
+- **Plant.** For Cocaine and Heroin the planter, light and irrigation must be at least E2. Seeds, seedlings or bulbs are loaded into a Planter. A planter holds a fixed number of plant lots by variant (§4.8.12). Planting commits and consumes the inputs.
+- **Water and care.** Growing stages define **care windows**: periods in which the plant lot needs one watering, and for Grow, one feed. A care action by an actor present at the station (or by an assigned worker) satisfies the window. A missed window adds Neglect (§4.8.13); a lot reaching three missed windows dies as a recorded loss. Irrigation equipment satisfies watering windows automatically at its tier's reliability. Water is a free utility with no item.
+- **Grow, Harvest.** Growth time passes at the station's reference speed, affected by light and equipment tier. Harvest is a KLASP action that moves the plant lot's output to a Harvest Lot in the actor's inventory.
+- **Dry, Cauldron, Oven, Prepare, Press, Cure, Break.** Each is a timed station job: load the required intermediate lot and precursors, start, wait, collect. The stage's duration is fixed by the chain definition and the station tier. An actor may stay to **Tend** for a quality bonus (§4.8.13); automation and absent actors proceed without it.
+- **Package.** At a Packaging Table the actor selects the Finished Bulk Lot and the package tiers to produce. Packaging takes a short action time proportional to package count and converts the lot into commodity packages carrying quality, cost basis and provenance. Packaging is not an automatic side effect of production.
+
+**Reservation and commit.** A job reserves actual inputs, the station, the worker, utility capacity and output space. The input consumption and output creation commit atomically at validated completion. Interruption before commit releases reservations; interruption after commit preserves output and costs. Offscreen jobs resolve only after the same world duration and checks; no output is created when skipped or paused. Output lots receive unique IDs and job receipts; no re-creation on load, transfer or retry. A job can be stopped by station damage, theft, closure, power loss, absence, eviction, seizure, unavailable stock or capacity, and records the cause.
+
+<a id="sec-4-8-12"></a>
+#### 4.8.12. Equipment, stations and property tiers
+
+**Station family.** SO-81 is the single production SmartObject archetype ([§4.20.9](#sec-4-20-9)) with the following variants. Each variant has a stable ID, a footprint, power draw, equipment tiers E1–E4, an input and output container, a status light, an interaction prompt set (Load, Start, Tend, Collect, Cancel before commit, Inspect) and a generic working animation and audio loop.
+
+| Variant | Used by | E1 | E2 | E3 | E4 |
+|---|---|---|---|---|---|
+| Planter | Grown family | Pot, 1 plant, $40 | Tray, 4 plants, $180 | Raised bed, 12 plants, $900 | Hydro rack, 40 plants, $4,200 |
+| Grow light and tent | Grown family (light bonus, enclosure) | — | Light $180, tent $350 (8 plants) | Light array $1,100 | Light array $3,600 |
+| Irrigation | Grown family | — | — | Drip kit $750 | Automated manifold $2,800 |
+| Drying rack | Weed | Hand rack $120 | Rack $500 | Cabinet $1,800 | — |
+| Cauldron | Cocaine, Heroin | — | $1,400 | $4,500 | $12,000 |
+| Lab oven | Ecstasy, Meth, Cocaine, Heroin | — | $1,800 | $5,500 | $15,000 |
+| Chemistry station | Synthesized family | $900 | $2,600 | $7,500 | $20,000 |
+| Pill press | Pills, Ecstasy | — | $1,500 | $6,000 | — |
+| Blotter table | Acid | — | $1,100 | $3,500 | — |
+| Break table | Meth | — | $900 | $3,200 | — |
+| Packaging table | All | $150 | $900 | $3,500 | — |
+
+Tier effects: **E1** speed ×1.00, batch capacity 1; **E2** speed ×1.10, capacity 2, quality +3; **E3** speed ×1.25, capacity 4, quality +6; **E4** speed ×1.50, capacity 8, quality +10. Commodity minimum equipment tiers are in §4.8.11; a chain cannot begin below its minimum for every required stage. Equipment is ordinary heavy inventory delivered by the supplier named in §4.8.3 (E1–E2 horticulture counter; E3 chemical wholesaler; E4 broker), installed at a qualified anchor by an actor with property rights, and can be removed, stored, sold or seized under ordinary item rules. Sale value is a bounded fraction of purchase price. Equipment is not a commodity and is not itself an offense to own.
+
+**Property classes and capacity.** Production capacity belongs to the premises, not the player. The class is derived from the existing property type ([§4.20.10](#sec-4-20-10)); no property is reclassified by this system.
+
+| Class | Typical premises | Station slots | Plant slots | Power capacity | Employee cap |
+|---|---|---:|---:|---:|---:|
+| A | Private house, duplex unit, apartment unit | 3 | 8 | 4 | 2 |
+| B | Workshop, small commercial unit, garage | 8 | 24 | 12 | 6 |
+| C | Warehouse, industrial or large commercial | 20 | 96 | 40 | 20 |
+| D | Organization compound (§4.9.9) | Per §4.9.9 anchors | Per §4.9.9 anchors | Per §4.9.9 | Per §4.9.9 |
+
+Station slots and plant slots are consumed by installed equipment; a station's **power draw** is 0 (planter, drying, break, packaging), 1 (light, tent, irrigation, press), 2 (chemistry station, cauldron) or 3 (lab oven) units, multiplied by 1.0 (E1–E2), 1.5 (E3) or 2.0 (E4), rounded up. Exceeding the premises' power capacity trips the breaker: all powered stations stop with a visible status; no stage output is lost. Utility cost is $0.50 per power unit per world hour of actual running, added to the premises' Bills and to production cost basis. A property with too few slots remains useful as a safehouse; an empty shell stays empty until equipment is actually installed.
+
+**Rights and leases.** Production equipment may be installed only by an owner or by a tenant whose lease permits modification. Unauthorized production in leased premises is a lease violation under [§4.2.1](#sec-4-2-1) if the owner discovers actual use or evidence; consequences are the existing eviction, deposit and notice rules, not a new penalty. Compounds under [§4.9.9](#sec-4-9-9) use their Organization-authorized anchors and activity IDs; their production uses the same chain definitions, stations and quality rules with a faction-funded payer.
+
+**Operation signature.** Each running station contributes a bounded **Operation Signature** to its premises, used only by §4.8.17: light and heat for grow equipment, odor for processing equipment and noise for presses and ovens. The signature affects the chance that residents who are actually nearby notice something, not any global suspicion value.
+
+<a id="sec-4-8-13"></a>
+#### 4.8.13. Quality, dependency, consumption and tolerance
+
+**Quality score.** Every produced lot has a **Quality Score** from 0 to 100, set at the final production stage and carried through packaging.
+
+Quality = clamp(45 + grade bonus + equipment bonus + skill bonus + attention bonus + additive bonus − neglect penalty, 0, 100), where grade bonus is +0 (Standard precursors) or +12 (Refined), equipment bonus is the station's tier bonus, skill bonus is +0, +5 or +10 for Novice, Skilled or Expert, attention bonus is +3 per completed **Tend** prompt (maximum +9 per stage), additive bonus is +8 when the optional premium additive is supplied, and neglect penalty is −7 per missed care window.
+
+| Grade | Score | Value multiplier | Notes |
+|---|---:|---:|---|
+| Rough | 0–39 | ×0.65 | Neglected or damaged production |
+| Standard | 40–69 | ×1.00 | Default outcome |
+| Fine | 70–89 | ×1.35 | Requires a high equipment tier plus Refined precursors or sustained skill and attention |
+| Prime | 90–100 | ×1.75 | Requires essentially every bonus, including a Refined grade and the additive |
+
+Quality grades are visible on the package, in inventory and in quotes; they never need to be guessed. Buyers state preferred and minimum grades in orders. Quality never changes a package's footprint, and different grades never merge ([§4.8.7](#sec-4-8-7)).
+
+**Production experience.** Every resident has a persistent **Production Experience** per family (grown, synthesized) from 0 to 100 that increases with completed jobs and decays slowly with inactivity. Novice is 0–24, Skilled 25–59 and Expert 60–100. Skill also modifies station speed (×1.00, ×1.10, ×1.25). No other skill tree is introduced.
+
+**Tend prompts.** A **Tend** action is a short, generic, non-instructional prompt (hold or tap inside a wide window, repeated up to three times during a stage). It is optional, awards no hidden bonus beyond +3 quality each, and has a timing-free accessible alternative. A worker assigned to the station performs it automatically at a seeded success rate set by skill.
+
+**Dependency.** Every resident, including the player, has a persistent **Dependency** value from 0 to 100 per commodity. Each use adds a commodity-specific amount (Weed 2, Pills 4, Acid 1, Ecstasy 3, Meth 8, Cocaine 7, Heroin 10) scaled by quality grade (Rough ×0.8, Prime ×1.2). Dependency falls each abstinent world day (Weed 1, Pills 1.5, Acid 2, Ecstasy 2, Meth 1.5, Cocaine 1.5, Heroin 1). Bands: **Occasional** below 30, **Regular** 30–59 (more frequent orders, small price tolerance), **Dependent** 60–84 (reservation price up to +25%, withdrawal after two days of abstinence), **Severe** 85 and above (withdrawal after one day, needs and work impact, higher risk of seeking other suppliers, theft or collapse). Withdrawal is a temporary mood, stamina and focus penalty that clears on use, rehabilitation or time. Dependency feeds customer reservation prices (§4.8.4), order frequency (§4.8.5), budget share, loyalty and the Needs and Personality systems ([§4.4](#sec-4-4), [§4.10](#sec-4-10)). Treatment and recovery use the existing medical services and add no new facility.
+
+**Overload and overdose.** Each use adds to a rolling **Overload** meter weighted by commodity severity and quality (Prime ×1.5, Rough ×0.8) and reduced by tolerance. When Overload exceeds a resident's capacity, an overdose event occurs: the resident collapses and a medical emergency begins; bystanders react through the existing perception and personality systems; EMT dispatch follows [§4.19.6.1](#sec-4-19-6-1). Untreated beyond a configured number of world minutes the resident dies. A death creates ordinary cases and records; the seller is implicated only through actual evidence and knowledge. The player and NPCs follow the same rule.
+
+**Player consumption.** The player may **Use** a Tier I unit from the hotbar or inventory (a one-unit transfer that removes the unit). Effects are temporary modifiers to existing stats (stamina, accuracy, movement, damage, relationship gains and screen presentation). All values below are tuning defaults and are scaled by quality grade (±20%).
+
+| Commodity | Effect name | Duration | Benefit | Cost |
+|---|---|---:|---|---|
+| Weed | Calm | 8 min | Stamina recovery +30% | Accuracy spread +10% |
+| Pills | Numbed | 10 min | Incoming stagger and pain effects −25% | Reaction time +15% |
+| Acid | Distorted | 12 min | None (perceptual distortion) | Distortion, social misreads, panic risk |
+| Ecstasy | Euphoric | 10 min | Relationship gains from social actions ×1.5 | Stamina drain +15%, mood comedown |
+| Meth | Wired | 12 min | Sprint stamina drain −50%, movement +8% | Accuracy spread +20%, crash (max stamina −30% for 10 min) |
+| Cocaine | Confident | 6 min | Combat Focus gain +25%, movement +5% | Short crash |
+| Heroin | Heavy | 12 min | Incoming damage −35% | Movement −25%, camera sway, high Overload |
+
+Use is observable conduct. Unauthorized possession remains O08 on valid discovery; use alone creates no new offense. The game never presents instructional dosing, routes of use or technique.
+
+**NPC consumption.** Residents consume under the Needs, Personality and Schedule systems at appropriate venues and times, using real purchased units; consumption off screen is an abstract state change with the same Dependency and Overload effects, and on-screen consumption requires the physical item. Residents without access, funds or willingness do not consume, and a missing supply raises their need to find a seller, which creates demand for the player and competitors.
+
+<a id="sec-4-8-14"></a>
+#### 4.8.14. Employees, street dealers and automation
+
+**Employees.** A player or resident who owns or legitimately operates premises with installed stations can hire willing residents under an explicit agreement, using the same hiring, agreement and management-rights rules as [§4.6.3](#sec-4-6-3) and the crew rules of [§4.7.11](#sec-4-7-11). Employment is an off-books arrangement: it carries no withholding, no Union benefit and no documented earnings. Roles:
+
+| Role | Duties | Wage per standard shift (6 world hours 24 minutes) |
+|---|---|---:|
+| Grower | Plant, water, feed, tend, harvest and dry | $210 |
+| Processor | Prepare, tend and collect at chemistry, cauldron, oven, press, blotter and break stations | $320 |
+| Packager | Package finished bulk lots into the requested tiers | $190 |
+| Courier | Move listed lots between the owner's containers and premises, or to a listed supplier or buyer, within one district or by authorized crossing | $195 |
+| Street Dealer | Sell assigned stock (below) | 20% of agreed sale totals |
+
+Wages are paid weekly in physical cash from the employer's cash container, derived from the civilian entry benchmark plus a configured risk premium, and are cost-basis expenses of the operation. An unpaid wage creates an arrear, lowers Loyalty and can end the agreement. Employee count is bounded by the premises' class (§4.8.12) and by a global cap for each employer (initial default 24).
+
+An employee is a real resident with a **Production Experience** (§4.8.13), **Loyalty**, **Greed**, **Risk tolerance** and **Willingness**, all derived from personality, needs and relationships. A resident declines illicit work when their personality, ethics, fear, existing job or relationships conflict with it; hiring never forces a resident. Employees follow their own schedules, needs and breaks and work only during the agreed hours. An employee can quit, steal, inform, be arrested, be injured or die. The employee's knowledge of the employer follows the Knowledge system: an arrested employee may disclose what they actually know, and nothing else.
+
+**Street dealers.** A Street Dealer is an employee who sells the employer's stock and keeps a **20% cut** of every sale. The agreement states:
+
+| Term | Meaning |
+|---|---|
+| District(s) | Where the dealer sells; also the Street Presence they build for the employer (§4.8.15) |
+| Stock allotment | Actual lots handed over by physical transfer; the dealer cannot sell stock they do not carry |
+| Price floor | Minimum accepted price as a percentage of the standard offer, from 70% to 120% in 5% steps |
+| Quality minimum | Minimum quality grade the dealer may sell |
+| Customer pool | The employer's recruited customers only, or open street sales |
+| Schedule | Working hours within the dealer's own schedule |
+
+Dealer sales run through the same reduced NegotiationSession (§4.8.4) with no player involvement: the dealer accepts any offer at or above the price floor, counters once above the floor and refuses below it. The agreed total of each sale is **gross**; the cut is `floor(0.20 × gross)` rounded once per sale and the remainder is owed to the employer. The dealer carries sale cash (bounded by the same $10,000 carried-cash cap) and delivers the employer's share at shift end by physical handover to the employer or deposit into a stationary container named in the agreement. A **ledger** records each sale: commodity, quantity, price, customer, district, dealer cut and employer share. Reconciliation compares stock issued, stock sold and cash delivered.
+
+Dealers can **skim**: a dealer whose Greed exceeds Loyalty may keep more than the agreed cut with a seeded per-shift probability, creating a shortfall at reconciliation. The shortfall is a discoverable fact, not an automatic punishment; the employer may confront, renegotiate, dismiss or ignore. Dealers can also be arrested (carried stock and cash go to evidence and forfeiture under [§4.8.7](#sec-4-8-7)), robbed, intimidated by territory pressure (§4.8.15) or inform. A dealer sells only in districts where they are known and willing; an unwilling or absent dealer sells nothing.
+
+**Managers and standing orders.** An employer may delegate scoped management to a trusted employee (Skilled or better, high Loyalty) without granting equity or an automatic profit claim, mirroring §4.6.3. A manager may hire and dismiss within a stated budget, set standing orders and adjust dealer terms but cannot access personal Checking, Savings or other containers. Standing orders are set in the Town app Market tab, Operations view ([§4.15.2](#sec-4-15-2)): for each premises, **Produce** (target batches per week of a commodity at a minimum grade), **Restock** (buy named precursors from a named supplier at or below a price cap, using a designated cash container) and **Distribute** (assign stock to street dealers). A standing order is a stored instruction, not a free generator: it consumes real inputs and cash, uses real workers and stations, stops when anything is missing (inputs, cash, space, power, workers) and reports the reason by message. Employees buying from suppliers pay the standard offer or a haggle-free price within the cap; they never use the player's accounts. Production, restocking and distribution use the same transaction and job commits as manual play, so offscreen and onscreen results are identical.
+
+**Automation target.** With adequate premises, equipment, workers, standing orders and cash flow, a mature operation produces, packages, distributes and reports income without the player present, but it never operates without precursor supply, customer demand within Street Presence capacity, laundering capacity (§4.8.16) or police risk (§4.8.17). The player's role shifts to expansion, territory, supplier relationships and risk management.
+
+<a id="sec-4-8-15"></a>
+#### 4.8.15. Street Presence, territory and disputes
+
+**Street Presence.** Each seller (player or resident) has a **Street Presence** from 0 to 100 in each district: how known, trusted and available they are to that district's buyers. Presence rises with completed deals (+1, diminishing above 50), recruited customers (+2), repeat satisfied customers and relationships, and falls by 1 per world day without a deal, with arrests, with failed orders and with territory incidents. Presence sets customer capacity (§4.8.5), the share of the district's demand the seller can reach and the chance that undiscovered residents approach with deals. A street dealer's sales and agreed deals build their employer's presence in that district, not the dealer's own.
+
+**District demand.** Each district has a weekly **demand profile** per commodity derived from its resident population, venues (a nightclub raises Ecstasy and Cocaine demand, a bar raises Weed and Pills, and so on), residents' actual dependency and budgets, and competition. Demand is consumed by real sales; the authored §8.6 content pass sets default profiles. Competing sellers (independent resident dealers, supplied by the same market) and the three persistent dealers reduce the share available.
+
+**Local control.** Districts and the two or more local-control areas follow the affiliation-world model ([§4.9.8](#sec-4-9-8)). When a seller with Street Presence of 25 or more in a district sells in a place controlled by an Organization, the controlling Organization may notice through the existing knowledge and local-marker systems. A territory dispute proceeds only through these bounded steps, each tied to actual events and each reversible by the player's choices:
+
+1. **Notice.** A message or encounter from an Organization contact states that the seller is working controlled ground. The seller may withdraw from that district (presence is frozen with no penalty), negotiate or ignore.
+2. **Access agreement.** A haggled, one-time fee in physical cash buys a fixed access window (initial default 14 world days) for that district. This is a voluntary agreement, not a recurring tribute: it expires, is not automatically renewed and is not collected by the Organization on its own.
+3. **Pressure.** After an ignored notice, bounded events under [§4.9.8](#sec-4-9-8) may occur: harassment at meetups, intimidation of street dealers, attempts to take unattended stock. Each requires actual presence, knowledge and a valid authored hook; nothing is invented by a hidden territory score.
+4. **Conflict.** A bounded authored encounter ([§4.9.9](#sec-4-9-9), [§4.12](#sec-4-12)) may result. Resolution can be defeat, withdrawal, payment of an access fee or Organization-specific outcomes. No faction elimination and no map-wide war.
+
+Independent resident dealers do not enforce territory; they compete: they undercut quotes, build their own Street Presence and may attempt theft where they actually know of stock. Territory outcomes persist as ordinary markers and relationship records and never change tax, wage or lawful property value merely because a marker changed.
+
+<a id="sec-4-8-16"></a>
+#### 4.8.16. Cash handling and money laundering
+
+**Dirty cash.** Cash received from illicit sales is ordinary physical currency ([§4.6.2](#sec-4-6-2)) carrying an **illicit provenance** tag. It is subject to the $10,000 carried-cash cap, theft, loss and seizure like any cash. The cap makes cash volume a gameplay pressure: large operations must stash cash in secure containers, move it by couriers or convert it.
+
+**Bank deposit.** Dirty cash may be deposited into Checking under the existing teller and ATM rules, but each deposit above $1,000, or cumulative deposits above $1,000 in a rolling seven world days, creates a **Large Cash Record** attached to the account owner. A record is not an offense; it is an investigative lead (§4.8.17). Provenance does not follow money out of a bank balance, but illicit-source deposits never count toward the documented eligible-earning screen ([§4.8.10](#sec-4-8-10), [§4.6.9](#sec-4-6-9)).
+
+**Laundering through a front business.** A player or resident who operates a lawful business with real customer sales ([§4.6.3](#sec-4-6-3)) can run dirty cash through that business: at the till or back-office the owner (or a delegated manager) selects **Book Cash Sales** and chooses the dirty lots to record as ordinary sales. The transaction is a real money movement that removes the cash lots and adds the amount to the business's stationary till under the following rules.
+
+- **Capacity.** The business's weekly **laundering capacity** is 40% of its trailing four-week lawful gross sales (minimum $200 for a new business). Amounts within capacity are recorded as normal sales; amounts above capacity are recorded but raise the business's **Audit Pressure** by a configured amount per overage.
+- **Cost.** Booked cash is taxed like any retail sale (3% sales tax under [§4.6.5](#sec-4-6-5)) and carries a configured 7% cover cost for the receipts, stock and activity needed to look real, deducted at booking. The effective cost is therefore 10% of the amount.
+- **Provenance.** Booked funds in the business account are laundered: they are available as ordinary business revenue, reserves and owner distributions under §4.6.3, and they do not create Large Cash Records. They are marked **laundered** in the business ledger and never satisfy the documented eligible-earning screen, regardless of later transfers.
+- **Audit.** Audit Pressure decays slowly and rises with overage, with disproportionate revenue compared with actual customer receipts and with an investigation. At a configured threshold the business becomes eligible for the existing commercial investigation under [§4.19.13](#sec-4-19-13), whose evidence may support O37 ([§4.19.7](#sec-4-19-7)).
+- **No other channels.** Casino chip purchases are not sales and are not a laundering route ([§4.21.2](#sec-4-21-2)); pawn payouts, jewelry and Organization treasuries are not laundering routes; and no business may launder more than its capacity.
+
+Laundering is a deliberate, committed action by the actor. Nothing launders automatically, and a business's ordinary sales never absorb dirty cash without a command. The same command and ledger apply to residents who run fronts.
+
+<a id="sec-4-8-17"></a>
+#### 4.8.17. Heat, detection and investigative leads
+
+The illicit chain integrates with the Wanted/Heat, evidence and investigation systems ([§4.19](#sec-4-19)) only through actual observation, evidence and knowledge. Nothing is detected by a global score.
+
+**Legal predicates (summary of §4.19.7).** O08 possession and O19 trafficking apply to finished commodity packages and use quantity tiers under §4.8.2. **O34** applies to an actual committed prohibited production job or harvest with evidence of the responsible actor and verified scope; a mere workstation, an unfinished or intermediate lot, precursors, ordinary stock or affiliation are excluded. **O37 Money Laundering** applies to an actual committed laundering transaction with investigative evidence of its source (§4.8.16). Precursors and equipment have no possession offense.
+
+**Leads, not proof.** The following are investigative leads that can justify attention, interviews or a request for a warrant under the existing grounds and evidence rules, never a conviction, wanted level or arrest by themselves:
+- **Operation Signature complaints.** A running station's light, odor or noise ([§4.8.12](#sec-4-8-12)) may be noticed by residents who are actually nearby. Those with the personality and knowledge may report it. A report can cause a patrol check; the officer applies the existing consent and plain-view rules.
+- **Purchase records.** Class R purchases from the chemical wholesaler above its daily cap, and Large Cash Records (§4.8.16), are readable by investigators who obtain access under existing records rules.
+- **Customer and employee disclosure.** An arrested customer, employee or dealer discloses what they actually know to investigators according to personality and the knowledge system.
+- **Overdose and death cases.** A collapse or death with an identified source creates ordinary cases and records.
+- **Audit Pressure.** A business with high Audit Pressure becomes eligible for investigation (§4.8.16).
+
+**Search and seizure.** Search, warrant and raid behavior use the existing police authority, evidence and dispatch systems ([§4.19.1.7](#sec-4-19-1-7), [§4.19.2](#sec-4-19-2), [§4.19.13](#sec-4-19-13)). A lawful search of production premises may seize commodities, intermediate lots, precursors and equipment as evidence; confiscation changes actual custody and cost basis under §4.8.7, and the premises' stations stop. Production jobs seized or interrupted before commit cancel normally. Owners, workers and residents present may be arrested only on valid grounds.
+
+**Counterplay.** The player reduces exposure through ordinary choices: choosing remote or industrial premises, lower-output schedules, ventilation-class equipment tiers that reduce signature, hiring fewer or more loyal employees, paying for access in controlled districts, laundering within capacity and limiting Class R purchases. No single choice removes risk.
+
+<a id="sec-4-8-18"></a>
+#### 4.8.18. Data contract, persistence and balance fixtures
+
+**Static definitions** (versioned, separate from runtime state): CommodityDef (seven), PackageTierDef, PrecursorDef (22: ID, class, role, price anchor, stack, footprint), ProductionChainDef and ProductionStageDef (inputs, station variant, duration, care/attention policy, quality contribution), StationVariantDef (E1–E4 tier stats and prices), PropertyClassDef, QualityGradeDef, CustomerArchetype, NegotiationProfile (Patience, concession schedule, tell bands), SupplierDef (three), DealerDef (three), LaunderingPolicy and TerritoryPolicy.
+
+**Runtime records:**
+
+| Record | Contents |
+|---|---|
+| CustomerProfile | Resident ID, preferences, budget, price sensitivity, per-commodity dependency, Trust, loyalty, home district, sample history, active orders |
+| CustomerOrder | Order ID, customer, commodity, quantity, minimum grade, price window, deadline, meetup, state, receipts |
+| NegotiationSession | Session ID/version, participants, quote snapshot ID, seeded reservation price, Patience/Interest/Trust, round log, sweeteners, state, result receipt |
+| ProductionJob | Job ID, station instance, stage, input/output lots, worker, reserved utilities, start/due ticks, care/attention results, quality progress, receipts |
+| PlantLot / IntermediateLot | Lot ID, chain/stage, quality progress, neglect count, cost basis, provenance |
+| StationInstance | Variant, tier, premises/anchor, condition, power draw, state, owner |
+| DealerAgreement | Employer, dealer, districts, stock lots, price floor, quality minimum, customer pool, schedule, ledger, reconciliation |
+| ProductionExperience / Dependency / Overload | Per resident, per family or commodity |
+| StreetPresence / DemandProfile | Per seller and district / per district |
+| LaunderingLedger | Business, capacity window, booked amounts, Audit Pressure |
+| PurchaseRecord / LargeCashRecord | Counterparty, items or amounts, time, visibility |
+
+Persist all of the above in the atomic save snapshot with unique IDs, revisions and receipts. Rebuild transient prompts, focus and animation on load. Interrupted negotiations restore their saved state; interrupted jobs restore their reservations. Duplicate commands return their prior receipt. Legacy saves migrate by mapping existing LDM-01 batches to equivalent production jobs, existing six commodity packages to Standard-quality lots and existing negotiation state to a new session with the same seed; no money, stock or customers are created in migration.
+
+**Economy balance fixtures (initial).** Validate and tune against [§4.6.10](#sec-4-6-10):
+- A solo, manual E1 weed operation (4 plants) must net roughly 1.0–1.6× the Entry civilian benchmark per active hour over one grow cycle, including precursor and utility cost.
+- Each E2 chain must reach its commodity's Standard reference value at a precursor cost fraction of 20% to 45% of reference value; E3 and E4 chains improve speed, capacity and quality, not margin per unit.
+- A fully staffed Class C operation must be limited by customer capacity (Street Presence), laundering capacity and risk to a configured fraction of the theoretical output, so no operation can saturate the island economy.
+- Dirty cash volume at a mature operation must exceed the $10,000 carried-cash cap within a configured number of world days, so cash handling and laundering are required, not optional.
+- Street dealers at a 20% cut must be profitable for the employer when the dealer's reach exceeds what the employer could personally sell, and unprofitable when presence is already saturated.
 
 <a id="sec-4-9"></a>
 ### 4.9. Living World, Affiliation Operations and Missions
@@ -2504,7 +2829,7 @@ A bounded authored fictional protection-payment event may move actual funds thro
 <a id="sec-4-9-8-2"></a>
 ##### 4.9.8.2. Community, businesses and institution feedback
 
-For each affected resident, route actual witnessed/reported event through Knowledge then Personality. Visible threat or a credible communicated local incident may increase existing fear/suspicion, influence discretionary travel, invitations, job interest or willingness to visit affected venue; retain actual source and locality. A resident has no omniscient global safety knowledge and does not transfer belief to all contacts automatically. An essential duty cannot be dropped from fear alone; dispatch may arrange coverage/alternate route, reserve staffing and actual service fallback. Commerce changes when residents actually choose alternate venue, stay away, defer purchases or encounter stock/closure; businesses observe actual demand and adjust feasible stock and staffing, not prices by hidden territorial score. Dealer quote modifiers remain bounded preauthored marker effects under [§4.8](#sec-4-8), not every commodity or store. No tax rate, wage rate or legitimate title value changes merely on marker control. Property stigma must be tied to a verified lot-specific event as in §4.2.2.
+For each affected resident, route actual witnessed/reported event through Knowledge then Personality. Visible threat or a credible communicated local incident may increase existing fear/suspicion, influence discretionary travel, invitations, job interest or willingness to visit affected venue; retain actual source and locality. A resident has no omniscient global safety knowledge and does not transfer belief to all contacts automatically. An essential duty cannot be dropped from fear alone; dispatch may arrange coverage/alternate route, reserve staffing and actual service fallback. Commerce changes when residents actually choose alternate venue, stay away, defer purchases or encounter stock/closure; businesses observe actual demand and adjust feasible stock and staffing, not prices by hidden territorial score. Dealer and supplier quote modifiers remain bounded preauthored marker effects under [§4.8](#sec-4-8), not every commodity or store; territory pressure on illicit sellers follows [§4.8.15](#sec-4-8-15). No tax rate, wage rate or legitimate title value changes merely on marker control. Property stigma must be tied to a verified lot-specific event as in §4.2.2.
 
 Police act on independently acquired law grounds, not on control map or presumed community identity. Known complaints can create investigation/incident tasks, protective coverage within lawful allocation, scoped legal review and case disposition. Government may see communicated public service effects and actual reconciled budgets, request funded improvement, not declare guilt or seize property. Union can represent affected willing workers at an affected business; not a territorial combat actor. Medical and recovery services respond to actual injury and funding. The director may surface a known owner/worker grievance, voluntary support, return, leadership tension or community recovery; no fabricated victims or escalation. On transfer/removal of influence release only marker-derived tasks/permission; retain legal titles, employer agreements, case evidence and independent personal relationships. Stream-in carries actual participants and elapsed task stages; resolve a visible or abstract operation once. Persist snapshots, root/delta receipts, candidate expiry, game consequence decisions and related marker revision; do not reroll outcomes, harvest duplicate tribute or erase history on reload.
 
@@ -2551,13 +2876,13 @@ Exactly 24 signature activity definitions: six per each of the four Organization
 | YAK-04 Electronics brokerage | Eligible retail, office, warehouse | 15, 11, 04, 01 | Existing phone/used item commerce; supported electronic items, actual receipts and condition. |
 | YAK-05 Equipment restoration | Workshop, warehouse | 37, 18, 19 | Existing qualified funded maintenance, condition change on actual supported equipment, no new weapon modification or assembly process. |
 | YAK-06 Private accommodation enterprise | Lodging, equipped estate | 56, 24, 28, 30, 79 | Existing guest stays, paid service, real guest-room state; ordinary stock and business funds; preserve tenant rights. |
-| LDM-01 Illicit commodity production | Workshop, compatible warehouse | 81, 18, 19 | Abstract funded game batch, existing six-commodity definitions and quantity/provenance contract. No chemistry, recipes, operational techniques or manual packaging. |
+| LDM-01 Illicit commodity production | Workshop, compatible warehouse | 81, 18, 19 | Production chains of [§4.8.11](#sec-4-8-11)–[§4.8.13](#sec-4-8-13) for the seven commodities with Organization-funded precursors, SO-81 station variants, assigned workers and the shared quality rules; no chemistry, recipes or operational techniques beyond the abstract chain definitions. |
 | LDM-02 Nightclub enterprise | Nightclub | 70, 08, 01, 18, 29 | Existing staffed drink, dance and social services; funded receipts and commercial stock. |
 | LDM-03 Streetwear trading | Eligible retail, clubhouse with approved service space | 12, 26, 01, 18 | Existing ClothingIDs, retail tasks and transactions; actual garments and funds. |
 | LDM-04 Crew dispatch center | Clubhouse, office, warehouse | 43, 35, 19 | Authorized assignments, availability and actual resources/records; no automatic spawned crew. |
 | LDM-05 Beverage distribution | Warehouse, workshop, eligible commercial premises | 18, 40, 19, 78 | Supported commercial consumables and funded supply manifests; real drink stock/cash and delivery receipts. |
 | LDM-06 Bulk illicit shipment holding | Warehouse, depot | 18, 19, 40 | Storage/holding and bounded actual illicit supply commitment; existing physical commodity lots, stock and manifests. Not a production or retail exchange activity. |
-| KFN-01 Illicit commodity exchange | Eligible warehouse, clubhouse, office | 18, 19, 29, 74; existing trade interaction | Actual §4.8 exchange/quantity/quote and funded cash settlement, using existing eligible dealer/contact or bounded supported assignment; no new dealer or trade minigame. |
+| KFN-01 Illicit commodity exchange | Eligible warehouse, clubhouse, office | 18, 19, 29, 74; existing trade interaction | Actual §4.8 exchange/quantity/quote and funded cash settlement, using existing eligible dealer/contact or bounded supported assignment; no new dealer and no second negotiation system ([§4.8.4](#sec-4-8-4)). |
 | KFN-02 Secondhand equipment market | Eligible retail, workshop, office | 11, 04, 01, 18 | Existing used-goods appraisal and transfer; tools/eligible personal equipment, funds, provenance checks. Distinct from IMF high-value brokerage. |
 | KFN-03 Combat sports establishment | Recreation premises, compatible converted warehouse | 66, 67, 29, 79 | Existing sanctioned wrestling/cage events, real equipment and funded revenue; no new unlawful fighting mechanic or wager system. |
 | KFN-04 Set recreation lounge | Clubhouse, bar | 60, 61, 71, 29 | Existing pool, darts and social activity; personal belongings and recreation assets. No extra gambling. |
@@ -2591,7 +2916,7 @@ An operational Compound is provisioned initially with at least one funded, eligi
 
 Loot varies with the activity, real transactions, staffing and previous incidents: cash/valuables, clothing/food/electronics, existing six packaged commodities, canonical firearms/ammunition/attachments, abstract production lots, and supported records. No guarantee of high-value stock or full containers. Restock through funded procurement, committed actual transfer, lawful receipts or eligible batch output only. Apply existing market quote anchors, capacity, $10,000 physical cash cap and source/sink rules. Separate revenue, operating funds, owner's money and stolen assets; no rank multipliers, duplicated wages or hidden automatic profit. Losses alter operations, finances, needs and willingness through actual events.
 
-**Limited production scope.** Only LDM-01 and YAK-01 support production. SO-81 and SO-82 represent fictional, non-instructional batch workstations (see §4.20.9). Introduce non-realistic, non-equippable abstract GameSupply and ComponentLot item definitions, with stable catalog IDs, fixed authored footprint, finite funding, provenance, condition/count, inventory container and permitted uses. GameSupply is scenario/import-funded stock; component lots are generic fictional trade/recovery objects, not functional parts, ammunition, attachments or assembled firearms. No functional conversion into a firearm, real-world materials, recipes, equipment details, manufacturing procedures, chemical steps, realistic timings or skill trees. Generic work animation/progress only, no real-process minigame. The six commodities, 24 packaging variants, dealer count, denominations, quantity risk, firearm/attachment roster and pricing follow their respective catalog definitions. A batch definition contains abstract input lot quantity, game output ID/count, game duration, operator qualification, capacity constraints and funding reference; validate all in versioned tuning fixtures prior to acceptance, not arbitrary runtime generation. Initial test fixture uses opaque supply token(s) and one output lot in the smallest permitted inventory unit; balance tests determine production cost/cadence before content release. Production is a sink/source with explicit journal event, not duplication. No new commodity dealer, unbounded weapon industry or global supply chain. The NPC production task and player authorized generic work task share the exact same commit.
+**Production scope.** Only LDM-01 and YAK-01 support production. LDM-01 commodity production uses the chain model, SO-81 station family, precursors, quality rules and job commits of [§4.8.11](#sec-4-8-11)–[§4.8.13](#sec-4-8-13), with Organization-funded inputs and a faction payer; it adds no separate recipe system. YAK-01 uses SO-82, a fictional, non-instructional batch workstation (see §4.20.9), under the abstract rules that follow. Introduce non-realistic, non-equippable abstract GameSupply and ComponentLot item definitions, with stable catalog IDs, fixed authored footprint, finite funding, provenance, condition/count, inventory container and permitted uses. GameSupply is scenario/import-funded stock; component lots are generic fictional trade/recovery objects, not functional parts, ammunition, attachments or assembled firearms. For component lots there is no functional conversion into a firearm, real-world material, recipe, equipment detail, manufacturing procedure or realistic timing. No part of §4.8 or §4.9.9.4 contains real chemical, cultivation or processing steps. Generic work animation/progress only, no real-process minigame. The seven commodities, 28 packaging variants, dealer and supplier count, denominations, quantity risk, firearm/attachment roster and pricing follow their respective catalog definitions. A batch definition contains abstract input lot quantity, game output ID/count, game duration, operator qualification, capacity constraints and funding reference; validate all in versioned tuning fixtures prior to acceptance, not arbitrary runtime generation. Initial YAK-01 test fixture uses opaque supply token(s) and one output lot in the smallest permitted inventory unit; balance tests determine production cost/cadence before content release. LDM-01 balance follows §4.8.18. Production is a sink/source with explicit journal event, not duplication. No new commodity dealer or supplier, unbounded weapon industry or global supply chain. The NPC production task and player authorized generic work task share the exact same commit.
 
 Reserve actual inputs, station, available worker, output space and eligible funding. Commit input consumption and canonical output creation atomically at validated completion; interruption before commit releases inputs/holds; interruption after commit preserves output and costs. Station damage, theft, closure, absence, jurisdiction, unavailable stock and occupancy may stop a batch. Offscreen processing resolves only after the same world duration and checks; no output when skipped or paused. Output lots receive unique IDs and source batch receipts; no re-creation on load, transfer or retry. Criminal predicates are based on actual committed prohibited production or transfer and acquired evidence (O34/O35 in §4.19.7), not on a workstation's presence or private inventory. Physical holdings and unauthorized transfer use existing ownership, theft, confiscation and legal rules; component lots are not restricted institutional gear by default.
 
@@ -2622,7 +2947,7 @@ Tier 1 sponsored compound duties; tier 2 eligible member operations; tier 3 dele
 |---|---|
 | Property, economy, commerce §§4.2, 4.6 | Actual lease/title/access, funded fixtures/stock/tasks, payroll, lawful service/expenses, tax and closure only on existing valid grounds; lost receipts and condition affect appraisal under existing rules. |
 | Organizations/Institutions §4.7 | Rank, delegated task, roster availability, HQ, lawful scope, known conflict and local marker rights; no new posts. |
-| Commodity trading §4.8 | Existing six commodities, three dealers, quotes, packaging, real cost basis, supported batch/actual shipment provenance; no dealer expansion. |
+| Commodity trading and production §4.8 | Seven commodities, three dealers, three precursor suppliers, quotes, quality, packaging, real cost basis, chain job receipts and actual shipment provenance; same stations, quality rules and negotiation engine as the player. |
 | Personality, relationships, needs §§4.4–4.5, 4.10–4.12 | Assignments compete with schedules and life goals; known events affect fear, loyalty, memory, job/venue choice and narrative continuity. |
 | KLASP/inventory/equipment §§4.13–4.14, 4.17 | Validated contextual acts and actual physical loot, equipment permissions, capacity, provenance and unique transfers. |
 | Phone/HUD §4.15, §5 | Known location/contact/offer/status through existing applications and scoped map/journal; no seventh app or omniscient compound inventory. |
@@ -3203,7 +3528,7 @@ Each Interactable supplies stable entity ID, target anchors, label resolved from
 | Friend / partner / roommate | Accept prepared handover | Talk, Give Item, Give Cash, Invite or relationship action when mutual eligibility permits. |
 | Restaurant clerk | Order (F) | Order, Greet, Tip; armed Hold Up Register under [§4.4.1](#sec-4-4-1). |
 | EMT / medical staff | Request Treatment when offered | Greet, Request Treatment; medical service validates eligibility. |
-| Merchant / dealer | Staffed counter Shop / Trade | Greet, Talk, Shop, Buy/Sell where available; dealer discovery and trade rules remain [§4.8](#sec-4-8). |
+| Merchant / dealer / supplier / customer | Staffed counter Shop / Trade | Greet, Talk, Shop, Buy/Sell and Haggle where available; Offer Sample to a willing eligible resident; dealer, supplier and customer rules remain [§4.8](#sec-4-8). |
 | Employer / affiliation member | Posted job or workstation | Ask for Work, Discuss Offer, Accept Assignment, Issue Order only with valid authority. |
 | Union contact / employer / represented worker | Membership desk or authorized records workstation | Discuss Work, Request Representation, Review Claim, Negotiate Agreement, Coordinate Collective Action as consent and authority permit. |
 | Police / government administrator / Mafia contact | Authorized administrative workstation | Discuss Case, Review Budget, Authorize Expense, Talk Business or Ask for Work within known context and permission; never direct private-account access. |
@@ -3214,6 +3539,7 @@ Each Interactable supplies stable entity ID, target anchors, label resolved from
 | Door / bed / wardrobe / ATM / recorder | Open, Rest, Use or Access | Alternate action if defined by object type; no separate object input handler. |
 | Eligible manipulable prop / disposal bin | Pick Up; Drop or Dispose while held | Aim held prop and charge Throw; only authored capabilities, valid hands and access ([§4.13.7](#sec-4-13-7)). |
 | Custody kitchen / laundry / janitorial station | Start Work | Briefing, eligible work session and result; no supervisor or schedule requirement ([§4.19.4](#sec-4-19-4)). |
+| Production station (SO-81) | Load, Start, Tend, Collect or Package | Cancel before commit, Inspect; actual inputs, power, premises rights and worker access govern availability ([§4.8.12](#sec-4-8-12)). |
 | Weapon / evidence / mission prop | Pick Up, Inspect or use | Context-specific action; combat, mission and evidence services validate outcome. |
 
 Only actions eligible in the current context are bound. A known relevant blocked action may show a disabled reason (out of reach, no stock, no consent); never expose secret case or relationship facts to explain absence. Display target name/known descriptor and action/glyph group in lower right; direct actions show a compact prompt, focused targets reveal the larger group. Resolve names and contextual descriptors through the observer-specific rules of [§4.10.4](#sec-4-10-4); internal temperament and private affiliations are not UI labels. Keep mission text separate. Prompt bindings and actual input dispatch use the same resolved action instance containing target ID, action ID and context revision. Never silently redirect a pressed action to a different target. Update UI on resolved changes, not by every NPC independently. Show progress, completion or failure without speculative state changes. Camera blends softly toward the target upper torso/anchor (250 ms acquisition, 200 ms release initial defaults); preserve free movement and partial camera control. Head/upper-body look-at is cosmetic and does not force NPCs to stop. First-person uses the same target rules with restrained camera bias. Combat aim retains its independent muzzle and trajectory validation.
@@ -3307,7 +3633,7 @@ Each ItemDefinition provides ID, display name/icon, category, base footprint wid
 |---|---|---|
 | Cash bundle (ordinary storage) | 1×1 | Value-based lot; working $2,000 per storage footprint; dedicated carried cash pocket uses value capacity instead. |
 | Jewelry | 1×1 | Unique piece; compatible wearable slot where applicable. |
-| Drug package | 1×1 / 1×1 / 2×1 / 2×2 | Four automatic quantity tiers; one physical object per package, commodity-specific Tier IV cap; preserve cost/provenance lots ([§4.8.2](#sec-4-8-2), [§4.8.7](#sec-4-8-7)). |
+| Drug package | 1×1 / 1×1 / 2×1 / 2×2 | Four quantity tiers; one physical object per package, commodity-specific Tier IV cap; quality grade, cost and provenance lots preserved and packages of different grades never merge; precursors and intermediate lots are separate stackable items ([§4.8.2](#sec-4-8-2), [§4.8.7](#sec-4-8-7), [§4.8.11](#sec-4-8-11)). |
 | Small consumable | 1×1 | Definition-specific; initial cap 5. |
 | Ammunition | 1×1 | Class-keyed standard ammo pool; each stack holds up to 60 rounds; explicit special subtype lots remain counted separately within their class. |
 | Throwable explosive | 1×2 | Initial cap 2 for identical definition/state. |
@@ -3411,7 +3737,7 @@ Purchasing does not silently discard the previous phone. Activate an accessible 
 | contacts / Contacts | Discovered contacts, names/nicknames, portraits where available, call history, outgoing call, incoming call accept/decline and end call. Service contacts route to actual supported requests; unavailable contacts give a credible outcome. Dialer is a Contacts subview, not an extra app. Contacts includes discovered preferences, contextual relationship labels and accepted social plans ([§4.5](#sec-4-5)). |
 | messages / Messages | Persistent message threads, incoming mission/affiliation/employment/service messages, unread counts, timestamps, at least two authored reply choices in one mission thread and explicit mark-read. No unrestricted text generator or real SMS. Email-style notices use a Messages category, not another app. Social invitations, cancellations and replies use persistent plan IDs and actual schedule/access validation. |
 | map / Map | Known locations, discovered services, mission destinations and authorized legal/Heat overlays; pan, zoom, select and set waypoint. No hidden suspects, exact unseen officers or private dealer data. |
-| town / Town | A resident-facing portal with Opportunities, Missions, Finances, Character, Legal, Market and permission-filtered Duty/Organization tabs. Reuse existing journal read models; Finances includes wage/tax receipts, balances, net worth, obligations, statistics and savings goals; no remote monetary actions; Character includes optional pinned personal goals; Finances shows itemized lot Bills and Checking opening status; permission-filtered Duty/Organization tabs include authorized budget and labor records, and actionable offers/orders require existing validation and interaction context. Known contract offers, accepted assignments, requests and grievance reviews use authorized Opportunities/Missions read models (§4.9.10); dedicated app or target directory prohibited. Tabs are not separate installed apps. |
+| town / Town | A resident-facing portal with Opportunities, Missions, Finances, Character, Legal, Market and permission-filtered Duty/Organization tabs. The Market tab shows known dealer and supplier quotes and, for sellers, Customers, Orders, Operations (stations, employees, street dealers, standing orders and ledgers) and business laundering/audit status under [§4.8](#sec-4-8); it exposes only the owner's authorized records and performs no remote monetary action. Reuse existing journal read models; Finances includes wage/tax receipts, balances, net worth, obligations, statistics and savings goals; no remote monetary actions; Character includes optional pinned personal goals; Finances shows itemized lot Bills and Checking opening status; permission-filtered Duty/Organization tabs include authorized budget and labor records, and actionable offers/orders require existing validation and interaction context. Known contract offers, accepted assignments, requests and grievance reviews use authorized Opportunities/Missions read models (§4.9.10); dedicated app or target directory prohibited. Tabs are not separate installed apps. |
 | camera / Camera | Live in-world viewfinder, capture, rear/selfie mode, zoom, two original filters (monochrome and warm), review and embedded Gallery with ten persistent photo slots per device. Gallery is a Camera subview, not a seventh app. |
 | settings / Settings | Device identity, wallpapers/themes, ringtone, vibration, notification sound, brightness, the model-specific layout options in [§4.15.3](#sec-4-15-3), accessibility, storage usage and explicit photo deletion via Gallery. Changes persist per device; global accessibility overrides remain available outside the phone. |
 
@@ -4543,7 +4869,7 @@ Use the offense names in the catalog for all legal records and displays. Each ro
 | O16 — Obstruction of Justice | 1; 2 aggravated material interference | Intentional material interference with valid investigation/custody via supported action; silence, proximity and departure from voluntary questioning excluded. Actual physical resistance under O33 takes precedence. | M; $200 fine, 3 jail minutes if booked |
 | O17 — False Imprisonment (Kidnapping variant) | 2; 3 aggravated forcible confinement | Intentional unlawful nonconsensual restraint/confinement; aggravate only independently established forced relocation or grave sustained danger via supported authored event. Lawful custody, ordinary incidental contact and consensual activity excluded. | F; $750 fine, 6 jail minutes |
 | O18 — Embezzlement | 2 | Intentional conversion of entrusted business, employer or treasury assets; not ordinary larceny or valid expenses. | F; $750 fine, restitution, 3–6 jail minutes |
-| O19 — Trafficking in Controlled Substances | 2–3 | Committed unauthorized transfer/sale with quantity variant §4.8.2; mere possession or unaccepted offer excluded. | F; §4.8.2 fines, configured 3–6 jail minutes |
+| O19 — Trafficking in Controlled Substances | 2–3 | Committed unauthorized transfer/sale, including a free sample or a street-dealer sale, with quantity variant §4.8.2; mere possession, declined samples and unaccepted offers excluded. | F; §4.8.2 fines, configured 3–6 jail minutes |
 | O20 — Extortion | 2 | Supported commercial coercion demanding value through unlawful threat; actual coercive taking under robbery supersedes. | F; $750 fine plus deduplicated restitution, 3–6 jail minutes |
 | O21 — Illegal Gambling Operations | 2 | Actual operation of explicitly unauthorized enterprise; valid casino/private games and mere attendance excluded. | M/F aggravated; $600 fine, 3–6 jail minutes, scoped closure review |
 | O22 — Unlawful Discharge of a Firearm | 1; 3 sustained unlawful armed encounter | Unlawful discharge in public or populated zone. Authorized duty, safe authored training/hunting, legitimate defense and non-weapon sounds excluded. Three-star variant requires corroborated continuing unlawful armed confrontation, not simply firing repeatedly or being fired upon. Superseded for same attack by more specific violent offense. | M/F aggravated; default $250 fine, aggravated 6 jail minutes |
@@ -4558,9 +4884,10 @@ Use the offense names in the catalog for all legal records and displays. Each ro
 | O31 — Unlawful Possession of Restricted Equipment | 1 ordinary; 2 aggravated | Knowing unauthorized possession of expressly restricted institutional equipment; legal civilian firearms, eligible registered weapons and mere white-item status do not automatically qualify. Use actual issue/restriction records, valid discovery. | M/F aggravated; default $300 fine and eligible recovery/evidence disposition |
 | O32 — Witness Intimidation | 2 | Supported coercive threat intentionally interfering with actual witness/report participation; no inference from ordinary conversation, dislike or proximity. Supersedes ordinary threats for same act. | F; default $600 fine, 3–6 jail minutes |
 | O33 — Resisting Lawful Arrest | 1 material nonviolent obstruction; 2 physical resistance | Deliberate material resistance to supported lawful formal arrest via explicit committed interaction; ordinary flight or crossing county line alone is not a new offense. More specific attack supersedes physical assault aspect. Unlawful arrest excluded. | M; default $200 fine, 3 jail minutes if booked |
-| O34 — Unauthorized Controlled Commodity Production | 2–3 under supported aggregate game quantity variant | Actual prohibited fictional batch commit with evidence of responsible actor and verified scope; mere workstation, unfinished batch, ordinary stock or affiliation excluded. No real production procedure. | F; same §4.8.2 quantity fine schedule for proven produced output, 3–6 jail minutes; confiscation under valid authority |
+| O34 — Unauthorized Controlled Commodity Production | 2–3 under supported aggregate game quantity variant | Actual prohibited production job or harvest commit under §4.8.11 with evidence of responsible actor and verified scope; mere workstation, equipment, precursors, intermediate lots, an unfinished job, ordinary stock or affiliation excluded. No real production procedure. | F; same §4.8.2 quantity fine schedule for proven produced output, 3–6 jail minutes; confiscation under valid authority |
 | O35 — Illicit Firearm Consignment / Prohibited Component Batch | 2; 3 aggravated continuing independently established unlawful consignment | Actual supported prohibited firearm transfer or prohibited abstract ComponentLot batch commit with established scope/actor and evidence; lawful ownership/transfer, ordinary component possession and unrelated maintenance excluded. No actual firearm assembly. | F; initial tuning $750 fine, 3–6 jail minutes; existing evidence/forfeiture rules |
 | O36 — Criminal Contract Commission | 2 | Actual committed prohibited fictional commission or accepted assignment with independent evidence of actor, agreement and intent; opt-in, refused offers and internal reports excluded. | F; $750 fine, 3–6 jail minutes |
+| O37 — Money Laundering | 2 | Actual committed Book Cash Sales or equivalent laundering transaction under §4.8.16 with independently acquired evidence of the illicit source and responsible actor, normally through a §4.19.13 commercial investigation; lawful sales, ordinary deposits, Large Cash Records alone and cash handling without a committed laundering transaction excluded. | F; $750 fine, forfeiture of unbooked illicit funds, 3–6 jail minutes |
 
 **Commissioned contract legal integration.** Treat a separately established intentional funded commission or accepted prohibited assignment in the fictional contract system as O36 (tier 2, felony, $750 fine and 3–6 jail minutes under existing disposition caps). Require an actual committed agreement/authorization and independently acquired evidence; opt-in preferences, refused requests, grievance reports, ordinary association, suspicions and private simulation facts are not criminal evidence. O07/O28 apply only on independently established qualifying harm/intent using existing Combat and Law rules. No duplicate charge for the same act within the existing non-overlap policy; separate proven commission and subsequent harm may be separate conduct. An Organization sanction is not lawful force; no automatic Wanted stars or guilt from contract creation.
 
@@ -4568,13 +4895,13 @@ For O34/O35 classify the actual committed act, not the venue or occupation. O08 
 
 **Non-overlap and adjudication:** Classify the same conduct into the most specific supported family, not every matching description. Murder supersedes assault for the same victim/action; robbery supersedes its constituent taking and threat; burglary supersedes trespass for the same entry; embezzlement supersedes larceny for the same conversion; evidence tampering supersedes criminal mischief or generic obstruction for the same interference; distribution supersedes possession of the same transferred units in that transaction. Separately established acts or victims can produce distinct charges, with existing booking caps and restitution deduplication. An independently completed theft after burglary may be separate; entry and taking are different acts. No automatic charge for a rejected transaction, accidental collision, failed permission check or mere suspicion. Intent is determined through authored action semantics, consent, authority and evidence, not arbitrary inference from player movement. Lawful defense and justified force do not generate assault/murder charges. A fatal outcome updates the existing act and victim record, not a duplicate assault penalty.
 
-**Playable implementation:** O10–O21 and the new O22–O36 families are required through existing systems or bounded authored/abstract positive scenarios; no new freeform bank heist, bombing, forgery, kidnapping or other unsupported subsystem is granted. New families lacking a qualifying authored trigger cannot fire merely from private intent. Reuse zone/access events, physical asset provenance and explicit knowledge acknowledgments, KLASP conversation options, case-linked security records, existing restraint sessions, business ledgers and commodity transactions. Add bounded interaction intents for unauthorized entry, accepting known stolen goods, improper payment, false authority, case interference, unauthorized restraint and entrusted-asset conversion where existing capabilities do not already expose them. These actions use explicit consent and authority checks with observable outcomes. Burglary intent must be established by a committed authored objective or other explicit gameplay evidence; entering a building alone is never sufficient. Unauthorized restraint uses an actual interruptible restraint state with release and NPC refusal/reaction, never an invisible permanent lock. Each new family must have a playable positive scenario and a lawful/negative control. NPCs use the same resolver as the player.
+**Playable implementation:** O10–O21 and the new O22–O37 families are required through existing systems or bounded authored/abstract positive scenarios; no new freeform bank heist, bombing, forgery, kidnapping or other unsupported subsystem is granted. New families lacking a qualifying authored trigger cannot fire merely from private intent. Reuse zone/access events, physical asset provenance and explicit knowledge acknowledgments, KLASP conversation options, case-linked security records, existing restraint sessions, business ledgers and commodity transactions. Add bounded interaction intents for unauthorized entry, accepting known stolen goods, improper payment, false authority, case interference, unauthorized restraint and entrusted-asset conversion where existing capabilities do not already expose them. These actions use explicit consent and authority checks with observable outcomes. Burglary intent must be established by a committed authored objective or other explicit gameplay evidence; entering a building alone is never sufficient. Unauthorized restraint uses an actual interruptible restraint state with release and NPC refusal/reaction, never an invisible permanent lock. Each new family must have a playable positive scenario and a lawful/negative control. NPCs use the same resolver as the player.
 
 **National emergency escalation — fixed gates.** Response uses the maximum independently supported applicable floor plus explicit emergency progression; no addition of stars per crime, damage tick, report copy, elapsed time, escape, pursuit distance or depleted roster. Multiple unrelated minor cases do not combine to manufacture a higher tier. For O07 multiple-victim thresholds use distinct verified victims attributed to the same supported continuing incident; never a lifetime counter, repeat reports or unaffiliated private facts. A single qualifying tier-4 act (e.g., verified aggravated bank robbery or designated restricted-property theft) may authorize tier 4 directly. Tier 5 requires a newly committed severe tier-4-grade act or independently substantiated new grave-danger event after tier 4 is authorized; tier 6 requires another newly committed severe tier-4-grade act or independently substantiated new maximum-emergency event after tier 5 is authorized. A police response by itself, merely continuing to flee, elapsed time, or new witnesses to the same old act are not qualifying developments. The same event or old evidence cannot jump both gates or qualify repeatedly. A fifth/sixth-star case must contain a documented chronological prior tier and new qualifying evidence. No timer-only or arbitrary escalation. Serious direct qualifying offenses can establish tiers 2–4 without grinding the previous levels. When threat ends, awareness/Heat changes under existing policy; historical peak remains case-scoped. Tier 6 invokes national emergency and the persistent lock. Peak 4/5/6 custody remains 10/15/20 prison minutes. One or two civilian murders remain tier 2 and one or two officer murders tier 3 unless separate qualifying aggravation; peak custody routing is unchanged. These are operational authorizations, not criminal charges. Lawful surrender remains available at every tier; stars alone do not authorize lethal force.
 
-**Offense-family scope:** O22–O36 are criminal classifications of actual supported commands/outcomes, not licenses to add unrelated real-world procedures. Implement through damage, access, inventory/provenance, case evidence, authorized role, agreement/transaction and existing authored scenario hooks. Prohibit unsupported action prompts, phantom vault stock, inferred intent from appearance, fabricated witnesses, and duplicate charges. For a variant with overlapping conduct choose most specific supported classification; actual independent injuries, takings or interference retain their own incident act IDs. Preserve all existing approved penalties unless explicitly revised; new proposed monetary schedule must pass affordability, insurance-free restitution and custody regression tests.
+**Offense-family scope:** O22–O37 are criminal classifications of actual supported commands/outcomes, not licenses to add unrelated real-world procedures. Implement through damage, access, inventory/provenance, case evidence, authorized role, agreement/transaction and existing authored scenario hooks. Prohibit unsupported action prompts, phantom vault stock, inferred intent from appearance, fabricated witnesses, and duplicate charges. For a variant with overlapping conduct choose most specific supported classification; actual independent injuries, takings or interference retain their own incident act IDs. Preserve all existing approved penalties unless explicitly revised; new proposed monetary schedule must pass affordability, insurance-free restitution and custody regression tests.
 
-**National-code acceptance fixtures (PCC-Q01–PCC-Q06).** Pairs of positive and negative scenarios verify (1) every O01–O36 element, default disposition variant and legal alias; (2) no report means no personal stars, officer witness/authorized alarm report may dispatch, anonymous report does not identify; (3) repeated minor acts do not automatically stack, direct supported 2/3/4 floors work, 5/6 require sequential new credible severe events; (4) player and NPC county crossing at 1 and 2 suppress local pursuit/recipient HUD without erasing origin warrant or re-entry eligibility, while 3/4/5 retain tier across accepted handoff and 6 is national; (5) actual finite roster, one SWAT team 4–5, both eligible teams 6, Sheriff only 5+, Military only 6 and existing caps, lawful surrender/all-clear remain; (6) save, reload, repeated reports, historical disposition, stale evidence, payoff and death/capture preserve the existing liability and custody rules. DevMap proves all gates before four-county launch.
+**National-code acceptance fixtures (PCC-Q01–PCC-Q06).** Pairs of positive and negative scenarios verify (1) every O01–O37 element, default disposition variant and legal alias; (2) no report means no personal stars, officer witness/authorized alarm report may dispatch, anonymous report does not identify; (3) repeated minor acts do not automatically stack, direct supported 2/3/4 floors work, 5/6 require sequential new credible severe events; (4) player and NPC county crossing at 1 and 2 suppress local pursuit/recipient HUD without erasing origin warrant or re-entry eligibility, while 3/4/5 retain tier across accepted handoff and 6 is national; (5) actual finite roster, one SWAT team 4–5, both eligible teams 6, Sheriff only 5+, Military only 6 and existing caps, lawful surrender/all-clear remain; (6) save, reload, repeated reports, historical disposition, stale evidence, payoff and death/capture preserve the existing liability and custody rules. DevMap proves all gates before four-county launch.
 
 **Data contract:** OffenseDefinition stores stable family ID, variant, elements, exclusions, initial response floor, evidence requirements, disposition and supersession rules. OffenseAct stores event ID, actor/victim/property IDs, timestamp, private intent/context, observation links, classification revision and adjudication state. Resolve from committed gameplay events, separate private facts from acquired evidence, and update charges atomically. Persist classification and migration version; historical finalized dispositions are not silently recalculated. Existing unresolved records migrate only where their recorded elements support a new family; ambiguous legacy records retain their original liability and are flagged for review. Fine values outside the existing approved schedule are working balance defaults.
 
@@ -4819,6 +5146,7 @@ For initial configuration attach severity by offense/variant at lawful final dis
 | O34 Unauthorized Controlled Commodity Production | Felony |
 | O35 Illicit Firearm Consignment / Prohibited Component Batch | Felony |
 | O36 Criminal Contract Commission | Felony |
+| O37 Money Laundering | Felony |
 
 These fictional Paradiso classification defaults correspond to the national code in §4.19.7; its initial response floors, fines, separate restitution and exclusions are canonical, subject only to explicit future design revisions. All finalized State Prison sentence convictions use felony at commit irrespective of listed lower default; do not add stars to obtain felony. O20/O21 apply only to supported actual coercion or unauthorized enterprise operation, not mere attendance, valid private games, Italian Lottery, legal affiliations, ordinary refusal or shutdown. More specific charges supersede overlapping descriptions of the same act. No retroactive changes to finalized dispositions; preserve old display names and liability receipts as historical data when migrated.
 
@@ -5158,7 +5486,7 @@ The following is the required authoring register for the supported game systems;
 
 | ID / SmartObject | Behavior and authoritative effect | Player KLASP / time | Original animation and feedback | NPC use and difference |
 |---|---|---|---|---|
-| SO-81 Fictional commodity batch station | LDM-01 only: abstract GameSupply lot reservation, funded generic timed job and actual output to existing commodity inventory on one atomic receipt; no chemistry or recipes. | D Start assigned Batch W; cancel before commit; review bounded job state if authorized. | Generic inspect/confirm, neutral workstation loop, status light, close/exit; no real processing depiction. | Existing task actor uses same state/time/resources; offscreen parity and cancellation. |
+| SO-81 Illicit production station family | LDM-01 and eligible player/resident premises under [§4.8.12](#sec-4-8-12): Planter, Grow light and tent, Irrigation, Drying rack, Cauldron, Lab oven, Chemistry station, Pill press, Blotter table, Break table and Packaging table variants (E1–E4); reserved lots, utility and worker; atomic job commit with output lots. No real chemistry, recipes or procedures. | D Load / Start / Tend / Collect W; Package at the Packaging table variant; cancel before commit; inspect state. | Generic inspect and load gestures, neutral workstation loop, status light, close/exit; no real processing depiction. | Existing task actor or hired worker uses the same state, time and resources; offscreen parity and cancellation. |
 | SO-82 Fictional component batch station | YAK-01 only: opaque supply and funded task produce nonfunctional ComponentLot inventory; no actual part assembly, tooling detail, firearm, ammo or attachment generation. | D Start assigned Batch W; cancel; view permitted status. | Generic workstation interaction/contact and status, neutral completion feedback. | Existing task execution, shared atomic job receipt; no free output. |
 
 Both require §4.9.9.4 and §6.3.9 ownership, capacity, resource reservation, time, source and legal provenance contracts. Compound fixtures otherwise reuse SO-01–80; no separate loot or NPC animation engine.
@@ -5543,7 +5871,7 @@ The wheel labels blue Owned, white Unowned and gold Unique, and displays loaded 
 
 Ordinary TAB inventory, phone/journal, wardrobe, ATM, security panel/recorder, store preparation/confirmation and pause menu are modal and pause simulation and sentence service. Live phone camera and connected calls are explicit world-active exceptions under [§4.15.5](#sec-4-15-5). UI animation can continue. A menu can be opened only in its allowed context; pausing does not permit transfers to distant containers, changing clothes in combat or evading a committed damage/action event. Item use/equipping during combat queues a validated action for resume; clothing changes are rejected until safe. Closing a menu does not grant invulnerability or clear pursuit.
 
-Buying/selling, eight civilian job minigames (§4.6.8.3) and custody kitchen/laundry **active minigame stages** run normal world simulation. Civilian work remains interruptible and physically anchored; Garbage Collector and Courier use physical KLASP actions and ordinary route/manifest HUD only. Sports and outdoor activity input, camera and timer ownership follow [§4.22](#sec-4-22); active play is world-live, ordinary pause freezes it, and hunting retains the stated ordinary combat context. Gambling sessions and decision panels remain world-active under [§4.21.3](#sec-4-21-3); ordinary pause retains its existing policy. Their preparation/result/confirmation panels pause it. If an attack, custody change, range loss or access revocation occurs while the challenge runs, interrupt the challenge before any uncommitted transfer. Cinematic mission staging uses an explicit time policy and cannot silently generate wages or sentence credit. Never run both paused and background copies of the world.
+Haggling sessions and production Tend prompts, eight civilian job minigames (§4.6.8.3) and custody kitchen/laundry **active minigame stages** run normal world simulation. Civilian work remains interruptible and physically anchored; Garbage Collector and Courier use physical KLASP actions and ordinary route/manifest HUD only. Sports and outdoor activity input, camera and timer ownership follow [§4.22](#sec-4-22); active play is world-live, ordinary pause freezes it, and hunting retains the stated ordinary combat context. Gambling sessions and decision panels remain world-active under [§4.21.3](#sec-4-21-3); ordinary pause retains its existing policy. Their preparation/result/confirmation panels pause it. If an attack, custody change, range loss or access revocation occurs while the challenge runs, interrupt the challenge before any uncommitted transfer. Cinematic mission staging uses an explicit time policy and cannot silently generate wages or sentence credit. Never run both paused and background copies of the world.
 
 KLASP is the sole contextual dispatcher for NPCs, doors, shops, containers, beds, jobs, treatment, arrest and workstation interactions ([§4.13](#sec-4-13)). Validate range, line of interaction, access, current state and permissions on execution, not just when showing the prompt. Major purchases, affiliation acceptance and consequential transfers require explicit confirmation naming the result. No global job/affiliation switch, remote ATM transfer or teleport button.
 
@@ -5554,7 +5882,7 @@ Provide Contacts, Opportunities, Map, Finances, Character, Legal, Market, Missio
 
 Provide scalable text, contrast options, subtitles for essential dialogue, reduced camera shake, remappable inputs, aim assistance configuration, hold/toggle alternatives, clear focus navigation and high-contrast grid placement. Never rely on red/green/blue alone: use account labels, icons, shapes and text. Adjustable challenge timing or untimed access must preserve transaction validation and avoid profit advantages. Manual HUD visibility settings can override default fading without changing information access.
 
-Use shared panel, prompt, tooltip, notification and input primitives. The attaché inventory, weapon modification GUI and two trading minigames have distinct layouts because they perform different tasks; they share authoritative services and reusable controls. Sports and outdoor activities require their distinct functional aiming, timing, scoring, camera, tutorial and result interfaces under [§4.22](#sec-4-22). Functional presentation is a Paradiso requirement. Final decorative art and elaborate transitions are later polish, except the two finished authentic Casino and Street gambling GUI versions explicitly required in [§4.21.3](#sec-4-21-3).
+Use shared panel, prompt, tooltip, notification and input primitives. The attaché inventory, weapon modification GUI and haggling panel have distinct layouts because they perform different tasks; they share authoritative services and reusable controls. Sports and outdoor activities require their distinct functional aiming, timing, scoring, camera, tutorial and result interfaces under [§4.22](#sec-4-22). Functional presentation is a Paradiso requirement. Final decorative art and elaborate transitions are later polish, except the two finished authentic Casino and Street gambling GUI versions explicitly required in [§4.21.3](#sec-4-21-3).
 
 <a id="sec-5-6"></a>
 ### 5.6. Life, opportunity and consequence presentation
@@ -5682,6 +6010,7 @@ At a shared timestamp process already committed deaths/departures/arrivals and o
 Persist Compound site bindings (when validated), operation selections/seeds/revisions, fixture instance refs, duty/mission and batch reservations, task ownership tokens, root/event receipts, actual inventory/financial/security and case refs, known histories, due review and activity transitions as described in [§6.3.9](#sec-6-3-9). Derived awareness/status and presentation may rebuild without reapplying outcomes.
 
 Persist the grievance/internal report, sanction, contract, opt-in/history, escrow references, reservation/cooldown, completion and terminal settlement receipts defined in §6.3.10. Rebuild only authorized projections; never recreate accepted offers, NPCs, money, known facts or death outcomes on load.
+Persist the illicit production and trade records of [§4.8.18](#sec-4-8-18): customer profiles and orders, negotiation sessions with seeds and round logs, production jobs, plant and intermediate lots, station instances, dealer agreements and ledgers, Production Experience, Dependency and Overload, Street Presence and demand, laundering ledgers, purchase and Large Cash Records, and the receipts that make each commit once-only. Never recreate customers, goods, money or output on load.
 
 **Reconstruction model.** A save records the player, flags, Institution and Organization records and persistent consequences. It is not a snapshot of the running simulation. Loading restores those records, then rebuilds the town from world rules, schedules and the saved clock. Where a list later in this section names runtime state, this model decides how that state returns.
 
@@ -6054,7 +6383,7 @@ Use §4.9.9 as the gameplay contract and §8.10 for authored sites. Logical name
 | CompoundSiteDef | stable compoundSiteId, canonical building/propertyRef, district/county, subtype, validated two-plus portal refs and connected approach refs, zone/anchor manifest, compatible service/activities, allowed physical capacities, supported market/marker links, protected/lease constraints, geometry revision. |
 | CompoundAnchorDef | anchorId, site/room/floor, local transform, allowed SO definition/variant, footprint and clearance/contact envelope, access policy, capacity, queue/egress dependencies, fixed/configurable, nav validation reference. |
 | CompoundActivityDef | stable IMF/YAK/LDM/KFN ID, permitted faction, primary/secondary tags, subtype/capability requirements, required/optional SO/counts, compatible/exclusion tags, input/resource/stock definitions, duty templates, schedules/durations, source/payer constraints, supported task/objective/result predicates, legal event tags and adapter refs. |
-| CompoundBatchDef | opaque batch ID/version, permitted activity/SO-81 or 82, input item and finite count, output canonical kind/count, duration, capacity, cost/payer constraint, qualification and fictional presentation ref. Config data not a real process or real timing model. |
+| CompoundBatchDef | opaque batch ID/version, permitted activity/SO-82 (LDM-01 commodity production uses ProductionChainDef and ProductionJob, §4.8.18), input item and finite count, output canonical kind/count, duration, capacity, cost/payer constraint, qualification and fictional presentation ref. Config data not a real process or real timing model. |
 | CompoundStaffPolicy | size bands as targets, minimum functional coverage, task/qualification/grant requirements, capacity, schedule, conflict priority, safe fallback and existing floor/operation-limit refs. |
 
 **Minimum runtime records.**
@@ -6085,7 +6414,7 @@ Every owner uses revision/ID ordering and atomic journal or recoverable prepare/
 
 **Streaming and clock.** Persist operation, activity choice/config/seed/decision receipt, anchor and installed instance IDs, actual inventory/device/task refs, all active reservations, task due ticks/execution owner, history/known view and pending/batch commit receipts. Transfers loaded↔abstract occur at stable task boundary with single token/epoch; unload cannot finish a job twice. Abstract task progress uses same world time, capacity, actual available actors/access and prevent invalid offscreen observation/attack. Important contacts, public response, custody, medical and mandatory payroll take precedence; no autonomous outcome if unsupported, stale or continuity violation. Save in atomic snapshot/outbox; on load rebuild read models, reconcile revisions and pending transactions, restore actual committed state without respawning or replaying rewards; paused/offline time does not advance. Legacy migration adds neutral optional binding records for mapped valid sites; preserves property/owner IDs, existing HQ/cases/stock/leases/personnel; an unbound/missing anchor stays uncommissioned with diagnostic, no fictional crime, raid, material grant, or automatic conversion of an ordinary business.
 
-**Performance and engineering order.** Maintain sparse indexes by site/district/operator, anchor/SO capability, scheduled task, available resident, inventory/container, marker, case and known source. Deterministic due-event scheduling on WorldClock, dirty invalidation on owner events, bounded candidate reviews in existing hourly operation slots; no per-frame all-site/all-person scans or duplicate simulation threads. Render only streamed instance projections; distant activities observe equivalent bounded duration and actual owner checks. DevMap phases: (1) audit existing APIs/schema/clock and build one empty warehouse + two verified portals/anchor plan; (2) real fixture/stock commissioning, task scheduling and transfer owner parity; (3) common loot, awareness and raids, cases/aftermath; (4) SO-81/82 opaque batches and legal predicates, other 23 activity definitions with fixtures; (5) HQ, all four Organizations and all 24 signature activities, negative controls, save migration, load/unload stress; (6) final map manifest §8.10, 32 site geometries, two entrances each, staffing and whole-world economy validation. No engine implementation or performance benchmark is established by this design.
+**Performance and engineering order.** Maintain sparse indexes by site/district/operator, anchor/SO capability, scheduled task, available resident, inventory/container, marker, case and known source. Deterministic due-event scheduling on WorldClock, dirty invalidation on owner events, bounded candidate reviews in existing hourly operation slots; no per-frame all-site/all-person scans or duplicate simulation threads. Render only streamed instance projections; distant activities observe equivalent bounded duration and actual owner checks. DevMap phases: (1) audit existing APIs/schema/clock and build one empty warehouse + two verified portals/anchor plan; (2) real fixture/stock commissioning, task scheduling and transfer owner parity; (3) common loot, awareness and raids, cases/aftermath; (4) SO-81 production chains, SO-82 opaque batches and legal predicates, other 23 activity definitions with fixtures; (5) HQ, all four Organizations and all 24 signature activities, negative controls, save migration, load/unload stress; (6) final map manifest §8.10, 32 site geometries, two entrances each, staffing and whole-world economy validation. No engine implementation or performance benchmark is established by this design.
 
 <a id="sec-6-3-10"></a>
 #### 6.3.10. Grievance and Criminal Contract Engineering Integration
@@ -6191,8 +6520,9 @@ These defaults make implementation concrete. They remain fixed for the canonical
 | Direct orders | Affiliation tier caps 0/0/2/4/6; personal crew stages 1/2/3 active with roster caps 3/5/8; maximum six total player-issued orders; actual availability/resources required. |
 | Reputation | One −100 to +100 approval value per resident–affiliation or resident–service pair; knowledge-grounded changes. |
 | Population | [§4.11](#sec-4-11). |
-| Market | Six commodities, three dealers, daily quote refresh; four automatic packaging tiers per commodity, 1×1/1×1/2×1/2×2 footprints, commodity-specific capacities, value anchors and independent quantity-risk multipliers in [§4.8.2](#sec-4-8-2). |
-| Negotiation | Buying budget 3 proposals; selling challenge 30 active seconds; accessibility extends/removes deadline without increasing profit. |
+| Market | Seven commodities, three dealers, three precursor suppliers, daily quote refresh; four packaging tiers per commodity, 1×1/1×1/2×1/2×2 footprints, commodity-specific capacities, value anchors, quality multipliers and independent quantity-risk multipliers in [§4.8.2](#sec-4-8-2) and [§4.8.13](#sec-4-8-13). |
+| Negotiation | One haggling engine: seeded reservation price, Patience 3–6 rounds (phone 2 counters), 5% price steps inside a −35%/+40% band, one sweetener per session, standard offer valid until Patience 0; accessibility adds Patience or text tells without changing any price. |
+| Production | Quality 0–100 with Rough/Standard/Fine/Prime grades, equipment tiers E1–E4, property classes A–C, power capacity, street-dealer cut 20%, laundering capacity 40% of trailing four-week lawful sales at 10% cost, Large Cash Record above $1,000 in seven world days ([§4.8.11](#sec-4-8-11)–[§4.8.16](#sec-4-8-16)). |
 | Health/resources | Health/armor/stamina/balance normalized to 0–100; per-weapon/attack data define final damage/costs. |
 | Focus | Progression unlock; 100 maximum, 20 units consumed per active real second; 0.35 world time scale; regeneration under [§4.18.10](#sec-4-18-10). |
 | HUD fade | Contextual status stack fades after 5 seconds without relevant events; minimap and time/day remain; reveal input holds full status. |
@@ -6255,7 +6585,7 @@ Checking opening and lot Bills are funded transactions. With $49 cash a new resi
 | Inventory | Rectangular footprints, rotation, stack split, five-slot hotbar, bags, equipment, storage and automation. | More container/processing varieties. |
 | Weapons | All 27 canonical firearm models across nine classes, complete melee/explosives, four-firearm limit, functional attachments, cosmetic finishes and individual animation/audio assets. | Additional noncanonical weapons. |
 | Combat | Responsive gunplay, KLASP push/slap entry, complete Fistfight actions and armed melee, cover, injuries, physical reactions, NPC tactics and unlockable Focus. | Additional attacks, enemy types and final tuning. |
-| Trading | Six drugs, three dealers, buying/selling minigames, demand/supply events, persistent stock/funds and statistics; bounded abstract LDM-01 batch output. | Larger markets, realistic or broad production chains and extensive campaigns. |
+| Trading and production | Seven drugs with 22 fictional precursors, production chains and quality grades, three dealers and three suppliers, one haggling engine, customers, samples, orders and meetups, dependency and consumption, employees, street dealers at a 20% cut, territory disputes, laundering and investigative leads, persistent stock/funds and statistics. | Realistic production, larger dealer/supplier networks, global trade routes, vehicles and extensive campaigns. |
 | Compounds | 32 authored location reservations, 1–3/district, two validated entrances each, 24 exclusive signature activities, actual fixtures/loot/personnel, two fictional abstract batch SOs, HQ, autonomous raids/recovery, clock/transaction/save parity and §7.2.12 acceptance. | Additional locations, fully procedural geometry, broader production, faction elimination or vehicle-dependent operations excluded. |
 | Sports and recreation | All eleven fully playable activities, venues, equipment, AI, physics, rules, records, wildlife and funded settlement under [§4.22](#sec-4-22). | Additional courses, team sports and tournaments. |
 | Gambling and casinos | All ten casino configurations, Italian Lottery, retained even/odd, authentic Casino and Street GUIs, actual NPC opponents and player ownership; [§4.21](#sec-4-21). | Real-money gambling is excluded permanently; structural construction remains deferred. |
@@ -6352,14 +6682,24 @@ The following scenarios define observable system behavior and valid state transi
 | A51 | Third-person and optic exception | No first-person exploration or melee; aim with valid fitted optic and toggle sight view, release or invalidate to return to third person. Iron sights never enter first person. Identical aim, collision, ammunition, action and time state. |
 | A52 | HUD layout | Bottom-left minimap; top-right wanted stars and case identifiers above time/day, heart health, green cash, blue Checking, right-side gun/fist; correct contextual fade/reveal. |
 | A53 | Accessible feedback | Important states have text/icon equivalents; readable scale and remapping; keyboard/controller grid and timing alternatives operate. |
-| A54 | Market definitions | Six commodity definitions and 24 packaging variants; exact quantity/provenance survive transfers; commodity severity and quantity tier remain separate; bounded abstract SO-81 output is in scope, realistic/broad production remains excluded. |
+| A54 | Market definitions | Seven commodity definitions and 28 packaging variants; exact quantity, grade and provenance survive transfers; commodity severity and quantity tier remain separate; production chains are in scope, realistic/broad production remains excluded. |
 | A54a | Package conversion | Test each capacity boundary, partial package, maximum overflow, split/downgrade, grid expansion failure and NPC transfer. Two maximum packages require two separate objects; no weight/count or cost-basis loss across save/load. |
 | A54b | Valuation and evidence | Equal quoted quantities produce equal reference values regardless of partition; package changes do not reroll quotes. Valid discovery aggregates quantity across packages; concealed items do not generate knowledge, bulk alone does not establish distribution, and duplicate evidence does not duplicate fines. |
-| A55 | Buying minigame | Quantity/price package consumes a finite negotiation budget; commit revalidates quote, stock, funds and grid; cancel/failure transfers nothing. |
-| A56 | Selling minigame | Timed order fulfillment uses actual stock and deterministic customer request; timeout cannot partially sell or delete goods. |
+| A55 | Haggling (buying) | Seeded reservation price and finite Patience; standard offer always acceptable until Patience 0; commit revalidates quote, stock, funds and grid; cancel/failure transfers nothing; reopening restores the same session. |
+| A56 | Haggling (selling) | Street, phone and meetup sales use the same engine; goods come only from carried stock; walk-away or timeout cannot partially sell or delete goods; results stay inside the bounded price band. |
 | A57 | Trade interruption | Attack, range loss, expiry or access change cancels uncommitted trade; a committed trade remains committed; no two-phase half-payment. |
-| A58 | Market persistence | Three dealers and six commodities, seeded quotes, finite funding, demand/supply events and known markers persist across reload. |
+| A58 | Market persistence | Three dealers, three suppliers and seven commodities, seeded quotes and reservation prices, finite funding, demand/supply events and known markers persist across reload. |
 | A59 | Statistics | Sales consume deterministic cost-basis lots; realized profit excludes transfers and losses; retries do not duplicate achievements or totals. |
+| A59a | Production chain | Each of the seven chains runs from precursors to packaged commodity; inputs consumed once and output created once at commit; interruption before commit releases reservations; offscreen and onscreen results match; no output when paused or skipped. |
+| A59b | Precursors and suppliers | All 22 precursors are obtainable by a compatible route; class U/R/X access gates and purchase caps work; precursor possession is never an offense. |
+| A59c | Quality | Score formula, grade bands, value multipliers, Refined grade, additive, neglect and Tend prompts verified; different grades never merge. |
+| A59d | Customers and samples | A matched sample converts a customer on a saved seed; mismatched, unwilling and reporting residents behave per profile; capacity follows Street Presence. |
+| A59e | Orders and meetups | Phone orders create Messages threads, counters limited to two, accepted orders become meetups; absence fails without goods loss; customer cannot pay more than carried. |
+| A59f | Employees and street dealers | Agreement terms, weekly cash wages, 20% cut calculation, skim and reconciliation, arrest/robbery outcomes and standing orders stop when anything is missing. |
+| A59g | Territory | Notice, access agreement, pressure and conflict steps proceed only through actual events; access expires; no recurring tribute. |
+| A59h | Laundering | Capacity, 10% cost, Audit Pressure, Large Cash Records, O37 only on committed evidence-backed laundering; laundered funds excluded from the earning screen. |
+| A59i | Dependency and overdose | Dependency, withdrawal, Overload and overdose follow the same rules for player and NPCs; EMT response and cases are ordinary. |
+| A59j | Leads and raids | Operation Signature, purchase records and disclosure create leads only; raids seize actual items; O34 requires a committed prohibited job. |
 | A60 | Offscreen equivalence | Onscreen/offscreen tasks settle the same ownership/economic outcomes once; streaming midway cannot run both copies. |
 | A61 | Affiliation operations | Offscreen funded trade, willing recruitment, bounded skirmish and local-control change occur; budgets/cooldowns constrain them. |
 | A62 | Protected story actors | Protected leaders recover without duplicate property; major succession cannot occur as an unobserved random operation. |
@@ -6389,7 +6729,7 @@ Run focused checks after relevant milestones and retain regression coverage for 
 | P07 | Greet, tip $10 and register encounter; actual sales/float and capacity constrain transfer, including empty register. |
 | P08 | Equip Pinstripe, Police, department-specific SWAT and Military garments; all four SWAT department variants and patches render correctly, and stolen clothing grants no permission. |
 | P09 | Save/load during active response, medical call and food consumption; reconstruct assignments and progress without replaying commits. |
-| P10 | Commit each O10–O36 offense through playable systems or expressly supported authored/abstract scenarios; verify its name, initial response, acquired evidence and lawful negative control. |
+| P10 | Commit each O10–O37 offense through playable systems or expressly supported authored/abstract scenarios; verify its name, initial response, acquired evidence and lawful negative control. |
 | P11 | Verify supersession for assault/murder, robbery/larceny/brandishing, bank robbery/ordinary robbery, vault/bank robbery, officer assault/ordinary assault, burglary/trespass, embezzlement/larceny, witness intimidation/threats, evidence tampering/mischief/obstruction, distribution/possession, and resistance/assault; distinct acts remain distinct. |
 | P12 | Observe routine patrol, dispatch, uncertain identification, voluntary contact, surrender, restraint and scene closure with visible animation/audio cues and valid authority. |
 | P13 | Compare regular police and department SWAT encounters in all four PDs; verify both five-person teams per department, commander acknowledgment, distinct objectives, task reassignment, actual equipment, exhaustion, home-agency ownership and no duplicate roster assignment. |
@@ -6698,7 +7038,7 @@ All fixtures run first on DevMap with representative sites, then against the fin
 | CMP-Q05 | Reconfigure populated site | Move/reuse/install actual fixtures after compatible anchor validation; preserve owners, legal rights, stock, evidence, doors, condition, active session outcome and revisions. |
 | CMP-Q06 | Steal exposed item, max-capacity container, stale item and simultaneous lawful seizure | Valid physical transfer only, theft/knowledge based on actual actions, unique inventory/ledger receipt, no duplication, incapacity or stale interaction fails; police evidence custody separate from personal loot. |
 | CMP-Q07 | Deplete stock, leave, reload, then restock | No automatic replenishment; actual funded restock only, inventory, physical cash cap, lost revenue and source receipts persist. |
-| CMP-Q08 | SO-81 and SO-82 valid and invalid batch, cancellation before/after commit, store full/output unavailable | Abstract input consumed once and output created once; same duration loaded/abstract, absent resource/permission or failed prepare creates nothing; no actual procedural recipe or assembled firearm. |
+| CMP-Q08 | SO-81 production job (§4.8.11) and SO-82 batch, valid and invalid, cancellation before/after commit, store full/output unavailable | Abstract input consumed once and output created once; same duration loaded/abstract, absent resource/permission or failed prepare creates nothing; no actual procedural recipe or assembled firearm. |
 | CMP-Q09 | A guard notices an event alone; communicated report; camera damage; innocent visitor | Individual and scoped awareness evolve from valid observations, prior acquired evidence survives, no omniscient position, suspicion or affiliation automatically creates stars. |
 | CMP-Q10 | Player approaches two ways, completes partial objective or withdraws | No forced enemy clearing, distinct physical routes, KLASP/cover/access validation, actual loot/reward/payout once and any failure leaves consequences. |
 | CMP-Q11 | Rival concurrent challenge, nearby justified police dispatch and authored mission reservation | Shared reservation/operation slot rules, justified emergency response and finite authorized participants; continuity/fatality/marker limits, no forced title change or protected milestone completion. |
@@ -6738,6 +7078,28 @@ All fixtures run first on DevMap with representative sites, then against the fin
 
 Execute positive and negative fixtures for each contract class, target type, commissioned or independent participant, rank threshold, key conflict type and legal outcome. Test ordinary life with opt-in disabled and no forced contract participation. Test the existing career, compound, economy, phone, law, estate, memory, calendar and population regressions. Inspect known-view filtering, reservations, event lineage, payer/escrow/recipient conservation, cooldowns, encounter limits, interruption reasons, non-cooperation and migration receipts. No claim of completed engine tests is made by this design specification.
 
+<a id="sec-7-2-14"></a>
+#### 7.2.14. Illicit supply-chain validation
+
+| ID | Scenario | Expected result |
+|---|---|---|
+| DRG-Q01 | Run each of the seven chains from purchased precursors to packaged commodity at the minimum equipment tier | Output quantity, grade, cost basis and receipts match the chain definition; no stage skips; a chain below its minimum equipment cannot start. |
+| DRG-Q02 | Interrupt a job before and after commit; reload mid-job | Before commit all reservations release and nothing is created; after commit output and costs persist; no duplicate output after reload. |
+| DRG-Q03 | Neglect care windows on a plant lot | Neglect lowers quality by the configured amount; three missed windows kill the lot as a recorded loss; irrigation satisfies windows at its tier's reliability. |
+| DRG-Q04 | Exceed a property's power capacity or station slots | Breaker trips with visible status and no lost output; installation beyond slots is refused; Bills reflect running hours. |
+| DRG-Q05 | Haggle with accept, counter, offended and walk-away outcomes; reopen mid-session | Same seed restores the same reservation price and tells; Patience never rises; the standard offer remains valid until Patience reaches 0; price stays in the band. |
+| DRG-Q06 | Offer a matched, mismatched and repeated sample to willing, unwilling and reporting residents | Conversion follows the saved seed and profile; reports follow personality and witness rules; cooldown enforced; free sample counts as a transfer only when observed. |
+| DRG-Q07 | Phone order accepted, countered twice, expired and failed at meetup | Messages thread state is correct; no goods lost; Trust changes per rule; buyer cannot overpay beyond carried cash. |
+| DRG-Q08 | Hire a grower, processor, packager and courier; withhold wages; let an employee refuse | Agreements and wages in cash; arrears reduce Loyalty; unwilling residents decline; no tax or Union effects. |
+| DRG-Q09 | Street dealer sells assigned stock; skim; arrest; robbery | 20% cut rounded once per sale; reconciliation shows shortfall; arrest moves stock and cash to evidence; employer share is conserved. |
+| DRG-Q10 | Standing orders with missing inputs, cash, space, power and workers | Orders stop with a message naming the reason; no free generation; results equal manual play. |
+| DRG-Q11 | Sell in an Organization-controlled district at presence ≥ 25 | Notice, access agreement, pressure and conflict occur only through actual events; access expires; no automatic tribute. |
+| DRG-Q12 | Book dirty cash within and above laundering capacity; deposit dirty cash at the bank | Capacity and 10% cost apply; Audit Pressure rises on overage; Large Cash Record at the threshold; laundered and illicit funds never satisfy the earning screen; O37 only with committed evidence. |
+| DRG-Q13 | Repeated use, withdrawal, overload and overdose for player and NPC | Dependency bands, withdrawal and overdose follow the same rules; EMT dispatch, cases and records are ordinary; seller implicated only through actual knowledge. |
+| DRG-Q14 | Complaint, purchase-record and arrested-customer leads; search of production premises | Leads never create stars or convictions alone; consent and plain-view rules apply; seizure moves actual items and stops stations; O34 only for a committed prohibited job. |
+| DRG-Q15 | Legacy save migration | Existing six-commodity packages become Standard-quality lots; LDM-01 batches map to production jobs; no money, stock or customers are created. |
+| DRG-Q16 | Whole-island economy stress with the maximum resident operators and one fully staffed Class C operation | Prices, demand and cash volume stay inside configured bounds; Street Presence, laundering capacity and risk cap output. |
+
 <a id="sec-7-3"></a>
 ### 7.3. Diagnostics and Content Validation
 
@@ -6760,25 +7122,25 @@ Numerical defaults and economy anchors remain authoritative. Design validation i
 <a id="sec-8-1"></a>
 ### 8.1. Scope, coordinate system and authority
 
-Map Version 3.2 defines the authored map of Paradiso. Sections 8.2–8.15 govern national and district polygons, roads and paths, statutory and commercial facilities, properties, room reservations, campuses, recreation, contract encounters and compound allocations. These records govern spatial authoring and lot-specific property values; Sections 3–7 govern simulation, legal ownership, gameplay, staffing, funding, interactions, rendering and release validation. DevMap is the non-shipped implementation and validation environment. Preserve stable identifiers, district populations, geometry, prices, capacities and service coverage. Map 3.2 keeps every county, city and district boundary, existing name, price and population; it adds the compound register, town squares, district landmarks and wilderness sites, and corrects the spatial conflicts listed in §8.15.
+Map Version 3.3 defines the authored map of Paradiso. Sections 8.2–8.15 govern national and district polygons, roads and paths, statutory and commercial facilities, properties, room reservations, campuses, recreation, contract encounters and compound allocations. These records govern spatial authoring and lot-specific property values; Sections 3–7 govern simulation, legal ownership, gameplay, staffing, funding, interactions, rendering and release validation. DevMap is the non-shipped implementation and validation environment. Preserve stable identifiers, district populations, geometry, prices, capacities and service coverage. Map 3.3 keeps every county boundary, district core ring, stable ID, price and population. It expands the four cities to 40.1% of the island through district annexes, adds Routes 2 and 3, and applies the display-name changes listed in the revision note. It retains the Map 3.2 spatial corrections listed in §8.15.
 
 **Coordinate system.** One voxel is one meter per axis; baseline character scale is approximately 1.8 m high. Geographic coordinates use local metric east (E) and north (N), with origin (0,0) near the island center. Height H is meters relative to mean sea level. Engine convention: X=E, Y=H, Z=−N; do not treat local coordinates as latitude/longitude or geographic GIS CRS. Confirm Astratto axis and scale adapters before import. Every building footprint uses southwest minimum (E,N), width in E and depth in N; plan-local axes use W/D as in its room definition. When the placed W/D is swapped, rotate the floor-plan geometry by 90° and translate to the footprint; preserve unit and operation IDs. Room-zone diagrams are gross construction reservations; walls, door apertures, stairs, accessible paths, structural clearances and actual object assets must fit within them without moving the agreed exterior envelope. Fractional road vertices are spline/control-point planning data; voxel final geometry must preserve the specified centerline within a documented tolerance.
 
-The engineering deliverable is a Map 3.2 companion containing editable source geometry, terrain, street/facility/property/room inventories, landmark reservations, entrance indexes, land-use samples, service anchors, facade/signage records and QA results. Produce the complete companion before final import, using the coordinates and functional reservations specified here, including all protected commercial sites (FAC-095–105). Printed coordinates use up to 0.001 m precision; resolve full-precision source geometry in the companion. Validate collision, accessibility, terrain, staffing and gameplay in DevMap and then Paradiso. Document measured results separately from design targets. No duplicate residents, objects, facilities or services, automatically funded businesses or additional playable vehicles.
+The engineering deliverable is a Map 3.3 companion containing editable source geometry, terrain, street/facility/property/room inventories, landmark reservations, entrance indexes, land-use samples, service anchors, facade/signage records and QA results. Produce the complete companion before final import, using the coordinates and functional reservations specified here, including all protected commercial sites (FAC-095–105). Printed coordinates use up to 0.001 m precision; resolve full-precision source geometry in the companion. Validate collision, accessibility, terrain, staffing and gameplay in DevMap and then Paradiso. Document measured results separately from design targets. No duplicate residents, objects, facilities or services, automatically funded businesses or additional playable vehicles.
 
 <a id="sec-8-2"></a>
 ### 8.2. National geography, counties and districts
 
-Paradiso is a 10.000 km² playable island including inland waters. Coastline is a fixed polygon with 10,000,000 m² vector area; the 5 m land-use grid samples 9,999,875 m² and the inherited 1 m coastline mask samples 10,000,042 cells. Use the vector coastline as area authority; resolve unavoidable cell-center discretization in the final voxel import without silently changing the target. The island includes contrasting windward humid woodland and leeward dry woodland, tropical lowland orchards, beach/strand and rocky coastal buffers, central volcanic mass, central Great Lake, connected river branches, urban gardens, institutional campuses and recreation. Reserve the mountain as a visible orientation landmark and avoid flattening it to create empty development land. Mount Paradiso peak target 480 m, Great Lake surface 65 m, Lake vector area approximately 0.600 km². The terrain reference is design-conditioned at 5 m; 1 m slopes, erosion, lake discharge, bridge decks and terrain transitions must be validated in DevMap and then Paradiso. Do not imply a fully validated hydraulic model.
+Paradiso is a 10.000 km² playable island including inland waters. Coastline is a fixed polygon with 10,000,000 m² vector area; the 5 m land-use grid samples 9,999,875 m² and the inherited 1 m coastline mask samples 10,000,042 cells. Use the vector coastline as area authority; resolve unavoidable cell-center discretization in the final voxel import without silently changing the target. The island includes contrasting windward humid woodland and leeward dry woodland, tropical lowland orchards, beach/strand and rocky coastal buffers, central volcanic mass, central Lake Eden, connected river branches, urban gardens, institutional campuses and recreation. Reserve the mountain as a visible orientation landmark and avoid flattening it to create empty development land. Mount Paradiso peak target 480 m, Lake Eden surface 65 m, Lake vector area approximately 0.600 km². The terrain reference is design-conditioned at 5 m; 1 m slopes, erosion, lake discharge, bridge decks and terrain transitions must be validated in DevMap and then Paradiso. Do not imply a fully validated hydraulic model.
 
 **Coastline** (closed ring, E,N): (-346.797, 1694.353) → (396.34, 1634.902) → (1040.392, 1407.006) → (1555.634, 1040.392) → (1833.072, 455.791) → (1813.255, -128.81) → (1971.791, -644.052) → (1555.634, -1179.111) → (961.124, -1486.274) → (346.797, -1654.719) → (-495.425, -1674.536) → (-1119.66, -1436.732) → (-1634.902, -1070.118) → (-1862.797, -485.516) → (-1833.072, 158.536) → (-1545.725, 782.771) → (-990.85, 1307.922) → (-346.797, 1694.353)
 
 | County | Main city | Stable map ID | Area km² | Resident population | City area km² | City bounding box SW → NE (E,N) |
 | --- | --- | --- | --- | --- | --- | --- |
-| Tropica | Paradise City | PC | 2.330851 | 170 | 1.097 | (-877.5, -1674.5) → (900, -970) |
-| Palmera | Ventura | VT | 2.995630 | 140 | 0.806 | (1030, -560) → (1780, 700) |
-| Lutetia | Octavia | RS | 1.786013 | 105 | 0.569 | (-1000, 930) → (100, 1655) |
-| Avista | Suerte | SU | 2.887506 | 85 | 0.373 | (-1770, -660) → (-1200, 0) |
+| Tropica | Paradise City | PC | 2.330851 | 170 | 1.544 | (-877.5, -1674.5) → (1097, -762) |
+| Palmera | Ventura | VT | 2.995630 | 140 | 1.142 | (927, -663) → (1883, 803) |
+| Lutetia | Octavia | RS | 1.786013 | 105 | 0.794 | (-1083, 874) → (183, 1694) |
+| Avista | Suerte | SU | 2.887506 | 85 | 0.528 | (-1863, -767) → (-1093, 83) |
 
 **Tropica County boundary.** (1555.634, -1179.111) → (961.124, -1486.274) → (346.797, -1654.719) → (-495.425, -1674.536) → (-877.525, -1528.974) → (-850, -1500) → (-700, -900) → (-100, 0) → (1572.268, -1157.724) → (1555.634, -1179.111)
 
@@ -6790,38 +7152,57 @@ Paradiso is a 10.000 km² playable island including inland waters. Coastline is 
 
 County boundaries partition the coastline with no overlap or gap. Tropica, Palmera, Lutetia and Avista contain Paradise City, Ventura, Octavia and Suerte respectively. County, city, district and route identifiers remain immutable and independent of their display names.
 
-**City-to-nature proportion (Map 3.1).** The four cities are major urban landmasses, and the countryside, ridge, lake and coast separate and frame them. City polygons grow around the established cores, so existing addresses keep their streets and relative layouts.
+**City-to-nature proportion (Map 3.3).** The four cities are major urban landmasses, and the countryside, ridge, lake and coast still separate and frame them. Each city grows outward from its Map 3.2 polygon, so existing addresses, streets and layouts are unchanged.
 
-| City | Map 3.0 area km² | Map 3.1 area km² | Change |
+| City | Map 3.2 area km² | Map 3.3 area km² | Change |
 |---|---|---|---|
-| Paradise City | 0.550 | 1.097 | +99% |
-| Ventura | 0.350 | 0.806 | +130% |
-| Octavia | 0.250 | 0.569 | +128% |
-| Suerte | 0.200 | 0.373 | +87% |
-| All four | 1.350 | 2.846 | +111% |
+| Paradise City | 1.097 | 1.544 | +41% |
+| Ventura | 0.806 | 1.142 | +42% |
+| Octavia | 0.569 | 0.794 | +40% |
+| Suerte | 0.373 | 0.528 | +42% |
+| All four | 2.846 | 4.008 | +41% |
 
-City polygons now cover 28.5% of the island, up from 13.5%. Urban land uses (gardens and development, frontage fabric, street and path corridors and shell footprints) rise from 15.0% to 30.0%. The latter figure includes campus walks and interurban paths, and the city polygons include water and planted space, so the two measures are not interchangeable.
+City polygons now cover 40.1% of the island, up from 28.5%. Urban land uses (gardens and development, frontage fabric, street and path corridors and shell footprints) rise from 30.0% to about 41.9%. The latter figure includes campus walks and interurban roads, and the city polygons include water and planted space, so the two measures are not interchangeable.
 
-**Paradise City southern edge.** Paradise City occupies the southern tip of Paradiso. The southern boundary of Coral Mile and Tideworks is the coastline itself. Paradise Boardwalk follows the shore about 32 m inland, with only beach, sea walls and beachfront homes between it and the water. No countryside or county tract separates the city from the sea. Route 1 forms its northern edge.
+**Paradise City southern edge.** Paradise City occupies the southern tip of Paradiso. The southern boundary of Coral Mile and Tideworks is the coastline itself. Paradise Boardwalk follows the shore about 32 m inland, with only beach, sea walls and beachfront homes between it and the water. No countryside or county tract separates the city from the sea. Route 1 marks the northern edge of the Map 3.2 core; the Map 3.3 expansion continues north of the highway and east toward the coast.
 
 | District ID | Canonical district | Population | Area m² | Bounds (E,N) |
 | --- | --- | --- | --- | --- |
-| PC-D1 | Palmhaven | 45 | 286469 | (-726.5, -1006.1) → (-625, -970) → (62.5, -970) → (62.5, -1319.8) → (-804.9, -1319.8) → (-726.5, -1006.1) |
-| PC-D2 | Civic Key | 40 | 278704 | (880, -1040) → (900, -1030.3) → (900, -1319.8) → (62.5, -1319.8) → (62.5, -970) → (510, -970) → (880, -1040) |
+| PC-D1 | Palmhaven | 45 | 472359 | (-726.5, -1006.1) → (-625, -970) → (62.5, -970) → (62.5, -1319.8) → (-804.9, -1319.8) → (-726.5, -1006.1) |
+| PC-D2 | Civic Key | 40 | 539680 | (880, -1040) → (900, -1030.3) → (900, -1319.8) → (62.5, -1319.8) → (62.5, -970) → (510, -970) → (880, -1040) |
 | PC-D3 | Coral Mile | 50 | 377238 | (-495.4, -1674.5) → (-877.5, -1529) → (-850, -1500) → (-804.9, -1319.8) → (312.5, -1319.8) → (312.5, -1655.5) → (-495.4, -1674.5) |
 | PC-D4 | Tideworks | 35 | 154822 | (900, -1503) → (346.8, -1654.7) → (312.5, -1655.5) → (312.5, -1319.8) → (900, -1319.8) → (900, -1503) |
-| VT-D1 | Woodcrest | 38 | 375000 | (1030, 220) → (1280, 470) → (1280, 700) → (1650, 700) → (1780, 450) → (1780, 60) → (1030, 60) → (1030, 220) |
-| VT-D2 | Ivy Square | 32 | 68020 | (1780, -130) → (1422, -130) → (1422, 60) → (1780, 60) → (1780, -130) |
-| VT-D3 | Downtown Ventura | 42 | 74480 | (1030, 60) → (1422, 60) → (1422, -130) → (1030, -130) → (1030, 60) |
-| VT-D4 | First Ward | 28 | 288620 | (1780, -560) → (1272, -560) → (1030, -280) → (1030, -130) → (1780, -130) → (1780, -560) |
-| RS-D1 | Plankton | 32 | 111043 | (-990, 1265) → (-537.5, 1539) → (-537.5, 1157) → (-993.2, 1157) → (-990, 1265) |
-| RS-D2 | Cortes | 25 | 289646 | (-346, 1655) → (100, 1580) → (100, 1157) → (-537.5, 1157) → (-537.5, 1539) → (-346, 1655) |
-| RS-D3 | Aventine | 28 | 82906 | (-850, 985) → (-1000, 930) → (-993.2, 1157) → (-537.5, 1157) → (-537.5, 985) → (-850, 985) |
-| RS-D4 | San Lorenzo | 20 | 85584 | (100, 1133.1) → (-225, 985) → (-537.5, 985) → (-537.5, 1157) → (100, 1157) → (100, 1133.1) |
-| SU-D1 | Old Suerte | 28 | 145140 | (-1770, 0) → (-1416, 0) → (-1416, -410) → (-1770, -410) → (-1770, 0) |
-| SU-D2 | Las Palmas | 22 | 62000 | (-1256, 0) → (-1200, -100) → (-1200, -300) → (-1416, -300) → (-1416, 0) → (-1256, 0) |
-| SU-D3 | Cabrera Square | 20 | 23760 | (-1200, -410) → (-1416, -410) → (-1416, -300) → (-1200, -300) → (-1200, -410) |
-| SU-D4 | Southgate | 15 | 142500 | (-1200, -660) → (-1770, -660) → (-1770, -410) → (-1200, -410) → (-1200, -660) |
+| VT-D1 | Woodcrest | 38 | 551860 | (1030, 220) → (1280, 470) → (1280, 700) → (1650, 700) → (1780, 450) → (1780, 60) → (1030, 60) → (1030, 220) |
+| VT-D2 | Ivy Square | 32 | 76083 | (1780, -130) → (1422, -130) → (1422, 60) → (1780, 60) → (1780, -130) |
+| VT-D3 | Downtown Ventura | 42 | 94050 | (1030, 60) → (1422, 60) → (1422, -130) → (1030, -130) → (1030, 60) |
+| VT-D4 | First Ward | 28 | 419879 | (1780, -560) → (1272, -560) → (1030, -280) → (1030, -130) → (1780, -130) → (1780, -560) |
+| RS-D1 | Plankton | 32 | 149658 | (-990, 1265) → (-537.5, 1539) → (-537.5, 1157) → (-993.2, 1157) → (-990, 1265) |
+| RS-D2 | Cortes | 25 | 371027 | (-346, 1655) → (100, 1580) → (100, 1157) → (-537.5, 1157) → (-537.5, 1539) → (-346, 1655) |
+| RS-D3 | Aventine | 28 | 141190 | (-850, 985) → (-1000, 930) → (-993.2, 1157) → (-537.5, 1157) → (-537.5, 985) → (-850, 985) |
+| RS-D4 | Jefferson | 20 | 132018 | (100, 1133.1) → (-225, 985) → (-537.5, 985) → (-537.5, 1157) → (100, 1157) → (100, 1133.1) |
+| SU-D1 | Old Suerte | 28 | 198586 | (-1770, 0) → (-1416, 0) → (-1416, -410) → (-1770, -410) → (-1770, 0) |
+| SU-D2 | Las Palmas | 22 | 115708 | (-1256, 0) → (-1200, -100) → (-1200, -300) → (-1416, -300) → (-1416, 0) → (-1256, 0) |
+| SU-D3 | Cabrera Square | 20 | 35370 | (-1200, -410) → (-1416, -410) → (-1416, -300) → (-1200, -300) → (-1200, -410) |
+| SU-D4 | Southgate | 15 | 178804 | (-1200, -660) → (-1770, -660) → (-1770, -410) → (-1200, -410) → (-1200, -660) |
+
+**Map 3.3 district annexes.** A district is its core ring in the table above (the Bounds column, unchanged) plus the annex rings below. The Area column is the combined total. Annexes add land for streets, yards, green space and later authoring; they add no residents, titles, facilities or services. Vertices are rounded to 1 m planning precision; trim to the coastline, county boundary and core edges in the companion.
+
+| Annex ID | District | Area m² | Ring (E,N) |
+|---|---|---|---|
+| PC-D1-A1 | PC-D1 | 185890 | (-805, -1320) → (-700, -900) → (-615, -773) → (259, -773) → (259, -970) → (62, -970) → (-625, -970) → (-726, -1006) → (-805, -1320) |
+| PC-D2-A1 | PC-D2 | 260976 | (1097, -1416) → (961, -1486) → (850, -1517) → (900, -1503) → (900, -1320) → (900, -1030) → (880, -1040) → (510, -970) → (259, -970) → (259, -773) → (528, -773) → (853, -834) → (1001, -762) → (1097, -829) → (1097, -1416) |
+| VT-D1-A1 | VT-D1 | 176860 | (1668, 803) → (1833, 456) → (1816, -43) → (1780, -43) → (1780, 60) → (1780, 450) → (1671, 660) → (1668, 702) → (1646, 715) → (1623, 700) → (1280, 700) → (1280, 470) → (1030, 220) → (1030, 60) → (1030, -43) → (927, -43) → (927, 263) → (1177, 513) → (1177, 803) → (1668, 803) |
+| VT-D2-A1 | VT-D2 | 8063 | (1780, -130) → (1780, -43) → (1816, -43) → (1813, -129) → (1845, -233) → (1780, -233) → (1780, -130) |
+| VT-D3-A1 | VT-D3 | 19570 | (1030, -130) → (1030, -233) → (927, -233) → (927, -43) → (1030, -43) → (1030, -130) |
+| VT-D4-A1 | VT-D4 | 131259 | (1193, -626) → (1171, -600) → (1194, -568) → (1184, -531) → (1149, -515) → (1114, -534) → (927, -318) → (927, -233) → (1030, -233) → (1030, -280) → (1272, -560) → (1622, -560) → (1648, -577) → (1670, -560) → (1780, -560) → (1780, -233) → (1845, -233) → (1813, -129) → (1883, -354) → (1883, -574) → (1862, -586) → (1853, -609) → (1861, -633) → (1883, -646) → (1883, -663) → (1560, -663) → (1456, -636) → (1193, -626) |
+| RS-D1-A1 | RS-D1 | 38615 | (-996, 1074) → (-1079, 1074) → (-1074, 1229) → (-991, 1308) → (-454, 1630) → (-454, 1590) → (-538, 1539) → (-990, 1265) → (-996, 1074) |
+| RS-D2-A1 | RS-D2 | 81381 | (-30, 1074) → (46, 1108) → (100, 1133) → (100, 1157) → (100, 1580) → (-346, 1655) → (-454, 1590) → (-454, 1630) → (-347, 1694) → (183, 1650) → (183, 1080) → (-30, 1074) |
+| RS-D3-A1 | RS-D3 | 58284 | (-996, 1074) → (-994, 1125) → (-1000, 930) → (-850, 985) → (-538, 985) → (-454, 985) → (-454, 902) → (-835, 902) → (-912, 874) → (-1050, 900) → (-1083, 921) → (-1078, 1074) → (-996, 1074) |
+| RS-D4-A1 | RS-D4 | 46434 | (-454, 985) → (-225, 985) → (-30, 1074) → (183, 1080) → (-207, 902) → (-454, 902) → (-454, 985) |
+| SU-D1-A1 | SU-D1 | 53446 | (-1416, 0) → (-1770, 0) → (-1770, -410) → (-1770, -517) → (-1850, -517) → (-1863, -486) → (-1840, 14) → (-1649, 5) → (-1309, 49) → (-1309, 0) → (-1416, 0) |
+| SU-D2-A1 | SU-D2 | 53708 | (-1093, -407) → (-1200, -407) → (-1200, -300) → (-1200, -100) → (-1256, 0) → (-1309, 0) → (-1309, 49) → (-1254, 56) → (-1180, 83) → (-1100, -59) → (-1093, -407) |
+| SU-D3-A1 | SU-D3 | 11610 | (-1093, -407) → (-1093, -517) → (-1200, -517) → (-1200, -410) → (-1093, -407) |
+| SU-D4-A1 | SU-D4 | 36304 | (-1740, -675) → (-1740, -767) → (-1753, -767) → (-1863, -486) → (-1850, -517) → (-1770, -517) → (-1770, -660) → (-1200, -660) → (-1200, -517) → (-1093, -517) → (-1093, -767) → (-1095, -675) → (-1740, -675) |
 
 Use canonical district, street, property and facility names throughout signage, maps, UI and address records. Suerte Strip is the informal name of Suerte Boulevard; formal addresses use Suerte Boulevard. Resolve records through stable identifiers.
 
@@ -6829,43 +7210,51 @@ Use canonical district, street, property and facility names throughout signage, 
 
 | Exclusive land use (planning estimate) | Area m² |
 | --- | --- |
-| Mixed native woodland | 1677825 |
+| Mixed native woodland | 1397825 |
 | Protected ridge forest | 749675 |
 | Summit scrub / exposed basalt | 422275 |
-| Leeward woodland and dry grass | 586700 |
-| Managed countryside / orchards | 1135375 |
-| Beach / coastal strand | 778225 |
+| Leeward woodland and dry grass | 356700 |
+| Managed countryside / orchards | 615375 |
+| Beach / coastal strand | 618225 |
 | Rocky coast / cliff reserve | 75775 |
 | Lake riparian buffer | 175300 |
-| Urban gardens and development | 1334650 |
-| Urban frontage fabric and built courtyards | 733750 |
-| Street / path corridors | 840875 |
+| Urban gardens and development | 1934650 |
+| Urban frontage fabric and built courtyards | 1063750 |
+| Street / path corridors | 1100875 |
 | National institutional campuses | 356725 |
 | Golf and managed recreation | 403350 |
 | Inland water | 639350 |
 | Placed shell footprints | 90025 |
 
-**Waterways and environmental regions.** The Great Lake receives Crown River and Cascade River; Emerald River carries the lake outflow to the ocean at Emerald Bay. Lutetia River and Avista Creek drain independent upland catchments. Palm Canal is a managed urban canal with reserved tidal drainage culverts, not an inexplicably dead-ended natural river. Each channel has authored monotonically descending target water elevations; local terrain blending and water depth are a construction baseline, not runtime hydraulic simulation. The full coastline, channel vertices, lake ring, sampled terrain and land cover are provided in the engineering bundle.
+**Waterways and environmental regions.** Lake Eden receives Crown River and Cascade River; Esmerelda River carries the lake outflow to the ocean at Emerald Bay. Delgado River and Avista Creek drain independent upland catchments. Palm Canal is a managed urban canal with reserved tidal drainage culverts, not an inexplicably dead-ended natural river. Each channel has authored monotonically descending target water elevations; local terrain blending and water depth are a construction baseline, not runtime hydraulic simulation. The full coastline, channel vertices, lake ring, sampled terrain and land cover are provided in the engineering bundle.
 
 | Waterway | Width m | Direction | Vertices (E,N) |
 | --- | --- | --- | --- |
-| Crown River | 5 | mountain to Great Lake | (-310, 630) → (-370, 340) → (-250, 80) → (-213.737, -110.38) |
-| Cascade River | 6 | mountain to Great Lake | (410, 650) → (490, 390) → (350, 160) → (242.1, -119.559) |
-| Emerald River | 8 | Great Lake to Emerald Bay | (529.971, -428.184) → (730, -410) → (930, -510) → (1160, -650) → (1450, -660) → (1760, -740) → (1845.464, -806.472) |
-| Lutetia River | 5 | uplands to ocean | (350, 880) → (640, 1120) → (950, 1350) → (977.985, 1429.089) |
+| Crown River | 5 | mountain to Lake Eden | (-310, 630) → (-370, 340) → (-250, 80) → (-213.737, -110.38) |
+| Cascade River | 6 | mountain to Lake Eden | (410, 650) → (490, 390) → (350, 160) → (242.1, -119.559) |
+| Esmerelda River | 8 | Lake Eden to Emerald Bay | (529.971, -428.184) → (730, -410) → (930, -510) → (1160, -650) → (1450, -660) → (1760, -740) → (1845.464, -806.472) |
+| Delgado River | 5 | uplands to ocean | (350, 880) → (640, 1120) → (950, 1350) → (977.985, 1429.089) |
 | Avista Creek | 4 | uplands to ocean | (-650, 430) → (-910, 210) → (-1260, 80) → (-1650, 30) → (-1838.603, 38.705) |
 | Palm Canal | 12 | Managed urban drainage canal; tidal outfalls to coast via culverts, not an open river continuation; culvert grade design pending | (-625, -1333) → (-62.5, -1341.8) → (312.5, -1319.8) → (625, -1355) |
 
 <a id="sec-8-3"></a>
-### 8.3. Route 1, street layout and pedestrian navigation
+### 8.3. National highways, street layout and pedestrian navigation
 
-Route 1 (Paradise Highway) is a single continuous 8,898.93 m measured closed ring, nominal 16 m corridor. No duplicate city frontage segments are built over its mainline. Every city connects directly to Route 1. Streets and paths have stable route IDs independent of names and a named display identity. Use two-way walking navigation on designed public paths, crossings and sidewalks; no vehicles are required for current gameplay. Build roads with pavement, sidewalks, drainage, signed junctions and vegetation setback appropriate to context. Route 1 reserves highway cross-section while pedestrian travel remains current scope. Indoor/controlled access links use existing authorization; a geometric connection never grants entry. Route 1 is the sole highway mainline through the VT, RS and SU frontage areas; do not duplicate its route or geometry.
+Route 1 (Paradise Highway) is a single continuous 8,898.93 m measured closed ring, nominal 16 m corridor. No duplicate city frontage segments are built over its mainline. Every city connects directly to Route 1. Streets and paths have stable route IDs independent of names and a named display identity. Use two-way walking navigation on designed public paths, crossings and sidewalks; no vehicles are required for current gameplay. Build roads with pavement, sidewalks, drainage, signed junctions and vegetation setback appropriate to context. Route 1 reserves highway cross-section while pedestrian travel remains current scope. Indoor/controlled access links use existing authorization; a geometric connection never grants entry. Route 1 remains the only highway mainline along the VT, RS and SU city frontages; do not duplicate its route or geometry. Routes 2 and 3 are separate inland highways that begin and end at signed Route 1 junctions.
 
-Paradise City: long coast-parallel Pelican Promenade, Ocean Avenue, Sundown Boulevard, Peacock Lane and Bishop Terrace form a coastal grid with canal crossings and contrasting shaded cross streets. Starlight Plaza is the inner resort promenade, and Paradise Boardwalk runs along the water at the island’s southern edge, with cross streets reaching down to it; Palmera / Ventura: a compact, original roleplay-city grid of rail-era blocks and warm brick and concrete, organized around Main Street, Ventura Boulevard, Grand Avenue and cross streets. Main Street (stable route ID VT-Police Row) is the continuous east–west commercial and civic spine through Downtown Ventura into Ivy Square; its existing centerline crosses the district boundary at (1422, -40). Grand Avenue marks the shared downtown/government boundary, with public pedestrian crossings at Main Street and Ventura Boulevard. The Ventura Police Department (FAC-020) fronts Main Street immediately east of Grand Avenue, inside Ivy Square near downtown, with a public entrance connected to the Main Street sidewalk. Preserve the four distinct neighborhoods, accessible storefronts, housing, social venues, clear public routes and service alley alternatives to support dense, legible roleplay circulation.  Lutetia: a cardinal grid of compact blocks is crossed by the straight diagonal Vittoria Avenue and Rialto Avenue, converging at Concordia Square. Government House stands at the northeastern visual terminus of Vittoria Avenue, beyond Palatine Plaza. Plankton Square anchors the northwestern end of Rialto Avenue; San Lorenzo Gate marks its highway approach. Verona Boulevard and Concordia Boulevard form the cardinal axes; Palatine Terrace, Belvedere Drive and the smaller neighborhood grid provide ordinary circulation. See §8.12 for precise landmark reservations and design rules. Avista: Suerte Boulevard (locally the Suerte Strip) is the principal north–south thoroughfare; parallel Montoya Street retains the historic hotel and casino frontages in Old Suerte, including The Monarch and The Sundown Hotel. Cabrera Avenue and Maravilla Avenue link the entertainment blocks to the larger street grid. English street suffixes, Hispanic and Anglo-American historical names, the surviving numbered grid and shaded low-water landscapes reflect successive phases of settlement and development. Named alley and trail links provide alternate public walking routes without duplicating a street. Each city has eight authored mid-block links (four pedestrian/service alleys and four footpaths); four additional interurban/outlying trails connect to the original lake/ridge/shore system. Map 3.2 has 147 public road/path records (the 131 from Map 3.1 plus 16 landmark spurs in §8.14). Map 3.1 had 131 (25 more than Map 3.0, including Paradise Boardwalk and the city expansion streets); the regenerated network must form one connected component, including all expansion streets, and provide 175 title and facility entry links, plus 64 compound entry links (§8.10). Campus walk records are separate internal route identities. Entries reserve the approach to a door, not an authorization grant or room reveal.
+**Route 2 (Capitol Highway), Avista County to Lutetia County.** Route 2 leaves Route 1 east of Suerte at (-1200, -350), runs inland past the south side of the State Prison, turns north between the institutional campuses and the central uplands, and rejoins Route 1 at (-385, 985), on Octavia’s southern edge near Victoria Avenue. It is a shorter, more direct link to the capital than the western arc of Route 1, and serves the campus side of Avista. It stays west of Mount Paradiso and Black Basalt Quarry. Signed at-grade crossings carry Dry Wash Camp Trail, Black Basalt Quarry Trail and Crown Ridge Trail.
+
+**Route 3 (Orchard Highway), Palmera County to Tropica County.** Route 3 leaves Route 1 on Ventura’s western side at (1030, -110), runs southwest through the farm country, bridges the Esmerelda River and rejoins Route 1 at (300, -970) on Paradise City’s northern side. It cuts inside the long southeastern bend of Route 1 and passes between the Sweetwater Sugar Mill and Lake Eden, leaving the lake shore undeveloped.
+
+Both highways use the Route 1 cross-section standard. Like Route 1, they reserve road space while pedestrian travel remains current scope; no current task may require a vehicle.
+
+Paradise City: long coast-parallel Pelican Promenade, Ocean Avenue, Sundown Boulevard, Peacock Lane and Bishop Terrace form a coastal grid with canal crossings and contrasting shaded cross streets. Starlight Plaza is the inner resort promenade, and Paradise Boardwalk runs along the water at the island’s southern edge, with cross streets reaching down to it; Palmera / Ventura: a compact, original roleplay-city grid of rail-era blocks and warm brick and concrete, organized around Main Street, Ventura Boulevard, Grand Avenue and cross streets. Main Street (stable route ID VT-Police Row) is the continuous east–west commercial and civic spine through Downtown Ventura into Ivy Square; its existing centerline crosses the district boundary at (1422, -40). Grand Avenue marks the shared downtown/government boundary, with public pedestrian crossings at Main Street and Ventura Boulevard. The Ventura Police Department (FAC-020) fronts Main Street immediately east of Grand Avenue, inside Ivy Square near downtown, with a public entrance connected to the Main Street sidewalk. Preserve the four distinct neighborhoods, accessible storefronts, housing, social venues, clear public routes and service alley alternatives to support dense, legible roleplay circulation.  Lutetia: a cardinal grid of compact blocks is crossed by the straight diagonal Victoria Avenue and Rialto Avenue, converging at Concordia Square. Government House stands at the northeastern visual terminus of Victoria Avenue, beyond Palatine Plaza. Plankton Square anchors the northwestern end of Rialto Avenue; Jefferson Gate marks its highway approach. Verona Boulevard and Concordia Boulevard form the cardinal axes; Palatine Terrace, Belvedere Drive and the smaller neighborhood grid provide ordinary circulation. See §8.12 for precise landmark reservations and design rules. Avista: Suerte Boulevard (locally the Suerte Strip) is the principal north–south thoroughfare; parallel Montoya Street retains the historic hotel and casino frontages in Old Suerte, including The Monarch and The Sundown Hotel. Cabrera Avenue and Maravilla Avenue link the entertainment blocks to the larger street grid. English street suffixes, Hispanic and Anglo-American historical names, the surviving numbered grid and shaded low-water landscapes reflect successive phases of settlement and development. Named alley and trail links provide alternate public walking routes without duplicating a street. Each city has eight authored mid-block links (four pedestrian/service alleys and four footpaths); four additional interurban/outlying trails connect to the original lake/ridge/shore system. Map 3.2 has 147 public road/path records (the 131 from Map 3.1 plus 16 landmark spurs in §8.14). Map 3.1 had 131 (25 more than Map 3.0, including Paradise Boardwalk and the city expansion streets); the regenerated network must form one connected component, including all expansion streets, and provide 175 title and facility entry links, plus 64 compound entry links (§8.10). Campus walk records are separate internal route identities. Entries reserve the approach to a door, not an authorization grant or room reveal.
 
 | Route ID | Name | Local region | Kind | Width m | Length m | Centerline vertices (E,N) |
 | --- | --- | --- | --- | --- | --- | --- |
 | R1 | Paradise Highway | national | road | 16 | 8898.93 | (0, -970) → (510, -970) → (880, -1040) → (1170, -900) → (1350, -650) → (1030, -280) → (1030, -110) → (1030, 220) → (1280, 470) → (1280, 770) → (1050, 1010) → (700, 1110) → (250, 1200) → (-225, 985) → (-540, 985) → (-850, 985) → (-1100, 890) → (-1370, 680) → (-1480, 400) → (-1200, -100) → (-1200, -350) → (-1200, -600) → (-1080, -880) → (-850, -1050) → (-625, -970) → (0, -970) |
+| R2 | Capitol Highway | national | road | 16 | 1848.19 | (-1200, -350) → (-1040, -330) → (-830, -330) → (-620, -230) → (-580, 0) → (-570, 200) → (-540, 450) → (-500, 650) → (-450, 830) → (-385, 985) |
+| R3 | Orchard Highway | national | road | 16 | 1162.23 | (1030, -110) → (930, -220) → (850, -350) → (790, -520) → (690, -690) → (540, -830) → (400, -920) → (300, -970) |
 | PC-Ocean Drive | Pelican Promenade | PC | road | 18 | 1617.70 | (-849.7, -1531) → (-625, -1531) → (62.5, -1520) → (625, -1531) → (767.8, -1531) |
 | PC-Coral Avenue | Ocean Avenue | PC | road | 16 | 1725.20 | (-833, -1465) → (-625, -1465) → (62.5, -1454) → (625, -1465) → (892, -1465) |
 | PC-Paradise Boulevard | Sundown Boulevard | PC | road | 24 | 1706.50 | (-814.3, -1390.2) → (-625, -1390.2) → (62.5, -1379.2) → (625, -1390.2) → (892, -1390.2) |
@@ -6898,7 +7287,7 @@ Paradise City: long coast-parallel Pelican Promenade, Ocean Avenue, Sundown Boul
 | VT-Riverside Drive | Montego Road | VT | road | 12 | 1242.40 | (1646, -552) → (1646, -230) → (1646, 150) → (1646, 690.4) |
 | RS-Rockstone Boulevard | Verona Boulevard | RS | road | 18 | 544.70 | (-537.5, 985) → (-537.5, 1368) → (-537.5, 1529.7) |
 | RS-Crown Boulevard | Concordia Boulevard | RS | road | 18 | 1077.20 | (-985.2, 1157) → (-830, 1157) → (-245, 1157) → (92, 1157) |
-| RS-Forum Avenue | Vittoria Avenue | RS | road | 26 | 458.21 | (-709.5, 985) → (-385.5, 1309) |
+| RS-Forum Avenue | Victoria Avenue | RS | road | 26 | 458.21 | (-709.5, 985) → (-385.5, 1309) |
 | RS-Heritage Avenue | Rialto Avenue | RS | road | 22 | 509.12 | (-725.5, 1345) → (-365.5, 985) |
 | RS-Aurea Street | Florence Street | RS | road | 10 | 1046.70 | (-954.7, 1277) → (-810, 1277) → (-260, 1277) → (92, 1277) |
 | RS-Republic Street | Valence Street | RS | road | 10 | 1075.40 | (-983.4, 1217) → (-810, 1217) → (-260, 1217) → (92, 1217) |
@@ -6927,7 +7316,7 @@ Paradise City: long coast-parallel Pelican Promenade, Ocean Avenue, Sundown Boul
 | East Lake Trail | East Lake Trail | national | trail | 3 | 576.06 | (1030, -110) → (800, -110) → (550, -240) → (496.975, -276.337) |
 | West Lake Trail | West Lake Trail | national | trail | 3 | 658.44 | (-1200, -350) → (-900, -350) → (-600, -420) → (-549.72, -423.181) |
 | Crown Ridge Trail | Belluno Trail | national | trail | 3 | 693.15 | (-540, 985) → (-350, 800) → (-180, 650) → (0, 560) |
-| Lake circuit | Great Lake Loop | national | trail | 3 | 2948.63 | Closed lake loop; full sampled curve in street_and_path_register.csv (Lake circuit) |
+| Lake circuit | Lake Eden Loop | national | trail | 3 | 2948.63 | Closed lake loop; full sampled curve in street_and_path_register.csv (Lake circuit) |
 | Military access | Fort Road | national | road | 8 | 250.0 | (-1370, 680) → (-1120, 680) |
 | Prison access | Arroyo Road | national | road | 8 | 100.0 | (-1200, -100) → (-1100, -100) |
 | Golf access | Country Club Drive | national | road | 8 | 11.98 | (-1080, -880) → (-1087.623, -889.246) |
@@ -7017,8 +7406,8 @@ Paradise City: long coast-parallel Pelican Promenade, Ocean Avenue, Sundown Boul
 
 | ID | Street | Waterway | E | N | Structure |
 | --- | --- | --- | --- | --- | --- |
-| BR-01 | Paradise Highway | Emerald River | 1345.397 | -656.393 | bridge reservation |
-| BR-02 | Paradise Highway | Lutetia River | 642.123 | 1121.575 | bridge reservation |
+| BR-01 | Paradise Highway | Esmerelda River | 1345.397 | -656.393 | bridge reservation |
+| BR-02 | Paradise Highway | Delgado River | 642.123 | 1121.575 | bridge reservation |
 | BR-03 | Paradise Highway | Avista Creek | -1298.067 | 75.12 | culvert reservation |
 | BR-04 | Banyan Street | Palm Canal | -550.0 | -1334.173 | bridge reservation |
 | BR-05 | Hibiscus Avenue | Palm Canal | -412.5 | -1336.324 | bridge reservation |
@@ -7031,37 +7420,38 @@ Paradise City: long coast-parallel Pelican Promenade, Ocean Avenue, Sundown Boul
 | BR-12 | Trade Wind Avenue | Palm Canal | 575.0 | -1349.368 | bridge reservation |
 | BR-13 | Sunset Plaza | Palm Canal | 0.0 | -1338.133 | bridge reservation |
 | BR-14 | Harborview Terrace | Palm Canal | 575.0 | -1349.368 | bridge reservation |
-| BR-15 | Great Lake Loop | Crown River | -217.498 | -90.635 | bridge reservation |
-| BR-16 | Great Lake Loop | Cascade River | 249.306 | -100.889 | bridge reservation |
-| BR-17 | Great Lake Loop | Emerald River | 549.909 | -426.372 | bridge reservation |
+| BR-15 | Lake Eden Loop | Crown River | -217.498 | -90.635 | bridge reservation |
+| BR-16 | Lake Eden Loop | Cascade River | 249.306 | -100.889 | bridge reservation |
+| BR-17 | Lake Eden Loop | Esmerelda River | 549.909 | -426.372 | bridge reservation |
 | BR-18 | Montclair Trail | Cascade River | 250.415 | -98.015 | bridge reservation |
 | BR-19 | Service Walk (MIL-W3) | Avista Creek | -750.000 | 345.000 | bridge reservation |
+| BR-20 | Orchard Highway | Esmerelda River | 814.000 | -452.000 | bridge reservation |
 
 <a id="sec-8-4"></a>
 ### 8.4. Environmental detail, landscape, architectural identity
 
 Cities must read as dense, continuous urban places. Every urban block is explicitly authored: street-facing edges carry addressed shells or authored frontage fabric to the targets below, and leftover interior land is a functional landscape or service reservation such as residential gardens and courts, retail courtyards/pocket plazas, civic forecourts, service aprons and planted drainage, industrial staging and dry-side courtyards. Reserve functional recreation and green-space access; use 370 urban open-space vector blocks and 184 environmental cluster anchors as planning estimates and calculate exact quantities from the authored geometry. No instance is added to an ownable interior by the environmental pass. Use scaled dense tropical detail at important sight lines and stable medium-scale repeats for vegetation; avoid redundant objects, collisions, façades that falsely advertise access and obstruction of walking corridors.
 
-Built coverage is the share of district land outside street corridors and water that is occupied by addressed shells or frontage fabric. It is a commissioning target to measure from completed geometry. Frontage fabric is non-enterable scenery under §3.1: it has no interior, door prompt, title, address, resident, business or stock. It must read as deliberate closed or private frontage, never as an advertised enterable building. Keep new fabric clear of routes, entry links, landmark reservations, sightlines and compound clearances, and vary massing and façades so that blocks do not visibly repeat. Streaming, navigation and performance budgets for the added fabric require DevMap measurement.
+Map 3.3 minimums below apply to each district’s core ring; annex land has a lower minimum of 25%, giving a looser outer edge to each city. Built coverage is the share of district land outside street corridors and water that is occupied by addressed shells or frontage fabric. It is a commissioning target to measure from completed geometry. Frontage fabric is non-enterable scenery under §3.1: it has no interior, door prompt, title, address, resident, business or stock. It must read as deliberate closed or private frontage, never as an advertised enterable building. Keep new fabric clear of routes, entry links, landmark reservations, sightlines and compound clearances, and vary massing and façades so that blocks do not visibly repeat. Streaming, navigation and performance budgets for the added fabric require DevMap measurement.
 
 | District | Area m² | Minimum built coverage | Frontage fabric |
 |---|---|---|---|
-| Palmhaven | 286469 | 45% | Rowhouse, apartment and villa frontages with private yards and pocket greens |
-| Civic Key | 278704 | 40% | Civic-scale façades, forecourts and colonnades |
+| Palmhaven | 472359 | 45% | Rowhouse, apartment and villa frontages with private yards and pocket greens |
+| Civic Key | 539680 | 40% | Civic-scale façades, forecourts and colonnades |
 | Coral Mile | 377238 | 60% | Continuous mixed-use street walls, arcades, upper-floor façades, courtyards |
 | Tideworks | 154822 | 55% | Warehouse and workshop frontages, loading yards and service lanes |
-| Woodcrest | 375000 | 45% | Rowhouse, apartment and villa frontages with private yards and pocket greens |
-| Ivy Square | 68020 | 40% | Civic-scale façades, forecourts and colonnades |
-| Downtown Ventura | 74480 | 60% | Continuous mixed-use street walls, arcades, upper-floor façades, courtyards |
-| First Ward | 288620 | 55% | Warehouse and workshop frontages, loading yards and service lanes |
-| Plankton | 111043 | 60% | Continuous mixed-use street walls, arcades, upper-floor façades, courtyards |
-| Cortes | 289646 | 40% | Civic-scale façades, forecourts and colonnades |
-| Aventine | 82906 | 45% | Rowhouse, apartment and villa frontages with private yards and pocket greens |
-| San Lorenzo | 85584 | 55% | Warehouse and workshop frontages, loading yards and service lanes |
-| Old Suerte | 145140 | 60% | Continuous mixed-use street walls, arcades, upper-floor façades, courtyards |
-| Las Palmas | 62000 | 45% | Rowhouse, apartment and villa frontages with private yards and pocket greens |
-| Cabrera Square | 23760 | 40% | Civic-scale façades, forecourts and colonnades |
-| Southgate | 142500 | 55% | Warehouse and workshop frontages, loading yards and service lanes |
+| Woodcrest | 551860 | 45% | Rowhouse, apartment and villa frontages with private yards and pocket greens |
+| Ivy Square | 76083 | 40% | Civic-scale façades, forecourts and colonnades |
+| Downtown Ventura | 94050 | 60% | Continuous mixed-use street walls, arcades, upper-floor façades, courtyards |
+| First Ward | 419879 | 55% | Warehouse and workshop frontages, loading yards and service lanes |
+| Plankton | 149658 | 60% | Continuous mixed-use street walls, arcades, upper-floor façades, courtyards |
+| Cortes | 371027 | 40% | Civic-scale façades, forecourts and colonnades |
+| Aventine | 141190 | 45% | Rowhouse, apartment and villa frontages with private yards and pocket greens |
+| Jefferson | 132018 | 55% | Warehouse and workshop frontages, loading yards and service lanes |
+| Old Suerte | 198586 | 60% | Continuous mixed-use street walls, arcades, upper-floor façades, courtyards |
+| Las Palmas | 115708 | 45% | Rowhouse, apartment and villa frontages with private yards and pocket greens |
+| Cabrera Square | 35370 | 40% | Civic-scale façades, forecourts and colonnades |
+| Southgate | 178804 | 55% | Warehouse and workshop frontages, loading yards and service lanes |
 
 | County | Architectural and environmental language |
 |---|---|
@@ -7119,7 +7509,7 @@ All player-ownable shells are empty authoring layouts, with configurable room zo
 | OP-032 | Tropica / Tideworks | Bluewater Freight / 125 Ocean Avenue, Paradise City, Tropica | (457, -1500) | 28×24 / 1 / 0 | large commercial | $155,000 | $1,400 | $400 |
 | OP-033 | Palmera / First Ward | Rainline Works / 106 Grand Avenue, Ventura, Palmera | (1379, -187) | 32×20 / 1 / 0 | standard commercial | $95,000 | $950 | $220 |
 | OP-034 | Palmera / First Ward | Cane Mill Stores / 101 Grand Avenue, Ventura, Palmera | (1433, -217) | 24×24 / 1 / 0 | standard commercial | $78,000 | $800 | $220 |
-| OP-035 | Lutetia / San Lorenzo | Carrara Stoneworks / 112 Siena Road, Octavia, Lutetia | (-396, 1076) | 28×20 / 1 / 0 | standard commercial | $82,000 | $850 | $220 |
+| OP-035 | Lutetia / Jefferson | Carrara Stoneworks / 112 Siena Road, Octavia, Lutetia | (-396, 1076) | 28×20 / 1 / 0 | standard commercial | $82,000 | $850 | $220 |
 | OP-036 | Avista / Southgate | Calder Freight Depot / 107 Calder Avenue, Suerte, Avista | (-1397, -457) | 32×24 / 1 / 0 | large commercial | $140,000 | $1,400 | $400 |
 | OP-037 | Tropica / Tideworks | Pier Nine Dispatch / 103 Sundown Boulevard, Paradise City, Tropica | (515, -1424) | 18×16 / 1 / 0 | standard commercial | $62,000 | $700 | $220 |
 | OP-038 | Palmera / First Ward | The Old Scalehouse / 111 Grand Avenue, Ventura, Palmera | (1433, -161) | 22×16 / 1 / 0 | standard commercial | $45,000 | $650 | $220 |
@@ -7150,7 +7540,7 @@ All player-ownable shells are empty authoring layouts, with configurable room zo
 | OP-063 | Tropica / Tideworks | Redfish Bay / 120 Ocean Avenue (Lower Level), Paradise City, Tropica | (429, -1450) | 12×9 / 1 / 1 | compact residence | $4,200 | $120 | $45 |
 | OP-064 | Palmera / First Ward | Mill Annex Residence / 102 Mercer Avenue (Lower Level), Ventura, Palmera | (1515, -193) | 10×10 / 1 / 1 | compact residence | $3,000 | $90 | $45 |
 | OP-065 | Palmera / First Ward | Culvert Annex / 104 Mercer Avenue (Lower Level), Ventura, Palmera | (1515, -181) | 11×10 / 1 / 1 | compact residence | $3,300 | $100 | $45 |
-| OP-066 | Lutetia / San Lorenzo | Carrara Annex / 110 Belvedere Drive (Lower Level), Octavia, Lutetia | (-408, 1066) | 12×10 / 1 / 1 | compact residence | $3,750 | $110 | $45 |
+| OP-066 | Lutetia / Jefferson | Carrara Annex / 110 Belvedere Drive (Lower Level), Octavia, Lutetia | (-408, 1066) | 12×10 / 1 / 1 | compact residence | $3,750 | $110 | $45 |
 | OP-067 | Avista / Southgate | Southgate Studio / 103 Calder Avenue (Lower Level), Suerte, Avista | (-1467, -433) | 10×9 / 1 / 1 | compact residence | $3,200 | $95 | $45 |
 | OP-068 | Tropica / Tideworks | Harbor Bonded Store / 128 Ocean Avenue (Lower Level), Paradise City, Tropica | (527, -1452) | 28×24 / 1 / 0 | large commercial | $70,000 | $850 | $400 |
 | OP-069 | Palmera / First Ward | Cane Mill Lower Depot / 106 Mercer Avenue (Lower Level), Ventura, Palmera | (1515, -169) | 32×20 / 1 / 0 | standard commercial | $48,000 | $700 | $220 |
@@ -7298,7 +7688,7 @@ All four counties retain separate city police and county sheriff police, jail, h
 | FAC-049 | Lutetia / Plankton | Ashes2Ashes — Octavia / 100 Palermo Avenue, Octavia, Lutetia | (-721, 1176) | 12×10 / 1 / 0 | Sales; stock |
 | FAC-050 | Lutetia / Aventine | Villa Rosa Apartments / 102 Siena Road, Octavia, Lutetia | (-705, 1076) | 24×20 / 3 / 12 | 12 units; shared stair; entry; private storage |
 | FAC-051 | Lutetia / Plankton | The Belmont / 112 Florence Street, Octavia, Lutetia | (-739, 1288) | 24×20 / 3 / 12 | 12 units; shared stair; entry; private storage |
-| FAC-052 | Lutetia / San Lorenzo | San Marco Apartments / 109 Belvedere Drive, Octavia, Lutetia | (-382, 1028) | 24×20 / 3 / 12 | 12 units; shared stair; entry; private storage |
+| FAC-052 | Lutetia / Jefferson | San Marco Apartments / 109 Belvedere Drive, Octavia, Lutetia | (-382, 1028) | 24×20 / 3 / 12 | 12 units; shared stair; entry; private storage |
 | FAC-053 | Lutetia / Cortes | The Beaumont / 100 Valence Street, Octavia, Lutetia | (-418, 1226) | 24×20 / 3 / 12 | 12 units; shared stair; entry; private storage |
 | FAC-054 | Avista / Cabrera Square | Suerte Police Department / 103 County Lane, Suerte, Avista | (-1371, -343) | 28×24 / 2 / 0 | Lobby; duty; evidence; staff; administration |
 | FAC-055 | Avista / Cabrera Square | Avista County Sheriff's Office / 101 County Lane, Suerte, Avista | (-1367, -397) | 24×20 / 2 / 0 | Public desk; duty; records; equipment |
@@ -7327,8 +7717,8 @@ All four counties retain separate city police and county sheriff police, jail, h
 | FAC-078 | Palmera / Downtown Ventura | The Lantern Society / 104 Main Street, Ventura, Palmera | (1165, -31) | 20×16 / 1 / 0 | Social hall; private meeting; office |
 | FAC-079 | Palmera / Downtown Ventura | 1Shot / 117 Main Street, Ventura, Palmera | (1269, -71) | 20×16 / 1 / 0 | Pool; darts; bar counter; seating; equipment |
 | FAC-080 | Palmera / First Ward | Foundry Athletic Club / 102 Grand Avenue, Ventura, Palmera | (1379, -217) | 32×26 / 1 / 0 | Ring; cage; gym; equipment; spectators |
-| FAC-081 | Lutetia / Cortes | Paradiso Government House / 103 Vittoria Avenue, Octavia, Lutetia | (-371.5, 1327) | 36×28 / 1 / 0 | Public records; treasury; executive office; meeting |
-| FAC-082 | Lutetia / San Lorenzo | Belluno Outfitters / 100 Siena Road, Octavia, Lutetia | (-334, 1084) | 16×12 / 1 / 0 | Permit; gear; submission |
+| FAC-081 | Lutetia / Cortes | Paradiso Government House / 103 Victoria Avenue, Octavia, Lutetia | (-371.5, 1327) | 36×28 / 1 / 0 | Public records; treasury; executive office; meeting |
+| FAC-082 | Lutetia / Jefferson | Belluno Outfitters / 100 Siena Road, Octavia, Lutetia | (-334, 1084) | 16×12 / 1 / 0 | Permit; gear; submission |
 | FAC-083 | Avista / Old Suerte | The Monarch / 104 Montoya Street, Suerte, Avista | (-1557, -287) | 42×36 / 1 / 0 | Gaming hall; cashier; staff; funded storage; seating |
 | FAC-084 | Avista / Old Suerte | Suerte Bowl / 108 Montoya Street, Suerte, Avista | (-1551, -223) | 36×24 / 1 / 0 | Lanes; seating; equipment |
 | FAC-085 | Avista / Old Suerte | Siesta Motor Lodge / 103 Montoya Street, Suerte, Avista | (-1493, -331) | 26×16 / 1 / 6 | Six rooms; reception; service |
@@ -7607,8 +7997,8 @@ All eleven GDD activities map to an identified venue or access anchor. Golf is a
 | ACT-FAC-073 | Arrival square | FAC-073 | (429, -1418) | Venue shell; station positions to be authored |
 | ACT-FAC-082 | Hunting permit/submission | FAC-082 | (-326, 1090) | Venue shell; station positions to be authored |
 | ACT-FAC-081 | Government services | FAC-081 | (-353.5, 1341) | Venue shell; station positions to be authored |
-| ACT-FISH-LAKE | Great Lake shore fishing | South Lake Trail | (0, -820.18) | Trail access/approach; final safe station on bank or legal habitat pending |
-| ACT-FISH-RIVER | Emerald River fishing | East Lake Trail | (496.975, -276.337) | Trail access/approach; final safe station on bank or legal habitat pending |
+| ACT-FISH-LAKE | Lake Eden shore fishing | South Lake Trail | (0, -820.18) | Trail access/approach; final safe station on bank or legal habitat pending |
+| ACT-FISH-RIVER | Esmerelda River fishing | East Lake Trail | (496.975, -276.337) | Trail access/approach; final safe station on bank or legal habitat pending |
 | ACT-FISH-COAST | Coral Strand fishing | ACCESS-OP-058 | (-220, -1648) | Trail access/approach; final safe station on bank or legal habitat pending |
 | ACT-HUNT | Belluno Ridge hunting trail | Crown Ridge Trail | (0, 560) | Trail access/approach; final safe station on bank or legal habitat pending |
 | ACT-DEAL-01 | Dealer scenario 1 | FAC-072 | (-149, -1545) | Host reservation only; not a placed NPC or finalized operating station |
@@ -7625,6 +8015,8 @@ All eleven GDD activities map to an identified venue or access anchor. Golf is a
 The companion register is the exact planning manifest and must implement the coordinates, identities, approaches and reservations in this section. Bind canonical display names to stable city, district, route, site, property, unit, campus and facility identifiers. FAC-020 is in Ivy Square with its Main Street footprint and entrance. Verify all protected facilities, Octavia routes, geometry, addresses, and public approach links. Commission on DevMap: verify the coordinate adapter, heightfield, water, voxel collision, physical entrances, stable identity and streaming; import Paradiso only after applicable checks pass. Instance and scenario records carry revision and canonical ownership rather than mapping by display name. Do not manually infer geometry from rendered images. Use audited ProjectRPG/Astratto placement/import interfaces or compatible adapters.
 
 **Gates.** SmartObject commissioning QA: pass SO-Q01–SO-Q10 in §4.20.11 on DevMap before importing Paradiso; author actual fixture/anchor manifests, state/permission bindings, animation/contact markers, clearances and occupancy for each facility. Protected-brand QA: verify FAC-095–105 reservations and entry links, all 105 facility records and 175 urban addresses, RERUN-01/02 concession fixtures/egress and starter availability, operator and security bindings, minimum viable staffing and funded demand, all four county civic-service sets, and all 70 transferable titles. Compute sampled land-use and open-space quantities from the commissioned geometry; reference estimates require final sampling. Verify no facility duplicates or added residents; test each protected service and seven/28-day economy continuity. Ventura civic-site QA: confirm FAC-020 lies wholly in Ivy Square, its west edge is 13 m east of the Downtown Ventura boundary, its Main Street approach is continuous from downtown, and its footprint, front door and crossing are clear of other shells and road corridors. Validate current names and addresses in street signage, UI, maps, property catalogs, floor-plan labels, search and NPC routing; preserve identities, prices, capacities and populations. Use Suerte Strip as a search and wayfinding alias while retaining Suerte Boulevard for formal addressing. These checks are required before acceptance. Design QA: 10,000,000 m² vector coastline, four county polygons partition island, all 175 title and facility addresses plus 32 compound addresses unique, all 70 ownable IDs/empty zone plans retained, no mapped surface shell overlaps or shell-road/water corridor overlaps, 147 public routes linked geometrically to Route 1, all 175 shell entries direct geometric links, 18 campus buildings within campus and no overlapping mapped campus shells/paths, 18 campus entry links, 9+9 golf hole reservations. Gameplay QA is separate: 1m terrain mesh and roads, bridge/culvert grades, physical entrances/stairs, public facility doors/room clearances, simulation capacities, drainage, housing/tenant manifests, underground portals, security and other authored object interactions, operation and funding, NPC route execution, staffing and all applicable acceptance tests. A geometrically connected line does not prove a walkable path; a functional zone does not establish built furniture or engine behavior. Record engine verification results before release. Keep engineering issues explicit; final geometry changes require a versioned map revision, not a silent mutation.
+
+**Illicit supply content ([§4.8](#sec-4-8)).** The authoring pass designates three precursor-supplier premises (one lawful horticulture counter, one lawful industrial wholesaler and one private broker location), at least three public meetup spots per district, default weekly demand profiles per district and commodity, and the Class A/B/C production-capacity mapping for existing properties. No new geometry is required beyond existing eligible properties; no property changes its legal class or price.
 
 <a id="sec-8-10"></a>
 ### 8.10. Compound site allocation and map requirements
@@ -7652,7 +8044,7 @@ Final Paradiso includes 32 authored Compound locations (one to three per distric
 | Lutetia / Plankton | CMP-PUE-PA-01 through 02 | 2 | Commercial/warehouse or social club |
 | Lutetia / Aventine | CMP-PUE-OS-01 through 02 | 2 | Clubhouse or eligible private estate |
 | Lutetia / Cortes | CMP-PUE-FH-01 | 1 | Private office, not civic facility |
-| Lutetia / San Lorenzo | CMP-PUE-KS-01 through 02 | 2 | Warehouse/workshop |
+| Lutetia / Jefferson | CMP-PUE-KS-01 through 02 | 2 | Warehouse/workshop |
 | Avista / Old Suerte | CMP-AVI-MR-01 through 03 | 3 | Nightclub, lodging or private commercial |
 | Avista / Las Palmas | CMP-AVI-MG-01 through 02 | 2 | Clubhouse or eligible private estate |
 | Avista / Cabrera Square | CMP-AVI-MC-01 | 1 | Private office, not civic facility |
@@ -7685,8 +8077,8 @@ Final Paradiso includes 32 authored Compound locations (one to three per distric
 | CMP-PUE-OS-01 | **Palazzo Ferrante** | Lutetia / Aventine | Residence / estate / lodging | Stronghold (10–14) | (-898, 1065) | 36×28 / 2 |
 | CMP-PUE-OS-02 | **Il Frantoio** | Lutetia / Aventine | Bar / social clubhouse | Small (2–4) | (-589, 1065) | 18×14 / 1 |
 | CMP-PUE-FH-01 | **Aquila Chambers** | Lutetia / Cortes | Office | Medium (4–7) | (-193, 1411) | 24×18 / 3 |
-| CMP-PUE-KS-01 | **Fornace Glassworks** | Lutetia / San Lorenzo | Workshop | Medium (4–7) | (-214, 1077) | 26×20 / 1 |
-| CMP-PUE-KS-02 | **Brambilla Provisions** | Lutetia / San Lorenzo | Warehouse / depot | Medium (4–7) | (-13, 1113) | 26×22 / 2 |
+| CMP-PUE-KS-01 | **Fornace Glassworks** | Lutetia / Jefferson | Workshop | Medium (4–7) | (-214, 1077) | 26×20 / 1 |
+| CMP-PUE-KS-02 | **Brambilla Provisions** | Lutetia / Jefferson | Warehouse / depot | Medium (4–7) | (-13, 1113) | 26×22 / 2 |
 | CMP-AVI-MR-01 | **La Caimán Motel** | Avista / Old Suerte | Residence / estate / lodging | Medium (4–7) | (-1717, -363) | 34×24 / 2 |
 | CMP-AVI-MR-02 | **El Espejismo** | Avista / Old Suerte | Nightclub | Large (7–10) | (-1636, -141) | 30×24 / 2 |
 | CMP-AVI-MR-03 | **La Herradura Steakhouse** | Avista / Old Suerte | Restaurant premises | Medium (4–7) | (-1711, -69) | 24×18 / 1 |
@@ -7753,7 +8145,7 @@ Final Paradiso includes 32 authored Compound locations (one to three per distric
 
 - **Aquila Chambers** (CMP-PUE-FH-01), 150 Modena Street, Octavia, Lutetia. Colonnaded private chambers with an eagle pediment, archive stacks and a skylit boardroom. Entrance A, colonnade: (-169, 1420) → RS-Modena Street at (-150, 1420). Entrance B, archive court: (-181, 1429) → RS-Ravenna Street at (-181, 1460). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-06, YAK-03, YAK-04, LDM-04, KFN-01, KFN-02, KFN-06.
 
-**Lutetia / San Lorenzo** — Craft workshops and provision stores.
+**Lutetia / Jefferson** — Craft workshops and provision stores.
 
 - **Fornace Glassworks** (CMP-PUE-KS-01), 150 Siena Road, Octavia, Lutetia. Glass studio with a cold furnace dome, mold racks and a brick chimney visible district-wide. Office zone: order office. Entrance A, showroom door: (-201, 1097) → RS-South link at (-201, 1105). Entrance B, furnace yard: (-201, 1077) → RS-Terrace Drive at (-201, 1057). Compatible signature activities: IMF-01, IMF-02, IMF-03, IMF-04, IMF-06, YAK-01, YAK-02, YAK-03, YAK-04, YAK-05, LDM-01, LDM-04, LDM-05, KFN-01, KFN-02, KFN-06.
 - **Brambilla Provisions** (CMP-PUE-KS-02), 152 Siena Road, Octavia, Lutetia. Insulated provisions store: meat-rail lanes, thick-doored lockers, rooftop compressor deck. Entrance A, dispatch hatch: (0, 1113) → RS-South link at (0, 1105). Entrance B, compressor stair: (0, 1135) → RS-Crown Boulevard at (0, 1157). Compatible signature activities: IMF-03, YAK-01, YAK-02, YAK-03, YAK-04, YAK-05, LDM-01, LDM-04, LDM-05, LDM-06, KFN-01, KFN-03*, KFN-05*.
@@ -7799,9 +8191,9 @@ These identifiers describe scenario families and reservations. Bind actual geome
 <a id="sec-8-12"></a>
 ### 8.12. Octavia Grand Manner and island-wide authoring
 
-**Canonical identity.** Lutetia County has 105 residents. Octavia occupies a 0.569 km² city polygon around its compact historic core, with four specified district polygons, 13 transferable county property titles, seven compound reservations and the authorized public-service capacities. Octavia is informally the City of Avenues. Plankton originated as the older merchant quarter named for an early local founding family; European immigrant families established additional trades and homes, especially in San Lorenzo; a subsequent civic redevelopment imposed grand diagonals and Cortes, and a later Mediterranean Revival building period shaped Aventine. The exact historical dates and named founders are not yet fixed. Modernization through 2007 added asphalt, utility fixtures, contemporary signage and new construction without erasing older fabric. Use original building designs, institutions and assets.
+**Canonical identity.** Lutetia County has 105 residents. Octavia occupies a 0.794 km² city polygon around its compact historic core, with four specified district polygons, 13 transferable county property titles, seven compound reservations and the authorized public-service capacities. Octavia is informally the City of Politics. Plankton originated as the older merchant quarter named for an early local founding family; European immigrant families established additional trades and homes, especially in Jefferson; a subsequent civic redevelopment imposed grand diagonals and Cortes, and a later Mediterranean Revival building period shaped Aventine. The exact historical dates and named founders are not yet fixed. Modernization through 2007 added asphalt, utility fixtures, contemporary signage and new construction without erasing older fabric. Use original building designs, institutions and assets.
 
-**Grid and vista rules.** Lay down the orthogonal centerlines in §8.3 first, then the two 45-degree diagonals. Vittoria Avenue follows E = N − 1694.5 from Paradise Highway to Palatine Plaza; Rialto Avenue follows E + N = 619.5 from Plankton Square to Paradise Highway. They cross the cardinal axes at (−537.5, 1157). The central 44 m square provides pedestrian crossings and a central fountain; diagonal medians split around it rather than blocking navigation. Government House’s facade faces its southwest approach; reserve an unbroken visual corridor and a symmetrical forecourt rather than adding extra public shell functions. The northeast-oriented long view terminates at FAC-081, not a generic high-rise. Use an ornamental gateway with clear travel passage at southern entrances, landscaping and accessible ramps instead of a barrier. Maintain 2 m minimum usable continuous sidewalk within the nominated corridor where practicable, wider promenades on the diagonals, and safe crossings at all intersecting public streets. Retain highway connection and keep street intersections physically passable. The existing Belluno Trail reaches Route 1 at (−540, 985), 2.5 m west of Verona Boulevard; provide a continuous marked pedestrian connection within the existing frontage reservation without shifting the trail or highway. Limit visual obstructions at vista termini; model terrain/grades and building height relative to the sightline before construction. Triangular blocks become wedge-shaped facades, planted small parks, accessible courtyards or service areas rather than filler structures.
+**Grid and vista rules.** Lay down the orthogonal centerlines in §8.3 first, then the two 45-degree diagonals. Victoria Avenue follows E = N − 1694.5 from Paradise Highway to Palatine Plaza; Rialto Avenue follows E + N = 619.5 from Plankton Square to Paradise Highway. They cross the cardinal axes at (−537.5, 1157). The central 44 m square provides pedestrian crossings and a central fountain; diagonal medians split around it rather than blocking navigation. Government House’s facade faces its southwest approach; reserve an unbroken visual corridor and a symmetrical forecourt rather than adding extra public shell functions. The northeast-oriented long view terminates at FAC-081, not a generic high-rise. Use an ornamental gateway with clear travel passage at southern entrances, landscaping and accessible ramps instead of a barrier. Maintain 2 m minimum usable continuous sidewalk within the nominated corridor where practicable, wider promenades on the diagonals, and safe crossings at all intersecting public streets. Retain highway connection and keep street intersections physically passable. The existing Belluno Trail reaches Route 1 at (−540, 985), 2.5 m west of Verona Boulevard; provide a continuous marked pedestrian connection within the existing frontage reservation without shifting the trail or highway. Limit visual obstructions at vista termini; model terrain/grades and building height relative to the sightline before construction. Triangular blocks become wedge-shaped facades, planted small parks, accessible courtyards or service areas rather than filler structures.
 
 **Landmark reservations** (SW minimum, width × depth in metres; plazas are public exterior design reservations, not added facility or title IDs).
 
@@ -7809,9 +8201,9 @@ These identifiers describe scenario families and reservations. Bind actual geome
 |---|---|---|---|---|
 | RS-PL-01 | Concordia Square | (-559.5, 1135) | 44×44 | Central fountain and pedestrian crossing margins |
 | RS-PL-02 | Plankton Square | (-742.5, 1328) | 34×34 | Market plaza and Rialto Avenue northwest terminus |
-| RS-PL-03 | Palatine Plaza | (-398.5, 1296) | 26×26 | Government House forecourt and Vittoria terminus |
-| RS-PL-04 | Aventine Entrance | (-719.5, 994) | 20×15 | Landscaped south gateway on Vittoria Avenue |
-| RS-PL-05 | San Lorenzo Gate | (-375.5, 994) | 20×15 | Ornamental south gateway on Rialto Avenue |
+| RS-PL-03 | Palatine Plaza | (-398.5, 1296) | 26×26 | Government House forecourt and Victoria terminus |
+| RS-PL-04 | Aventine Entrance | (-719.5, 994) | 20×15 | Landscaped south gateway on Victoria Avenue |
+| RS-PL-05 | Jefferson Gate | (-375.5, 994) | 20×15 | Ornamental south gateway on Rialto Avenue |
 | FAC-093 | Bellavista Gardens | (-747, 1076) | 24×20 | Existing park, public seating and rest anchors |
 
 **Octavia approach register.** All urban Lutetia property and facility placements in §§8.5–8.6 use the specified reservation geometry. Entry points below are design approach reservations, not engine door placements. Floor plans and unit counts remain unchanged; rotate or mirror only as needed to match the authorized footprint/approach. OP-066 uses an 8×8 m surface portal reservation independent of its 12×10 m lower-level room envelope. The outlying OP-061 and Belluno trail geometry are unchanged. Facility approach links require final accessibility, facade orientation and room/stair validation.
@@ -7869,9 +8261,9 @@ These identifiers describe scenario families and reservations. Bind actual geome
 
 | ID | Acceptance requirement |
 |---|---|
-| MAP31-01 | All four districts and the 105 Lutetia residents retain stable allocation; Plankton, Cortes, Aventine and San Lorenzo are canonical in UI and signage. |
+| MAP31-01 | All four districts and the 105 Lutetia residents retain stable allocation; Plankton, Cortes, Aventine and Jefferson are canonical in UI and signage. |
 | MAP31-02 | Orthogonal city grid and both straight 26/22 m diagonal avenues align with the center of Concordia Square; all roads connect to the existing highway network. |
-| MAP31-03 | Government House remains FAC-081 at the axial terminus of Vittoria Avenue; validate elevation, facade orientation, forecourt and visual clearance. |
+| MAP31-03 | Government House remains FAC-081 at the axial terminus of Victoria Avenue; validate elevation, facade orientation, forecourt and visual clearance. |
 | MAP31-04 | All 13 Lutetia property titles and all Lutetia facilities preserve dimensions/room functions, price, capacity, legal ownership and funding; OP-066 retains separate portal/room data. |
 | MAP31-05 | Rebuild revised door/route approach links, terrain and accessibility, no overlapping shell reservations or inaccessible storefronts. |
 | MAP31-06 | Rialto and Belluno naming family and every approved alias resolve by stable ID; no alternate concept names appear in canonical signage. |
@@ -7900,7 +8292,7 @@ Every district needs one thing a player can name, see and give directions by. Oc
 | LMK-U07 | Ivy Arch | Ivy Square | (1484, -26) | 16×10 | Vine-covered brick memorial arch framing the walk into the civic campus. Walk link from VT-AL-03. |
 | LMK-U08 | First Ward Water Tower | First Ward | (1443, -306) | 14×14 | Riveted tank with hand-painted ward lettering; readable from Route 1. Walk link from VT-Charter Avenue. |
 | LMK-U09 | Aventine Campanile | Aventine | (-766, 1038) | 10×10 | Slender bell tower that pulls the eye uphill among the villas. Walk link from RS-Terrace Drive. |
-| LMK-U10 | San Lorenzo Washhouse | San Lorenzo | (-85, 1068) | 18×12 | Open arcaded public washhouse and fountain where the working quarter trades news. Walk link from RS-Terrace Drive. |
+| LMK-U10 | Jefferson Washhouse | Jefferson | (-85, 1068) | 18×12 | Open arcaded public washhouse and fountain where the working quarter trades news. Walk link from RS-Terrace Drive. |
 | LMK-U11 | Lady Luck Sign | Old Suerte | (-1447, -21) | 12×8 | Towering neon welcome sign with a kneeling-height photo plinth at the north end of the Suerte Strip. Walk link from SU-Juniper Avenue. |
 | LMK-U12 | Navarro Windmill | Las Palmas | (-1324, -265) | 10×10 | Surviving ranch windmill and stock trough remembering the land before the subdivision. Walk link from SU-Local 0.66. |
 | LMK-U13 | Cabrera Fountain Court | Cabrera Square | (-1231, -393) | 20×16 | Low star-tile fountain and shade sails between the public-service buildings. Walk link from SU-Meridian Boulevard. |
@@ -7913,10 +8305,10 @@ Sixteen destinations give the countryside a reason to be walked. Each has a sign
 
 | Site ID | Name | Type | Centre (E,N) | Radius m | Spur | Design |
 |---|---|---|---|---|---|---|
-| LMK-R01 | Stillwater Campground | Camp | (-700, -500) | 18 | TR-LM-09 | Six tent pads, fire ring and a plank fishing bench west of the Great Lake. |
+| LMK-R01 | Stillwater Campground | Camp | (-700, -500) | 18 | TR-LM-09 | Six tent pads, fire ring and a plank fishing bench west of Lake Eden. |
 | LMK-R02 | Loon Point Camp | Camp | (720, -200) | 16 | TR-LM-03 | Lean-tos and a canoe rack with no playable boats; morning-mist views east of the lake. |
 | LMK-R03 | Belluno Hunters’ Camp | Camp | (-270, 690) | 15 | TR-LM-02 | Log shelter, skinning rack and permit noticeboard below the ridge. |
-| LMK-R04 | Dry Wash Camp | Camp | (-700, -40) | 15 | TR-LM-15 | Ringed stones and a tarp ramada in the dry grass; a waypoint between the Great Lake and Suerte. |
+| LMK-R04 | Dry Wash Camp | Camp | (-700, -40) | 15 | TR-LM-15 | Ringed stones and a tarp ramada in the dry grass; a waypoint between Lake Eden and Suerte. |
 | LMK-R05 | Sweetwater Sugar Mill | Ruin | (1150, -560) | 30 | TR-LM-08 | Roofless brick mill and leaning chimney from the plantation era, strangled by figs. |
 | LMK-R06 | Wreck of the Marigold | Ruin | (1890, -610) | 22 | TR-LM-10 | Rusted coaster split on the southeast strand; walkable bow at the dry end only. |
 | LMK-R07 | Old Lutetia Aqueduct | Ruin | (480, 1330) | 35 | TR-LM-11 | Seven standing arches striding across the northern hills. |

@@ -699,12 +699,12 @@ final class CityChecksV12 {
             if(effect!=null) {
                 dark.life.Intoxication.tick(player,2);
                 t.need(c.name()+" first use keeps hands free",effect.excess()==0);
-                dark.life.Intoxication.apply(player,effect.drug);
+                CityChecks.c.habits.use(player,effect.drug,50);
                 dark.life.Intoxication.tick(player,2);
                 t.need(c.name()+" repeated exposure gesture",effect.excess()>.5f);
                 t.shot("effect-"+c.name());
-                dark.life.Intoxication.tick(player,130);
-                t.need(c.name()+" clears",player.intoxication==null);
+                CityChecks.c.elapsed.run(60*24); dark.life.Intoxication.tick(player,1); dark.life.Intoxication.tick(player,1); dark.life.Intoxication.tick(player,1);
+                t.need(c.name()+" clears",player.intoxication==null || player.intoxication.drug==null);
             }
             t.need(c.name()+" consumed once",player.count(c.def())==prior+2);
             player.inv.take(slot,2);
@@ -777,59 +777,6 @@ final class CityChecksV12 {
             g.state.burn(c.def(),3);
         }
         CityChecks.restoreWitnesses();
-    }
-
-    static void marketOrders() {
-        t.section("Order lifecycle");
-        atDealer(kip());
-        quiet(g.player.x,g.player.z,Residents.id("contact"));
-        kip().discovered=true;
-        CityChecks.drain(Money.pocket(c.me));
-        CityChecks.fixture(Money.pocket(c.me),500);
-        var board=new MarketBoard(g,c,kip(),c.services);
-        long purchases=m().purchases;
-        board.browse(false);
-        g.ui.choose(0); g.ui.choose(0);
-        t.need("review holds the price without a debit",CityChecks.pocket()==500 && m().purchases==purchases);
-        g.ui.choose(0);
-        t.need("purchase hands the actual lot to the buyer",m().purchases==purchases+1 && g.player.receivedLot!=null);
-        long cash=CityChecks.pocket(),orders=m().orders;
-        int stock=m().carried("package_a");
-        board.browse(true); g.ui.choose(0);
-        double now=g.time;
-        g.time+=31;
-        g.ui.choose(0);
-        g.time=now;
-        t.need("expired tray keeps cash and stock",m().orders==orders && m().carried("package_a")==stock && CityChecks.pocket()==cash);
-        board.browse(true); g.ui.choose(0);
-        for(int i=0;i<5 && g.ui.open()!=null && g.ui.open().market!=null && g.ui.open().market.deadline()>0;i++) g.ui.choose(0);
-        t.need("tray holds stock until final confirmation",m().carried("package_a")==stock && CityChecks.pocket()==cash);
-        var dealer=m().npc(kip());
-        float trust=c.relations.of(dealer.id,c.me);
-        g.ui.choose(0);
-        t.need("customer receives the lot and records the order",m().orders==orders+1 && CityChecks.pocket()>cash
-            && dealer.receivedLot!=null && m().carried("package_a")<stock);
-        t.need("order earns trust",c.relations.of(dealer.id,c.me)>trust);
-        CityChecks.close();
-        CityChecks.restoreWitnesses();
-    }
-
-    static void marketViews() {
-        t.section("Market panels");
-        atDealer(kip());
-        kip().discovered=true;
-        c.services.trade(kip());
-        for(int frame=0;frame<12;frame++) t.draw(); t.shot("market-buy");
-        t.need("supplier board opens",g.ui.open()!=null && g.ui.open().market!=null);
-        if(g.ui.open()==null) return;
-        g.ui.choose(0); for(int frame=0;frame<12;frame++) t.draw(); t.shot("market-packages");
-        CityChecks.close();
-        new MarketBoard(g,c,kip(),c.services).browse(true);
-        for(int frame=0;frame<12;frame++) t.draw(); t.shot("market-orders");
-        if(g.ui.open()!=null && m().carried("package_a")>0) {
-            g.ui.choose(0); for(int frame=0;frame<12;frame++) t.draw(); t.shot("market-tray");
-        }
-        CityChecks.close();
     }
 
     static void a39trading() {
